@@ -866,7 +866,7 @@ const { setMode } = useColorScheme({
       {
         id: 'list-under-content',
         title: 'A list under other content',
-        text: 'When the scroll container holds more than the list, pass the list itself as `listEl`: its offset is measured and kept current as the content above it resizes. Several lists can share one container this way, each with its own. Give each row `data-virtual-index`: without `itemSize`, the first one is measured for the row height. `keepFocused` keeps a focused row rendered.',
+        text: 'When the scroll container holds more than the list, pass the list itself as `listEl`: its offset is measured and kept current as the content above it resizes. Several lists can share one container this way, each with its own. Give each row `data-virtual-index`: without `itemSize`, the first one is measured for the row height. A focused row stays rendered while it scrolls away (`keepFocused`, on by default).',
         code: `<script setup lang="ts">
 import { useTemplateRef } from 'vue'
 import { useVirtualizer } from 'vael-ui'
@@ -878,7 +878,6 @@ const { listStyle, items } = useVirtualizer({
   containerEl: box,
   listEl: list,
   count: () => props.tasks.length,
-  keepFocused: true,
 })
 </script>
 
@@ -960,7 +959,7 @@ const { listStyle, items } = useVirtualizer({
         name: 'keepFocused',
         type: 'MaybeRefOrGetter<boolean | undefined>',
         description:
-          'Keeps the row that holds focus rendered while it scrolls away, so a keyboard user doesn’t lose their place. Tab or Shift+Tab from outside the list reaches the first or last row, as in a list that renders every row. Needs `data-virtual-index` on each row and rows placed by their `style`. Default `false`.',
+          'Keeps the row that holds focus rendered while it scrolls away, so a keyboard user doesn’t lose their place. Tab or Shift+Tab from outside the list reaches the first or last row, as in a list that renders every row. Needs `data-virtual-index` on each row and rows placed by their `style`; pass `false` for a spacer-row layout. Default `true`.',
       },
       {
         name: 'onReachEnd',

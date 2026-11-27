@@ -3,13 +3,15 @@
     <h3>Range selection</h3>
     <p class="note">
       The trigger shows both ends once the range is complete. The panel stays open after the first
-      click, because there’s a second date to pick.
+      click, because there’s a second date to pick. <code>clearable</code> adds a × that empties the
+      range once one is set.
     </p>
     <DatePicker
       style="max-inline-size: 20rem"
       v-model="rangeValue"
       :locale="currentLocale"
       selection-mode="range"
+      clearable
       placeholder="Pick a date range"
     />
   </section>
