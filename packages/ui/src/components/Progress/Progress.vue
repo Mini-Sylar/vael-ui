@@ -74,6 +74,7 @@ import type { StyleValue } from 'vue'
 
 export type ProgressVariant = 'primary' | 'success' | 'warning' | 'danger' | 'info'
 
+/** One part of a stacked bar. A `gap` on `ui.track` spaces the segments apart, and they shrink to fit it. */
 export interface ProgressSegment {
   /** Amount this segment takes of `0`–`max`. Segments stack in order and clamp to what's left. */
   value: number
@@ -83,11 +84,11 @@ export interface ProgressSegment {
   variant?: ProgressVariant
   /** Any CSS color, for a palette of your own. */
   color?: string
-  /** Text shown when the pointer is over this segment, through `TooltipHost`. */
+  /** Text shown when the pointer is over this segment. It needs a `TooltipHost` mounted in your app. */
   tooltip?: string
   /** Class for this segment's fill. */
   class?: string | string[] | Record<string, boolean>
-  /** Style for this segment's fill, such as `{ blockSize: '3px', alignSelf: 'center' }` for a thinner one. A `min-inline-size` keeps a tiny segment visible; the others give up the room. */
+  /** Style for this segment's fill, such as `{ blockSize: '3px', alignSelf: 'center' }` for a thinner one. A `minInlineSize` keeps a tiny segment visible; the others give up the room. */
   style?: StyleValue
 }
 </script>

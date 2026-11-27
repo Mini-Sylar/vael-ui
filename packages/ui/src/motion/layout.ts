@@ -10,6 +10,7 @@ import { resolveTiming, track } from './timing'
 import { speedOf } from './velocity'
 import type { ElementHookContext, MotionResult, MotionTiming, MotionValues } from './types'
 import { LAYOUT_ID } from './ids'
+import { layoutMoved } from './layoutMoved'
 import { runHook } from './hook'
 import { isTimed } from './playable'
 import { motionOffAt } from './styleHolder'
@@ -441,6 +442,7 @@ function relayout(parent: Element, members: Set<Element>) {
   // One layout read for all.
   const now = list.map((el) => placeIn(el, parent))
   const ownNow = list.map((el, i) => ownShift(el, shown[i]))
+  let moved = false
   list.forEach((el, i) => {
     const last = placeOf.get(el)
     const place = now[i]
@@ -461,6 +463,7 @@ function relayout(parent: Element, members: Set<Element>) {
       (Math.abs(last.x - place.x) < noise && Math.abs(last.y - place.y) < noise)
     )
       return
+    moved = true
     for (const run of runs[i]!) run.cancel()
     // A drag list placing its own rows glides them itself: a slide here would move them twice.
     if (
@@ -477,6 +480,7 @@ function relayout(parent: Element, members: Set<Element>) {
     }
     slideBy(el, offset, timingOf.get(el)?.() ?? {})
   })
+  if (moved) layoutMoved(parent)
 }
 
 /**

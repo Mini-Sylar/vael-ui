@@ -141,6 +141,11 @@ const rawProps = withDefaults(
     type?: string
     /** Control size. @default 'md' */
     size?: 'sm' | 'md' | 'lg'
+    /** `'ghost'` drops the frame's border and background, for an input inline in a row or toolbar;
+     * hover fills it and focus brings the border back. `'plain'` drops the whole frame (border,
+     * background, padding, hover and focus ring), for an input inside your own frame; keyboard focus
+     * still rings the input itself. @default 'outline' */
+    variant?: 'outline' | 'ghost' | 'plain'
     /** Disables the input and blocks interaction. A disabled parent Field also disables it. @default false */
     disabled?: boolean
     /** Makes the value read-only while keeping it focusable and selectable. @default false */
@@ -360,6 +365,7 @@ const rootClass = computed(() =>
   cx(
     'ui-input',
     `ui-input--${props.size}`,
+    props.variant && props.variant !== 'outline' && `ui-input--${props.variant}`,
     isDisabled.value && 'ui-input--disabled',
     rootSplit.value.class,
     attrs.class as string | undefined,

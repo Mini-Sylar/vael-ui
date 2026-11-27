@@ -28,7 +28,7 @@
       :close-on-outside="closeOnOutside"
       :before-close="beforeClose"
       :force-mount="forceMount"
-      :motion="motion"
+      :motion="menuMotion"
       :teleport-to="teleportTo"
       :scroll-fade="scrollFade"
       :ui="{
@@ -99,6 +99,7 @@ export type { MenuAlign as SplitButtonAlign, MenuSide as SplitButtonSide }
 <script setup lang="ts" generic="T extends MenuItemData = MenuItemData">
 import type { PopoverCloseReason } from '../../composables/usePopover'
 import type { BeforeClose, MenuMotion } from '../../motion/types'
+import { overStyleKey, useMotionStyle } from '../../motion/context'
 import './SplitButton.css'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
@@ -114,6 +115,7 @@ import { useMessages, splitButtonMessages } from '../../messages'
 import { useClassMerge, resolveUiPart, splitUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'
+import { useOwnerScope } from '../../composables/ownerScope'
 
 defineOptions({ inheritAttrs: false })
 
@@ -187,7 +189,15 @@ const rawProps = withDefaults(
     motion: undefined,
   },
 )
+// Hands a consumer's scoped CSS on to the teleported panel inside.
+useOwnerScope()
+
 const props = withProviderDefaults(rawProps, { size: 'md' })
+// A style's `splitButton` key, under your own `motion`: its menu styled apart from the `menu` key.
+const motionStyle = useMotionStyle()
+const menuMotion = computed(() =>
+  overStyleKey<MenuMotion>(motionStyle?.value?.splitButton, props.motion),
+)
 
 const emit = defineEmits<{
   /** Fires before the menu closes; `details` has the `reason` and a `cancel()` that keeps it open. */

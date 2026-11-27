@@ -31,7 +31,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, provide, toValue, useId, watchEffect } from 'vue'
+import { computed, inject, provide, shallowRef, toValue, useId, watchEffect } from 'vue'
 
 // Its class and attributes go on the wrapper around your content.
 defineOptions({ inheritAttrs: false })
@@ -54,6 +54,7 @@ import {
   useMotionStyle,
 } from '../../motion/context'
 import { holdMotionStyle } from '../../motion/styleHolder'
+import { useRootScope } from '../../composables/ownerScope'
 import type { MotionStyle } from '../../motion/types'
 import type { HapticOptions } from '../../composables/useHaptic'
 
@@ -133,9 +134,13 @@ const motionStyle = computed<MotionStyle | undefined>(() =>
       : parentStyle?.value,
 )
 provide(motionStyleKey, motionStyle)
+// Your scoped class on the wrapper, which is one of several roots.
+const wrapper = shallowRef<Element | null>(null)
+useRootScope(() => wrapper.value)
 // v-animate on its own finds the style (its presets) and `motion: false` through this element. A
 // function ref is set before the directives inside run their mounted hooks; onMounted comes after.
 const holdStyle = (el: unknown) => {
+  wrapper.value = el instanceof Element ? el : null
   if (el instanceof Element)
     holdMotionStyle(el, {
       style: () => motionStyle.value,
@@ -200,6 +205,7 @@ const DURATION_TOKENS = [
   'text',
   'drawer-exit',
   'stagger',
+  'spring',
 ]
 // The spring's tokens land after the theme and before motion-off, which zeroes durations last.
 const springCss = computed(() => {
@@ -213,7 +219,9 @@ const themeCss = computed(() => {
     .join('\n')
   if (defaults.value.motion !== false) return theme
   const zero = DURATION_TOKENS.map((name) => `--ui-duration-${name}: 0s;`).join(' ')
-  return `${theme}\n${scopeSelector} { ${zero} }`
+  // A server first paint with a timing of its own stays still too.
+  const still = `${scopeSelector} [data-ui-appear], [data-ui-appear]${scopeSelector} { animation: none !important; }`
+  return `${theme}\n${scopeSelector} { ${zero} }\n${still}`
 })
 // `<` is the only character that can end a <style> early, and a theme value can be user input.
 const safeThemeCss = computed(() => themeCss.value.replace(/</g, '\\3c '))

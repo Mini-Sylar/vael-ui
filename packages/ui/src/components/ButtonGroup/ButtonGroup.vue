@@ -46,6 +46,9 @@ const props = withDefaults(
   defineProps<{
     /** Whether the buttons sit in a row or a column. @default 'horizontal' */
     orientation?: 'horizontal' | 'vertical'
+    /** Joins the buttons into one segmented control. `false` keeps them apart with a gap, for a row
+     * of pills or chips; the group, `v-model` and toggling stay the same. @default true */
+    attached?: boolean
     /** Accessible name for the group. */
     ariaLabel?: string
     /** With `v-model`: several buttons can be on at once, and the model is an array of their
@@ -61,6 +64,7 @@ const props = withDefaults(
   }>(),
   {
     orientation: 'horizontal',
+    attached: true,
     ariaLabel: undefined,
     multiple: false,
     allowEmpty: true,
@@ -125,6 +129,7 @@ const rootPart = computed(() =>
     themedUi()?.root,
     'ui-button-group',
     props.orientation === 'vertical' && 'ui-button-group--vertical',
+    props.attached ? 'ui-button-group--attached' : 'ui-button-group--separate',
   ),
 )
 

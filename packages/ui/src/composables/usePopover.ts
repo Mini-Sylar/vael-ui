@@ -98,6 +98,7 @@ export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
     scope: options.scope,
     content: options.positionerEl,
     anchor: options.triggerEl,
+    overlay: true,
   })
   let isOpen = false
 

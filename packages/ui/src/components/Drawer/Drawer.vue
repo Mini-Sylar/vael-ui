@@ -56,8 +56,9 @@ export interface DrawerProps extends Omit<DialogProps, 'position'> {
 import { computed, provide, useTemplateRef } from 'vue'
 import Dialog, { edgePanelKey } from '../Dialog/Dialog.vue'
 import type { DialogOpenChangeDetails } from '../../composables/useDialog'
-import { useMotionStyle } from '../../motion/context'
-import type { DialogMotion } from '../../motion/types'
+import { overStyleKey, useMotionStyle } from '../../motion/context'
+import type { DialogMotion, MotionPhase, MotionRef } from '../../motion/types'
+import { useOwnerScope } from '../../composables/ownerScope'
 
 defineOptions({ inheritAttrs: false })
 
@@ -71,6 +72,9 @@ const open = defineModel<boolean>('open', { default: false })
  * @default false
  */
 const maximized = defineModel<boolean>('maximized', { default: false })
+
+// Hands a consumer's scoped CSS on to the teleported panel inside.
+useOwnerScope()
 
 const props = withDefaults(defineProps<DrawerProps>(), {
   side: 'right',
@@ -92,13 +96,16 @@ const emit = defineEmits<{
 }>()
 
 defineSlots<{
-  /** Panel content. */
+  /** Panel content; receives `close`, `open`, `isClosing`, `cancelClose`, `panelEl`, `target` and `phase`. */
   default(props: {
     close: () => void
     open: boolean
     isClosing: boolean
     cancelClose: () => void
     panelEl: HTMLElement | null
+    /** Marks an element to animate under one of your `motion.targets` names: `:ref="target('rows')"`. */
+    target: (name: string) => MotionRef
+    phase: MotionPhase
   }): unknown
   /** Replaces the default title and description header. */
   header(props: { close: () => void }): unknown
@@ -108,15 +115,7 @@ defineSlots<{
 
 // A style's `drawer` key, under your own `motion`: drawers styled apart from the `dialog` key.
 const style = useMotionStyle()
-const drawerMotion = computed<DialogMotion | undefined>(() => {
-  const keyed = style?.value?.drawer as Exclude<DialogMotion, boolean> | undefined
-  const own = props.motion
-  if (!keyed || own === false) return own
-  if (typeof own !== 'object') return keyed
-  // Part by part, so your `initial: { panel }` keeps the style's `initial: { header }`.
-  const byPart = (field: 'initial' | 'exit') => ({ ...keyed[field], ...own[field] })
-  return { ...keyed, ...own, initial: byPart('initial'), exit: byPart('exit') } as DialogMotion
-})
+const drawerMotion = computed(() => overStyleKey<DialogMotion>(style?.value?.drawer, props.motion))
 
 const dialog = useTemplateRef('dialog')
 defineExpose({

@@ -11,6 +11,7 @@
       v-model="modelValue"
       :type="visible ? 'text' : 'password'"
       :size="props.size"
+      :variant="props.variant"
       :disabled="isDisabled"
       :readonly="readonly"
       :invalid="isInvalid"
@@ -104,6 +105,7 @@
     }}</span>
   </div>
 
+  <!-- The hint describes the input; `role` unset keeps the panel from being a dialog. -->
   <Popover
     v-if="hintPlacement === 'popover' && hasHintContent"
     ref="popoverRef"
@@ -117,6 +119,7 @@
     :force-mount="forceMount"
     :before-close="beforeClose"
     :teleport-to="teleportTo"
+    :role="undefined"
     :ui="{ panel: hintPart }"
   >
     <template #default>
@@ -191,6 +194,7 @@ import { useClassMerge, resolveUiPart } from '../../classes'
 import { useThemedUi } from '../../theme'
 import { useStateMotion } from '../../motion/useStateMotion'
 import type { PasswordInputMotion } from '../../motion/types'
+import { useOwnerScope, useRootScope } from '../../composables/ownerScope'
 
 defineOptions({ inheritAttrs: false })
 
@@ -203,6 +207,10 @@ const rawProps = withDefaults(
   defineProps<{
     /** Control size. @default 'md' */
     size?: 'sm' | 'md' | 'lg'
+    /** `'ghost'` drops the field's border and background, like Input's, for a field inline in a row
+     * or toolbar. `'plain'` drops the whole frame, for a field inside your own frame.
+     * @default 'outline' */
+    variant?: 'outline' | 'ghost' | 'plain'
     /** Disables the input and reveal toggle. A disabled parent Field also disables it. @default false */
     disabled?: boolean
     /** Makes the value read-only while keeping it focusable and selectable. @default false */
@@ -280,6 +288,9 @@ const rawProps = withDefaults(
     forceMount: false,
   },
 )
+// Hands a consumer's scoped CSS on to the teleported panel inside.
+useOwnerScope()
+
 const props = withProviderDefaults(rawProps, { size: 'md', motion: true })
 
 defineSlots<{
@@ -342,6 +353,7 @@ const inlineAlign = computed(() =>
 )
 
 const root = useTemplateRef<HTMLElement>('root')
+useRootScope(() => root.value)
 const inputRef = useTemplateRef<ComponentExposed<typeof Input>>('inputRef')
 const el = computed(() => root.value)
 const inputEl = computed(() => inputRef.value?.inputEl ?? null)

@@ -177,6 +177,36 @@
     opacity: 0.5;
     cursor: not-allowed;
   }
+  /* ghost: no border or background, for an input inline in a row or toolbar; hover fills it. */
+  .ui-input--ghost {
+    border-color: transparent;
+    background: transparent;
+    transition:
+      border-color var(--ui-duration-press) ease,
+      background-color var(--ui-duration-press) ease,
+      outline-color var(--ui-duration-press) ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ui-input--ghost:hover:not(.ui-input--disabled) {
+      background: var(--ui-muted);
+    }
+  }
+  /* plain: no frame at all, for an input inside your own; keyboard focus rings the input itself. */
+  .ui-input--plain {
+    border: 0;
+    background: transparent;
+    padding-inline: 0;
+  }
+  .ui-input--plain[data-focus-visible] {
+    outline: none;
+  }
+  .ui-input--plain[data-focus-visible] .ui-input-el {
+    outline: 2px solid var(--ui-primary);
+    outline-offset: 2px;
+  }
+  .ui-input--plain[data-state='invalid'][data-focus-visible] .ui-input-el {
+    outline-color: var(--ui-danger);
+  }
   .ui-input--disabled .ui-input-el {
     cursor: not-allowed;
   }

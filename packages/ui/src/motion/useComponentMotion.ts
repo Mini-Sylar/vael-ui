@@ -16,7 +16,14 @@ import {
 import type { PresenceEntry } from './presence'
 import { resolveMotion, useMotionStyle } from './context'
 import type { ResolvedMotion } from './context'
-import type { MotionPhase, MotionRef, MotionStyle, MotionTiming, MotionValues } from './types'
+import type {
+  MotionPhase,
+  MotionRef,
+  MotionStyle,
+  MotionTiming,
+  MotionValues,
+  Spring,
+} from './types'
 import type { Runner, RunnerHost } from './host'
 import { needsRuntime, valuesAt } from './playable'
 import { dev } from './warn'
@@ -121,6 +128,7 @@ export function useComponentMotion(options: ComponentMotionOptions): ComponentMo
       instance: options.motion() as Record<string, unknown> | boolean | undefined,
       style: style?.value,
       providerOff: providerDefaults?.value.motion === false,
+      appSpring: providerDefaults?.value.spring as Spring | undefined,
       roleApplies: options.roleApplies?.() ?? true,
     }),
   )

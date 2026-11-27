@@ -14,7 +14,7 @@ import type {
 import { springOf } from './springNames'
 import { BUILTIN_PRESETS } from './presets'
 
-export { motionSettingsKey, motionStyleKey, useMotionStyle } from './styleKey'
+export { motionSettingsKey, motionStyleKey, overStyleKey, useMotionStyle } from './styleKey'
 
 /** @internal A full style, as opposed to `false`, `true` or the older `{ spring }`. */
 export function isMotionStyle(value: unknown): value is MotionStyle {
@@ -104,6 +104,8 @@ export function resolveMotion(input: {
   instance: Instance
   style: MotionStyle | undefined
   providerOff: boolean
+  /** The provider's `{ spring }`, under the style's own. */
+  appSpring?: Spring
   /** Whether the style's `role` values apply: not to a panel that slides in from an edge. */
   roleApplies?: boolean
 }): ResolvedMotion {
@@ -117,6 +119,7 @@ export function resolveMotion(input: {
     instance,
     style,
     providerOff,
+    appSpring,
     roleApplies = true,
   } = input
   const own = isObject(instance) ? instance : undefined
@@ -159,7 +162,7 @@ export function resolveMotion(input: {
         explicit ?? (overridden.has(part) ? {} : (defaultTiming ?? {})),
       ]),
     ),
-    spring: springOf(style?.spring),
+    spring: springOf(style?.spring ?? appSpring),
     engine: style?.engine,
     initial,
     exit: parts('exit', exitDefaults ?? {}),

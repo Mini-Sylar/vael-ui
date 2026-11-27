@@ -1,5 +1,5 @@
 import { whenIdle } from './timing'
-import { whenLoaded } from './styleKey'
+import { isLoading, whenLoaded } from './styleKey'
 
 /**
  * Resolves once nothing vael-ui started is animating: in tests, open, `await settled()`, assert.
@@ -9,7 +9,16 @@ import { whenLoaded } from './styleKey'
  */
 export function settled(scope?: Element | null): Promise<void> {
   // oxlint-disable-next-line prefer-rest-params
-  return arguments.length ? settledOn(scope) : whenIdle()
+  return arguments.length ? settledOn(scope) : settledAll()
+}
+
+// Motion code still loading (a first animate()) starts its work once in: wait for it, then for that.
+async function settledAll(): Promise<void> {
+  await whenIdle()
+  while (isLoading()) {
+    await whenLoaded()
+    await whenIdle()
+  }
 }
 
 const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))

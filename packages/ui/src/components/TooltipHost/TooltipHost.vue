@@ -96,6 +96,12 @@ import Kbd from '../Kbd/Kbd.vue'
 import type { TooltipDirectiveOptions } from '../../directives/vTooltip'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import { themeScopeKey, useThemedUi } from '../../theme'
+import {
+  elementScopeIds,
+  stampScope,
+  unstampScope,
+  useOwnerScope,
+} from '../../composables/ownerScope'
 
 defineOptions({ inheritAttrs: false })
 
@@ -238,6 +244,26 @@ const themedUi = () => {
   return own ? { ...hostUi(), ...own } : hostUi()
 }
 const themeScope = inject(themeScopeKey, undefined)
+// Scoped CSS from the host's owner, and from the shown target's template (its `v-tooltip` ui).
+const ownerScope = useOwnerScope(
+  () => positionerEl.value,
+  () => panelEl.value,
+)
+let targetScope: readonly string[] = []
+watch(
+  [currentEl, positionerEl, panelEl],
+  ([target, ...els]) => {
+    const next = target ? elementScopeIds(target) : []
+    const keep = [...ownerScope(), ...next]
+    for (const el of els) {
+      if (!el) continue
+      unstampScope(el, targetScope, keep)
+      stampScope(el, next)
+    }
+    targetScope = next
+  },
+  { flush: 'sync' },
+)
 
 const positionerPart = computed(() =>
   resolveUiPart(cx, themedUi()?.positioner, 'ui-tooltip-positioner'),

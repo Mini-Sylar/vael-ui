@@ -7,6 +7,7 @@
     :model-value="inputText"
     :placeholder="placeholder"
     :size="props.size"
+    :variant="props.variant"
     :disabled="isDisabled"
     :invalid="isInvalid || typedInvalid"
     :animated="!!props.motion && valueSwap()"
@@ -249,6 +250,7 @@ import { useFormReset } from '../../composables/useFormReset'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { themeScopeKey, useThemedUi } from '../../theme'
+import { useOwnerScope, useRootScope } from '../../composables/ownerScope'
 import { useMessages, datePickerMessages } from '../../messages'
 import { loadDateText } from '../../composables/lazyParts'
 import Input from '../Input/Input.vue'
@@ -314,6 +316,10 @@ const rawProps = withDefaults(
     invalid?: boolean
     /** Input size. @default 'md' */
     size?: 'sm' | 'md' | 'lg'
+    /** `'ghost'` drops the field's border and background, like Input's, for a field inline in a row
+     * or toolbar. `'plain'` drops the whole frame, for a field inside your own frame.
+     * @default 'outline' */
+    variant?: 'outline' | 'ghost' | 'plain'
     /** Earliest selectable date (inclusive); the calendar disables earlier days, months and years. */
     minDate?: Date
     /** Latest selectable date (inclusive); the calendar disables later days, months and years. */
@@ -779,6 +785,12 @@ const themedUi = useThemedUi(
   () => props.ui,
 )
 const themeScope = inject(themeScopeKey, undefined)
+// A consumer's scoped CSS reaches the teleported panel.
+useOwnerScope(
+  () => positionerEl.value,
+  () => panelEl.value,
+)
+useRootScope(() => el.value)
 
 // Opened before the calendar has loaded (the first open, often), the panel waits for it and comes
 // in with it, so its entrance plays on the whole panel rather than on an empty one.

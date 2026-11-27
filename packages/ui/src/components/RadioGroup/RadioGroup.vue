@@ -32,14 +32,18 @@ export interface RadioGroupContext {
 
 /** Injection key for RadioGroup context. */
 export const radioGroupKey: InjectionKey<RadioGroupContext> = Symbol('ui-radio-group')
+
+/** What RadioGroup's `v-model` can be bound to: a Radio's value, or unset. */
+export type RadioGroupModelValue = string | number | null | undefined
 </script>
 
 <!-- Compound component: owns model and shared name; native radios give APG roving arrows for free; orientation is layout-only -->
-<script setup lang="ts">
+<script setup lang="ts" generic="M extends RadioGroupModelValue = string | number | null">
 import './RadioGroup.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { computed, provide, useAttrs, useId, useTemplateRef } from 'vue'
+import { computed, nextTick, provide, useAttrs, useId, useModel, useTemplateRef } from 'vue'
+import type { Ref } from 'vue'
 import { omitAttrs, useFocusEvents } from '../../composables/forwardedListeners'
 import { useFieldControl } from '../../composables/useFieldControl'
 import { useFormReset } from '../../composables/useFormReset'
@@ -55,11 +59,10 @@ const attrs = useAttrs()
 const rootAttrs = computed(() => fieldControl.own(omitAttrs(attrs, ['onFocus', 'onBlur'])))
 const focusEvents = useFocusEvents(attrs, () => root.value)
 
-/** Value of the selected Radio, or `null` when none is selected. @default null */
-const modelValue = defineModel<string | number | null>({ default: null })
-
 const props = withDefaults(
   defineProps<{
+    /** Value of the selected Radio. Unset or `null`, none is selected. */
+    modelValue?: M
     /** Native `name` shared by every Radio's input. Auto-generated when omitted. */
     name?: string
     /** Disables every Radio in the group. @default false */
@@ -79,17 +82,22 @@ const props = withDefaults(
   },
 )
 
+// Typed by the binding outside; it only ever writes a Radio's value.
+const modelValue = useModel(props, 'modelValue') as Ref<RadioGroupModelValue>
+
 const emit = defineEmits<{
+  /** Fires when you select a different Radio (`v-model`), with its value. */
+  'update:modelValue': [value: M]
   /** Fires when you select a different Radio, with its value. */
-  change: [value: string | number | null]
+  change: [value: M]
 }>()
 
 defineSlots<{
   /** The group's `Radio` items. */
-  default(): unknown
+  default?(): unknown
 }>()
 
-const fieldControl = useFieldControl({ filled: () => modelValue.value !== null })
+const fieldControl = useFieldControl({ filled: () => modelValue.value != null })
 const isInvalid = computed(() => fieldControl.invalid())
 
 const generatedName = useId()
@@ -97,7 +105,13 @@ const generatedName = useId()
 function select(value: string | number) {
   if (modelValue.value === value) return
   modelValue.value = value
-  emit('change', value)
+  emit('change', value as M)
+  // A parent that declines the change: put the native radios back on the model.
+  void nextTick(() => {
+    const name = props.name ?? generatedName
+    for (const input of root.value?.querySelectorAll<HTMLInputElement>('.ui-radio-input') ?? [])
+      if (input.name === name) input.checked = input.value === String(modelValue.value)
+  })
 }
 
 provide<RadioGroupContext>(radioGroupKey, {

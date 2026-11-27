@@ -21,6 +21,7 @@ import '../shared/tokens.css'
 import '../../motion/timing.css'
 import { nativeTag } from '../../composables/dom'
 import { computed, useTemplateRef } from 'vue'
+import type { Component } from 'vue'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'
@@ -30,10 +31,10 @@ defineOptions({ inheritAttrs: false })
 const props = withDefaults(
   defineProps<{
     /**
-     * Root tag for the link, such as `'a'` or a router's link component. Has no effect when `current` is `true`.
+     * Root tag or component for the link, such as `'a'` or your router's link component. Has no effect when `current` is `true`.
      * @default 'a'
      */
-    as?: string
+    as?: string | Component
     /**
      * Renders the last, active crumb: plain text with `aria-current="page"` instead of a link.
      * @default false

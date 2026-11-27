@@ -97,6 +97,11 @@ const rawProps = withDefaults(
   defineProps<{
     /** Control size. @default 'md' */
     size?: 'sm' | 'md' | 'lg'
+    /** `'ghost'` drops the frame's border and background, like Input's, for a field inline in a row
+     * or card; hover fills it and focus brings the border back. `'plain'` drops the whole frame
+     * (border, background, padding, hover and focus ring), for a field inside your own frame;
+     * keyboard focus still rings the textarea itself. @default 'outline' */
+    variant?: 'outline' | 'ghost' | 'plain'
     /**
      * Disables the textarea and blocks interaction. A disabled parent Field also disables it.
      * @default false
@@ -307,6 +312,7 @@ const rootClass = computed(() =>
   cx(
     'ui-textarea',
     `ui-textarea--${props.size}`,
+    props.variant && props.variant !== 'outline' && `ui-textarea--${props.variant}`,
     isDisabled.value && 'ui-textarea--disabled',
     props.autoGrow && 'ui-textarea--auto-grow',
     rootSplit.value.class,

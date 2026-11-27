@@ -59,6 +59,7 @@ import type { Ref } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import { useMessages, resizableMessages } from '../../messages'
 import { useResizable } from '../../composables/useResizable'
+import { restingRect } from '../../composables/dom'
 import type { ResizeDirection, ResizeEdge } from '../../composables/useResizable'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
@@ -132,7 +133,11 @@ const props = withDefaults(
      */
     motion?: ResizableMotion
     /** Class and style overrides for each part. */
-    ui?: Partial<{ root: UiPartValue; handle: UiPartValue }>
+    ui?: Partial<{
+      root: UiPartValue
+      /** The drag handle. Its line shows on hover and while dragging; set `--ui-resizable-handle-color` here or on `root` to recolour it. */
+      handle: UiPartValue
+    }>
   }>(),
   {
     min: 0,
@@ -206,18 +211,16 @@ const grabbed = shallowRef<ResizeEdge | null>(null)
 let pin: { side: ResizeEdge | 'middle'; at: number } | null = null
 const drift = shallowRef(0)
 const isRtl = () => !!root.value && getComputedStyle(root.value).direction === 'rtl'
-function edgeAt(side: ResizeEdge | 'middle'): number {
-  const box = root.value!.getBoundingClientRect()
+function edgeAt(side: ResizeEdge | 'middle', box = root.value!.getBoundingClientRect()): number {
   if (side === 'middle')
     return props.direction === 'vertical' ? (box.top + box.bottom) / 2 : (box.left + box.right) / 2
   if (props.direction === 'vertical') return side === 'start' ? box.top : box.bottom
   return (side === 'start') !== isRtl() ? box.left : box.right
 }
 // How far the panel can grow on a side before it leaves its container (padding included).
-function roomOn(side: ResizeEdge): number {
+function roomOn(side: ResizeEdge, box: DOMRect): number {
   const parent = root.value?.parentElement
-  if (!parent || !root.value) return Infinity
-  const box = root.value.getBoundingClientRect()
+  if (!parent) return Infinity
   const room = parent.getBoundingClientRect()
   const style = getComputedStyle(parent)
   const edge = (name: 'Left' | 'Right' | 'Top' | 'Bottom') =>
@@ -233,11 +236,13 @@ function holdOther(side: ResizeEdge) {
   if (span || (props.edge !== 'both' && !props.centered) || !root.value) return
   // The centre when resizing from the middle, else the edge you aren't pulling.
   const held = props.centered ? 'middle' : side === 'start' ? 'end' : 'start'
-  pin = { side: held, at: edgeAt(held) }
-  const grown = Math.min(roomOn('start'), roomOn('end'))
+  // Where a release's glide lands, if it's still easing there.
+  const box = restingRect(root.value)
+  pin = { side: held, at: edgeAt(held, box) }
+  const grown = Math.min(roomOn('start', box), roomOn('end', box))
   reach = props.centered
     ? Math.max(modelValue.value, modelValue.value + 2 * grown)
-    : Math.max(modelValue.value, modelValue.value + roomOn(side))
+    : Math.max(modelValue.value, modelValue.value + roomOn(side, box))
 }
 // A step's snap on release lands a frame later: let go of the pin after that.
 function releasePin() {

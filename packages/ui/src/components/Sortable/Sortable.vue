@@ -58,7 +58,7 @@
             </svg>
           </slot>
         </button>
-        <div v-if="!isResting(item)" class="ui-sortable-content">
+        <div v-if="!isResting(item)" :class="contentPart.class" :style="contentPart.style">
           <slot name="item" :item="item" :index="index" :grabbed="isGrabbedItem(item)">{{
             labelOf(item)
           }}</slot>
@@ -104,6 +104,7 @@ import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'
 import { useStateMotion } from '../../motion/useStateMotion'
+import { useMotionStyle } from '../../motion/context'
 import type { SortableMotion } from '../../motion/types'
 import { useMessages, sortableMessages } from '../../messages'
 import { useSortable } from '../../composables/useSortable'
@@ -194,7 +195,8 @@ const rawProps = withDefaults(
     /** What follows the pointer. `'element'` moves the real item; `'clone'` floats a copy from the
      * start of the drag, for content that can't leave its layout. The original is the placeholder:
      * it moves to where the row will land and carries `data-sortable-source` (hidden by default;
-     * style it to show it dimmed or outlined).
+     * style it to show it dimmed or outlined). The floating copy carries `data-sortable-preview`, to
+     * style it apart from the rows in the list.
      * @default 'element' */
     previewMode?: 'element' | 'clone'
     /** Milliseconds a touch must hold a row still before a drag starts. Unset, drags start at once.
@@ -205,7 +207,14 @@ const rawProps = withDefaults(
     ui?: Partial<{
       root: UiPartValue
       item: UiPartValue
+      /**
+       * The grip button. To show it only while a row is hovered, use CSS rather than `motion`, and
+       * keep it for the keyboard and touch:
+       * `@media (hover: hover) { .ui-sortable-handle { opacity: 0 } .ui-sortable-item:is(:hover, :focus-within, [data-grabbed], [data-dragging], [data-sortable-preview]) .ui-sortable-handle { opacity: 1 } }`
+       */
       handle: UiPartValue
+      /** Wraps the `#item` slot beside the handle. */
+      content: UiPartValue
     }>
   }>(),
   {
@@ -227,6 +236,7 @@ const rawProps = withDefaults(
   },
 )
 const props = withProviderDefaults(rawProps, { motion: true })
+const motionStyle = useMotionStyle()
 const motionOff = computed(() => !props.motion)
 
 const emit = defineEmits<{
@@ -303,10 +313,10 @@ const {
   restrictToList: () => props.restrictToList,
   disabled: () => props.disabled,
   motion: () => props.motion !== false,
+  // Yours, else the style's `sortable` key; unset, the rows keep their own bounce-free spring.
   spring: () =>
-    typeof rawProps.motion === 'object'
-      ? (rawProps.motion.spring as { damping: number; response: number } | undefined)
-      : undefined,
+    ((typeof rawProps.motion === 'object' ? rawProps.motion.spring : undefined) ??
+      motionStyle?.value?.sortable?.spring) as { damping: number; response: number } | undefined,
   labelOf: (value) => {
     const item = items.value.find((candidate) => keyOf(candidate) === value)
     return item ? labelOf(item) : String(value)
@@ -351,7 +361,11 @@ const parts = useStateMotion({
   mainPart: 'root',
   motion: () => props.motion,
   root: () => root.value,
-  selectors: { root: '.ui-sortable', item: '.ui-sortable-item' },
+  selectors: {
+    root: '.ui-sortable',
+    item: '.ui-sortable-item',
+    handle: '.ui-sortable-handle',
+  },
   states: () => ({ dragging: isGrabbed.value, settling: isSettling.value }),
 })
 
@@ -490,6 +504,7 @@ const itemPart = computed(() =>
   resolveUiPart(cx, themedUi()?.item, 'ui-sortable-item', `ui-sortable-item--${props.variant}`),
 )
 const handlePart = computed(() => resolveUiPart(cx, themedUi()?.handle, 'ui-sortable-handle'))
+const contentPart = computed(() => resolveUiPart(cx, themedUi()?.content, 'ui-sortable-content'))
 
 defineExpose({
   /** Root element. */

@@ -252,8 +252,8 @@ export interface MenuItemData {
    * group label with its `items` rendered beneath it (see the `isGroup` prop of the `#item` slot).
    */
   items?: ReadonlyArray<MenuEntry<MenuItemData>>
-  /** Row tag: `'button'`, or `'a'`/`'RouterLink'` for a real link (same `as`/`attrs` convention as BreadcrumbItem). Ignored when `items` is set. */
-  as?: string
+  /** Row tag or component: `'button'`, or `'a'` or your router's link component for a real link (same `as`/`attrs` convention as BreadcrumbItem). Ignored when `items` is set. */
+  as?: string | Component
   /** Forwarded onto the rendered element, e.g. `{ href }` or `{ to }`. */
   attrs?: Record<string, unknown>
 }
@@ -376,6 +376,7 @@ import { useHoverIndicator } from '../../composables/useHoverIndicator'
 import '../shared/indicator.css'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import { themeScopeKey, useThemedUi } from '../../theme'
+import { useOwnerScope, useRootScope } from '../../composables/ownerScope'
 import { vScrollMask } from '../../directives/vScrollMask'
 
 defineOptions({ inheritAttrs: false })
@@ -458,7 +459,7 @@ function isCheckable(entry: MenuItemData): boolean {
 
 // A row with nested `items` is a submenu trigger — always a button,
 // regardless of `as` (expand-on-activate, not navigate-on-activate).
-function tagOf(entry: MenuItemData): string {
+function tagOf(entry: MenuItemData): string | Component {
   return entry.items ? 'button' : (entry.as ?? 'button')
 }
 
@@ -532,6 +533,12 @@ const themedUi = useThemedUi(
 )
 // Re-apply theme scope on Teleported node since it breaks CSS custom-property inheritance.
 const themeScope = inject(themeScopeKey, undefined)
+// A consumer's scoped CSS reaches the teleported panel.
+useOwnerScope(
+  () => positionerEl.value,
+  () => panelEl.value,
+)
+useRootScope(() => triggerWrapper.value)
 // Each level's panel carries `data-level`, so CSS can style one level, like a second menu.
 const level = inject(menuLevelKey, 0) + 1
 provide(menuLevelKey, level)
@@ -617,8 +624,12 @@ function submenuItems(i: number): ReadonlyArray<MenuEntry<MenuItemData>> | undef
   return entry && !isSeparator(entry) ? entry.items : undefined
 }
 
-function setRowEl(i: number, el: unknown) {
-  rowEls[i] = el instanceof HTMLElement ? el : null
+// A component row (a Vapor one exposes no element) resolves through its rendered root.
+function rowElOf(i: number, el: unknown): HTMLElement | null {
+  if (!el) return null
+  return (
+    elementOf(el) ?? panelEl.value?.querySelector<HTMLElement>(`[data-menu-index="${i}"]`) ?? null
+  )
 }
 
 // Stable ref callbacks: an inline arrow makes Vue call it with null, then the element, every update.
@@ -626,9 +637,10 @@ const rowRefs = new Map<number, (el: unknown) => void>()
 function rowRef(i: number) {
   let fn = rowRefs.get(i)
   if (!fn) {
-    fn = (el) => {
-      setRowEl(i, el)
-      virtualizer.measureRow(i, el instanceof HTMLElement ? el : null)
+    fn = (ref) => {
+      const el = rowElOf(i, ref)
+      rowEls[i] = el
+      virtualizer.measureRow(i, el)
     }
     rowRefs.set(i, fn)
   }

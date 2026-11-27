@@ -24,7 +24,7 @@
     :close-on-outside="closeOnOutside"
     :before-close="beforeClose"
     :force-mount="forceMount"
-    :motion="motion"
+    :motion="menuMotion"
     :teleport-to="teleportTo"
     :scroll-fade="scrollFade"
     :ui="{
@@ -115,6 +115,7 @@ export interface ContextMenuProps<T extends MenuItemData = MenuItemData> {
 <script setup lang="ts" generic="T extends MenuItemData = MenuItemData">
 import type { PopoverCloseReason } from '../../composables/usePopover'
 import type { BeforeClose, MenuMotion } from '../../motion/types'
+import { overStyleKey, useMotionStyle } from '../../motion/context'
 import './ContextMenu.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
@@ -124,11 +125,15 @@ import Menu from '../Menu/Menu.vue'
 import { focusTargetIn } from '../../composables/dom'
 import type { PopoverOpenChangeDetails } from '../../composables/usePopover'
 import { useThemedUi } from '../../theme'
+import { useOwnerScope, useRootScope } from '../../composables/ownerScope'
 
 defineOptions({ inheritAttrs: false })
 
 /** Whether the menu is open. @default false */
 const open = defineModel<boolean>('open', { default: false })
+
+// Hands a consumer's scoped CSS on to the teleported panel inside.
+useOwnerScope()
 
 const props = withDefaults(defineProps<ContextMenuProps<T>>(), {
   disabled: false,
@@ -150,6 +155,11 @@ const props = withDefaults(defineProps<ContextMenuProps<T>>(), {
   teleportTo: 'body',
   scrollFade: true,
 })
+// A style's `contextMenu` key, under your own `motion`: context menus styled apart from the `menu` key.
+const motionStyle = useMotionStyle()
+const menuMotion = computed(() =>
+  overStyleKey<MenuMotion>(motionStyle?.value?.contextMenu, props.motion),
+)
 
 const emit = defineEmits<{
   /** Fires before the menu closes, with the reason; `details.cancel()` keeps it open. */
@@ -172,6 +182,7 @@ defineSlots<{
 }>()
 
 const wrapperEl = useTemplateRef<HTMLElement>('wrapper')
+useRootScope(() => wrapperEl.value)
 const anchorEl = useTemplateRef<HTMLElement>('anchor')
 // One object for the menu to read the anchor through: the anchor landing re-renders neither.
 // On a server there's no anchor, as before (and no HTMLElement to check it against).

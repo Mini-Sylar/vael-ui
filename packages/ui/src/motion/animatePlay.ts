@@ -7,7 +7,7 @@ import { repeating } from './repeatPlan'
 import { motionOffAt, motionSpringAt } from './styleHolder'
 import { easingOf, resolveTiming, track } from './timing'
 import type { SequenceAt, SequenceStep } from './animate'
-import type { AnimateOptions, MotionTiming, MotionValues, TweenOptions } from './types'
+import type { AnimateOptions, MotionTiming, MotionValues, Spring, TweenOptions } from './types'
 import { motionWarn as warn } from './warn'
 import { groupValues, plainValues, preparePath, repeatOf, toKeyframe, toKeyframes } from './values'
 
@@ -398,16 +398,17 @@ export function playSequence(
 
 /**
  * A number from `from` to `to`: an animation with no element, so the browser eases it as it would
- * a style (any easing, a spring as `linear()`), and its progress is the value each frame.
+ * a style (any easing, a spring as `linear()`), and its progress is the value each frame. `spring`
+ * is the app's, used when `options` sets no timing.
  */
 export function tweenOn(
   from: number,
   to: number,
   options: TweenOptions,
   onUpdate: (value: number) => void,
+  spring?: Spring,
 ): Animation | undefined {
-  const root = document.documentElement
-  const { duration, easing } = resolveTiming(root, options, motionSpringAt(root))
+  const { duration, easing } = resolveTiming(document.documentElement, options, spring)
   const effect = new KeyframeEffect(null, null, {
     duration,
     easing,

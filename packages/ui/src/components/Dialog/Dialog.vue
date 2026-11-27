@@ -284,7 +284,8 @@ export interface DialogExposed {
 <!-- v-if mode: Transition owns enter/exit; forceMount: v-show + consumer drives motion. -->
 <!-- Generic over your target names, so `target('…')` autocompletes from `motion.targets`. -->
 <script setup lang="ts" generic="N extends string = string">
-import { FLING_SPRING } from '../../motion/springEasing'
+import { FLING_SPRING, springOf } from '../../motion/springEasing'
+import { motionSettingsKey, useMotionStyle } from '../../motion/context'
 import type { DialogCloseReason } from '../../composables/useDialog'
 import type { BeforeClose } from '../../motion/types'
 import './Dialog.css'
@@ -309,9 +310,10 @@ import { opener } from '../../composables/dom'
 import { useMessages, dialogMessages } from '../../messages'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import { themeScopeKey, useThemedUi } from '../../theme'
+import { useOwnerScope } from '../../composables/ownerScope'
 import { vScrollMask } from '../../directives/vScrollMask'
 import { gestureKey, useComponentMotion } from '../../motion/useComponentMotion'
-import type { MotionRef, DialogMotion, MotionValues } from '../../motion/types'
+import type { MotionRef, DialogMotion, MotionValues, Spring } from '../../motion/types'
 
 defineOptions({ inheritAttrs: false })
 
@@ -399,6 +401,12 @@ const themedUi = useThemedUi(
   () => props.ui,
 )
 const themeScope = inject(themeScopeKey, undefined)
+// A consumer's scoped CSS reaches the teleported panel.
+useOwnerScope(
+  () => rootEl.value,
+  () => overlayEl.value,
+  () => panelEl.value,
+)
 
 const {
   isClosing,
@@ -528,8 +536,24 @@ function aimAtTrigger() {
   panel.style.transformOrigin = triggerOrigin.value
 }
 
+const motionStyle = useMotionStyle()
+const motionSettings = inject(motionSettingsKey, undefined)
+// Your `motion.spring` (a Drawer's `drawer` key under it), the style's `dialog` key, the style's.
+const styleSpring = () => {
+  const own = typeof props.motion === 'object' ? props.motion.spring : undefined
+  const style = motionStyle?.value
+  return springOf((own ?? style?.dialog?.spring ?? style?.spring) as Spring | undefined)
+}
+// The close: that spring, the app's (ConfigProvider `{ spring }`), else the fling.
+const closeSpring = () =>
+  styleSpring() ?? springOf(motionSettings?.value.spring as Spring | undefined) ?? FLING_SPRING
 const DRAWER = { duration: 'var(--ui-duration-drawer)', easing: 'var(--ui-ease-drawer)' } as const
 const DRAWER_FADE = { duration: 'var(--ui-duration-drawer)', easing: 'var(--ui-ease-out)' } as const
+// The open: that spring, else the drawer tokens (which the app's `{ spring }` retimes).
+const openTiming = (fade = false) => {
+  const spring = styleSpring()
+  return spring ? { spring } : fade ? DRAWER_FADE : DRAWER
+}
 type Look = { initial: Record<string, MotionValues>; exit: Record<string, MotionValues> }
 /** Each position's built-in look: where the panel comes from, and leaves back to. */
 function builtInLook(): Look {
@@ -538,19 +562,19 @@ function builtInLook(): Look {
     const to = props.position === 'left' || props.position === 'top' ? '-100%' : '100%'
     return {
       initial: {
-        panel: { [axis]: { value: to, ...DRAWER } },
-        overlay: { opacity: { value: 0, ...DRAWER_FADE } },
+        panel: { [axis]: { value: to, ...openTiming() } },
+        overlay: { opacity: { value: 0, ...openTiming(true) } },
       },
       exit: {
         // Off screen, the drawer curve's slow end is never seen and it flings: it leaves on a spring
-        // from rest, the backdrop with it.
-        panel: { [axis]: { value: to, spring: FLING_SPRING } },
-        overlay: { opacity: { value: 0, spring: FLING_SPRING } },
+        // from rest (yours or the app's, else the fling's), the backdrop with it.
+        panel: { [axis]: { value: to, spring: closeSpring() } },
+        overlay: { opacity: { value: 0, spring: closeSpring() } },
       },
     }
   }
   const panel: MotionValues = fromTrigger.value
-    ? { opacity: 0, scale: { value: '0.5', ...DRAWER } }
+    ? { opacity: 0, scale: { value: '0.5', ...openTiming() } }
     : props.position === 'top'
       ? { opacity: 0, y: -12 }
       : props.position === 'bottom'
@@ -591,7 +615,8 @@ const motion = useComponentMotion({
   motion: () => props.motion,
   // The built-in look as data, played by the CSS engine: `{ spring }` alone keeps it, only the feel
   // changes. Plain values follow the shared timing (the enter tokens); the drawer slide and the
-  // grow from the trigger keep the drawer curve, which ConfigProvider's spring drives.
+  // grow from the trigger keep the drawer curve, which ConfigProvider's spring drives, unless a
+  // spring is set on it or its style.
   defaults: () => builtInLook().initial,
   exitDefaults: () => builtInLook().exit,
   // A style's `overlay` look is for a centred overlay: it would replace an edge panel's slide.

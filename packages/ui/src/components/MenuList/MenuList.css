@@ -16,7 +16,10 @@
     top: 0;
     inset-inline: 0;
     border-radius: calc(var(--ui-radius) - 4px);
-    background: color-mix(in oklch, var(--ui-primary) 7%, var(--ui-surface));
+    background: var(
+      --ui-menu-list-current-bg,
+      color-mix(in oklch, var(--ui-primary) 7%, var(--ui-surface))
+    );
     transition:
       translate var(--ui-duration-press) var(--ui-ease-in-out),
       block-size var(--ui-duration-press) var(--ui-ease-in-out),
@@ -24,12 +27,21 @@
   }
   /* Retarget darken to indicator via :has(). */
   .ui-menu-list:has(.ui-menu-list-item[aria-current='page']:focus-visible) .ui-menu-list-indicator {
-    background: color-mix(in oklch, var(--ui-primary) 12%, var(--ui-surface));
+    /* 12% primary by default, and a step darker than your own fill. */
+    background: color-mix(
+      in oklch,
+      var(--ui-primary) 5.4%,
+      var(--ui-menu-list-current-bg, color-mix(in oklch, var(--ui-primary) 7%, var(--ui-surface)))
+    );
   }
   @media (hover: hover) and (pointer: fine) {
     .ui-menu-list:has(.ui-menu-list-item[aria-current='page']:hover:not(:disabled))
       .ui-menu-list-indicator {
-      background: color-mix(in oklch, var(--ui-primary) 12%, var(--ui-surface));
+      background: color-mix(
+        in oklch,
+        var(--ui-primary) 5.4%,
+        var(--ui-menu-list-current-bg, color-mix(in oklch, var(--ui-primary) 7%, var(--ui-surface)))
+      );
     }
   }
   /* On the current row its own indicator darkens instead: the highlight steps aside, not stacking a second tint. */
@@ -49,7 +61,10 @@
     z-index: -1;
     inset: 0;
     border-radius: calc(var(--ui-radius) - 4px);
-    background: color-mix(in oklch, var(--ui-primary) 7%, var(--ui-surface));
+    background: var(
+      --ui-menu-list-current-bg,
+      color-mix(in oklch, var(--ui-primary) 7%, var(--ui-surface))
+    );
   }
   .ui-menu-list-item {
     /* Positioning context for item slot. */
@@ -94,7 +109,7 @@
   }
   /* Current page row styling. */
   .ui-menu-list-item[aria-current='page'] {
-    color: var(--ui-primary);
+    color: var(--ui-menu-list-current-color, var(--ui-primary));
     font-weight: 600;
   }
   /* Stay transparent to let indicator show. */

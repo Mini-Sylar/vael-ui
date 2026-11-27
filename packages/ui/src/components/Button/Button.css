@@ -10,6 +10,8 @@
     padding-inline: round(calc(var(--ui-btn-px) + 1px), 1px);
     border: 0;
     font: inherit;
+    /* As a link (`as="a"`), no underline; the link variant adds one on hover. */
+    text-decoration: none;
     font-weight: 500;
     line-height: 1;
     cursor: pointer;
@@ -193,15 +195,21 @@
     }
   }
 
-  /* The press: the box layer and the contents layer scale together from the centre. */
-  .ui-button:active:not(:disabled):not(.ui-button--disabled):not(.ui-button--loading)::before,
-  .ui-button:active:not(:disabled):not(.ui-button--disabled):not(.ui-button--loading)
+  /* The press: the box layer and the contents layer scale together from the centre; `motion: false` keeps it still. */
+  .ui-button:active:not(:disabled):not(.ui-button--disabled):not(.ui-button--loading):not(
+      [data-motion='off']
+    )::before,
+  .ui-button:active:not(:disabled):not(.ui-button--disabled):not(.ui-button--loading):not(
+      [data-motion='off']
+    )
     .ui-button-inner,
-  .ui-button:active:not(:disabled):not(.ui-button--disabled):not(.ui-button--loading)
+  .ui-button:active:not(:disabled):not(.ui-button--disabled):not(.ui-button--loading):not(
+      [data-motion='off']
+    )
     .ui-button-hold,
-  .ui-button[data-hold='holding']::before,
-  .ui-button[data-hold='holding'] .ui-button-inner,
-  .ui-button[data-hold='holding'] .ui-button-hold {
+  .ui-button[data-hold='holding']:not([data-motion='off'])::before,
+  .ui-button[data-hold='holding']:not([data-motion='off']) .ui-button-inner,
+  .ui-button[data-hold='holding']:not([data-motion='off']) .ui-button-hold {
     scale: 0.96;
   }
 

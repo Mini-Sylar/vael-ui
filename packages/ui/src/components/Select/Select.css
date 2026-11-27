@@ -50,6 +50,20 @@
     opacity: 0.5;
     cursor: not-allowed;
   }
+  /* ghost: no border or background, for a select inline in a row or toolbar; hover fills it. */
+  .ui-select-trigger--ghost {
+    border-color: transparent;
+    background: transparent;
+    transition:
+      border-color var(--ui-duration-press) ease,
+      background-color var(--ui-duration-press) ease,
+      outline-color var(--ui-duration-press) ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ui-select-trigger--ghost:hover:not(.ui-select-trigger--disabled) {
+      background: var(--ui-muted);
+    }
+  }
   /* Chips clip horizontally within fixed-height trigger. */
   .ui-select-chips {
     display: flex;

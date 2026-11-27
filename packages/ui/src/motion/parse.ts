@@ -93,6 +93,9 @@ const COMPONENTS = [
   'colorPicker',
   'separator',
   'drawer',
+  'bottomSheet',
+  'contextMenu',
+  'splitButton',
 ] as const
 // Every component key in MotionStyle, so a style for one is never dropped as unknown.
 type ComponentKey = Exclude<

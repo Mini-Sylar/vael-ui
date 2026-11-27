@@ -8,6 +8,12 @@ import { cssDuration, cssEasing } from './ease'
 const px = (v: unknown) => (typeof v === 'number' ? `${v}px` : String(v))
 const plain = (raw: unknown): unknown =>
   raw && typeof raw === 'object' && 'value' in raw ? (raw as { value: unknown }).value : raw
+// A value timed on its own: CSS has one timing for the whole first paint, so it can't say this.
+const timedOwn = (raw: unknown) =>
+  !!raw &&
+  typeof raw === 'object' &&
+  'value' in raw &&
+  ['spring', 'duration', 'easing', 'delay'].some((key) => key in raw)
 
 /**
  * The attributes that play `motion.initial` from CSS, or nothing when CSS can't say it (values
@@ -23,7 +29,7 @@ export function firstPaint(motion: TargetMotion): Record<string, unknown> | unde
   const vars: Record<string, string> = {}
   for (const [key, raw] of Object.entries(initial)) {
     const value = plain(raw)
-    if (Array.isArray(value) || value === undefined) return undefined
+    if (Array.isArray(value) || value === undefined || timedOwn(raw)) return undefined
     if (key === 'opacity') vars['--ui-appear-opacity'] = String(value)
     else if (key === 'scale') vars['--ui-appear-scale'] = String(value)
     else if (key === 'blur') vars['--ui-appear-filter'] = `blur(${px(value)})`
@@ -46,9 +52,15 @@ export function firstPaint(motion: TargetMotion): Record<string, unknown> | unde
             : cssDuration(motion.duration ?? 'enter'),
         easing: cssEasing(motion.easing ?? 'out'),
       }
-    : (({ duration, easing }) => ({ duration: `${Math.round(duration)}ms`, easing }))(
-        springEasing((motion.spring as Spring | undefined) ?? DEFAULT_SPRING),
-      )
+    : motion.spring
+      ? (({ duration, easing }) => ({ duration: `${Math.round(duration)}ms`, easing }))(
+          springEasing(motion.spring as Spring),
+        )
+      : // The app's spring: ConfigProvider sets these tokens from its own, in its scope.
+        (({ duration, easing }) => ({
+          duration: `var(--ui-duration-spring, ${Math.round(duration)}ms)`,
+          easing: `var(--ui-ease-spring, ${easing})`,
+        }))(springEasing(DEFAULT_SPRING))
   // A stagger by number reads the element's own `--i` (set it with v-for's index).
   const stagger =
     typeof motion.stagger === 'number'

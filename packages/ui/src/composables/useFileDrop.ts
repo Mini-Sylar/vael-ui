@@ -4,15 +4,22 @@ import { useEventListener } from '@vueuse/core'
 import type { ElRef } from './dom'
 
 export interface UseFileDropOptions {
-  /** Called with the dropped `File[]` — validation (accept/maxSize/maxFiles) is the caller's job. */
+  /** Called with the dropped, pasted or picked `File[]`. Checking type, size and count is the caller's job. */
   onFiles: (files: File[]) => void
   disabled?: MaybeRefOrGetter<boolean>
   /** Also takes files pasted with Ctrl/Cmd+V while focus is inside the target or the pointer is over it. @default false */
   paste?: MaybeRefOrGetter<boolean>
+  /** Native `accept` for the picker `browse()` opens: `.pdf`, `image/png`, `image/*`, comma-separated. Dropped files aren't checked against it. */
+  accept?: MaybeRefOrGetter<string | undefined>
+  /** `false` lets the picker choose one file, and passes only the first of a drop or a paste. @default true */
+  multiple?: MaybeRefOrGetter<boolean | undefined>
 }
 
 export interface UseFileDropReturn {
+  /** `true` while a drag carrying files is over the target. */
   isDragOver: Ref<boolean>
+  /** Opens the browser's file picker; the picked files go to `onFiles`. Call it from a click or a key press. */
+  browse: () => void
 }
 
 // Minimal shape of the File and Directory Entries API, which TypeScript's DOM lib types loosely.
@@ -51,12 +58,48 @@ const isEditable = (node: EventTarget | null) =>
   node instanceof HTMLElement &&
   (node.isContentEditable || node.matches('input:not([type="file"]), textarea, select'))
 
+/**
+ * Takes files dropped on, or pasted into, `targetEl`, and opens the file picker with `browse()`.
+ * Pass only the options (or `null` as the target) for a picker behind your own button, with no drop target.
+ */
+export function useFileDrop(options: UseFileDropOptions): UseFileDropReturn
 export function useFileDrop(
-  targetEl: ElRef<HTMLElement | null>,
+  targetEl: ElRef<HTMLElement | null> | null,
   options: UseFileDropOptions,
+): UseFileDropReturn
+export function useFileDrop(
+  targetOrOptions: ElRef<HTMLElement | null> | UseFileDropOptions | null,
+  maybeOptions?: UseFileDropOptions,
 ): UseFileDropReturn {
+  const options = maybeOptions ?? (targetOrOptions as UseFileDropOptions)
+  const targetEl = maybeOptions ? (targetOrOptions as ElRef<HTMLElement | null> | null) : null
   const isDragOver = shallowRef(false)
   let depth = 0
+
+  // One file unless `multiple` allows more, from any source.
+  function deliver(files: File[]) {
+    options.onFiles(toValue(options.multiple) === false ? files.slice(0, 1) : files)
+  }
+
+  // The picker input is made on first use, never on mount, and stays detached from the page.
+  let picker: HTMLInputElement | undefined
+  function browse() {
+    if (isDisabled() || typeof document === 'undefined') return
+    if (!picker) {
+      const input = (picker = document.createElement('input'))
+      input.type = 'file'
+      input.addEventListener('change', () => {
+        const files = Array.from(input.files ?? [])
+        // Cleared, so picking the same file again still fires `change`.
+        input.value = ''
+        if (files.length > 0 && !isDisabled()) deliver(files)
+      })
+    }
+    picker.accept = toValue(options.accept) ?? ''
+    picker.multiple = toValue(options.multiple) ?? true
+    picker.click()
+  }
+  if (!targetEl) return { isDragOver, browse }
 
   function isDisabled(): boolean {
     return toValue(options.disabled) ?? false
@@ -100,12 +143,12 @@ export function useFileDrop(
       )
       void Promise.all(pending).then((lists) => {
         const files = lists.flat().filter(Boolean)
-        if (files.length > 0 && !isDisabled()) options.onFiles(files)
+        if (files.length > 0 && !isDisabled()) deliver(files)
       })
       return
     }
     const files = Array.from(transfer?.files ?? [])
-    if (files.length > 0) options.onFiles(files)
+    if (files.length > 0) deliver(files)
   }
   watch(isDisabled, (disabled) => disabled && reset())
 
@@ -121,7 +164,7 @@ export function useFileDrop(
     const files = Array.from(event.clipboardData?.files ?? [])
     if (files.length === 0) return
     event.preventDefault()
-    options.onFiles(files)
+    deliver(files)
   }
   useEventListener(targetEl, 'paste', onPaste)
   useEventListener(targetEl, 'pointerenter', () => (hovered.value = !!toValue(options.paste)))
@@ -136,5 +179,5 @@ export function useFileDrop(
     },
   )
 
-  return { isDragOver }
+  return { isDragOver, browse }
 }

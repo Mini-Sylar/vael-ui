@@ -7,6 +7,7 @@
     autocomplete="off"
     role="spinbutton"
     :size="props.size"
+    :variant="props.variant"
     :disabled="isDisabled"
     :readonly="readonly"
     :invalid="isInvalid"
@@ -195,6 +196,10 @@ const rawProps = withDefaults(
     allowEmpty?: boolean
     /** Control size. @default 'md' */
     size?: 'sm' | 'md' | 'lg'
+    /** `'ghost'` drops the field's border and background, like Input's, for a field inline in a row
+     * or toolbar. `'plain'` drops the whole frame, for a field inside your own frame.
+     * @default 'outline' */
+    variant?: 'outline' | 'ghost' | 'plain'
     /** Disables the input and blocks interaction. A disabled parent Field also disables it. @default false */
     disabled?: boolean
     /** Makes the value read-only while keeping it focusable and selectable. @default false */

@@ -32,13 +32,17 @@ export function omitAttrs(attrs: Record<string, unknown>, keys: readonly string[
 const FOCUS_LISTENERS = ['onFocus', 'onBlur']
 
 // Wrapper-rooted controls send `id` and `aria-*` to the inner input, where a label can name it.
-export function useControlAttrs(attrs: Record<string, unknown>) {
+// `ownListeners` stay off the root too: the control forwards those itself.
+export function useControlAttrs(
+  attrs: Record<string, unknown>,
+  ownListeners: readonly string[] = FOCUS_LISTENERS,
+) {
   const isControlAttr = (key: string) => key === 'id' || key.startsWith('aria-')
   const pick = (control: boolean) =>
     computed(() =>
       Object.fromEntries(
         Object.entries(attrs).filter(
-          ([key]) => isControlAttr(key) === control && (control || !FOCUS_LISTENERS.includes(key)),
+          ([key]) => isControlAttr(key) === control && (control || !ownListeners.includes(key)),
         ),
       ),
     )

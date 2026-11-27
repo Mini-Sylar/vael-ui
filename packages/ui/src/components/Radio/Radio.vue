@@ -9,7 +9,7 @@
     @focusout="focusEvents.onFocusout"
     v-bind="rootAttrs"
   >
-    <span class="ui-radio-frame">
+    <span :class="framePart.class" :style="framePart.style">
       <input
         ref="inputEl"
         type="radio"
@@ -20,6 +20,7 @@
         :checked="isChecked"
         :disabled="isDisabled"
         @change="onNativeChange"
+        @click="onNativeClick"
         v-bind="inputAttrs"
       />
       <span
@@ -28,10 +29,14 @@
         :style="controlPart.style"
         aria-hidden="true"
       >
-        <span ref="dotEl" class="ui-radio-dot" />
+        <span ref="dotEl" :class="dotPart.class" :style="dotPart.style" />
       </span>
     </span>
-    <span v-if="label || $slots.default || description" class="ui-radio-text">
+    <span
+      v-if="label || $slots.default || description"
+      :class="textPart.class"
+      :style="textPart.style"
+    >
       <span v-if="label || $slots.default" :class="labelPart.class" :style="labelPart.style">
         <slot :checked="isChecked">{{ label }}</slot>
       </span>
@@ -50,7 +55,11 @@ import '../shared/tokens.css'
 import '../../motion/timing.css'
 import { computed, inject, nextTick, onMounted, useAttrs, useId, useTemplateRef } from 'vue'
 import { radioGroupKey } from '../RadioGroup/RadioGroup.vue'
-import { useControlAttrs, useFocusEvents } from '../../composables/forwardedListeners'
+import {
+  useControlAttrs,
+  useFocusEvents,
+  useForwardedListener,
+} from '../../composables/forwardedListeners'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'
@@ -60,7 +69,10 @@ import type { RadioMotion } from '../../motion/types'
 defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
-const { rootAttrs, inputAttrs } = useControlAttrs(attrs)
+// A click on the label reaches the root twice (the label, then the input it activates): the
+// consumer's `@click` is called once, from the input's.
+const { rootAttrs, inputAttrs } = useControlAttrs(attrs, ['onFocus', 'onBlur', 'onClick'])
+const forward = useForwardedListener(attrs)
 const focusEvents = useFocusEvents(attrs, () => root.value)
 const rawProps = withDefaults(
   defineProps<{
@@ -82,7 +94,14 @@ const rawProps = withDefaults(
     /** Class and style overrides for each part. */
     ui?: Partial<{
       root: UiPartValue
+      /** The box that sizes the circle; set `inlineSize` and `blockSize` here for a bigger swatch. */
+      frame: UiPartValue
+      /** The circle. */
       control: UiPartValue
+      /** The dot inside the circle while selected. */
+      dot: UiPartValue
+      /** The wrapper around the label and the description, for laying them out in a custom tile. */
+      text: UiPartValue
       label: UiPartValue
       description: UiPartValue
     }>
@@ -107,6 +126,10 @@ const isDisabled = computed(() => props.disabled || ctx.disabled())
 
 function onNativeChange() {
   ctx.select(props.value)
+}
+
+function onNativeClick(event: MouseEvent) {
+  forward('onClick', event)
 }
 
 const dataState = computed(() => (isChecked.value ? 'checked' : 'unchecked'))
@@ -157,7 +180,10 @@ const rootPart = computed(() =>
     !props.motion && 'ui-radio--no-anim',
   ),
 )
+const framePart = computed(() => resolveUiPart(cx, themedUi()?.frame, 'ui-radio-frame'))
 const controlPart = computed(() => resolveUiPart(cx, themedUi()?.control, 'ui-radio-control'))
+const dotPart = computed(() => resolveUiPart(cx, themedUi()?.dot, 'ui-radio-dot'))
+const textPart = computed(() => resolveUiPart(cx, themedUi()?.text, 'ui-radio-text'))
 const labelPart = computed(() => resolveUiPart(cx, themedUi()?.label, 'ui-radio-label'))
 const descriptionPart = computed(() =>
   resolveUiPart(cx, themedUi()?.description, 'ui-radio-description'),

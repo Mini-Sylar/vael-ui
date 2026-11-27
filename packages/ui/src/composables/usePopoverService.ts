@@ -10,6 +10,7 @@ import {
   watch,
 } from 'vue'
 import { isClient } from '@vueuse/core'
+import { callerScopeIds } from './ownerScope'
 import type { ComponentProps } from 'vue-component-type-helpers'
 import type { PopoverProps } from '../components/Popover/Popover.vue'
 import type { PopoverOpenChangeDetails } from './usePopover'
@@ -70,6 +71,8 @@ export interface DynamicPopoverEntry {
   close: (result?: unknown) => void
   /** Called on `after-leave`: the exit has finished, so the entry can go. */
   left?: () => void
+  /** The opener's scoped-CSS id, when opened in its setup: its `ui` classes reach the panel. */
+  scopeIds?: readonly string[]
 }
 
 // Only if `after-leave` never comes: the entry goes once its exit has finished, not on a guess.
@@ -106,6 +109,7 @@ export function openPopover<D = unknown, T = unknown, C extends Component = Comp
     id,
     component: markRaw(component),
     componentProps,
+    scopeIds: callerScopeIds(),
     popoverProps,
     data,
     panelEl: null,

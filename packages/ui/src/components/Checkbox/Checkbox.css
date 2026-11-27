@@ -72,6 +72,10 @@
     background: currentColor;
     opacity: 0;
   }
+  /* An #indicator mark draws the indeterminate state itself. */
+  .ui-checkbox-box--custom::after {
+    content: none;
+  }
   .ui-checkbox-check path {
     stroke-dasharray: 16;
     stroke-dashoffset: 16;

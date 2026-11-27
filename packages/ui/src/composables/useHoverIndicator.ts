@@ -5,6 +5,7 @@ import type { IndicatorMode, UseTabIndicatorReturn } from './useTabIndicator'
 import type { ElRef } from './dom'
 import { loadHoverHandoff, loadTabIndicator } from './lazyParts'
 import { injectDefaults, runOutside } from '../config'
+import { onLayoutMove } from '../motion/layoutMoved'
 
 export interface UseHoverIndicatorOptions {
   /** The rows the indicator moves between, matched inside `listEl`. */
@@ -164,6 +165,12 @@ export function useHoverIndicator(
   // VueUse re-binds when the list element changes and unbinds with the scope.
   useEventListener(listEl, Object.keys(on), (event: Event) =>
     on[event.type as keyof typeof on](event as never),
+  )
+  // Rows sliding to new places (a row above left): it goes to where the hovered row comes to rest.
+  onScopeDispose(
+    onLayoutMove((parent) => {
+      if (current && listEl.value?.contains(parent)) indicator.update()
+    }),
   )
   // A removed list lets go of its last row.
   watch(listEl, () => {

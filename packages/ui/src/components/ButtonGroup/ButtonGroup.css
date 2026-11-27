@@ -8,29 +8,34 @@
   .ui-button-group > .ui-button {
     position: relative;
   }
-  .ui-button-group:not(.ui-button-group--vertical) > .ui-button:not(:first-child) {
+  /* Separate: the buttons keep their own shape, a gap apart, and wrap when the row runs out. */
+  .ui-button-group--separate {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .ui-button-group--attached:not(.ui-button-group--vertical) > .ui-button:not(:first-child) {
     margin-inline-start: -1px;
     border-start-start-radius: 0;
     border-end-start-radius: 0;
   }
-  .ui-button-group:not(.ui-button-group--vertical) > .ui-button:not(:last-child) {
+  .ui-button-group--attached:not(.ui-button-group--vertical) > .ui-button:not(:last-child) {
     border-start-end-radius: 0;
     border-end-end-radius: 0;
   }
-  .ui-button-group--vertical > .ui-button:not(:first-child) {
+  .ui-button-group--attached.ui-button-group--vertical > .ui-button:not(:first-child) {
     margin-block-start: -1px;
     border-start-start-radius: 0;
     border-start-end-radius: 0;
   }
-  .ui-button-group--vertical > .ui-button:not(:last-child) {
+  .ui-button-group--attached.ui-button-group--vertical > .ui-button:not(:last-child) {
     border-end-start-radius: 0;
     border-end-end-radius: 0;
   }
   /* Grows by the next segment's 1px overlap to keep a 24px target (WCAG 2.5.8). */
-  .ui-button-group:not(.ui-button-group--vertical) > .ui-button:not(:last-child) {
+  .ui-button-group--attached:not(.ui-button-group--vertical) > .ui-button:not(:last-child) {
     min-inline-size: calc(24px + 1px);
   }
-  .ui-button-group--vertical > .ui-button:not(:last-child) {
+  .ui-button-group--attached.ui-button-group--vertical > .ui-button:not(:last-child) {
     min-block-size: calc(24px + 1px);
   }
   /* A pressed segment sits above its neighbours so its whole border shows. */

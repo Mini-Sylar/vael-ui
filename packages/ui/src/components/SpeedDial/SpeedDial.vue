@@ -326,7 +326,7 @@ watch(open, (value) => {
 })
 
 // useLayer ensures Escape applies only to topmost open layer.
-const layer = useLayer()
+const layer = useLayer({ overlay: true })
 watch(open, (value) => (value ? layer.push() : layer.pop()), { flush: 'post' })
 onMounted(() => {
   if (open.value) layer.push()

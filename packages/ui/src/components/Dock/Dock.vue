@@ -166,13 +166,14 @@ const parts = useStateMotion({
   }),
 })
 
-// Magnification chases the pointer on your spring: your own, then the style's, then the app's.
+// Magnification chases the pointer on your spring: your own, the style's `dock`, the style's, the app's.
 const motionStyle = useMotionStyle()
 const providerDefaults = inject(defaultsKey, undefined)
 function magnifySpring() {
   const own = props.motion
   return springOf(
     ((typeof own === 'object' && own.spring) ||
+      motionStyle?.value?.dock?.spring ||
       motionStyle?.value?.spring ||
       providerDefaults?.value.spring) as Spring | undefined,
   )

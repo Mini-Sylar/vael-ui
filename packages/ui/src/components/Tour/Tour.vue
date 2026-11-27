@@ -198,6 +198,7 @@ import { useThemedUi } from '../../theme'
 import { ssrDocument } from '../../ssr'
 import { useMessages, tourMessages } from '../../messages'
 import { withProviderDefaults } from '../../config'
+import { useOwnerScope } from '../../composables/ownerScope'
 
 // Two roots: attrs go to the popover panel, like Popover's own.
 defineOptions({ inheritAttrs: false })
@@ -219,6 +220,9 @@ const rawProps = withDefaults(defineProps<TourProps<T>>(), {
   motion: undefined,
 })
 // Own or provider `false`: both turn the glide off. There are no events to hand over.
+// Hands a consumer's scoped CSS on to the teleported panel inside.
+useOwnerScope()
+
 const props = withProviderDefaults(rawProps, { motion: true })
 
 const emit = defineEmits<{
@@ -417,7 +421,12 @@ watch(
 )
 
 // One shared-stack layer for the spotlight+panel pair (panel = index + 1, always above its own spotlight), reclaimed to the top after every onBeforeEnter (which often opens another overlay to reveal its target) - keyed off isTransitioning, not currentIndex, since goTo(0, 'open') never actually changes currentIndex from its default.
-const layer = useLayer({ scope: container, content: () => popoverPanelEl.value })
+const layer = useLayer({
+  scope: container,
+  content: () => popoverPanelEl.value,
+  overlay: true,
+  modal: () => props.modal && !container.value,
+})
 function reclaimTop() {
   layer.pop()
   layer.push()

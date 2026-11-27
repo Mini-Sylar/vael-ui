@@ -74,6 +74,7 @@
           tabindex="-1"
           :data-state="menuOpen ? 'open' : 'closed'"
           :data-invalid="isInvalid || undefined"
+          :data-disabled="isDisabled || undefined"
           :data-placeholder="isEmpty || undefined"
           @click="onTriggerClick"
           @focus="focusControl"
@@ -318,6 +319,7 @@ import { useMessages, cascadeSelectMessages } from '../../messages'
 import { useClassMerge, resolveUiPart, splitUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'
+import { useOwnerScope } from '../../composables/ownerScope'
 
 defineOptions({ inheritAttrs: false })
 
@@ -359,6 +361,9 @@ const rawProps = withDefaults(
     invalid?: boolean
     /** Control size. @default 'md' */
     size?: 'sm' | 'md' | 'lg'
+    /** `'ghost'` drops the trigger's border and background, for a select inline in a row or toolbar;
+     * the chevron stays (hide it with `ui.chevron`). @default 'outline' */
+    variant?: 'outline' | 'ghost'
     /** Renders hidden inputs so a plain `<form>` post carries the selection. */
     name?: string
     /** Which side of the trigger the panel opens on. @default 'bottom' */
@@ -452,6 +457,9 @@ const rawProps = withDefaults(
     ui: undefined,
   },
 )
+// Hands a consumer's scoped CSS on to the teleported panel inside.
+useOwnerScope()
+
 const props = withProviderDefaults(rawProps, { size: 'md', motion: true })
 const valueSwap = useValueSwap(() => props.motion)
 
@@ -924,6 +932,7 @@ const triggerClass = computed(() =>
     'ui-cascade-select-trigger',
     `ui-cascade-select-trigger--${props.size}`,
     isDisabled.value && 'ui-cascade-select-trigger--disabled',
+    props.variant === 'ghost' && 'ui-cascade-select-trigger--ghost',
     triggerSplit.value.class,
     attrs.class as string | undefined,
   ),

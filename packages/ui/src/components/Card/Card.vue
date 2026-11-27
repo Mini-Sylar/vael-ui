@@ -40,8 +40,9 @@
 import './Card.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { nativeTag } from '../../composables/dom'
+import { elementOf, nativeTag } from '../../composables/dom'
 import { computed, useAttrs, useTemplateRef } from 'vue'
+import type { Component } from 'vue'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'
@@ -57,9 +58,9 @@ const props = withDefaults(
     title?: string
     /** Default header description; the `#header` slot replaces it. */
     description?: string
-    /** Root tag; use `'a'` or `'button'` for a fully interactive card. @default 'div' */
-    as?: string
-    /** Adds a hover and press affordance. Always on when `as` is `'a'` or `'button'`. @default false */
+    /** Root tag or component; use `'a'`, `'button'` or your router's link component for a fully interactive card. @default 'div' */
+    as?: string | Component
+    /** Adds a hover and press affordance. Always on when the card renders as a link or button. @default false */
     interactive?: boolean
     /** How it moves: its parts' appearance (`{ initial: { root: { opacity: 0, y: 8 } } }`) and, on an interactive card, its press states (`{ states: { active: { root: { scale: '0.98' } } } }`). `false` turns its own animation off. */
     motion?: CardMotion
@@ -90,13 +91,23 @@ defineSlots<{
   footer(): unknown
 }>()
 
-const isInteractive = computed(() => props.interactive || props.as === 'a' || props.as === 'button')
-
-const root = useTemplateRef<HTMLElement>('root')
+const rootRef = useTemplateRef<unknown>('root')
 const headerEl = useTemplateRef<HTMLElement>('headerEl')
 const titleEl = useTemplateRef<HTMLElement>('titleEl')
 const descriptionEl = useTemplateRef<HTMLElement>('descriptionEl')
 const bodyEl = useTemplateRef<HTMLElement>('bodyEl')
+// A component `as` (a Vapor one exposes no element) resolves through its rendered root.
+const root = computed(
+  () => elementOf(rootRef.value) ?? bodyEl.value?.closest<HTMLElement>('.ui-card') ?? null,
+)
+// A component `as` (a router link) counts once it renders a link or button.
+const isInteractive = computed(
+  () =>
+    props.interactive ||
+    props.as === 'a' ||
+    props.as === 'button' ||
+    /^(A|BUTTON)$/.test(root.value?.tagName ?? ''),
+)
 const footerEl = useTemplateRef<HTMLElement>('footerEl')
 // By ref, not class: a card nested in its body must not lend its parts.
 const parts = useStateMotion({

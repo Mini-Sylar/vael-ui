@@ -209,6 +209,7 @@ import { useMessages, colorPickerMessages } from '../../messages'
 import { useFormReset } from '../../composables/useFormReset'
 import { useStateMotion } from '../../motion/useStateMotion'
 import type { ColorPickerMotion, PopoverMotion } from '../../motion/types'
+import { useOwnerScope } from '../../composables/ownerScope'
 
 defineOptions({ inheritAttrs: false })
 
@@ -263,6 +264,9 @@ const rawProps = withDefaults(
     motion: undefined,
   },
 )
+// Hands a consumer's scoped CSS on to the teleported panel inside.
+useOwnerScope()
+
 const props = withProviderDefaults(rawProps, { motion: true })
 
 defineSlots<{

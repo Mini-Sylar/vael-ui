@@ -1,5 +1,6 @@
 <template>
-  <nav
+  <component
+    :is="nativeTag(props.as)"
     ref="list"
     :class="rootPart.class"
     :style="rootPart.style"
@@ -10,8 +11,8 @@
     <div
       v-if="hasActiveMatch"
       ref="pageIndicatorEl"
-      class="ui-menu-list-indicator"
-      :style="indicatorStyle"
+      :class="indicatorPart.class"
+      :style="[indicatorPart.style, indicatorStyle]"
       aria-hidden="true"
     />
     <div
@@ -68,7 +69,7 @@
         </slot>
       </component>
     </template>
-  </nav>
+  </component>
 </template>
 
 <script lang="ts">
@@ -87,6 +88,12 @@ export interface MenuListProps<T extends MenuItemData = MenuItemData> {
   items?: ReadonlyArray<MenuEntry<T>>
   /** `value` of the current page; the matching row gets `aria-current="page"`. */
   active?: string | number | null
+  /**
+   * Root tag. A `<nav>` landmark by default: give it an `aria-label` when the page has more than one,
+   * and set `'div'` when the list already sits inside your own `<nav>`.
+   * @default 'nav'
+   */
+  as?: string
   /** Class and style overrides for each part. */
   ui?: Partial<{
     root: UiPartValue
@@ -94,6 +101,8 @@ export interface MenuListProps<T extends MenuItemData = MenuItemData> {
     separator: UiPartValue
     /** The icon at the start of an item or group label. */
     icon: UiPartValue
+    /** The current page's fill, sliding between rows. Set `--ui-menu-list-current-bg` and `--ui-menu-list-current-color` on `root` to recolour it and the current row's text. */
+    indicator: UiPartValue
   }>
   /** How it moves: its appearance, row by row (`{ initial: { item: { opacity: 0, x: -4 } }, stagger: 0.03 }`), over `root`, `item` and the current page's `indicator`. `spring` retimes the indicator; `move` hands its moves to your own animation. `false` turns its own animation off. */
   motion?: MenuListMotion
@@ -111,6 +120,7 @@ import '../shared/tokens.css'
 import '../../motion/timing.css'
 import { nativeTag } from '../../composables/dom'
 import { computed, useAttrs, useTemplateRef } from 'vue'
+import type { Component } from 'vue'
 import { useMenu } from '../../composables/useMenu'
 import { useTabIndicator } from '../../composables/useTabIndicator'
 import { useHoverIndicator } from '../../composables/useHoverIndicator'
@@ -124,6 +134,7 @@ defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
 const props = withDefaults(defineProps<MenuListProps<T>>(), {
+  as: 'nav',
   // Absent must read as unset, not `false` (Vue's boolean casting would turn motion off).
   motion: undefined,
 })
@@ -160,7 +171,7 @@ interface FlatSeparator {
 
 // Row tag: 'button' by default (existing behavior, unaffected), or the
 // consumer's own `as` for a real link — see MenuItemData.
-function tagOf(entry: MenuItemData): string {
+function tagOf(entry: MenuItemData): string | Component {
   return entry.as ?? 'button'
 }
 
@@ -256,6 +267,9 @@ const themedUi = useThemedUi(
 
 const rootPart = computed(() => resolveUiPart(cx, themedUi()?.root, 'ui-menu-list'))
 const iconPart = computed(() => resolveUiPart(cx, themedUi()?.icon, 'ui-menu-list-item-icon'))
+const indicatorPart = computed(() =>
+  resolveUiPart(cx, themedUi()?.indicator, 'ui-menu-list-indicator'),
+)
 const separatorPart = computed(() =>
   resolveUiPart(cx, themedUi()?.separator, 'ui-menu-list-separator'),
 )

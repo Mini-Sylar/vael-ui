@@ -30,7 +30,10 @@
               {{ item.label }}
             </slot>
           </BreadcrumbItem>
-          <BreadcrumbSeparator v-if="index < items.length - 1" />
+          <BreadcrumbSeparator v-if="$slots.separator && hasSeparator(index)"
+            ><slot name="separator"
+          /></BreadcrumbSeparator>
+          <BreadcrumbSeparator v-else-if="hasSeparator(index)" />
         </template>
       </TransitionGroup>
       <slot v-else />
@@ -44,8 +47,8 @@ import type { Component } from 'vue'
 export interface BreadcrumbItemData {
   label: string
   icon?: Component
-  /** Link tag for this crumb, such as `'a'` (default) or a registered router-link component name. Has no effect when `current` is `true`. */
-  as?: string
+  /** Link tag or component for this crumb, such as `'a'` (default) or your router's link component. Has no effect when `current` is `true`. */
+  as?: string | Component
   /** Defaults to `true` for the last item, `false` otherwise. */
   current?: boolean
   /** Extra attributes for the rendered `BreadcrumbItem`, such as `{ href: '/docs' }` for `<a>` or `{ to: '/docs' }` for a router link. */
@@ -84,6 +87,12 @@ const props = withDefaults(
      * @default false
      */
     wrap?: boolean
+    /**
+     * Adds a separator after the last crumb too, for a trail that leads into a title beside it
+     * ("Docs / Guides /"). Give the last item `current: false` when that title is the current page.
+     * @default false
+     */
+    trailingSeparator?: boolean
     /** How it moves: its appearance, crumb by crumb (`{ initial: { item: { opacity: 0, x: -4 } }, stagger: 0.03 }`). Crumbs a new path adds or removes come and go the same way. `false` turns its own animation off. */
     motion?: BreadcrumbMotion
     /** Class and style overrides for each part. */
@@ -96,6 +105,7 @@ const props = withDefaults(
   }>(),
   {
     wrap: false,
+    trailingSeparator: false,
     // Absent must read as unset, not `false` (Vue's boolean casting would turn motion off).
     motion: undefined,
   },
@@ -106,12 +116,18 @@ defineSlots<{
   default(): unknown
   /** Custom label content for each crumb when you pass `items`. Falls back to plain text. */
   item(props: { item: T; index: number }): unknown
+  /** Replaces the chevron between crumbs when you pass `items`. Compose `BreadcrumbSeparator` children for one each. */
+  separator(): unknown
 }>()
 
 const messages = useMessages({ breadcrumb: breadcrumbMessages })
 const ariaLabel = computed(() => props.ariaLabel ?? messages.value.breadcrumb.label)
 
 const root = useTemplateRef<HTMLElement>('root')
+// Between crumbs, and after the last one with `trailingSeparator`.
+function hasSeparator(index: number): boolean {
+  return index < props.items!.length - 1 || props.trailingSeparator
+}
 // A crumb by its link, or its label: a new path adds and removes crumbs instead of relabelling them.
 function crumbKey(item: T, index: number): string {
   const href = item.attrs?.href ?? item.attrs?.to

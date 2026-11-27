@@ -131,6 +131,7 @@ import { omitAttrs } from '../../composables/forwardedListeners'
 import type { ToastEntry, ToastId } from '../../composables/useToast'
 import { useMessages, toastMessages, toasterMessages } from '../../messages'
 import { themeScopeKey, useThemedUi } from '../../theme'
+import { stampScope, useOwnerScope } from '../../composables/ownerScope'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import StatusIcon from '../internal/StatusIcon.vue'
@@ -138,8 +139,8 @@ import { getFocusable, transitionGroupRef, useDOMTarget } from '../../composable
 import type { DOMTarget } from '../../composables/dom'
 import { focusIsFromKeyboard } from '../../composables/useFocusVisible'
 import { useComponentList } from '../../motion/useMotion'
-import { useMotionStyle } from '../../motion/context'
-import type { ToasterMotion } from '../../motion/types'
+import { motionSettingsKey, useMotionStyle } from '../../motion/context'
+import type { Spring, ToasterMotion } from '../../motion/types'
 import { loadToastStates, loadToastSwipe } from '../../composables/lazyParts'
 import { springOf } from '../../motion/springNames'
 
@@ -257,6 +258,8 @@ const visibility = useDocumentVisibility()
 const toasterEl = shallowRef<HTMLElement | null>(null)
 const groupKey = useId()
 const registerToaster = transitionGroupRef(toasterEl, groupKey)
+// A consumer's scoped CSS reaches the teleported list and its cards.
+const ownerScope = useOwnerScope(() => toasterEl.value)
 
 // Pinned toasts sit in their own section past the stack; only the stack collapses and queues.
 const stack = computed(() => toasts.value.filter((t) => !t.pinned))
@@ -267,6 +270,7 @@ const rendered = computed(() => [...visible.value, ...pinned.value])
 
 // `states`: a toast moving into a variant (a promise toast landing on success or error) plays
 // that state on its parts. The player loads only when states are set.
+const motionSettings = inject(motionSettingsKey, undefined)
 const ownMotion = () =>
   (typeof rawProps.motion === 'object' ? rawProps.motion : style?.value?.toaster) as
     | Exclude<ToasterMotion, boolean>
@@ -280,7 +284,17 @@ watch(
   async (key) => {
     if (!key) return
     toastStates ??= (await loadToastStates()).createToastStates()
-    toastStates.sync(rendered.value, cardEls, ownMotion()!, springOf(style?.value?.spring))
+    // Under its own: the style's `toaster`, the style's, then the app's (ConfigProvider `{ spring }`).
+    const fallback =
+      (style?.value?.toaster?.spring as Spring | undefined) ??
+      style?.value?.spring ??
+      motionSettings?.value.spring
+    toastStates.sync(
+      rendered.value,
+      cardEls,
+      ownMotion()!,
+      springOf(fallback) as Spring | undefined,
+    )
   },
   { flush: 'post' },
 )
@@ -307,6 +321,7 @@ function recordHeight(id: ToastId, el: HTMLElement, h = el.offsetHeight) {
 
 function registerCard(id: ToastId, el: Element | null) {
   if (!(el instanceof HTMLElement)) return
+  stampScope(el, ownerScope())
   cardEls.set(id, el)
   if (resizeObservers.has(id)) return
   const observer = new ResizeObserver(([entry]) => {

@@ -1033,7 +1033,7 @@ export type SkeletonPart = 'root'
 export type SkeletonMotion = ComponentMotion<{ parts: SkeletonPart }>
 
 /** Sortable's parts, by their `ui` names: the elements its `motion` can animate. */
-export type SortablePart = 'root' | 'item'
+export type SortablePart = 'root' | 'item' | 'handle'
 /** Sortable: its appearance, row by row, and states. */
 export type SortableMotion = WithStagger<
   ComponentMotion<{ parts: SortablePart; states: 'dragging' | 'settling' }>
@@ -1181,10 +1181,16 @@ export interface MotionStyle {
   dialog?: Omit<Exclude<DialogMotion, boolean>, 'linked'>
   /** Drawers, over `dialog`: a drawer's look apart from a dialog's. */
   drawer?: Omit<Exclude<DialogMotion, boolean>, 'linked'>
+  /** Bottom sheets, over `dialog`: a sheet's look apart from a dialog's. */
+  bottomSheet?: Omit<Exclude<DialogMotion, boolean>, 'linked'>
   popover?: Exclude<PopoverMotion, boolean>
   /** Tour's glide between steps: a spring, or a duration with an easing. Its callout follows `popover`. */
   tour?: MotionTiming
   menu?: Exclude<MenuMotion, boolean>
+  /** Context menus, over `menu`: a context menu's look apart from a dropdown's. */
+  contextMenu?: Exclude<MenuMotion, boolean>
+  /** Split buttons' menus, over `menu`. */
+  splitButton?: Exclude<MenuMotion, boolean>
   toaster?: Exclude<ToasterMotion, boolean>
   tabs?: Exclude<TabsMotion, boolean>
   input?: Exclude<InputMotion, boolean>

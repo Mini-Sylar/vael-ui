@@ -149,7 +149,16 @@
                 :aria-label="scope.node.label"
                 @update:model-value="scope.toggleSelect"
               />
-              <span :class="labelPart.class" :style="labelPart.style">{{ scope.node.label }}</span>
+              <span :class="labelPart.class" :style="labelPart.style"
+                ><slot
+                  name="label"
+                  :node="scope.node as T"
+                  :depth="scope.depth"
+                  :expanded="scope.expanded"
+                  :checked="scope.checked"
+                  >{{ scope.node.label }}</slot
+                ></span
+              >
               <svg
                 v-if="selectionMode === 'single' && scope.checked"
                 class="ui-tree-check ui-tick"
@@ -257,6 +266,8 @@ export interface TreeRowContext {
   onRowClick: (node: TreeNode, event: MouseEvent) => void
   isVisible: (node: TreeNode) => boolean
   nodePart: (node: TreeNode, selected: boolean) => { class: string; style: UiPartStyle | undefined }
+  branchPart: { class: string; style: UiPartStyle | undefined }
+  groupPart: { class: string; style: UiPartStyle | undefined }
   findNode: (value: string | number) => TreeNode | undefined
   findParent: (value: string | number) => TreeNode | null
   removeNode: (value: string | number) => boolean
@@ -433,7 +444,12 @@ const rawProps = withDefaults(
     /** Class and style overrides for each part. */
     ui?: Partial<{
       list: UiPartValue
+      /** Each row. Set `--ui-tree-selected-bg` here or on `list` to recolour the selected row's tint. */
       node: UiPartValue
+      /** The wrapper around each row and, for an open folder, its children. Leaves have one too. */
+      branch: UiPartValue
+      /** The block that holds a folder's children, under its row. */
+      group: UiPartValue
       filter: UiPartValue
       empty: UiPartValue
       chevron: UiPartValue
@@ -512,6 +528,8 @@ defineSlots<{
     findParent: (value: string | number) => T | null
     removeNode: (value: string | number) => boolean
   }): unknown
+  /** Replaces a row's text only; its chevron, checkbox, indent and check mark stay. */
+  label(props: { node: T; depth: number; expanded: boolean; checked: boolean }): unknown
   /** Replaces the empty-state row shown when no rows are visible. */
   empty(): unknown
 }>()
@@ -1394,6 +1412,8 @@ const cx = useClassMerge()
 const themedUi = useThemedUi<{
   list: UiPartValue
   node: UiPartValue
+  branch: UiPartValue
+  group: UiPartValue
   filter: UiPartValue
   empty: UiPartValue
   chevron: UiPartValue
@@ -1412,6 +1432,8 @@ const listPart = computed(() => resolveUiPart(cx, themedUi()?.list, 'ui-tree-lis
 const emptyPart = computed(() => resolveUiPart(cx, themedUi()?.empty, 'ui-tree-empty'))
 const chevronPart = computed(() => resolveUiPart(cx, themedUi()?.chevron, 'ui-tree-chevron'))
 const labelPart = computed(() => resolveUiPart(cx, themedUi()?.label, 'ui-tree-label'))
+const branchPart = computed(() => resolveUiPart(cx, themedUi()?.branch, 'ui-tree-node'))
+const groupPart = computed(() => resolveUiPart(cx, themedUi()?.group, 'ui-tree-rows'))
 const filterIconPart = computed(() =>
   resolveUiPart(cx, themedUi()?.filterIcon, 'ui-tree-search-icon'),
 )
@@ -1475,6 +1497,8 @@ provide<TreeRowContext>(
     onRowClick,
     isVisible,
     nodePart,
+    branchPart,
+    groupPart,
     findNode,
     findParent,
     removeNode,

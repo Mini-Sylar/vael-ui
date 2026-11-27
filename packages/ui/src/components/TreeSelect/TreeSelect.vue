@@ -8,6 +8,7 @@
     tabindex="-1"
     :data-state="open ? 'open' : 'closed'"
     :data-invalid="isInvalid || undefined"
+    :data-disabled="isDisabled || undefined"
     @click="onTriggerClick"
     @focus="focusControl"
     @focusin="focusEvents.onFocusin"
@@ -137,6 +138,7 @@
               scrollFade,
               treeUi,
               $slots.node,
+              $slots.label,
               $slots.empty,
             ]"
             :id="treeId"
@@ -162,6 +164,9 @@
           >
             <template #node="slotProps">
               <slot name="node" v-bind="slotProps" />
+            </template>
+            <template #label="slotProps">
+              <slot name="label" v-bind="slotProps" />
             </template>
             <template #empty>
               <slot name="empty" />
@@ -234,6 +239,7 @@ import { useMessages, treeSelectMessages } from '../../messages'
 import { useClassMerge, resolveUiPart, splitUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { themeScopeKey, useThemedUi } from '../../theme'
+import { useOwnerScope, useRootScope } from '../../composables/ownerScope'
 import Tree from '../Tree/Tree.vue'
 import LazyAnimatedText from '../internal/LazyAnimatedText.vue'
 import RequiredInput from '../internal/RequiredInput.vue'
@@ -297,6 +303,9 @@ const rawProps = withDefaults(
     invalid?: boolean
     /** Trigger size. @default 'md' */
     size?: 'sm' | 'md' | 'lg'
+    /** `'ghost'` drops the trigger's border and background, for a select inline in a row or toolbar;
+     * the chevron stays (hide it with `ui.chevron`). @default 'outline' */
+    variant?: 'outline' | 'ghost'
     /**
      * Shows the built-in label search box atop the panel, auto-expanding ancestors of any match. `false` removes it entirely.
      * @default true
@@ -447,6 +456,8 @@ defineSlots<{
     findParent: (value: string | number) => T | null
     removeNode: (value: string | number) => boolean
   }): unknown
+  /** Replaces a row's text only; its chevron, checkbox, indent and check mark stay. */
+  label(props: { node: T; depth: number; expanded: boolean; checked: boolean }): unknown
   /** Replaces `emptyText`. */
   empty(): unknown
   /** Content below the tree. */
@@ -537,6 +548,12 @@ const themedUi = useThemedUi(
   () => props.ui,
 )
 const themeScope = inject(themeScopeKey, undefined)
+// A consumer's scoped CSS reaches the teleported panel.
+useOwnerScope(
+  () => positionerEl.value,
+  () => panelEl.value,
+)
+useRootScope(() => triggerEl.value)
 
 const {
   positionerStyle,
@@ -637,6 +654,7 @@ const triggerPart = computed(() =>
     'ui-tree-select-trigger',
     `ui-tree-select-trigger--${props.size}`,
     isDisabled.value && 'ui-tree-select-trigger--disabled',
+    props.variant === 'ghost' && 'ui-tree-select-trigger--ghost',
     attrs.class as string | undefined,
   ),
 )

@@ -208,6 +208,8 @@ export function useDialog(open: Ref<boolean>, options: UseDialogOptions) {
     // null -> page-level
     scope: container,
     content: contentEl,
+    overlay: true,
+    modal: () => modalActive && !containedActive,
     onDismiss: (_reason, event) => {
       if (!toValue(options.closeOnEsc ?? true)) return
       requestClose('escape', event)

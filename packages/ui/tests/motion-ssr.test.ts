@@ -5,7 +5,9 @@ import type { Component } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import type { SSRContext } from 'vue/server-renderer'
 import { afterEach, expect, test, vi } from 'vitest'
+import ConfigProvider from '../src/components/ConfigProvider/ConfigProvider.vue'
 import Dialog from '../src/components/Dialog/Dialog.vue'
+import { springEasing } from '../src/motion/springEasing'
 import { vAnimate } from '../src/motion/vAnimate'
 import { useMotion } from '../src/motion/useMotion'
 
@@ -174,4 +176,59 @@ test('right to left, the server first paint slides in from the mirrored side', a
   expect(getComputedStyle(el).getPropertyValue('--ui-appear-translate-dir').trim()).toBe(
     '-12px 0px',
   )
+})
+
+test('a value with its own timing: no CSS first paint, it shows as rendered and never replays', async () => {
+  const own = () =>
+    withDirectives(h('p', { class: 'own' }, 'Own'), [
+      [
+        vAnimate,
+        { initial: { opacity: 0, y: { value: 8, spring: { damping: 0.4, response: 0.6 } } } },
+      ],
+    ])
+  const html = await renderToString(createSSRApp({ render: own }))
+  const served = new DOMParser().parseFromString(html, 'text/html').querySelector('.own')!
+  expect(served.hasAttribute('data-ui-appear')).toBe(false)
+  expect(served.hasAttribute('data-ui-ssr')).toBe(true)
+  const { host, mismatches } = await serveAndHydrate(own)
+  expect(mismatches).toEqual([])
+  await frame()
+  const el = host.querySelector<HTMLElement>('.own')!
+  expect(el.getAnimations()).toHaveLength(0)
+  expect(getComputedStyle(el).opacity).toBe('1')
+})
+
+test("server first paint rides the provider's spring, and stays still with motion off", async () => {
+  const card = () =>
+    h('div', [
+      withDirectives(h('p', { class: 'spring-card' }, 'Card'), [
+        [vAnimate, { initial: { opacity: 0, y: 8 } }],
+      ]),
+      withDirectives(h('p', { class: 'timed-card' }, 'Timed'), [
+        [vAnimate, { initial: { opacity: 0 }, duration: 300 }],
+      ]),
+    ])
+  const slow = { damping: 1, response: 3 }
+  const served = async (motion: unknown) => {
+    const html = await renderToString(
+      createSSRApp({ render: () => h(ConfigProvider, { motion } as never, card) }),
+    )
+    const host = document.createElement('div')
+    host.innerHTML = html
+    document.body.append(host)
+    hosts.push(host)
+    return host
+  }
+  const springy = (await served({ spring: slow })).querySelector<HTMLElement>('.spring-card')!
+  expect(getComputedStyle(springy).animationDuration).toBe(
+    `${Math.round(springEasing(slow).duration) / 1000}s`,
+  )
+  // Off: neither the app's spring nor a timing of its own moves it.
+  const still = await served(false)
+  for (const el of still.querySelectorAll<HTMLElement>('p')) {
+    const moving = el
+      .getAnimations()
+      .filter((a) => Number(a.effect!.getComputedTiming().duration) > 0)
+    expect(moving).toHaveLength(0)
+  }
 })

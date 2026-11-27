@@ -28,6 +28,7 @@
             ref="input"
             v-model="draft"
             :size="size"
+            :variant="variant"
             :placeholder="placeholder"
             :maxlength="maxlength"
             :enterkeyhint="submitsOnEnter ? 'done' : undefined"
@@ -124,6 +125,9 @@ const rawProps = withDefaults(
     disabled?: boolean
     /** Control size, as on Input. @default 'md' */
     size?: 'sm' | 'md' | 'lg'
+    /** `'ghost'` edits in a field without border or background, like Input's, so the text stays
+     * where it sat. `'plain'` edits with no frame at all, inside your own. @default 'outline' */
+    variant?: 'outline' | 'ghost' | 'plain'
     /**
      * How it moves: its appearance (`{ initial: { root: { opacity: 0, y: 4 } } }`) and its states
      * (`{ states: { editing: { root: { scale: '1.01' } } } }`). `false` skips the swap transition;

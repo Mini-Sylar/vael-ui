@@ -55,7 +55,11 @@ import { computed, nextTick, onMounted, shallowRef, useAttrs, useTemplateRef } f
 import { useComponentHaptic } from '../../composables/componentHaptic'
 import { useFieldControl } from '../../composables/useFieldControl'
 import { useFormReset } from '../../composables/useFormReset'
-import { useControlAttrs, useFocusEvents } from '../../composables/forwardedListeners'
+import {
+  useControlAttrs,
+  useFocusEvents,
+  useForwardedListener,
+} from '../../composables/forwardedListeners'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'
@@ -65,7 +69,10 @@ import type { SwitchMotion } from '../../motion/types'
 defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
-const { rootAttrs, inputAttrs } = useControlAttrs(attrs)
+// A click on the label reaches the root twice (the label, then the input it activates): the
+// consumer's `@click` is called once, from the input's.
+const { rootAttrs, inputAttrs } = useControlAttrs(attrs, ['onFocus', 'onBlur', 'onClick'])
+const forward = useForwardedListener(attrs)
 const ownInputAttrs = computed(() => fieldControl.own(inputAttrs.value))
 const focusEvents = useFocusEvents(attrs, () => root.value)
 
@@ -110,8 +117,11 @@ const isInvalid = computed(() => props.invalid || fieldControl.invalid())
 const haptic = useComponentHaptic()
 const tick = () => haptic.selection()
 function onNativeChange(event: Event) {
-  modelValue.value = (event.target as HTMLInputElement).checked
+  const input = event.target as HTMLInputElement
+  modelValue.value = input.checked
   tick()
+  // A parent that declines the toggle: put the native input back on the model.
+  void nextTick(() => (input.checked = modelValue.value))
 }
 function onNativeFocus() {
   fieldControl.onFocus()
@@ -173,6 +183,7 @@ function endDrag(commit: boolean) {
 const onDragEnd = () => endDrag(true)
 const onDragCancel = () => endDrag(false)
 function onInputClick(event: MouseEvent) {
+  forward('onClick', event)
   if (!swallowClick) return
   swallowClick = false
   event.preventDefault()

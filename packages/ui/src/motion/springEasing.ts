@@ -112,5 +112,7 @@ export function springTokens(spring: IndicatorSpring): Record<`--ui-${string}`, 
     '--ui-ease-pop': easing,
     '--ui-ease-number': easing,
     '--ui-duration-number': ms,
+    '--ui-ease-spring': easing,
+    '--ui-duration-spring': ms,
   }
 }

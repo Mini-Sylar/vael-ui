@@ -76,6 +76,7 @@ import { prefersReducedMotion, restingRect } from '../../composables/dom'
 import { easingFn, glideOf } from '../../composables/tourGlide'
 import './Tour.css'
 import { computed, onScopeDispose, shallowRef, useTemplateRef, watch } from 'vue'
+import { useOwnerScope } from '../../composables/ownerScope'
 import { loadFloatingUi } from '../../composables/useFloatingPosition'
 import { useClassMerge, resolveUiPart } from '../../classes'
 
@@ -99,6 +100,8 @@ const mounted = computed(() => (everShown ||= props.active || props.forceMount))
 const appearOnOpen = !props.active
 
 const overlay = useTemplateRef<HTMLElement>('overlay')
+// A consumer's scoped CSS reaches the teleported overlay.
+useOwnerScope(() => overlay.value)
 const cx = useClassMerge()
 const overlayPart = computed(() => resolveUiPart(cx, props.ui, 'ui-tour-spotlight'))
 

@@ -9,7 +9,7 @@
     @focusout="focusEvents.onFocusout"
     v-bind="rootAttrs"
   >
-    <div ref="cellsEl" class="ui-otp-cells" aria-hidden="true">
+    <div ref="cellsEl" :class="cellsPart.class" :style="cellsPart.style" aria-hidden="true">
       <template v-for="(cell, index) in cells" :key="index">
         <span
           v-if="groupStarts.has(index)"
@@ -143,6 +143,8 @@ const rawProps = withDefaults(
     ui?: Partial<{
       root: UiPartValue
       input: UiPartValue
+      /** The row that holds the cells and separators; set `gap` or `justifyContent` here. */
+      cells: UiPartValue
       cell: UiPartValue
       separator: UiPartValue
     }>
@@ -410,6 +412,7 @@ const rootPart = computed(() =>
   ),
 )
 const inputPart = computed(() => resolveUiPart(cx, themedUi()?.input, 'ui-otp-input'))
+const cellsPart = computed(() => resolveUiPart(cx, themedUi()?.cells, 'ui-otp-cells'))
 const separatorPart = computed(() => resolveUiPart(cx, themedUi()?.separator, 'ui-otp-separator'))
 const cellPart = computed(() =>
   resolveUiPart(cx, themedUi()?.cell, 'ui-otp-cell', hasCustomCell.value && 'ui-otp-cell--custom'),

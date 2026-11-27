@@ -207,12 +207,57 @@ test('a scoped theme still reaches a Dialog opened from inside it, despite Dialo
   expect(panelRadius).toBe('4px')
 })
 
-test('theme.button.ui applies app-wide; a local ui prop overrides it per-instance', async () => {
+test('theme.button.ui applies app-wide; a local ui prop adds to it per part', async () => {
   const screen = await render(ThemedUiDefaultsFixture)
 
   await expect.element(screen.getByTestId('inherits')).toHaveClass('from-theme')
   await expect.element(screen.getByTestId('overrides')).toHaveClass('local-override')
-  await expect.element(screen.getByTestId('overrides')).not.toHaveClass('from-theme')
+  await expect.element(screen.getByTestId('overrides')).toHaveClass('from-theme')
+})
+
+test('theme ui and a local ui merge per part: classes through classMerge, styles per property', async () => {
+  const { default: ConfigProvider } =
+    await import('../src/components/ConfigProvider/ConfigProvider.vue')
+  const { default: Button } = await import('../src/components/Button/Button.vue')
+  const { h } = await import('vue')
+  // Drops an earlier `p-*` class, as a Tailwind merger would.
+  const classMerge = (classes: string) =>
+    classes
+      .split(' ')
+      .filter(
+        (c, i, all) => !(c.startsWith('p-') && all.slice(i + 1).some((n) => n.startsWith('p-'))),
+      )
+      .join(' ')
+  const theme = {
+    button: {
+      ui: {
+        root: { class: 'p-2 themed', style: 'color: red; outline-offset: 3px' },
+        label: { style: { color: 'blue', letterSpacing: '1px' } },
+      },
+    },
+  }
+  const screen = await render(() =>
+    h(ConfigProvider, { theme, classMerge }, () => [
+      h(
+        Button,
+        {
+          'data-testid': 'merged',
+          ui: { root: { class: 'p-4', style: { color: 'green' } }, label: 'local-label' },
+        },
+        () => 'Save',
+      ),
+    ]),
+  )
+  const button = screen.getByTestId('merged').element() as HTMLElement
+  expect(button.classList.contains('themed')).toBe(true)
+  expect(button.classList.contains('p-4')).toBe(true)
+  expect(button.classList.contains('p-2')).toBe(false)
+  expect(button.style.color).toBe('green')
+  expect(button.style.outlineOffset).toBe('3px')
+  const label = button.querySelector<HTMLElement>('.ui-button-label')!
+  expect(label.classList.contains('local-label')).toBe(true)
+  expect(label.style.color).toBe('blue')
+  expect(label.style.letterSpacing).toBe('1px')
 })
 
 test('the seed color survives dark mode instead of reverting to the library default', async () => {

@@ -181,6 +181,7 @@ import { vScrollMask } from '../../directives/vScrollMask'
 import { useComponentList } from '../../motion/useMotion'
 import { useMotionStyle } from '../../motion/context'
 import type { CommandPaletteMotion } from '../../motion/types'
+import { useOwnerScope } from '../../composables/ownerScope'
 
 interface CommandPaletteGroupView {
   group: string | undefined
@@ -272,6 +273,9 @@ const rawProps = withDefaults(
     motion: undefined,
   },
 )
+// Hands a consumer's scoped CSS on to the teleported panel inside.
+useOwnerScope()
+
 const props = withProviderDefaults(rawProps, { motion: true })
 
 const emit = defineEmits<{

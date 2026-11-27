@@ -19,6 +19,7 @@
       :tabindex="rootTabindex"
       :style="rootPart.style"
       :data-hold="holdMs ? (held ? 'done' : holding ? 'holding' : '') : undefined"
+      :data-motion="motionOff ? 'off' : undefined"
       :aria-describedby="describedBy"
       @click="onRootClick"
       v-on="holdMs || actsAsButton ? pressHandlers : {}"
@@ -30,7 +31,7 @@
         aria-hidden="true"
       />
       <span v-if="holdMs" :id="holdHintId" hidden>{{ messages.button.hold }}</span>
-      <span class="ui-button-inner">
+      <span ref="innerEl" :class="innerPart.class" :style="innerPart.style">
         <span class="ui-button-loader" aria-hidden="true">
           <slot name="loader" v-bind="slotProps">
             <LoaderMark :type="loaderType" />
@@ -87,6 +88,7 @@
     :tabindex="rootTabindex"
     :style="rootPart.style"
     :data-hold="holdMs ? (held ? 'done' : holding ? 'holding' : '') : undefined"
+    :data-motion="motionOff ? 'off' : undefined"
     :aria-describedby="describedBy"
     @click="onRootClick"
     v-on="holdMs || actsAsButton ? pressHandlers : {}"
@@ -98,7 +100,7 @@
       aria-hidden="true"
     />
     <span v-if="holdMs" :id="holdHintId" hidden>{{ messages.button.hold }}</span>
-    <span class="ui-button-inner">
+    <span ref="innerEl" :class="innerPart.class" :style="innerPart.style">
       <span class="ui-button-loader" aria-hidden="true">
         <slot name="loader" v-bind="slotProps">
           <LoaderMark :type="loaderType" />
@@ -156,10 +158,10 @@ export type ButtonLoaderPlacement = 'overlay' | 'inline'
 -->
 <script setup lang="ts">
 import './Button.css'
-import { withProviderDefaults } from '../../config'
+import { defaultsKey, withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { nativeTag, useSlotPresence } from '../../composables/dom'
+import { elementOf, nativeTag, useSlotPresence } from '../../composables/dom'
 import '../shared/loader-spinner.css'
 import LoaderMark from '../internal/LoaderMark.vue'
 import type { LoaderSource } from '../../composables/loaderType'
@@ -178,7 +180,7 @@ import { useComponentHaptic } from '../../composables/componentHaptic'
 import { loadButtonHold } from '../../composables/lazyParts'
 import type { ButtonHold } from '../../composables/buttonHold'
 import { buttonGroupKey } from '../ButtonGroup/ButtonGroup.vue'
-import type { StyleValue } from 'vue'
+import type { Component, StyleValue } from 'vue'
 import { useAsyncLoading } from '../../composables/useAsyncLoading'
 import { useClassMerge, resolveUiPart, splitUiPart } from '../../classes'
 import { useStateMotion } from '../../motion/useStateMotion'
@@ -217,8 +219,8 @@ const rawProps = withDefaults(
     block?: boolean
     /** Native `type` attribute; applied only when `as` is `'button'`. @default 'button' */
     type?: 'button' | 'submit' | 'reset'
-    /** Root tag, such as `as="a"` for a link styled as a button. @default 'button' */
-    as?: string
+    /** Root tag or component, such as `as="a"` or your router's link component for a link styled as a button. @default 'button' */
+    as?: string | Component
     /** Where the `#badge` slot sits. Setting it reserves the wrapper up front, so a `v-if`'d `#badge`
      * keeps a stable DOM position. @default 'top-end' */
     badgePlacement?: 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end'
@@ -236,6 +238,8 @@ const rawProps = withDefaults(
     /** Class and style overrides for each part. */
     ui?: Partial<{
       root: UiPartValue
+      /** Holds the loader, `leading`, `content` and `trailing` in a centred row; give it `flex: 1` and `justify-content: start` to fill a full-width button from its edge. */
+      inner: UiPartValue
       /** Wraps the `#leading` slot and carries the gap to the label. */
       leading: UiPartValue
       /** Wraps the `#trailing` slot and carries the gap to the label. */
@@ -246,7 +250,7 @@ const rawProps = withDefaults(
       label: UiPartValue
       badge: UiPartValue
     }>
-    /** Animates its states, like a label that sinks while pressed: `{ states: { active: { label: { scale: '0.94' } } } }`. */
+    /** Animates its states, like a label that sinks while pressed: `{ states: { active: { label: { scale: '0.94' } } } }`. `false` also turns off the press scale. */
     motion?: ButtonMotion
   }>(),
   {
@@ -265,6 +269,9 @@ const rawProps = withDefaults(
   },
 )
 const props = withProviderDefaults(rawProps, { size: 'md' })
+const defaults = inject(defaultsKey, undefined)
+// Off here or on the provider: Button.css drops the press scale.
+const motionOff = computed(() => rawProps.motion === false || defaults?.value.motion === false)
 
 defineSlots<{
   /** Button label; receives the loading state, the root element, `run` and, with `hold`, how far the hold has got. */
@@ -308,7 +315,11 @@ const isButtonTag = computed(() => props.as === 'button')
 // A plain tag with no semantics of its own (div, span, a without href) acts as a button.
 const actsAsButton = computed(() => {
   const tag = props.as
-  if (!/^(?!(?:button|input|select|textarea|summary)$)[a-z][a-z0-9]*$/.test(tag)) return false
+  if (
+    typeof tag !== 'string' ||
+    !/^(?!(?:button|input|select|textarea|summary)$)[a-z][a-z0-9]*$/.test(tag)
+  )
+    return false
   return !((tag === 'a' || tag === 'area') && attrs.href != null)
 })
 const role = computed(
@@ -427,18 +438,16 @@ const pressHandlers = {
   contextmenu: (event: Event) => holdMs.value && event.preventDefault(),
 }
 
+const clickBlocked = () => (holdMs.value && !completing) || (!isButtonTag.value && !!props.disabled)
+function onClickCapture(event: MouseEvent) {
+  if (clickBlocked()) event.preventDefault()
+}
+
 // Detects promise-returning handlers to trigger auto-loading.
 function onRootClick(event: MouseEvent) {
   // Guard clicks during loading (no native disabled—see template comment for focus preservation).
   if (isLoading.value) return
-  if (holdMs.value && !completing) {
-    event.preventDefault()
-    return
-  }
-  if (!isButtonTag.value && props.disabled) {
-    event.preventDefault()
-    return
-  }
+  if (clickBlocked()) return event.preventDefault()
   const raw = attrs.onClick as
     | ((e: MouseEvent) => unknown)
     | Array<(e: MouseEvent) => unknown>
@@ -461,12 +470,22 @@ function onRootClick(event: MouseEvent) {
   else if (pressed.value !== undefined) pressed.value = !pressed.value
 }
 
+// A blocked component link is stopped before its own click handler (a router's navigates).
 const restAttrs = computed(() => {
   const { onClick: _onClick, ...rest } = attrs
-  return rest
+  const component = typeof props.as !== 'string' || !/^[a-z][a-z0-9]*$/.test(props.as)
+  const guard = component && (props.disabled || holdMs.value)
+  return guard
+    ? { ...rest, onClickCapture: [onClickCapture, rest.onClickCapture].flat().filter(Boolean) }
+    : rest
 })
 
-const el = useTemplateRef<HTMLElement>('root')
+const rootRef = useTemplateRef<unknown>('root')
+const innerEl = useTemplateRef<HTMLElement>('innerEl')
+// A component `as` (a Vapor one exposes no element) resolves through its rendered root.
+const el = computed(
+  () => elementOf(rootRef.value) ?? innerEl.value?.closest<HTMLElement>('.ui-button') ?? null,
+)
 // Getters: only a slot that reads `el` re-renders the button once it mounts.
 const slotProps = {
   run,
@@ -501,7 +520,7 @@ useStateMotion({
   states: () => ({ loading: isLoading.value, disabled: !!props.disabled || !!ariaDisabled.value }),
 })
 const cx = useClassMerge()
-// Theme from ConfigProvider; instance ui prop overrides per-key.
+// Theme from ConfigProvider; the instance ui prop merges over it per part.
 const themedUi = useThemedUi(
   (theme) => theme.button,
   () => props.ui,
@@ -533,6 +552,7 @@ const wrapperRootPart = computed(() => {
     style: [uiRoot.style, attrs.style] as StyleValue,
   }
 })
+const innerPart = computed(() => resolveUiPart(cx, themedUi()?.inner, 'ui-button-inner'))
 const leadingPart = computed(() => resolveUiPart(cx, themedUi()?.leading, 'ui-button-leading'))
 const trailingPart = computed(() => resolveUiPart(cx, themedUi()?.trailing, 'ui-button-trailing'))
 const contentPart = computed(() => resolveUiPart(cx, themedUi()?.content, 'ui-button-content'))

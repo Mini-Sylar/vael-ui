@@ -51,6 +51,20 @@
     opacity: 0.5;
     cursor: not-allowed;
   }
+  /* ghost: no border or background, for a select inline in a row or toolbar; hover fills it. */
+  .ui-tree-select-trigger--ghost {
+    border-color: transparent;
+    background: transparent;
+    transition:
+      border-color var(--ui-duration-press) ease,
+      background-color var(--ui-duration-press) ease,
+      outline-color var(--ui-duration-press) ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ui-tree-select-trigger--ghost:hover:not(.ui-tree-select-trigger--disabled) {
+      background: var(--ui-muted);
+    }
+  }
   .ui-tree-select-trigger[data-state='open'] .ui-select-chevron {
     transform: rotate(180deg);
   }
@@ -113,7 +127,7 @@
   }
   /* Quiet permanent tint for current value. */
   .ui-tree-select-row--selected {
-    background: color-mix(in srgb, var(--ui-primary) 8%, transparent);
+    background: var(--ui-tree-selected-bg, color-mix(in srgb, var(--ui-primary) 8%, transparent));
   }
   .ui-tree-select-row--disabled {
     opacity: 0.5;

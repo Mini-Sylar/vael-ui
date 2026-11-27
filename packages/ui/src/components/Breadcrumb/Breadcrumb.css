@@ -1,4 +1,8 @@
 @layer ui-components {
+  /* Holds the list's negative margins, so the trail keeps its own height. */
+  .ui-breadcrumb {
+    display: flow-root;
+  }
   .ui-breadcrumb-list {
     display: flex;
     align-items: center;
@@ -11,9 +15,14 @@
   .ui-breadcrumb-list--wrap {
     flex-wrap: wrap;
   }
+  /* Room for the links' focus rings inside the scroll box, taken back with margins: the crumbs stay put. */
   .ui-breadcrumb-list--scroll {
     flex-wrap: nowrap;
     overflow-x: auto;
+    margin-block: -0.25rem;
+    margin-inline-start: -0.25rem;
+    padding: 0.25rem;
+    scroll-padding-inline: 0.25rem;
     scrollbar-width: none;
   }
   .ui-breadcrumb-list--scroll::-webkit-scrollbar {

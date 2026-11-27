@@ -2,12 +2,13 @@
   <!-- The clear button sits beside the combobox, not in it; a press on the frame focuses the combobox. -->
   <div
     ref="triggerEl"
-    :data-ui-frame="props.size"
+    :data-ui-frame="frameSize"
     :class="rootPart.class"
     :style="[rootPart.style, attrs.style as never]"
     tabindex="-1"
     :data-state="open ? 'open' : 'closed'"
     :data-invalid="isInvalid || undefined"
+    :data-disabled="isDisabled || undefined"
     @click="onTriggerClick"
     @focus="focusControl"
     @focusin="onTriggerFocusin"
@@ -46,7 +47,7 @@
             v-if="!multiple || display === 'text'"
             :class="isEmpty && 'ui-select-placeholder'"
             :value="isEmpty ? (placeholder ?? '') : displayLabel"
-            :motion="!!props.motion && valueSwap()"
+            :motion="motionOn && valueSwap()"
           />
           <span v-else-if="isEmpty && display === 'count'" class="ui-select-placeholder">{{
             placeholder
@@ -57,7 +58,7 @@
           <template v-else>
             <TransitionGroup
               v-bind="chipsTransition"
-              :data-motion="props.motion ? undefined : 'off'"
+              :data-motion="motionOn ? undefined : 'off'"
               tag="span"
               class="ui-select-chips"
             >
@@ -85,7 +86,7 @@
     <span v-if="$slots.end" :class="endPart.class" :style="endPart.style"><slot name="end" /></span>
     <Transition
       name="ui-clear"
-      :css="!!props.motion"
+      :css="motionOn"
       @enter="measureClearSpace"
       @leave="startClearLeave"
       @leave-cancelled="resetLeaveStyles"
@@ -112,7 +113,7 @@
     <span
       :class="chevronPart.class"
       :style="chevronPart.style"
-      :data-motion="props.motion ? undefined : 'off'"
+      :data-motion="motionOn ? undefined : 'off'"
       aria-hidden="true"
     >
       <svg viewBox="0 0 16 16" width="14" height="14" fill="none">
@@ -147,7 +148,7 @@
           :style="[
             { transformOrigin },
             panelMaxHeightStyle,
-            panelWidthStyle(props.panelWidth),
+            panelWidthStyle(panelWidth),
             panelPart.style,
           ]"
           v-bind="panelAttrs"
@@ -214,7 +215,7 @@
               multiple,
               loading,
               scrollFade,
-              !!props.motion,
+              motionOn,
               messages.select.empty,
               $slots.item,
               $slots['group-label'],
@@ -237,7 +238,7 @@
             :windowed="!!virtualizeConfig"
             :overscan="effectiveOverscan"
             :scroll-fade="scrollFade"
-            :motion="!!props.motion"
+            :motion="motionOn"
             :sections="hasGroups ? filtered.sections : undefined"
             :ui="listUi"
             @select="(item: T, index: number) => selectItem(item, index)"
@@ -306,11 +307,36 @@ export interface SelectVirtualizeConfig {
   overscan?: number
 }
 
+/** What Select's `v-model` can be bound to: a value, `null`, or an array of values when `multiple`. */
+export type SelectModelValue =
+  | string
+  | number
+  | null
+  | undefined
+  | readonly (string | number | null)[]
+
+type SelectValue = string | number | null | undefined | (string | number)[]
+
+/** What Select writes back: the bound type, plus `null` when it is `clearable` or has a `null` option. */
+export type SelectEmittedValue<T extends SelectChoice, M, C extends boolean> =
+  | M
+  | (M extends readonly unknown[]
+      ? never
+      : (true extends C ? null : never) | (null extends T['value'] ? null : never))
+
 /** See the `filter` prop's own doc comment for what each value does. */
 export type SelectFilter<T> = boolean | ((item: T, query: string) => boolean)
 </script>
 
-<script setup lang="ts" generic="T extends SelectChoice = SelectItemData">
+<script
+  setup
+  lang="ts"
+  generic="
+    T extends SelectChoice = SelectItemData,
+    M extends SelectModelValue = SelectModelValue,
+    C extends boolean = false
+  "
+>
 import type { PopoverCloseReason } from '../../composables/usePopover'
 import type { BeforeClose, SelectMotion } from '../../motion/types'
 import './Select.css'
@@ -329,6 +355,7 @@ import { useActiveDescendant } from '../../composables/useActiveDescendant'
 import {
   computed,
   defineAsyncComponent,
+  useModel,
   inject,
   nextTick,
   onMounted,
@@ -338,6 +365,7 @@ import {
   useTemplateRef,
   watch,
 } from 'vue'
+import type { Ref } from 'vue'
 import { useAttrListeners, useFocusEvents } from '../../composables/forwardedListeners'
 import { usePopover } from '../../composables/usePopover'
 import { clipUntilPlaced, useSelectPanelMotion } from '../../composables/useSelectPanelMotion'
@@ -350,6 +378,7 @@ import { useFormReset } from '../../composables/useFormReset'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { themeScopeKey, useThemedUi } from '../../theme'
+import { useOwnerScope, useRootScope } from '../../composables/ownerScope'
 import { useMessages, selectMessages } from '../../messages'
 import { normalizeText } from '../../composables/normalizeText'
 import { lazyComponent, preloadParts } from '../../composables/lazyComponent'
@@ -386,11 +415,10 @@ const triggerAttrs = computed(() =>
   fieldControl.own(Object.fromEntries(Object.entries(attrs).filter(([key]) => isTriggerAttr(key)))),
 )
 
-/** Selected value, or an array of values when `multiple`. @default null */
-const model = defineModel<string | number | (string | number)[] | null>({ default: null })
-
 const rawProps = withDefaults(
   defineProps<{
+    /** Selected value, or an array of values when `multiple`. Unset or `null`, nothing is selected. */
+    modelValue?: M
     /** Options to choose from. Put `{ label, items }` entries among them to show options under a
      * group label, like `<optgroup>`. */
     items: ReadonlyArray<T | SelectGroupData<T>>
@@ -407,10 +435,14 @@ const rawProps = withDefaults(
     invalid?: boolean
     /** Trigger size. @default 'md' */
     size?: 'sm' | 'md' | 'lg'
+    /** `'ghost'` drops the trigger's border and background, for a select inline in a row or toolbar;
+     * the chevron stays (hide it with `ui.chevron`). @default 'outline' */
+    variant?: 'outline' | 'ghost'
     /** Shows a spinner in place of an empty list, or below the rows while more load. @default false */
     loading?: boolean
-    /** Shows a clear button once something is selected. @default false */
-    clearable?: boolean
+    /** Shows a clear button once something is selected. Clearing sets the model to `null`, or `[]`
+     * when `multiple`. @default false */
+    clearable?: boolean & C
     /** `multiple` only: how many chips show before the rest collapse into a "+N" chip. Unset, all show. */
     maxLabels?: number
     /** `multiple` only: `'chip'` shows removable chips, `'text'` comma-joined labels, `'count'` an "N selected"
@@ -500,7 +532,6 @@ const rawProps = withDefaults(
     disabled: false,
     invalid: false,
     loading: false,
-    clearable: false,
     display: 'chip',
     virtualize: undefined,
     filter: undefined,
@@ -519,18 +550,26 @@ const rawProps = withDefaults(
   },
 )
 const props = withProviderDefaults(rawProps, { size: 'md', motion: true })
+// Typed by the binding outside; inside, any value Select can hold.
+const model = useModel(rawProps, 'modelValue') as Ref<SelectValue>
 const valueSwap = useValueSwap(() => props.motion)
+// The template reads these, not `props`: its generic model type hides `props` from the template.
+const frameSize = computed(() => props.size)
+const motionOn = computed(() => !!props.motion)
 
 const emit = defineEmits<{
+  /** Fires when the selection changes (`v-model`), with the bound type, or `null` when cleared. */
+  'update:modelValue': [value: SelectEmittedValue<T, M, C>]
   /** Fires before the panel closes; `details.cancel()` keeps it open. */
   'open-change': [value: boolean, details: PopoverOpenChangeDetails]
   /** Fires when you change the selection, including chip removal and clear. */
-  change: [value: string | number | (string | number)[] | null]
+  change: [value: SelectEmittedValue<T, M, C>]
   /** Fires when the list's last rows render, for loading more. Re-arms when the item count changes. */
   'reach-end': []
   /** Fires when you pick an item, including a pick that deselects it in `multiple` mode. */
   select: [item: T]
 }>()
+const emitChange = (value: SelectValue) => emit('change', value as SelectEmittedValue<T, M, C>)
 
 const chipsTransition = useChipTransition(
   () => rawProps.motion,
@@ -624,7 +663,7 @@ function removeChip(item: T) {
   if (!Array.isArray(model.value)) return
   const next = model.value.filter((value) => value !== item.value)
   model.value = next
-  emit('change', next)
+  emitChange(next)
 }
 
 const fieldControl = useFieldControl({
@@ -637,7 +676,7 @@ const isDisabled = computed(() => props.disabled || fieldControl.disabled())
 function onClear(event: MouseEvent) {
   event.preventDefault()
   model.value = props.multiple ? [] : null
-  emit('change', model.value)
+  emitChange(model.value)
   // The clear button goes with the value, so focus goes back to the combobox.
   controlEl.value?.focus()
 }
@@ -685,6 +724,12 @@ const themedUi = useThemedUi(
   () => props.ui,
 )
 const themeScope = inject(themeScopeKey, undefined)
+// A consumer's scoped CSS reaches the teleported panel.
+useOwnerScope(
+  () => positionerEl.value,
+  () => panelEl.value,
+)
+useRootScope(() => triggerEl.value)
 
 const {
   positionerStyle,
@@ -731,7 +776,7 @@ function selectItem(item: T, _index: number) {
     model.value = item.value
   }
   emit('select', item)
-  emit('change', model.value)
+  emitChange(model.value)
   // Single-select commits and closes; multi-select stays open (same "keepOpen" as Menu).
   if (!props.multiple) close()
 }
@@ -923,6 +968,7 @@ const rootPart = computed(() =>
     'ui-select-trigger',
     `ui-select-trigger--${props.size}`,
     isDisabled.value && 'ui-select-trigger--disabled',
+    props.variant === 'ghost' && 'ui-select-trigger--ghost',
     attrs.class as string | undefined,
   ),
 )

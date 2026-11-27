@@ -1,5 +1,5 @@
 <template>
-  <div class="ui-tree-node">
+  <div :class="ctx.branchPart.class" :style="ctx.branchPart.style">
     <!-- A pinned copy (a large tree's sticky row) is for the eye only: the real row stays in the
          list, so the copy is hidden from screen readers and can't take focus. -->
     <div
@@ -52,7 +52,8 @@
       v-if="!flat && hasChildren && (ctx.forceMount || expanded || folding)"
       v-show="!ctx.forceMount || expanded"
       ref="rowsEl"
-      class="ui-tree-rows"
+      :class="ctx.groupPart.class"
+      :style="ctx.groupPart.style"
       :data-state="expanded ? 'open' : 'closed'"
       :data-folding="folding ? '' : undefined"
     >

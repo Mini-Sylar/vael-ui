@@ -13,3 +13,13 @@ export {
 } from './motion/context'
 export { useScrollState } from './composables/useScrollState'
 export { inputPickedKey } from './composables/inputPicked'
+export {
+  callerScopeIds,
+  elementScopeIds,
+  ownerScopeKey,
+  provideOwnerScope,
+  stampScope,
+  unstampScope,
+  useOwnerScope,
+  useRootScope,
+} from './composables/ownerScope'

@@ -17,6 +17,7 @@
       aria-hidden="true"
     />
     <slot
+      v-if="$slots.default"
       :active="active"
       :focused="focused"
       :select="select"
@@ -26,6 +27,25 @@
       :tab-id="tabId"
       :panel-id="panelId"
     />
+    <template v-else>
+      <div v-bind="indicatorProps(props.indicator)" />
+      <button
+        v-for="item in props.items"
+        :key="item"
+        type="button"
+        role="tab"
+        :id="tabId(item)"
+        :aria-controls="props.idBase ? panelId(item) : undefined"
+        :class="itemPart.class"
+        :style="itemPart.style"
+        :data-tab-value="item"
+        :aria-selected="active === item"
+        :tabindex="tabStop(item)"
+        @click="select(item)"
+      >
+        <slot name="tab" :item="item" :active="active === item">{{ item }}</slot>
+      </button>
+    </template>
   </div>
 </template>
 
@@ -56,7 +76,7 @@ const active = defineModel<T>('active', { required: true })
 
 const props = withDefaults(
   defineProps<{
-    /** Tab values, in order; drives keyboard navigation. */
+    /** Tab values, in order: a tab for each, unless the default slot renders your own. Drives keyboard navigation. */
     items: T[]
     /** Lays the tabs out in a row or a column; arrow keys follow the axis. @default 'horizontal' */
     orientation?: 'horizontal' | 'vertical'
@@ -71,6 +91,8 @@ const props = withDefaults(
      * `panelProps(value)`). Values should be id-safe (no spaces).
      */
     idBase?: string
+    /** The built-in tabs' selected look: a filled `'background'` or an `'underline'`. Your own tabs pick theirs with `indicatorProps()`. @default 'background' */
+    indicator?: 'background' | 'underline'
     /** Class and style overrides for each part. */
     ui?: Partial<{ list: UiPartValue; item: UiPartValue; indicator: UiPartValue }>
     /** How it moves: its appearance, tab by tab (`{ initial: { item: { opacity: 0, y: 4 } } }`), over `list`, `item` and your `indicator`. `spring` retimes the indicator; `move` hands its moves to your own animation. `false` turns its own animation off. */
@@ -86,9 +108,9 @@ const emit = defineEmits<{
 }>()
 
 defineSlots<{
-  /** The tab buttons: bind `itemProps(item)` on each, and `indicatorProps()` on an optional sibling
-   * for the sliding highlight. */
-  default(props: {
+  /** Your own tabs, in place of the built-in ones: bind `itemProps(item)` on each, and
+   * `indicatorProps()` on an optional sibling for the sliding highlight. */
+  default?(props: {
     active: T
     focused: T
     select: (item: T) => void
@@ -113,6 +135,8 @@ defineSlots<{
     /** The id a tab's panel should carry for `aria-controls` to find it. */
     panelId: (item: T) => string
   }): unknown
+  /** The label of a built-in tab, in place of its value: a count, an icon. */
+  tab?(props: { item: T; active: boolean }): unknown
 }>()
 
 const listEl = useTemplateRef<HTMLElement>('list')
@@ -211,8 +235,12 @@ function panelProps(item: T) {
   }
 }
 
+// Roving tabindex: the selected tab, or the focused one under manual activation.
+function tabStop(item: T): 0 | -1 {
+  return (props.activation === 'manual' ? focused.value : active.value) === item ? 0 : -1
+}
+
 function itemProps(item: T) {
-  const isManual = props.activation === 'manual'
   return {
     role: 'tab' as const,
     id: tabId(item),
@@ -222,7 +250,7 @@ function itemProps(item: T) {
     style: itemPart.value.style,
     'data-tab-value': String(item),
     'aria-selected': active.value === item,
-    tabindex: ((isManual ? focused.value : active.value) === item ? 0 : -1) as 0 | -1,
+    tabindex: tabStop(item),
     onClick: () => select(item),
   }
 }

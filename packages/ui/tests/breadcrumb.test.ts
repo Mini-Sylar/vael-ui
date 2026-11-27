@@ -32,7 +32,7 @@ test('item default renders an <a>; attrs (href) fall through', async () => {
 test('as overrides the rendered tag, e.g. a router-link stub component', async () => {
   const RouterLinkStub = { props: ['to'], template: '<a :href="to"><slot /></a>' }
   const screen = await render(BreadcrumbItem, {
-    props: { as: RouterLinkStub as unknown as string },
+    props: { as: RouterLinkStub },
     attrs: { to: '/docs' },
     slots: { default: 'Docs' },
   })

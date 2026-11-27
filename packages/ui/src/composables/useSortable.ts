@@ -17,6 +17,7 @@ import {
 } from './sortableAutoScroll'
 import type { ScrollReach } from './sortableAutoScroll'
 import { createClickGuard, inlineKey, isRtl, prefersReducedMotion } from './dom'
+import { appendToBody, removeFromBody } from './ownerScope'
 import { useLayer } from './useLayerStack'
 
 /**
@@ -1259,7 +1260,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     copy.removeAttribute('id')
     copy.setAttribute('aria-hidden', 'true')
     copy.setAttribute('data-sortable-preview', '')
-    document.body.appendChild(copy)
+    appendToBody(copy, previewEl)
     return copy
   }
 
@@ -1308,7 +1309,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
           copy.style.insetBlockStart = `${at.top}px`
         },
         onRest: (el) => {
-          copy.remove()
+          removeFromBody(copy)
           for (const row of [hidden, el, target]) {
             row.removeAttribute('data-sortable-landing')
             row.removeAttribute('data-sortable-source')
@@ -1414,7 +1415,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
       target.removeAttribute('id')
       target.setAttribute('aria-hidden', 'true')
       target.setAttribute('data-sortable-preview', '')
-      document.body.appendChild(target)
+      appendToBody(target, sourceEl)
       // The original waits in its slot under `data-sortable-source`. Sortable hides it in CSS, so a
       // page can show it instead (dimmed, outlined); DataTable and Tree rows hide inline.
       sourceEl.setAttribute('data-sortable-source', '')
@@ -1564,7 +1565,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
       // Back in the flow, it fills the room the list kept for it.
       makeRoom(0, true)
     } else {
-      previewEl.remove()
+      removeFromBody(previewEl)
       if (previewSourceEl) {
         previewSourceEl.style.visibility = ''
         previewSourceEl.style.display = ''

@@ -1,7 +1,9 @@
 @layer ui-components {
   .ui-resizable {
+    /* A snap, a key or a size from outside eases on the app's spring, when it sets one. */
     position: relative;
-    transition: inline-size var(--ui-duration-enter) var(--ui-ease-in-out);
+    transition: inline-size var(--ui-duration-spring, var(--ui-duration-enter))
+      var(--ui-ease-spring, var(--ui-ease-out));
   }
   .ui-resizable--vertical {
     transition-property: block-size;
@@ -10,13 +12,15 @@
   .ui-resizable--span {
     position: absolute;
     transition:
-      inset-inline-start var(--ui-duration-enter) var(--ui-ease-in-out),
-      inline-size var(--ui-duration-enter) var(--ui-ease-in-out);
+      inset-inline-start var(--ui-duration-spring, var(--ui-duration-enter))
+        var(--ui-ease-spring, var(--ui-ease-out)),
+      inline-size var(--ui-duration-spring, var(--ui-duration-enter))
+        var(--ui-ease-spring, var(--ui-ease-out));
   }
   .ui-resizable--span.ui-resizable--vertical {
     transition-property: inset-block-start, block-size;
   }
-  /* Two handles, no offset: the pinned edge is put back by script, so nothing eases. */
+  /* Two handles, no offset: the pinned edge is put back by script, so useResizable eases a release. */
   .ui-resizable--pinned {
     transition: none;
   }
@@ -93,12 +97,12 @@
   }
   @media (hover: hover) and (pointer: fine) {
     .ui-resizable-handle:hover::after {
-      background: var(--ui-primary);
+      background: var(--ui-resizable-handle-color, var(--ui-primary));
     }
   }
   .ui-resizable-handle:active::after,
   .ui-resizable-handle[data-active]::after {
-    background: var(--ui-primary);
+    background: var(--ui-resizable-handle-color, var(--ui-primary));
   }
   .ui-resizable-handle:focus-visible {
     outline: 2px solid var(--ui-primary);

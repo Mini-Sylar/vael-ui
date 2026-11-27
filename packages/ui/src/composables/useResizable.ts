@@ -1,7 +1,9 @@
-import { computed, isRef, onScopeDispose, shallowRef, toValue, watch } from 'vue'
+import { computed, isRef, nextTick, onScopeDispose, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
-import { inlineKey, isRtl } from './dom'
-import { dampen } from './gesture'
+import { motionOffAt } from '../motion/styleHolder'
+import { springEasing } from '../motion/springEasing'
+import { inlineKey, isRtl, prefersReducedMotion } from './dom'
+import { dampen, gestureSprings } from './gesture'
 
 export type ResizeDirection = 'horizontal' | 'vertical'
 
@@ -16,7 +18,8 @@ export interface UseResizableOptions {
   disabled?: MaybeRefOrGetter<boolean>
   /**
    * Snaps to a multiple of `step` on release (the drag itself stays smooth), and an arrow key
-   * moves one step. Unset, a drag doesn't snap and an arrow key moves 16 px.
+   * moves one step. Unset, a drag doesn't snap and an arrow key moves 16 px. The model takes the
+   * snapped value at once and the panel eases onto it.
    */
   step?: MaybeRefOrGetter<number | undefined>
   /**
@@ -112,7 +115,8 @@ const MOVE_THRESHOLD = 4
 const EDGE_ZONE = 56
 const EDGE_SPEED = 18
 
-// Shifted-log curve (Vaul); springs back via CSS transition.
+// How many ancestors of a handle it searches for the panel it resizes.
+const PANEL_DEPTH = 4
 
 /**
  * One size along one axis, or a pair of them for a handle that drags both (a window's corner).
@@ -262,6 +266,8 @@ function useAxis(model: Ref<number>, options: UseResizableOptions = {}): UseResi
 
   function begin(event: PointerEvent, as: Mode, named?: ResizeEdge) {
     if (isDisabled() || event.button > 0) return
+    // Caught mid-glide: the pointer takes it from where the model is.
+    stopGlide()
     mode = as
     grip = edgeOf(named)
     pointerId = event.pointerId
@@ -390,13 +396,14 @@ function useAxis(model: Ref<number>, options: UseResizableOptions = {}): UseResi
     }
     lastCoord = coordOf(event)
     apply()
+    const el = target
     stop()
     swallowClick(true)
-    settle()
+    glide(el, mode === 'move', settle)
     options.onCommit?.()
   }
 
-  // Release overshoot back within bounds, and onto the step; CSS eases it there.
+  // Release overshoot back within bounds, and onto the step.
   function settle() {
     const offset = spanStart()
     const [lo, hi] = bounds()
@@ -425,13 +432,73 @@ function useAxis(model: Ref<number>, options: UseResizableOptions = {}): UseResi
   function cancel() {
     if (pointerId === null) return
     const wasMoved = moved
+    const el = target
     stop()
     if (!wasMoved) return
-    model.value = startSize
-    const offset = spanStart()
-    if (offset) offset.value = startOffset
+    glide(el, mode === 'move', () => {
+      model.value = startSize
+      const offset = spanStart()
+      if (offset) offset.value = startOffset
+    })
     // The button is still down: its release would click the span.
     swallowClick(false)
+  }
+
+  // The model lands at once; the panel (pressed, or the box a handle or a press resized) eases after it.
+  let glides: Animation[] = []
+  function stopGlide() {
+    for (const animation of glides) animation.cancel()
+    glides = []
+  }
+  function glide(pressed: HTMLElement | null, moving: boolean, write: () => void) {
+    if (!pressed?.animate || prefersReducedMotion() || motionOffAt(pressed)) return write()
+    const chain: HTMLElement[] = []
+    for (let el = moving ? pressed : pressed.parentElement; el; el = el.parentElement) {
+      chain.push(el)
+      if (moving || chain.length === PANEL_DEPTH) break
+    }
+    // Pressed outside the box it sizes (a row that makes a bar): the sized boxes inside it.
+    if (!moving) chain.push(...pressed.querySelectorAll<HTMLElement>('[style]'))
+    const before = chain.map((el) => el.getBoundingClientRect())
+    const h = horizontal()
+    const rtl = h && isRtl(pressed)
+    const placed = !!spanStart()
+    // From where it shows, mid-glide included; one easing by CSS hasn't moved, so it's left alone.
+    stopGlide()
+    write()
+    void nextTick(() => {
+      const at = chain.findIndex((el, i) => {
+        const now = el.getBoundingClientRect()
+        return (
+          moving ||
+          Math.abs(h ? now.width - before[i]!.width : now.height - before[i]!.height) > 0.5
+        )
+      })
+      const el = chain[at]
+      if (!el || el.closest('[data-motion="off"]')) return
+      const was = before[at]!
+      const now = el.getBoundingClientRect()
+      const timing = springEasing(gestureSprings(el).settle)
+      const grew = h ? was.width - now.width : was.height - now.height
+      if (Math.abs(grew) > 0.5) {
+        // Whichever property sizes it inline, else its used size.
+        const names = h
+          ? ['flexBasis', 'inlineSize', 'width']
+          : ['flexBasis', 'blockSize', 'height']
+        const name = (names.find((n) => el.style[n as 'width'].endsWith('px')) ??
+          names[2]) as 'width'
+        const to = el.style[name] || getComputedStyle(el)[name]
+        const from = `${Number.parseFloat(to) + grew}px`
+        glides.push(el.animate({ [name]: [from, to] }, timing))
+      }
+      // A span's start edge eases by translate, added to its own.
+      const edge = (box: DOMRect) => (h ? (rtl ? box.right : box.left) : box.top)
+      const shift = placed || moving ? edge(was) - edge(now) : 0
+      if (Math.abs(shift) > 0.5) {
+        const translate = [h ? `${shift}px 0px` : `0px ${shift}px`, '0px 0px']
+        glides.push(el.animate({ translate }, { ...timing, composite: 'add' }))
+      }
+    })
   }
 
   // The click a drag's release makes is not a press on the span (or on the span a handle sits
@@ -482,6 +549,7 @@ function useAxis(model: Ref<number>, options: UseResizableOptions = {}): UseResi
 
   watch(isDisabled, (disabled) => disabled && cancel())
   onScopeDispose(() => {
+    stopGlide()
     if (pointerId !== null) stop()
     if (typeof window !== 'undefined') disarm()
   })
@@ -524,9 +592,11 @@ function useAxis(model: Ref<number>, options: UseResizableOptions = {}): UseResi
     }
     event.preventDefault()
     const next = Math.min(Math.max(size, min()), top)
-    if (fromStart) offset.value = end - next
-    else if (middle && offset) offset.value = start - (next - model.value) / 2
-    model.value = next
+    glide(event.currentTarget as HTMLElement, false, () => {
+      if (fromStart) offset.value = end - next
+      else if (middle && offset) offset.value = start - (next - model.value) / 2
+      model.value = next
+    })
     options.onCommit?.()
   }
 
@@ -537,7 +607,8 @@ function useAxis(model: Ref<number>, options: UseResizableOptions = {}): UseResi
     if (!delta) return
     event.preventDefault()
     const [lo, hi] = bounds()
-    offset.value = Math.min(Math.max(offset.value + delta, lo), hi - model.value)
+    const to = Math.min(Math.max(offset.value + delta, lo), hi - model.value)
+    glide(event.currentTarget as HTMLElement, true, () => (offset.value = to))
     options.onCommit?.()
   }
 

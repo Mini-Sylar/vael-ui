@@ -160,6 +160,7 @@ const springVars = computed(() => {
   const own = rawProps.motion
   const spring = springOf(
     ((typeof own === 'object' && own.spring) ||
+      motionStyle?.value?.accordion?.spring ||
       motionStyle?.value?.spring ||
       providerDefaults?.value.spring) as Spring | undefined,
   )

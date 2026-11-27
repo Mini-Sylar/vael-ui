@@ -175,6 +175,8 @@ import '../../motion/timing.css'
 import { useSheetDrag } from '../../composables/useSheetDrag'
 import { askGuard, closeContext } from '../../composables/useCloseGuard'
 import { flingTiming } from '../../motion/fling'
+import { springOf } from '../../motion/springEasing'
+import { motionSettingsKey, overStyleKey, useMotionStyle } from '../../motion/context'
 import { gestureKey } from '../../motion/useComponentMotion'
 import type { LinkedGesture } from '../../motion/useComponentMotion'
 import { getFocusable, resolveDOMTarget } from '../../composables/dom'
@@ -182,11 +184,15 @@ import { vScrollMask } from '../../directives/vScrollMask'
 import { useMessages, bottomSheetMessages, dialogMessages } from '../../messages'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import { useThemedUi } from '../../theme'
+import { useOwnerScope } from '../../composables/ownerScope'
 
 defineOptions({ inheritAttrs: false })
 
 /** Whether the sheet is open. @default false */
 const open = defineModel<boolean>('open', { default: false })
+
+// Hands a consumer's scoped CSS on to the teleported panel inside.
+useOwnerScope()
 
 const props = withDefaults(defineProps<BottomSheetProps>(), {
   dismissible: true,
@@ -307,7 +313,7 @@ async function beforeClose(context: CloseContext<DialogCloseReason>) {
 }
 
 // The built-in look, played by the motion engine: the panel rises from below and goes back down,
-// its backdrop fading on the same curve. The engine moves `translate`; the drag owns `transform`.
+// its backdrop fading on the same timing. The engine moves `translate`; the drag owns `transform`.
 const DRAWER = { duration: 'var(--ui-duration-drawer)', easing: 'var(--ui-ease-drawer)' } as const
 const FADE = { duration: 'var(--ui-duration-drawer)', easing: 'var(--ui-ease-out)' } as const
 const DRAWER_EXIT = {
@@ -315,8 +321,8 @@ const DRAWER_EXIT = {
   easing: 'var(--ui-ease-drawer)',
 } as const
 // Every close leaves on one spring over what's left of the panel's height (your `motion.spring`,
-// or a fling's): a flick carries on at the finger's speed, the X or Escape start from rest. The
-// backdrop rides the same spring, so the two leave together.
+// the app's, or a fling's): a flick carries on at the finger's speed, the X or Escape start from
+// rest. The backdrop rides the same spring, so the two leave together.
 // What's left of the panel below the drag or snap point, measured as it starts to close: read
 // later, a closed panel is detached and measures 0.
 const leftAtClose = shallowRef<number | null>(null)
@@ -330,15 +336,27 @@ watch(
   },
   { flush: 'sync' },
 )
+const motionStyle = useMotionStyle()
+const motionSettings = inject(motionSettingsKey, undefined)
+// A style's `bottomSheet` key, under your own `motion`: sheets styled apart from the `dialog` key.
+const ownMotion = computed(() =>
+  overStyleKey<DialogMotion>(motionStyle?.value?.bottomSheet, props.motion),
+)
 const sheetLook = computed<DialogMotion>(() => {
   const speed = Math.max(0, velocityAtClose.value)
-  const yours = typeof props.motion === 'object' ? (props.motion.spring as Spring) : undefined
+  const own = typeof ownMotion.value === 'object' ? (ownMotion.value.spring as Spring) : undefined
+  // As a Dialog's: yours, the style's `bottomSheet` then `dialog` key, the style's, then the app's.
+  const style = motionStyle?.value
+  const styled = springOf(own ?? (style?.dialog?.spring as Spring | undefined) ?? style?.spring)
+  const yours = styled ?? springOf(motionSettings?.value.spring)
   const left = leftAtClose.value
   const leave = left === null ? DRAWER_EXIT : flingTiming(left, speed, yours)
+  // The open rides that spring when one is set below the app; else the drawer tokens.
+  const rise = styled ? { spring: styled } : DRAWER
   return {
     initial: {
-      panel: { y: { value: '100%', ...DRAWER } },
-      overlay: { opacity: { value: 0, ...FADE } },
+      panel: { y: { value: '100%', ...rise } },
+      overlay: { opacity: { value: 0, ...(styled ? rise : FADE) } },
     },
     exit: {
       panel: { y: { value: left === null ? '100%' : `${left}px`, ...leave } },
@@ -349,7 +367,7 @@ const sheetLook = computed<DialogMotion>(() => {
 
 // Yours over the built-in look: your parts replace its parts; the rest (`linked`, `targets`) adds.
 const sheetMotion = computed<DialogMotion>(() => {
-  const yours = props.motion
+  const yours = ownMotion.value
   const look = sheetLook.value
   if (yours === false) return false
   if (typeof yours !== 'object' || typeof look !== 'object') return look

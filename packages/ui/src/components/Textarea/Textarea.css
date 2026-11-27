@@ -30,6 +30,20 @@
     font-size: round(var(--ui-font-size), 1px);
     border-radius: var(--ui-radius);
   }
+  /* ghost: no border or background, for a field inline in a row or card; hover fills it. */
+  .ui-textarea--ghost {
+    border-color: transparent;
+    background: transparent;
+    transition:
+      border-color var(--ui-duration-press) ease,
+      background-color var(--ui-duration-press) ease,
+      outline-color var(--ui-duration-press) ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ui-textarea--ghost:hover:not(.ui-textarea--disabled) {
+      background: var(--ui-muted);
+    }
+  }
   .ui-textarea-el {
     grid-area: textarea;
     min-inline-size: 0;
@@ -61,7 +75,8 @@
   .ui-textarea-el[data-ui-display]::placeholder {
     color: transparent;
   }
-  .ui-textarea:not(:has(.ui-textarea-end)):not(:has(.ui-textarea-bottom)) .ui-textarea-el {
+  .ui-textarea:not(.ui-textarea--plain):not(:has(.ui-textarea-end)):not(:has(.ui-textarea-bottom))
+    .ui-textarea-el {
     margin-inline-end: -0.75rem;
     margin-block-end: -0.5rem;
     padding-inline-end: 1rem;
@@ -143,6 +158,22 @@
   .ui-textarea--disabled {
     opacity: 0.5;
     cursor: not-allowed;
+  }
+  /* plain: no frame at all, for a field inside your own; keyboard focus rings the textarea itself. */
+  .ui-textarea--plain {
+    border: 0;
+    background: transparent;
+    padding: 0;
+  }
+  .ui-textarea--plain[data-focus-visible] {
+    outline: none;
+  }
+  .ui-textarea--plain[data-focus-visible] .ui-textarea-el {
+    outline: 2px solid var(--ui-primary);
+    outline-offset: 2px;
+  }
+  .ui-textarea--plain[data-state='invalid'][data-focus-visible] .ui-textarea-el {
+    outline-color: var(--ui-danger);
   }
   .ui-textarea--disabled .ui-textarea-el {
     cursor: not-allowed;

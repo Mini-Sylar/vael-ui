@@ -207,6 +207,7 @@ import type { PaginationMotion } from '../../motion/types'
 import { useMessages, paginationMessages } from '../../messages'
 import { useTabIndicator } from '../../composables/useTabIndicator'
 import { useHoverIndicator } from '../../composables/useHoverIndicator'
+import { useOwnerScope } from '../../composables/ownerScope'
 import '../shared/indicator.css'
 
 defineOptions({ inheritAttrs: false })
@@ -304,6 +305,9 @@ const rawProps = withDefaults(
   }>(),
   { siblingCount: 1, motion: undefined },
 )
+// Hands a consumer's scoped CSS on to the teleported panel inside.
+useOwnerScope()
+
 const props = withProviderDefaults(rawProps, { motion: true })
 
 const parts = useStateMotion({

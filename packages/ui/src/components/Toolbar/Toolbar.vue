@@ -67,6 +67,10 @@ defineOptions({ inheritAttrs: false })
 const attrs = useAttrs()
 import Menu from '../Menu/Menu.vue'
 import type { MenuItemData } from '../Menu/Menu.vue'
+import { useOwnerScope } from '../../composables/ownerScope'
+
+// Hands a consumer's scoped CSS on to the teleported panel inside.
+useOwnerScope()
 
 const props = withDefaults(
   defineProps<{

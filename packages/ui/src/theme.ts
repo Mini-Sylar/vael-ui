@@ -1,6 +1,7 @@
-import { inject } from 'vue'
-import type { ComputedRef, InjectionKey } from 'vue'
-import type { UiPartValue } from './classes'
+import { inject, normalizeClass, normalizeStyle } from 'vue'
+import type { ComputedRef, InjectionKey, StyleValue } from 'vue'
+import { useClassMerge } from './classes'
+import type { ClassValue, UiPartValue } from './classes'
 
 export interface UiTheme {
   /** Any valid CSS color (hex, rgb(), hsl(), oklch(), a named color…). */
@@ -14,6 +15,7 @@ export interface UiTheme {
   button?: {
     ui?: Partial<{
       root: UiPartValue
+      inner: UiPartValue
       leading: UiPartValue
       trailing: UiPartValue
       content: UiPartValue
@@ -146,6 +148,7 @@ export interface UiTheme {
     ui?: Partial<{
       root: UiPartValue
       input: UiPartValue
+      cells: UiPartValue
       cell: UiPartValue
       separator: UiPartValue
     }>
@@ -172,7 +175,9 @@ export interface UiTheme {
       bottomEnd: UiPartValue
     }>
   }
-  checkbox?: { ui?: Partial<{ root: UiPartValue; box: UiPartValue; label: UiPartValue }> }
+  checkbox?: {
+    ui?: Partial<{ root: UiPartValue; box: UiPartValue; check: UiPartValue; label: UiPartValue }>
+  }
   switch?: {
     ui?: Partial<{ root: UiPartValue; track: UiPartValue; thumb: UiPartValue; label: UiPartValue }>
   }
@@ -180,7 +185,10 @@ export interface UiTheme {
   radio?: {
     ui?: Partial<{
       root: UiPartValue
+      frame: UiPartValue
       control: UiPartValue
+      dot: UiPartValue
+      text: UiPartValue
       label: UiPartValue
       description: UiPartValue
     }>
@@ -245,7 +253,7 @@ export interface UiTheme {
       arrow: UiPartValue
     }>
   }
-  popover?: { ui?: Partial<{ positioner: UiPartValue; panel: UiPartValue }> }
+  popover?: { ui?: Partial<{ positioner: UiPartValue; panel: UiPartValue; body: UiPartValue }> }
   menu?: {
     ui?: Partial<{
       positioner: UiPartValue
@@ -262,6 +270,7 @@ export interface UiTheme {
       item: UiPartValue
       separator: UiPartValue
       icon: UiPartValue
+      indicator: UiPartValue
     }>
   }
   tooltip?: { ui?: Partial<{ positioner: UiPartValue; panel: UiPartValue }> }
@@ -386,6 +395,8 @@ export interface UiTheme {
     ui?: Partial<{
       list: UiPartValue
       node: UiPartValue
+      branch: UiPartValue
+      group: UiPartValue
       filter: UiPartValue
       empty: UiPartValue
       chevron: UiPartValue
@@ -460,7 +471,12 @@ export interface UiTheme {
     ui?: Partial<{ spotlight: UiPartValue; positioner: UiPartValue; panel: UiPartValue }>
   }
   sortable?: {
-    ui?: Partial<{ root: UiPartValue; item: UiPartValue; handle: UiPartValue }>
+    ui?: Partial<{
+      root: UiPartValue
+      item: UiPartValue
+      handle: UiPartValue
+      content: UiPartValue
+    }>
   }
   rating?: { ui?: Partial<{ root: UiPartValue; item: UiPartValue }> }
   timeline?: {
@@ -507,6 +523,154 @@ export interface UiTheme {
   }
 }
 
+// Each component's `ui` prop type, read off the theme so the two never drift apart.
+type ThemeUi<K extends keyof UiTheme> = NonNullable<
+  NonNullable<UiTheme[K]> extends { ui?: infer U } ? U : never
+>
+
+/** Button's `ui` prop: class and style overrides by part name. */
+export type ButtonUi = ThemeUi<'button'>
+/** ButtonGroup's `ui` prop: class and style overrides by part name. */
+export type ButtonGroupUi = ThemeUi<'buttonGroup'>
+/** SplitButton's `ui` prop: class and style overrides by part name. */
+export type SplitButtonUi = ThemeUi<'splitButton'>
+/** Loader's `ui` prop: class and style overrides by part name. */
+export type LoaderUi = ThemeUi<'loader'>
+/** Skeleton's `ui` prop: class and style overrides by part name. */
+export type SkeletonUi = ThemeUi<'skeleton'>
+/** Badge's `ui` prop: class and style overrides by part name. */
+export type BadgeUi = ThemeUi<'badge'>
+/** Tag's `ui` prop: class and style overrides by part name. */
+export type TagUi = ThemeUi<'tag'>
+/** Kbd's `ui` prop: class and style overrides by part name. */
+export type KbdUi = ThemeUi<'kbd'>
+/** AnimatedNumber's `ui` prop: class and style overrides by part name. */
+export type AnimatedNumberUi = ThemeUi<'animatedNumber'>
+/** AnimatedText's `ui` prop: class and style overrides by part name. */
+export type AnimatedTextUi = ThemeUi<'animatedText'>
+/** Avatar's `ui` prop: class and style overrides by part name. */
+export type AvatarUi = ThemeUi<'avatar'>
+/** AvatarGroup's `ui` prop: class and style overrides by part name. */
+export type AvatarGroupUi = ThemeUi<'avatarGroup'>
+/** Card's `ui` prop: class and style overrides by part name. */
+export type CardUi = ThemeUi<'card'>
+/** Dialog's `ui` prop: class and style overrides by part name. */
+export type DialogUi = ThemeUi<'dialog'>
+/** Separator's `ui` prop: class and style overrides by part name. */
+export type SeparatorUi = ThemeUi<'separator'>
+/** Progress's `ui` prop: class and style overrides by part name. */
+export type ProgressUi = ThemeUi<'progress'>
+/** Message's `ui` prop: class and style overrides by part name. */
+export type MessageUi = ThemeUi<'message'>
+/** Field's `ui` prop: class and style overrides by part name. */
+export type FieldUi = ThemeUi<'field'>
+/** Input's `ui` prop: class and style overrides by part name. */
+export type InputUi = ThemeUi<'input'>
+/** InputNumber's `ui` prop: class and style overrides by part name. */
+export type InputNumberUi = ThemeUi<'inputNumber'>
+/** Editable's `ui` prop: class and style overrides by part name. */
+export type EditableUi = ThemeUi<'editable'>
+/** ColorPicker's `ui` prop: class and style overrides by part name. */
+export type ColorPickerUi = ThemeUi<'colorPicker'>
+/** OtpInput's `ui` prop: class and style overrides by part name. */
+export type OtpInputUi = ThemeUi<'otpInput'>
+/** PasswordInput's `ui` prop: class and style overrides by part name. */
+export type PasswordInputUi = ThemeUi<'passwordInput'>
+/** Textarea's `ui` prop: class and style overrides by part name. */
+export type TextareaUi = ThemeUi<'textarea'>
+/** Checkbox's `ui` prop: class and style overrides by part name. */
+export type CheckboxUi = ThemeUi<'checkbox'>
+/** Switch's `ui` prop: class and style overrides by part name. */
+export type SwitchUi = ThemeUi<'switch'>
+/** RadioGroup's `ui` prop: class and style overrides by part name. */
+export type RadioGroupUi = ThemeUi<'radioGroup'>
+/** Radio's `ui` prop: class and style overrides by part name. */
+export type RadioUi = ThemeUi<'radio'>
+/** SelectButton's `ui` prop: class and style overrides by part name. */
+export type SelectButtonUi = ThemeUi<'selectButton'>
+/** Tabs's `ui` prop: class and style overrides by part name. */
+export type TabsUi = ThemeUi<'tabs'>
+/** Stepper's `ui` prop: class and style overrides by part name. */
+export type StepperUi = ThemeUi<'stepper'>
+/** Breadcrumb's `ui` prop: class and style overrides by part name. */
+export type BreadcrumbUi = ThemeUi<'breadcrumb'>
+/** BreadcrumbItem's `ui` prop: class and style overrides by part name. */
+export type BreadcrumbItemUi = ThemeUi<'breadcrumbItem'>
+/** BreadcrumbSeparator's `ui` prop: class and style overrides by part name. */
+export type BreadcrumbSeparatorUi = ThemeUi<'breadcrumbSeparator'>
+/** Toolbar's `ui` prop: class and style overrides by part name. */
+export type ToolbarUi = ThemeUi<'toolbar'>
+/** Accordion's `ui` prop: class and style overrides by part name. */
+export type AccordionUi = ThemeUi<'accordion'>
+/** AccordionItem's `ui` prop: class and style overrides by part name. */
+export type AccordionItemUi = ThemeUi<'accordionItem'>
+/** Collapsible's `ui` prop: class and style overrides by part name. */
+export type CollapsibleUi = ThemeUi<'collapsible'>
+/** BottomSheet's `ui` prop: class and style overrides by part name. */
+export type BottomSheetUi = ThemeUi<'bottomSheet'>
+/** PullToRefresh's `ui` prop: class and style overrides by part name. */
+export type PullToRefreshUi = ThemeUi<'pullToRefresh'>
+/** Popover's `ui` prop: class and style overrides by part name. */
+export type PopoverUi = ThemeUi<'popover'>
+/** Menu's `ui` prop: class and style overrides by part name. */
+export type MenuUi = ThemeUi<'menu'>
+/** MenuList's `ui` prop: class and style overrides by part name. */
+export type MenuListUi = ThemeUi<'menuList'>
+/** Tooltip's `ui` prop: class and style overrides by part name. */
+export type TooltipUi = ThemeUi<'tooltip'>
+/** Knob's `ui` prop: class and style overrides by part name. */
+export type KnobUi = ThemeUi<'knob'>
+/** Dial's `ui` prop: class and style overrides by part name. */
+export type DialUi = ThemeUi<'dial'>
+/** CascadeSelect's `ui` prop: class and style overrides by part name. */
+export type CascadeSelectUi = ThemeUi<'cascadeSelect'>
+/** Select's `ui` prop: class and style overrides by part name. */
+export type SelectUi = ThemeUi<'select'>
+/** Combobox's `ui` prop: class and style overrides by part name. */
+export type ComboboxUi = ThemeUi<'combobox'>
+/** Slider's `ui` prop: class and style overrides by part name. */
+export type SliderUi = ThemeUi<'slider'>
+/** Chip's `ui` prop: class and style overrides by part name. */
+export type ChipUi = ThemeUi<'chip'>
+/** FileUpload's `ui` prop: class and style overrides by part name. */
+export type FileUploadUi = ThemeUi<'fileUpload'>
+/** Pagination's `ui` prop: class and style overrides by part name. */
+export type PaginationUi = ThemeUi<'pagination'>
+/** Resizable's `ui` prop: class and style overrides by part name. */
+export type ResizableUi = ThemeUi<'resizable'>
+/** ScrollArea's `ui` prop: class and style overrides by part name. */
+export type ScrollAreaUi = ThemeUi<'scrollArea'>
+/** TreeSelect's `ui` prop: class and style overrides by part name. */
+export type TreeSelectUi = ThemeUi<'treeSelect'>
+/** Tree's `ui` prop: class and style overrides by part name. */
+export type TreeUi = ThemeUi<'tree'>
+/** Dock's `ui` prop: class and style overrides by part name. */
+export type DockUi = ThemeUi<'dock'>
+/** Calendar's `ui` prop: class and style overrides by part name. */
+export type CalendarUi = ThemeUi<'calendar'>
+/** DatePicker's `ui` prop: class and style overrides by part name. */
+export type DatePickerUi = ThemeUi<'datePicker'>
+/** ContextMenu's `ui` prop: class and style overrides by part name. */
+export type ContextMenuUi = ThemeUi<'contextMenu'>
+/** SpeedDial's `ui` prop: class and style overrides by part name. */
+export type SpeedDialUi = ThemeUi<'speedDial'>
+/** SwipeToReveal's `ui` prop: class and style overrides by part name. */
+export type SwipeToRevealUi = ThemeUi<'swipeToReveal'>
+/** CommandPalette's `ui` prop: class and style overrides by part name. */
+export type CommandPaletteUi = ThemeUi<'commandPalette'>
+/** Tour's `ui` prop: class and style overrides by part name. */
+export type TourUi = ThemeUi<'tour'>
+/** Sortable's `ui` prop: class and style overrides by part name. */
+export type SortableUi = ThemeUi<'sortable'>
+/** Rating's `ui` prop: class and style overrides by part name. */
+export type RatingUi = ThemeUi<'rating'>
+/** Timeline's `ui` prop: class and style overrides by part name. */
+export type TimelineUi = ThemeUi<'timeline'>
+/** Toaster's `ui` prop: class and style overrides by part name. */
+export type ToasterUi = ThemeUi<'toaster'>
+/** DataTable's `ui` prop: class and style overrides by part name. */
+export type DataTableUi = ThemeUi<'dataTable'>
+
 export const themeKey: InjectionKey<ComputedRef<UiTheme | undefined>> = Symbol('ui-theme')
 
 /**
@@ -518,21 +682,51 @@ export const themeKey: InjectionKey<ComputedRef<UiTheme | undefined>> = Symbol('
  */
 export const themeScopeKey: InjectionKey<ComputedRef<string | undefined>> = Symbol('ui-theme-scope')
 
+// One part from the theme and one from the instance: classes join (theme first), styles merge (instance wins per property).
+function mergePart(
+  cx: (...classes: ClassValue[]) => string,
+  base: UiPartValue,
+  over: UiPartValue,
+): UiPartValue {
+  const a = typeof base === 'object' ? base : { class: base }
+  const b = typeof over === 'object' ? over : { class: over }
+  const cls = cx(normalizeClass(a.class), normalizeClass(b.class))
+  if (a.style == null && b.style == null) return cls
+  return {
+    class: cls,
+    style:
+      a.style == null
+        ? b.style
+        : b.style == null
+          ? a.style
+          : (normalizeStyle([a.style, b.style]) as StyleValue),
+  }
+}
+
 /**
  * Merges an app-wide `theme.<component>.ui` default with the component's own
- * local `ui` prop — local wins per-key, theme default fills in the rest.
- * Every component calls this instead of reading `props.ui` directly.
+ * local `ui` prop, per part: classes join (theme first, so the instance wins
+ * through a `classMerge`), inline styles merge with the instance winning per
+ * property. Every component calls this instead of reading `props.ui` directly.
  */
 export function useThemedUi<T extends Record<string, UiPartValue | undefined>>(
   slice: (theme: UiTheme) => { ui?: Partial<T> } | undefined,
   localUi: () => Partial<T> | undefined,
 ): () => Partial<T> | undefined {
   const theme = inject(themeKey, undefined)
+  const cx = useClassMerge()
   return () => {
     const fromTheme = theme?.value && slice(theme.value)?.ui
     const local = localUi()
     if (!fromTheme) return local
-    return { ...fromTheme, ...local }
+    if (!local) return fromTheme
+    const merged: Record<string, UiPartValue | undefined> = { ...fromTheme, ...local }
+    for (const key in local) {
+      const base = fromTheme[key]
+      const over = local[key]
+      if (base != null && over != null) merged[key] = mergePart(cx, base, over)
+    }
+    return merged as Partial<T>
   }
 }
 

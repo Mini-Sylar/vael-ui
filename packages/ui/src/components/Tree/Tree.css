@@ -148,7 +148,7 @@
   }
   /* Quiet permanent tint for current value. */
   .ui-tree-row--selected {
-    background: color-mix(in srgb, var(--ui-primary) 8%, transparent);
+    background: var(--ui-tree-selected-bg, color-mix(in srgb, var(--ui-primary) 8%, transparent));
   }
   /* Single selection paints the tint on its own layer, so it can slide between rows. */
   .ui-tree-row--selected:has(> .ui-tree-row-highlight) {
@@ -163,7 +163,7 @@
     inset: 0;
     z-index: -1;
     border-radius: inherit;
-    background: color-mix(in srgb, var(--ui-primary) 8%, transparent);
+    background: var(--ui-tree-selected-bg, color-mix(in srgb, var(--ui-primary) 8%, transparent));
     pointer-events: none;
   }
   .ui-tree-row-highlight[data-from='near'] {

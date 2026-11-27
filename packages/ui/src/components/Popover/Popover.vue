@@ -42,9 +42,10 @@
           data-ui-presence
           :class="panelPart.class"
           :style="[{ transformOrigin }, panelWidthStyle(props.panelWidth), panelPart.style]"
-          v-bind="panelAttrs"
+          :data-state="open ? 'open' : 'closed'"
+          v-bind="panelBindings"
         >
-          <div class="ui-popover-body" :style="bodyStyle" v-scroll-mask="scrollFade">
+          <div :class="bodyPart.class" :style="bodyPart.style" v-scroll-mask="scrollFade">
             <!-- `swap`: one keyed root inside; the old view leaves as the new one comes in. -->
             <Transition
               v-if="motion.resolved.value.swap"
@@ -142,7 +143,14 @@ export interface PopoverProps {
    */
   openOnTriggerClick?: boolean
   /** Class and style overrides for each part. */
-  ui?: Partial<{ positioner: UiPartValue; panel: UiPartValue }>
+  ui?: Partial<{
+    positioner: UiPartValue
+    /** The panel: a non-modal `role="dialog"` named by the `#trigger`, with `data-state="open"` or
+     * `"closed"`. Attributes you set on Popover land here and win, `role` and `aria-label` too. */
+    panel: UiPartValue
+    /** Holds your content inside the panel and carries its `1rem` padding. */
+    body: UiPartValue
+  }>
 }
 
 /** What a template ref to Popover gives you; Popover is generic, so `InstanceType<typeof Popover>` can't. */
@@ -192,6 +200,7 @@ import {
 } from '../../composables/dom'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import { themeScopeKey, useThemedUi } from '../../theme'
+import { useOwnerScope, useRootScope } from '../../composables/ownerScope'
 import { vScrollMask } from '../../directives/vScrollMask'
 import { useComponentMotion } from '../../motion/useComponentMotion'
 import { loadSurface } from '../../composables/lazyParts'
@@ -405,6 +414,18 @@ const panelAttrs = useAttrListeners(
   () => attrs,
 )
 const panelId = useId()
+// Named by our own #trigger, unless you name it yourself.
+const triggerId = shallowRef<string>()
+// A non-modal dialog by default (APG), named by the trigger; your attrs win. One cached object.
+const panelBindings = computed(() => {
+  const own = panelAttrs.value
+  const named = 'aria-label' in own || 'aria-labelledby' in own
+  return {
+    ...('role' in own ? undefined : { role: 'dialog', 'aria-modal': 'false' as const }),
+    'aria-labelledby': named ? undefined : triggerId.value,
+    ...own,
+  }
+})
 
 const TRIGGER_SELECTOR = 'button, a[href], [role="button"], [tabindex]'
 // Our own #trigger only: a `triggerEl` prop can point at anything (Tour aims
@@ -416,6 +437,8 @@ watchEffect(() => {
     ? el
     : el.querySelector<HTMLElement>(TRIGGER_SELECTOR)
   if (!trigger) return
+  if (!trigger.id) trigger.id = `${panelId}-trigger`
+  triggerId.value = trigger.id
   trigger.setAttribute('aria-expanded', String(open.value))
   if (open.value) trigger.setAttribute('aria-controls', panelId)
   else trigger.removeAttribute('aria-controls')
@@ -426,6 +449,12 @@ const themedUi = useThemedUi(
   () => props.ui,
 )
 const themeScope = inject(themeScopeKey, undefined)
+// A consumer's scoped CSS reaches the teleported panel.
+useOwnerScope(
+  () => positionerEl.value,
+  () => panelEl.value,
+)
+useRootScope(() => triggerWrapper.value)
 
 const { el: container } = useDOMTarget(() => props.container ?? null)
 // teleportTo has no default of its own, so an explicit teleportTo="body" is still
@@ -489,6 +518,10 @@ const positionerPart = computed(() =>
   resolveUiPart(cx, themedUi()?.positioner, 'ui-popover-positioner'),
 )
 const panelPart = computed(() => resolveUiPart(cx, themedUi()?.panel, 'ui-popover-panel'))
+const bodyPart = computed(() => {
+  const part = resolveUiPart(cx, themedUi()?.body, 'ui-popover-body')
+  return { class: part.class, style: part.style ? [bodyStyle.value, part.style] : bodyStyle.value }
+})
 
 // Resolved placement (post-flip), not raw side/align props.
 const resolvedSide = computed(() => placement.value.split('-')[0] as PopoverSide)

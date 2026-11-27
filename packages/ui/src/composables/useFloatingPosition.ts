@@ -2,7 +2,7 @@ import { shallowRef, toValue, watch, onScopeDispose } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import type { ElRef } from './dom'
 import { restingRect } from './dom'
-import type { Middleware, Placement, Side } from '@floating-ui/dom'
+import type { Middleware, Placement, Platform, Side } from '@floating-ui/dom'
 
 export type Align = 'start' | 'center' | 'end'
 
@@ -76,6 +76,24 @@ const triggerOrigin: Middleware = {
   },
 }
 
+// One pass asks each middleware for the same offset parent and direction: read them once per pass.
+function onePass(platform: Platform): Platform {
+  const parents = new Map<unknown, ReturnType<NonNullable<Platform['getOffsetParent']>>>()
+  const rtl = new Map<unknown, ReturnType<NonNullable<Platform['isRTL']>>>()
+  return {
+    ...platform,
+    getOffsetParent: (element, polyfill) => {
+      if (polyfill) return platform.getOffsetParent!(element, polyfill)
+      if (!parents.has(element)) parents.set(element, platform.getOffsetParent!(element))
+      return parents.get(element)!
+    },
+    isRTL: (element) => {
+      if (!rtl.has(element)) rtl.set(element, platform.isRTL!(element))
+      return rtl.get(element)!
+    },
+  }
+}
+
 // Position absolute to avoid scroll jitter; hidden until computed.
 const HIDDEN_STYLE: Record<string, string> = {
   position: 'absolute',
@@ -144,6 +162,7 @@ export function useFloatingPosition(options: UseFloatingPositionOptions) {
     const result = await computePosition(resting, floating, {
       placement: toPlacement(side, align),
       strategy: 'absolute',
+      platform: onePass(floatingUi.platform),
       middleware: [
         offset({
           mainAxis: toValue(options.sideOffset) ?? 8,

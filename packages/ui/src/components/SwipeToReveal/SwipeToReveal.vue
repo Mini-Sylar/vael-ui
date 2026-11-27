@@ -60,7 +60,16 @@ import './SwipeToReveal.css'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { computed, onMounted, shallowRef, useAttrs, useSlots, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  inject,
+  onMounted,
+  shallowRef,
+  useAttrs,
+  useSlots,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import { useComponentHaptic } from '../../composables/componentHaptic'
 import { useSwipeReveal } from '../../composables/useSwipeReveal'
@@ -69,7 +78,7 @@ import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'
 import { useStateMotion } from '../../motion/useStateMotion'
-import { useMotionStyle } from '../../motion/context'
+import { motionSettingsKey, useMotionStyle } from '../../motion/context'
 import { useSpringValue } from '../../motion/useSpringValue'
 import { isRtl, prefersReducedMotion } from '../../composables/dom'
 import type { Spring, SwipeToRevealMotion } from '../../motion/types'
@@ -220,14 +229,22 @@ function onPointerdown(event: PointerEvent) {
 
 // Where the row is on screen: with the finger while dragging, then on a spring to where it
 // settles, so the progress below is what you see, not where it's going.
+// Yours, the style's `swipeToReveal`, the style's, then the app's (ConfigProvider `{ spring }`).
 const style = useMotionStyle()
+const settings = inject(motionSettingsKey, undefined)
 const own = typeof rawProps.motion === 'object' ? (rawProps.motion.spring as Spring) : undefined
 const {
   value: shown,
   set: glide,
   jump,
 } = useSpringValue(offset.value, {
-  ...springOf(own ?? style?.value?.spring ?? DEFAULT_SPRING),
+  ...springOf(
+    own ??
+      (style?.value?.swipeToReveal?.spring as Spring | undefined) ??
+      style?.value?.spring ??
+      settings?.value.spring ??
+      DEFAULT_SPRING,
+  ),
   epsilon: 0.1,
 })
 watch(

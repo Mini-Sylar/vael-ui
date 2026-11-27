@@ -12,6 +12,7 @@
     v-model="query"
     :placeholder="placeholder"
     :size="props.size"
+    :variant="props.variant"
     :disabled="disabled"
     :invalid="isInvalid"
     :animated="!!props.motion && valueSwap() && !multiple"
@@ -332,6 +333,7 @@ import { useFormReset } from '../../composables/useFormReset'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { themeScopeKey, useThemedUi } from '../../theme'
+import { useOwnerScope, useRootScope } from '../../composables/ownerScope'
 import { inputPickedKey } from '../../composables/inputPicked'
 import { useMessages, comboboxMessages } from '../../messages'
 import { normalizeText } from '../../composables/normalizeText'
@@ -394,6 +396,10 @@ const rawProps = withDefaults(
     invalid?: boolean
     /** Input size. @default 'md' */
     size?: 'sm' | 'md' | 'lg'
+    /** `'ghost'` drops the field's border and background, like Input's, for a field inline in a row
+     * or toolbar. `'plain'` drops the whole frame, for a field inside your own frame.
+     * @default 'outline' */
+    variant?: 'outline' | 'ghost' | 'plain'
     /** Shows a spinner in place of an empty list, or below the rows while more load. @default false */
     loading?: boolean
     /** Shows a clear button once there's a selection or typed text; clearing empties both. @default false */
@@ -734,6 +740,12 @@ const themedUi = useThemedUi(
   () => props.ui,
 )
 const themeScope = inject(themeScopeKey, undefined)
+// A consumer's scoped CSS reaches the teleported panel.
+useOwnerScope(
+  () => positionerEl.value,
+  () => panelEl.value,
+)
+useRootScope(() => el.value)
 
 const {
   positionerStyle,

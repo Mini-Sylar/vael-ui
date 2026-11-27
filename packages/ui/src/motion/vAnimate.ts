@@ -34,6 +34,7 @@ import type {
   MotionStyle,
   MotionTiming,
   MotionValues,
+  Spring,
   TargetMotion,
 } from './types'
 import { motionWarn } from './warn'
@@ -42,7 +43,7 @@ import { motionStyleKey } from './context'
 import { prefersReducedMotion } from '../composables/dom'
 import { preparePath, toKeyframe } from './values'
 import { followLive, splitLive } from './live'
-import { SPRINGS } from './springNames'
+import { SPRINGS, springOf } from './springNames'
 import type { SpringName } from './springNames'
 import { BUILTIN_PRESETS } from './presets'
 import { armEnter, entered, left, onceEntered } from './finish'
@@ -646,13 +647,16 @@ const holderOf = (instance: ComponentInternalInstance) => {
   const provides = (instance as Instance).provides
   return holding(
     provides[motionStyleKey as symbol] as Provided<MotionStyle | undefined>,
-    provides[motionSettingsKey as symbol] as Provided<{ motion?: boolean }>,
+    provides[motionSettingsKey as symbol] as Provided<Settings>,
   )
 }
-const holding = (
-  style: Provided<MotionStyle | undefined>,
-  defaults: Provided<{ motion?: boolean }>,
-) => ({ style: () => style?.value, off: () => defaults?.value.motion === false })
+type Settings = { motion?: boolean; spring?: Spring }
+// As ConfigProvider holds it on its element: its style, `motion: false`, and its spring.
+const holding = (style: Provided<MotionStyle | undefined>, defaults: Provided<Settings>) => ({
+  style: () => style?.value,
+  off: () => defaults?.value.motion === false,
+  spring: () => springOf(style?.value?.spring ?? defaults?.value.spring) as Spring | undefined,
+})
 
 /** The component that holds `el` in its rendered tree, walked down from `owner`. One walk per
  * owner per task maps every element at once: a teleported list asked for each row in turn. */
@@ -722,7 +726,7 @@ export function vAnimateVapor(
   const provided = provides
     ? holding(
         provides[motionStyleKey as symbol] as Provided<MotionStyle | undefined>,
-        provides[motionSettingsKey as symbol] as Provided<{ motion?: boolean }>,
+        provides[motionSettingsKey as symbol] as Provided<Settings>,
       )
     : holding(inject(motionStyleKey, undefined), inject(motionSettingsKey, undefined))
   holdAround(el, () => provided)

@@ -11,6 +11,10 @@ interface LayerEntry {
   content: () => HTMLElement | null
   /** What opened it (a picker's trigger), so focus in the content counts as inside the opener. */
   anchor: () => HTMLElement | null
+  /** An overlay (a dialog, a popup), for `useOverlayState`; an inline edit or a drag isn't one. */
+  overlay?: boolean
+  /** Covers the page and makes the rest inert while open. */
+  modal?: () => boolean
   onDismiss?: (reason: DismissReason, event: Event) => boolean | void
 }
 
@@ -27,6 +31,13 @@ function owns(entry: LayerEntry, origin: Node | null) {
   if (!origin) return false
   return scope.contains(origin) || entry.content()?.contains(origin) === true
 }
+
+/** @internal Whether any overlay is open, and whether one of them is modal: reactive. */
+export const overlaysOpen = (modal?: boolean): boolean =>
+  stack.value.some((entry) => entry.overlay && (!modal || !!entry.modal?.()))
+
+/** @internal How many overlays are open, by the same rule as `overlaysOpen`: reactive. */
+export const overlaysCount = (): number => stack.value.filter((entry) => entry.overlay).length
 
 /** Whether `node` is in `root`, or in a teleported layer opened from inside it (a DatePicker's panel). */
 export function containsThroughLayers(root: HTMLElement | null, node: Node | null): boolean {
@@ -107,6 +118,10 @@ export interface UseLayerOptions {
   content?: MaybeRefOrGetter<HTMLElement | null>
   /** What opened it, for `containsThroughLayers`. */
   anchor?: MaybeRefOrGetter<HTMLElement | null>
+  /** Counts for `useOverlayState`: a dialog or a popup, not an inline edit or a drag. */
+  overlay?: boolean
+  /** With `overlay`: whether it covers the page and makes the rest inert, read while it's open. */
+  modal?: () => boolean
   onDismiss?: (reason: DismissReason, event: Event) => boolean | void
 }
 
@@ -119,6 +134,8 @@ export function useLayer(options: UseLayerOptions = {}): Layer {
     scope: () => toValue(options.scope) ?? null,
     content: () => toValue(options.content) ?? null,
     anchor: () => toValue(options.anchor) ?? null,
+    overlay: options.overlay,
+    modal: options.modal,
     onDismiss: options.onDismiss,
   }
 
