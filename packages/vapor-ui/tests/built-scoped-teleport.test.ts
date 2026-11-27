@@ -5,6 +5,7 @@ import { createVaporApp } from 'vue'
 import ScopedPanelsVaporRoot from './fixtures/ScopedPanelsVaporRoot.vue'
 import ScopedRootsVaporRoot from './fixtures/ScopedRootsVaporRoot.vue'
 import ScopedWrappersVaporRoot from './fixtures/ScopedWrappersVaporRoot.vue'
+import ScopedPartsVaporRoot from './fixtures/ScopedPartsVaporRoot.vue'
 
 const PLAIN = 'rgb(1, 2, 3)'
 const DEEP = 'rgb(4, 5, 6)'
@@ -54,6 +55,23 @@ test.each([
     await vi.waitFor(() => expect(outline(panel)).toBe(PLAIN))
   },
 )
+
+test.each([
+  ['Dialog', 'dialog', ['.p-header', '.p-title', '.p-body', '.p-footer']],
+  ['Drawer', 'drawer', ['.p-body']],
+  ['BottomSheet', 'sheet', ['.p-handle', '.p-content']],
+  ['Popover', 'popover', ['.p-body']],
+  ['Select', 'select', ['.p-list', '.p-option']],
+  ['Menu item', 'menu', ['.p-icon']],
+  ['CommandPalette', 'palette', ['.p-input', '.p-item']],
+  ['ColorPicker', 'color', ['.p-presets']],
+  ['Tour callout', 'tour', ['.p-panel']],
+] as const)("Vapor: a plain scoped class styles %s's inner parts", async (_, show, selectors) => {
+  mount(ScopedPartsVaporRoot, { show })
+  await vi.waitFor(() => {
+    for (const selector of selectors) expect(outline(selector), selector).toBe(PLAIN)
+  })
+})
 
 test.each([
   ['Select trigger', '.my-select-trigger'],

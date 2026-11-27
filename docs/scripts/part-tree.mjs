@@ -1,7 +1,8 @@
 // Each component's element tree, read from its template: every `ui` part with its element and
 // nesting, the root, what is teleported, and which elements carry your scoped-CSS id (the root of a
-// single-root component, what a teleporting one stamps with `useOwnerScope`, and the outer element
-// a multi-root one stamps with `useRootScope`). The skill's component pages print it, so an agent
+// single-root component, what a teleporting one stamps with `useOwnerScope`, the parts in its
+// overlay whose classes it lists there, and the outer element a multi-root one stamps with
+// `useRootScope`). The skill's component pages print it, so an agent
 // can tell a plain scoped class from `:deep()`.
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -14,6 +15,10 @@ const TAG = /<(\/?)([A-Za-z][\w.-]*)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>/g
 const VOID = /^(input|img|br|hr|col|area|meta|link|source|wbr|path|circle|rect|line|polyline)$/
 const PASS = /^(Transition|KeepAlive|Suspense|template|slot)$/
 const PART_KEY = /(?:themedUi\(\)|props\.ui|ui\(\))\?\.(\w+)/
+// A part's own class: `resolveUiPart(cx, themedUi()?.body, 'ui-dialog-body')`.
+const PART_CLASS = /(?:themedUi\(\)|props\.ui|ui\(\))\?\.(\w+),\s*'(ui-[\w-]+)'/g
+// Overlays that render a slot's content in their teleported panel (all but `#trigger`).
+const OVERLAY = /^(Dialog|Popover|Menu|Tooltip)$/
 
 const anatomy = JSON.parse(readFileSync(join(here, '../src/generated/anatomy.json'), 'utf8'))
 const meta = JSON.parse(readFileSync(join(here, '../src/generated/component-meta.json'), 'utf8'))
@@ -161,6 +166,15 @@ export function partTree(name) {
   for (let pass = 0; pass < 2; pass++)
     for (const f of Object.values(pieces))
       shared = { ...shared, ...partNames(declarations(read(f)).decls, keys, shared) }
+  // The part classes `useOwnerScope` stamps inside its overlay, and each part's own class.
+  const stampedCls = new Set()
+  const clsOf = {}
+  for (const f of Object.values(pieces)) {
+    const { script } = declarations(read(f))
+    for (const [, args] of script.matchAll(/useOwnerScope\(([\s\S]*?)\)\s*\n/g))
+      for (const [, list] of args.matchAll(/'(\.[^']+)'/g))
+        for (const cls of list.split(',')) stampedCls.add(cls.trim().slice(1))
+  }
 
   function build(file, ctx) {
     if (seen.has(file)) return []
@@ -168,6 +182,7 @@ export function partTree(name) {
     const source = read(file)
     const { script, decls } = declarations(source)
     const keyOf = partNames(decls, keys, shared)
+    for (const [, key, cls] of script.matchAll(PART_CLASS)) clsOf[key] ??= cls
     // Refs `useOwnerScope` stamps with your scoped-CSS id.
     const refName = {}
     for (const [, v, r] of script.matchAll(
@@ -235,7 +250,9 @@ export function partTree(name) {
     function walk(node, state) {
       const { tag, attrs } = node
       if (tag === 'Teleport')
-        return node.children.flatMap((c) => walk(c, { ...state, teleported: true, first: true }))
+        return node.children.flatMap((c) =>
+          walk(c, { ...state, teleported: true, first: true, overlay: true }),
+        )
       if (tag === 'slot') {
         const slotName = attr(attrs, 'name') ?? 'default'
         const fallback = chains(node.children).flatMap((c) => walk(c, { ...state, first: false }))
@@ -257,8 +274,10 @@ export function partTree(name) {
               ? (c.attrs.match(/(?:^|\s)(?:#|v-slot:)([\w-]+)/)?.[1] ?? null)
               : 'default'
           if (!slotName) continue
+          // An overlay renders all but its trigger in its teleported panel.
+          const overlay = state.overlay || (OVERLAY.test(tag) && slotName !== 'trigger')
           const kids = (c.tag === 'template' ? chains(c.children) : [c]).flatMap((k) =>
-            walk(k, { ...state, root: false, first: false }),
+            walk(k, { ...state, root: false, first: false, overlay }),
           )
           ;(into[slotName] ??= []).push(...kids)
         }
@@ -273,7 +292,7 @@ export function partTree(name) {
       if (inner && tag !== name && !key) {
         // A piece of its own (an option list): its parts are this component's, and what this
         // template gives its slots goes where the piece renders them.
-        const sub = build(inner, { root: false }).map((n) => ({
+        const sub = build(inner, { root: false, overlay: state.overlay }).map((n) => ({
           ...n,
           teleported: n.teleported || (state.teleported && state.first),
         }))
@@ -316,7 +335,10 @@ export function partTree(name) {
         component: isComponent && tag !== 'TransitionGroup' ? tag : null,
         root: isRoot,
         teleported: state.teleported && state.first,
-        scoped: (isRoot && !!single) || !!(ref && stamped.has(ref)),
+        scoped:
+          (isRoot && !!single) ||
+          !!(ref && stamped.has(ref)) ||
+          !!(state.overlay && key && stampedCls.has(clsOf[key])),
         onlyWhen: node.onlyWhen,
         attrs:
           (isRoot && !noInherit) ||
@@ -354,7 +376,9 @@ export function partTree(name) {
       return [out]
     }
     return top
-      .flatMap((n) => walk(n, { root: ctx.root, teleported: false, first: false }))
+      .flatMap((n) =>
+        walk(n, { root: ctx.root, teleported: false, first: false, overlay: !!ctx.overlay }),
+      )
       .filter((n) => !n.slot)
   }
 
@@ -370,9 +394,28 @@ function expand(nodes, depth = 0) {
       // Its root is only scoped when this one's is (Combobox renders an Input among other roots).
       const sole = n.scoped
       const strip = (c) => ({ ...c, attrs: false, children: c.children.map(strip) })
-      const nodes = inner.map((c) =>
+      // An overlay's parts behind a slot it leaves empty don't render (BottomSheet fills no `#header`).
+      const filled = new Set([...(n.slots ?? []), ...n.children.map((g) => g.group)])
+      const own = (list) =>
+        list.flatMap((c) =>
+          c.slots?.length && !c.slots.some((x) => filled.has(x))
+            ? []
+            : [{ ...c, children: own(c.children ?? []) }],
+        )
+      const nodes = (OVERLAY.test(n.component) ? own(inner) : inner).map((c) =>
         sole ? c : c.root ? { ...strip(c), scoped: false, attrs: n.attrs, via: n.component } : c,
       )
+      // What it renders into the inner one's slots (CommandPalette's list in Dialog's body).
+      const place = (list, g) =>
+        list.some((c) => {
+          if (c.slots?.includes(g.group)) {
+            c.slots = [...c.slots.filter((x) => x !== g.group), ...g.slots]
+            c.children = [...c.children, ...expand(g.children, depth)]
+            return true
+          }
+          return place(c.children ?? [], g)
+        })
+      for (const g of n.children) if (g.group && !place(nodes, g)) nodes.push(g)
       if (inner.length) return { wraps: n.component, nodes }
     }
     return { ...n, children: expand(n.children, depth) }

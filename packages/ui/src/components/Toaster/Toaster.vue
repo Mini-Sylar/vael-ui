@@ -131,7 +131,7 @@ import { omitAttrs } from '../../composables/forwardedListeners'
 import type { ToastEntry, ToastId } from '../../composables/useToast'
 import { useMessages, toastMessages, toasterMessages } from '../../messages'
 import { themeScopeKey, useThemedUi } from '../../theme'
-import { stampScope, useOwnerScope } from '../../composables/ownerScope'
+import { useOwnerScope } from '../../composables/ownerScope'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import StatusIcon from '../internal/StatusIcon.vue'
@@ -258,8 +258,11 @@ const visibility = useDocumentVisibility()
 const toasterEl = shallowRef<HTMLElement | null>(null)
 const groupKey = useId()
 const registerToaster = transitionGroupRef(toasterEl, groupKey)
-// A consumer's scoped CSS reaches the teleported list and its cards.
-const ownerScope = useOwnerScope(() => toasterEl.value)
+// A consumer's scoped CSS reaches the teleported list, its cards and their parts.
+useOwnerScope(
+  () => toasterEl.value,
+  '.ui-toaster,.ui-toast,.ui-toast-icon,.ui-toast-content,.ui-toast-title,.ui-toast-description,.ui-toast-action,.ui-toast-close',
+)
 
 // Pinned toasts sit in their own section past the stack; only the stack collapses and queues.
 const stack = computed(() => toasts.value.filter((t) => !t.pinned))
@@ -321,7 +324,6 @@ function recordHeight(id: ToastId, el: HTMLElement, h = el.offsetHeight) {
 
 function registerCard(id: ToastId, el: Element | null) {
   if (!(el instanceof HTMLElement)) return
-  stampScope(el, ownerScope())
   cardEls.set(id, el)
   if (resizeObservers.has(id)) return
   const observer = new ResizeObserver(([entry]) => {

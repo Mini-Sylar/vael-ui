@@ -273,8 +273,10 @@ const rawProps = withDefaults(
     motion: undefined,
   },
 )
-// Hands a consumer's scoped CSS on to the teleported panel inside.
-useOwnerScope()
+// Hands a consumer's scoped CSS on to the teleported panel inside, and to its parts there.
+useOwnerScope(
+  '.ui-command-palette-input,.ui-command-palette-list,.ui-command-palette-group-label,.ui-command-palette-item,.ui-command-palette-item-icon,.ui-command-palette-empty,.ui-command-palette-footer',
+)
 
 const props = withProviderDefaults(rawProps, { motion: true })
 

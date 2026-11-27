@@ -537,6 +537,7 @@ const themeScope = inject(themeScopeKey, undefined)
 useOwnerScope(
   () => positionerEl.value,
   () => panelEl.value,
+  '.ui-menu-header,.ui-menu-item-icon,.ui-menu-item-chevron,.ui-menu-footer',
 )
 useRootScope(() => triggerWrapper.value)
 // Each level's panel carries `data-level`, so CSS can style one level, like a second menu.

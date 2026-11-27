@@ -449,10 +449,11 @@ const themedUi = useThemedUi(
   () => props.ui,
 )
 const themeScope = inject(themeScopeKey, undefined)
-// A consumer's scoped CSS reaches the teleported panel.
+// A consumer's scoped CSS reaches the teleported panel and every part in it.
 useOwnerScope(
   () => positionerEl.value,
   () => panelEl.value,
+  '.ui-popover-body',
 )
 useRootScope(() => triggerWrapper.value)
 

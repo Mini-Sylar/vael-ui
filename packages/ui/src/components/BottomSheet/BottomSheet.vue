@@ -191,8 +191,10 @@ defineOptions({ inheritAttrs: false })
 /** Whether the sheet is open. @default false */
 const open = defineModel<boolean>('open', { default: false })
 
-// Hands a consumer's scoped CSS on to the teleported panel inside.
-useOwnerScope()
+// Hands a consumer's scoped CSS on to the teleported panel inside, and to its parts there.
+useOwnerScope(
+  '.ui-bottom-sheet-handle-zone,.ui-bottom-sheet-handle,.ui-bottom-sheet-header,.ui-bottom-sheet-title,.ui-bottom-sheet-close,.ui-bottom-sheet-content',
+)
 
 const props = withDefaults(defineProps<BottomSheetProps>(), {
   dismissible: true,

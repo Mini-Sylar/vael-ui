@@ -1,5 +1,5 @@
 import * as vue from 'vue'
-import { getCurrentInstance, inject, provide, watch } from 'vue'
+import { getCurrentInstance, inject, onScopeDispose, provide, watch } from 'vue'
 import type { InjectionKey } from 'vue'
 
 type ScopeIds = readonly string[]
@@ -27,6 +27,8 @@ const NONE: ScopeIds = []
 
 /** @internal The scope ids a vael-ui component hands to the vael-ui components it renders. */
 export const ownerScopeKey: InjectionKey<() => ScopeIds> = Symbol('ui-owner-scope')
+// A wrapper's own part selectors, for the vael-ui overlay it renders them in.
+const ownerPartsKey: InjectionKey<string> = Symbol('ui-owner-parts')
 
 // The running component in either build: Vapor's getCurrentInstance() never returns a Vapor one.
 function current(): InstanceLike | null {
@@ -88,10 +90,13 @@ function mayInherit(instance: InstanceLike): boolean {
 
 /**
  * @internal A teleporting component's owner scope: the scoped-CSS ids its root gets, else the ones
- * of the vael-ui component that rendered it. Stamps them on the given teleported elements and
- * passes them on to the vael-ui components inside. Without any, it adds nothing.
+ * of the vael-ui component that rendered it. Stamps them on the given teleported elements, and on
+ * the parts inside the first one that match the given selectors (a wrapper's go to the overlay it
+ * renders), and passes them on to the vael-ui components inside. Without any, it adds nothing.
  */
-export function useOwnerScope(...targets: Array<() => Element | null | undefined>): () => ScopeIds {
+export function useOwnerScope(
+  ...args: Array<(() => Element | null | undefined) | string>
+): () => ScopeIds {
   const instance = current()
   const inherited = inject(ownerScopeKey, null)
   if (!(instance && mayInherit(instance)) && !inherited?.().length) return () => NONE
@@ -100,15 +105,46 @@ export function useOwnerScope(...targets: Array<() => Element | null | undefined
     return own.length ? own : (inherited?.() ?? NONE)
   }
   provide(ownerScopeKey, resolve)
-  if (targets.length)
-    watch(
-      () => targets.map((target) => target()),
-      (els) => {
-        for (const el of els) if (el) stampScope(el, resolve())
-      },
-      { flush: 'sync' },
-    )
+  const targets = args.filter((arg) => typeof arg === 'function')
+  const selectors = args.filter((arg) => typeof arg === 'string')
+  if (!targets.length) {
+    if (selectors.length) provide(ownerPartsKey, selectors.join(','))
+    return resolve
+  }
+  const given = inject(ownerPartsKey, '')
+  if (given) provide(ownerPartsKey, '')
+  const parts = [...selectors, given].filter(Boolean).join(',')
+  let observer: MutationObserver | undefined
+  let observed: Element | null | undefined
+  watch(
+    () => targets.map((target) => target()),
+    (els) => {
+      const ids = resolve()
+      for (const el of els) if (el) stampScope(el, ids)
+      if (!parts || els[0] === observed) return
+      observer?.disconnect()
+      observed = els[0]
+      if (!observed) return
+      stampParts(observed, parts, ids)
+      // Parts that mount later (a row, a footer behind v-if) get them as they arrive.
+      observer ??= new MutationObserver((records) => {
+        const now = resolve()
+        for (const record of records)
+          for (const node of record.addedNodes)
+            if (node.nodeType === 1) stampParts(node as Element, parts, now)
+      })
+      observer.observe(observed, { childList: true, subtree: true })
+    },
+    { flush: 'sync' },
+  )
+  if (parts) onScopeDispose(() => observer?.disconnect())
   return resolve
+}
+
+function stampParts(root: Element, selector: string, ids: ScopeIds) {
+  if (!ids.length) return
+  if (root.matches(selector)) stampScope(root, ids)
+  for (const el of root.querySelectorAll(selector)) stampScope(el, ids)
 }
 
 /**

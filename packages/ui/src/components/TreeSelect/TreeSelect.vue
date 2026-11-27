@@ -552,6 +552,7 @@ const themeScope = inject(themeScopeKey, undefined)
 useOwnerScope(
   () => positionerEl.value,
   () => panelEl.value,
+  '.ui-select-header,.ui-select-filter,.ui-select-search-icon,.ui-select-body,.ui-select-empty,.ui-select-group,.ui-select-group-label,.ui-select-option,.ui-select-footer',
 )
 useRootScope(() => triggerEl.value)
 

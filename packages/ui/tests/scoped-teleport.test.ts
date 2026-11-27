@@ -14,6 +14,8 @@ import { vTooltip } from '../src/directives/vTooltip'
 import { openDialog } from '../src/composables/useDialogService'
 import ScopedPanelsFixture from './fixtures/ScopedPanelsFixture.vue'
 import ScopedRootsFixture from './fixtures/ScopedRootsFixture.vue'
+import ScopedPartsFixture from './fixtures/ScopedPartsFixture.vue'
+import { toast } from '../src/composables/useToast'
 import Select from '../src/components/Select/Select.vue'
 
 const PLAIN = 'rgb(1, 2, 3)'
@@ -41,6 +43,36 @@ test.each(cases)(
     })
   },
 )
+
+const parts = [
+  ['Dialog', 'dialog', ['.p-header', '.p-title', '.p-body', '.p-footer']],
+  ['Drawer', 'drawer', ['.p-body']],
+  ['BottomSheet', 'sheet', ['.p-handle', '.p-content']],
+  ['Popover', 'popover', ['.p-body']],
+  ['Select', 'select', ['.p-list', '.p-option']],
+  ['Menu item', 'menu', ['.p-icon']],
+  ['CommandPalette', 'palette', ['.p-input', '.p-item']],
+  ['ColorPicker', 'color', ['.p-presets']],
+  ['Tour callout', 'tour', ['.p-panel']],
+] as const
+
+// Every `ui` part inside a teleported overlay takes a plain scoped class, not only its panel.
+test.each(parts)("a plain scoped class styles %s's inner parts", async (_, show, selectors) => {
+  await render(ScopedPartsFixture, { props: { show } })
+  await vi.waitFor(() => {
+    for (const selector of selectors) expect(outline(selector), selector).toBe(PLAIN)
+  })
+  // A component of yours inside keeps its own parts to itself.
+  const label = document.querySelector('.ui-dialog-body .ui-button-label')
+  if (label) expect(label.getAttributeNames().filter((n) => n.startsWith('data-v-'))).toEqual([])
+})
+
+test("a plain scoped class styles a toast's parts", async () => {
+  await render(ScopedPartsFixture, { props: { show: 'toaster' } })
+  toast('Saved')
+  await vi.waitFor(() => expect(outline('.p-title')).toBe(PLAIN))
+  toast.dismiss()
+})
 
 const roots = [
   ['Select trigger', '.my-select-trigger'],
@@ -156,11 +188,14 @@ test("TooltipHost carries the shown target's scope, and drops it for the next ta
 test('an app without scoped styles gets no scope attributes on its panels', async () => {
   await render(() => [
     h(Toaster),
+    h(Drawer as never, { open: true, motion: false, title: 'T' }, () => 'Body'),
     h(Button, null, () => 'x'),
     h(Select as never, { items: [], 'aria-label': 'Status' }),
   ])
   const panelAttrs = [
-    ...document.querySelectorAll('.ui-toaster, .ui-toaster *, .ui-select, .ui-select *'),
+    ...document.querySelectorAll(
+      '.ui-toaster, .ui-toaster *, .ui-select, .ui-select *, .ui-dialog, .ui-dialog *',
+    ),
   ].flatMap((el) => [...el.attributes].map((a) => a.name).filter((n) => n.startsWith('data-v-')))
   expect(panelAttrs).toEqual([])
 })

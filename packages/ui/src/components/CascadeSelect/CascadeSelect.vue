@@ -457,8 +457,8 @@ const rawProps = withDefaults(
     ui: undefined,
   },
 )
-// Hands a consumer's scoped CSS on to the teleported panel inside.
-useOwnerScope()
+// Hands a consumer's scoped CSS on to the teleported panel inside, and to its parts there.
+useOwnerScope('.ui-cascade-select-filter,.ui-cascade-select-search-icon')
 
 const props = withProviderDefaults(rawProps, { size: 'md', motion: true })
 const valueSwap = useValueSwap(() => props.motion)

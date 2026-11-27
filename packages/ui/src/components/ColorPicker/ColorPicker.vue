@@ -264,8 +264,8 @@ const rawProps = withDefaults(
     motion: undefined,
   },
 )
-// Hands a consumer's scoped CSS on to the teleported panel inside.
-useOwnerScope()
+// Hands a consumer's scoped CSS on to the teleported panel inside, and to its parts there.
+useOwnerScope('.ui-color-picker-value,.ui-color-picker-presets,.ui-color-picker-preset')
 
 const props = withProviderDefaults(rawProps, { motion: true })
 

@@ -401,11 +401,12 @@ const themedUi = useThemedUi(
   () => props.ui,
 )
 const themeScope = inject(themeScopeKey, undefined)
-// A consumer's scoped CSS reaches the teleported panel.
+// A consumer's scoped CSS reaches the teleported panel and every part in it.
 useOwnerScope(
   () => rootEl.value,
   () => overlayEl.value,
   () => panelEl.value,
+  '.ui-dialog-maximize,.ui-dialog-close,.ui-dialog-header,.ui-dialog-title,.ui-dialog-description,.ui-dialog-body,.ui-dialog-footer',
 )
 
 const {
