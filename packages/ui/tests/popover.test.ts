@@ -1,6 +1,6 @@
 import '../src/style.css'
 import { userEvent } from 'vitest/browser'
-import { expect, test, vi } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { h, nextTick, shallowRef } from 'vue'
 import Popover from '../src/components/Popover/Popover.vue'
@@ -294,4 +294,69 @@ test('Popover: your own role and name win, and a closed force-mounted panel says
   expect(panel).not.toHaveAttribute('aria-modal')
   expect(panel).not.toHaveAttribute('aria-labelledby')
   expect(panel).toHaveAttribute('data-state', 'closed')
+})
+
+describe('openOnTriggerHover', () => {
+  const panel = () => document.querySelector<HTMLElement>('.ui-popover-panel')
+  const shown = () =>
+    !!panel() && panel()!.closest<HTMLElement>('.ui-popover-positioner')!.style.display !== 'none'
+  async function hoverCard(extra: Record<string, unknown> = {}) {
+    const changes: string[] = []
+    const screen = await render({
+      render: () =>
+        h(
+          Popover,
+          {
+            openOnTriggerHover: true,
+            openDelay: 60,
+            closeDelay: 60,
+            'onOpen-change': (value: boolean, details: { reason: string }) =>
+              changes.push(`${value}:${details.reason}`),
+            ...extra,
+          },
+          {
+            trigger: () => h('a', { href: '#', class: 'who' }, 'Ama'),
+            default: () => h('p', { class: 'card' }, 'Ama Mensah, Design'),
+          },
+        ),
+    })
+    return { screen, changes, trigger: screen.container.querySelector<HTMLElement>('.who')! }
+  }
+
+  test('resting on the trigger opens it after the delay, not before', async () => {
+    const { trigger } = await hoverCard()
+    await userEvent.hover(trigger)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(shown()).toBe(false)
+    await vi.waitFor(() => expect(shown()).toBe(true))
+  })
+
+  test('moving onto the panel keeps it; leaving both closes it, as a hover close', async () => {
+    const { trigger, changes } = await hoverCard()
+    await userEvent.hover(trigger)
+    await vi.waitFor(() => expect(shown()).toBe(true))
+    await userEvent.hover(panel()!)
+    await new Promise((r) => setTimeout(r, 150))
+    expect(shown()).toBe(true)
+    await userEvent.hover(document.body)
+    await vi.waitFor(() => expect(changes).toContain('false:hover'))
+  })
+
+  test('keyboard focus opens it at once, and focus leaving closes it', async () => {
+    const { trigger } = await hoverCard()
+    await userEvent.tab()
+    expect(document.activeElement).toBe(trigger)
+    await vi.waitFor(() => expect(shown()).toBe(true))
+    await userEvent.tab({ shift: true })
+    await vi.waitFor(() => expect(shown()).toBe(false))
+  })
+
+  test('a click does not toggle a hover-only popover', async () => {
+    const { trigger, changes } = await hoverCard({ openDelay: 5000 })
+    trigger.addEventListener('click', (event) => event.preventDefault())
+    trigger.click()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(shown()).toBe(false)
+    expect(changes).toEqual([])
+  })
 })

@@ -9,7 +9,7 @@ import type { ElRef } from './dom'
 import { useCloseGuard } from './useCloseGuard'
 import type { BeforeClose } from '../motion/types'
 
-export type PopoverCloseReason = 'trigger' | 'escape' | 'outside' | 'programmatic'
+export type PopoverCloseReason = 'trigger' | 'hover' | 'escape' | 'outside' | 'programmatic'
 
 export interface PopoverOpenChangeDetails {
   reason: PopoverCloseReason

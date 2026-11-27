@@ -1,9 +1,13 @@
 <template>
   <span
-    v-if="$slots.trigger && openOnTriggerClick"
+    v-if="$slots.trigger && (openOnTriggerClick || openOnTriggerHover)"
     ref="triggerWrapper"
     class="ui-popover-trigger"
-    @click="toggle"
+    @click="openOnTriggerClick && toggle($event)"
+    @pointerenter="hoverEnter"
+    @pointerleave="hoverLeave"
+    @focusin="focusEnter"
+    @focusout="focusLeave"
   >
     <slot name="trigger" :open="open" :setTriggerEl="setTriggerEl" />
   </span>
@@ -20,6 +24,9 @@
         v-show="open"
         ref="positioner"
         :class="positionerPart.class"
+        @pointerenter="panelEnter"
+        @pointerleave="hoverLeave"
+        @focusout="focusLeave"
         :style="[positionerStyle, { zIndex }, positionerPart.style]"
         :data-ui-theme="themeScope"
         :data-state="isClosing ? 'closing' : 'open'"
@@ -142,6 +149,17 @@ export interface PopoverProps {
    * @default false
    */
   openOnTriggerClick?: boolean
+  /** Pointing at the `#trigger` slot opens it after `openDelay`, and keyboard focus on it opens
+   * it at once: a hover card. It stays while the pointer is on the trigger or the panel, and
+   * closes `closeDelay` after it leaves both. Touch doesn't hover: pair it with your own tap.
+   * @default false
+   */
+  openOnTriggerHover?: boolean
+  /** With `openOnTriggerHover`: ms the pointer rests on the trigger before it opens. @default 500 */
+  openDelay?: number
+  /** With `openOnTriggerHover`: ms after the pointer leaves the trigger and panel before it
+   * closes, so it can cross the gap between them. @default 300 */
+  closeDelay?: number
   /** Class and style overrides for each part. */
   ui?: Partial<{
     positioner: UiPartValue
@@ -181,6 +199,7 @@ import '../../motion/timing.css'
 import {
   computed,
   inject,
+  onBeforeUnmount,
   shallowRef,
   useAttrs,
   useId,
@@ -235,6 +254,9 @@ const props = withDefaults(
     forceMount: false,
     scrollFade: true,
     openOnTriggerClick: false,
+    openOnTriggerHover: false,
+    openDelay: 500,
+    closeDelay: 300,
   },
 )
 
@@ -275,6 +297,41 @@ function setTriggerEl(el: Element | ComponentPublicInstance<any> | null) {
   slotTriggerEl.value = el
 }
 
+// openOnTriggerHover: open after resting on the trigger, stay while on it or the panel, close a
+// moment after leaving both. Touch has no hover; keyboard focus opens it at once.
+let openTimer: ReturnType<typeof setTimeout> | undefined
+let closeTimer: ReturnType<typeof setTimeout> | undefined
+const stopTimers = () => {
+  clearTimeout(openTimer)
+  clearTimeout(closeTimer)
+}
+const hovers = (event: PointerEvent) => props.openOnTriggerHover && event.pointerType !== 'touch'
+function hoverEnter(event: PointerEvent) {
+  if (!hovers(event)) return
+  stopTimers()
+  if (!open.value) openTimer = setTimeout(() => (open.value = true), props.openDelay)
+}
+function panelEnter(event: PointerEvent) {
+  if (hovers(event)) clearTimeout(closeTimer)
+}
+function hoverLeave(event: PointerEvent) {
+  if (!hovers(event)) return
+  stopTimers()
+  if (open.value) closeTimer = setTimeout(() => requestClose('hover', event), props.closeDelay)
+}
+function focusEnter(event: FocusEvent) {
+  if (!props.openOnTriggerHover) return
+  clearTimeout(closeTimer)
+  if ((event.target as Element).matches?.(':focus-visible')) open.value = true
+}
+function focusLeave(event: FocusEvent) {
+  if (!props.openOnTriggerHover || !open.value) return
+  const to = event.relatedTarget as Node | null
+  if (to && (triggerWrapper.value?.contains(to) || positionerEl.value?.contains(to))) return
+  requestClose('hover', event)
+}
+onBeforeUnmount(stopTimers)
+
 function toggle(event: MouseEvent) {
   // Closing from the trigger runs @open-change and beforeClose like any other close.
   if (open.value) requestClose('trigger', event)
@@ -306,15 +363,17 @@ const resolvedWrapperEl = computed(() => {
   return resolvePastDisplayContents(el)
 })
 
+// The popover finds and wires its own `#trigger`: on a click, a hover, or both.
+const wrapsTrigger = () => props.openOnTriggerClick || props.openOnTriggerHover
 const triggerElRef = computed<HTMLElement | null>(() => {
   if (props.triggerEl !== undefined) return unwrapEl(props.triggerEl, 'Popover triggerEl')
-  if (props.openOnTriggerClick) return unwrapEl(slotTriggerEl.value) ?? resolvedWrapperEl.value
+  if (wrapsTrigger()) return unwrapEl(slotTriggerEl.value) ?? resolvedWrapperEl.value
   return unwrapEl(slotTriggerEl.value, 'Popover setTriggerEl')
 })
 // Where the ARIA state goes: the wrapper is searched directly, no layout needed.
 const ariaTriggerRoot = computed<HTMLElement | null>(() => {
   if (props.triggerEl !== undefined) return null
-  if (props.openOnTriggerClick) return unwrapEl(slotTriggerEl.value) ?? triggerWrapper.value
+  if (wrapsTrigger()) return unwrapEl(slotTriggerEl.value) ?? triggerWrapper.value
   return triggerElRef.value
 })
 
