@@ -210,6 +210,10 @@
     inline-size: 2.75rem;
     padding-inline: 0.75rem;
     vertical-align: middle;
+    /* One control, never text: in a split table's fixed column it centres over the padding
+       instead of being cut to "…". */
+    overflow: visible;
+    text-overflow: clip;
   }
   .ui-datatable-td--expand {
     text-align: center;

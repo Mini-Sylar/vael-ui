@@ -51,6 +51,7 @@
 
 ## Fixes
 
+- **DataTable:** in a table with `scroll-height`, the expand and selection columns show their control whole. Before, a row's expand button was cut off and replaced by "…".
 - **DataTable:** a pinned column's header cell (`frozen-columns`) matches the rest of the header. Before, it was grey in a table whose header isn't.
 - **Input, DatePicker, Combobox, InputNumber:** a placeholder or value in a field that opens inside a Dialog, Drawer or Popover sits centred, where the input puts its own text. Before, the field measured itself while the panel was still scaling in, and the text stuck to the top.
 - **useVirtualizer:** the container's top padding counts the same way in the rendered rows and `scrollToIndex`, and a list further than `overscan` from the view renders no rows.

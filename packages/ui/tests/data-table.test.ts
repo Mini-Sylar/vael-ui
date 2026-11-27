@@ -762,6 +762,20 @@ test('frozenColumns freezes the first N columns (sticky-left) and leaves the res
   expect(ageHeader.classList.contains('ui-datatable-th--frozen')).toBe(false)
 })
 
+test('in a scrolling table the expand button sits whole in its column, with no ellipsis', async () => {
+  const screen = await render(DataTableExpansionFixture, { props: { scrollHeight: '200px' } })
+  const cell = await vi.waitFor(() => {
+    const td = screen.container.querySelector<HTMLElement>('.ui-datatable-td--expand')
+    expect(td).not.toBeNull()
+    return td!
+  })
+  const button = cell.querySelector('button')!.getBoundingClientRect()
+  const box = cell.getBoundingClientRect()
+  expect(getComputedStyle(cell).textOverflow).toBe('clip')
+  expect(button.left).toBeGreaterThanOrEqual(box.left)
+  expect(button.right).toBeLessThanOrEqual(box.right)
+})
+
 test('a pinned header cell matches its header: the surface in a table, grey in a split one', async () => {
   const bg = (el: Element) => getComputedStyle(el).backgroundColor
   const plain = await renderTable({ rowCount: 2, showStatusColumn: false, frozenColumns: 1 })
