@@ -94,24 +94,19 @@ test('dynamic mode: row offsets accumulate real per-row heights, not a uniform a
   const screen = await render(VirtualizerFixture, { props: { count: 10, dynamic: true } })
   await expect.element(screen.getByTestId('row-4')).toBeInTheDocument()
 
-  function translateY(testId: string): number {
-    const style = screen.getByTestId(testId).element().getAttribute('style') ?? ''
-    // A zero Y offset serializes as a single value ("translate: 0px") — the
-    // browser drops the redundant second value rather than printing "0px 0px".
-    const match = /translate:\s*-?\d+(?:\.\d+)?px(?:\s+(-?\d+(?:\.\d+)?)px)?/.exec(style)
-    if (!match) return Number.NaN
-    return match[1] !== undefined ? Number(match[1]) : 0
-  }
+  // Rows are placed with `top` (translate stays free for a row's own motion).
+  const rowTop = (testId: string) =>
+    Number.parseFloat((screen.getByTestId(testId).element() as HTMLElement).style.top)
 
   // Each row's own :ref measurement lands over a few render passes — wait
   // for every row to settle at its real cumulative offset, not just mount.
   await vi.waitFor(() => {
-    expect(translateY('row-4')).toBe(220)
+    expect(rowTop('row-4')).toBe(220)
   })
-  expect(translateY('row-0')).toBe(0)
-  expect(translateY('row-1')).toBe(40) // after row 0 (40px)
-  expect(translateY('row-2')).toBe(100) // after rows 0+1 (40+60)
-  expect(translateY('row-3')).toBe(180) // after rows 0+1+2 (40+60+80)
+  expect(rowTop('row-0')).toBe(0)
+  expect(rowTop('row-1')).toBe(40) // after row 0 (40px)
+  expect(rowTop('row-2')).toBe(100) // after rows 0+1 (40+60)
+  expect(rowTop('row-3')).toBe(180) // after rows 0+1+2 (40+60+80)
 })
 
 test('dynamic mode still windows a large count instead of rendering every row', async () => {

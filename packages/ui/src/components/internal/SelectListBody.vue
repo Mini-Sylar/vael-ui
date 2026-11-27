@@ -199,7 +199,7 @@ export interface SelectListSection<T extends SelectChoice = SelectItemData> {
   overflowing list into the Tab order right after the trigger.
 
   Two ways to draw the rows. Windowed (`windowed`, a long list): `useVirtualizer` renders the rows
-  in view, each placed with `translate`. Otherwise every row renders in normal flow, grouped or
+  in view, each placed with `top`. Otherwise every row renders in normal flow, grouped or
   not: no row carries a style, and nothing is measured to place them.
 
   A row is its label alone. The tick, with its Transition, exists only on rows that are or were

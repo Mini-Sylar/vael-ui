@@ -1,6 +1,7 @@
-import { computed, onScopeDispose, shallowRef, toValue, watch } from 'vue'
+import { computed, nextTick, onScopeDispose, shallowRef, toValue, watch } from 'vue'
 import type { ComponentPublicInstance, MaybeRefOrGetter, Ref } from 'vue'
 import { tryOnMounted, useEventListener, useResizeObserver } from '@vueuse/core'
+import { focusTargetIn, getFocusable } from './dom'
 import type { ElRef } from './dom'
 
 export type ScrollAlign = 'nearest' | 'start' | 'end' | 'center'
@@ -10,9 +11,9 @@ export interface UseVirtualizerOptions {
    * already receives `maxHeight` from usePopover. */
   containerEl: ElRef<HTMLElement | null>
   count: MaybeRefOrGetter<number>
-  /** Row size in px. Omit to auto-measure: the first rendered row's real
-   * size is read once after it exists; a 36px estimate is used until then.
-   * Ignored when `dynamic` is true. */
+  /** Row size in px. Omit to auto-measure: the first `[data-virtual-index]` element in the
+   * container is read once it renders, so give each row that attribute. A 36px estimate is used
+   * until then. Ignored when `dynamic` is true. */
   itemSize?: MaybeRefOrGetter<number | undefined>
   overscan?: MaybeRefOrGetter<number | undefined>
   /** Fires once the rendered window's last index reaches `count - 1 - overscan` — re-arms when `count` changes, so a slow fetch can't be spammed while its own append is still landing. */
@@ -29,6 +30,14 @@ export interface UseVirtualizerOptions {
   /** `dynamic` only: each row's identity. Measured heights follow the row, so prepending older
    * items (with `onReachStart`) keeps every height on its own row. Unset, rows go by index. */
   getKey?: (index: number) => string | number
+  /** Px of content above the list inside the scroll box, such as a header or a form, so the window
+   * and `scrollToIndex` start where the list does. Default 0. */
+  scrollMargin?: MaybeRefOrGetter<number | undefined>
+  /** Keeps the row holding focus (focus within its `[data-virtual-index]` element) rendered while
+   * it scrolls out of the window, and sends Tab or Shift+Tab from outside to the first or last row,
+   * as a list that renders every row would. For rows placed by `style`: a spacer-row layout would
+   * leave a gap. Default `false`. */
+  keepFocused?: MaybeRefOrGetter<boolean | undefined>
 }
 
 export interface VirtualRow {
@@ -47,10 +56,12 @@ export interface UseVirtualizerReturn {
    * use this (an absolutely-positioned `<tr>` stops being table-row layout
    * and breaks column alignment) — use `totalSize` with two spacer rows instead. */
   listStyle: Ref<Record<string, string>>
-  /** The currently rendered window (visible rows + overscan on both sides). */
+  /** The currently rendered window (visible rows + overscan on both sides), plus the focused row
+   * with `keepFocused`. Each row's `style` places it with `top`, so a `translate` of its own (a
+   * `v-animate` entrance) moves it from there. */
   items: Readonly<Ref<VirtualRow[]>>
   /** Scrolls so row `index` is visible per `align` (default 'nearest' — what
-   * keyboard nav wants: never move a row that's already visible). */
+   * keyboard nav wants: never move a row that's already visible). Counts `scrollMargin`. */
   scrollToIndex: (index: number, align?: ScrollAlign) => void
   /** The resolved per-row size — the `itemSize` prop, or the measured first
    * row once available, or the 36px estimate before that. Fixed-size mode only. */
@@ -102,13 +113,20 @@ function findIndexAtOffset(offsets: number[], target: number): number {
 
 export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerReturn {
   const scrollTop = shallowRef(0)
-  // The container's height, kept by a ResizeObserver: read at mount, and zero for a new container
-  // until it reports (it may still be laying out, as an opening panel is).
+  // The container's visible height: read at mount and when a new container arrives, then kept by a
+  // ResizeObserver. Both read clientHeight, so the observer's first report changes nothing.
   const containerSize = shallowRef(0)
-  tryOnMounted(() => (containerSize.value = options.containerEl.value?.offsetHeight ?? 0))
-  watch(options.containerEl, () => (containerSize.value = 0))
+  let sizedEl: HTMLElement | null = null
+  function readSize() {
+    const container = options.containerEl.value ?? null
+    if (container === sizedEl) return
+    sizedEl = container
+    containerSize.value = container?.clientHeight ?? 0
+  }
+  tryOnMounted(readSize)
+  watch(options.containerEl, readSize, { flush: 'post' })
   useResizeObserver(options.containerEl, ([entry]) => {
-    containerSize.value = entry!.contentRect.height
+    containerSize.value = (entry!.target as HTMLElement).clientHeight
   })
   const measuredSize = shallowRef<number | null>(null)
 
@@ -116,6 +134,8 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
   const estimateSize = computed(() => toValue(options.estimateSize) ?? DEFAULT_ESTIMATE_SIZE)
   const overscan = computed(() => toValue(options.overscan) ?? 8)
   const count = computed(() => Math.max(0, toValue(options.count)))
+  const scrollMargin = computed(() => toValue(options.scrollMargin) ?? 0)
+  const keepFocused = computed(() => toValue(options.keepFocused) ?? false)
 
   // Fixed-size resolution — untouched by dynamic mode.
   const resolvedSize = computed(
@@ -155,7 +175,8 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
       const before = sizeAt(index) ?? estimateSize.value
       // A row above the view changing size would shift what's on screen: the scroll follows it.
       const container = options.containerEl.value
-      if (container && index < count.value && dynamicOffsets.value[index]! < scrollTop.value) {
+      const rowTop = dynamicOffsets.value[index]! + scrollMargin.value
+      if (container && index < count.value && rowTop < scrollTop.value) {
         container.scrollTop += size - before
         scrollTop.value = container.scrollTop
       }
@@ -236,10 +257,13 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
   function computeRange(): { start: number; end: number } {
     const total = count.value
     if (total === 0) return { start: 0, end: -1 }
+    // The view in the list's own px: what's above the list (scrollMargin) is left out.
+    const viewStart = Math.max(0, scrollTop.value - scrollMargin.value)
+    const viewEnd = Math.max(0, scrollTop.value + containerSize.value - scrollMargin.value)
     if (isDynamic.value) {
       const offsets = dynamicOffsets.value
-      const firstVisible = findIndexAtOffset(offsets, scrollTop.value)
-      const lastVisible = findIndexAtOffset(offsets, scrollTop.value + containerSize.value)
+      const firstVisible = findIndexAtOffset(offsets, viewStart)
+      const lastVisible = findIndexAtOffset(offsets, viewEnd)
       return {
         start: Math.max(0, firstVisible - overscan.value),
         end: Math.min(total - 1, lastVisible + overscan.value),
@@ -247,8 +271,8 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
     }
     const size = resolvedSize.value
     if (size <= 0) return { start: 0, end: -1 }
-    const visibleCount = Math.max(1, Math.ceil(containerSize.value / size))
-    const firstVisible = Math.floor(scrollTop.value / size)
+    const visibleCount = Math.max(1, Math.ceil((viewEnd - viewStart) / size))
+    const firstVisible = Math.floor(viewStart / size)
     return {
       start: Math.max(0, firstVisible - overscan.value),
       end: Math.min(total - 1, firstVisible + visibleCount + overscan.value),
@@ -260,6 +284,9 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
     return previous?.start === next.start && previous.end === next.end ? previous : next
   })
 
+  // keepFocused: the index of the row holding focus, or null.
+  const focusedIndex = shallowRef<number | null>(null)
+
   const items = computed<VirtualRow[]>(() => {
     const { start, end } = range.value
     const dynamic = isDynamic.value
@@ -267,19 +294,24 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
     const offsets = dynamic ? dynamicOffsets.value : null
     const pinSize = dynamic || hasResolvedSize.value
     const rows: VirtualRow[] = []
-    for (let index = start; index <= end; index++) {
+    const push = (index: number) => {
       const rowStart = offsets ? offsets[index]! : index * size
       const rowSize = offsets ? (sizeAt(index) ?? estimateSize.value) : size
+      // `top`, not `translate`: a row's own translate (an entrance) stays free.
       const style: Record<string, string> = {
         position: 'absolute',
         insetInline: '0',
-        top: '0',
-        translate: `0 ${rowStart}px`,
+        top: `${rowStart}px`,
       }
       // Explicit height prevents ancestor resolve and multi-million-pixel rows.
       if (pinSize) style.blockSize = `${rowSize}px`
       rows.push({ index, start: rowStart, size: rowSize, style })
     }
+    const kept = keepFocused.value ? focusedIndex.value : null
+    const keep = kept !== null && kept < count.value && (kept < start || kept > end)
+    if (keep && kept < start) push(kept)
+    for (let index = start; index <= end; index++) push(index)
+    if (keep && kept > end) push(kept)
     return rows
   })
 
@@ -346,6 +378,52 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
   )
   useEventListener(options.containerEl, 'scroll', onScroll, { passive: true })
 
+  // keepFocused: which row holds focus, and whether a Tab key moved it there.
+  const focusTarget = () => (keepFocused.value ? options.containerEl.value : null)
+  const rowOf = (node: EventTarget | null) => {
+    const row = (node as Element | null)?.closest?.<HTMLElement>('[data-virtual-index]')
+    return row && options.containerEl.value?.contains(row) ? row : null
+  }
+  let tabbing: 'forward' | 'back' | null = null
+  useEventListener(
+    () => (keepFocused.value && typeof document !== 'undefined' ? document : null),
+    'keydown',
+    (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return
+      tabbing = event.shiftKey ? 'back' : 'forward'
+      setTimeout(() => (tabbing = null))
+    },
+    { capture: true },
+  )
+  useEventListener(focusTarget, 'focusin', (event: FocusEvent) => {
+    const row = rowOf(event.target)
+    focusedIndex.value = row ? Number(row.dataset.virtualIndex) : null
+    const from = event.relatedTarget as Element | null
+    if (!row || !tabbing || !from || rowOf(from)) return
+    // Tabbed in from outside the rows: the edge row, as if every row were rendered.
+    const back = tabbing === 'back'
+    const edge = back ? count.value - 1 : 0
+    const fromBelow = !!(row.compareDocumentPosition(from) & Node.DOCUMENT_POSITION_FOLLOWING)
+    if (focusedIndex.value !== edge && back === fromBelow) void focusEdge(edge, back)
+  })
+  useEventListener(focusTarget, 'focusout', () => {
+    // Checked once focus has landed: a window blur keeps the row, a move out of the list drops it.
+    setTimeout(() => {
+      const container = options.containerEl.value
+      if (!container?.contains(document.activeElement)) focusedIndex.value = null
+    })
+  })
+  async function focusEdge(index: number, back: boolean) {
+    scrollToIndex(index, back ? 'end' : 'start')
+    await nextTick()
+    const row = options.containerEl.value?.querySelector<HTMLElement>(
+      `[data-virtual-index="${index}"]`,
+    )
+    if (!row) return
+    const target = back ? (getFocusable(row).at(-1) ?? focusTargetIn(row)) : focusTargetIn(row)
+    target?.focus()
+  }
+
   onScopeDispose(() => {
     rowResizeObserver?.disconnect()
   })
@@ -356,7 +434,8 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
     const dynamic = isDynamic.value
     const size = dynamic ? (sizeAt(index) ?? estimateSize.value) : resolvedSize.value
     const contentTop = Number.parseFloat(getComputedStyle(container).paddingTop) || 0
-    const rowStart = (dynamic ? dynamicOffsets.value[index]! : index * size) + contentTop
+    const listTop = contentTop + scrollMargin.value
+    const rowStart = (dynamic ? dynamicOffsets.value[index]! : index * size) + listTop
     const rowEnd = rowStart + size
     const viewStart = container.scrollTop
     const viewEnd = viewStart + container.clientHeight

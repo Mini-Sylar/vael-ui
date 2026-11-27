@@ -468,8 +468,7 @@ test('a preselected value deep in a long list opens centered, not flush against 
     expect(active?.textContent).toContain('Item 100')
   })
 
-  // Rows are positioned via `translate` (useVirtualizer.ts), not `top` —
-  // `offsetTop` never reflects that, only getBoundingClientRect() does.
+  // Measured on screen, relative to the list's own box.
   await vi.waitFor(() => {
     const list = document.querySelector<HTMLElement>('.ui-select-body')!
     const activeRow = document.querySelector<HTMLElement>('[role="option"][data-active]')!

@@ -862,6 +862,50 @@ const { setMode } = useColorScheme({
     description:
       'Renders only the visible rows of a long list, plus a few extra rows past each edge (overscan). `Select`, `Combobox` and `DataTable` use it for large lists. Use it to do the same for a scrolling list of your own.',
     hasLiveDemo: true,
+    sections: [
+      {
+        id: 'list-under-content',
+        title: 'A list under other content',
+        text: 'When the scroll container holds more than the list, pass the height above it as `scrollMargin`. Give each row `data-virtual-index`: without `itemSize`, the first one is measured for the row height. `keepFocused` keeps a focused row rendered.',
+        code: `<script setup lang="ts">
+import { useTemplateRef } from 'vue'
+import { useElementSize } from '@vueuse/core'
+import { useVirtualizer } from 'vael-ui'
+
+const props = defineProps<{ tasks: { id: string; title: string }[] }>()
+const box = useTemplateRef<HTMLElement>('box')
+const header = useTemplateRef<HTMLElement>('header')
+const { height } = useElementSize(header, undefined, { box: 'border-box' })
+const { listStyle, items } = useVirtualizer({
+  containerEl: box,
+  count: () => props.tasks.length,
+  scrollMargin: height,
+  keepFocused: true,
+})
+</script>
+
+<template>
+  <div ref="box" style="block-size: 20rem; overflow-y: auto">
+    <header ref="header">Today</header>
+    <ul :style="listStyle">
+      <li
+        v-for="row in items"
+        :key="props.tasks[row.index]!.id"
+        :data-virtual-index="row.index"
+        :style="row.style"
+      >
+        <button>{{ props.tasks[row.index]!.title }}</button>
+      </li>
+    </ul>
+  </div>
+</template>`,
+      },
+      {
+        id: 'find-in-page',
+        title: 'Find in page',
+        text: "Rows outside the window aren't in the page, so the browser's find (Ctrl+F or Cmd+F) can't reach them. Virtualize only a list that's too long to render whole, as `Menu` does past 100 rows. For a few hundred rows, render them all and give each row `content-visibility: auto` with a `contain-intrinsic-size`: the browser skips rows off screen, and find still reaches them. `Sortable`'s `virtualize` doesn't keep rows findable either: a row away from the screen keeps only its size.",
+      },
+    ],
     params: [
       {
         name: 'containerEl',
@@ -877,7 +921,7 @@ const { setMode } = useColorScheme({
         name: 'itemSize',
         type: 'MaybeRefOrGetter<number | undefined>',
         description:
-          'The row size in px. Omit it to measure the first rendered row, with a 36 px estimate until then. Ignored with `dynamic`.',
+          'The row size in px. Omit it to measure the first row, the first element with `data-virtual-index` in the container, with a 36 px estimate until then. Ignored with `dynamic`.',
       },
       {
         name: 'dynamic',
@@ -902,6 +946,18 @@ const { setMode } = useColorScheme({
         description: 'The extra rows rendered past each edge. Default `8`.',
       },
       {
+        name: 'scrollMargin',
+        type: 'MaybeRefOrGetter<number | undefined>',
+        description:
+          'The px of content above the list in the same scroll container, such as a header or a form. The rendered rows and `scrollToIndex` then start where the list does. Default `0`.',
+      },
+      {
+        name: 'keepFocused',
+        type: 'MaybeRefOrGetter<boolean | undefined>',
+        description:
+          'Keeps the row that holds focus rendered while it scrolls away, so a keyboard user doesn’t lose their place. Tab or Shift+Tab from outside the list reaches the first or last row, as in a list that renders every row. Needs `data-virtual-index` on each row and rows placed by their `style`. Default `false`.',
+      },
+      {
         name: 'onReachEnd',
         type: '() => void',
         description:
@@ -924,13 +980,14 @@ const { setMode } = useColorScheme({
       {
         name: 'items',
         type: 'Readonly<Ref<VirtualRow[]>>',
-        description: 'The rows to render now: `{ index, start, size, style }`.',
+        description:
+          'The rows to render now: `{ index, start, size, style }`. `style` places a row with `top`, so the row’s own `translate`, such as a `v-animate` entrance, still works.',
       },
       {
         name: 'scrollToIndex',
         type: "(index, align?: 'nearest' | 'start' | 'end' | 'center') => void",
         description:
-          "Scrolls a row into view. Default `'nearest'`, which suits keyboard navigation: it doesn't scroll when the row is already visible.",
+          "Scrolls a row into view, counting `scrollMargin`. Default `'nearest'`, which suits keyboard navigation: it doesn't scroll when the row is already visible.",
       },
       {
         name: 'measuredSize',

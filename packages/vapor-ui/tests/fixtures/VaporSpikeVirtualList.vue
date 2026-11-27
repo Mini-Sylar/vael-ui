@@ -18,7 +18,7 @@
 
 <script setup lang="ts" vapor>
 // Spike 3: the real useVirtualizer() composable — windowed v-for mount/
-// unmount driven by scroll position, absolute-positioned via `translate` —
+// unmount driven by scroll position, absolute-positioned via `top` —
 // authored as a genuinely Vapor component. This is the riskiest shape in
 // the library: 1000 logical rows, only a handful ever actually in the DOM,
 // constantly mounting/unmounting as the window scrolls. No interop plugin,

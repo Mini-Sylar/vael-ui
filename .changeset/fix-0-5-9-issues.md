@@ -30,6 +30,7 @@
 - **Breadcrumb:** a `#separator` slot replaces the separator between crumbs when you pass `items`, and `trailingSeparator` adds one after the last crumb, for a trail that leads into a title.
 - **MenuList:** `ui.indicator` styles the current page's fill, and `--ui-menu-list-current-bg` and `--ui-menu-list-current-color` recolour it and the current row's text. `as` sets the root tag; it is still `<nav>`, so use `as="div"` inside your own `<nav>`.
 - **useOverlayState:** reactive `isOpen` (any vael-ui overlay is open) and `isModalOpen` (a modal one covers the page), for pausing global shortcuts or setting the browser theme colour under a backdrop. `count` says how many are open, so a shortcut can tell that exactly one is.
+- **useVirtualizer:** `scrollMargin` takes the px of content above the list in the same scroll container, such as a header or a form, so the rendered rows and `scrollToIndex` start where the list does. `keepFocused: true` keeps the row that holds focus rendered while it scrolls away, and Tab or Shift+Tab from outside the list reaches the first or last row, as in a list that renders every row.
 
 ## Behavior changes
 
@@ -53,3 +54,5 @@
 - **Every component's `motion`:** values you give a part with no timing ride a ConfigProvider's `{ spring }`. Before, only a motion style's `spring` reached them.
 - **Accordion, Dock, SwipeToReveal, Toaster, Sortable:** a motion style's key for the component (`accordion`, `dock`, `swipeToReveal`, `toaster`, `sortable`) retimes it with its `spring`, as `motion.spring` does. SwipeToReveal's glide and Toaster's `states` also follow a ConfigProvider's `{ spring }`.
 - **v-animate on the server:** the CSS first paint plays on the nearest ConfigProvider's spring, and stays still under `motion: false`. An entrance with a value timed on its own (`y: { value: 8, spring }`) shows as rendered, since CSS can't play it with that timing.
+- **useVirtualizer:** each row's `style` places it with `top` instead of `translate`, so a `v-animate` entrance on a row rises from its own place instead of from the top of the list. A windowed Select or Combobox shows its highlight on the highlighted row again; before, it sat off screen.
+- **useVirtualizer:** a scroll container that arrives after the first render, such as a child component's exposed ref, sets how many rows render as soon as it arrives. Before, the count dropped back to the minimum until the next layout reported the container's size.
