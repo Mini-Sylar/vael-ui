@@ -762,6 +762,20 @@ test('frozenColumns freezes the first N columns (sticky-left) and leaves the res
   expect(ageHeader.classList.contains('ui-datatable-th--frozen')).toBe(false)
 })
 
+test('a pinned header cell matches its header: the surface in a table, grey in a split one', async () => {
+  const bg = (el: Element) => getComputedStyle(el).backgroundColor
+  const plain = await renderTable({ rowCount: 2, showStatusColumn: false, frozenColumns: 1 })
+  const pinned = headerCells(plain.container).find((th) => th.textContent?.includes('Name'))!
+  await vi.waitFor(() => expect(getComputedStyle(pinned).position).toBe('sticky'))
+  expect(bg(pinned)).toBe(bg(plain.container.querySelector('.ui-datatable')!))
+  plain.unmount()
+
+  const split = await renderTable({ rowCount: 20, frozenColumns: 1, scrollHeight: '160px' })
+  const [first, second] = headerCells(split.container)
+  await vi.waitFor(() => expect(getComputedStyle(first!).position).toBe('sticky'))
+  expect(bg(first!)).toBe(bg(second!))
+})
+
 test('scrollFade fades an overflowing table by default, and can be turned off', async () => {
   const narrow = { root: { style: 'width: 120px' } }
   const off = await renderTable({ rowCount: 2, scrollFade: false, ui: narrow })

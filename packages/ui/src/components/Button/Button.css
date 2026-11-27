@@ -317,6 +317,13 @@
     overflow: inherit;
     text-overflow: inherit;
   }
+  /* The label's room for accents and descenders, kept by the parts that clip around it too: a
+     one-line button (block-size: auto) is no taller than its text. */
+  .ui-button-inner,
+  .ui-button-content {
+    padding-block: 0.35em;
+    margin-block: -0.35em;
+  }
   .ui-button-label {
     display: inline-block;
     /* Room for the accents and descenders a truncated label clips; the margin gives it back. */

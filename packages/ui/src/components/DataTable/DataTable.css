@@ -416,7 +416,8 @@
   .ui-datatable-td--frozen {
     background: var(--ui-surface);
   }
-  .ui-datatable-thead .ui-datatable-th--frozen {
+  /* A pinned header cell matches the header it's in: grey only where the whole header is. */
+  .ui-datatable-table--split .ui-datatable-th--frozen {
     background: var(--ui-muted);
   }
   .ui-datatable-th--frozen-end,

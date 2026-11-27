@@ -64,6 +64,25 @@ const cases: [string, () => VNode, string][] = [
     '.ui-button-label',
   ],
   [
+    'Button truncated on its root',
+    () => h(Button, { class: trunc, style: 'max-inline-size: 6rem' }, () => TEXT),
+    '.ui-button-label',
+  ],
+  [
+    'Button row, one line tall, truncated on its root',
+    () =>
+      h(
+        Button,
+        {
+          class: trunc,
+          variant: 'ghost',
+          style: 'max-inline-size: 6rem; block-size: auto; padding-block: 0.375rem',
+        },
+        () => TEXT,
+      ),
+    '.ui-button-label',
+  ],
+  [
     'Tag',
     () => h(Tag, { style: 'max-inline-size: 6rem', ui: { label: trunc } }, () => TEXT),
     '.ui-tag-label',
@@ -129,7 +148,16 @@ test.each(cases)(
         'truncates',
       ).toBe(true)
     })
+    // The truncating element, and every part around it that clips too: a part that cuts the
+    // ink off above or below needn't overflow sideways itself.
+    const clipping = new Set<HTMLElement>(found)
     for (const el of found) {
+      for (let up = el.parentElement; up && up !== screen.container; up = up.parentElement) {
+        const cs = getComputedStyle(up)
+        if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') clipping.add(up)
+      }
+    }
+    for (const el of clipping) {
       const [above, below] = inkClipped(el)
       expect(above, `${el.className} clipped above`).toBeLessThanOrEqual(0.5)
       expect(below, `${el.className} clipped below`).toBeLessThanOrEqual(0.5)
