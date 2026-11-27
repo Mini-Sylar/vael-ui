@@ -174,8 +174,8 @@ test('each handle controls the box it resizes, by your id or its own', async () 
   const { default: Resizable } = await import('../src/components/Resizable/Resizable.vue')
   const screen = await render(() =>
     h('div', [
-      h(Resizable as never, { modelValue: 200, edge: 'both', 'data-testid': 'auto' }),
-      h(Resizable as never, { modelValue: 200, id: 'sidebar', 'data-testid': 'mine' }),
+      h(Resizable as never, { size: 200, edge: 'both', 'data-testid': 'auto' }),
+      h(Resizable as never, { size: 200, id: 'sidebar', 'data-testid': 'mine' }),
     ]),
   )
   const auto = rootEl(screen, 'auto')

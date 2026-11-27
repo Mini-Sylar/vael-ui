@@ -23,7 +23,7 @@ test('ConfigProvider motion.spring puts the motion tokens on it, and motion fals
   const spring = { damping: 0.6, response: 0.4 }
   const tokens = springTokens(spring)
   const screen = await render({
-    render: () => h(ConfigProvider, { motion: { spring } }, () => h(Badge, { value: 3 })),
+    render: () => h(ConfigProvider, { motion: { spring } }, () => h(Badge, { count: 3 })),
   })
   const scoped = screen.container.querySelector<HTMLElement>('[data-ui-theme]')!
   const style = getComputedStyle(scoped)
@@ -31,7 +31,7 @@ test('ConfigProvider motion.spring puts the motion tokens on it, and motion fals
   expect(style.getPropertyValue('--ui-duration-toast').trim()).toBe(tokens['--ui-duration-toast'])
 
   const off = await render({
-    render: () => h(ConfigProvider, { motion: false }, () => h(Badge, { value: 3 })),
+    render: () => h(ConfigProvider, { motion: false }, () => h(Badge, { count: 3 })),
   })
   const offScoped = off.container.querySelector<HTMLElement>('[data-ui-theme]')!
   expect(getComputedStyle(offScoped).getPropertyValue('--ui-duration-toast').trim()).toBe('0s')
@@ -42,7 +42,7 @@ test('the spring follows its prop, so sliders can tune it live', async () => {
   const screen = await render({
     render: () =>
       h(ConfigProvider, { motion: { spring: { damping: damping.value, response: 0.3 } } }, () =>
-        h(Badge, { value: 1 }),
+        h(Badge, { count: 1 }),
       ),
   })
   const read = () =>

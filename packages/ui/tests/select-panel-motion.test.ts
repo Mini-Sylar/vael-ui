@@ -100,7 +100,7 @@ const wrappers = [
   [
     'SplitButton',
     () => import('../src/components/SplitButton/SplitButton.vue'),
-    { label: 'Save', items: [{ label: 'Save as' }] },
+    { items: [{ label: 'Save as' }] },
     '.ui-menu-panel',
   ],
   [

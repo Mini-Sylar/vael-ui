@@ -24,7 +24,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 test("a style's accordion spring times its height, over the style's spring", async () => {
   const screen = await render(() =>
     h(ConfigProvider, { motion: { version: 1, spring: QUICK, accordion: { spring: SLOW } } }, () =>
-      h(Accordion as never, { items: [{ value: 'a', title: 'A', content: 'Body' }] }),
+      h(Accordion as never),
     ),
   )
   const root = screen.container.querySelector<HTMLElement>('.ui-accordion')!

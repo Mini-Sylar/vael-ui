@@ -10,7 +10,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 test('motion: false: a size from outside lands at once', async () => {
   const screen = await render(() =>
-    h(Resizable as never, { modelValue: 200, motion: false }, () => 'Panel'),
+    h(Resizable as never, { size: 200, motion: false }, () => 'Panel'),
   )
   const root = screen.container.querySelector<HTMLElement>('.ui-resizable')!
   expect(getComputedStyle(root).transitionProperty).toBe('none')

@@ -459,3 +459,37 @@ test('a wider panel stretches the calendar, its days growing to fill it', async 
   )
   expect(day.getBoundingClientRect().width).toBeGreaterThan(40)
 })
+
+test('clearable: the × clears a set date, emits change with null and keeps focus in the field', async () => {
+  const { default: DatePicker } = await import('../src/components/DatePicker/DatePicker.vue')
+  const onChange = vi.fn()
+  const onUpdate = vi.fn()
+  const { h, ref } = await import('vue')
+  const value = ref<Date | null>(JUNE_15_2024)
+  const screen = await render({
+    render: () =>
+      h(DatePicker as never, {
+        modelValue: value.value,
+        clearable: true,
+        onChange,
+        'onUpdate:modelValue': (v: Date | null) => {
+          value.value = v
+          onUpdate(v)
+        },
+      }),
+  })
+  const input = screen.getByRole('combobox').element() as HTMLInputElement
+  await vi.waitFor(() => expect(input.value).not.toBe(''))
+  await screen.getByRole('button', { name: /clear/i }).click()
+  expect(onUpdate).toHaveBeenLastCalledWith(null)
+  expect(onChange).toHaveBeenLastCalledWith(null)
+  await vi.waitFor(() => expect(input.value).toBe(''))
+  expect(document.activeElement).toBe(input)
+})
+
+test('clearable: no × while no date is set', async () => {
+  const { default: DatePicker } = await import('../src/components/DatePicker/DatePicker.vue')
+  const screen = await render(DatePicker, { props: { modelValue: null, clearable: true } })
+  await new Promise((r) => setTimeout(r, 50))
+  expect(screen.container.querySelector('.ui-input-clear')).toBeNull()
+})

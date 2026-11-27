@@ -284,7 +284,10 @@
   .ui-button-content {
     display: inline-flex;
     align-items: center;
-    gap: 0.5em;
+    /* As tall as the button, so a clipped label keeps its descenders. */
+    align-self: stretch;
+    /* Holds the leading icon with the label (its margin spaces them), so `justify-between`
+       keeps them together. */
     transition:
       opacity var(--ui-duration-press) ease,
       filter var(--ui-duration-press) ease;
@@ -296,14 +299,23 @@
   .ui-button-inner {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
+    /* The root's own value, so `justify-start` or `justify-between` on the button places its parts. */
+    justify-content: inherit;
     /* Fills the content box, so this layer starts on a whole pixel (the border edge) and the label
        is centred inside it; a layer that itself sat on a fraction of a pixel lost that phase as
        the button scaled. */
     align-self: stretch;
+    flex: 1;
     min-inline-size: 0;
     will-change: transform;
     transition: scale var(--ui-duration-press) var(--ui-ease-out);
+  }
+  /* `truncate` (or overflow + text-overflow) on the button reaches the label. */
+  .ui-button-inner,
+  .ui-button-content,
+  .ui-button-label {
+    overflow: inherit;
+    text-overflow: inherit;
   }
   .ui-button-label {
     display: inline-block;

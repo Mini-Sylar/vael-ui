@@ -43,7 +43,7 @@ export interface UseVirtualizerOptions {
    * when given) rendered while
    * it scrolls out of the window, and sends Tab or Shift+Tab from outside to the first or last row,
    * as a list that renders every row would. For rows placed by `style`: a spacer-row layout would
-   * leave a gap. Default `false`. */
+   * leave a gap, so pass `false` there. Default `true`. */
   keepFocused?: MaybeRefOrGetter<boolean | undefined>
 }
 
@@ -165,7 +165,7 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
   const listTop = computed(() =>
     autoMargin() ? measuredTop.value : paddingTop.value + (ownMargin.value ?? 0),
   )
-  const keepFocused = computed(() => toValue(options.keepFocused) ?? false)
+  const keepFocused = computed(() => toValue(options.keepFocused) ?? true)
 
   // Fixed-size resolution — untouched by dynamic mode.
   const resolvedSize = computed(
@@ -419,14 +419,16 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
   useEventListener(options.containerEl, 'scroll', onScroll, { passive: true })
 
   // keepFocused: which row holds focus, and whether a Tab key moved it there.
-  const focusTarget = () => (keepFocused.value ? scopeEl() : null)
+  // Only while there are rows: an empty list (a closed Menu) keeps no listener.
+  const tracksFocus = () => keepFocused.value && count.value > 0
+  const focusTarget = () => (tracksFocus() ? scopeEl() : null)
   const rowOf = (node: EventTarget | null) => {
     const row = (node as Element | null)?.closest?.<HTMLElement>('[data-virtual-index]')
     return row && scopeEl()?.contains(row) ? row : null
   }
   let tabbing: 'forward' | 'back' | null = null
   useEventListener(
-    () => (keepFocused.value && typeof document !== 'undefined' ? document : null),
+    () => (tracksFocus() && typeof document !== 'undefined' ? document : null),
     'keydown',
     (event: KeyboardEvent) => {
       if (event.key !== 'Tab') return

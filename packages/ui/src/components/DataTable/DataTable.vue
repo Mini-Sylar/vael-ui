@@ -545,6 +545,8 @@ const virtualizer = useVirtualizer({
   // Rows can wrap or stack, so measure each one unless itemSize fixes the height.
   dynamic: () => virtualizeConfig.value.itemSize === undefined,
   estimateSize: () => virtualizeConfig.value.estimateSize,
+  // Spacer rows: a kept row would leave a gap.
+  keepFocused: false,
   onReachEnd: () => emit('reach-end'),
   onReachStart: () => emit('reach-start'),
 })

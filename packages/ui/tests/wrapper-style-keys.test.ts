@@ -105,7 +105,7 @@ test("with no bottomSheet key, the dialog key's spring still times the sheet's c
 
 for (const [name, component, props, key] of [
   ['ContextMenu', ContextMenu, { items: [{ label: 'Copy' }] }, 'contextMenu'],
-  ['SplitButton', SplitButton, { label: 'Save', items: [{ label: 'Save as' }] }, 'splitButton'],
+  ['SplitButton', SplitButton, { items: [{ label: 'Save as' }] }, 'splitButton'],
 ] as const) {
   test(`a style's ${key} key reaches ${name}'s menu, over the menu key; menu alone still does`, async () => {
     const seen: string[] = []

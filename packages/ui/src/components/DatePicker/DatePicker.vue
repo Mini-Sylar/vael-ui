@@ -17,6 +17,8 @@
     :aria-controls="panelId"
     :aria-required="fieldControl.required() || undefined"
     :ui="innerUi"
+    :clearable="props.clearable"
+    @clear="onInputClear"
     @update:model-value="onType"
     @blur="commitDraft"
     @click="onTriggerClick"
@@ -383,6 +385,8 @@ const rawProps = withDefaults(
      * @default false
      */
     showButtonBar?: boolean
+    /** Shows a × button in the field while a date is set, which clears it, as Input's `clearable`. @default false */
+    clearable?: boolean
     /** Adds « and » beside the month arrows to jump a year at a time. See Calendar's `showYearButtons`. @default false */
     showYearButtons?: boolean
     /** Shows each week's number (ISO 8601) at the start of its row. @default false */
@@ -444,6 +448,7 @@ const rawProps = withDefaults(
     teleportTo: 'body',
     motion: undefined,
     showButtonBar: false,
+    clearable: false,
     showYearButtons: false,
     showWeekNumbers: false,
     showTime: false,
@@ -522,6 +527,13 @@ function todayClick() {
   model.value = value
   emit('change', value)
   close()
+}
+// The field's × button: the value goes, and focus stays in the field.
+function onInputClear() {
+  draft.value = null
+  typedInvalid.value = false
+  model.value = null
+  emit('change', null)
 }
 function clearClick() {
   model.value = null

@@ -257,8 +257,8 @@ test('keepFocused: the focused row stays mounted while it scrolls out of the win
   await vi.waitFor(() => expect(indices(screen)).not.toContain(2))
 })
 
-test('without keepFocused, the window is the window', async () => {
-  const screen = await render(VirtualizerOptionsFixture)
+test('keepFocused: false, the window is the window', async () => {
+  const screen = await render(VirtualizerOptionsFixture, { props: { keepFocused: false } })
   const container = screen.getByTestId('container').element() as HTMLElement
   await vi.waitFor(() => expect(container.querySelector('[data-virtual-index="2"]')).not.toBeNull())
   ;(screen.getByTestId('button-2').element() as HTMLElement).focus()

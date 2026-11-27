@@ -38,15 +38,15 @@
             <LoaderMark :type="loaderType" />
           </slot>
         </span>
-        <span
-          v-if="$slots.leading"
-          :class="partUi.leading.class"
-          :style="partUi.leading.style"
-          aria-hidden="true"
-        >
-          <slot name="leading" />
-        </span>
         <span :class="partUi.content.class" :style="partUi.content.style">
+          <span
+            v-if="$slots.leading"
+            :class="partUi.leading.class"
+            :style="partUi.leading.style"
+            aria-hidden="true"
+          >
+            <slot name="leading" />
+          </span>
           <span :class="partUi.label.class" :style="partUi.label.style"
             ><slot v-bind="slotProps"
           /></span>
@@ -105,15 +105,15 @@
           <LoaderMark :type="loaderType" />
         </slot>
       </span>
-      <span
-        v-if="$slots.leading"
-        :class="partUi.leading.class"
-        :style="partUi.leading.style"
-        aria-hidden="true"
-      >
-        <slot name="leading" />
-      </span>
       <span :class="partUi.content.class" :style="partUi.content.style">
+        <span
+          v-if="$slots.leading"
+          :class="partUi.leading.class"
+          :style="partUi.leading.style"
+          aria-hidden="true"
+        >
+          <slot name="leading" />
+        </span>
         <span :class="partUi.label.class" :style="partUi.label.style"
           ><slot v-bind="slotProps"
         /></span>
@@ -505,7 +505,7 @@ useStateMotion({
   motion: () => props.motion,
   parts: () => ({
     root: el.value,
-    leading: part(':scope > .ui-button-leading'),
+    leading: part(':scope > .ui-button-content > .ui-button-leading'),
     content: part(':scope > .ui-button-content'),
     label: part(':scope > .ui-button-content > .ui-button-label'),
     trailing: part(':scope > .ui-button-trailing'),
