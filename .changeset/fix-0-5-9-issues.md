@@ -51,6 +51,7 @@
 
 ## Fixes
 
+- **Input, DatePicker, Combobox, InputNumber:** a placeholder or value in a field that opens inside a Dialog, Drawer or Popover sits centred, where the input puts its own text. Before, the field measured itself while the panel was still scaling in, and the text stuck to the top.
 - **useVirtualizer:** the container's top padding counts the same way in the rendered rows and `scrollToIndex`, and a list further than `overscan` from the view renders no rows.
 - **Button, Tag:** a label you truncate with `overflow: hidden` and `text-overflow: ellipsis` keeps its descenders and accents. Before, the "g" in "Backlog" lost its tail, since the label's box ends at the baseline. The button and tag keep their size and the label its place.
 - **Breadcrumb:** a focused link in a scrolling trail shows its whole focus ring instead of a clipped one.

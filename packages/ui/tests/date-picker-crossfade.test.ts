@@ -128,3 +128,34 @@ test("a component's own valueSwap wins over the provider's", async () => {
     true,
   )
 })
+
+test('a placeholder overlay measured mid-transform, like a dialog scaling in, sits where the input centres its text', async () => {
+  const scale = shallowRef('scale(0.5)')
+  const screen = await render(
+    defineComponent(
+      () => () =>
+        h(
+          'div',
+          { style: { transform: scale.value, transformOrigin: '0 0', inlineSize: '320px' } },
+          [
+            h(DatePicker as Component, {
+              locale: 'en-US',
+              modelValue: null,
+              placeholder: 'Start and due date',
+            }),
+          ],
+        ),
+    ),
+  )
+  const display = () => screen.container.querySelector<HTMLElement>('.ui-input-display')!
+  await vi.waitFor(() => expect(display()?.style.height).toBeTruthy())
+  scale.value = 'none'
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+  const input = screen.container.querySelector<HTMLInputElement>('input')!
+  const css = getComputedStyle(input)
+  const textBox = input.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom)
+  expect(parseFloat(display().style.height)).toBeCloseTo(textBox, 0)
+  const inputMid = input.getBoundingClientRect().top + input.getBoundingClientRect().height / 2
+  const r = display().getBoundingClientRect()
+  expect(Math.abs(r.top + r.height / 2 - inputMid)).toBeLessThan(1)
+})

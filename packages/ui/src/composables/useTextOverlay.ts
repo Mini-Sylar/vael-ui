@@ -29,15 +29,25 @@ export function useTextOverlay(
     const css = getComputedStyle(input)
     const frameCss = getComputedStyle(frame)
     const px = (from: CSSStyleDeclaration, name: string) => parseFloat(from.getPropertyValue(name))
-    const box = input.getBoundingClientRect()
+    const rect = input.getBoundingClientRect()
     const outer = frame.getBoundingClientRect()
+    // In layout px: an ancestor mid-transform (a dialog scaling in) shrinks the rects, and a
+    // transform fires no resize to measure again.
+    const sx = input.offsetWidth ? rect.width / input.offsetWidth : 1
+    const sy = input.offsetHeight ? rect.height / input.offsetHeight : 1
+    const box = {
+      width: rect.width / sx,
+      height: rect.height / sy,
+      left: (rect.left - outer.left) / sx,
+      top: (rect.top - outer.top) / sy,
+    }
     const startX = px(css, 'border-left-width') + px(css, 'padding-left')
     const endX = px(css, 'border-right-width') + px(css, 'padding-right')
     const startY = px(css, 'border-top-width') + px(css, 'padding-top')
     const endY = px(css, 'border-bottom-width') + px(css, 'padding-bottom')
     const height = box.height - startY - endY
-    const left = box.left - outer.left - px(frameCss, 'border-left-width') + startX
-    const top = box.top - outer.top - px(frameCss, 'border-top-width') + startY
+    const left = box.left - px(frameCss, 'border-left-width') + startX
+    const top = box.top - px(frameCss, 'border-top-width') + startY
     // Longhands: `font` reads back empty once `font-variant-numeric` is set (InputNumber).
     const shared = {
       left: `${left}px`,
