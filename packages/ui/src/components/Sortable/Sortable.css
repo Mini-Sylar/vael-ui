@@ -155,6 +155,11 @@
   }
 
   /* virtualize: a row off the screen keeps its measured size, border and padding included. */
+  /* virtualize: a run of rows away from the screen, as the room they take. */
+  .ui-sortable-spacer {
+    flex: none;
+    pointer-events: none;
+  }
   .ui-sortable-item[data-sortable-resting] {
     box-sizing: border-box;
     overflow: hidden;

@@ -4,7 +4,7 @@
       v-model:items="items"
       item-key="id"
       label-key="title"
-      :virtualize="48"
+      :virtualize="40"
       :motion="false"
     >
       <template #item="{ item }">
@@ -18,7 +18,8 @@
 import { ref } from 'vue'
 import { Sortable } from 'vael-ui/vapor'
 
-const items = ref(Array.from({ length: 500 }, (_, i) => ({ id: i, title: `Task ${i}` })))
+const props = withDefaults(defineProps<{ count?: number }>(), { count: 500 })
+const items = ref(Array.from({ length: props.count }, (_, i) => ({ id: i, title: `Task ${i}` })))
 </script>
 
 <style scoped>

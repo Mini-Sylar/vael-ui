@@ -182,6 +182,8 @@ export interface UseSortableOptions {
   rows: MaybeRefOrGetter<readonly FlatSortableRow[]>
   /** Row element for a value. The engine measures and transforms these directly. */
   getElement: (value: string | number) => HTMLElement | null
+  /** @internal `false` while some rows aren't in the DOM: it renders them, and the grab waits a tick. */
+  __prepare?: () => boolean
   /** Sort direction. Nesting is only meaningful on `'y'`. */
   axis?: MaybeRefOrGetter<SortableAxis>
   /** Enables depth changes (Tree). Flat lists leave this off. */
@@ -296,6 +298,8 @@ export interface GroupMemberBinding {
   setPending: (pending: boolean) => void
   rows: () => readonly FlatSortableRow[]
   getElement: (value: string | number) => HTMLElement | null
+  /** `false` while some of its rows aren't in the DOM; it renders them for the drag. */
+  prepare?: () => boolean
   axis: () => SortableAxis
   /** Its slots, measured now, when its items wrap (a card grid); null for a single line. */
   grid: () => GridLayout | null
@@ -379,6 +383,10 @@ export interface SortableGroupHandle {
   __hostScroller: () => HTMLElement | null
   /** @internal The list currently showing the gap. */
   __hostContainer: () => HTMLElement | null
+  /** @internal Asks every list for all its rows before a drag; `false` until they're rendered. */
+  __prepare: () => boolean
+  /** @internal Whether a drag is under way in any of the lists. */
+  __active: Readonly<Ref<boolean>>
 }
 
 /** Everything a validation hook or a confirm dialog needs to describe the move. */
@@ -1632,11 +1640,24 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     return toValue(options.previewMode) === 'clone'
   }
 
+  /** Whether every list this drag can reach has all its rows in the DOM; asks for them if not. */
+  function rowsReady(): boolean {
+    return options.group ? options.group.__prepare() : (options.__prepare?.() ?? true)
+  }
+
   /** Springs up the preview, captures the pointer, tells a `group` a
    * session started. Called on the first move past the ordinary distance
    * threshold, or once a touch pointer's hold completes. */
-  function commitDrag(event: PointerEvent): boolean {
+  function commitDrag(event: PointerEvent, prepared = false): boolean {
     if (pendingValue == null) return false
+    if (!prepared && !rowsReady()) {
+      // Grabbed a tick later, once every row is in the DOM to measure.
+      const id = pointerId
+      void nextTick(() => {
+        if (pointerId === id && !committed && lastPointerEvent) commitDrag(lastPointerEvent, true)
+      })
+      return false
+    }
     if (!begin(pendingValue, 'pointer')) {
       releasePointer()
       return false
@@ -1926,6 +1947,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
   }
   onScopeDispose(unwatchHandleBlur)
 
+  let replayingKey = false
   function onHandleKeydown(event: KeyboardEvent, value: string | number) {
     if (isDisabled()) return
 
@@ -1934,6 +1956,17 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
       // A drop being decided (`beforeDrop`) isn't dropped twice.
       if (isPending.value) return
       if (!isGrabbed.value) {
+        if (!replayingKey && !rowsReady()) {
+          void nextTick(() => {
+            replayingKey = true
+            try {
+              onHandleKeydown(event, value)
+            } finally {
+              replayingKey = false
+            }
+          })
+          return
+        }
         if (begin(value, 'keyboard')) {
           // A replayed key (useLazySortable) has no currentTarget left.
           watchHandleBlur((event.currentTarget ?? event.target) as HTMLElement | null)
@@ -2020,6 +2053,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
       container,
       rows,
       getElement: options.getElement,
+      prepare: options.__prepare,
       axis,
       labelOf,
       reducedMotion,

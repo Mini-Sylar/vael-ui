@@ -1,4 +1,4 @@
-import { nextTick, toValue } from 'vue'
+import { nextTick, shallowRef, toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import {
   SHIFT_SPRING,
@@ -304,6 +304,8 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
   }
 
   function resetSession() {
+    // After the drop has measured and set its glides, unless another drag began.
+    setTimeout(() => originGroupId == null && (active.value = false))
     forgetRects()
     if (typeof window !== 'undefined')
       window.removeEventListener('scroll', forgetRects, { capture: true })
@@ -328,11 +330,20 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
     }
   }
 
+  // A drag in any list: a list that renders only some of its rows keeps them all until it ends.
+  const active = shallowRef(false)
+  function __prepare(): boolean {
+    let ready = true
+    for (const binding of members.values()) if (binding.prepare && !binding.prepare()) ready = false
+    return ready
+  }
+
   function __beginSession(
     groupId: string | number,
     value: string | number,
     source: SortableSource,
   ) {
+    active.value = true
     originGroupId = groupId
     sessionSource = source
     currentHostId = groupId
@@ -594,6 +605,8 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
     __cancel,
     __hostScroller,
     __hostContainer,
+    __prepare,
+    __active: active,
   }
   return handle
 }
