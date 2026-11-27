@@ -91,7 +91,7 @@ export function useTextOverlay(
     () => active() && inputEl.value,
     (input, _, onCleanup) => {
       if (!input) return
-      measure()
+      // Its first report is the first measure: after layout, before paint, so mounting forces none.
       const observer = new ResizeObserver(measure)
       observer.observe(input)
       for (const type of events) input.addEventListener(type, sync)

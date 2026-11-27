@@ -285,28 +285,37 @@ function toggle(event: MouseEvent) {
 // MutationObserver mechanism Menu uses for its own auto-managed #trigger slot, since
 // .ui-popover-trigger is `display: contents` and has no rect of its own to position against.
 const triggerWrapper = useTemplateRef<HTMLElement>('triggerWrapper')
-const resolvedWrapperEl = shallowRef<HTMLElement | null>(null)
-function refreshResolvedTrigger() {
-  resolvedWrapperEl.value = triggerWrapper.value
-    ? resolvePastDisplayContents(triggerWrapper.value)
-    : null
-}
+// Bumped when the wrapper's content changes, so the box is found again.
+const triggerVersion = shallowRef(0)
 watch(
   triggerWrapper,
   (el, _, onCleanup) => {
-    refreshResolvedTrigger()
     if (!el) return
-    const observer = new MutationObserver(refreshResolvedTrigger)
+    const observer = new MutationObserver(() => triggerVersion.value++)
     observer.observe(el, { childList: true, subtree: true })
     onCleanup(() => observer.disconnect())
   },
   { immediate: true },
 )
+// Finding the box reads layout, so it waits for the first open: a closed popover reads none.
+let triggerWanted = false
+const resolvedWrapperEl = computed(() => {
+  void triggerVersion.value
+  const el = triggerWrapper.value
+  if (!el || !(triggerWanted ||= open.value)) return null
+  return resolvePastDisplayContents(el)
+})
 
 const triggerElRef = computed<HTMLElement | null>(() => {
   if (props.triggerEl !== undefined) return unwrapEl(props.triggerEl, 'Popover triggerEl')
   if (props.openOnTriggerClick) return unwrapEl(slotTriggerEl.value) ?? resolvedWrapperEl.value
   return unwrapEl(slotTriggerEl.value, 'Popover setTriggerEl')
+})
+// Where the ARIA state goes: the wrapper is searched directly, no layout needed.
+const ariaTriggerRoot = computed<HTMLElement | null>(() => {
+  if (props.triggerEl !== undefined) return null
+  if (props.openOnTriggerClick) return unwrapEl(slotTriggerEl.value) ?? triggerWrapper.value
+  return triggerElRef.value
 })
 
 const positionerEl = useTemplateRef<HTMLElement>('positioner')
@@ -431,8 +440,9 @@ const TRIGGER_SELECTOR = 'button, a[href], [role="button"], [tabindex]'
 // Our own #trigger only: a `triggerEl` prop can point at anything (Tour aims
 // it at the highlighted element), which isn't a disclosure button.
 watchEffect(() => {
-  if (props.triggerEl !== undefined || !triggerElRef.value) return
-  const el = triggerElRef.value
+  void triggerVersion.value
+  const el = ariaTriggerRoot.value
+  if (!el) return
   const trigger = el.matches(TRIGGER_SELECTOR)
     ? el
     : el.querySelector<HTMLElement>(TRIGGER_SELECTOR)

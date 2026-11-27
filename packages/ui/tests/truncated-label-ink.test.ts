@@ -5,6 +5,7 @@ import { beforeAll, expect, test, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { render } from 'vitest-browser-vue'
 import { h } from 'vue'
+import { settled } from '../src/motion'
 import type { VNode } from 'vue'
 import Badge from '../src/components/Badge/Badge.vue'
 import Breadcrumb from '../src/components/Breadcrumb/Breadcrumb.vue'
@@ -162,8 +163,22 @@ test.each([
 )
 
 // The pixels: a clipped label paints exactly what the same label unclipped does.
-const shoot = async (el: HTMLElement) =>
-  (await page.screenshot({ element: el, base64: true, save: false })) as unknown as string
+// Shot once motion and fonts have settled and a frame has painted, so only the clip can differ.
+const shoot = async (el: HTMLElement) => {
+  await settled()
+  await document.fonts.ready
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+  // A busy run can paint noise into one shot: take shots until two in a row agree.
+  const one = async () =>
+    (await page.screenshot({ element: el, base64: true, save: false })) as unknown as string
+  let last = await one()
+  for (let i = 0; i < 6; i++) {
+    const next = await one()
+    if (next === last) return next
+    last = next
+  }
+  return last
+}
 test.each([
   [
     'Button',

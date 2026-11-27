@@ -1,5 +1,5 @@
 import '../src/style.css'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { h, nextTick, shallowRef } from 'vue'
 import AnimatedNumber from '../src/components/AnimatedNumber/AnimatedNumber.vue'
@@ -112,4 +112,30 @@ test('a right-to-left page shows a negative number with its sign where the brows
       char.querySelector('.ui-animated-number-placeholder')?.textContent ?? char.textContent,
   )
   expect(shown).toEqual(['5', '-'])
+})
+
+test('updating 200 numbers reads no computed style', async () => {
+  const value = shallowRef(1)
+  await render({
+    render: () =>
+      h(
+        'div',
+        Array.from({ length: 200 }, (_, i) =>
+          h(AnimatedNumber, { value: value.value + i, motion: false }),
+        ),
+      ),
+  })
+  await nextTick()
+  const style = vi.spyOn(window, 'getComputedStyle')
+  try {
+    for (let round = 0; round < 3; round++) {
+      value.value += 7
+      await nextTick()
+    }
+    // Was 600: one forced style recalc per number per update, to read its direction.
+    expect(style).toHaveBeenCalledTimes(0)
+  } finally {
+    style.mockRestore()
+  }
+  expect(document.querySelector('.ui-animated-number-text')?.textContent).toBe('22')
 })

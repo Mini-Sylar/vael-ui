@@ -467,15 +467,19 @@ const unwrapEl = elementOf
 
 const triggerWrapper = useTemplateRef<HTMLElement>('triggerWrapper')
 // External triggerEl prop overrides slot-based trigger. `.ui-menu-trigger` is `display: contents` (see Menu.css), so it has a zero rect — resolve past it to the real trigger element, or floating-ui anchors the panel at (0,0).
-// `getComputedStyle()` inside that resolution isn't reactivity-tracked, so a MutationObserver re-runs it whenever the wrapper's content changes, instead of locking onto whatever mounted first.
-const resolvedTriggerEl = shallowRef<HTMLElement | null>(null)
-function refreshResolvedTrigger() {
-  resolvedTriggerEl.value = triggerWrapper.value
-    ? resolvePastDisplayContents(triggerWrapper.value)
-    : null
-}
-watch(triggerWrapper, refreshResolvedTrigger, { immediate: true, flush: 'post' })
-useMutationObserver(triggerWrapper, refreshResolvedTrigger, { childList: true, subtree: true })
+// That resolution reads layout, so it waits for the first open; a MutationObserver finds the box again when the wrapper's content changes.
+const triggerVersion = shallowRef(0)
+useMutationObserver(triggerWrapper, () => triggerVersion.value++, {
+  childList: true,
+  subtree: true,
+})
+let triggerWanted = false
+const resolvedTriggerEl = computed<HTMLElement | null>(() => {
+  void triggerVersion.value
+  const el = triggerWrapper.value
+  if (!el || !(triggerWanted ||= open.value)) return null
+  return resolvePastDisplayContents(el)
+})
 
 const triggerElRef = computed<HTMLElement | null>(() =>
   props.triggerEl !== undefined
@@ -826,12 +830,14 @@ const menuId = useId()
 const triggerId = useId()
 const labelledBy = shallowRef<string>()
 watchEffect(() => {
-  const root = resolvedTriggerEl.value
+  void triggerVersion.value
+  const wrapper = triggerWrapper.value
   // A marked control wins over buttons placed before it, like CascadeSelect's `#start`.
-  const marked = triggerWrapper.value?.querySelector<HTMLElement>('[data-menu-trigger]')
-  const trigger = root?.matches(TRIGGER_SELECTOR)
-    ? root
-    : (marked ?? triggerWrapper.value?.querySelector<HTMLElement>(TRIGGER_SELECTOR) ?? root)
+  // Searched without layout, so a closed menu reads none; the box is the fallback once open.
+  const trigger =
+    wrapper?.querySelector<HTMLElement>('[data-menu-trigger]') ??
+    wrapper?.querySelector<HTMLElement>(TRIGGER_SELECTOR) ??
+    resolvedTriggerEl.value
   // The menu is named by what opens it: the trigger, a `triggerEl`, or a submenu's row.
   // One hidden from screen readers (ContextMenu's anchor) can't name it.
   const shown = props.triggerEl !== undefined ? triggerElRef.value : trigger

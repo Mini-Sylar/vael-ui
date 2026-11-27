@@ -35,6 +35,7 @@
 
 <!--
   Each digit is a reel of 0–9 that rolls to its value; screen readers get the formatted text.
+  Right to left follows the nearest `dir` attribute.
 -->
 <script setup lang="ts">
 import './AnimatedNumber.css'
@@ -115,12 +116,16 @@ onScopeDispose(() => viewer?.disconnect())
 const formatter = computed(() => new Intl.NumberFormat(validLocale(props.locale), props.format))
 const glyphs = computed(() => digitGlyphs(formatter.value))
 const text = computed(() => formatter.value.format(props.value))
-const direction = () =>
-  root.value
-    ? getComputedStyle(root.value).direction
-    : typeof document === 'undefined'
-      ? 'ltr'
-      : document.documentElement.dir || 'ltr'
+// From `dir`, matched with `:dir()`: reading the computed `direction` forced a style recalc per update.
+function direction(): string {
+  const el = root.value
+  if (!el) return typeof document === 'undefined' ? 'ltr' : document.documentElement.dir || 'ltr'
+  try {
+    return el.matches(':dir(rtl)') ? 'rtl' : 'ltr'
+  } catch {
+    return el.closest('[dir]')?.getAttribute('dir') === 'rtl' ? 'rtl' : 'ltr'
+  }
+}
 const parts = computed(() =>
   visualOrder(numberParts(formatter.value, props.value, glyphs.value), direction()),
 )

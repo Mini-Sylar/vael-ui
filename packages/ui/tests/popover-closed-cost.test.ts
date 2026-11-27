@@ -93,3 +93,85 @@ test('a trigger that changes while closed is still the one the panel opens from'
   await vi.waitFor(() => expect(button.getAttribute('aria-expanded')).toBe('true'))
   await vi.waitFor(() => expect(document.querySelector('.ui-popover-panel')).not.toBeNull())
 })
+
+test('mounting 200 closed Selects, Popovers and Menus reads no layout; opening one still places it', async () => {
+  const { default: Select } = await import('../src/components/Select/Select.vue')
+  const { default: Menu } = await import('../src/components/Menu/Menu.vue')
+  const style = vi.spyOn(window, 'getComputedStyle')
+  const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect')
+  const open = shallowRef(false)
+  try {
+    await render(() =>
+      h('div', [
+        h(
+          Popover as never,
+          { open: open.value, motion: false, openOnTriggerClick: true, class: 'last' },
+          {
+            trigger: () => h('button', { type: 'button', id: 'last' }, 'Last'),
+            default: () => 'Body',
+          },
+        ),
+        ...Array.from({ length: 200 }, () =>
+          h(Select as never, { items: ['a', 'b'], modelValue: 'a', 'aria-label': 'x' }),
+        ),
+        ...Array.from({ length: 200 }, () =>
+          h(Popover as never, { motion: false, openOnTriggerClick: true }, slots),
+        ),
+        ...Array.from({ length: 200 }, () =>
+          h(Menu as never, { items: [{ label: 'a' }] }, { trigger }),
+        ),
+      ]),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    // Was 401 style reads: one per Popover and Menu trigger, each forcing a layout.
+    expect(style).toHaveBeenCalledTimes(0)
+    expect(rect).toHaveBeenCalledTimes(0)
+  } finally {
+    style.mockRestore()
+    rect.mockRestore()
+  }
+  const button = document.getElementById('last')!
+  expect(button.getAttribute('aria-expanded')).toBe('false')
+  open.value = true
+  const positioner = () =>
+    document.querySelector<HTMLElement>('.last.ui-popover-panel')?.parentElement
+  await vi.waitFor(() => expect(positioner()?.style.visibility).toBe('visible'))
+  const at = button.getBoundingClientRect()
+  const panel = positioner()!.getBoundingClientRect()
+  expect(Math.abs(panel.top - (at.bottom + 8))).toBeLessThanOrEqual(1)
+})
+
+test('mounting 200 closed Comboboxes and 200 DatePickers forces no layout; the text overlay still lines up', async () => {
+  const { default: Combobox } = await import('../src/components/Combobox/Combobox.vue')
+  const { default: DatePicker } = await import('../src/components/DatePicker/DatePicker.vue')
+  const style = vi.spyOn(window, 'getComputedStyle')
+  const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect')
+  try {
+    await render(() =>
+      h('div', [
+        ...Array.from({ length: 200 }, () =>
+          h(Combobox as never, { items: ['a', 'b'], placeholder: 'Pick', 'aria-label': 'x' }),
+        ),
+        ...Array.from({ length: 200 }, () => h(DatePicker as never, { 'aria-label': 'x' })),
+      ]),
+    )
+    await nextTick()
+    // Was 800 style and 800 rect reads in mount, each forcing a layout; the overlay now measures after it.
+    expect(style).toHaveBeenCalledTimes(0)
+    expect(rect).toHaveBeenCalledTimes(0)
+  } finally {
+    style.mockRestore()
+    rect.mockRestore()
+  }
+  const input = document.querySelector<HTMLInputElement>('.ui-input-el[data-ui-display]')!
+  const overlay = input.parentElement!.querySelector<HTMLElement>('.ui-input-display')!
+  await vi.waitFor(() => {
+    const css = getComputedStyle(input)
+    const left =
+      input.getBoundingClientRect().left +
+      Number.parseFloat(css.borderLeftWidth) +
+      Number.parseFloat(css.paddingLeft)
+    expect(Math.abs(overlay.getBoundingClientRect().left - left)).toBeLessThan(0.5)
+    expect(overlay.style.fontSize).toBe(css.fontSize)
+  })
+})
