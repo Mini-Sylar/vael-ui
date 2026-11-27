@@ -32,12 +32,22 @@
 - **useOverlayState:** reactive `isOpen` (any vael-ui overlay is open) and `isModalOpen` (a modal one covers the page), for pausing global shortcuts or setting the browser theme colour under a backdrop. `count` says how many are open, so a shortcut can tell that exactly one is.
 - **useVirtualizer:** `scrollMargin` takes the px of content above the list in the same scroll container, such as a header or a form, so the rendered rows and `scrollToIndex` start where the list does. `keepFocused: true` keeps the row that holds focus rendered while it scrolls away, and Tab or Shift+Tab from outside the list reaches the first or last row, as in a list that renders every row.
 
+- **useVirtualizer:** `listEl` keeps focus keeping and row measurement inside that list, so several lists can share one scroll container, and `scrollMargin` is measured for you when you leave it unset.
+
 ## Behavior changes
 
 - **Popover:** the panel is a non-modal dialog, `role="dialog"` named by the button in `#trigger`, so a screen reader announces it as a dialog with that button's name. Before, it had no role. A `role`, `aria-label` or `aria-labelledby` you set on Popover replaces these; pass `:role="undefined"` for a panel that only describes its trigger, such as a hint.
 
+## Performance
+
+- **Sortable:** `virtualize` renders only the rows on screen and a little past it, plus the focused, first and last rows. Each run of the others is one empty element of their size, so a list's DOM and listeners no longer grow with its length, and the first paint is about one screen. A drag renders every row until it lands, so autoscroll, moving between grouped lists and keyboard reorder work as before. Rows carry `aria-setsize` and `aria-posinset`.
+- **Popover, Menu, Select:** a closed one reads no layout when it mounts; its trigger is measured on the first open.
+- **Input, Combobox, DatePicker, Textarea:** text drawn as an overlay no longer forces a layout when it mounts; it is placed once layout is done, before the first paint.
+- **AnimatedNumber:** reads its direction from the `dir` attribute and no longer forces a style recalculation each time its value changes.
+
 ## Fixes
 
+- **useVirtualizer:** the container's top padding counts the same way in the rendered rows and `scrollToIndex`, and a list further than `overscan` from the view renders no rows.
 - **Button, Tag:** a label you truncate with `overflow: hidden` and `text-overflow: ellipsis` keeps its descenders and accents. Before, the "g" in "Backlog" lost its tail, since the label's box ends at the baseline. The button and tag keep their size and the label its place.
 - **Breadcrumb:** a focused link in a scrolling trail shows its whole focus ring instead of a clipped one.
 - **Checkbox, Switch, RadioGroup:** when the parent declines a change in `@update:model-value`, the native input stays on the model, so its checked state (and a checkbox's indeterminate state) no longer drifts from what the page shows.

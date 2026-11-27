@@ -866,28 +866,26 @@ const { setMode } = useColorScheme({
       {
         id: 'list-under-content',
         title: 'A list under other content',
-        text: 'When the scroll container holds more than the list, pass the height above it as `scrollMargin`. Give each row `data-virtual-index`: without `itemSize`, the first one is measured for the row height. `keepFocused` keeps a focused row rendered.',
+        text: 'When the scroll container holds more than the list, pass the list itself as `listEl`: its offset is measured and kept current as the content above it resizes. Several lists can share one container this way, each with its own. Give each row `data-virtual-index`: without `itemSize`, the first one is measured for the row height. `keepFocused` keeps a focused row rendered.',
         code: `<script setup lang="ts">
 import { useTemplateRef } from 'vue'
-import { useElementSize } from '@vueuse/core'
 import { useVirtualizer } from 'vael-ui'
 
 const props = defineProps<{ tasks: { id: string; title: string }[] }>()
 const box = useTemplateRef<HTMLElement>('box')
-const header = useTemplateRef<HTMLElement>('header')
-const { height } = useElementSize(header, undefined, { box: 'border-box' })
+const list = useTemplateRef<HTMLElement>('list')
 const { listStyle, items } = useVirtualizer({
   containerEl: box,
+  listEl: list,
   count: () => props.tasks.length,
-  scrollMargin: height,
   keepFocused: true,
 })
 </script>
 
 <template>
   <div ref="box" style="block-size: 20rem; overflow-y: auto">
-    <header ref="header">Today</header>
-    <ul :style="listStyle">
+    <header>Today</header>
+    <ul ref="list" :style="listStyle">
       <li
         v-for="row in items"
         :key="props.tasks[row.index]!.id"
@@ -913,6 +911,12 @@ const { listStyle, items } = useVirtualizer({
         description: 'The scroll container.',
       },
       {
+        name: 'listEl',
+        type: 'Ref<HTMLElement | null>',
+        description:
+          'The list itself, the element `listStyle` is bound to. `keepFocused` and the first-row measurement then look only at its rows, so several lists can share one container, and an unset `scrollMargin` is measured.',
+      },
+      {
         name: 'count',
         type: 'MaybeRefOrGetter<number>',
         description: 'The total number of rows.',
@@ -921,7 +925,7 @@ const { listStyle, items } = useVirtualizer({
         name: 'itemSize',
         type: 'MaybeRefOrGetter<number | undefined>',
         description:
-          'The row size in px. Omit it to measure the first row, the first element with `data-virtual-index` in the container, with a 36 px estimate until then. Ignored with `dynamic`.',
+          'The row size in px. Omit it to measure the first row, the first element with `data-virtual-index` in `listEl` or else the container, with a 36 px estimate until then. Ignored with `dynamic`.',
       },
       {
         name: 'dynamic',
@@ -943,13 +947,14 @@ const { listStyle, items } = useVirtualizer({
       {
         name: 'overscan',
         type: 'MaybeRefOrGetter<number>',
-        description: 'The extra rows rendered past each edge. Default `8`.',
+        description:
+          'The extra rows rendered past each edge. A list further than this from the view renders none. Default `8`.',
       },
       {
         name: 'scrollMargin',
         type: 'MaybeRefOrGetter<number | undefined>',
         description:
-          'The px of content above the list in the same scroll container, such as a header or a form. The rendered rows and `scrollToIndex` then start where the list does. Default `0`.',
+          'The px of content above the list in the same scroll container, such as a header or a form. The rendered rows and `scrollToIndex` then start where the list does. The container’s top padding is counted for you. Unset with `listEl`, it’s measured from the list; unset without, `0`.',
       },
       {
         name: 'keepFocused',
@@ -987,7 +992,7 @@ const { listStyle, items } = useVirtualizer({
         name: 'scrollToIndex',
         type: "(index, align?: 'nearest' | 'start' | 'end' | 'center') => void",
         description:
-          "Scrolls a row into view, counting `scrollMargin`. Default `'nearest'`, which suits keyboard navigation: it doesn't scroll when the row is already visible.",
+          "Scrolls a row into view, counting the container's top padding and `scrollMargin`. Default `'nearest'`, which suits keyboard navigation: it doesn't scroll when the row is already visible.",
       },
       {
         name: 'measuredSize',
