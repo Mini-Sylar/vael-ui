@@ -78,6 +78,21 @@ test('pause holds it, time seeks it, speed changes its pace, stop leaves it ther
   expect(shownX(el)).toBeCloseTo(75, 0)
 })
 
+test('stopped or paused after it ends, it stays at its end, not back at its start', async () => {
+  const el = box()
+  const run = animate(el, { opacity: [0, 1], scale: ['0.97', 1] }, { duration: 60 })
+  await run
+  await wait(30)
+  run.stop()
+  run.pause()
+  await new Promise(requestAnimationFrame)
+  expect(getComputedStyle(el).opacity).toBe('1')
+  expect(getComputedStyle(el).scale).not.toBe('0.97')
+  // The next animate() on it starts from there too.
+  animate(el, { opacity: [1, 0] }, { duration: 200 })
+  expect(el.style.opacity).not.toBe('0')
+})
+
 test('with motion off it jumps to the end and resolves at once', async () => {
   render(() => h(ConfigProvider, { motion: false }, () => h('div', { class: 'inside' }, 'Hi')))
   await nextTick()

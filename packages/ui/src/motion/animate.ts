@@ -95,7 +95,10 @@ function start(
   let seek: number | undefined
   let done!: () => void
   const finished = new Promise<void>((resolve) => (done = resolve))
-  const each = (act: (run: Animation) => void) => runs.forEach(act)
+  // A run that has ended is settled into the element's own style and cancelled: pausing it again
+  // would seek it back to its first frame, so steering leaves it alone.
+  const each = (act: (run: Animation) => void) =>
+    runs.forEach((run) => run.playState !== 'idle' && act(run))
   const sequence = isSequence(target) ? target : undefined
   const els = sequence ? [] : elementsOf(target as AnimateTarget, scope)
   if ((!sequence && !els.length) || typeof window === 'undefined') done()
