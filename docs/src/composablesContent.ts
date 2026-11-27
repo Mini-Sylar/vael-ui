@@ -1,6 +1,16 @@
 import type { MetaRow } from './types'
 import { appearanceHeadCode } from './appearanceHeadCode.ts'
 
+export interface ComposableSection {
+  id: string
+  title: string
+  text: string
+  /** Demos (`UseFoo/02-Name`) shown on the site. */
+  examples?: string[]
+  /** A snippet: the skill reference shows it, and the site shows it when there are no `examples`. */
+  code?: string
+}
+
 export interface ComposableContent {
   description: string
   /** Real named exports for the install snippet. Defaults to just the page
@@ -19,8 +29,8 @@ export interface ComposableContent {
   exampleCode?: string
   /** Optional script that must run in the HTML head before Vue loads. */
   headCode?: string
-  /** A topic of its own after the examples: its text, and the demos (`UseFoo/02-Name`) it shows instead of them. */
-  sections?: { id: string; title: string; text: string; examples: string[] }[]
+  /** A topic of its own after the examples: its text, and the demos (`UseFoo/02-Name`) it shows instead of them, or a code snippet. */
+  sections?: ComposableSection[]
   params: MetaRow[]
   returns: MetaRow[]
 }
@@ -73,9 +83,10 @@ export const composablesContent: Record<string, ComposableContent> = {
           "Where the confirm opens: centered, or anchored to `triggerEl`. Default `'dialog'`.",
       },
       {
-        name: 'position / size',
-        type: 'DialogPosition / DialogSize',
-        description: "Dialog's own `position` and `size` props. Only with `surface: 'dialog'`.",
+        name: 'position / size / …',
+        type: 'DialogProps',
+        description:
+          "Passes any other Dialog prop through, such as `position` and `size`. Only with `surface: 'dialog'`, where `role` defaults to `'alertdialog'`.",
       },
       {
         name: 'triggerEl',
@@ -116,13 +127,46 @@ export const composablesContent: Record<string, ComposableContent> = {
     installNames: ['openDialog', 'useDialogRef', 'useDialogQueue'],
     hasLiveDemo: true,
     extraSourceFiles: ['RenameFileDialogBody.vue', 'DeleteFileDialogBody.vue'],
-    params: [],
+    params: [
+      {
+        name: 'options.props',
+        type: 'ComponentProps<C>',
+        description: 'The opened component’s props, typed against the component you pass.',
+      },
+      {
+        name: 'options.data',
+        type: 'D',
+        description: 'Anything to hand the opened component, read there as `useDialogRef().data`.',
+      },
+      {
+        name: 'options.footer / footerProps',
+        type: 'Component / ComponentProps<F>',
+        description: "A component for Dialog's `#footer` slot, and its props.",
+      },
+      {
+        name: 'options.onClose',
+        type: '(result: T | undefined) => void',
+        description:
+          'Fires once with what `close(result)` passed, or `undefined` on Escape, an outside click or the close button.',
+      },
+      {
+        name: 'options.onOpenChange',
+        type: '(open: boolean, details: DialogOpenChangeDetails) => void',
+        description:
+          "The same as `<Dialog>`'s `@open-change`: `details.cancel()` keeps it as it is.",
+      },
+      {
+        name: 'options.title / size / …',
+        type: 'Partial<DialogProps>',
+        description: 'Any `<Dialog>` prop.',
+      },
+    ],
     returns: [
       {
         name: 'openDialog(component, options)',
         type: 'OpenDialogHandle<T>',
         description:
-          'Mounts `component` inside `<Dialog>`, rendered by the app-level `<DialogHost/>`. `options.props` is typed against the component you pass. The handle has `result`, `close`, and the `panelEl` and `overlayEl` refs for your own animations.',
+          'Mounts `component` inside `<Dialog>`, rendered by the app-level `<DialogHost/>`. The handle has `result`, `close`, and the `panelEl` and `overlayEl` refs for your own animations.',
       },
       {
         name: 'useDialogRef()',
@@ -145,13 +189,46 @@ export const composablesContent: Record<string, ComposableContent> = {
     installNames: ['openPopover', 'usePopoverRef', 'usePopoverQueue'],
     hasLiveDemo: true,
     extraSourceFiles: ['RemoveTagPopoverBody.vue'],
-    params: [],
+    params: [
+      {
+        name: 'options.triggerEl',
+        type: 'TriggerRef',
+        description: 'The element the popover anchors to. Required.',
+      },
+      {
+        name: 'options.props',
+        type: 'ComponentProps<C>',
+        description: 'The opened component’s props, typed against the component you pass.',
+      },
+      {
+        name: 'options.data',
+        type: 'D',
+        description: 'Anything to hand the opened component, read there as `usePopoverRef().data`.',
+      },
+      {
+        name: 'options.onClose',
+        type: '(result: T | undefined) => void',
+        description:
+          'Fires once with what `close(result)` passed, or `undefined` on Escape or an outside click.',
+      },
+      {
+        name: 'options.onOpenChange',
+        type: '(open: boolean, details: PopoverOpenChangeDetails) => void',
+        description:
+          "The same as `<Popover>`'s `@open-change`: `details.cancel()` keeps it as it is.",
+      },
+      {
+        name: 'options.side / align / …',
+        type: 'Partial<PopoverProps>',
+        description: 'Any `<Popover>` prop.',
+      },
+    ],
     returns: [
       {
         name: 'openPopover(component, options)',
         type: 'OpenPopoverHandle<T>',
         description:
-          'Mounts `component` inside `<Popover>`, rendered by the app-level `<PopoverHost/>`. `options.props` is typed against the component you pass. `options.triggerEl` is required.',
+          'Mounts `component` inside `<Popover>`, rendered by the app-level `<PopoverHost/>`. The handle has `result`, `close` and the `panelEl` ref.',
       },
       {
         name: 'usePopoverRef()',
@@ -179,11 +256,11 @@ export const composablesContent: Record<string, ComposableContent> = {
         name: 'toast(title, options?)',
         type: 'number | string',
         description:
-          "Shows a toast with the default variant and returns its id for `dismiss(id)`: a number, or your own `id`. Showing an `id` that's already on screen updates that toast instead of adding another. Options: `id`, `description`, `variant`, `action: { label, onClick }`, and `duration` in ms (default 4000, or `Infinity` for toasts with an action; `Infinity` keeps it until someone closes it). `pinned` shows the toast in its own section, where newer toasts can't cover it. `toaster` sends it to the `<Toaster>` with that `name` instead of the unnamed one.",
+          "Shows a toast with the default variant and returns its id for `dismiss(id)`: a number, or your own `id`. Showing an `id` that's already on screen updates that toast instead of adding another. Options: `id`, `description`, `variant`, `action: { label, onClick }`, and `duration` in ms (default 4000, or `Infinity` for loading toasts and toasts with an action; `Infinity` keeps it until someone closes it). `pinned` shows the toast in its own section, where newer toasts can't cover it. `toaster` sends it to the `<Toaster>` with that `name` instead of the unnamed one.",
       },
       {
         name: 'toast.success / .error / .warning / .info / .loading',
-        type: '(title, options?) => number',
+        type: '(title, options?) => number | string',
         description:
           'Same signature with a fixed variant. `loading` defaults to `duration: Infinity`.',
       },
@@ -203,6 +280,46 @@ export const composablesContent: Record<string, ComposableContent> = {
         type: '{ toasts, dismiss, pauseAll, resumeAll, setWaiting }',
         description:
           "Reads one Toaster's queue and pauses or resumes its timers: the unnamed Toaster, or the one whose `name` you pass. `<Toaster/>` uses it to pause timers on `pointerenter`. `setWaiting(ids)` holds the timers of toasts that aren't on screen yet.",
+      },
+    ],
+  },
+
+  useOverlayState: {
+    description:
+      "Tells code outside vael-ui's overlays whether one is open. `isOpen` is `true` while any overlay is open: a Dialog, Drawer, BottomSheet, Popover, Menu, ContextMenu, Select or another picker, CommandPalette or Tour. `isModalOpen` is `true` while a modal one covers the page and makes the rest of it inert. A Dialog or Drawer inside a `container` covers only that box, so it counts as open but not as modal. `count` is how many overlays are open, so a Popover opened from inside a Drawer makes `2`. Tooltips, toasts, an Editable being edited and a Sortable drag aren't overlays and don't count. Use it to skip your own keyboard shortcuts while an overlay has the keyboard, to run one only while a single overlay is open, or to darken the browser's theme colour under a modal backdrop. It needs no component: call it in a plain module or store as well as in setup, and keep the result for the app's lifetime.",
+    exampleCode: `import { watchEffect } from 'vue'
+import { useOverlayState } from 'vael-ui'
+
+const { isOpen, isModalOpen, count } = useOverlayState()
+
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'e' && count.value === 1 && taskPanelOpen.value) completeTask()
+  if (isOpen.value) return
+  if (event.key === '/') openSearch()
+})
+
+watchEffect(() => {
+  const meta = document.querySelector('meta[name="theme-color"]')
+  meta?.setAttribute('content', isModalOpen.value ? '#0b0b0c' : '#ffffff')
+})`,
+    params: [],
+    returns: [
+      {
+        name: 'isOpen',
+        type: 'ComputedRef<boolean>',
+        description: '`true` while any vael-ui overlay is open. `false` on the server.',
+      },
+      {
+        name: 'isModalOpen',
+        type: 'ComputedRef<boolean>',
+        description:
+          "`true` while a modal overlay covers the page: a Dialog, Drawer, BottomSheet or CommandPalette, or a modal Tour. One inside a `container` doesn't count. `false` on the server.",
+      },
+      {
+        name: 'count',
+        type: 'ComputedRef<number>',
+        description:
+          'How many overlays are open, by the same rules as `isOpen`. `0` on the server.',
       },
     ],
   },
@@ -266,6 +383,12 @@ open.value = true`,
         description:
           'Fires when you call `next()` on the last step. `details` is `{ index, step, id }`.',
       },
+      {
+        name: 'close',
+        type: '() => void',
+        description:
+          'How finishing and skipping close the tour. Default `open.value = false`. `<Tour>` passes one that closes through its Popover, so its `before-close` guard runs.',
+      },
     ],
     returns: [
       {
@@ -304,12 +427,12 @@ open.value = true`,
         name: 'next / prev',
         type: '() => Promise<void>',
         description:
-          'Moves one step. On the last step, `next()` calls `onFinish` and sets `open.value = false` instead.',
+          'Moves one step. On the last step, `next()` calls `onFinish` and closes the tour through `close` instead.',
       },
       {
         name: 'skip',
         type: '() => void',
-        description: 'Ends the tour: calls `onSkip` and sets `open.value = false`.',
+        description: 'Ends the tour: calls `onSkip` and closes it through `close`.',
       },
       {
         name: 'goTo',
@@ -436,7 +559,7 @@ preventFocusZoom()`,
   useHaptic: {
     hasLiveDemo: true,
     description:
-      'Plays haptic feedback on phones that support it: `navigator.vibrate` on Android, and on iOS (Safari 17.4+) the tick a native switch plays. Desktops do nothing, and `isSupported` tells you which you have. `intensity` scales every pulse. `ConfigProvider`\'s `haptics` sets it app-wide: `false` silences every call, yours included, for a "turn off haptics" setting, and `true` or `{ intensity }` also turns on vael-ui\'s own haptics. Call it from a user gesture, and keep it for moments that commit something.',
+      'Plays haptic feedback on phones that support it: `navigator.vibrate` on Android, and on iOS (Safari 17.4+) the tick a native switch plays. Elsewhere nothing plays. `isSupported` is `true` where the browser offers vibration or the iOS tick, which includes some desktop browsers that have no motor to feel. `intensity` scales every pulse. `ConfigProvider`\'s `haptics` sets it app-wide: `false` silences every call, yours included, for a "turn off haptics" setting, and `true` or `{ intensity }` also turns on vael-ui\'s own haptics. Call it from a user gesture, and keep it for moments that commit something.',
     exampleCode: `import { useHaptic } from 'vael-ui'
 
 const haptic = useHaptic({ intensity: 1.5 })
@@ -457,7 +580,12 @@ function onSave() {
       },
     ],
     returns: [
-      { name: 'isSupported', type: 'boolean', description: 'Whether this device plays haptics.' },
+      {
+        name: 'isSupported',
+        type: 'boolean',
+        description:
+          'Whether the browser offers vibration or the iOS tick. Some desktop browsers report `true` with nothing to feel.',
+      },
       {
         name: 'selection',
         type: '() => void',
@@ -540,9 +668,15 @@ el.style.transition = \`transform \${spring.duration}ms \${spring.easing}\``,
     params: [
       {
         name: 'spring',
-        type: '{ damping?: number; response?: number }',
+        type: "{ damping?: number; response?: number } | 'snappy' | 'smooth' | 'bouncy' | 'gentle'",
         description:
-          'The spring to convert. Damping 1 settles without overshoot; below 1 it overshoots. `response` is roughly the time to arrive, in seconds.',
+          'The spring to convert, as numbers or by name. Damping 1 settles without overshoot; below 1 it overshoots. `response` is roughly the time to arrive, in seconds.',
+      },
+      {
+        name: 'velocity',
+        type: 'number',
+        description:
+          'The speed it starts with, in distances per second, such as a flick handing its speed on. Negative moves away first. Default `0`.',
       },
     ],
     returns: [
@@ -562,7 +696,7 @@ el.style.transition = \`transform \${spring.duration}ms \${spring.easing}\``,
   useColorScheme: {
     hasLiveDemo: true,
     description:
-      "Sets the root `data-theme` to `light` or `dark`; `system` follows the OS preference. Pass `persist` to save the choice in cookies, a store or `localStorage`. Vue restores a saved choice on mount, which can be after first paint, so the HTML head example restores the color mode, and an optional root font size, before paint. Every call in the browser shares one state, so two toggles never disagree. Pass `{ from: event }` as the second argument to `setMode` and the new scheme spreads in a circle from the click, as the example below and this site's header toggle do. It uses a View Transition, timed by the `--ui-duration-drawer` and `--ui-ease-drawer` tokens, so a theme or a ConfigProvider `spring` that changes them retimes it too. Browsers without View Transitions, reduced motion and a ConfigProvider with `motion: false` switch at once.",
+      "Sets the root `data-theme` to `light` or `dark`; `system` follows the OS preference. Pass `persist` to save the choice in cookies, a store or `localStorage`. Vue restores a saved choice on mount, which can be after first paint, so the HTML head snippet restores the color mode, and an optional root font size, before paint. Every call in the browser shares one state, so two toggles never disagree. Pass `{ from: event }` as the second argument to `setMode` and the new scheme spreads in a circle from the click, as the example below and this site's header toggle do. It uses a View Transition, timed by the `--ui-duration-drawer` and `--ui-ease-drawer` tokens, so a theme or a ConfigProvider `spring` that changes them retimes it too. Browsers without View Transitions, reduced motion and a ConfigProvider with `motion: false` switch at once.",
     exampleCode: `import { useColorScheme } from 'vael-ui'
 
 const { mode, resolvedMode, setMode } = useColorScheme({
@@ -622,8 +756,13 @@ const { mode, resolvedMode, setMode } = useColorScheme({
       {
         id: 'your-own-transition',
         title: 'Your own transition',
-        text: "Pass `motion` to `useColorScheme`, written like a component's `motion`: the new scheme enters from `initial.new` and the old page leaves to `exit.old`, both about the click.",
+        text: "Pass `motion` to `useColorScheme`, written like a component's `motion`: the old page leaves to `exit.old` and the new scheme comes in from `initial.new`, both turning and scaling about where the switch starts. Every switch from that call plays it. Values take their own timing, arrays play as keyframes, and a snapshot that sets its own `transformOrigin` keeps it. `setMode(mode, { motion })` overrides it for one switch. Without `from`, a switch starts from the center of the screen, as for a keyboard shortcut. The type is `ColorSchemeMotion`.",
         examples: ['UseColorScheme/02-YourOwnTransition'],
+        code: `import { useColorScheme } from 'vael-ui'
+
+const { setMode } = useColorScheme({
+  motion: { duration: 800, exit: { old: { scale: 0, rotate: -180 } } },
+})`,
       },
     ],
   },
@@ -676,6 +815,18 @@ const { mode, resolvedMode, setMode } = useColorScheme({
         description:
           "Writes the reference's width to `--ui-anchor-inline-size` in `positionerStyle`. Your positioner CSS can read that variable.",
       },
+      {
+        name: 'maxHeightCap',
+        type: 'MaybeRefOrGetter<number | undefined>',
+        description:
+          'Caps the returned `maxHeight` in px, even when the viewport has more room. Less room still wins.',
+      },
+      {
+        name: 'onReferenceDisconnected',
+        type: '() => void',
+        description:
+          'Fires once when `referenceEl` leaves the document while `active`, such as on a route change. Close the surface here.',
+      },
     ],
     returns: [
       {
@@ -726,7 +877,24 @@ const { mode, resolvedMode, setMode } = useColorScheme({
         name: 'itemSize',
         type: 'MaybeRefOrGetter<number | undefined>',
         description:
-          'The row size in px. Omit it to measure the first rendered row, with a 36 px estimate until then.',
+          'The row size in px. Omit it to measure the first rendered row, with a 36 px estimate until then. Ignored with `dynamic`.',
+      },
+      {
+        name: 'dynamic',
+        type: 'MaybeRefOrGetter<boolean>',
+        description:
+          'Measures every row on its own, for rows whose height varies, such as wrapping text. Report each rendered row with `measureRow`. Default `false`.',
+      },
+      {
+        name: 'estimateSize',
+        type: 'MaybeRefOrGetter<number | undefined>',
+        description: 'With `dynamic`: the height of a row not measured yet, in px. Default `40`.',
+      },
+      {
+        name: 'getKey',
+        type: '(index: number) => string | number',
+        description:
+          'With `dynamic`: each row’s identity, so a measured height follows its row when you prepend older rows. Unset, rows go by index.',
       },
       {
         name: 'overscan',
@@ -738,6 +906,12 @@ const { mode, resolvedMode, setMode } = useColorScheme({
         type: '() => void',
         description:
           "Fires once when the rendered window's last index reaches `count - 1 - overscan`. Fires again after `count` changes.",
+      },
+      {
+        name: 'onReachStart',
+        type: '() => void',
+        description:
+          "The same at the top: fires once when the rendered window's first index comes within `overscan` of 0, for loading older rows. Fires again after `count` changes.",
       },
     ],
     returns: [
@@ -761,7 +935,19 @@ const { mode, resolvedMode, setMode } = useColorScheme({
       {
         name: 'measuredSize',
         type: 'Readonly<Ref<number | null>>',
-        description: 'The resolved row size.',
+        description: 'The resolved row size, without `dynamic`.',
+      },
+      {
+        name: 'measureRow',
+        type: '(index: number) => (el) => void',
+        description:
+          'With `dynamic`: reports a rendered row’s height. Bind `:ref="measureRow(row.index)"`, which returns the same callback for an index every render. `measureRow(index, el)` also works.',
+      },
+      {
+        name: 'totalSize',
+        type: 'Readonly<Ref<number>>',
+        description:
+          'The height of all rows in px, the value `listStyle` carries. Use it for a real `<table>`, which can’t take `listStyle`: put it in spacer rows instead.',
       },
     ],
   },
@@ -774,6 +960,19 @@ const { mode, resolvedMode, setMode } = useColorScheme({
       '`animate`: use it only outside a component, such as a shared `shake(el)` helper that other code calls with an element, or a test.',
     ],
     installNames: ['useAnimate', 'animate'],
+    sections: [
+      {
+        id: 'outside-a-component',
+        title: 'Outside a component',
+        text: 'A shared helper that other code calls with an element uses plain `animate`, given the element itself.',
+        code: `// shake.ts
+import { animate } from 'vael-ui/motion'
+
+export function shake(el: Element) {
+  return animate(el, { x: [0, -8, 8, -4, 0] }, { duration: 300 })
+}`,
+      },
+    ],
     exampleCode: `// In a component: useAnimate, scoped to it.
 import { useTemplateRef } from 'vue'
 import { useAnimate } from 'vael-ui/motion'
@@ -792,13 +991,6 @@ async function sent() {
     ['.check path', { pathLength: [0, 1] }, { at: 'card:60%' }],
     ['.title', { opacity: [0, 1], y: [6, 0] }, { at: '-0.15' }],
   ])
-}
-
-// Outside a component, say in shake.ts: plain animate, given the element itself.
-import { animate } from 'vael-ui/motion'
-
-export function shake(el: Element) {
-  return animate(el, { x: [0, -8, 8, -4, 0] }, { duration: 300 })
 }`,
     params: [
       {
@@ -832,9 +1024,9 @@ export function shake(el: Element) {
       },
       {
         name: 'options.stagger',
-        type: "boolean | number | 'end' | 'center' | 'edges' | 'random'",
+        type: "boolean | number | 'end' | 'center' | 'edges' | 'random' | ((index, count) => number)",
         description:
-          'With several elements, one after another: `true`, seconds between each, or an order.',
+          'With several elements, one after another: `true`, seconds between each, an order, or a function giving each its start in seconds.',
       },
       {
         name: 'options.times / repeat / repeatType / repeatDelay',
@@ -843,10 +1035,15 @@ export function shake(el: Element) {
           'Keyframes: where each falls (0 to 1), how many more times they play (`Infinity` loops), how they repeat and the seconds held between runs.',
       },
       {
-        name: 'steps',
-        type: 'SequenceStep[]',
+        name: 'options.onRepeat',
+        type: '(count: number) => void',
+        description: 'Keyframes, repeating: runs as each repeat starts, with how many it has done.',
+      },
+      {
+        name: 'steps, { delay? }',
+        type: 'SequenceStep[], { delay?: number }',
         description:
-          'Instead of a target: a sequence, each step `[target, values, options]`. A step takes the options above plus `at` and `name`.',
+          'Instead of a target: a sequence, each step `[target, values, options]`. A step takes the options above plus `at` and `name`. The second argument holds the whole sequence `delay` seconds.',
       },
       {
         name: 'step options.at',
@@ -947,6 +1144,54 @@ export function shake(el: Element) {
       'Moves a position along a list of items. You drag it, throw it, scroll it or step it with the keys, and it rests on one item. It draws nothing. Each item near the resting spot gets `--ui-wheel-offset` (in items) and `--ui-wheel-distance` (in px). Place items with those variables, and style them with `v-animate` and `progressOf`. Add `role="spinbutton"` for a picker, or `aria-roledescription="carousel"` and Previous and Next buttons for a carousel. For a plain list of cards, CSS scroll snap is simpler.',
     installNames: ['useWheel'],
     hasLiveDemo: true,
+    exampleCode: `<script setup lang="ts">
+import { shallowRef, useTemplateRef } from 'vue'
+import { Button, useWheel } from 'vael-ui'
+import { vAnimate } from 'vael-ui/motion'
+
+const places = ['Mountains', 'Lakes', 'Forest', 'Desert', 'Coast']
+const index = shallowRef(0)
+const wheel = useWheel(index, {
+  el: useTemplateRef('el'),
+  count: places.length,
+  size: 170,
+  orientation: 'horizontal',
+  loop: true,
+})
+// One look per place, from three to the left (progress 0) to three to the right (1).
+const look = { scale: [0.7, 0.8, 0.9, 1, 0.9, 0.8, 0.7], opacity: [0, 0.4, 0.8, 1, 0.8, 0.4, 0] }
+</script>
+
+<template>
+  <div
+    ref="el"
+    class="carousel"
+    tabindex="0"
+    aria-roledescription="carousel"
+    aria-label="Places"
+    @keydown="wheel.onKeydown"
+  >
+    <div
+      v-for="(place, i) in places"
+      :key="place"
+      v-animate="{ animate: look, progress: () => wheel.progressOf(i) }"
+      class="slide"
+      role="group"
+      aria-roledescription="slide"
+      :aria-label="\`\${i + 1} of \${places.length}\`"
+    >
+      {{ place }}
+    </div>
+  </div>
+  <Button @click="wheel.step(-1)">Previous</Button>
+  <Button @click="wheel.step(1)">Next</Button>
+</template>
+
+<style scoped>
+.carousel { position: relative; block-size: 10rem; overflow: hidden; }
+/* The wheel writes each item's distance from the resting spot. */
+.slide { position: absolute; inset-inline-start: calc(50% - 85px); inline-size: 170px; translate: var(--ui-wheel-distance, 200vw) 0; }
+</style>`,
     params: [
       {
         name: 'model',
@@ -956,7 +1201,7 @@ export function shake(el: Element) {
       },
       {
         name: 'options.el',
-        type: 'MaybeRefOrGetter<HTMLElement | null>',
+        type: 'Ref<HTMLElement | null>',
         description:
           'The element you drag, scroll and focus. Its children are the items, in order.',
       },
@@ -1073,19 +1318,39 @@ export function shake(el: Element) {
   },
   usePanZoom: {
     description:
-      'Pans, pinches and zooms content inside a box: an image, a map, a diagram. It moves the content with its own `translate` and `scale`, from its top left corner. One finger or the mouse pans, two fingers pinch, and a double tap zooms in and back out. Hold ctrl and scroll to zoom around the cursor; in Safari, a trackpad pinch does the same. Content stays inside the box, gives a little at the edges, and keeps coasting after a flick. It sets `touch-action: none` on the box, so the page does not scroll there on touch.',
+      'Pans, pinches and zooms content inside a box: an image, a map, a diagram. It moves the content with its own `translate` and `scale`, from its top left corner. One finger or the mouse pans, two fingers pinch, and a double tap zooms in and back out. Hold ctrl (or cmd) and scroll to zoom around the cursor; in Safari, a trackpad pinch does the same. A plain scroll scrolls the page. With `onKeydown` bound, `+`, `-`, `0` and the arrow keys zoom, reset and pan. `x`, `y` and `scale` are live, for `v-animate` getters. Content stays inside the box, gives a little at the edges, and keeps coasting after a flick. It sets `touch-action: none` on the box, so the page does not scroll there on touch.',
     installNames: ['usePanZoom'],
     hasLiveDemo: true,
+    exampleCode: `<script setup lang="ts">
+import { useTemplateRef } from 'vue'
+import { Button, usePanZoom } from 'vael-ui'
+
+const pz = usePanZoom({ el: useTemplateRef('box'), maxScale: 6 })
+</script>
+
+<template>
+  <div ref="box" class="viewer" tabindex="0" role="group" aria-label="Floor plan, zoomable" @keydown="pz.onKeydown">
+    <img src="/plan.svg" alt="A floor plan" />
+  </div>
+  <Button aria-label="Zoom out" @click="pz.zoomBy(1 / 1.5)">−</Button>
+  <output>{{ Math.round(pz.scale.value * 100) }}%</output>
+  <Button aria-label="Zoom in" @click="pz.zoomBy(1.5)">+</Button>
+  <Button :disabled="!pz.isZoomed.value" @click="pz.reset()">Reset</Button>
+</template>
+
+<style scoped>
+.viewer { overflow: hidden; block-size: 20rem; }
+</style>`,
     params: [
       {
         name: 'options.el',
-        type: 'MaybeRefOrGetter<HTMLElement | null>',
+        type: 'Ref<HTMLElement | null>',
         description:
           'The box you pan and zoom in. It receives the pointer, the wheel and the focus.',
       },
       {
         name: 'options.content',
-        type: 'MaybeRefOrGetter<HTMLElement | null>',
+        type: 'Ref<HTMLElement | null>',
         description: 'The element that moves. Default: the first child of `el`.',
       },
       {
@@ -1172,7 +1437,7 @@ export function shake(el: Element) {
     params: [
       {
         name: 'options.el',
-        type: 'MaybeRefOrGetter<HTMLElement | null>',
+        type: 'Ref<HTMLElement | null>',
         description:
           "The box you drag in. Its children are the items; a child with `pointer-events: none`, such as the band, isn't one.",
       },
@@ -1235,10 +1500,46 @@ export function shake(el: Element) {
     ],
     installNames: ['useDrag'],
     hasLiveDemo: true,
+    exampleCode: `<script setup lang="ts">
+import { shallowRef, useTemplateRef } from 'vue'
+import { useDrag } from 'vael-ui'
+import { mapRange, vAnimate } from 'vael-ui/motion'
+
+const shown = shallowRef(true)
+const notice = useTemplateRef<HTMLElement>('notice')
+const width = () => notice.value?.offsetWidth ?? 300
+// Which way it was thrown, read by its exit as it leaves.
+let gone = 1
+
+const drag = useDrag({
+  el: notice,
+  axis: 'x',
+  // Decide from where the throw would land: past a third of its width, it goes.
+  onRelease({ projected }) {
+    if (Math.abs(projected.x) < width() / 3) return null
+    gone = Math.sign(projected.x)
+    shown.value = false
+  },
+})
+</script>
+
+<template>
+  <!-- The exit's x on a spring carries on at the speed it was thrown. -->
+  <div
+    v-if="shown"
+    ref="notice"
+    v-animate="{
+      animate: { opacity: () => mapRange(Math.abs(drag.x.value), [0, width()], [1, 0.2]) },
+      exit: () => ({ x: { value: gone * width() * 1.2, spring: 'smooth' }, opacity: 0 }),
+    }"
+  >
+    Your export is ready
+  </div>
+</template>`,
     params: [
       {
         name: 'options.el',
-        type: 'MaybeRefOrGetter<HTMLElement | null>',
+        type: 'Ref<HTMLElement | null>',
         description:
           'The element you drag. It moves by its own `translate`, so nothing else is restyled.',
       },
@@ -1312,7 +1613,7 @@ import { render } from 'vitest-browser-vue'
 import App from './App.vue'
 
 test('the dialog opens', async () => {
-  const screen = render(App)
+  const screen = await render(App)
   await screen.getByRole('button', { name: 'Open' }).click()
   await settled()
   await expect.element(screen.getByRole('dialog')).toBeVisible()
@@ -1415,10 +1716,10 @@ const shown = useTween(total, { duration: 600, easing: 'out' })`,
           'The live value, updated every frame. Read it, and move it with `set()` and `jump()` instead of assigning to it. `useSpringValue` only.',
       },
       {
-        name: 'set(target, { velocity? })',
-        type: '(target: number, options?: { velocity?: number }) => void',
+        name: 'set(target, { velocity?, damping?, response? })',
+        type: '(target: number, options?: { velocity?: number; damping?: number; response?: number }) => void',
         description:
-          'Sets a new target, starting from the current value and velocity, so an interrupted spring turns smoothly. Pass `velocity`, in units per second, to continue a gesture: the animation starts at the speed the drag ended with, so there is no seam.',
+          'Sets a new target, starting from the current value and velocity, so an interrupted spring turns smoothly. Pass `velocity`, in units per second, to continue a gesture: the animation starts at the speed the drag ended with, so there is no seam. `damping` and `response` replace the spring’s own for this move only, so a throw can have give while a tap settles with none.',
       },
       {
         name: 'jump(value)',
@@ -1435,7 +1736,7 @@ const shown = useTween(total, { duration: 600, easing: 'out' })`,
         name: 'createSpring(initial, options?, onFrame?)',
         type: 'SpringHandle',
         description:
-          'Creates the same spring without a ref. Besides `set`, `jump` and `stop`, the handle has read-only `value`, `velocity`, `target` and `isAnimating`, and `destroy()`, which takes it off the frame loop. Call `destroy()` when you unmount; `useSpringValue` does that for you when its scope ends. Options are read once, so create a new spring to change them.',
+          'Creates the same spring without a ref. Besides `set`, `jump` and `stop`, the handle has read-only `value`, `velocity`, `target` and `isAnimating`, and `destroy()`, which takes it off the frame loop. Call `destroy()` when you unmount; `useSpringValue` does that for you when its scope ends. Its options are the defaults every `set()` starts from; `set()` can override `damping` and `response` for one move.',
       },
       {
         name: 'stepSpring(state, target, dt, damping?, response?)',
@@ -1547,6 +1848,12 @@ const shown = useTween(total, { duration: 600, easing: 'out' })`,
         name: 'update',
         type: '() => void',
         description: 'Measures again before the next paint. Several calls in a row measure once.',
+      },
+      {
+        name: 'placed',
+        type: 'Readonly<Ref<boolean>>',
+        description:
+          'Becomes `true` once the indicator has been placed. Until then, as in server-rendered HTML, style the selected item to show the same look itself.',
       },
     ],
   },
@@ -1662,6 +1969,16 @@ const shown = useTween(total, { duration: 600, easing: 'out' })`,
         description:
           'The position and size in px, to bind on the indicator element, with `opacity: 0` while nothing is hovered or focused. The highlighted row also gets `data-indicated`.',
       },
+      {
+        name: 'update',
+        type: '() => void',
+        description: 'Measures again before the next paint, for a layout change it can’t see.',
+      },
+      {
+        name: 'placed',
+        type: 'Readonly<Ref<boolean>>',
+        description: 'Becomes `true` once the indicator has been placed on a row.',
+      },
     ],
   },
 
@@ -1727,6 +2044,18 @@ const shown = useTween(total, { duration: 600, easing: 'out' })`,
         description: 'Returns the child count, so an "inside" drop appends to the end.',
       },
       {
+        name: 'autoExpandDelay / onAutoExpand',
+        type: 'MaybeRefOrGetter<number> / (value) => void',
+        description:
+          'Hovering a collapsed row for `autoExpandDelay` ms calls `onAutoExpand`, where you open it, so a drag can drill into a tree.',
+      },
+      {
+        name: 'indentWidth',
+        type: 'MaybeRefOrGetter<number>',
+        description:
+          'With `nested`: px of indent per depth level, matching your rows. Default `16`.',
+      },
+      {
         name: 'dragPreview',
         type: 'MaybeRefOrGetter<boolean>',
         description:
@@ -1753,6 +2082,23 @@ const shown = useTween(total, { duration: 600, easing: 'out' })`,
         name: 'motion',
         type: 'MaybeRefOrGetter<boolean>',
         description: '`false` turns off the built-in springs, so rows snap into place.',
+      },
+      {
+        name: 'spring',
+        type: 'MaybeRefOrGetter<{ damping: number; response: number } | undefined>',
+        description: 'Your spring for rows moving and landing. Unset, the built-in ones.',
+      },
+      {
+        name: 'touchDragDelay',
+        type: 'MaybeRefOrGetter<number>',
+        description:
+          'Ms a touch must hold still before it drags, so a swipe still scrolls. A mouse or pen drags at once. Default `150`.',
+      },
+      {
+        name: 'autoScroll',
+        type: 'MaybeRefOrGetter<boolean>',
+        description:
+          'Scrolls the list, a scrolling ancestor or the page while a pointer drag nears its edge. Default `true`.',
       },
       {
         name: 'canDrop',
@@ -1980,13 +2326,14 @@ isDescendantOf(tree.value, 3, 2, accessors) // true: Drafts is now inside Archiv
 
   useFileDrop: {
     description:
-      "The drag-and-drop half of FileUpload. It makes any element a drop target for files from the desktop, tracks whether a drag is over it, and passes the dropped files to `onFiles`. It counts nested `dragenter` and `dragleave` events, so moving over a child element doesn't flicker the state. It doesn't validate anything: check type, size and count yourself, as FileUpload does with `accept`, `maxSize` and `maxFiles`. It doesn't open a file picker either, so pair it with an `<input type=\"file\">` for keyboard and touch users, who can't drag files.",
+      "The drag-and-drop and file-picker half of FileUpload. It makes any element a drop target for files from the desktop, tracks whether a drag is over it, and passes the dropped files to `onFiles`. A dropped folder is read through, so `onFiles` gets the files inside it. It counts nested `dragenter` and `dragleave` events, so moving over a child element doesn't flicker the state. It doesn't validate anything: check type, size and count yourself, as FileUpload does with `accept`, `maxSize` and `maxFiles`. Keyboard and touch users can't drag files, so give them a button that calls `browse()`, which opens the file picker and passes the picked files to `onFiles` too. For a picker with no drop target, such as an Upload button, call `useFileDrop({ onFiles })` with no element.",
     hasLiveDemo: true,
     params: [
       {
         name: 'targetEl',
-        type: 'Ref<HTMLElement | null>',
-        description: 'The drop target. The listeners follow it when the ref changes.',
+        type: 'Ref<HTMLElement | null> | null',
+        description:
+          'The drop target. The listeners follow it when the ref changes. Leave it out, or pass `null`, for `browse()` alone.',
       },
       {
         name: 'onFiles',
@@ -2000,6 +2347,24 @@ isDescendantOf(tree.value, 3, 2, accessors) // true: Drafts is now inside Archiv
         description:
           'Ignores every drag event while `true`. The browser then handles a drop itself, which usually opens the file in the tab.',
       },
+      {
+        name: 'paste',
+        type: 'MaybeRefOrGetter<boolean>',
+        description:
+          'Also takes files pasted with Ctrl or Cmd+V while focus is inside the target or the pointer is over it. Default `false`.',
+      },
+      {
+        name: 'accept',
+        type: 'MaybeRefOrGetter<string | undefined>',
+        description:
+          "The picker's native `accept`, as on FileUpload: `.pdf`, `image/png`, `image/*`, comma-separated. It filters what the picker shows; dropped files aren't checked against it.",
+      },
+      {
+        name: 'multiple',
+        type: 'MaybeRefOrGetter<boolean | undefined>',
+        description:
+          '`false` lets the picker choose one file, and passes only the first file of a drop or a paste. Default `true`.',
+      },
     ],
     returns: [
       {
@@ -2007,6 +2372,12 @@ isDescendantOf(tree.value, 3, 2, accessors) // true: Drafts is now inside Archiv
         type: 'Ref<boolean>',
         description:
           '`true` while a drag with files is over the target. Other drags, such as selected text, are ignored, and turning `disabled` on clears it.',
+      },
+      {
+        name: 'browse',
+        type: '() => void',
+        description:
+          "Opens the browser's file picker and passes the picked files to `onFiles`. Call it from a click or a key press: browsers only open the picker for one. It does nothing while `disabled`.",
       },
     ],
   },
@@ -2023,6 +2394,18 @@ isDescendantOf(tree.value, 3, 2, accessors) // true: Drafts is now inside Archiv
         description:
           'Tells the nearest Field whether the control has a value, including values your code sets through `v-model`.',
       },
+      {
+        name: 'startInset',
+        type: 'MaybeRefOrGetter<number>',
+        description:
+          "The px from the control's edge to its text, past a leading icon or slot, so Field lines its label up with the text.",
+      },
+      {
+        name: 'frame',
+        type: '{ el: () => Element | null | undefined; size: () => string | undefined }',
+        description:
+          "The control's framed box and its size, so a joined Field has a box to join and match.",
+      },
     ],
     returns: [
       {
@@ -2030,6 +2413,17 @@ isDescendantOf(tree.value, 3, 2, accessors) // true: Drafts is now inside Archiv
         type: 'string',
         description:
           "The id to bind on the control: Field's `controlId` when there is one, otherwise a new `useId()`.",
+      },
+      {
+        name: 'inField',
+        type: 'boolean',
+        description: 'Whether a Field wraps the control.',
+      },
+      {
+        name: 'own',
+        type: '(passed: Record<string, unknown>) => Record<string, unknown>',
+        description:
+          'The attrs to spread on the control, without the ones it binds itself: `aria-describedby`, already merged into `describedBy`, and inside a Field the `id`.',
       },
       {
         name: 'describedBy',

@@ -1110,8 +1110,7 @@ const theme = computed(() => ({
   color: var(--ui-text-muted);
 }
 
-/* Select has more than one root, so its own scoped class never applies; reach it through the row. */
-.theme-row :deep(.loader-select) {
+.loader-select {
   flex: none;
   width: 9rem;
 }
@@ -1120,10 +1119,8 @@ const theme = computed(() => ({
   width: 8rem;
 }
 
-/* Select has more than one root, so a scoped class on it never applies: reach it through the
-   parent. As a flex item it was squeezed a pixel under its width, which cut "EN" to "E…". */
-.header-controls :deep(.locale-select),
-.mobile-settings :deep(.locale-select) {
+/* As a flex item it was squeezed a pixel under its width, which cut "EN" to "E…". */
+.locale-select {
   flex: none;
 }
 

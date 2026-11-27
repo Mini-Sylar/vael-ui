@@ -2,7 +2,8 @@
   <section class="demo">
     <h3>Interactive: <code>as="a"</code> or <code>interactive</code></h3>
     <p class="note">
-      <code>as="a"</code> or <code>as="button"</code> adds hover and press feedback on its own.
+      <code>as="a"</code> or <code>as="button"</code> adds hover and press feedback on its own, and
+      so does a link component such as your router's: <code>:as="RouterLink" to="/posts"</code>.
       <code>interactive</code> adds the same feedback to any other tag, when the whole card acts as
       one control.
     </p>

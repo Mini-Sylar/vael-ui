@@ -770,7 +770,7 @@ export const a11yContent: Record<string, A11yInfo> = {
       },
     ],
     notes: [
-      'The panel has no role and isn’t a focus trap. For interactive content, pass `role="dialog"` and an `aria-label`; attributes go on the panel.',
+      'The panel is a non-modal dialog: `role="dialog"` with `aria-modal="false"`, named by the button in the `#trigger` slot through `aria-labelledby`. It isn’t a focus trap. Attributes go on the panel, so your own `role`, `aria-label` or `aria-labelledby` replace these.',
       'A button in the `#trigger` slot gets `aria-expanded`, and `aria-controls` while open. A trigger passed with `triggerEl` gets neither.',
       'Opening doesn’t move focus. If focus is in the panel when it closes, it returns to the trigger.',
       'Moving focus outside the panel closes it, unless `closeOnOutside` is `false`.',
@@ -950,7 +950,7 @@ export const a11yContent: Record<string, A11yInfo> = {
     ],
     notes: [
       'The root has `role="tablist"`, with `aria-orientation="vertical"` when vertical. Attributes such as `aria-label` go on it.',
-      '`itemProps(item)` gives each tab `role="tab"`, `type="button"`, `aria-selected`, an `id` and a roving `tabindex`. In `automatic` mode, arrow keys select as they move. In `manual` mode, Tab back into the list lands on the selected tab.',
+      'Each built-in tab is a `<button type="button">` with `role="tab"`, `aria-selected`, an `id` and a roving `tabindex`; `itemProps(item)` gives a tab of your own the same. In `automatic` mode, arrow keys select as they move. In `manual` mode, Tab back into the list lands on the selected tab.',
       'Set `idBase` so tabs get `aria-controls`, and spread the exposed `panelProps(value)` on each panel for `role="tabpanel"`, `aria-labelledby`, and `tabindex="0"` on the selected one.',
       'Right to left, ArrowLeft and ArrowRight swap.',
     ],

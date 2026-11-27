@@ -4,8 +4,9 @@
     <p class="note">
       <code>theme</code> takes a <code>ui</code> override for each component, in the same shape as
       that component’s own <code>ui</code> prop. Set it once on <code>ConfigProvider</code> and
-      every Button, Card, Input and Tag inside uses it. A component’s own <code>ui</code> still
-      applies on top, like the <strong>Skip</strong> button here.
+      every Button, Card, Input and Tag inside uses it. A component’s own <code>ui</code> merges
+      with it part by part: its classes add to the theme’s, and its styles win property by property,
+      like the <strong>Skip</strong> button here.
     </p>
     <div class="row" style="margin-bottom: 1rem">
       <SelectButton v-model="look" :items="looks" :allow-empty="false" size="sm" />

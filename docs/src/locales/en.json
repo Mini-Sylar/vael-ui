@@ -245,7 +245,7 @@
       "durationToastExit": "Duration of a toast leaving.",
       "easeToast": "Easing for toasts.",
       "toastOffset": "Distance from the screen edge to the toast stack.",
-      "joinFrame": "Goes on your control’s bordered element, not on Field. Optional value: sm, md or lg.",
+      "joinFrame": "Goes on your control’s bordered element, not on Field. Your control also registers that element with <code>useFieldControl({ frame })</code>.",
       "joinStart": "A cell or an attached label sits on the control’s start edge.",
       "joinEnd": "A cell or an attached label sits on the control’s end edge.",
       "joinFocused": "The control has focus.",
@@ -256,7 +256,7 @@
       "labelWidth": "Width of a start or end label. Set it on a parent to line up a whole form."
     },
     "joinTitle": "Joining your own control to a Field",
-    "joinIntro": "A Field’s <code>attached</code> label and its <code>#prepend</code> and <code>#append</code> cells join the control’s bordered frame. vael-ui’s own controls mark that frame with <code>data-ui-frame</code>. Add the same attribute to your own control, and it joins too. Set it to the control’s size (<code>sm</code>, <code>md</code> or <code>lg</code>), and the cells match its corner radius and font size.",
+    "joinIntro": "A Field’s <code>attached</code> label and its <code>#prepend</code> and <code>#append</code> cells join the control’s bordered frame. vael-ui’s own controls register that frame with <code>useFieldControl({ frame })</code> and mark it with <code>data-ui-frame</code>. Do both in your own control, and it joins too. <code>frame.size</code> (<code>sm</code>, <code>md</code> or <code>lg</code>) makes the cells match its corner radius and font size. With the attribute alone, Field finds no frame and draws the cells as plain text.",
     "joinLayerNote": "Field’s join rules are in {layer}, so your control’s own unlayered styles win over them. In that case, flatten the corners and recolor the border yourself, with the attributes Field sets on its root:",
     "joinCellNote": "Give a control inside a cell its own <code>aria-label</code>. It stands alone, so the Field’s label doesn’t name it.",
     "attributesTitle": "Field attributes",
@@ -508,6 +508,7 @@
     "usePopoverService": "Opens any component as an anchored popover from code instead of markup. Its result promise resolves with the value the popover closes with. Use it for popovers you open from a function.",
     "useToast": "Shows toast notifications from anywhere in your app, with variant shortcuts and a promise helper that swaps a loading toast for success or error. Use it for feedback that shouldn’t interrupt the page.",
     "useTour": "The step and group navigation behind Tour, as headless state with no DOM or rendering. Use it to build your own tour.",
+    "useOverlayState": "Whether a vael-ui overlay is open, and whether a modal one covers the page. Use it to pause your own keyboard shortcuts or tint the browser bar under a backdrop.",
     "useAsyncLoading": "Tracks every async task you run through it, and stays loading until all of them settle. Use it for one loading state over several requests.",
     "useNumberFormat": "Formats and parses numbers for a locale with the same options, so typed text and its formatted display always match. Use it for your own number fields, or to give AnimatedNumber the same format.",
     "useColorScheme": "Switches between light, dark and system modes, and can spread the new scheme in a circle from a click. Use it for a theme toggle, and pass your own storage functions to remember the choice.",
@@ -530,7 +531,16 @@
     "useTabIndicator": "The sliding selection indicator behind Tabs, SelectButton, MenuList and Pagination. Use it for your own segmented controls and lists.",
     "useScrollLock": "Locks scrolling on the page or any element without a layout shift, as dialogs do while they’re open. Use it for your own overlays and full-screen panels.",
     "moveTreeNode": "Moves a node and its subtree to a new parent and index, in place. An impossible move, such as a folder into itself, changes nothing. Use it to apply a drag-and-drop move to your tree data.",
-    "useFileDrop": "Turns any element into a drop target for files, with a drag-over state that holds steady over child elements and ignores dragged text or links. Use it to build your own drop zone."
+    "useFileDrop": "Turns any element into a drop target for files, with a drag-over state that holds steady over child elements and ignores dragged text or links. Use it to build your own drop zone.",
+    "useSlider": "Turns a drag or the arrow keys into a value or a range on a track, for a scrubber or range picker of your own that Slider can’t draw.",
+    "useListbox": "Tracks the active option while focus stays on a trigger or input, for a select or combobox of your own with Select’s keyboard behavior.",
+    "useResizable": "Resizes a panel from a drag handle or the arrow keys, for a sidebar, split view or window whose handle lives apart from the panel.",
+    "useDock": "Grows the items near the pointer and spreads their neighbors apart, for a magnifying dock or toolbar of your own markup.",
+    "useSwipeReveal": "Drags a row sideways to uncover the actions behind it, for swipe-to-delete or archive rows of your own markup.",
+    "useSheetDrag": "Drags a panel between snap points and dismisses it on a flick down, for a bottom sheet of your own.",
+    "useCollapse": "Animates any element of yours open and shut to its content height, with the timing from your own CSS transition.",
+    "usePopover": "Positions a panel you open yourself and closes it on Escape or an outside press, for an anchored panel of your own markup.",
+    "usePullToRefresh": "Pulls a list down from its top and runs your refresh on release, for a pull-to-refresh with an indicator of your own."
   },
   "theme": {
     "label": "Theme color",

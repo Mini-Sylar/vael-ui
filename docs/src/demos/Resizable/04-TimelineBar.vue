@@ -3,7 +3,7 @@
     <h3>A timeline bar: two ends and a move</h3>
     <p class="note">
       One <code>useResizable</code> with an <code>offset</code> makes a bar: each end's handle names
-      its edge, and the bar itself moves it. The drag stays smooth and snaps to a day on release;
+      its edge, and the bar itself moves it. The drag stays smooth and eases onto a day on release;
       Escape puts it back; near the edge the timeline scrolls. Focus an end or the bar and use the
       arrow keys for a day at a time.
     </p>
@@ -95,14 +95,9 @@ const label = computed(() => {
   cursor: grab;
   touch-action: none;
   user-select: none;
-  /* Eases onto the day it snapped to; never while it follows the pointer. */
-  transition:
-    inset-inline-start var(--ui-duration-enter, 160ms) var(--ui-ease-out),
-    inline-size var(--ui-duration-enter, 160ms) var(--ui-ease-out);
 }
 .bar.is-live {
   cursor: grabbing;
-  transition: none;
 }
 .bar:focus-visible,
 .end:focus-visible {

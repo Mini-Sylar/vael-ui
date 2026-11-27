@@ -164,9 +164,31 @@ import 'vael-ui/style.css' // every component's CSS at once"
       <div class="advanced-body">
         <p v-html="t('stylingLayers.joinIntro')" />
         <CodeBlock
+          code='<!-- MyInput.vue -->
+&lt;script setup lang="ts"&gt;
+import { useTemplateRef } from "vue"
+import { useFieldControl } from "vael-ui"
+
+const box = useTemplateRef&lt;HTMLInputElement&gt;("box")
+const field = useFieldControl({ frame: { el: () => box.value, size: () => "md" } })
+&lt;/script&gt;
+
+&lt;template&gt;
+  &lt;input
+    :id="field.id"
+    ref="box"
+    class="my-input"
+    data-ui-frame
+    :aria-describedby="field.describedBy()"
+    @focus="field.onFocus"
+    @blur="field.onBlur"
+  /&gt;
+&lt;/template&gt;'
+        />
+        <CodeBlock
           code='<Field label="Handle">
   <template #prepend>@</template>
-  <input class="my-input" data-ui-frame="md" />
+  <MyInput />
 </Field>'
         />
         <p

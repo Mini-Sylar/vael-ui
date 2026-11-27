@@ -1,15 +1,12 @@
 // One-off generator: turns docs/src's real data sources (component-meta.json,
-// taxonomy.ts, composablesContent.ts, locales/en.json) into markdown reference
-// files for the vael-ui-skills repo, one file per component/composable. Not
+// taxonomy.ts, locales/en.json) into markdown reference
+// files for the vael-ui-skills repo, one file per component. Not
 // part of the docs build; run manually with `npx tsx` when the skill needs
 // regenerating after real API changes.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { categories } from '../src/taxonomy'
-import { composableCategories } from '../src/composablesTaxonomy'
-import { composablesContent } from '../src/composablesContent'
-import { pairedComposables } from '../src/pairedComposables'
 import type { ComponentMetaEntry, MetaRow } from '../src/types'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -60,23 +57,6 @@ function componentMarkdown(name: string): string {
   return lines.join('\n')
 }
 
-const pairedContent = Object.fromEntries(
-  Object.values(pairedComposables)
-    .flat()
-    .map((paired) => [paired.name, paired]),
-)
-
-function composableMarkdown(name: string): string {
-  const c = composablesContent[name] ?? pairedContent[name]
-  const lines: string[] = [`# ${name}`, '']
-  if (!c) return lines.concat('_No documented entry._').join('\n')
-  lines.push(c.description, '')
-  if (c.exampleCode) lines.push('## Example', '', '```ts', c.exampleCode, '```', '')
-  lines.push('## Parameters', '', rowsTable(c.params as MetaRow[], ['name', 'type', 'description']))
-  lines.push('## Returns', '', rowsTable(c.returns as MetaRow[], ['name', 'type', 'description']))
-  return lines.join('\n')
-}
-
 // --- Components ---
 const compDir = join(OUT_DIR, 'docs')
 mkdirSync(compDir, { recursive: true })
@@ -92,22 +72,8 @@ for (const cat of categories) {
 }
 writeFileSync(join(compDir, '_INDEX.md'), indexLines.join('\n'))
 
-// --- Composables ---
-const compsDir = join(OUT_DIR, 'composables')
-mkdirSync(compsDir, { recursive: true })
-const compsIndexLines: string[] = ['# Composable reference index', '']
-for (const cat of composableCategories) {
-  compsIndexLines.push(`## ${cat.name}`, '')
-  for (const name of cat.items) {
-    const desc =
-      (composablesContent[name] ?? pairedContent[name])?.description?.split('. ')[0] ?? ''
-    compsIndexLines.push(`- [${name}](./${name}.md)${desc ? `: ${desc}.` : ''}`)
-    writeFileSync(join(compsDir, `${name}.md`), composableMarkdown(name) + '\n')
-  }
-  compsIndexLines.push('')
-}
-writeFileSync(join(compsDir, '_INDEX.md'), compsIndexLines.join('\n'))
+// Composable pages: sync-skill-references.mjs writes them, from the same sources the site uses.
 
 console.log(
-  `Generated ${categories.flatMap((c) => c.components).length} component docs and ${composableCategories.flatMap((c) => c.items).length} composable docs into ${OUT_DIR}`,
+  `Generated ${categories.flatMap((c) => c.components).length} component docs into ${OUT_DIR}`,
 )

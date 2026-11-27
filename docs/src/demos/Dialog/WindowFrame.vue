@@ -6,7 +6,7 @@
     :modal="false"
     :show-close="false"
     :scroll-fade="false"
-    :close-on-escape="false"
+    :close-on-esc="false"
     :aria-labelledby="titleId"
     :motion="motion"
     :style="frame"

@@ -32,7 +32,7 @@
           <template v-if="status === 'saved'" #leading>
             <svg
               v-animate="{
-                initial: { scale: 0.25, opacity: 0, blur: 4 },
+                initial: { scale: '0.9', opacity: 0 },
                 duration: 500,
                 onAfterEnter: close,
               }"

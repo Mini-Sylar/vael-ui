@@ -36,8 +36,14 @@
       <h2>{{ topic.title }}</h2>
       <p class="details"><RichText :text="topic.text" /></p>
       <DemoFrame
+        v-if="topic.examples?.length"
         :name="name"
-        :examples="examples.filter((example) => topic.examples.includes(example.id))"
+        :examples="examples.filter((example) => topic.examples?.includes(example.id))"
+      />
+      <CodeBlock
+        v-else-if="topic.code"
+        :lang="topic.code.trimStart().startsWith('<') ? 'vue' : 'typescript'"
+        :code="topic.code"
       />
     </section>
 
@@ -146,7 +152,7 @@ const demoComponentCache = new Map<string, Component>()
 const examples = shallowRef<DemoExample[]>([])
 // The examples a section of its own doesn't show.
 const mainExamples = computed(() => {
-  const shown = new Set(content.value?.sections?.flatMap((topic) => topic.examples))
+  const shown = new Set(content.value?.sections?.flatMap((topic) => topic.examples ?? []))
   return examples.value.filter((example) => !shown.has(example.id))
 })
 watchEffect(async () => {

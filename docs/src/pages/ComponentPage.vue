@@ -153,6 +153,16 @@
           :code="paired.exampleCode"
           class="paired-example"
         />
+        <template v-for="topic in paired.sections" :key="topic.id">
+          <h3 :id="`${paired.id}-${topic.id}`">{{ topic.title }}</h3>
+          <p class="description"><RichText :text="topic.text" /></p>
+          <CodeBlock
+            v-if="topic.code"
+            :lang="topic.code.trimStart().startsWith('<') ? 'vue' : 'typescript'"
+            :code="topic.code"
+            class="paired-example"
+          />
+        </template>
         <MetaTable
           :id="`${paired.id}-parameters`"
           :title="t('composable.parameters')"

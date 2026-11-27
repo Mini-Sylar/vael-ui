@@ -92,6 +92,15 @@ function composableMarkdown(name, content, summary, level = 1) {
       ? stripDemoProse(readFileSync(demo, 'utf8'))
       : undefined)
   if (example) parts.push(`${h}# Example`, fence(example, sfcOrTs(example)))
+  for (const topic of content.sections ?? []) {
+    // Its snippet, else the source of the demos the page shows for it.
+    const demos = (topic.examples ?? [])
+      .map((id) => join(DEMOS_DIR, `${id}.vue`))
+      .filter((file) => existsSync(file))
+      .map((file) => stripDemoProse(readFileSync(file, 'utf8')))
+    const code = topic.code ? [topic.code] : demos
+    parts.push(`${h}# ${topic.title}`, topic.text, ...code.map((c) => fence(c, sfcOrTs(c))))
+  }
   parts.push(`${h}# Parameters`, table(content.params, { withDefault: true }).trim())
   parts.push(`${h}# Returns`, table(content.returns).trim())
   return parts.filter(Boolean).join('\n\n')

@@ -1,4 +1,5 @@
 import type { MetaRow } from './types'
+import type { ComposableSection } from './composablesContent.ts'
 
 // Headless composables that each drive one component. ComponentPage.vue shows
 // them under that component's API, so they don't get a composables sidebar
@@ -11,6 +12,8 @@ export interface PairedComposable {
   description: string
   /** A Vue SFC, or plain TypeScript when it doesn't start with `<`. */
   exampleCode?: string
+  /** Topics of their own after the example, each a text and a snippet. */
+  sections?: ComposableSection[]
   params: MetaRow[]
   returns: MetaRow[]
 }
@@ -369,7 +372,7 @@ const { onKeydown, collapsedItems, hasOverflow } = useToolbar(toolbarEl)
           name: 'onKeydown',
           type: '(event: KeyboardEvent) => void',
           description:
-            "Bind it on the toolbar. Arrow keys move to the next enabled control and wrap; Home and End jump to the ends. It ignores an event a child already handled with `preventDefault()`, so a text input's own arrow keys win.",
+            'Bind it on the toolbar. Arrow keys move to the next enabled control and wrap; Home and End jump to the ends. Text inputs, selects, textareas and contenteditable keep their own arrow keys, and an event a child already handled with `preventDefault()` is left alone.',
         },
         {
           name: 'collapsedItems',
@@ -443,19 +446,31 @@ const { style, state } = useCollapse(open, { el: panelEl })
           description:
             'What `motion: false` does. Default `true` leaves the height to you. Return `false` to keep the collapsed styles and make the change instant instead, for an app-wide "no animations" setting.',
         },
+        {
+          name: 'onFind',
+          type: '() => void',
+          description:
+            'Keeps closed content findable with the browser\'s find, through `hidden="until-found"`, and runs when a match is found there: open the panel here. Where the browser can\'t, the content stays hidden as without it.',
+        },
       ],
       returns: [
         {
           name: 'style',
           type: 'Ref<Record<string, string>>',
           description:
-            'Bind it on the panel. Closed: `block-size: 0px`, `overflow: hidden`, `visibility: hidden`. Moving: a pinned `block-size` in px. Open and settled: empty.',
+            'Bind it on the panel. Closed: `block-size: 0px`, `overflow: hidden`, and `visibility: hidden` unless it is findable. Moving: a pinned `block-size` in px. Open and settled: empty.',
         },
         {
           name: 'state',
           type: "Ref<'open' | 'closed' | 'opening' | 'closing'>",
           description:
             'Where the panel is. It settles on `transitionend` for `block-size`, or after the longest transition duration plus delay and a 50 ms buffer, whichever comes first.',
+        },
+        {
+          name: 'findable',
+          type: 'Ref<boolean>',
+          description:
+            'With `onFind`: `true` while closed content is `hidden="until-found"`. It is then out of the tab order and the accessibility tree, so don\'t also make it `inert` or `aria-hidden`.',
         },
       ],
     },
@@ -529,6 +544,12 @@ const { positionerStyle, transformOrigin } = useTooltip(open, {
           name: 'alignOffset',
           type: 'MaybeRefOrGetter<number>',
           description: 'The shift along the aligned edge, in px. Default `0`.',
+        },
+        {
+          name: 'follow',
+          type: 'MaybeRefOrGetter<boolean>',
+          description:
+            'Tracks a mouse or pen along the trigger while open, in place of `align` and `alignOffset`. Default `false`.',
         },
         {
           name: 'openDelay',
@@ -629,7 +650,7 @@ const { positionerStyle, transformOrigin } = useTooltip(open, {
       name: 'useTooltipCore',
       installNames: ['useTooltipCore'],
       description:
-        '`useTooltip` without its trigger hover, focus and press listeners, so one tooltip can serve many triggers through event delegation. `<TooltipHost>` and `v-tooltip` run on it. It takes the same options and returns the same values as `useTooltip`, plus the functions below. You call them from your own event listeners and swap `triggerEl` as the pointer moves between targets. It still binds touch long-press, Escape and positioner hover.',
+        '`useTooltip` without its trigger hover, focus and press listeners, so one tooltip can serve many triggers through event delegation. `<TooltipHost>` and `v-tooltip` run on it. It takes the same options and returns the same values as `useTooltip`, including the functions below, which `useTooltip` binds on the trigger for you. You call them from your own event listeners and swap `triggerEl` as the pointer moves between targets. It still binds touch long-press, Escape and positioner hover.',
       params: [
         {
           name: 'open / options',
@@ -737,7 +758,7 @@ const { positionerStyle, close } = usePopover(open, {
           name: 'matchReferenceWidth',
           type: 'MaybeRefOrGetter<boolean>',
           description:
-            'Makes the panel at least as wide as the trigger, as `<Select>` does. Default `false`.',
+            "Writes the trigger's width to `--ui-anchor-inline-size` in `positionerStyle`, for your panel CSS to read, as `<Select>` does to match the trigger. It sets no width itself. Default `false`.",
         },
         {
           name: 'maxHeightCap',
@@ -983,6 +1004,11 @@ const { close, requestClose } = useDialog(open, { panelEl, wrapperEl })
           description:
             'Ends the lock that `holdScrollUntilExit` keeps. Call it when your exit animation ends. It does nothing while open.',
         },
+        {
+          name: 'raise',
+          type: '() => void',
+          description: 'Brings this dialog to the front of the open ones in the layer stack.',
+        },
       ],
     },
   ],
@@ -1192,7 +1218,13 @@ const { rootStyle, onTrackPointerdown, onThumbPointerdown, onThumbKeydown } = us
         {
           name: 'isDragging',
           type: 'Ref<boolean>',
-          description: '`true` from pointer down until release. A move counts from its first 4 px.',
+          description: '`true` from pointer down on a thumb or the track until release.',
+        },
+        {
+          name: 'isInstant',
+          type: 'Ref<boolean>',
+          description:
+            'Briefly `true` while a drag moves a thumb, so your CSS can drop its transition and follow the pointer at once. A key, a track press or a value set from outside glides.',
         },
         {
           name: 'activeThumb',
@@ -1425,7 +1457,7 @@ const { rootStyle, onDialPointerdown, onDialKeydown } = useDial(zoom, {
       name: 'useResizable',
       installNames: ['useResizable'],
       description:
-        "The headless drag and keyboard engine behind `<Resizable>`. It turns a handle's pointer drag into a size in px on your ref, written once a frame. Mid drag, the size stretches past `min` and `max` with rubber-band resistance, then settles back within them on release. Escape puts it back where the drag started. Arrow keys resize by 16 px, and Home and End jump to `min` and `max`. `<Resizable>` adds the panel, the separator role and its ARIA values. Use the composable when the handle and the panel live apart in your own layout. A window that pulls both ways takes a pair of sizes, `useResizable({ horizontal: width, vertical: height }, { horizontal: { min: 240 }, vertical: { min: 140 } })`, and each handle names where it sits: `onHandlePointerdown(event, 'se')`. A side pulls one axis and a corner pulls both, and `onCommit` fires once per release.",
+        "The headless drag and keyboard engine behind `<Resizable>`. It turns a handle's pointer drag into a size in px on your ref, written once a frame. Mid drag, the size stretches past `min` and `max` with rubber-band resistance, then settles back within them on release. Escape puts it back where the drag started. Your ref takes the settled value at once, and the box the handle sits in eases there on the app's spring, so you write no transition. With `motion: false` on a ConfigProvider, or under reduced motion, it jumps. Arrow keys resize by 16 px, and Home and End jump to `min` and `max`. `<Resizable>` adds the panel, the separator role and its ARIA values. Use the composable when the handle and the panel live apart in your own layout. A window that pulls both ways takes a pair of sizes, `useResizable({ horizontal: width, vertical: height }, { horizontal: { min: 240 }, vertical: { min: 140 } })`, and each handle names where it sits: `onHandlePointerdown(event, 'se')`. A side pulls one axis and a corner pulls both, and `onCommit` fires once per release.",
       exampleCode: `<script setup lang="ts">
 import { ref } from 'vue'
 import { useResizable } from 'vael-ui'
@@ -1455,6 +1487,41 @@ const { isDragging, onHandlePointerdown, onHandleKeydown } = useResizable(width,
     />
   </aside>
 </template>`,
+      sections: [
+        {
+          id: 'a-span',
+          title: 'A span',
+          text: "A span, such as a timeline bar: one instance with `offset`, and each end's handle names its edge. Drag either end or the bar. It snaps to `step` on release and eases onto it, Escape puts it back where the drag started, and the timeline scrolls near its edges. `flip: false` stops a handle at `min` instead of flipping the span over.",
+          code: `const DAY = 28
+const scroller = useTemplateRef<HTMLElement>('scroller') // the scrolling timeline
+const start = shallowRef(4 * DAY)
+const size = shallowRef(10 * DAY)
+const bar = useResizable(size, {
+  offset: start,
+  bounds: [0, 60 * DAY],
+  step: DAY,
+  min: DAY,
+  scrollEl: scroller,
+})
+// bar: :style="{ insetInlineStart: \`\${start}px\`, inlineSize: \`\${size}px\` }"
+//      @pointerdown="bar.onMovePointerdown" @keydown="bar.onMoveKeydown"
+// start end: @pointerdown.stop="bar.onHandlePointerdown($event, 'start')" @keydown.stop="bar.onHandleKeydown($event, 'start')"
+// end end:   the same with 'end'`,
+        },
+        {
+          id: 'two-sizes',
+          title: 'Two sizes',
+          text: "A window pulled from its sides and corners takes a pair of sizes. Each axis takes the options one size does, and `disabled`, `step` and `onCommit` at the top level apply to both. Name a handle by where it sits on screen: `'n'`, `'s'`, `'e'`, `'w'`, `'ne'`, `'nw'`, `'se'` or `'sw'`. A side pulls one axis and a corner pulls both. `'e'` and `'w'` are the sides you see, also right to left. `onCommit` fires once per release. `onHandleKeydown(event, handle)` resizes along each arrow's own axis. A move with `onMovePointerdown` needs an `offset` on either axis.",
+          code: `const resize = useResizable(
+  { horizontal: width, vertical: height },
+  {
+    horizontal: { offset: left, min: 240, bounds: () => [0, innerWidth] },
+    vertical: { offset: top, min: 140, bounds: () => [0, innerHeight] },
+  },
+)
+// <span class="edge-se" @pointerdown="resize.onHandlePointerdown($event, 'se')" />`,
+        },
+      ],
       params: [
         {
           name: 'model',
@@ -1500,7 +1567,7 @@ const { isDragging, onHandlePointerdown, onHandleKeydown } = useResizable(width,
           name: 'step',
           type: 'MaybeRefOrGetter<number | undefined>',
           description:
-            "Snaps to a multiple of `step` on release, a day on a timeline say, while the drag itself stays smooth. An arrow key moves one step. Unset, a drag doesn't snap and an arrow key moves 16 px.",
+            "Snaps to a multiple of `step` on release, a day on a timeline say, while the drag itself stays smooth. The ref holds the snapped value at once and the panel eases onto it. An arrow key moves one step. Unset, a drag doesn't snap and an arrow key moves 16 px.",
         },
         {
           name: 'offset',
@@ -1565,7 +1632,8 @@ const { isDragging, onHandlePointerdown, onHandleKeydown } = useResizable(width,
         {
           name: 'isDragging',
           type: 'Ref<boolean>',
-          description: '`true` from pointer down until release. A move counts from its first 4 px.',
+          description:
+            '`true` from pointer down until release on a handle. A move with `onMovePointerdown` counts from its first 4 px of travel, so a still press stays a click.',
         },
       ],
     },
@@ -1663,6 +1731,12 @@ const { setItemEl, onPointerDown, onPointerMove, onPointerLeave } = useDock(
           type: 'MaybeRefOrGetter<boolean>',
           description:
             "Sets each item's real `inline-size` and `block-size`, so the dock grows with them. Default `false`, which scales and shifts items with `transform`: the dock keeps its size and end items can reach past it.",
+        },
+        {
+          name: 'spring',
+          type: 'MaybeRefOrGetter<{ damping?: number; response?: number } | undefined>',
+          description:
+            'A spring for items to chase the pointer on, overshoot included. Unset, they ease in without one.',
         },
       ],
       returns: [
@@ -1860,7 +1934,7 @@ const { offset, onContentPointerdown, onContentClick } = useSwipeReveal(open, {
       name: 'resolveSwipeCommit',
       installNames: ['resolveSwipeCommit'],
       description:
-        'Decides whether a released row opens or closes, as `useSwipeReveal` does. A flick faster than 0.11 px/ms opens when it moved toward open and closes when it moved away. A slower drag opens when more than half the panel shows. Use it to give a gesture of your own the same feel.',
+        'Decides whether a released row opens or closes, as `useSwipeReveal` does. A flick faster than 0.11 px/ms opens when it was moving toward open as it was let go, and closes when it was moving away. A slower drag opens when more than half the panel shows. Use it to give a gesture of your own the same feel.',
       exampleCode: `import { resolveSwipeCommit } from 'vael-ui'
 
 // A panel of your own, released after a drag. \`speed\` is the release speed in px/ms, never negative.
@@ -1877,12 +1951,12 @@ shouldOpen(0.05, false, 60, 100) // true: a slow drag past halfway stays open`,
           name: 'velocity',
           type: 'number',
           description:
-            'The drag speed in px/ms, never negative. `useSwipeReveal` passes the distance moved divided by the time since the press.',
+            'The release speed in px/ms, never negative. `useSwipeReveal` passes the speed over the last 100 ms of the drag, so a slow drag that ends in a flick counts as a flick.',
         },
         {
           name: 'towardOpen',
           type: 'boolean',
-          description: 'Whether the drag moved toward the open side overall.',
+          description: 'Whether it was moving toward open when let go.',
         },
         {
           name: 'openFraction',
