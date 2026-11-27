@@ -40,6 +40,8 @@
 
 ## Performance
 
+- **Button, Checkbox:** each mounts with less work: about a third of the reactive state, no spinner until the button first loads, and listeners only for what you use. A list of a few hundred rows with a Button and a Checkbox each mounts about 20% faster.
+- **Popover, Select, Combobox, Menu and every floating panel:** opening reads layout less. Popover's own attributes resolve once instead of on every render, and placement reads the offset parent and text direction once per pass instead of once per step, so a Popover opens 6% to 15% faster than in 0.5.8.
 - **Sortable:** `virtualize` renders only the rows on screen and a little past it, plus the focused, first and last rows. Each run of the others is one empty element of their size, so a list's DOM and listeners no longer grow with its length, and the first paint is about one screen. A drag renders every row until it lands, so autoscroll, moving between grouped lists and keyboard reorder work as before. Rows carry `aria-setsize` and `aria-posinset`.
 - **Popover, Menu, Select:** a closed one reads no layout when it mounts; its trigger is measured on the first open.
 - **Input, Combobox, DatePicker, Textarea:** text drawn as an overlay no longer forces a layout when it mounts; it is placed once layout is done, before the first paint.
