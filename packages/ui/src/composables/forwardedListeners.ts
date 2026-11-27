@@ -37,16 +37,20 @@ export function useControlAttrs(
   attrs: Record<string, unknown>,
   ownListeners: readonly string[] = FOCUS_LISTENERS,
 ) {
-  const isControlAttr = (key: string) => key === 'id' || key.startsWith('aria-')
-  const pick = (control: boolean) =>
-    computed(() =>
-      Object.fromEntries(
-        Object.entries(attrs).filter(
-          ([key]) => isControlAttr(key) === control && (control || !ownListeners.includes(key)),
-        ),
-      ),
-    )
-  return { rootAttrs: pick(false), inputAttrs: pick(true) }
+  // One pass over the attrs for both: reading them is the cost, in Vapor most of all.
+  const split = computed(() => {
+    const root: Record<string, unknown> = {}
+    const input: Record<string, unknown> = {}
+    for (const key in attrs) {
+      if (key === 'id' || key.startsWith('aria-')) input[key] = attrs[key]
+      else if (!ownListeners.includes(key)) root[key] = attrs[key]
+    }
+    return { root, input }
+  })
+  return {
+    rootAttrs: computed(() => split.value.root),
+    inputAttrs: computed(() => split.value.input),
+  }
 }
 
 /**

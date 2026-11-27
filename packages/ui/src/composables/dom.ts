@@ -1,4 +1,4 @@
-import { nextTick, onBeforeUpdate, shallowRef, toValue, watch } from 'vue'
+import { nextTick, onBeforeUpdate, onMounted, shallowRef, toValue, watch } from 'vue'
 import type { Ref, ShallowRef, MaybeRefOrGetter, Slots } from 'vue'
 import { isClient, tryOnMounted } from '@vueuse/core'
 
@@ -404,4 +404,28 @@ export function elementOf(ref: unknown, use?: string): HTMLElement | null {
     )
   }
   return null
+}
+
+// Every control mounted in one flush clears its first-paint guard in one shared tick.
+let freshQueue: Array<() => void> | undefined
+/**
+ * @internal A control's first-paint guard: `on` until the tick after it mounts, then `data-fresh`
+ * comes off its root. Plain, not reactive: turning it off doesn't re-render the control.
+ */
+export function useFreshGuard(root: () => Element | null | undefined): { on: boolean } {
+  const guard = { on: true }
+  onMounted(() => {
+    if (!freshQueue) {
+      const queue: Array<() => void> = (freshQueue = [])
+      void nextTick(() => {
+        freshQueue = undefined
+        for (const clear of queue) clear()
+      })
+    }
+    freshQueue.push(() => {
+      guard.on = false
+      root()?.removeAttribute('data-fresh')
+    })
+  })
+  return guard
 }

@@ -4,7 +4,7 @@
     :class="rootPart.class"
     :style="rootPart.style"
     :data-state="dataState"
-    :data-fresh="fresh || undefined"
+    :data-fresh="fresh.on || undefined"
     @focusin="focusEvents.onFocusin"
     @focusout="focusEvents.onFocusout"
     v-bind="rootAttrs"
@@ -53,7 +53,8 @@ import './Radio.css'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { computed, inject, nextTick, onMounted, useAttrs, useId, useTemplateRef } from 'vue'
+import { computed, inject, useAttrs, useId, useTemplateRef } from 'vue'
+import { useFreshGuard } from '../../composables/dom'
 import { radioGroupKey } from '../RadioGroup/RadioGroup.vue'
 import {
   useControlAttrs,
@@ -135,13 +136,7 @@ function onNativeClick(event: MouseEvent) {
 const dataState = computed(() => (isChecked.value ? 'checked' : 'unchecked'))
 
 // First paint: no transitions; cleared on the element, so it doesn't re-render the radio.
-let fresh = true
-onMounted(() => {
-  void nextTick(() => {
-    fresh = false
-    root.value?.removeAttribute('data-fresh')
-  })
-})
+const fresh = useFreshGuard(() => root.value)
 
 const inputId = useId()
 const root = useTemplateRef<HTMLElement>('root')

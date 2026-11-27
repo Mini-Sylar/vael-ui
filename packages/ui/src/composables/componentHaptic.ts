@@ -13,9 +13,11 @@ export function useComponentHaptic() {
   const setting = () => provided?.value.haptics
   const on = () => setting() === true || typeof setting() === 'object'
   let haptic: UseHapticReturn | undefined
-  watch(on, (yes) => yes && void load().then((m) => (haptic ??= m.createHaptic(setting))), {
-    immediate: true,
-  })
+  // No provider, nothing can turn it on: no watcher.
+  if (provided)
+    watch(on, (yes) => yes && void load().then((m) => (haptic ??= m.createHaptic(setting))), {
+      immediate: true,
+    })
   // On but not here yet (the first moment after turning it on): it plays once it arrives.
   const play = (fn: (h: UseHapticReturn) => void) =>
     on() &&

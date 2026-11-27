@@ -347,7 +347,7 @@
     opacity: 0;
     pointer-events: none;
   }
-  /* The spinner is always mounted for the crossfade; idle, it has no animation at all. */
+  /* The spinner stays mounted for the crossfade once it has loaded; idle, it has no animation. */
   .ui-button:not(.ui-button--loading) .ui-button-loader :is(.ui-loader, .ui-loader-part) {
     animation: none;
   }

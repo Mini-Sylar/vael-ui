@@ -289,17 +289,20 @@ test('the has-leading class follows a #leading slot added or removed later', asy
   await vi.waitFor(() => expect(button().classList.contains('ui-button--has-leading')).toBe(true))
 })
 
-test('the hidden spinner only turns while the button is loading', async () => {
+test('the spinner mounts the first time it loads and only turns while loading', async () => {
   const screen = await render(Button, {
     props: { loading: false },
     slots: { default: () => 'Save' },
   })
-  const spinner = () => screen.container.querySelector('.ui-loader')!
+  const spinner = () => screen.container.querySelector('.ui-loader')
   const running = () =>
-    spinner()
+    spinner()!
       .getAnimations()
       .filter((a) => a.playState === 'running').length
-  expect(running()).toBe(0)
+  expect(spinner()).toBeNull()
   await screen.rerender({ loading: true })
   await vi.waitFor(() => expect(running()).toBeGreaterThan(0))
+  await screen.rerender({ loading: false })
+  await vi.waitFor(() => expect(running()).toBe(0))
+  expect(spinner()).not.toBeNull()
 })

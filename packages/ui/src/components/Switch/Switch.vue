@@ -6,7 +6,7 @@
     :data-state="dataState"
     :data-invalid="isInvalid || undefined"
     :data-dragging="dragging || undefined"
-    :data-fresh="fresh || undefined"
+    :data-fresh="fresh.on || undefined"
     @focusin="focusEvents.onFocusin"
     @focusout="focusEvents.onFocusout"
     v-bind="rootAttrs"
@@ -51,7 +51,8 @@ import './Switch.css'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { computed, nextTick, onMounted, shallowRef, useAttrs, useTemplateRef } from 'vue'
+import { computed, nextTick, shallowRef, useAttrs, useTemplateRef } from 'vue'
+import { useFreshGuard } from '../../composables/dom'
 import { useComponentHaptic } from '../../composables/componentHaptic'
 import { useFieldControl } from '../../composables/useFieldControl'
 import { useFormReset } from '../../composables/useFormReset'
@@ -192,13 +193,7 @@ function onInputClick(event: MouseEvent) {
 const dataState = computed(() => ((dragOn.value ?? modelValue.value) ? 'checked' : 'unchecked'))
 
 // First paint: no transitions; cleared on the element, so it doesn't re-render the switch.
-let fresh = true
-onMounted(() => {
-  void nextTick(() => {
-    fresh = false
-    root.value?.removeAttribute('data-fresh')
-  })
-})
+const fresh = useFreshGuard(() => root.value)
 
 const root = useTemplateRef<HTMLElement>('root')
 useFormReset(modelValue, () => root.value)

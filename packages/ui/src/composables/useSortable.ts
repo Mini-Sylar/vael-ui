@@ -1221,8 +1221,9 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     // A grid has room to spare on its last line, or makes a line for it: padding at its inline end
     // would take a column away instead.
     // Mid-drag, as measured at the grab: the lifted row floats off its line by now.
+    if (!el || (!roomSpring && size === 0)) return
     const isGrid = activeValue.value != null ? !!grid : wrapping()
-    if (!el || (!roomSpring && (size === 0 || isGrid))) return
+    if (!roomSpring && isGrid) return
     const side = axis() === 'x' ? 'paddingInlineEnd' : 'paddingBlockEnd'
     if (!roomSpring) {
       const base = parseFloat(getComputedStyle(el)[side]) || 0

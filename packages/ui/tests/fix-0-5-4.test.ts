@@ -40,10 +40,11 @@ test('Badge: the first render never pops, in any build; a count change does; mot
   )
 })
 
-test('Button: an idle spinner has no animation at all; its box is drawn inside the element, border reset or not', async () => {
+test('Button: an idle button runs no spinner animation; its box is drawn inside the element, border reset or not', async () => {
   const screen = await render(Button, { slots: { default: 'Save' } })
   const button = screen.container.querySelector<HTMLElement>('.ui-button')!
-  expect(button.querySelector('.ui-loader')!.getAnimations().length).toBe(0)
+  // Not loaded yet, it has no spinner; once loaded and idle again, it stops (button.test.ts).
+  expect(button.querySelector('.ui-loader')?.getAnimations().length ?? 0).toBe(0)
   const box = getComputedStyle(button, '::before')
   expect([box.top, box.left, box.bottom]).toEqual(['0px', '0px', '0px'])
   expect(Number.parseFloat(box.width)).toBeLessThanOrEqual(button.getBoundingClientRect().width)

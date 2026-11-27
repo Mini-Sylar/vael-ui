@@ -47,7 +47,8 @@
           @pointerdown="onHandlePointerdown($event, keyOf(item))"
           @keydown="onHandleKeydown($event, keyOf(item))"
         >
-          <slot name="handle" :item="item">
+          <!-- A resting row's handle stays a tab stop with its name; its grip draws once it's near. -->
+          <slot v-if="!isResting(item)" name="handle" :item="item">
             <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="currentColor">
               <circle cx="6" cy="3" r="1.25" />
               <circle cx="10" cy="3" r="1.25" />
@@ -400,11 +401,16 @@ let watcher: IntersectionObserver | undefined
 let watched = new WeakSet<Element>()
 let watcherRoot: Element | null = null
 function onSight(entries: IntersectionObserverEntry[]) {
+  // Each row's value by its `data-value`, built once: the first sighting reports every row.
+  const byKey = new Map<string, string | number>()
+  for (const item of items.value) {
+    const value = keyOf(item)
+    if (!byKey.has(String(value))) byKey.set(String(value), value)
+  }
   for (const entry of entries) {
     const key = (entry.target as HTMLElement).dataset.value
-    const item = key == null ? undefined : items.value.find((i) => String(keyOf(i)) === key)
-    if (!item) continue
-    const value = keyOf(item)
+    const value = key == null ? undefined : byKey.get(key)
+    if (value === undefined) continue
     if (entry.isIntersecting) near.add(value)
     else if (!holding.value && near.has(value)) {
       // Its size as it leaves, kept for its resting row.

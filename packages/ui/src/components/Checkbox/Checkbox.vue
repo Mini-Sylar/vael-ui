@@ -1,40 +1,41 @@
 <template>
   <label
     ref="root"
-    :class="rootPart.class"
-    :style="rootPart.style"
-    :data-state="dataState"
-    :data-invalid="isInvalid || undefined"
-    :data-fresh="fresh || undefined"
-    @focusin="focusEvents.onFocusin"
-    @focusout="focusEvents.onFocusout"
+    :class="partUi.root.class"
+    :style="partUi.root.style"
+    :data-state="dataState()"
+    :data-invalid="isInvalid() || undefined"
+    :data-fresh="fresh.on || undefined"
+    :onFocusin="focusListened() ? focusEvents.onFocusin : undefined"
+    :onFocusout="focusListened() ? focusEvents.onFocusout : undefined"
     v-bind="rootAttrs"
   >
-    <span :class="controlClass">
+    <span :class="partUi.control">
       <input
         ref="inputEl"
         type="checkbox"
         :id="fieldControl.id"
         class="ui-checkbox-input"
         :checked="isChecked"
-        :disabled="isDisabled"
+        :indeterminate="indeterminate"
+        :disabled="isDisabled()"
         :name="name"
         :value="value"
         :aria-describedby="fieldControl.describedBy()"
-        :aria-invalid="isInvalid || undefined"
+        :aria-invalid="isInvalid() || undefined"
         :aria-required="fieldControl.required() || undefined"
         @change="onNativeChange"
-        @click="onNativeClick"
-        @focus="onNativeFocus"
-        @blur="onNativeBlur"
-        v-bind="ownInputAttrs"
+        :onClick="attrs.onClick ? onNativeClick : undefined"
+        :onFocus="fieldControl.inField ? onNativeFocus : undefined"
+        :onBlur="fieldControl.inField ? onNativeBlur : undefined"
+        v-bind="fieldControl.own(inputAttrs)"
       />
-      <span ref="boxEl" :class="boxPart.class" :style="boxPart.style" aria-hidden="true">
+      <span ref="boxEl" :class="partUi.box.class" :style="partUi.box.style" aria-hidden="true">
         <slot name="indicator" :checked="isChecked" :indeterminate="indeterminate">
           <svg
             ref="checkEl"
-            :class="checkPart.class"
-            :style="checkPart.style"
+            :class="partUi.check.class"
+            :style="partUi.check.style"
             viewBox="0 0 16 16"
             width="12"
             height="12"
@@ -51,7 +52,7 @@
         </slot>
       </span>
     </span>
-    <span v-if="label || $slots.default" :class="labelPart.class" :style="labelPart.style">
+    <span v-if="label || $slots.default" :class="partUi.label.class" :style="partUi.label.style">
       <slot>{{ label }}</slot>
     </span>
   </label>
@@ -63,7 +64,8 @@ import './Checkbox.css'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { computed, nextTick, onMounted, useAttrs, useModel, useTemplateRef, watchEffect } from 'vue'
+import { computed, nextTick, useAttrs, useModel, useTemplateRef } from 'vue'
+import { useFreshGuard } from '../../composables/dom'
 import type { Ref } from 'vue'
 import { useFieldControl } from '../../composables/useFieldControl'
 import { useFormReset } from '../../composables/useFormReset'
@@ -85,8 +87,9 @@ const attrs = useAttrs()
 // consumer's `@click` is called once, from the input's.
 const { rootAttrs, inputAttrs } = useControlAttrs(attrs, ['onFocus', 'onBlur', 'onClick'])
 const forward = useForwardedListener(attrs)
-const ownInputAttrs = computed(() => fieldControl.own(inputAttrs.value))
 const focusEvents = useFocusEvents(attrs, () => root.value)
+// Only a consumer's `@focus` or `@blur` needs the root to hear focus moving.
+const focusListened = () => !!(attrs.onFocus || attrs.onBlur)
 const rawProps = withDefaults(
   defineProps<{
     /** Checked state. Bind an array to add or remove this checkbox's `value` in it (checkbox group). Unset reads as unchecked. */
@@ -153,8 +156,8 @@ const isChecked = computed(() => {
 })
 
 const fieldControl = useFieldControl({ filled: isChecked })
-const isDisabled = computed(() => props.disabled || fieldControl.disabled())
-const isInvalid = computed(() => props.invalid || fieldControl.invalid())
+const isDisabled = () => props.disabled || fieldControl.disabled()
+const isInvalid = () => props.invalid || fieldControl.invalid()
 
 function onNativeChange(event: Event) {
   const checked = (event.target as HTMLInputElement).checked
@@ -184,24 +187,12 @@ function onNativeBlur() {
 }
 
 const inputEl = useTemplateRef<HTMLInputElement>('inputEl')
-watchEffect(() => {
-  if (inputEl.value) inputEl.value.indeterminate = props.indeterminate
-})
 
-const dataState = computed(() =>
-  props.indeterminate ? 'indeterminate' : isChecked.value ? 'checked' : 'unchecked',
-)
+const dataState = () =>
+  props.indeterminate ? 'indeterminate' : isChecked.value ? 'checked' : 'unchecked'
 
-// First paint only: suppress transitions to prevent drawing check on initial render
-// First paint: no transitions, so a pre-checked box doesn't draw its check on load. Plain, not
-// reactive, and cleared on the element itself: turning it off doesn't re-render the checkbox.
-let fresh = true
-onMounted(() => {
-  void nextTick(() => {
-    fresh = false
-    root.value?.removeAttribute('data-fresh')
-  })
-})
+// First paint: no transitions, so a pre-checked box doesn't draw its check on load.
+const fresh = useFreshGuard(() => root.value)
 
 const root = useTemplateRef<HTMLElement>('root')
 useFormReset(modelValue, () => root.value)
@@ -222,8 +213,8 @@ const parts = useStateMotion({
     checked: isChecked.value,
     unchecked: !isChecked.value && !props.indeterminate,
     indeterminate: props.indeterminate,
-    invalid: isInvalid.value,
-    disabled: isDisabled.value,
+    invalid: isInvalid(),
+    disabled: isDisabled(),
   }),
 })
 const cx = useClassMerge()
@@ -231,27 +222,29 @@ const themedUi = useThemedUi(
   (theme) => theme.checkbox,
   () => props.ui,
 )
-const rootPart = computed(() =>
-  resolveUiPart(
-    cx,
-    themedUi()?.root,
-    'ui-checkbox',
-    `ui-checkbox--${props.size}`,
-    isDisabled.value && 'ui-checkbox--disabled',
-    !props.motion && 'ui-checkbox--no-anim',
-  ),
-)
-const controlClass = computed(() => cx('ui-checkbox-control'))
-const boxPart = computed(() =>
-  resolveUiPart(
-    cx,
-    themedUi()?.box,
-    'ui-checkbox-box',
-    !!slots.indicator && 'ui-checkbox-box--custom',
-  ),
-)
-const checkPart = computed(() => resolveUiPart(cx, themedUi()?.check, 'ui-checkbox-check'))
-const labelPart = computed(() => resolveUiPart(cx, themedUi()?.label, 'ui-checkbox-label'))
+// Every part's class and style in one pass.
+const partUi = computed(() => {
+  const ui = themedUi()
+  return {
+    root: resolveUiPart(
+      cx,
+      ui?.root,
+      'ui-checkbox',
+      `ui-checkbox--${props.size}`,
+      isDisabled() && 'ui-checkbox--disabled',
+      !props.motion && 'ui-checkbox--no-anim',
+    ),
+    control: cx('ui-checkbox-control'),
+    box: resolveUiPart(
+      cx,
+      ui?.box,
+      'ui-checkbox-box',
+      !!slots.indicator && 'ui-checkbox-box--custom',
+    ),
+    check: resolveUiPart(cx, ui?.check, 'ui-checkbox-check'),
+    label: resolveUiPart(cx, ui?.label, 'ui-checkbox-label'),
+  }
+})
 
 defineExpose({
   /** Root element. */
