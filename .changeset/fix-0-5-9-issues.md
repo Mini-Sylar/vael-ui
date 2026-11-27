@@ -5,6 +5,8 @@
 ## Features
 
 - **Button:** alignment and truncation on the button reach its label and icons, so a full-width row is plain CSS: `<Button block class="justify-start truncate">`. `justify-between` puts a trailing icon at the far end and keeps a leading icon beside the label, and `truncate` ends a long label with "…" and lets the button shrink. `ui.inner` styles the row that holds the label, icons and loader. `:motion="false"`, or a ConfigProvider with `motion: false`, also turns off the press scale, and the button gets `data-motion="off"`.
+- **DataTable:** `<Column expander>` puts a row's expand toggle at the start of that column's cells, under its header, instead of in a column of its own (with no header of its own). Without it, the toggle keeps its column.
+- **Popover:** `open-on-trigger-hover` makes a hover card: resting on the `#trigger` opens it after `open-delay` (500 ms), keyboard focus opens it at once, and it stays while the pointer is on the trigger or the panel, closing `close-delay` (300 ms) after it leaves both. Touch doesn't hover. A hover close reports the reason `'hover'`.
 - **Unknown props warn in development:** a prop a component doesn't have, which renders as an attribute its element ignores (`auto-resize` on Textarea, `size` on ButtonGroup, `disabled` on Menu), logs a warning naming the component and the attribute, once. HTML attributes, `aria-*`, `data-*`, listeners and attributes an `as` component takes stay quiet. Production builds leave the check out.
 - **DatePicker:** `clearable` shows a × in the field while a date is set, as on Input and Select. It sets the value to `null` and emits `change`.
 - **Select, TreeSelect, CascadeSelect:** `variant="ghost"` renders the trigger without its border or background, for a select inline in a row or toolbar. Hover fills it like a ghost Button, and an invalid field keeps its red border. The chevron stays; hide it with `ui.chevron`. The trigger also carries `data-disabled` while disabled, next to its `data-state`, so you can style it without reaching the control inside.
@@ -52,6 +54,7 @@
 
 ## Fixes
 
+- **Tooltip, v-tooltip:** clicking a button or link inside an interactive tooltip closes it, as pressing its trigger does, so it doesn't sit over what that click opened. A tooltip that opened at once, because another had just shown, fades out when it closes instead of vanishing; only one that hands its place to the next tooltip still goes at once.
 - **Editable:** opening your own `#edit` control focuses its text field, or whatever you mark `autofocus`, rather than the first button in it (an icon in the field's start slot).
 - **DataTable:** in a table with `scroll-height`, the expand and selection columns show their control whole. Before, a row's expand button was cut off and replaced by "…".
 - **DataTable:** a pinned column's header cell (`frozen-columns`) matches the rest of the header. Before, it was grey in a table whose header isn't.

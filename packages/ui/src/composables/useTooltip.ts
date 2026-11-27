@@ -443,7 +443,11 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
     commit(point)
   })
 
+  // A close for a warm hand-off: the next tooltip glides from this one, so this one goes at once.
+  let handingOff = false
   function requestClose(reason: TooltipCloseReason, event?: Event) {
+    const handOff = handingOff
+    handingOff = false
     if (!open.value) return
     if (isClosing.value) return
     let cancelled = false
@@ -462,6 +466,10 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
       warmth.lastRect = measureRect() ?? warmth.lastRect
     }
 
+    // A warm open snapped in; it still fades out, unless another tooltip takes its place. Set on
+    // the element too: a leaving element keeps the attributes it last rendered.
+    instant.value = handOff
+    options.positionerEl.value?.toggleAttribute('data-instant', handOff)
     closeGuarded(reason)
   }
 
@@ -522,7 +530,10 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
 
   const peer: WarmPeer = {
     rect: measureRect,
-    vanish: () => requestClose('pointer'),
+    vanish: () => {
+      handingOff = true
+      requestClose('pointer')
+    },
   }
 
   // Follow: the last mouse or pen point over the trigger. Measured once when it opens or changes
@@ -733,6 +744,21 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
         },
       ],
       ['pointerleave', () => scheduleClose()],
+      // Acting on something inside (a button, a link) is done with the tooltip: it gets out of the
+      // way of what that opens, as a press on the trigger does.
+      [
+        'click',
+        (event: MouseEvent) => {
+          const target = event.target as Element | null
+          if (
+            !target?.closest?.('button, a[href], [role="button"], [role="link"], [role="menuitem"]')
+          )
+            return
+          clearTimers()
+          suppressed = true
+          requestClose('trigger', event)
+        },
+      ],
     ],
   )
 
