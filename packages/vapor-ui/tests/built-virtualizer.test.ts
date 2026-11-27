@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { createVaporApp, nextTick } from 'vue'
-import VirtualizerGapsVaporRoot from './fixtures/VirtualizerGapsVaporRoot.vue'
+import VirtualizerOptionsVaporRoot from './fixtures/VirtualizerOptionsVaporRoot.vue'
 
 const frame = () => new Promise(requestAnimationFrame)
 let host: HTMLElement
@@ -23,7 +23,7 @@ function scrollTo(top: number) {
 
 beforeEach(async () => {
   host = document.body.appendChild(document.createElement('div'))
-  const app = createVaporApp(VirtualizerGapsVaporRoot)
+  const app = createVaporApp(VirtualizerOptionsVaporRoot)
   root = app.mount(host) as unknown as typeof root
   unmount = () => app.unmount()
   await frame()

@@ -1,10 +1,11 @@
 import '../src/style.css'
-import { h } from 'vue'
+import { h, ref } from 'vue'
 import { userEvent } from 'vitest/browser'
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import CalendarFixture from './fixtures/CalendarFixture.vue'
 import Calendar from '../src/components/Calendar/Calendar.vue'
+import Sortable from '../src/components/Sortable/Sortable.vue'
 
 // June 2024 is a fixed, hand-verifiable month: June 1 falls on a Saturday, so
 // the grid's leading week pulls in May 26-31 — a good known-boundary case.
@@ -344,4 +345,105 @@ test('#day slot content joins the cell name, after the full date', async () => {
   const cell = screen.getByRole('gridcell', { name: 'Thursday, June 20, 2024 20 $120' })
   await expect.element(cell).toBeInTheDocument()
   expect(cell.element().hasAttribute('aria-label')).toBe(false)
+})
+
+test('Calendar: a click on a control inside a day is its own; planner cells are boxes that share the width', async () => {
+  const picked = vi.fn()
+  const chip = vi.fn()
+  const screen = await render(() =>
+    h(
+      Calendar as never,
+      { modelValue: new Date(2024, 5, 15), firstDayOfWeek: 0, planner: true, onChange: picked },
+      {
+        day: ({ date }: { date: Date }) => [
+          h('span', String(date.getDate())),
+          h('button', { type: 'button', class: 'chip', onClick: chip }, 'Task'),
+        ],
+      },
+    ),
+  )
+  const root = screen.container.querySelector<HTMLElement>('.ui-calendar-root')!
+  expect(root).toHaveClass('ui-calendar-root--planner')
+  const cell = document.querySelector<HTMLElement>('[data-date="2024-06-10"]')!
+  expect(getComputedStyle(cell).aspectRatio).toBe('auto')
+  await userEvent.click(cell.querySelector('.chip')!)
+  expect(chip).toHaveBeenCalledTimes(1)
+  expect(picked).not.toHaveBeenCalled()
+  expect(cell.getAttribute('aria-selected')).toBeNull()
+  // Arrow keys typed into the chip stay with it.
+  cell.querySelector<HTMLElement>('.chip')!.focus()
+  await userEvent.keyboard('{ArrowRight}')
+  expect(document.activeElement).toBe(cell.querySelector('.chip'))
+})
+
+test('Calendar planner: a task drags from one day to another through a Sortable in each day', async () => {
+  const { useSortableGroup } = await import('../src/composables/useSortableGroup')
+  const tasks = ref<Record<string, { value: string; label: string }[]>>({
+    '2024-06-10': [{ value: 't1', label: 'Ship' }],
+    '2024-06-12': [{ value: 't2', label: 'Review' }],
+  })
+  const iso = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const board = useSortableGroup({
+    onTransfer: (value, from, to) => {
+      const source = tasks.value[from.groupId as string]!
+      const [task] = source.splice(
+        source.findIndex((t) => t.value === value),
+        1,
+      )
+      ;(tasks.value[to.groupId as string] ??= []).splice(to.index, 0, task!)
+    },
+  })
+  const screen = await render(() =>
+    h(
+      'div',
+      { style: 'inline-size: 900px' },
+      h(
+        Calendar as never,
+        { modelValue: new Date(2024, 5, 15), firstDayOfWeek: 0, planner: true },
+        {
+          day: ({ date }: { date: Date }) => [
+            h('span', String(date.getDate())),
+            h(Sortable as never, {
+              items: tasks.value[iso(date)] ?? [],
+              group: board,
+              groupId: iso(date),
+              handle: 'item',
+              variant: 'plain',
+              motion: false,
+              style: 'min-block-size: 24px',
+            }),
+          ],
+        },
+      ),
+    ),
+  )
+  const card = await vi.waitFor(() =>
+    screen.container.querySelector<HTMLElement>('[data-date="2024-06-10"] .ui-sortable-item')!,
+  )
+  const target = screen.container
+    .querySelector<HTMLElement>('[data-date="2024-06-11"] .ui-sortable')!
+    .getBoundingClientRect()
+  const from = card.getBoundingClientRect()
+  const x0 = from.left + from.width / 2
+  const y0 = from.top + from.height / 2
+  card.dispatchEvent(
+    new PointerEvent('pointerdown', {
+      bubbles: true,
+      pointerId: 31,
+      button: 0,
+      clientX: x0,
+      clientY: y0,
+    }),
+  )
+  for (const [x, y] of [
+    [x0 + 20, y0],
+    [target.left + target.width / 2, target.top + 4],
+  ])
+    window.dispatchEvent(
+      new PointerEvent('pointermove', { bubbles: true, pointerId: 31, clientX: x, clientY: y }),
+    )
+  window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 31 }))
+  await vi.waitFor(() => expect(tasks.value['2024-06-11']?.map((t) => t.value)).toEqual(['t1']))
+  expect(tasks.value['2024-06-10']).toEqual([])
 })

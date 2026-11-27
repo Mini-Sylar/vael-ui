@@ -4,6 +4,8 @@ import { render } from 'vitest-browser-vue'
 import { defineComponent, h, nextTick, shallowRef, withDirectives } from 'vue'
 import { vScrollMask } from '../src/directives/vScrollMask'
 
+const frame = () => new Promise(requestAnimationFrame)
+
 afterEach(() => {
   vi.restoreAllMocks()
 })
@@ -189,4 +191,40 @@ test('x: a child moved past the edge by a transform is not content to scroll to;
   expect(moved!.classList.contains('scroll-fade-x')).toBe(false)
   await vi.waitFor(() => expect(wide!.classList.contains('scroll-fade-x')).toBe(true))
   await vi.waitFor(() => expect(text!.classList.contains('scroll-fade-x')).toBe(true))
+})
+
+test('v-scroll-mask.x reads as the axis', async () => {
+  const screen = await render(() =>
+    withDirectives(
+      h('div', { style: 'inline-size: 100px; overflow: auto; white-space: nowrap' }, [
+        h('span', { style: 'display: inline-block; inline-size: 400px' }),
+      ]),
+      [[vScrollMask, undefined, '', { x: true }]],
+    ),
+  )
+  await vi.waitFor(() => expect(screen.container.firstElementChild).toHaveClass('scroll-fade-x'))
+})
+
+test('v-scroll-mask: content growing inside a fixed box fades in the same frame it overflows', async () => {
+  const screen = await render(() =>
+    withDirectives(
+      h('div', { style: 'block-size: 100px; overflow: auto' }, [
+        h('div', { class: 'grow', style: 'block-size: 50px' }),
+      ]),
+      [[vScrollMask, undefined]],
+    ),
+  )
+  const box = screen.container.firstElementChild as HTMLElement
+  await frame()
+  expect(box).not.toHaveClass('scroll-fade')
+  // Grows without a mutation the observer sees as new content: a height easing in.
+  box
+    .querySelector<HTMLElement>('.grow')!
+    .animate([{ blockSize: '50px' }, { blockSize: '300px' }], {
+      duration: 1,
+      fill: 'forwards',
+    })
+  await frame()
+  await frame()
+  expect(box).toHaveClass('scroll-fade')
 })

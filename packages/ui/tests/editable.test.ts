@@ -2,9 +2,10 @@ import '../src/style.css'
 import { expect, test, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-vue'
-import { h, nextTick, ref } from 'vue'
+import { h, nextTick, ref, shallowRef } from 'vue'
 import Editable from '../src/components/Editable/Editable.vue'
 import DatePicker from '../src/components/DatePicker/DatePicker.vue'
+import Dialog from '../src/components/Dialog/Dialog.vue'
 
 const preview = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('.ui-editable-preview')
 const input = (root: HTMLElement) => root.querySelector<HTMLInputElement>('.ui-editable input')
@@ -255,4 +256,58 @@ test('a labelled preview is named by its label and described by its text', async
 test('an unlabelled preview keeps its text as its name', async () => {
   const screen = await render(Editable, { props: { modelValue: 'Pressure low on pump 2' } })
   await expect.element(screen.getByRole('button', { name: 'Pressure low on pump 2' })).toBeVisible()
+})
+
+test('Editable: opened from outside, its control takes focus; Escape cancels the edit, not the dialog around it', async () => {
+  const editing = shallowRef(false)
+  const open = shallowRef(true)
+  await render(() =>
+    h(
+      Dialog as never,
+      { open: open.value, 'onUpdate:open': (v: boolean) => (open.value = v), title: 'Task' },
+      {
+        default: () =>
+          h(Editable as never, {
+            modelValue: 'Name',
+            editing: editing.value,
+            'onUpdate:editing': (v: boolean) => (editing.value = v),
+          }),
+      },
+    ),
+  )
+  await vi.waitFor(() => expect(document.querySelector('.ui-editable-preview')).not.toBeNull())
+  editing.value = true
+  await vi.waitFor(() =>
+    expect(document.activeElement).toBe(document.querySelector('.ui-editable input')),
+  )
+  await userEvent.keyboard('{Escape}')
+  await vi.waitFor(() => expect(editing.value).toBe(false))
+  expect(open.value).toBe(true)
+})
+
+test('Editable #edit: Enter your control handles itself (preventDefault) submits once', async () => {
+  const mine = vi.fn()
+  const submitted = vi.fn()
+  await render(() =>
+    h(
+      Editable as never,
+      { modelValue: 'A', editing: true, onSubmit: submitted },
+      {
+        edit: () =>
+          h('input', {
+            class: 'own',
+            onKeydown: (e: KeyboardEvent) => {
+              if (e.key !== 'Enter') return
+              e.preventDefault()
+              mine()
+            },
+          }),
+      },
+    ),
+  )
+  const input = await vi.waitFor(() => document.querySelector<HTMLInputElement>('.own')!)
+  input.focus()
+  await userEvent.keyboard('{Enter}')
+  expect(mine).toHaveBeenCalledTimes(1)
+  expect(submitted).not.toHaveBeenCalled()
 })

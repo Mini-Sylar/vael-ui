@@ -1,4 +1,4 @@
-// RFC rollout: Dock, PullToRefresh, Sortable, Stepper, SwipeToReveal, Tree, MenuList, Pagination,
+// Dock, PullToRefresh, Sortable, Stepper, SwipeToReveal, Tree, MenuList, Pagination,
 // SelectButton, Toolbar and Tabs take a `motion` with their parts' appearance and states.
 import '../src/style.css'
 import { afterEach, expect, test, vi } from 'vitest'

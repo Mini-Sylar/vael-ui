@@ -4,6 +4,8 @@ import { render } from 'vitest-browser-vue'
 import { h, nextTick, shallowRef } from 'vue'
 import AnimatedText from '../src/components/AnimatedText/AnimatedText.vue'
 
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
 const global = { stubs: { transition: false } }
 
 test('renders the value', async () => {
@@ -83,4 +85,30 @@ test('the lazy stand-in shows the text at once, then the real component takes ov
       expect(screen.container.querySelectorAll('.ui-animated-text-value')).toHaveLength(2),
     )
   })
+})
+
+test('AnimatedText split: words in pieces, read whole, coming in one after another', async () => {
+  const value = shallowRef('Saved two files')
+  render(() => h(AnimatedText, { value: value.value, split: 'words' }), {
+    global: { stubs: { transition: false } },
+  })
+  await wait(50)
+  // First render: no entrance.
+  expect(document.querySelector('[data-enter]')).toBeNull()
+  value.value = 'Saved three files'
+  await nextTick()
+  const pieces = [...document.querySelectorAll<HTMLElement>('[data-enter] .ui-animated-text-piece')]
+  expect(pieces.map((p) => p.textContent)).toEqual(['Saved', 'three', 'files'])
+  expect(pieces[2]!.style.getPropertyValue('--ui-piece')).toBe('2')
+  expect(document.querySelector('[data-enter] .ui-animated-text-read')!.textContent).toBe(
+    'Saved three files',
+  )
+  expect(pieces[0]!.closest('[aria-hidden="true"]')).not.toBeNull()
+})
+
+test("AnimatedText split by letters keeps each word's letters together", async () => {
+  render(() => h(AnimatedText, { value: 'Hi you', split: 'letters' }))
+  await wait(50)
+  const words = [...document.querySelectorAll('.ui-animated-text-word')]
+  expect(words.map((w) => w.querySelectorAll('.ui-animated-text-piece').length)).toEqual([2, 3])
 })

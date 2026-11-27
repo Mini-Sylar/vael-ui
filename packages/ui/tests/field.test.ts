@@ -9,6 +9,7 @@ import Input from '../src/components/Input/Input.vue'
 import Select from '../src/components/Select/Select.vue'
 import Button from '../src/components/Button/Button.vue'
 import Textarea from '../src/components/Textarea/Textarea.vue'
+import Editable from '../src/components/Editable/Editable.vue'
 
 test('label "for" points at the control\'s id', async () => {
   const screen = await render(FieldFixture, { props: { label: 'Name' } })
@@ -656,4 +657,32 @@ test('required marker shows inside an attached label cell, next to the text', as
   expect(marker.left - text.right).toBeLessThan(6)
   expect(marker.right).toBeLessThanOrEqual(cell.right)
   expect(marker.width).toBeGreaterThan(0)
+})
+
+test('ColorPicker and Editable take a Field label, description and disabled', async () => {
+  const Field = (await import('../src/components/Field/Field.vue')).default
+  const ColorPicker = (await import('../src/components/ColorPicker/ColorPicker.vue')).default
+  const screen = await render(() => [
+    h(Field as never, { label: 'Colour', description: 'Brand', disabled: true }, () =>
+      h(ColorPicker as never, {}),
+    ),
+    h(Field as never, { label: 'Name', disabled: true }, () =>
+      h(Editable as never, { modelValue: 'Ana' }),
+    ),
+  ])
+  const swatch = screen.container.querySelector<HTMLButtonElement>('.ui-color-picker-swatch')!
+  expect(swatch.disabled).toBe(true)
+  expect(swatch.getAttribute('aria-labelledby')).toBeTruthy()
+  expect(swatch.getAttribute('aria-describedby')).toBeTruthy()
+  const preview = screen.container.querySelector<HTMLButtonElement>('.ui-editable-preview')!
+  expect(preview.disabled).toBe(true)
+  expect(preview.getAttribute('aria-labelledby')).toBeTruthy()
+})
+
+test('a passed aria-required reaches the input inside a Field that isn’t required', async () => {
+  const { default: Field } = await import('../src/components/Field/Field.vue')
+  const screen = await render(() =>
+    h(Field as never, { label: 'Headline' }, () => h(Input as never, { 'aria-required': true })),
+  )
+  expect(screen.container.querySelector('input')!.getAttribute('aria-required')).toBe('true')
 })

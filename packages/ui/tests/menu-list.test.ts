@@ -5,6 +5,8 @@ import { render } from 'vitest-browser-vue'
 import MenuListFixture from './fixtures/MenuListFixture.vue'
 import MenuListItemSlotFixture from './fixtures/MenuListItemSlotFixture.vue'
 import MenuListInCollapsibleFixture from './fixtures/MenuListInCollapsibleFixture.vue'
+import { h } from 'vue'
+import MenuList from '../src/components/MenuList/MenuList.vue'
 
 function focusedText() {
   return document.activeElement?.textContent?.trim()
@@ -153,4 +155,75 @@ test('rows keep their native button or link role, since a nav is not a menu', as
   screen.getByRole('button', { name: 'Dashboard' }).element().focus()
   await userEvent.keyboard('{ArrowDown}')
   await vi.waitFor(() => expect(focusedText()).toBe('Reports'))
+})
+
+const pages = [
+  { label: 'Home', value: 'home' },
+  { label: 'Reports', value: 'reports' },
+]
+
+test('MenuList: ui.indicator and --ui-menu-list-current-* restyle the current page', async () => {
+  const screen = await render(() => [
+    h(MenuList as never, {
+      items: pages,
+      active: 'home',
+      ui: { indicator: 'my-current' },
+      style:
+        '--ui-menu-list-current-bg: rgb(10, 20, 30); --ui-menu-list-current-color: rgb(1, 2, 3)',
+    }),
+    h(MenuList as never, { items: pages, active: 'home' }),
+  ])
+  const [themed, plain] = Array.from(
+    screen.container.querySelectorAll<HTMLElement>('.ui-menu-list'),
+  )
+  const indicator = themed!.querySelector<HTMLElement>('.ui-menu-list-indicator')!
+  expect(indicator.classList.contains('my-current')).toBe(true)
+  expect(getComputedStyle(indicator).backgroundColor).toBe('rgb(10, 20, 30)')
+  expect(getComputedStyle(themed!.querySelector('[aria-current="page"]')!).color).toBe(
+    'rgb(1, 2, 3)',
+  )
+  // Defaults unchanged: primary text, weight 600, a tint that is not the surface.
+  const current = plain!.querySelector<HTMLElement>('[aria-current="page"]')!
+  const probe = document.createElement('span')
+  probe.style.color = 'var(--ui-primary)'
+  plain!.append(probe)
+  expect(getComputedStyle(current).color).toBe(getComputedStyle(probe).color)
+  expect(getComputedStyle(current).fontWeight).toBe('600')
+  probe.remove()
+  await screen.unmount()
+})
+
+test('MenuList: a <nav> by default, labelled by aria-label; as="div" drops the landmark', async () => {
+  const screen = await render(() => [
+    h(MenuList as never, { items: pages, 'aria-label': 'Main' }),
+    h('nav', { 'aria-label': 'Settings' }, [h(MenuList as never, { items: pages, as: 'div' })]),
+  ])
+  const [own, inner] = Array.from(screen.container.querySelectorAll<HTMLElement>('.ui-menu-list'))
+  expect(own!.tagName).toBe('NAV')
+  expect(own!.getAttribute('aria-label')).toBe('Main')
+  expect(inner!.tagName).toBe('DIV')
+  expect(screen.container.querySelectorAll('nav')).toHaveLength(2)
+  // Arrow keys still move between rows.
+  const rows = inner!.querySelectorAll<HTMLElement>('[data-menu-item]')
+  rows[0]!.focus()
+  await userEvent.keyboard('{ArrowDown}')
+  expect(document.activeElement).toBe(rows[1])
+  await screen.unmount()
+})
+
+test('MenuList: the hover highlight steps aside on the current page row', async () => {
+  const { default: MenuList } = await import('../src/components/MenuList/MenuList.vue')
+  const screen = await render(() =>
+    h(MenuList as never, {
+      active: 'b',
+      items: [
+        { value: 'a', label: 'A' },
+        { value: 'b', label: 'B' },
+      ],
+    }),
+  )
+  const current = screen.container.querySelector<HTMLElement>('[aria-current="page"]')!
+  await userEvent.hover(current)
+  const highlight = screen.container.querySelector<HTMLElement>('.ui-menu-list-hover')!
+  await vi.waitFor(() => expect(getComputedStyle(highlight).opacity).toBe('0'))
 })

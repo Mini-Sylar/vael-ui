@@ -62,3 +62,9 @@ test('clearable: no clear button while disabled or read-only', async () => {
   const readonly = await render(clearableInput('milk', { readonly: true }).Wrapper)
   expect(readonly.container.querySelector('.ui-input-clear')).toBeNull()
 })
+
+test("Input clearable: the clear button is named 'Clear', not Select's wording", async () => {
+  render(() => h(Input as never, { modelValue: 'hello', clearable: true, 'aria-label': 'Name' }))
+  const clear = await vi.waitFor(() => document.querySelector('.ui-input-clear')!)
+  expect(clear.getAttribute('aria-label')).toBe('Clear')
+})

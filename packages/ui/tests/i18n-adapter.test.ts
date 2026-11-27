@@ -133,3 +133,16 @@ test('every built-in message can be translated through i18n', () => {
   const resolved = new Set(flat(resolveMessagesFromI18n(i18n as never)))
   expect(flat(defaultMessages).filter((key) => !resolved.has(key))).toEqual([])
 })
+
+test('messages: a {count} placeholder survives an i18n that interpolates named params; English is never "missing"', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  // vue-i18n blanks a named param it isn't given.
+  const t = (key: string, named: Record<string, string>) =>
+    key === 'uiKit.select.selectedCount' ? `${named.count ?? ''} selected` : key
+  const resolved = resolveMessagesFromI18n({ t, locale: 'en' } as never)
+  expect(resolved.select?.selectedCount).toBe('{count} selected')
+  expect(warn).not.toHaveBeenCalled()
+  resolveMessagesFromI18n({ t, locale: 'fr' } as never)
+  expect(warn).toHaveBeenCalledTimes(1)
+  warn.mockRestore()
+})

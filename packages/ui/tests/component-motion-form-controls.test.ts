@@ -1,4 +1,4 @@
-// Motion rollout: appearance, parts and states for the form controls, chips and separators.
+// The form controls', chips' and separators' `motion`: appearance, parts and states.
 import '../src/style.css'
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'

@@ -2,12 +2,13 @@ import '../src/style.css'
 import { userEvent } from 'vitest/browser'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { effectScope, shallowRef } from 'vue'
+import { effectScope, shallowRef, h, withDirectives } from 'vue'
 import TooltipFixture from './fixtures/TooltipFixture.vue'
 import TooltipHostFixture from './fixtures/TooltipHostFixture.vue'
 import TooltipInDialogFixture from './fixtures/TooltipInDialogFixture.vue'
 import { __resetTooltipWarmth } from '../src/composables/useTooltip'
-import { vTooltipVapor } from '../src/directives/vTooltip'
+import { vTooltipVapor, vTooltip } from '../src/directives/vTooltip'
+import TooltipHost from '../src/components/TooltipHost/TooltipHost.vue'
 
 beforeEach(() => {
   __resetTooltipWarmth()
@@ -399,4 +400,18 @@ test('content that changes size while open morphs the box layer from the old siz
   expect(scale).toBeLessThan(0.9)
   await vi.waitFor(() => expect(positioner.hasAttribute('data-morphing')).toBe(false))
   expect(getComputedStyle(panel, '::before').scale).toBe('1')
+})
+
+test('v-tooltip keys render as Kbd after the text', async () => {
+  await render(() => [
+    h(TooltipHost as never, { openDelay: 0 }),
+    withDirectives(h('button', { class: 'target' }, 'Search'), [
+      [vTooltip, { content: 'Search', keys: ['⌘', 'K'] }],
+    ]),
+  ])
+  await userEvent.hover(document.querySelector('.target')!)
+  await vi.waitFor(() => {
+    const keys = document.querySelectorAll('.ui-tooltip-keys .ui-kbd')
+    expect(Array.from(keys, (k) => k.textContent)).toEqual(['⌘', 'K'])
+  })
 })

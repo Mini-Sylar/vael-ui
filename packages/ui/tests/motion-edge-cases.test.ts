@@ -1,4 +1,4 @@
-// The motion API's last gaps: springs inside keyframes, stagger on components, delayed layout
+// Motion API edge cases: springs inside keyframes, stagger on components, delayed layout
 // slides, `appear: 'later'`, `after` on its own, and loops that change speed without restarting.
 import '../src/style.css'
 import { afterEach, expect, test, vi } from 'vitest'

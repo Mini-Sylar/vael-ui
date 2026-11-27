@@ -378,3 +378,19 @@ test('origin="trigger" grows the panel out of the element that opened it', async
   expect(Math.abs(parent.top + panel.offsetTop + y - 40)).toBeLessThanOrEqual(1)
   open.value = false
 })
+
+test('Dialog: an unlayered class on ui.body overrides the padding under a header', async () => {
+  const DialogComponent = (await import('../src/components/Dialog/Dialog.vue')).default
+  const style = document.createElement('style')
+  style.textContent = '@layer app; .x-body { padding: 0 }'
+  document.head.append(style)
+  await render(() =>
+    h(
+      DialogComponent as never,
+      { open: true, title: 'T', ui: { header: 'x-header', body: 'x-body' } },
+      () => 'Body',
+    ),
+  )
+  const body = await vi.waitFor(() => document.querySelector<HTMLElement>('.x-body')!)
+  expect(getComputedStyle(body).paddingTop).toBe('0px')
+})

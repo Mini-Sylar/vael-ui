@@ -1,8 +1,8 @@
 import '../src/style.css'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { expect, test } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { h } from 'vue'
+import { h, shallowRef } from 'vue'
 import ButtonGroupFixture from './fixtures/ButtonGroupFixture.vue'
 import ButtonGroup from '../src/components/ButtonGroup/ButtonGroup.vue'
 import Button from '../src/components/Button/Button.vue'
@@ -103,4 +103,30 @@ test('small segments keep 24px uncovered by the 1px overlap, even on a 14px root
   } finally {
     root.style.fontSize = previous
   }
+})
+
+test('ButtonGroup attached={false}: separate buttons with a gap, still a toggling group', async () => {
+  const model = shallowRef<string | null>(null)
+  const screen = await render(() =>
+    h(
+      ButtonGroup,
+      {
+        attached: false,
+        ariaLabel: 'Days',
+        modelValue: model.value,
+        'onUpdate:modelValue': (value: unknown) => (model.value = value as string | null),
+      },
+      () => [h(Button, { value: 'mon' }, () => 'Mon'), h(Button, { value: 'tue' }, () => 'Tue')],
+    ),
+  )
+  const group = screen.container.querySelector<HTMLElement>('[role="group"]')!
+  expect(getComputedStyle(group).columnGap).not.toBe('normal')
+  const [mon, tue] = Array.from(group.querySelectorAll<HTMLButtonElement>('.ui-button'))
+  expect(getComputedStyle(tue!).marginInlineStart).toBe('0px')
+  expect(getComputedStyle(mon!).borderEndEndRadius).not.toBe('0px')
+  expect(getComputedStyle(tue!).borderStartStartRadius).not.toBe('0px')
+  await userEvent.click(tue!)
+  expect(model.value).toBe('tue')
+  await expect.element(tue!).toHaveAttribute('aria-pressed', 'true')
+  await screen.unmount()
 })

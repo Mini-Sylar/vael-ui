@@ -5,6 +5,7 @@ import { render } from 'vitest-browser-vue'
 import CascadeSelectFixture from './fixtures/CascadeSelectFixture.vue'
 import CascadeSelect from '../src/components/CascadeSelect/CascadeSelect.vue'
 import Field from '../src/components/Field/Field.vue'
+import { h } from 'vue'
 
 beforeEach(() => {
   // Teleported positioners can outlive a fixture torn down mid-transition —
@@ -448,4 +449,55 @@ test('the menu button carries the popup state, not a chip remove button inside i
   const menu = document.querySelector('[role="menu"]')!
   expect(menu.id).not.toBe('')
   await expect.element(combobox).toHaveAttribute('aria-controls', menu.id)
+})
+
+// The accessible name aria-labelledby gives: each referenced element's label or text, in order.
+const nameFrom = (el: Element) =>
+  (el.getAttribute('aria-labelledby') ?? '')
+    .split(' ')
+    .map((id) => {
+      const ref = document.getElementById(id)!
+      return ref.getAttribute('aria-label') ?? ref.textContent!.trim()
+    })
+    .join(' ')
+
+test('CascadeSelect: an aria-label is read with the value after it', async () => {
+  const items = [{ label: 'Ghana', value: 'gh', children: [{ label: 'Accra', value: 'acc' }] }]
+  render(() => h(CascadeSelect as never, { items, modelValue: 'acc', 'aria-label': 'City' }))
+  await vi.waitFor(() =>
+    expect(document.querySelector('.ui-cascade-select-control')).not.toBeNull(),
+  )
+  const control = document.querySelector('.ui-cascade-select-control')!
+  expect(control.getAttribute('role')).toBe('button')
+  expect(nameFrom(control)).toMatch(/^City .*Accra/)
+})
+
+const items = [
+  { label: 'Ghana', value: 'gh', children: [{ label: 'Accra', value: 'acc' }] },
+  { label: 'Kenya', value: 'ke' },
+]
+
+test('CascadeSelect: the trigger carries data-disabled, and variant="ghost" drops its border and background', async () => {
+  const screen = await render(() => [
+    h(CascadeSelect as never, { items, disabled: true, 'aria-label': 'Off', 'data-testid': 'off' }),
+    h(CascadeSelect as never, { items, variant: 'ghost', 'aria-label': 'Ghost' }),
+    h(CascadeSelect as never, { items, 'aria-label': 'Plain' }),
+  ])
+  await vi.waitFor(() =>
+    expect(screen.container.querySelectorAll('.ui-cascade-select-trigger')).toHaveLength(3),
+  )
+  const [off, ghost, plain] = screen.container.querySelectorAll<HTMLElement>(
+    '.ui-cascade-select-trigger',
+  )
+  expect(off).toHaveAttribute('data-disabled')
+  expect(ghost).not.toHaveAttribute('data-disabled')
+  const look = (el: HTMLElement) => {
+    const style = getComputedStyle(el)
+    return [style.borderTopColor, style.backgroundColor, style.boxShadow]
+  }
+  expect(look(ghost!)).toEqual(['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', 'none'])
+  expect(look(plain!)[0]).not.toBe('rgba(0, 0, 0, 0)')
+  expect(look(plain!)[1]).not.toBe('rgba(0, 0, 0, 0)')
+  // The chevron stays.
+  expect(ghost!.querySelector('svg')).not.toBeNull()
 })

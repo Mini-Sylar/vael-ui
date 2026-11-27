@@ -1,9 +1,13 @@
+import '../src/style.css'
 import { userEvent } from 'vitest/browser'
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import TabsFixture from './fixtures/TabsFixture.vue'
 import TabsReorderedFixture from './fixtures/TabsReorderedFixture.vue'
 import TabsPanelsFixture from './fixtures/TabsPanelsFixture.vue'
+import { h, shallowRef } from 'vue'
+import Tabs from '../src/components/Tabs/Tabs.vue'
+import Button from '../src/components/Button/Button.vue'
 
 function focusedTab() {
   return document.activeElement?.getAttribute('data-testid')
@@ -157,4 +161,155 @@ test('mounting Tabs gives Vue no invalid watch source', async () => {
   } finally {
     warn.mockRestore()
   }
+})
+
+test('Tabs: renders a tab per item with no default slot; #tab labels them; ui.item styles them', async () => {
+  const active = shallowRef<'home' | 'billing'>('home')
+  const screen = await render(() =>
+    h(
+      Tabs<'home' | 'billing'>,
+      {
+        active: active.value,
+        'onUpdate:active': (value: 'home' | 'billing') => (active.value = value),
+        items: ['home', 'billing'],
+        'aria-label': 'Sections',
+        ui: { item: 'my-tab' },
+      },
+      {
+        tab: ({ item, active: on }: { item: string; active: boolean }) =>
+          h('span', { class: 'label' }, `${item}${on ? ' (on)' : ''}`),
+      },
+    ),
+  )
+  const tabs = Array.from(screen.container.querySelectorAll<HTMLButtonElement>('[role="tab"]'))
+  expect(tabs.map((tab) => tab.textContent)).toEqual(['home (on)', 'billing'])
+  expect(tabs.every((tab) => tab.type === 'button' && tab.classList.contains('my-tab'))).toBe(true)
+  expect(tabs.map((tab) => tab.tabIndex)).toEqual([0, -1])
+  expect(screen.container.querySelector('.ui-tabs-indicator--background')).not.toBeNull()
+
+  await userEvent.click(tabs[1]!)
+  expect(active.value).toBe('billing')
+  await expect.element(tabs[1]!).toHaveAttribute('aria-selected', 'true')
+  await userEvent.keyboard('{ArrowLeft}')
+  expect(active.value).toBe('home')
+  await screen.unmount()
+})
+
+test('Tabs: with no #tab slot a tab shows its value; a default slot still renders your own', async () => {
+  const screen = await render(() => [
+    h(Tabs<'a' | 'b'>, { active: 'a', items: ['a', 'b'] }),
+    h(
+      Tabs<'x'>,
+      { active: 'x', items: ['x'] },
+      {
+        default: ({ itemProps }: { itemProps: (item: 'x') => Record<string, unknown> }) =>
+          h('a', { ...itemProps('x'), class: 'own' }, 'Mine'),
+      },
+    ),
+  ])
+  const lists = screen.container.querySelectorAll('[role="tablist"]')
+  expect(Array.from(lists[0]!.querySelectorAll('[role="tab"]')).map((t) => t.textContent)).toEqual([
+    'a',
+    'b',
+  ])
+  expect(lists[1]!.querySelectorAll('button')).toHaveLength(0)
+  expect(lists[1]!.querySelector('[role="tab"]')!.textContent).toBe('Mine')
+  await screen.unmount()
+})
+
+test('Tabs: a vael-ui Button bound with itemProps is a full tab', async () => {
+  const active = shallowRef<'one' | 'two' | 'three'>('one')
+  const pressed = vi.fn()
+  const screen = await render(() =>
+    h(
+      Tabs<'one' | 'two' | 'three'>,
+      {
+        active: active.value,
+        'onUpdate:active': (value: 'one' | 'two' | 'three') => (active.value = value),
+        items: ['one', 'two', 'three'],
+        'aria-label': 'Steps',
+      },
+      {
+        default: ({
+          items,
+          itemProps,
+          indicatorProps,
+        }: {
+          items: string[]
+          itemProps: (item: string) => Record<string, unknown>
+          indicatorProps: () => Record<string, unknown>
+        }) => [
+          h('div', indicatorProps()),
+          ...items.map((item) =>
+            h(
+              Button,
+              { key: item, variant: 'ghost', ...itemProps(item), onPointerdown: pressed },
+              () => item,
+            ),
+          ),
+        ],
+      },
+    ),
+  )
+  const tabs = Array.from(screen.container.querySelectorAll<HTMLElement>('[role="tab"]'))
+  expect(tabs).toHaveLength(3)
+  expect(tabs.every((tab) => tab.tagName === 'BUTTON' && tab.classList.contains('ui-button'))).toBe(
+    true,
+  )
+  expect(tabs.every((tab) => tab.classList.contains('ui-tabs-item'))).toBe(true)
+  expect(tabs.map((tab) => tab.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false'])
+  expect(tabs.map((tab) => tab.tabIndex)).toEqual([0, -1, -1])
+
+  const indicator = screen.container.querySelector<HTMLElement>('.ui-tabs-indicator')!
+  const placedAt = (tab: HTMLElement) =>
+    vi.waitFor(() => {
+      const a = indicator.getBoundingClientRect()
+      const b = tab.getBoundingClientRect()
+      expect(Math.abs(a.left - b.left)).toBeLessThan(1)
+      expect(Math.abs(a.width - b.width)).toBeLessThan(1)
+    })
+  await placedAt(tabs[0]!)
+
+  await userEvent.click(tabs[1]!)
+  expect(active.value).toBe('two')
+  expect(pressed).toHaveBeenCalled()
+  await expect.element(tabs[1]!).toHaveAttribute('aria-selected', 'true')
+  expect(tabs.map((tab) => tab.tabIndex)).toEqual([-1, 0, -1])
+  await placedAt(tabs[1]!)
+
+  await userEvent.keyboard('{ArrowRight}')
+  expect(active.value).toBe('three')
+  await vi.waitFor(() => expect(document.activeElement).toBe(tabs[2]))
+  await placedAt(tabs[2]!)
+  await userEvent.keyboard('{Home}')
+  expect(active.value).toBe('one')
+  await screen.unmount()
+})
+
+test('Tabs: built-in tabs take indicator="underline"; the fill stays the default', async () => {
+  const active = shallowRef<'a' | 'b'>('a')
+  const screen = await render(() => [
+    h(Tabs<'a' | 'b'>, {
+      active: active.value,
+      'onUpdate:active': (value: 'a' | 'b') => (active.value = value),
+      items: ['a', 'b'],
+      indicator: 'underline',
+    }),
+    h(Tabs<'a'>, { active: 'a', items: ['a'] }),
+  ])
+  const [underlined, filled] = Array.from(screen.container.querySelectorAll('[role="tablist"]'))
+  expect(underlined!.querySelector('.ui-tabs-indicator--underline')).not.toBeNull()
+  expect(underlined!.querySelector('.ui-tabs-indicator--background')).toBeNull()
+  expect(filled!.querySelector('.ui-tabs-indicator--background')).not.toBeNull()
+  const line = underlined!.querySelector<HTMLElement>('.ui-tabs-indicator')!
+  expect(getComputedStyle(line).blockSize).toBe('2px')
+  const tabs = underlined!.querySelectorAll<HTMLElement>('[role="tab"]')
+  await userEvent.click(tabs[1]!)
+  await vi.waitFor(() => {
+    const a = line.getBoundingClientRect()
+    const b = tabs[1]!.getBoundingClientRect()
+    expect(Math.abs(a.left - b.left)).toBeLessThan(1)
+    expect(Math.abs(a.bottom - b.bottom)).toBeLessThan(1)
+  })
+  await screen.unmount()
 })

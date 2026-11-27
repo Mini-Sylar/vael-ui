@@ -313,3 +313,16 @@ test('native parts follow the theme: color-scheme is dark with the dark tokens, 
     root.removeAttribute('data-theme')
   }
 })
+
+test('theme contrast colours parse without the DOM, the same on server and client, oklch included', async () => {
+  const { resolveRgb } = await import('../src/theme')
+  expect(resolveRgb('#fc0')).toEqual([255, 204, 0])
+  expect(resolveRgb('rgb(10 20 30)')).toEqual([10, 20, 30])
+  expect(resolveRgb('hsl(0 100% 50%)').map(Math.round)).toEqual([255, 0, 0])
+  // oklch(0.9 0.18 100) is a light yellow; read as rgb it would be near black.
+  const [r, g, b] = resolveRgb('oklch(0.9 0.18 100)')
+  expect(r).toBeGreaterThan(200)
+  expect(g).toBeGreaterThan(200)
+  expect(b).toBeLessThan(120)
+  expect(resolveRgb('rebeccapurple')).toEqual([102, 51, 153])
+})

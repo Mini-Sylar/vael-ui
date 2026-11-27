@@ -4,6 +4,8 @@ import { render } from 'vitest-browser-vue'
 import { h, nextTick, shallowRef, withDirectives } from 'vue'
 import { vAnimate } from '../src/motion/vAnimate'
 
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
 const sizing = (el: Element | null) => (el?.getAnimations() ?? []).filter((a) => a.id === 'ui-size')
 const frame = () => new Promise(requestAnimationFrame)
 
@@ -277,4 +279,46 @@ test("v-animate.size: growing, the clip opens out by its children's shadows, so 
   run.currentTime = 299
   expect(bottom()).toBeLessThan(-15.5)
   run.play()
+})
+
+const MS = 300
+
+test('layout: true eases a change of its own size, not only its place', async () => {
+  const open = shallowRef(false)
+  render(() =>
+    withDirectives(
+      h('div', { class: 'card', style: `height: ${open.value ? 200 : 100}px` }, 'Card'),
+      [[vAnimate, { layout: true, duration: MS }]],
+    ),
+  )
+  await wait(100)
+  open.value = true
+  await nextTick()
+  await wait(MS / 3)
+  const height = document.querySelector<HTMLElement>('.card')!.getBoundingClientRect().height
+  expect(height).toBeGreaterThan(105)
+  expect(height).toBeLessThan(195)
+})
+
+test('.size eases to a new width when its content sizes it', async () => {
+  const label = shallowRef('Hi')
+  render(() =>
+    h('div', [
+      withDirectives(
+        h('span', { class: 'pill', style: 'display: inline-block' }, [h('span', label.value)]),
+        [[vAnimate, { duration: MS }, undefined, { size: true }]],
+      ),
+    ]),
+  )
+  await wait(100)
+  const pill = () => document.querySelector<HTMLElement>('.pill')!
+  const before = pill().getBoundingClientRect().width
+  label.value = 'A much longer label than before'
+  await nextTick()
+  await wait(MS / 3)
+  const mid = pill().getBoundingClientRect().width
+  await wait(MS)
+  const after = pill().getBoundingClientRect().width
+  expect(mid).toBeGreaterThan(before + 1)
+  expect(mid).toBeLessThan(after - 1)
 })

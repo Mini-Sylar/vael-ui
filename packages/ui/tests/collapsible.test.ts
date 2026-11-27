@@ -135,3 +135,9 @@ test('a trigger slot that swaps to a different button gets aria-expanded and ari
     expect(b.getAttribute('aria-controls')).toBeTruthy()
   })
 })
+
+test('Collapsible with no trigger slot renders no trigger element', async () => {
+  const screen = await render(Collapsible, { props: { open: true }, slots: { default: 'Body' } })
+  expect(screen.container.querySelector('.ui-collapsible-trigger')).toBeNull()
+  expect(screen.container.querySelector('.ui-collapsible-body')!.textContent).toBe('Body')
+})

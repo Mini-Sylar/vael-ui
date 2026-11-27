@@ -5,6 +5,7 @@ import { render } from 'vitest-browser-vue'
 import OtpInputFixture from './fixtures/OtpInputFixture.vue'
 import OtpInput from '../src/components/OtpInput/OtpInput.vue'
 import Field from '../src/components/Field/Field.vue'
+import { h, ref, shallowRef } from 'vue'
 
 function basicInput(screen: Awaited<ReturnType<typeof render>>) {
   return screen.container.querySelector<HTMLInputElement>('[data-testid="basic"] .ui-otp-input')!
@@ -282,4 +283,25 @@ test('clearing the code from your own code, while the field has focus, moves the
   code.value = ''
   input.focus()
   await vi.waitFor(() => expect(active()).toBe(0))
+})
+
+test('OtpInput: ui.cells reaches the row that holds the cells', async () => {
+  const screen = await render(OtpInput, {
+    props: { 'aria-label': 'Code', ui: { cells: { class: 'roomy', style: { gap: '20px' } } } },
+  })
+  const cells = screen.container.querySelector<HTMLElement>('.ui-otp-cells')!
+  expect(cells).toHaveClass('roomy')
+  expect(getComputedStyle(cells).columnGap).toBe('20px')
+})
+
+test('OtpInput.focus() called while disabled lands once it is enabled again', async () => {
+  const otp = ref<{ focus: () => void } | null>(null)
+  const disabled = shallowRef(true)
+  await render(() => h(OtpInput as never, { ref: otp, disabled: disabled.value, length: 4 }))
+  otp.value!.focus()
+  expect(document.activeElement).toBe(document.body)
+  disabled.value = false
+  await vi.waitFor(() =>
+    expect(document.activeElement).toBe(document.querySelector('.ui-otp-input')),
+  )
 })

@@ -78,3 +78,12 @@ test('a snappy critically damped spring never overshoots, even at 30fps', () => 
     expect(state.value).toBeCloseTo(100, 3)
   }
 })
+
+test('a spring over a long distance ends within a pixel of its target instead of jumping', () => {
+  const far = springEasing('snappy', 0, 0.5 / 1000)
+  const points = far.easing.slice('linear('.length, -1).split(', ').map(Number)
+  const last = points.at(-2)!
+  expect(Math.abs(1 - last) * 1000).toBeLessThan(1)
+  // The default stays as it was for ordinary moves.
+  expect(springEasing('snappy').duration).toBeLessThan(far.duration)
+})

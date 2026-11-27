@@ -78,3 +78,63 @@ test('composed: root + items + separators produce the expected structure', async
   expect(screen.container.querySelectorAll('.ui-breadcrumb-separator').length).toBe(1)
   expect(screen.container.querySelector('[aria-current="page"]')).not.toBeNull()
 })
+
+const crumbs = [
+  { label: 'Home', attrs: { href: '#home' } },
+  { label: 'Docs', attrs: { href: '#docs' } },
+  { label: 'Page' },
+]
+
+test('Breadcrumb: #separator replaces each separator in items mode; the chevron stays without it', async () => {
+  const screen = await render(() => [
+    h(Breadcrumb as never, { items: crumbs }, { separator: () => '/' }),
+    h(Breadcrumb as never, { items: crumbs }),
+  ])
+  const [custom, plain] = Array.from(screen.container.querySelectorAll('nav'))
+  const seps = custom!.querySelectorAll('.ui-breadcrumb-separator')
+  expect(Array.from(seps).map((sep) => sep.textContent)).toEqual(['/', '/'])
+  expect(custom!.querySelector('svg')).toBeNull()
+  expect(seps[0]!.getAttribute('aria-hidden')).toBe('true')
+  expect(plain!.querySelectorAll('.ui-breadcrumb-separator svg')).toHaveLength(2)
+  await screen.unmount()
+})
+
+test('Breadcrumb: trailingSeparator adds one after the last crumb', async () => {
+  const screen = await render(() =>
+    h(
+      Breadcrumb as never,
+      { items: crumbs.slice(0, 2), trailingSeparator: true },
+      { separator: () => '/' },
+    ),
+  )
+  const rows = screen.container.querySelectorAll('ol li')
+  expect(Array.from(rows).map((li) => li.textContent!.trim())).toEqual(['Home', '/', 'Docs', '/'])
+  expect(rows[3]!.classList.contains('ui-breadcrumb-separator')).toBe(true)
+  await screen.unmount()
+})
+
+test('Breadcrumb: a scrolling trail keeps a focused link’s ring inside it, crumbs unmoved', async () => {
+  const screen = await render(() =>
+    h('div', { style: 'inline-size: 20rem' }, [
+      h(Breadcrumb as never, { items: [{ label: 'First', attrs: { href: '#a' } }, ...crumbs] }),
+      h(Breadcrumb as never, { items: crumbs, wrap: true }),
+    ]),
+  )
+  const [scroll, wrap] = Array.from(screen.container.querySelectorAll<HTMLElement>('nav'))
+  const list = scroll!.querySelector('ol')!
+  const link = scroll!.querySelector('a')!
+  expect(link.getBoundingClientRect().left).toBeCloseTo(scroll!.getBoundingClientRect().left, 0)
+  expect(scroll!.getBoundingClientRect().height).toBeCloseTo(
+    wrap!.getBoundingClientRect().height,
+    0,
+  )
+  link.focus()
+  // The ring (2px wide, 2px out) stays within the list's clipping box.
+  const ring = 4
+  const box = list.getBoundingClientRect()
+  const rect = link.getBoundingClientRect()
+  expect(rect.left - ring).toBeGreaterThanOrEqual(box.left - 0.5)
+  expect(rect.top - ring).toBeGreaterThanOrEqual(box.top - 0.5)
+  expect(rect.bottom + ring).toBeLessThanOrEqual(box.bottom + 0.5)
+  await screen.unmount()
+})

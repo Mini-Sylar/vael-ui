@@ -245,3 +245,53 @@ test('Tab steps from the trigger into the panel, and past its last element close
   expect(focused()).toBe('after')
   await vi.waitFor(() => expect(document.querySelector('.ui-popover-positioner')).toBeNull())
 })
+
+test('Popover: ui.body reaches the element around your content', async () => {
+  render(() =>
+    h(
+      Popover as never,
+      { open: true, motion: false, ui: { body: { class: 'tight', style: { padding: '4px' } } } },
+      { default: () => 'Body' },
+    ),
+  )
+  await vi.waitFor(() => expect(document.querySelector('.ui-popover-body')).not.toBeNull())
+  const body = document.querySelector<HTMLElement>('.ui-popover-body')!
+  expect(body).toHaveClass('tight')
+  expect(getComputedStyle(body).padding).toBe('4px')
+})
+
+test('Popover: the panel is a non-modal dialog named by its trigger, with data-state', async () => {
+  const open = shallowRef(false)
+  const screen = await render(() =>
+    h(
+      Popover as never,
+      { open: open.value, 'onUpdate:open': (v: boolean) => (open.value = v), motion: false },
+      {
+        trigger: ({ setTriggerEl }: { setTriggerEl: (el: unknown) => void }) =>
+          h('button', { ref: setTriggerEl, onClick: () => (open.value = !open.value) }, 'Filters'),
+        default: () => h('button', 'Apply'),
+      },
+    ),
+  )
+  await screen.getByRole('button', { name: 'Filters' }).click()
+  await expect.element(screen.getByRole('dialog', { name: 'Filters' })).toBeVisible()
+  const panel = document.querySelector<HTMLElement>('.ui-popover-panel')!
+  expect(panel).toHaveAttribute('aria-modal', 'false')
+  expect(panel).toHaveAttribute('data-state', 'open')
+})
+
+test('Popover: your own role and name win, and a closed force-mounted panel says closed', async () => {
+  render(() =>
+    h(
+      Popover as never,
+      { open: false, forceMount: true, role: 'region', 'aria-label': 'Help' },
+      { default: () => 'Help' },
+    ),
+  )
+  await vi.waitFor(() => expect(document.querySelector('.ui-popover-panel')).not.toBeNull())
+  const panel = document.querySelector<HTMLElement>('.ui-popover-panel')!
+  expect(panel).toHaveAttribute('role', 'region')
+  expect(panel).not.toHaveAttribute('aria-modal')
+  expect(panel).not.toHaveAttribute('aria-labelledby')
+  expect(panel).toHaveAttribute('data-state', 'closed')
+})

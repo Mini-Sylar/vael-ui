@@ -106,3 +106,15 @@ test('#display draws wrapped text over the textarea and follows its scroll', asy
   textarea.dispatchEvent(new Event('scroll'))
   await vi.waitFor(() => expect(track.style.translate).toBe(`0px ${-textarea.scrollTop}px`))
 })
+
+test('Textarea: variant="ghost" drops the frame and keeps the red border when invalid', async () => {
+  const screen = await render(() => [
+    h(Textarea, { variant: 'ghost', 'aria-label': 'Notes', 'data-testid': 'ghost' }),
+    h(Textarea, { variant: 'ghost', invalid: true, 'aria-label': 'Bad', 'data-testid': 'bad' }),
+  ])
+  const frame = (id: string) =>
+    (screen.getByTestId(id).element() as HTMLElement).closest<HTMLElement>('.ui-textarea')!
+  expect(getComputedStyle(frame('ghost')).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+  expect(getComputedStyle(frame('ghost')).borderTopColor).toBe('rgba(0, 0, 0, 0)')
+  expect(getComputedStyle(frame('bad')).borderTopColor).not.toBe('rgba(0, 0, 0, 0)')
+})

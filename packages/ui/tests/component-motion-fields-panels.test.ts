@@ -1,4 +1,4 @@
-// RFC rollout: Collapsible, Editable, Field, InputNumber, PasswordInput, Textarea, Progress,
+// Collapsible, Editable, Field, InputNumber, PasswordInput, Textarea, Progress,
 // ScrollArea, Resizable and ColorPicker take a `motion` with their parts' appearance and states.
 import '../src/style.css'
 import { afterEach, expect, test, vi } from 'vitest'

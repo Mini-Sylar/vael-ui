@@ -2,8 +2,9 @@ import '../src/style.css'
 import { userEvent } from 'vitest/browser'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { nextTick } from 'vue'
+import { nextTick, h } from 'vue'
 import TreeSelectFixture from './fixtures/TreeSelectFixture.vue'
+import TreeSelect from '../src/components/TreeSelect/TreeSelect.vue'
 
 beforeEach(() => {
   // Teleported positioners can outlive a fixture torn down mid-transition —
@@ -211,4 +212,54 @@ test('clicking a folder still animates its rows open', async () => {
   rowByLabel('Fruits')!.querySelector<HTMLElement>('.ui-tree-select-chevron')!.click()
   await nextTick()
   expect(document.querySelectorAll('.ui-tree-rows[data-folding]').length).toBeGreaterThan(0)
+})
+
+const nodes = [
+  { label: 'Fruits', value: 'fruits', children: [{ label: 'Apple', value: 'apple' }] },
+  { label: 'Bread', value: 'bread' },
+]
+
+test('TreeSelect: #label replaces a row’s text and keeps its chevron', async () => {
+  render(() =>
+    h(
+      TreeSelect as never,
+      { items: nodes, open: true, motion: false, 'aria-label': 'Food' },
+      { label: ({ node }: { node: { label: string } }) => h('i', node.label.toUpperCase()) },
+    ),
+  )
+  await vi.waitFor(() =>
+    expect(document.querySelector('[data-tree-value="fruits"] .ui-tree-label i')).not.toBeNull(),
+  )
+  const fruits = document.querySelector<HTMLElement>('[data-tree-value="fruits"]')!
+  expect(fruits.querySelector('.ui-tree-label')!.textContent).toBe('FRUITS')
+  expect(fruits.querySelector('.ui-tree-chevron')).not.toBeNull()
+})
+
+const items = [
+  { label: 'Ghana', value: 'gh', children: [{ label: 'Accra', value: 'acc' }] },
+  { label: 'Kenya', value: 'ke' },
+]
+
+test('TreeSelect: the trigger carries data-disabled, and variant="ghost" drops its border and background', async () => {
+  const screen = await render(() => [
+    h(TreeSelect as never, { items, disabled: true, 'aria-label': 'Off', 'data-testid': 'off' }),
+    h(TreeSelect as never, { items, variant: 'ghost', 'aria-label': 'Ghost' }),
+    h(TreeSelect as never, { items, 'aria-label': 'Plain' }),
+  ])
+  await vi.waitFor(() =>
+    expect(screen.container.querySelectorAll('.ui-tree-select-trigger')).toHaveLength(3),
+  )
+  const [off, ghost, plain] =
+    screen.container.querySelectorAll<HTMLElement>('.ui-tree-select-trigger')
+  expect(off).toHaveAttribute('data-disabled')
+  expect(ghost).not.toHaveAttribute('data-disabled')
+  const look = (el: HTMLElement) => {
+    const style = getComputedStyle(el)
+    return [style.borderTopColor, style.backgroundColor, style.boxShadow]
+  }
+  expect(look(ghost!)).toEqual(['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', 'none'])
+  expect(look(plain!)[0]).not.toBe('rgba(0, 0, 0, 0)')
+  expect(look(plain!)[1]).not.toBe('rgba(0, 0, 0, 0)')
+  // The chevron stays.
+  expect(ghost!.querySelector('svg')).not.toBeNull()
 })

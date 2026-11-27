@@ -1,9 +1,13 @@
 import '../src/style.css'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi, beforeAll } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { h, shallowRef, withDirectives } from 'vue'
+import { h, shallowRef, withDirectives, nextTick } from 'vue'
 import Dialog from '../src/components/Dialog/Dialog.vue'
 import { vAnimate } from '../src/motion/vAnimate'
+import { catchAnimations, runsOn } from './utils/startedAnimations'
+
+beforeAll(catchAnimations)
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const real = { global: { stubs: { transition: false } } }
 const frame = () => new Promise(requestAnimationFrame)
@@ -168,4 +172,95 @@ test('a v-animate preset on its own plays from the nearest ConfigProvider style'
   await vi.waitFor(() => expect(opacity(document.querySelector('.risen'))).toBe(1))
   expect(warn).not.toHaveBeenCalled()
   warn.mockRestore()
+})
+
+test("appear: 'once' plays a name's entrance once per page load, stagger included, and never again", async () => {
+  const shown = shallowRef(false)
+  const rows = shallowRef<string[]>([])
+  const screen = await render(() =>
+    shown.value
+      ? h(
+          'ul',
+          rows.value.map((id) =>
+            withDirectives(h('li', { class: 'row', key: id }, id), [
+              [vAnimate, { initial: { opacity: 0 }, appear: 'once', duration: 120 }, 'rows:once'],
+            ]),
+          ),
+        )
+      : null,
+  )
+  shown.value = true
+  await nextTick()
+  // The rows arrive after the first render, as loaded data does: they still come in, together.
+  rows.value = ['a', 'b']
+  await nextTick()
+  await frame()
+  const first = [...screen.container.querySelectorAll<HTMLElement>('.row')]
+  expect(first).toHaveLength(2)
+  for (const row of first) expect(runsOn(row).length).toBeGreaterThan(0)
+  // Past the name's first entrance (600 ms).
+  await sleep(700)
+  // Mounted again under the same name (the group collapsed and reopened): shown at once.
+  shown.value = false
+  await nextTick()
+  shown.value = true
+  await nextTick()
+  await frame()
+  for (const row of screen.container.querySelectorAll<HTMLElement>('.row')) {
+    expect(runsOn(row)).toHaveLength(0)
+    expect(getComputedStyle(row).opacity).toBe('1')
+  }
+})
+
+test("appear: 'once': rows arriving in two batches under one name both come in", async () => {
+  const a = shallowRef<string[]>([])
+  const b = shallowRef<string[]>([])
+  const list = (ids: string[], cls: string) =>
+    h(
+      'ul',
+      ids.map((id) =>
+        withDirectives(h('li', { class: cls, key: id }, id), [
+          [vAnimate, { initial: { opacity: 0 }, appear: 'once', duration: 120 }, 'zz-two-batch'],
+        ]),
+      ),
+    )
+  const screen = await render(() => [list(a.value, 'fav'), list(b.value, 'proj')])
+  a.value = ['f1', 'f2']
+  await nextTick()
+  await sleep(80)
+  b.value = ['p1', 'p2', 'p3']
+  await nextTick()
+  // Each row starts an entrance (frames run slowly while other test files run).
+  await vi.waitFor(() =>
+    expect(
+      [...screen.container.querySelectorAll('li')].map(
+        (li) => `${li.textContent}:${runsOn(li).length > 0}`,
+      ),
+    ).toEqual(['f1:true', 'f2:true', 'p1:true', 'p2:true', 'p3:true']),
+  )
+})
+
+test('appear: a scroll in one box leaves entrances elsewhere on the page alone', async () => {
+  const rows = shallowRef<string[]>([])
+  const screen = await render(() => [
+    h('div', { class: 'zz-box', style: 'height: 40px; overflow: auto' }, [
+      h('div', { style: 'height: 400px' }),
+    ]),
+    h(
+      'ul',
+      rows.value.map((id) =>
+        withDirectives(h('li', { key: id }, id), [
+          [vAnimate, { initial: { opacity: 0 }, duration: 120 }],
+        ]),
+      ),
+    ),
+  ])
+  screen.container.querySelector('.zz-box')!.scrollTop = 100
+  await sleep(20)
+  rows.value = ['a', 'b']
+  await nextTick()
+  await vi.waitFor(() => {
+    const items = [...screen.container.querySelectorAll('li')]
+    expect(items.map((li) => runsOn(li).length > 0)).toEqual([true, true])
+  })
 })

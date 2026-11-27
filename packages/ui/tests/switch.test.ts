@@ -1,6 +1,6 @@
 import '../src/style.css'
 import { userEvent } from 'vitest/browser'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { h, nextTick, shallowRef } from 'vue'
 import SwitchFixture from './fixtures/SwitchFixture.vue'
@@ -125,4 +125,17 @@ test('dragging the thumb past halfway turns it on, and short of halfway leaves i
   input.click()
   await nextTick()
   expect(value.value).toBe(false)
+})
+
+test('Switch: a consumer @click fires once per click, with the MouseEvent', async () => {
+  const onClick = vi.fn()
+  const screen = await render(() => h(Switch, { label: 'Wifi', onClick }))
+  await userEvent.click(screen.getByText('Wifi'))
+  expect(onClick).toHaveBeenCalledTimes(1)
+  expect(onClick.mock.calls[0]![0]).toBeInstanceOf(MouseEvent)
+  await userEvent.click(screen.container.querySelector('input')!)
+  expect(onClick).toHaveBeenCalledTimes(2)
+  await userEvent.keyboard(' ')
+  expect(onClick).toHaveBeenCalledTimes(3)
+  await screen.unmount()
 })

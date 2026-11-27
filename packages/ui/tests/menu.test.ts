@@ -6,6 +6,7 @@ import MenuFixture from './fixtures/MenuFixture.vue'
 import MenuCustomFixture from './fixtures/MenuCustomFixture.vue'
 import MenuHiddenTriggerFixture from './fixtures/MenuHiddenTriggerFixture.vue'
 import Menu from '../src/components/Menu/Menu.vue'
+import { h } from 'vue'
 
 beforeEach(() => {
   // Teleported positioners can outlive a fixture torn down mid-transition.
@@ -341,4 +342,22 @@ test('a virtualized menu renders checked rows and keeps End/Space working on the
   await userEvent.keyboard(' ')
   await expect.element(screen.getByTestId('selected')).toHaveTextContent('item-149')
   await vi.waitFor(() => expect(last.getAttribute('aria-checked')).toBe('true'))
+})
+
+test('Menu #label replaces the text and keeps the shortcut', async () => {
+  const screen = await render(() =>
+    h(
+      Menu as never,
+      { open: true, items: [{ label: 'Save', shortcut: '⌘S' }] },
+      {
+        trigger: () => h('button', 'Open'),
+        label: ({ item }: { item: { label: string } }) => h('b', item.label.toUpperCase()),
+      },
+    ),
+  )
+  await vi.waitFor(() => expect(document.querySelector('[role="menuitem"]')).not.toBeNull())
+  const row = document.querySelector('[role="menuitem"]')!
+  expect(row.querySelector('.ui-menu-item-label b')!.textContent).toBe('SAVE')
+  expect(row.querySelector('.ui-menu-item-shortcut')!.textContent!.trim()).toBe('⌘S')
+  screen.unmount()
 })

@@ -6,6 +6,12 @@ import { h, nextTick, shallowRef } from 'vue'
 import InputFixture from './fixtures/InputFixture.vue'
 import Input from '../src/components/Input/Input.vue'
 import Field from '../src/components/Field/Field.vue'
+import Combobox from '../src/components/Combobox/Combobox.vue'
+import DatePicker from '../src/components/DatePicker/DatePicker.vue'
+import PasswordInput from '../src/components/PasswordInput/PasswordInput.vue'
+import InputNumber from '../src/components/InputNumber/InputNumber.vue'
+import Editable from '../src/components/Editable/Editable.vue'
+import Textarea from '../src/components/Textarea/Textarea.vue'
 
 test('v-model round-trips on every keystroke by default', async () => {
   const screen = await render(InputFixture, {})
@@ -178,4 +184,76 @@ test('animated crossfades the placeholder and a value set while you are away, ne
   input.blur()
   await vi.waitFor(() => expect(display()!.textContent).toBe('lamp'))
   expect(input.getAttribute('data-ui-display')).toBe('value')
+})
+
+test('Input: variant="ghost" drops the frame, fills on hover and keeps the red border when invalid', async () => {
+  const screen = await render(() => [
+    h(Input, { variant: 'ghost', 'aria-label': 'Ghost', 'data-testid': 'ghost' }),
+    h(Input, { variant: 'ghost', invalid: true, 'aria-label': 'Bad', 'data-testid': 'bad' }),
+  ])
+  const frame = (id: string) =>
+    (screen.getByTestId(id).element() as HTMLElement).closest<HTMLElement>('.ui-input')!
+  expect(getComputedStyle(frame('ghost')).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+  expect(getComputedStyle(frame('ghost')).borderTopColor).toBe('rgba(0, 0, 0, 0)')
+  expect(getComputedStyle(frame('bad')).borderTopColor).not.toBe('rgba(0, 0, 0, 0)')
+  await screen.getByTestId('ghost').hover()
+  await vi.waitFor(() =>
+    expect(getComputedStyle(frame('ghost')).backgroundColor).not.toBe('rgba(0, 0, 0, 0)'),
+  )
+})
+
+test('Combobox, DatePicker and PasswordInput pass variant="ghost" to their Input frame', async () => {
+  const screen = await render(() => [
+    h(Combobox as never, {
+      variant: 'ghost',
+      items: [],
+      'aria-label': 'Combo',
+      'data-testid': 'combo',
+    }),
+    h(DatePicker, { variant: 'ghost', 'aria-label': 'Date', 'data-testid': 'date' }),
+    h(PasswordInput, { variant: 'ghost', 'aria-label': 'Password', 'data-testid': 'pass' }),
+  ])
+  expect(screen.container.querySelectorAll('.ui-input--ghost')).toHaveLength(3)
+})
+
+test('InputNumber and Editable pass variant="ghost" to their Input frame', async () => {
+  const screen = await render(() => [
+    h(InputNumber, { variant: 'ghost', 'aria-label': 'Count' }),
+    h(Editable, { variant: 'ghost', editing: true, modelValue: 'Name', 'aria-label': 'Name' }),
+  ])
+  await vi.waitFor(() =>
+    expect(screen.container.querySelectorAll('.ui-input--ghost')).toHaveLength(2),
+  )
+})
+
+test('Input/Textarea variant="plain": no frame; keyboard focus rings the control itself', async () => {
+  const screen = await render(() => [
+    h(Input, { variant: 'plain', 'aria-label': 'Plain' }),
+    h(Textarea, { variant: 'plain', 'aria-label': 'Plain area' }),
+    h(Combobox as never, { variant: 'plain', items: ['a'], 'aria-label': 'Pick' }),
+  ])
+  const [frame, comboFrame] = Array.from(
+    screen.container.querySelectorAll<HTMLElement>('.ui-input--plain'),
+  )
+  const area = screen.container.querySelector<HTMLElement>('.ui-textarea--plain')!
+  expect(comboFrame).toBeDefined()
+  for (const el of [frame!, area]) {
+    const style = getComputedStyle(el)
+    expect(style.borderTopWidth).toBe('0px')
+    expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)')
+    expect(style.paddingInlineStart).toBe('0px')
+  }
+  await userEvent.keyboard('{Tab}')
+  const input = frame!.querySelector<HTMLInputElement>('input')!
+  await vi.waitFor(() => expect(document.activeElement).toBe(input))
+  await vi.waitFor(() => expect(frame!.hasAttribute('data-focus-visible')).toBe(true))
+  expect(getComputedStyle(frame!).outlineStyle).toBe('none')
+  expect(getComputedStyle(input).outlineStyle).toBe('solid')
+  await screen.unmount()
+})
+
+test('Input loading shows a spinner and marks the field busy', async () => {
+  const screen = await render(Input, { props: { loading: true } })
+  expect(screen.container.querySelector('.ui-input-loader .ui-loader')).not.toBeNull()
+  expect(screen.container.querySelector('input')!.getAttribute('aria-busy')).toBe('true')
 })

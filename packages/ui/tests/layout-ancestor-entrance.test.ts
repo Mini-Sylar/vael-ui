@@ -1,7 +1,14 @@
 // A row entering around content that follows its layout (the row rising into a list) isn't a move
 // of that content: only where layout puts it counts, whatever transforms sit in between.
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, beforeAll } from 'vitest'
 import { followLayout } from '../src/motion/layout'
+import { catchAnimations, runsOn } from './utils/startedAnimations'
+import { LAYOUT_ID } from '../src/motion/ids'
+import { vAnimate } from '../src/motion/vAnimate'
+import { h, nextTick, shallowRef, withDirectives } from 'vue'
+import { render } from 'vitest-browser-vue'
+
+beforeAll(catchAnimations)
 
 afterEach(() => document.body.replaceChildren())
 
@@ -67,4 +74,36 @@ test("a panel scaling open around content that follows its size doesn't resize i
   }
   expect(body.getAnimations().filter((run) => run.id === 'ui-size')).toHaveLength(0)
   stop()
+})
+
+test("layout: 'position' rows don't bounce when an ancestor's entrance transform ends", async () => {
+  const tick = shallowRef(0)
+  const screen = await render(() =>
+    h('section', { class: 'view', style: 'position: relative; padding: 8px' }, [
+      h(
+        'ul',
+        { style: 'margin: 0; padding: 0' },
+        ['a', 'b', 'c'].map((id) =>
+          withDirectives(h('li', { 'data-tick': tick.value, style: 'block-size: 24px' }, id), [
+            [vAnimate, { layout: 'position', duration: 200 }],
+          ]),
+        ),
+      ),
+    ]),
+  )
+  const view = screen.container.querySelector<HTMLElement>('.view')!
+  const rows = [...screen.container.querySelectorAll<HTMLElement>('li')]
+  // The view comes in on a translate (its offsetParent flips while it does).
+  const entrance = view.animate([{ translate: '0 40px' }, { translate: '0 0' }], {
+    duration: 150,
+    fill: 'both',
+  })
+  await frame()
+  tick.value++
+  await nextTick()
+  await entrance.finished
+  tick.value++
+  await nextTick()
+  await frame()
+  for (const row of rows) expect(runsOn(row).filter((run) => run.id === LAYOUT_ID)).toHaveLength(0)
 })

@@ -3,6 +3,8 @@ import { page, userEvent } from 'vitest/browser'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import ContextMenuFixture from './fixtures/ContextMenuFixture.vue'
+import { h } from 'vue'
+import ContextMenu from '../src/components/ContextMenu/ContextMenu.vue'
 
 beforeEach(() => {
   // Teleported positioners can outlive a fixture torn down mid-transition —
@@ -112,4 +114,18 @@ test('native browser context menu is suppressed (preventDefault on contextmenu)'
   })
   target.dispatchEvent(event)
   expect(event.defaultPrevented).toBe(true)
+})
+
+test('ContextMenu: the menu is named by your aria-label, never by its hidden anchor', async () => {
+  render(() =>
+    h(
+      ContextMenu as never,
+      { items: [{ label: 'Copy', value: 'copy' }], 'aria-label': 'Note actions' },
+      () => h('div', { class: 'area', style: 'block-size: 80px' }, 'Right-click me'),
+    ),
+  )
+  await userEvent.click(document.querySelector('.area')!, { button: 'right' })
+  const menu = await vi.waitFor(() => document.querySelector('[role="menu"]')!)
+  expect(menu.getAttribute('aria-label')).toBe('Note actions')
+  expect(menu.getAttribute('aria-labelledby')).toBeNull()
 })

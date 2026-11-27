@@ -8,6 +8,12 @@ import ButtonFixture from './fixtures/ButtonFixture.vue'
 import ButtonSlotToggle from './fixtures/ButtonSlotToggle.vue'
 import { contrast } from './utils/contrast'
 import Button from '../src/components/Button/Button.vue'
+import { h } from 'vue'
+import { userEvent } from 'vitest/browser'
+import ConfigProvider from '../src/components/ConfigProvider/ConfigProvider.vue'
+import Input from '../src/components/Input/Input.vue'
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const loader = () => document.querySelector<HTMLElement>('.ui-button-loader')!
 const content = () => document.querySelector<HTMLElement>('.ui-button-content')!
@@ -305,4 +311,63 @@ test('the spinner mounts the first time it loads and only turns while loading', 
   await screen.rerender({ loading: false })
   await vi.waitFor(() => expect(running()).toBe(0))
   expect(spinner()).not.toBeNull()
+})
+
+test('Button: ui.inner reaches the row that holds the label and icons', async () => {
+  const screen = await render(Button, {
+    props: { block: true, ui: { inner: { class: 'row-start', style: { flex: '1' } } } },
+    slots: { default: () => 'Settings' },
+  })
+  const inner = screen.container.querySelector<HTMLElement>('.ui-button-inner')!
+  expect(inner).toHaveClass('row-start')
+  expect(inner.style.flex).toContain('1')
+})
+
+test('Button: motion false keeps it still while pressed, on the button or from a ConfigProvider', async () => {
+  const screen = await render(() => [
+    h(Button, { 'data-testid': 'moves' }, () => 'Moves'),
+    h(Button, { 'data-testid': 'still', motion: false }, () => 'Still'),
+    h(ConfigProvider, { motion: false }, () => h(Button, { 'data-testid': 'app' }, () => 'App')),
+  ])
+  const scaleWhilePressed = async (id: string) => {
+    const button = screen.getByTestId(id).element() as HTMLElement
+    button.focus()
+    await userEvent.keyboard('{ >}')
+    await sleep(300)
+    const scale = getComputedStyle(button.querySelector('.ui-button-inner')!).scale
+    await userEvent.keyboard('{/ }')
+    return scale
+  }
+  expect(await scaleWhilePressed('moves')).toBe('0.96')
+  expect(screen.getByTestId('still').element()).toHaveAttribute('data-motion', 'off')
+  expect(await scaleWhilePressed('still')).toBe('none')
+  expect(await scaleWhilePressed('app')).toBe('none')
+})
+
+test('Button: as="a" is not underlined; the link variant still underlines on hover', async () => {
+  const screen = await render(() => [
+    h(Button, { as: 'a', href: '#a', 'data-testid': 'a' }, () => 'Home'),
+    h(Button, { as: 'a', href: '#b', variant: 'link', 'data-testid': 'link' }, () => 'Docs'),
+  ])
+  const line = (id: string) => getComputedStyle(screen.getByTestId(id).element()).textDecorationLine
+  expect(line('a')).toBe('none')
+  expect(line('link')).toBe('none')
+  await screen.getByTestId('link').hover()
+  await vi.waitFor(() => expect(line('link')).toBe('underline'))
+})
+
+test('Button: an idle button runs no spinner animation; its box is drawn inside the element, border reset or not', async () => {
+  const screen = await render(Button, { slots: { default: 'Save' } })
+  const button = screen.container.querySelector<HTMLElement>('.ui-button')!
+  // Not loaded yet, it has no spinner; once loaded and idle again, it stops (button.test.ts).
+  expect(button.querySelector('.ui-loader')?.getAnimations().length ?? 0).toBe(0)
+  const box = getComputedStyle(button, '::before')
+  expect([box.top, box.left, box.bottom]).toEqual(['0px', '0px', '0px'])
+  expect(Number.parseFloat(box.width)).toBeLessThanOrEqual(button.getBoundingClientRect().width)
+  expect(getComputedStyle(button).borderTopWidth).toBe('0px')
+  // Same height as an md Input next to it.
+  const input = await render(Input)
+  expect(button.getBoundingClientRect().height).toBe(
+    input.container.querySelector('.ui-input')!.getBoundingClientRect().height,
+  )
 })

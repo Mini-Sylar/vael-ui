@@ -2,7 +2,7 @@ import '../src/style.css'
 import { userEvent } from 'vitest/browser'
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { ref } from 'vue'
+import { ref, nextTick } from 'vue'
 import type { RenderResult } from 'vitest-browser-vue'
 import SortableGroupFixture from './fixtures/SortableGroupFixture.vue'
 import Sortable from '../src/components/Sortable/Sortable.vue'
@@ -604,4 +604,25 @@ test('with a copy, the original stays in its own slot while the copy is over ano
   await vi.waitFor(() => expect(order(screen, 'doing-order')).toBe('c,a'))
   await vi.waitFor(() => expect(document.querySelector('[data-sortable-preview]')).toBeNull())
   expect(order(screen, 'todo-order')).toBe('b')
+})
+
+test('useSortable: lists outside a component (a directive) get distinct group ids', async () => {
+  const { useSortable } = await import('../src/composables/useSortable')
+  const { useSortableGroup } = await import('../src/composables/useSortableGroup')
+  const { effectScope } = await import('vue')
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const group = useSortableGroup({ onTransfer: () => {} })
+  const register = vi.spyOn(group, '__register')
+  const scope = effectScope()
+  scope.run(() => {
+    for (let i = 0; i < 2; i++)
+      useSortable({ rows: [], getElement: () => null, onCommit: () => {}, group })
+  })
+  await nextTick()
+  scope.stop()
+  warn.mockRestore()
+  const ids = register.mock.calls.map(([id]) => id)
+  expect(ids).toHaveLength(2)
+  expect(new Set(ids).size).toBe(2)
+  expect(ids).not.toContain('')
 })
