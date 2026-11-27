@@ -112,3 +112,24 @@ test("AnimatedText split by letters keeps each word's letters together", async (
   const words = [...document.querySelectorAll('.ui-animated-text-word')]
   expect(words.map((w) => w.querySelectorAll('.ui-animated-text-piece').length)).toEqual([2, 3])
 })
+
+test('a new value reads no layout before the swap: the old width comes from its resize observer', async () => {
+  const value = shallowRef('Home')
+  const screen = await render({ render: () => h(AnimatedText, { value: value.value }) })
+  const root = screen.container.querySelector<HTMLElement>('.ui-animated-text')!
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+  const reads: string[] = []
+  const original = Element.prototype.getBoundingClientRect
+  Element.prototype.getBoundingClientRect = function (this: Element) {
+    if (this === root) reads.push(root.textContent ?? '')
+    return original.call(this)
+  }
+  try {
+    value.value = 'My tasks'
+    await nextTick()
+  } finally {
+    Element.prototype.getBoundingClientRect = original
+  }
+  // Only after the new text is in: never while the old page is still laid out.
+  expect(reads.every((text) => text.includes('My tasks'))).toBe(true)
+})

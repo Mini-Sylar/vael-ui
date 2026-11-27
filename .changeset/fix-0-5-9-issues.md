@@ -42,6 +42,7 @@
 
 ## Performance
 
+- **AnimatedText, v-hover-indicator:** a page that mounts or swaps reads no layout for them. AnimatedText keeps its width from a resize observer instead of measuring the old text before each change (a header title swapped on every route change forced a layout of the page it was leaving), and `v-hover-indicator` asks whether its list scrolls on the first highlight instead of at mount.
 - **Button, Checkbox:** each mounts with less work: about a third of the reactive state, no spinner until the button first loads, and listeners only for what you use. A list of a few hundred rows with a Button and a Checkbox each mounts about 20% faster.
 - **Popover, Select, Combobox, Menu and every floating panel:** opening reads layout less. Popover's own attributes resolve once instead of on every render, and placement reads the offset parent and text direction once per pass instead of once per step, so a Popover opens 6% to 15% faster than in 0.5.8.
 - **Sortable:** `virtualize` renders only the rows on screen and a little past it, plus the focused, first and last rows. Each run of the others is one empty element of their size, so a list's DOM and listeners no longer grow with its length, and the first paint is about one screen. A drag renders every row until it lands, so autoscroll, moving between grouped lists and keyboard reorder work as before. Rows carry `aria-setsize` and `aria-posinset`.

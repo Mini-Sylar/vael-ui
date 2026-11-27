@@ -13,8 +13,9 @@ export interface UseHoverIndicatorOptions {
   /** A row counts only when its nearest match for this is `listEl` itself, so a nested list (a submenu) keeps its own rows. */
   scope?: string
   orientation?: MaybeRefOrGetter<'horizontal' | 'vertical'>
-  /** `listEl` scrolls and the indicator scrolls inside it. */
-  scroller?: boolean
+  /** `listEl` scrolls and the indicator scrolls inside it. A function is asked once, on the
+   * first highlight, so mounting reads no style. */
+  scroller?: boolean | (() => boolean)
   /** Also match each row on the cross axis (rows inset by the list's padding). */
   matchCross?: boolean
   /** A move longer than this many rows jumps instead of gliding. @default 3 */
@@ -76,7 +77,8 @@ export function useHoverIndicator(
             into,
             orientation: options.orientation ?? 'vertical',
             selector: `[${MARK}="${id}"]`,
-            scroller: options.scroller,
+            scroller:
+              typeof options.scroller === 'function' ? options.scroller() : options.scroller,
             matchCross: options.matchCross ?? true,
             maxGlide: () => (fromKeyboard ? (options.maxGlide ?? 3) : Number.POSITIVE_INFINITY),
             motion: () => toValue(options.motion) ?? provided?.value.motion,

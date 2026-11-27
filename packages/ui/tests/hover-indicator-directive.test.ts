@@ -96,3 +96,28 @@ test("a ConfigProvider's motion off moves it at once, as in vael-ui's own lists"
   await vi.waitFor(() => expect(indicator()!.style.translate).toBe('0px 64px'))
   expect(indicator()!.style.transitionDuration).toBe('0ms')
 })
+
+test('mounting a list reads no style: whether it scrolls is asked on the first highlight', async () => {
+  const original = window.getComputedStyle
+  const asked: Element[] = []
+  window.getComputedStyle = function (el: Element, pseudo?: string | null) {
+    if ((el as HTMLElement).classList?.contains('mount-list')) asked.push(el)
+    return original.call(window, el, pseudo)
+  } as typeof window.getComputedStyle
+  try {
+    await render({
+      render: () =>
+        withDirectives(
+          h('ul', { class: 'mount-list' }, [
+            h('li', { class: 'row' }, 'One'),
+            h('li', { class: 'row' }, 'Two'),
+          ]),
+          [[vHoverIndicator, '.row']],
+        ),
+    })
+    await nextTick()
+    expect(asked).toEqual([])
+  } finally {
+    window.getComputedStyle = original
+  }
+})

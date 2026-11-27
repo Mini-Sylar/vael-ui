@@ -122,12 +122,27 @@ const parts = useStateMotion({
   states: () => ({}),
 })
 
-// Hold the old width for one frame, then ease to the new one.
+// Hold the old width for one frame, then ease to the new one. The width is kept as the browser
+// reports it, so a change reads no layout of the page it's leaving (a route swap's title).
+let width = 0
 let fromWidth = 0
+watch(
+  () => (typeof ResizeObserver === 'undefined' ? null : root.value),
+  (el, _, onCleanup) => {
+    if (!el) return
+    const observer = new ResizeObserver(([entry]) => {
+      width = entry!.borderBoxSize?.[0]?.inlineSize ?? entry!.contentRect.width
+    })
+    observer.observe(el)
+    onCleanup(() => observer.disconnect())
+  },
+  { immediate: true },
+)
 watch(
   () => props.value,
   () => {
-    fromWidth = root.value?.getBoundingClientRect().width ?? 0
+    // Read once only if it changes before its first report (right after mounting).
+    fromWidth = width || (root.value?.getBoundingClientRect().width ?? 0)
   },
   { flush: 'pre' },
 )

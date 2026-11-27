@@ -68,7 +68,6 @@ function start(el: HTMLElement, options: HoverIndicatorOptions, enabled: Shallow
   indicator.setAttribute('aria-hidden', 'true')
   el.prepend(indicator)
   el.classList.add('ui-hover-list')
-  const overflow = getComputedStyle(el)[horizontal ? 'overflowX' : 'overflowY']
   const scope = effectScope(true)
   scope.run(() => {
     const { style } = useHoverIndicator(shallowRef(el), {
@@ -76,8 +75,14 @@ function start(el: HTMLElement, options: HoverIndicatorOptions, enabled: Shallow
       indicatorEl: shallowRef(indicator),
       scope: options.scope,
       orientation: options.orientation,
-      // A list that scrolls itself carries the highlight in its scrolled coordinates.
-      scroller: options.scroller ?? (overflow === 'auto' || overflow === 'scroll'),
+      // A list that scrolls itself carries the highlight in its scrolled coordinates. Asked on the
+      // first highlight: a list mounting (a page swap) reads no style.
+      scroller:
+        options.scroller ??
+        (() => {
+          const overflow = getComputedStyle(el)[horizontal ? 'overflowX' : 'overflowY']
+          return overflow === 'auto' || overflow === 'scroll'
+        }),
       group: options.group,
       enabled,
     })
