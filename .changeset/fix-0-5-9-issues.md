@@ -38,6 +38,7 @@
 
 ## Fixes
 
+- **Button, Tag:** a label you truncate with `overflow: hidden` and `text-overflow: ellipsis` keeps its descenders and accents. Before, the "g" in "Backlog" lost its tail, since the label's box ends at the baseline. The button and tag keep their size and the label its place.
 - **Breadcrumb:** a focused link in a scrolling trail shows its whole focus ring instead of a clipped one.
 - **Checkbox, Switch, RadioGroup:** when the parent declines a change in `@update:model-value`, the native input stays on the model, so its checked state (and a checkbox's indeterminate state) no longer drifts from what the page shows.
 - **v-hover-indicator, useHoverIndicator:** the highlight follows the hovered row when `v-animate` `layout` slides it to a new place, such as when a row above it leaves.

@@ -307,6 +307,9 @@
   }
   .ui-button-label {
     display: inline-block;
+    /* Room for the accents and descenders a truncated label clips; the margin gives it back. */
+    padding-block: 0.35em;
+    margin-block: -0.35em;
   }
   @supports (text-box-trim: trim-both) {
     .ui-button-label {
