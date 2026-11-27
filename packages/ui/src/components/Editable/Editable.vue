@@ -233,10 +233,17 @@ function setDraft(value: string) {
   draft.value = value
 }
 const FOCUSABLE = 'input, textarea, select, button, [tabindex]:not([tabindex="-1"])'
+const TEXT_FIELD = 'input:not([type="hidden"]), textarea, [contenteditable="true"]'
 
-// The first control in #edit, or the built-in input: focused as the edit opens.
+// The built-in input, or in #edit: what you mark `autofocus`, else its text field, before a
+// button beside it (an icon in the field's start slot), else its first control.
 function focusEdit() {
-  const el = input.value?.inputEl ?? editArea.value?.querySelector<HTMLElement>(FOCUSABLE)
+  const area = editArea.value
+  const el =
+    input.value?.inputEl ??
+    area?.querySelector<HTMLElement>('[autofocus]') ??
+    area?.querySelector<HTMLElement>(TEXT_FIELD) ??
+    area?.querySelector<HTMLElement>(FOCUSABLE)
   el?.focus()
   if (props.selectOnFocus && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement))
     el.select()

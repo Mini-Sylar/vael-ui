@@ -311,3 +311,28 @@ test('Editable #edit: Enter your control handles itself (preventDefault) submits
   expect(mine).toHaveBeenCalledTimes(1)
   expect(submitted).not.toHaveBeenCalled()
 })
+
+test('a custom #edit control with a button before its field opens with the field focused', async () => {
+  const value = ref('Mobile App')
+  const screen = await render({
+    render: () =>
+      h(
+        Editable,
+        { modelValue: value.value, 'onUpdate:modelValue': (v: string) => (value.value = v) },
+        {
+          edit: ({ value: draft, update }: { value: string; update: (v: string) => void }) =>
+            h('span', [
+              h('button', { type: 'button', class: 'icon-before' }, 'icon'),
+              h('input', {
+                class: 'own-field',
+                value: draft,
+                onInput: (e: Event) => update((e.target as HTMLInputElement).value),
+              }),
+            ]),
+        },
+      ),
+  })
+  await screen.getByRole('button', { name: 'Mobile App' }).click()
+  await vi.waitFor(() => expect(document.activeElement?.classList.contains('own-field')).toBe(true))
+  expect((document.activeElement as HTMLInputElement).selectionEnd).toBe('Mobile App'.length)
+})
