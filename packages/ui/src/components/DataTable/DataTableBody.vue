@@ -126,43 +126,14 @@
           "
           :style="[tdPart().style, utilityFrozenStyle('expand')]"
         >
-          <Button
-            icon
-            size="sm"
-            variant="ghost"
-            type="button"
-            :aria-label="
-              isExpanded(tableRowEntries[virtualRow.index]!.row)
-                ? messages.dataTable.collapseRow
-                : messages.dataTable.expandRow
-            "
-            :aria-expanded="isExpanded(tableRowEntries[virtualRow.index]!.row)"
-            :aria-controls="
-              isExpanded(tableRowEntries[virtualRow.index]!.row)
-                ? expansionId(tableRowEntries[virtualRow.index]!.row)
-                : undefined
-            "
-            @click="onToggleExpand(tableRowEntries[virtualRow.index]!.row)"
-          >
-            <svg
-              viewBox="0 0 16 16"
-              width="12"
-              height="12"
-              fill="none"
-              aria-hidden="true"
-              :class="expandChevronPart.class"
-              :style="expandChevronPart.style"
-              :data-state="isExpanded(tableRowEntries[virtualRow.index]!.row) ? 'open' : 'closed'"
-            >
-              <path
-                d="M6 4l4 4-4 4"
-                stroke="currentColor"
-                stroke-width="1.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-          </Button>
+          <DataTableExpandToggle
+            :expanded="isExpanded(tableRowEntries[virtualRow.index]!.row)"
+            :controls="expansionId(tableRowEntries[virtualRow.index]!.row)"
+            :expand-label="messages.dataTable.expandRow"
+            :collapse-label="messages.dataTable.collapseRow"
+            :chevron="expandChevronPart"
+            @toggle="onToggleExpand(tableRowEntries[virtualRow.index]!.row)"
+          />
         </td>
         <td
           :role="roles.cell"
@@ -183,13 +154,35 @@
               : undefined
           "
         >
-          <component
-            :is="col.cellRelay"
-            v-if="col.cellRelay"
-            :row="tableRowEntries[virtualRow.index]!.row"
-            :value="tableRowEntries[virtualRow.index]!.row[col.field]"
-          />
-          <template v-else>{{ tableRowEntries[virtualRow.index]!.row[col.field] }}</template>
+          <!-- An `expander` column starts with the row's toggle, its content beside it. -->
+          <span v-if="expandable && col.expander" class="ui-datatable-cell-expander">
+            <DataTableExpandToggle
+              :expanded="isExpanded(tableRowEntries[virtualRow.index]!.row)"
+              :controls="expansionId(tableRowEntries[virtualRow.index]!.row)"
+              :expand-label="messages.dataTable.expandRow"
+              :collapse-label="messages.dataTable.collapseRow"
+              :chevron="expandChevronPart"
+              @toggle="onToggleExpand(tableRowEntries[virtualRow.index]!.row)"
+            />
+            <span class="ui-datatable-cell-expander-content">
+              <component
+                :is="col.cellRelay"
+                v-if="col.cellRelay"
+                :row="tableRowEntries[virtualRow.index]!.row"
+                :value="tableRowEntries[virtualRow.index]!.row[col.field]"
+              />
+              <template v-else>{{ tableRowEntries[virtualRow.index]!.row[col.field] }}</template>
+            </span>
+          </span>
+          <template v-else>
+            <component
+              :is="col.cellRelay"
+              v-if="col.cellRelay"
+              :row="tableRowEntries[virtualRow.index]!.row"
+              :value="tableRowEntries[virtualRow.index]!.row[col.field]"
+            />
+            <template v-else>{{ tableRowEntries[virtualRow.index]!.row[col.field] }}</template>
+          </template>
         </td>
       </template>
       <td
@@ -284,37 +277,14 @@
           "
           :style="[tdPart().style, utilityFrozenStyle('expand')]"
         >
-          <Button
-            icon
-            size="sm"
-            variant="ghost"
-            type="button"
-            :aria-label="
-              isExpanded(entry.row) ? messages.dataTable.collapseRow : messages.dataTable.expandRow
-            "
-            :aria-expanded="isExpanded(entry.row)"
-            :aria-controls="isExpanded(entry.row) ? expansionId(entry.row) : undefined"
-            @click="onToggleExpand(entry.row)"
-          >
-            <svg
-              viewBox="0 0 16 16"
-              width="12"
-              height="12"
-              fill="none"
-              aria-hidden="true"
-              :class="expandChevronPart.class"
-              :style="expandChevronPart.style"
-              :data-state="isExpanded(entry.row) ? 'open' : 'closed'"
-            >
-              <path
-                d="M6 4l4 4-4 4"
-                stroke="currentColor"
-                stroke-width="1.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-          </Button>
+          <DataTableExpandToggle
+            :expanded="isExpanded(entry.row)"
+            :controls="expansionId(entry.row)"
+            :expand-label="messages.dataTable.expandRow"
+            :collapse-label="messages.dataTable.collapseRow"
+            :chevron="expandChevronPart"
+            @toggle="onToggleExpand(entry.row)"
+          />
         </td>
         <td
           :role="roles.cell"
@@ -331,13 +301,34 @@
           :data-column-field="String(col.field)"
           :id="colIndex === 0 && selectColumnRendered ? rowLabelId(entry.row) : undefined"
         >
-          <component
-            :is="col.cellRelay"
-            v-if="col.cellRelay"
-            :row="entry.row"
-            :value="entry.row[col.field]"
-          />
-          <template v-else>{{ entry.row[col.field] }}</template>
+          <span v-if="expandable && col.expander" class="ui-datatable-cell-expander">
+            <DataTableExpandToggle
+              :expanded="isExpanded(entry.row)"
+              :controls="expansionId(entry.row)"
+              :expand-label="messages.dataTable.expandRow"
+              :collapse-label="messages.dataTable.collapseRow"
+              :chevron="expandChevronPart"
+              @toggle="onToggleExpand(entry.row)"
+            />
+            <span class="ui-datatable-cell-expander-content">
+              <component
+                :is="col.cellRelay"
+                v-if="col.cellRelay"
+                :row="entry.row"
+                :value="entry.row[col.field]"
+              />
+              <template v-else>{{ entry.row[col.field] }}</template>
+            </span>
+          </span>
+          <template v-else>
+            <component
+              :is="col.cellRelay"
+              v-if="col.cellRelay"
+              :row="entry.row"
+              :value="entry.row[col.field]"
+            />
+            <template v-else>{{ entry.row[col.field] }}</template>
+          </template>
         </td>
       </template>
       <td
@@ -360,8 +351,8 @@
 <!-- Internal: shared by DataTable's single and split table layouts. -->
 <script setup lang="ts" generic="T extends Record<string, any>">
 import Checkbox from '../Checkbox/Checkbox.vue'
+import DataTableExpandToggle from './DataTableExpandToggle.vue'
 import Radio from '../Radio/Radio.vue'
-import Button from '../Button/Button.vue'
 import type { RegisteredColumn } from '../../composables/useDataTableContext'
 import { computed, nextTick, TransitionGroup, useTemplateRef, watch } from 'vue'
 import { prefersReducedMotion } from '../../composables/dom'
@@ -393,6 +384,8 @@ const props = defineProps<{
   }
   selectColumnRendered: boolean
   expansionColumnRendered: boolean
+  /** Rows expand: the toggle is in its own column, or starts an `expander` column's cells. */
+  expandable: boolean
   selectableRows: boolean
   frozenColumns: number
   single: boolean

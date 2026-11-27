@@ -140,10 +140,12 @@
         content. Each row here has a deliberately different detail height (one line, a short bio, a
         longer bio with a skills list) — the open/close transition measures each row's real height
         rather than assuming a fixed one, so this is the actual thing to check when testing it.
+        <code>expander</code> on a column puts the toggle at the start of its cells, under its
+        header, instead of in a column of its own, as on Name here.
       </p>
       <DataTable :data="smallSample" row-key="id">
         <template #columns="{ columnData }">
-          <Column :data="columnData" field="name" label="Name" />
+          <Column :data="columnData" field="name" label="Name" expander />
           <Column :data="columnData" field="role" label="Role" />
           <Column :data="columnData" field="status" label="Status">
             <template #cell="{ row }">

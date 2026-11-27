@@ -218,6 +218,23 @@
   .ui-datatable-td--expand {
     text-align: center;
   }
+  /* An `expander` column: the row's toggle, then the cell's content, which can still truncate. */
+  .ui-datatable-cell-expander {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-inline-size: 0;
+    margin-inline-start: -0.375rem;
+  }
+  .ui-datatable-cell-expander > .ui-button {
+    flex: none;
+  }
+  .ui-datatable-cell-expander-content {
+    flex: 1;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 
   /* Split tables align their columns via fixed layout plus a shared <colgroup>. */
   .ui-datatable-table--split {

@@ -351,7 +351,12 @@ const messages = useMessages({ dataTable: dataTableMessages, sortable: sortableM
 
 const selectColumnRendered = computed(() => props.selectable && props.selectionMode === 'checkbox')
 const selectableRows = computed(() => props.selectable && props.selectionMode === 'row')
-const expansionColumnRendered = computed(() => hasSlot('expansion') && !stacked.value)
+// Rows expand (an #expansion slot, outside the stacked layout): the toggle gets a column of its
+// own, unless a column takes it at the start of its cells (`expander`).
+const expandable = computed(() => hasSlot('expansion') && !stacked.value)
+const expansionColumnRendered = computed(
+  () => expandable.value && !columns.value.some((col) => col.expander),
+)
 // Selectable rows carry aria-selected, which only a grid allows.
 const multiselectable = computed(() => props.selectable && !props.single)
 const colCount = computed(() => {
@@ -1232,6 +1237,7 @@ const bodyProps = computed(() => ({
   measureRow: virtualizer.measureRow,
   selectColumnRendered: selectColumnRendered.value,
   expansionColumnRendered: expansionColumnRendered.value,
+  expandable: expandable.value,
   selectableRows: selectableRows.value,
   frozenColumns: props.frozenColumns,
   single: props.single,

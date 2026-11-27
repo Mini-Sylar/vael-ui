@@ -1458,3 +1458,34 @@ test('with your row motion, a page change drops the old rows at once and brings 
     ]),
   )
 })
+
+test('an expander column holds the toggle at the start of its cells, with no toggle column', async () => {
+  const screen = await render(DataTableExpansionFixture, { props: { expander: true } })
+  const c = screen.container
+  await vi.waitFor(() => expect(c.querySelector('.ui-datatable-cell-expander')).not.toBeNull())
+  expect(c.querySelector('.ui-datatable-th--expand')).toBeNull()
+  expect(c.querySelector('.ui-datatable-td--expand')).toBeNull()
+  const nameHeader = c.querySelector<HTMLElement>('.ui-datatable-thead th')!
+  expect(nameHeader.textContent).toContain('Name')
+  const firstCell = c.querySelector<HTMLElement>('.ui-datatable-tbody td')!
+  expect(
+    Math.abs(nameHeader.getBoundingClientRect().left - firstCell.getBoundingClientRect().left),
+  ).toBeLessThan(1)
+  const toggle = firstCell.querySelector<HTMLButtonElement>('button[aria-expanded]')!
+  expect(firstCell.textContent).toContain('Alice')
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  await userEvent.click(toggle)
+  await expect.element(screen.getByTestId('expansion-p0')).toBeInTheDocument()
+  expect(toggle.getAttribute('aria-expanded')).toBe('true')
+  expect(toggle.getAttribute('aria-controls')).toBeTruthy()
+  await userEvent.click(toggle)
+  await vi.waitFor(() => expect(toggle.getAttribute('aria-expanded')).toBe('false'))
+})
+
+test('without an expander column the toggle keeps a column of its own', async () => {
+  const screen = await render(DataTableExpansionFixture)
+  await vi.waitFor(() =>
+    expect(screen.container.querySelector('.ui-datatable-td--expand')).not.toBeNull(),
+  )
+  expect(screen.container.querySelector('.ui-datatable-cell-expander')).toBeNull()
+})
