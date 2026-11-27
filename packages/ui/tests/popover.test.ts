@@ -315,8 +315,8 @@ describe('openOnTriggerHover', () => {
             ...extra,
           },
           {
-            trigger: () => h('a', { href: '#', class: 'who' }, 'Ama'),
-            default: () => h('p', { class: 'card' }, 'Ama Mensah, Design'),
+            trigger: () => h('a', { href: '#', class: 'who' }, 'Alex'),
+            default: () => h('p', { class: 'card' }, 'Alex Morgan, Design'),
           },
         ),
     })

@@ -5,33 +5,45 @@
       <code>open-on-trigger-hover</code> opens it once the pointer rests on the
       <code>#trigger</code> (<code>open-delay</code>, 500 ms) or keyboard focus reaches it, and
       keeps it while the pointer moves onto the panel, so the button inside can be clicked. It
-      closes <code>close-delay</code> (300 ms) after the pointer leaves both. For text alone, a
+      closes <code>close-delay</code> (300 ms) after the pointer leaves both. The names use
+      <code>HoverCard.vue</code>, a Popover to copy into your app: one card shows at a time, and
+      moving along the names glides it from one to the next. For text alone, a
       <code>v-tooltip</code> is lighter.
     </p>
     <p class="line">
       Reviewed by
-      <Popover open-on-trigger-hover side="top" align="start" panel-width="16rem">
-        <template #trigger>
-          <Button variant="link" :motion="false">Ama Mensah</Button>
-        </template>
-        <div class="card">
-          <div class="card-head">
-            <Avatar name="Ama Mensah" size="md" />
-            <div>
-              <p class="card-name">Ama Mensah</p>
-              <p class="card-role">Product designer · Accra</p>
+      <span v-for="(person, i) in people" :key="person.name" class="person">
+        <HoverCard panel-width="16rem">
+          <template #trigger>
+            <Button variant="link" :motion="false" class="name">{{ person.name }}</Button>
+          </template>
+          <div class="card">
+            <div class="card-head">
+              <Avatar :name="person.name" size="md" />
+              <div>
+                <p class="card-name">{{ person.name }}</p>
+                <p class="card-role">{{ person.role }}</p>
+              </div>
             </div>
+            <Button variant="secondary" size="sm" block>View profile</Button>
           </div>
-          <Button variant="secondary" size="sm" block>View profile</Button>
-        </div>
-      </Popover>
+        </HoverCard>
+        <template v-if="i < people.length - 1">,</template>
+      </span>
       yesterday.
     </p>
   </section>
 </template>
 
 <script setup lang="ts">
-import { Avatar, Button, Popover } from 'vael-ui'
+import { Avatar, Button } from 'vael-ui'
+import HoverCard from './HoverCard.vue'
+
+const people = [
+  { name: 'Alex Morgan', role: 'Product designer · Lisbon' },
+  { name: 'Sam Taylor', role: 'Engineer · Toronto' },
+  { name: 'Jordan Lee', role: 'Research lead · London' },
+]
 </script>
 
 <style scoped>
@@ -41,6 +53,15 @@ import { Avatar, Button, Popover } from 'vael-ui'
   align-items: center;
   gap: 0.25rem;
   font-size: 0.875rem;
+}
+
+.person {
+  display: inline-flex;
+  align-items: baseline;
+}
+
+.name {
+  padding-inline: 0;
 }
 
 .card {
