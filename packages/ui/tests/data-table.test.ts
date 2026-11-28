@@ -235,10 +235,56 @@ test('empty state renders the #empty slot when data sorts to zero rows', async (
   expect(bodyRows(screen.container).length).toBe(0)
 })
 
-test('loading renders the #loading slot instead of rows, even with data present', async () => {
+test('loading with rows already shown keeps them, the table marked busy', async () => {
   const screen = await renderTable({ rowCount: 3, loading: true })
-  await expect.element(screen.getByTestId('loading-slot')).toBeInTheDocument()
-  expect(bodyRows(screen.container).length).toBe(0)
+  expect(bodyRows(screen.container).length).toBe(3)
+  expect(screen.container.querySelector('[data-testid="loading-slot"]')).toBeNull()
+  expect(screen.container.querySelector('[aria-busy="true"]')).not.toBeNull()
+  // Dimmed and still, so a refresh shows it's on its way.
+  const body = screen.container.querySelector<HTMLElement>('.ui-datatable-tbody')!
+  await vi.waitFor(() => expect(getComputedStyle(body).opacity).toBe('0.5'))
+  expect(getComputedStyle(body).pointerEvents).toBe('none')
+})
+
+test('loading with no rows yet and no #loading: placeholder rows, a bar in each column', async () => {
+  const screen = await render(() =>
+    h(
+      DataTable as never,
+      { data: [], rowKey: 'id', loading: true, rows: 7 },
+      {
+        columns: ({ Column }: { Column: never }) => [
+          h(Column, { field: 'name', label: 'Name' }),
+          h(Column, { field: 'role', label: 'Role' }),
+          h(Column, { field: 'age', label: 'Age' }),
+        ],
+      },
+    ),
+  )
+  await nextTick()
+  const rows = screen.container.querySelectorAll('.ui-datatable-tr--placeholder')
+  // As many as a page holds, one bar per declared column.
+  expect(rows).toHaveLength(7)
+  for (const row of rows) expect(row.querySelectorAll('.ui-datatable-placeholder')).toHaveLength(3)
+  // Lengths vary by row and column, so it reads as text, not a grid of blocks.
+  const lengths = [...rows].map(
+    (row) => row.querySelector<HTMLElement>('.ui-datatable-placeholder')!.style.inlineSize,
+  )
+  expect(new Set(lengths).size).toBeGreaterThan(1)
+})
+
+test('loading placeholders fill a scrolling body without making it scroll', async () => {
+  const screen = await render(() =>
+    h(
+      DataTable as never,
+      { data: [], rowKey: 'id', loading: true, scrollHeight: '10rem' },
+      { columns: ({ Column }: { Column: never }) => h(Column, { field: 'name', label: 'Name' }) },
+    ),
+  )
+  await nextTick()
+  const scroller = screen.container.querySelector<HTMLElement>('.ui-datatable-scroll-y')!
+  expect(getComputedStyle(scroller).overflowY).toBe('hidden')
+  // Full: rows reach past its height, so the box is its final size while it waits.
+  expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight)
 })
 
 test('loading takes priority over the empty state when there is no data yet', async () => {

@@ -4,6 +4,7 @@
     :class="rootPart.class"
     :style="[rootPart.style, columnVars]"
     :data-stacked="stacked ? '' : undefined"
+    :data-refreshing="(loading && sortedData.length > 0) || undefined"
     v-bind="attrs"
   >
     <div v-if="$slots.toolbar" :class="toolbarPart.class" :style="toolbarPart.style">
@@ -185,7 +186,12 @@ const rawProps = withDefaults(
     data: T[]
     /** Stable row identity: a key on `T`, or a function for composite or derived keys. */
     rowKey: keyof T | ((row: T) => string | number)
-    /** Shows the `#loading` slot instead of the rows or empty state. @default false */
+    /**
+     * Rows are loading. With none to show yet, the table draws placeholder rows, a bar in each
+     * column, as many as a page (`rows`) or the `scrollHeight` holds, else 5; `#loading` replaces
+     * them. Rows already shown stay, dimmed, while more load, and the table is marked busy.
+     * @default false
+     */
     loading?: boolean
     /** Adds a leading checkbox or radio column that tracks the selection. @default false */
     selectable?: boolean
@@ -1227,7 +1233,11 @@ const bodyProps = computed(() => ({
   split: !!props.scrollHeight,
   colCount: colCount.value,
   columns: orderedColumns.value,
-  loading: props.loading,
+  // Rows already shown stay while more load (the table is busy); only an empty one gets placeholders.
+  loading: props.loading && sortedData.value.length === 0,
+  customLoading: hasSlot('loading'),
+  // A page's worth, or enough to fill a scrolling body (those past its height are clipped).
+  loadingRows: props.rows ?? (props.scrollHeight ? 20 : 5),
   isEmpty: sortedData.value.length === 0,
   virtualizeActive: virtualizeActive.value,
   tableRowEntries: tableRowEntries.value,
@@ -1286,7 +1296,7 @@ defineSlots<{
   columns(props: { Column: TypedColumn; columnData: T[] }): any
   /** Toolbar content (search, bulk actions, …). */
   toolbar(props: { selected: Set<string | number>; count: number }): any
-  /** Replaces the row area while `loading` is true. */
+  /** Replaces the placeholder rows while `loading` is true and there are no rows yet. */
   loading(): any
   /** Replaces the row area when `data` is empty and not loading. */
   empty(): any

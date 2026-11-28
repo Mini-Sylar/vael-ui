@@ -126,12 +126,13 @@
                 <component :is="inputComponent" placeholder="you@example.com" />
               </component>
             </template>
+            <!-- `loading` shows a first load: no rows yet, so the table draws its placeholders. -->
             <template v-else-if="isDataTable">
               <component
                 :is="activeComponent"
                 :key="resetKey"
                 v-bind="boundProps"
-                :data="DATATABLE_PLACEHOLDER_ROWS"
+                :data="boundProps.loading ? [] : DATATABLE_PLACEHOLDER_ROWS"
                 row-key="id"
               >
                 <template #columns="{ columnData }">

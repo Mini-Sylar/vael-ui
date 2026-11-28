@@ -128,6 +128,8 @@ export function useTabIndicator(
   // skip only the position/size transition, not the opacity fade.
   let hasAppeared = false
   let lastStart: number | undefined
+  // The item it last stood on, to tell a row that's gone from one that's only no longer active.
+  let lastTab: HTMLElement | null = null
 
   function measure() {
     const list = options.listEl.value
@@ -147,10 +149,20 @@ export function useTabIndicator(
         lastStart = undefined
         hasAppeared = false
       }
-      write({ ...current(), opacity: '0' })
+      if (lastTab && !lastTab.isConnected) {
+        // Its item is gone (the list's content changed): it goes at once, back at the start. Left
+        // fading where the item was, its translate would still stretch the list's scroll area, and
+        // a list emptied while scrolled stayed scrolled past what's left.
+        lastTab = null
+        lastStart = undefined
+        hasAppeared = false
+        dropSprings()
+        write({ opacity: '0', transition: 'none' })
+      } else write({ ...current(), opacity: '0' })
       measuredOnce = true
       return
     }
+    lastTab = tab
     remeasureAfterOwnAnimations(tab, list)
     const listRect = list.getBoundingClientRect()
     const tabRect = tab.getBoundingClientRect()

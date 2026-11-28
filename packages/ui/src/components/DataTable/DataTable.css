@@ -195,6 +195,49 @@
   .ui-datatable-tr--spacer {
     pointer-events: none;
   }
+  /* Loading with rows already shown: they stay, dimmed and still, until the new ones land. */
+  .ui-datatable-tbody {
+    transition: opacity var(--ui-duration-press) ease;
+  }
+  .ui-datatable[data-refreshing] .ui-datatable-tbody {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+  /* Loading with nothing to show: a bar where each cell's text will be, as tall as a line of it. */
+  .ui-datatable-tr--placeholder {
+    pointer-events: none;
+  }
+  .ui-datatable-placeholder {
+    display: inline-block;
+    vertical-align: middle;
+    max-inline-size: 100%;
+    block-size: 0.75em;
+    border-radius: calc(var(--ui-radius) - 4px);
+    background: var(--ui-muted);
+    animation: ui-pulse var(--ui-duration-pulse) ease-in-out infinite;
+  }
+  .ui-datatable-placeholder--box {
+    inline-size: 1em;
+    block-size: 1em;
+  }
+  .ui-datatable-placeholder-room {
+    display: inline-block;
+    inline-size: 1.75rem;
+  }
+  /* A scrolling body fills its height with them; the ones past it are clipped, not scrolled to. */
+  .ui-datatable-scroll-y:has(> table > tbody > .ui-datatable-tr--placeholder) {
+    overflow: hidden;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ui-datatable-placeholder {
+      animation-duration: calc(var(--ui-duration-pulse) * 2);
+    }
+  }
+  @keyframes ui-pulse {
+    50% {
+      opacity: 0.4;
+    }
+  }
   .ui-datatable-td--spacer {
     padding: 0;
     border: none;

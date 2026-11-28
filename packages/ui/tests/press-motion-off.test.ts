@@ -97,8 +97,17 @@ test('motion off: a button switches its loading look at once, nothing eases', as
   loading.value = true
   await nextTick()
   await new Promise(requestAnimationFrame)
-  expect(
-    button.getAnimations({ subtree: true }).filter((a) => !(a instanceof CSSAnimation)),
-  ).toHaveLength(0)
+  // The loading look's own motion only: a hover's colour fade (the pointer left over from another
+  // test) isn't part of it.
+  const moving = button
+    .getAnimations({ subtree: true })
+    .filter((a) =>
+      a instanceof CSSTransition
+        ? /opacity|scale|translate|width|filter/.test(a.transitionProperty)
+        : !(a instanceof CSSAnimation),
+    )
+  expect(moving.map((a) => (a instanceof CSSTransition ? a.transitionProperty : 'script'))).toEqual(
+    [],
+  )
   expect(getComputedStyle(button.querySelector('.ui-button-loader')!).opacity).toBe('1')
 })

@@ -84,16 +84,20 @@
 
       <h3>Loading state</h3>
       <p class="note">
-        <code>loading</code> replaces the entire row area with the <code>#loading</code> slot, this
-        demo reuses <code>Skeleton</code>, the same component used everywhere else in this library,
-        not a bespoke loading treatment.
+        With <code>loading</code> and no rows yet, the table draws placeholder rows: a bar in each
+        column you declared, as many as a page holds (or 5). Rows already shown stay, dimmed, while
+        more load, and the table is marked busy. A <code>#loading</code> slot replaces the
+        placeholders with your own.
       </p>
       <div class="row">
-        <Button size="sm" variant="outline" @click="loadingDemo = !loadingDemo">
-          {{ loadingDemo ? 'Stop' : 'Simulate loading' }}
+        <Button size="sm" variant="outline" :disabled="loadingDemo" @click="load(true)"
+          >Load</Button
+        >
+        <Button size="sm" variant="outline" :disabled="loadingDemo" @click="load(false)">
+          Refresh
         </Button>
       </div>
-      <DataTable :data="smallSample" row-key="id" :loading="loadingDemo">
+      <DataTable :data="loadedRows" row-key="id" :loading="loadingDemo">
         <template #columns="{ columnData }">
           <Column :data="columnData" field="name" label="Name" />
           <Column :data="columnData" field="role" label="Role" />
@@ -102,11 +106,6 @@
               <Tag :variant="statusVariant[row.status]">{{ row.status }}</Tag>
             </template>
           </Column>
-        </template>
-        <template #loading>
-          <div class="datatable-demo-skeleton-rows">
-            <Skeleton v-for="n in 4" :key="n" class="datatable-demo-skeleton-row" />
-          </div>
         </template>
       </DataTable>
 
@@ -262,7 +261,7 @@
 
 <script setup lang="ts">
 import { computed, ref, shallowRef } from 'vue'
-import { Button, Column, DataTable, Input, Pagination, Skeleton, Tag } from 'vael-ui'
+import { Button, Column, DataTable, Input, Pagination, Tag } from 'vael-ui'
 import { PhMagnifyingGlass } from '@phosphor-icons/vue'
 
 const colPeople = [
@@ -398,6 +397,16 @@ const page = shallowRef(1)
 const pageSize = shallowRef(20)
 
 const loadingDemo = shallowRef(false)
+const loadedRows = shallowRef(smallSample)
+// Load starts from nothing (placeholders); Refresh keeps the rows on screen while it waits.
+function load(fromEmpty: boolean) {
+  if (fromEmpty) loadedRows.value = []
+  loadingDemo.value = true
+  setTimeout(() => {
+    loadedRows.value = smallSample
+    loadingDemo.value = false
+  }, 1500)
+}
 </script>
 
 <style scoped>
@@ -410,16 +419,6 @@ const loadingDemo = shallowRef(false)
 }
 .datatable-demo-empty-note {
   margin: 0;
-}
-.datatable-demo-skeleton-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 0.625rem;
-  padding-block: 0.25rem;
-}
-.datatable-demo-skeleton-row {
-  block-size: 1.25rem;
-  inline-size: 100%;
 }
 .datatable-demo-side-by-side {
   display: grid;

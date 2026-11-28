@@ -1,6 +1,6 @@
 <template>
   <tbody :role="roles.group" v-if="loading" :class="tbodyPart.class" :style="tbodyPart.style">
-    <tr :role="roles.row" :class="trPart().class" :style="trPart().style">
+    <tr v-if="customLoading" :role="roles.row" :class="trPart().class" :style="trPart().style">
       <td
         :role="roles.cell"
         :class="tdPart('ui-datatable-td--loading').class"
@@ -10,6 +10,58 @@
         <slot name="loading" />
       </td>
     </tr>
+    <!-- No #loading: rows shaped like the ones on their way, a bar in each column's own cell. -->
+    <template v-else>
+      <tr
+        v-for="n in loadingRows"
+        :key="n"
+        :role="roles.row"
+        :class="trPart('ui-datatable-tr--placeholder').class"
+        :style="trPart().style"
+        aria-hidden="true"
+      >
+        <td
+          v-if="selectColumnRendered"
+          :role="roles.cell"
+          :class="
+            tdPart('ui-datatable-td--select', frozenColumns > 0 && 'ui-datatable-td--frozen').class
+          "
+          :style="[tdPart().style, utilityFrozenStyle('select')]"
+        >
+          <span class="ui-datatable-placeholder ui-datatable-placeholder--box" />
+        </td>
+        <td
+          v-if="expansionColumnRendered"
+          :role="roles.cell"
+          :class="
+            tdPart('ui-datatable-td--expand', frozenColumns > 0 && 'ui-datatable-td--frozen').class
+          "
+          :style="[tdPart().style, utilityFrozenStyle('expand')]"
+        >
+          <!-- The toggle's room, so the column is as wide as it will be. -->
+          <span class="ui-datatable-placeholder-room" />
+        </td>
+        <td
+          v-for="(col, colIndex) in columns"
+          :key="String(col.field)"
+          :role="roles.cell"
+          :class="
+            tdPart(
+              isFrozenColumn(colIndex) && 'ui-datatable-td--frozen',
+              colIndex === frozenColumns - 1 && 'ui-datatable-td--frozen-end',
+            ).class
+          "
+          :style="[tdPart().style, columnStyle(col), columnFrozenStyle(colIndex)]"
+        >
+          <span
+            class="ui-datatable-placeholder"
+            :style="{
+              inlineSize: `${PLACEHOLDER_WIDTHS[(n + colIndex) % PLACEHOLDER_WIDTHS.length]}em`,
+            }"
+          />
+        </td>
+      </tr>
+    </template>
   </tbody>
 
   <tbody :role="roles.group" v-else-if="isEmpty" :class="tbodyPart.class" :style="tbodyPart.style">
@@ -368,10 +420,19 @@ export interface TableRowEntry<T> {
   key: string
 }
 
+// Bar lengths in em, by row and column: they size the columns as text would (a percentage of a
+// column sized by its header alone left the table squeezed), and read as rows rather than a grid.
+const PLACEHOLDER_WIDTHS = [6, 4.5, 7, 5]
+
 const props = defineProps<{
   colCount: number
   columns: RegisteredColumn<T>[]
+  /** Rows are on their way and there are none to show yet. */
   loading: boolean
+  /** A `#loading` slot replaces the placeholder rows. */
+  customLoading: boolean
+  /** How many placeholder rows: the page size, enough to fill a `scrollHeight`, or 5. */
+  loadingRows: number
   isEmpty: boolean
   virtualizeActive: boolean
   tableRowEntries: TableRowEntry<T>[]
