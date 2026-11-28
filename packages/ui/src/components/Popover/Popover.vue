@@ -4,10 +4,10 @@
     ref="triggerWrapper"
     class="ui-popover-trigger"
     @click="openOnTriggerClick && toggle($event)"
-    @pointerenter="hoverEnter"
-    @pointerleave="hoverLeave"
-    @focusin="focusEnter"
-    @focusout="focusLeave"
+    @pointerenter="onHover"
+    @pointerleave="onHover"
+    @focusin="onHover"
+    @focusout="onHover"
   >
     <slot name="trigger" :open="open" :setTriggerEl="setTriggerEl" />
   </span>
@@ -24,9 +24,9 @@
         v-show="open"
         ref="positioner"
         :class="positionerPart.class"
-        @pointerenter="panelEnter"
-        @pointerleave="hoverLeave"
-        @focusout="focusLeave"
+        @pointerenter="onHover"
+        @pointerleave="onHover"
+        @focusout="onHover"
         :style="[positionerStyle, { zIndex }, positionerPart.style]"
         :data-ui-theme="themeScope"
         :data-state="isClosing ? 'closing' : 'open'"
@@ -222,7 +222,8 @@ import { themeScopeKey, useThemedUi } from '../../theme'
 import { useOwnerScope, useRootScope } from '../../composables/ownerScope'
 import { vScrollMask } from '../../directives/vScrollMask'
 import { useComponentMotion } from '../../motion/useComponentMotion'
-import { loadSurface } from '../../composables/lazyParts'
+import { loadPopoverHover, loadSurface } from '../../composables/lazyParts'
+import type { PopoverHover } from '../../composables/popoverHover'
 import { whenPlaced } from '../../composables/useSelectPanelMotion'
 import type { MotionRef, PopoverMotion } from '../../motion/types'
 
@@ -297,40 +298,22 @@ function setTriggerEl(el: Element | ComponentPublicInstance<any> | null) {
   slotTriggerEl.value = el
 }
 
-// openOnTriggerHover: open after resting on the trigger, stay while on it or the panel, close a
-// moment after leaving both. Touch has no hover; keyboard focus opens it at once.
-let openTimer: ReturnType<typeof setTimeout> | undefined
-let closeTimer: ReturnType<typeof setTimeout> | undefined
-const stopTimers = () => {
-  clearTimeout(openTimer)
-  clearTimeout(closeTimer)
-}
-const hovers = (event: PointerEvent) => props.openOnTriggerHover && event.pointerType !== 'touch'
-function hoverEnter(event: PointerEvent) {
-  if (!hovers(event)) return
-  stopTimers()
-  if (!open.value) openTimer = setTimeout(() => (open.value = true), props.openDelay)
-}
-function panelEnter(event: PointerEvent) {
-  if (hovers(event)) clearTimeout(closeTimer)
-}
-function hoverLeave(event: PointerEvent) {
-  if (!hovers(event)) return
-  stopTimers()
-  if (open.value) closeTimer = setTimeout(() => requestClose('hover', event), props.closeDelay)
-}
-function focusEnter(event: FocusEvent) {
+// openOnTriggerHover's timers load with a Popover that has it, as it's set up (popoverHover.ts).
+let hover: PopoverHover | undefined
+let hoverReady: Promise<unknown> | undefined
+const loadHover = () =>
+  (hoverReady ??= loadPopoverHover().then(
+    (kit) =>
+      (hover = kit.createPopoverHover(open, props, requestClose, triggerWrapper, positionerEl)),
+  ))
+if (props.openOnTriggerHover) loadHover()
+// Events from before it arrived replay in order once it has.
+function onHover(event: Event) {
   if (!props.openOnTriggerHover) return
-  clearTimeout(closeTimer)
-  if ((event.target as Element).matches?.(':focus-visible')) open.value = true
+  if (hover) hover.on(event)
+  else void loadHover().then(() => hover!.on(event))
 }
-function focusLeave(event: FocusEvent) {
-  if (!props.openOnTriggerHover || !open.value) return
-  const to = event.relatedTarget as Node | null
-  if (to && (triggerWrapper.value?.contains(to) || positionerEl.value?.contains(to))) return
-  requestClose('hover', event)
-}
-onBeforeUnmount(stopTimers)
+onBeforeUnmount(() => hover?.stop())
 
 function toggle(event: MouseEvent) {
   // Closing from the trigger runs @open-change and beforeClose like any other close.

@@ -2,7 +2,7 @@ import '../src/style.css'
 import { userEvent } from 'vitest/browser'
 import { describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { h, nextTick, shallowRef } from 'vue'
+import { h, nextTick, onMounted, shallowRef } from 'vue'
 import Popover from '../src/components/Popover/Popover.vue'
 import PopoverFixture from './fixtures/PopoverFixture.vue'
 import PopoverOpenAtMountFixture from './fixtures/PopoverOpenAtMountFixture.vue'
@@ -348,6 +348,54 @@ describe('openOnTriggerHover', () => {
     expect(document.activeElement).toBe(trigger)
     await vi.waitFor(() => expect(shown()).toBe(true))
     await userEvent.tab({ shift: true })
+    await vi.waitFor(() => expect(shown()).toBe(false))
+  })
+
+  test('a hover in the same tick as mount still opens it, its timers not loaded yet', async () => {
+    const pointer = { bubbles: false, pointerType: 'mouse' }
+    render({
+      setup() {
+        const root = shallowRef<HTMLElement>()
+        onMounted(() =>
+          root
+            .value!.querySelector('.ui-popover-trigger')!
+            .dispatchEvent(new PointerEvent('pointerenter', pointer)),
+        )
+        return () =>
+          h('div', { ref: root }, [
+            h(
+              Popover,
+              { openOnTriggerHover: true, openDelay: 30 },
+              {
+                trigger: () => h('a', { href: '#' }, 'Alex'),
+                default: () => h('p', 'Alex Morgan'),
+              },
+            ),
+          ])
+      },
+    })
+    await vi.waitFor(() => expect(shown()).toBe(true))
+  })
+
+  test('turned on later, the first hover opens it', async () => {
+    const on = shallowRef(false)
+    const screen = await render({
+      render: () =>
+        h(
+          Popover,
+          { openOnTriggerHover: on.value, openDelay: 30 },
+          {
+            trigger: () => h('a', { href: '#', class: 'who' }, 'Alex'),
+            default: () => h('p', 'Alex Morgan'),
+          },
+        ),
+    })
+    on.value = true
+    await nextTick()
+    const trigger = screen.container.querySelector('.ui-popover-trigger')!
+    trigger.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
+    await vi.waitFor(() => expect(shown()).toBe(true))
+    trigger.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }))
     await vi.waitFor(() => expect(shown()).toBe(false))
   })
 
