@@ -161,7 +161,7 @@ import ColumnImpl from '../Column.vue'
 import { radioGroupKey } from '../RadioGroup/RadioGroup.vue'
 import { provideDataTableContext } from '../../composables/useDataTableContext'
 import type { RegisteredColumn } from '../../composables/useDataTableContext'
-import { useVirtualizer } from '../../composables/useVirtualizer'
+import { useLazyVirtualizer } from '../../composables/lazyVirtualizer'
 import { loadColumnFollow, useLazySortable } from '../../composables/useLazySortable'
 import type { SortableDropDetails } from '../../composables/useSortable'
 import DataTableHead from './DataTableHead.vue'
@@ -548,19 +548,22 @@ const virtualizeActive = computed(() => !!props.virtualize)
 const virtualizeConfig = computed(() =>
   typeof props.virtualize === 'object' ? props.virtualize : {},
 )
-const virtualizer = useVirtualizer({
-  containerEl: bodyScrollEl,
-  count: () => (virtualizeActive.value ? tableRowEntries.value.length : 0),
-  itemSize: () => virtualizeConfig.value.itemSize,
-  overscan: () => virtualizeConfig.value.overscan,
-  // Rows can wrap or stack, so measure each one unless itemSize fixes the height.
-  dynamic: () => virtualizeConfig.value.itemSize === undefined,
-  estimateSize: () => virtualizeConfig.value.estimateSize,
-  // Spacer rows: a kept row would leave a gap.
-  keepFocused: false,
-  onReachEnd: () => emit('reach-end'),
-  onReachStart: () => emit('reach-start'),
-})
+const virtualizer = useLazyVirtualizer(
+  {
+    containerEl: bodyScrollEl,
+    count: () => (virtualizeActive.value ? tableRowEntries.value.length : 0),
+    itemSize: () => virtualizeConfig.value.itemSize,
+    overscan: () => virtualizeConfig.value.overscan,
+    // Rows can wrap or stack, so measure each one unless itemSize fixes the height.
+    dynamic: () => virtualizeConfig.value.itemSize === undefined,
+    estimateSize: () => virtualizeConfig.value.estimateSize,
+    // Spacer rows: a kept row would leave a gap.
+    keepFocused: false,
+    onReachEnd: () => emit('reach-end'),
+    onReachStart: () => emit('reach-start'),
+  },
+  () => virtualizeActive.value,
+)
 const topSpacerHeight = computed(() => virtualizer.items.value[0]?.start ?? 0)
 const bottomSpacerHeight = computed(() => {
   const items = virtualizer.items.value

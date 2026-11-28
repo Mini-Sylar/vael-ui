@@ -39,6 +39,7 @@ const PER_BUILD_MODULES = new Set([
   'composables/useRememberedSelection',
   'composables/useVirtualTree',
   'composables/lazyVirtualTree',
+  'composables/lazyVirtualizer',
   'composables/indicatorStretch',
   'composables/dateText',
   'composables/useFormReset',

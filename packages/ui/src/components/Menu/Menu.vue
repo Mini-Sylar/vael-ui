@@ -369,7 +369,7 @@ import type { PopoverOpenChangeDetails } from '../../composables/usePopover'
 import { useMenu } from '../../composables/useMenu'
 import { loadSubmenuGrace } from '../../composables/lazyParts'
 import type { SubmenuGrace } from '../../composables/submenuGrace'
-import { useVirtualizer } from '../../composables/useVirtualizer'
+import { useLazyVirtualizer } from '../../composables/lazyVirtualizer'
 import { useComponentMotion } from '../../motion/useComponentMotion'
 import { whenPlaced } from '../../composables/useSelectPanelMotion'
 import { useHoverIndicator } from '../../composables/useHoverIndicator'
@@ -548,6 +548,33 @@ useRootScope(() => triggerWrapper.value)
 const level = inject(menuLevelKey, 0) + 1
 provide(menuLevelKey, level)
 
+// Long data-driven lists render only the rows in view, between two spacers.
+const VIRTUALIZE_THRESHOLD = 100
+const ROW_ESTIMATE = 36
+const virtualActive = computed(
+  () => !hasSlot('default') && (props.items?.length ?? 0) > VIRTUALIZE_THRESHOLD,
+)
+const virtualizer = useLazyVirtualizer(
+  {
+    containerEl: listEl,
+    count: () => (virtualActive.value ? props.items!.length : 0),
+    dynamic: () => virtualActive.value,
+    estimateSize: ROW_ESTIMATE,
+    // Its rows carry no data-virtual-index, so there is no row to keep: no focus listeners.
+    keepFocused: false,
+  },
+  () => virtualActive.value,
+)
+// New ref callbacks once it lands, so the rows already drawn report their height to it.
+watch(virtualizer.ready, () => rowRefs.clear(), { flush: 'sync' })
+// A long list's first open waits for it: the panel stays hidden and unplaced till then.
+let shown = false
+const placedEl = computed(() => {
+  if (!open.value) shown = false
+  else if (virtualizer.ready.value || !virtualActive.value) shown = true
+  return shown || !open.value ? positionerEl.value : null
+})
+
 const {
   positionerStyle,
   placement,
@@ -561,7 +588,7 @@ const {
 } = usePopover(open, {
   tabIntoPanel: true,
   triggerEl: triggerElRef,
-  positionerEl,
+  positionerEl: placedEl,
   side: () => props.side,
   align: () => props.align,
   sideOffset: () => props.sideOffset,
@@ -913,20 +940,6 @@ function focusEdge() {
   focusItem(rows?.[rows.length - 1])
 }
 
-// Long data-driven lists render only the rows in view, between two spacers.
-const VIRTUALIZE_THRESHOLD = 100
-const ROW_ESTIMATE = 36
-const virtualActive = computed(
-  () => !hasSlot('default') && (props.items?.length ?? 0) > VIRTUALIZE_THRESHOLD,
-)
-const virtualizer = useVirtualizer({
-  containerEl: listEl,
-  count: () => (virtualActive.value ? props.items!.length : 0),
-  dynamic: () => virtualActive.value,
-  estimateSize: ROW_ESTIMATE,
-  // Its rows carry no data-virtual-index, so there is no row to keep: no focus listeners.
-  keepFocused: false,
-})
 const renderedEntries = computed(() => {
   const items = props.items ?? []
   if (!virtualActive.value) return items.map((entry, i) => ({ entry, i }))
