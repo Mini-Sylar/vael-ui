@@ -45,7 +45,7 @@
           <Button
             v-else-if="labelFace === null"
             :class="labelPart.class"
-            :style="item === null ? undefined : labelPart.style"
+            :style="labelPart.style"
             icon
             size="sm"
             variant="ghost"
@@ -56,7 +56,7 @@
           <button
             v-else
             :class="[labelPart.class, labelFace.root.class]"
-            :style="[item === null ? undefined : labelPart.style, labelFace.root.style]"
+            :style="[labelPart.style, labelFace.root.style]"
             tabindex="-1"
             type="button"
             :data-motion="labelFace.motionOff ? 'off' : undefined"

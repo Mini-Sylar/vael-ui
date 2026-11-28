@@ -2,6 +2,8 @@ import '../src/style.css'
 import { userEvent } from 'vitest/browser'
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
+import { nextTick } from 'vue'
+import Pagination from '../src/components/Pagination/Pagination.vue'
 import PaginationFixture from './fixtures/PaginationFixture.vue'
 
 function pageButtons(container: HTMLElement): HTMLElement[] {
@@ -183,4 +185,23 @@ test('hovering the current page keeps it clear, so the indicator and its label s
   await userEvent.hover(active)
   await settled()
   expect(box(active)).toBe('rgba(0, 0, 0, 0)')
+})
+
+test('a ui.button that sets a size keeps every contrast label over its own button', async () => {
+  const screen = await render(Pagination, {
+    props: { total: 50, pageSize: 10, ui: { button: { style: { minWidth: '3rem' } } } },
+  })
+  await nextTick()
+  const list = screen.container.querySelector('.ui-pagination-list')!
+  const labels = [...list.querySelectorAll(':scope > .ui-pagination-indicator-labels > span')]
+  const items = [...list.querySelectorAll(':scope > li')].filter(
+    (li) => !li.matches('.ui-indicator, .ui-pagination-indicator, .ui-pagination-indicator-labels'),
+  )
+  expect(labels.length).toBe(items.length)
+  labels.forEach((label, i) => {
+    const at = label.getBoundingClientRect()
+    const own = items[i]!.getBoundingClientRect()
+    expect(Math.abs(at.left - own.left), `label ${i}`).toBeLessThan(1)
+    expect(Math.abs(at.width - own.width), `label ${i}`).toBeLessThan(1)
+  })
 })

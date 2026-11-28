@@ -57,6 +57,7 @@
 
 ## Fixes
 
+- **Pagination:** a `ui.button` that sets a size (a `minWidth`, say) keeps each high-contrast label over its own button. Before, the spacers standing in for the previous and next buttons didn't get it, so every label after them sat off its button.
 - **DataTable, Menu, MenuList, Tree and other lists with a sliding highlight:** when the rows under the highlight go away (a filter that leaves the table empty), the highlight goes at once instead of fading where the row was. Left there, it kept a scrolled table scrolled past its empty state, so the empty state showed cut off or not at all.
 - **Tooltip, v-tooltip:** clicking a button or link inside an interactive tooltip closes it, as pressing its trigger does, so it doesn't sit over what that click opened. A tooltip that opened at once, because another had just shown, fades out when it closes instead of vanishing; only one that hands its place to the next tooltip still goes at once.
 - **Editable:** opening your own `#edit` control focuses its text field, or whatever you mark `autofocus`, rather than the first button in it (an icon in the field's start slot).
