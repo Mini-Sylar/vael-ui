@@ -17,6 +17,8 @@ const load = () =>
   (request ??= import('../AnimatedText/AnimatedText.vue').then(
     (mod) => (ready = markRaw(mod.default)),
   ))
+/** @internal Fetches AnimatedText ahead, for text that will first show and change at once. */
+export const loadAnimatedText = load
 </script>
 
 <!-- AnimatedText, split out of the bundle: plain text with the same markup until the value first

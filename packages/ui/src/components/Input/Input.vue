@@ -27,18 +27,13 @@
       :aria-invalid="isInvalid || undefined"
       :aria-required="fieldControl.required() || undefined"
       :aria-busy="loading || undefined"
-      :data-ui-display="displayMode"
+      :data-ui-display="overlayOn ? displayMode : undefined"
       @input="onNativeInput"
       @change="onNativeChange"
       @focus="onNativeFocus"
       @blur="onNativeBlur"
     />
-    <span
-      v-if="displayMode"
-      class="ui-input-display"
-      :style="overlay.style.value"
-      aria-hidden="true"
-    >
+    <span v-if="overlayOn" class="ui-input-display" :style="overlay.style.value" aria-hidden="true">
       <span class="ui-input-display-track" :style="{ translate: `${-overlay.scroll.value.x}px 0` }">
         <slot
           name="display"
@@ -49,7 +44,7 @@
           <!-- The placeholder is the same text element, so the first value crossfades in too. -->
           <LazyAnimatedText
             :class="modelValue === '' && 'ui-input-display-placeholder'"
-            :value="modelValue === '' ? (placeholder ?? '') : modelValue"
+            :value="heldBlank ? '' : modelValue === '' ? (placeholder ?? '') : modelValue"
           />
         </slot>
       </span>
@@ -104,13 +99,16 @@ import '../../motion/timing.css'
 import {
   computed,
   inject,
+  nextTick,
   onBeforeUnmount,
+  onMounted,
   shallowRef,
   useAttrs,
   useSlots,
   useTemplateRef,
+  watch,
 } from 'vue'
-import LazyAnimatedText from '../internal/LazyAnimatedText.vue'
+import LazyAnimatedText, { loadAnimatedText } from '../internal/LazyAnimatedText.vue'
 import { useTextOverlay } from '../../composables/useTextOverlay'
 import { inputPickedKey } from '../../composables/inputPicked'
 import { useFieldControl } from '../../composables/useFieldControl'
@@ -327,7 +325,26 @@ const displayMode = computed(() => {
   if (props.type === 'password') return undefined
   return focused.value && !picked?.() ? undefined : 'value'
 })
-const overlay = useTextOverlay(inputEl, root, () => displayMode.value !== undefined)
+// Nothing to draw (no value, no placeholder): no overlay, so nothing to measure or mount. The first
+// value still fades in: the overlay mounts blank and takes the value a frame later.
+const overlayOn = computed(
+  () =>
+    displayMode.value === 'all' ||
+    (displayMode.value !== undefined && (modelValue.value !== '' || !!props.placeholder)),
+)
+const heldBlank = shallowRef(false)
+if (props.animated) {
+  // Fetched at mount, as when the overlay was always there: ready before the first value comes.
+  onMounted(() => void loadAnimatedText())
+  watch(overlayOn, (on, was) => {
+    if (!on || was || displayMode.value !== 'value' || props.placeholder) return
+    heldBlank.value = true
+    void loadAnimatedText().then(() =>
+      nextTick(() => requestAnimationFrame(() => (heldBlank.value = false))),
+    )
+  })
+}
+const overlay = useTextOverlay(inputEl, root, () => overlayOn.value)
 
 // Measures the real <input>'s offset from the frame edge, rather than assuming a fixed gap.
 function measureStartInset() {

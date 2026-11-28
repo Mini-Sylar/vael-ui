@@ -732,6 +732,30 @@ test('the first pick crossfades in from the empty field too', async () => {
   )
 })
 
+test('with no placeholder and no value, nothing is drawn over the field, and the first pick still fades in', async () => {
+  const items = [
+    { label: 'Apple', value: 'apple' },
+    { label: 'Cranberry', value: 'cranberry' },
+  ]
+  const screen = await render(Combobox, {
+    props: { items, 'aria-label': 'Fruit' },
+    global: { stubs: { transition: false } },
+  })
+  // Nothing to show: no overlay to mount or measure.
+  expect(document.querySelector('.ui-input-display')).toBeNull()
+  const input = screen.getByRole('combobox')
+  await input.click()
+  await screen.getByRole('option', { name: 'Cranberry' }).click()
+  await vi.waitFor(() =>
+    expect(
+      document.querySelector('.ui-input-display .ui-animated-text-enter-active'),
+    ).not.toBeNull(),
+  )
+  await vi.waitFor(() =>
+    expect(document.querySelector('.ui-input-display')?.textContent).toContain('Cranberry'),
+  )
+})
+
 test('with motion off a pick writes the label straight into the field', async () => {
   const items = [
     { label: 'Apple', value: 'apple' },

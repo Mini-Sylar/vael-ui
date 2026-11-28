@@ -2,9 +2,9 @@
   "Button": 6361,
   "Switch": 5128,
   "Checkbox": 4753,
-  "Input": 7179,
-  "Select": 26045,
-  "Combobox": 27980,
+  "Input": 7291,
+  "Select": 26049,
+  "Combobox": 28080,
   "Dialog": 20500,
   "Drawer": 21160,
   "Popover": 18414,
@@ -14,7 +14,7 @@
   "Tabs": 10180,
   "Accordion": 2308,
   "DataTable": 34227,
-  "DatePicker": 28471,
+  "DatePicker": 28553,
   "ConfigProvider": 4308,
-  "app (all of them)": 88177
+  "app (all of them)": 88290
 }
