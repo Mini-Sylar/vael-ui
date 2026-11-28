@@ -164,6 +164,14 @@ export function useSheetDrag(
   }
 
   /** `timing`: a release's own spring, starting at the finger's speed (`flingTiming`). */
+  // Only the transform's transition is the drag's: a reopen mid-exit keeps the engine's fade going.
+  function setTransformTransition(panel: HTMLElement, transform: string) {
+    const others = panel.style.transition
+      .split(/,(?![^(]*\))/)
+      .map((part) => part.trim())
+      .filter((part) => part && part !== 'none' && !/^(transform|all)\b/.test(part))
+    panel.style.transition = [...others, transform].join(', ')
+  }
   function moveTo(
     offset: number,
     animate: boolean,
@@ -173,11 +181,14 @@ export function useSheetDrag(
     const panel = options.panelEl.value
     if (!panel) return
     const animated = animate && !reducedMotion()
-    panel.style.transition = !animated
-      ? 'none'
-      : timing
-        ? `transform ${timing.duration}ms ${timing.easing}`
-        : TRANSITION
+    setTransformTransition(
+      panel,
+      !animated
+        ? 'transform 0s'
+        : timing
+          ? `transform ${timing.duration}ms ${timing.easing}`
+          : TRANSITION,
+    )
     panel.style.transform = `translateY(${offset}px)`
     lastAppliedOffset = offset
     if (dragging) {
@@ -427,7 +438,7 @@ export function useSheetDrag(
     const offset = offsetFor(point)
     // Origin at top edge (not center) to avoid swallowing the shift.
     panel.style.transformOrigin = '50% 0'
-    panel.style.transition = reducedMotion() ? 'none' : TRANSITION
+    setTransformTransition(panel, reducedMotion() ? 'transform 0s' : TRANSITION)
     const width = areaWidth()
     panel.style.transform = receded
       ? `translateY(${offset - NESTED_DISPLACEMENT}px) scale(${(width - NESTED_DISPLACEMENT) / width})`
