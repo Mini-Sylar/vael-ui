@@ -16,8 +16,11 @@ const inside = ([x, y]: Point, points: Point[]) => {
   return hit
 }
 
-/** @internal `onEnd` gets the row whose submenu it held and where the pointer is, once it lets go. */
-export function createSubmenuGrace(onEnd: (i: number, at: Point) => void) {
+/** @internal `onEnd` gets the row it held, and the list's row under the pointer once it lets go. */
+export function createSubmenuGrace(
+  list: () => HTMLElement | null | undefined,
+  onEnd: (i: number, j: number, row: HTMLElement | null | undefined) => void,
+) {
   let grace: { i: number; points: Point[]; at: Point; right: boolean } | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   // The timeout counts only while the pointer rests: a slow, steady move keeps it.
@@ -39,10 +42,13 @@ export function createSubmenuGrace(onEnd: (i: number, at: Point) => void) {
     grace = undefined
     clearTimeout(timer)
     document.removeEventListener('pointermove', move)
-    if (resume) onEnd(i, at)
+    if (!resume) return
+    const row = document.elementFromPoint(...at)?.closest<HTMLElement>('[data-menu-index]')
+    onEnd(i, row && list()?.contains(row) ? Number(row.dataset.menuIndex) : -1, row)
   }
   /** Holds row `i`'s submenu, from where the pointer left the row; false without a panel to aim at. */
-  function start(i: number, event: MouseEvent, panel: DOMRect | undefined) {
+  function start(i: number, event: MouseEvent, panelEl: HTMLElement | null | undefined) {
+    const panel = panelEl?.getBoundingClientRect()
     if (!panel?.width) return false
     // Heading right, its near edge is its left; a little behind the exit point allows for a wobble.
     const right = panel.left >= event.clientX

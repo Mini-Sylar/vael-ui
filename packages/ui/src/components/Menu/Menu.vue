@@ -710,24 +710,25 @@ function submenuRef(i: number) {
 let grace: SubmenuGrace | undefined
 function loadGrace() {
   if (grace || typeof window === 'undefined') return
-  void loadSubmenuGrace().then((kit) => (grace ??= kit.createSubmenuGrace(afterGrace)))
+  void loadSubmenuGrace().then(
+    (kit) => (grace ??= kit.createSubmenuGrace(() => listEl.value, afterGrace)),
+  )
 }
 // Let go by leaving the triangle or resting, the row under the pointer counts as entered now.
-function afterGrace(i: number, at: [number, number]) {
-  const row = document.elementFromPoint(...at)?.closest<HTMLElement>('[data-menu-index]')
-  const j = row && listEl.value?.contains(row) ? Number(row.dataset.menuIndex) : -1
+function afterGrace(i: number, j: number, row: HTMLElement | null | undefined) {
   const entry = props.items?.[j]
   if (j !== i && entry && !isSeparator(entry) && entry.items) onRowMouseEnter(j, entry.disabled)
   else if (!panelHovered[i]) scheduleClose(i)
   if (row && j !== i) focusItem(row, { preventScroll: true })
 }
 onBeforeUnmount(() => grace?.end())
+// Fetched once the items have a submenu, so it's ready before the pointer first leaves a row.
+watchEffect(() => props.items?.some((entry) => !isSeparator(entry) && entry.items) && loadGrace())
 
 // Debounce open to avoid flickering on pointer pass-through.
 function onRowMouseEnter(i: number, disabled?: boolean) {
   if (disabled) return
   rowHovered[i] = true
-  loadGrace()
   // On the way to another row's submenu: noted, acted on once the pointer leaves the triangle.
   const held = grace?.holding()
   if (held !== undefined && held !== i) return
@@ -743,14 +744,7 @@ function onRowMouseEnter(i: number, disabled?: boolean) {
 function onRowMouseLeave(i: number, event?: MouseEvent) {
   rowHovered[i] = false
   clearTimeout(openTimer)
-  if (
-    !(
-      submenuOpen[i] &&
-      event &&
-      grace?.start(i, event, submenus[i]?.panelEl?.getBoundingClientRect())
-    )
-  )
-    scheduleClose(i)
+  if (!(submenuOpen[i] && event && grace?.start(i, event, submenus[i]?.panelEl))) scheduleClose(i)
   updateActive()
 }
 // Submenu's panel receives these via fallthrough attrs (inheritAttrs:false).
