@@ -8,6 +8,7 @@ import ButtonFixture from './fixtures/ButtonFixture.vue'
 import ButtonSlotToggle from './fixtures/ButtonSlotToggle.vue'
 import { contrast } from './utils/contrast'
 import Button from '../src/components/Button/Button.vue'
+import AnimatedText from '../src/components/AnimatedText/AnimatedText.vue'
 import { h, nextTick, shallowRef } from 'vue'
 import { userEvent } from 'vitest/browser'
 import ConfigProvider from '../src/components/ConfigProvider/ConfigProvider.vue'
@@ -203,6 +204,33 @@ test('inline loader: a press duration written in seconds (as a minified styleshe
       .find((a) => 'width' in (a.effect as KeyframeEffect).getKeyframes()[0]!)
     expect(widthRun?.effect?.getComputedTiming().duration).toBe(160)
   })
+})
+
+test('inline loader: a label in AnimatedText grows the button smoothly, with no jump at the end', async () => {
+  const loading = shallowRef(false)
+  await render(() =>
+    h(Button, { loading: loading.value, loader: 'inline' }, () =>
+      h(AnimatedText, { value: loading.value ? 'Publishing…' : 'Publish' }),
+    ),
+  )
+  await sleep(200)
+  const button = document.querySelector<HTMLElement>('.ui-button')!
+  const widths: number[] = []
+  loading.value = true
+  await new Promise<void>((done) => {
+    const t0 = performance.now()
+    const tick = () => {
+      widths.push(button.getBoundingClientRect().width)
+      if (performance.now() - t0 < 400) requestAnimationFrame(tick)
+      else done()
+    }
+    tick()
+  })
+  const total = widths.at(-1)! - widths[0]!
+  const steps = widths.slice(1).map((w, i) => w - widths[i]!)
+  expect(total).toBeGreaterThan(10)
+  // No single frame covers most of the way (the old jump came after the ease ended).
+  expect(Math.max(...steps)).toBeLessThan(total * 0.6)
 })
 
 test('loading keeps focus in the button (aria-disabled, not native disabled) and guards re-entrant clicks', async () => {

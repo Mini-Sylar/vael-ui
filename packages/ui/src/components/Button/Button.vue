@@ -556,7 +556,12 @@ function settleLoading(
   if (!now) leaveTimer = setTimeout(() => root.removeAttribute('data-loader-leaving'), ms)
   if (motionOff() || prefersReducedMotion()) return
   const easing = style.getPropertyValue('--ui-ease-out').trim() || 'ease-out'
-  const after = root.getBoundingClientRect().width
+  let after = root.getBoundingClientRect().width
+  // An AnimatedText inside eases to its new width itself: aim for where it's going, not where it is.
+  for (const sizing of root.querySelectorAll<HTMLElement>('[data-sizing]')) {
+    const target = Number.parseFloat(sizing.style.inlineSize)
+    if (Number.isFinite(target)) after += target - sizing.getBoundingClientRect().width
+  }
   if (Math.abs(after - before) >= 0.5) {
     // Its own width property, whatever its box-sizing; growing, what isn't revealed yet is clipped.
     const edges =
