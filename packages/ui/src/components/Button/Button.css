@@ -28,10 +28,6 @@
     /* `--ui-button-press-scale` sets how far a press shrinks the button, less on a `block` one so a wide button moves only a few pixels. */
     --ui-button-press-scale: 0.97;
   }
-  /* A wide button moves the same few pixels a small one does, not a squeeze across its width. */
-  .ui-button--block {
-    --ui-button-press-scale: 0.985;
-  }
   .ui-button::before {
     content: '';
     position: absolute;
@@ -124,6 +120,8 @@
   .ui-button--block {
     display: flex;
     inline-size: 100%;
+    /* A wide button moves the same few pixels a small one does, not a squeeze across its width. */
+    --ui-button-press-scale: 0.985;
   }
 
   .ui-button--pill {
@@ -218,7 +216,7 @@
   .ui-button[data-hold='holding']:not([data-motion='off'])::before,
   .ui-button[data-hold='holding']:not([data-motion='off']) .ui-button-inner,
   .ui-button[data-hold='holding']:not([data-motion='off']) .ui-button-hold {
-    scale: var(--ui-button-press-scale, 0.97);
+    scale: var(--ui-button-press-scale);
   }
   .ui-button:active:not(:disabled):not(.ui-button--disabled):not(.ui-button--loading),
   .ui-button[data-hold='holding'] {
@@ -229,7 +227,6 @@
   .ui-button[data-hold] {
     -webkit-touch-callout: none;
     touch-action: manipulation;
-    user-select: none;
   }
   .ui-button-hold {
     position: absolute;
@@ -332,15 +329,13 @@
   /* The label's room for accents and descenders, kept by the parts that clip around it too: a
      one-line button (block-size: auto) is no taller than its text. */
   .ui-button-inner,
-  .ui-button-content {
+  .ui-button-content,
+  .ui-button-label {
     padding-block: 0.35em;
     margin-block: -0.35em;
   }
   .ui-button-label {
     display: inline-block;
-    /* Room for the accents and descenders a truncated label clips; the margin gives it back. */
-    padding-block: 0.35em;
-    margin-block: -0.35em;
   }
   @supports (text-box-trim: trim-both) {
     .ui-button-label {
