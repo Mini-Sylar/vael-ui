@@ -1,7 +1,7 @@
 import '../src/style.css'
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { defineComponent, h, nextTick, shallowRef, withDirectives } from 'vue'
+import { Transition, defineComponent, h, nextTick, shallowRef, withDirectives } from 'vue'
 import { vScrollMask } from '../src/directives/vScrollMask'
 
 const frame = () => new Promise(requestAnimationFrame)
@@ -54,9 +54,68 @@ test('without scroll-driven animation support, the fade follows scroll position 
   expect(el.style.getPropertyValue('--fade-left-end')).toBe('9%')
   expect(el.style.getPropertyValue('--fade-right-start')).toBe('100%')
 
+  // Unmounted, it keeps its look for a leaving panel, but stops following the scroll.
   screen.unmount()
-  expect(el.style.getPropertyValue('--fade-left-end')).toBe('')
+  el.scrollLeft = 0
+  el.dispatchEvent(new Event('scroll'))
+  expect(el.style.getPropertyValue('--fade-left-end')).toBe('9%')
+})
+
+test('turned off, the fade and its variables are cleared', async () => {
+  vi.spyOn(CSS, 'supports').mockReturnValue(false)
+  const on = shallowRef<'x' | false>('x')
+  const Scroller = defineComponent({
+    setup: () => () =>
+      withDirectives(
+        h(
+          'div',
+          {
+            'data-testid': 'scroller',
+            style: 'width: 200px; overflow-x: auto; white-space: nowrap',
+          },
+          h('div', { style: 'display: inline-block; width: 1000px; height: 20px' }),
+        ),
+        [[vScrollMask, on.value]],
+      ),
+  })
+  const screen = await render(Scroller)
+  const el = screen.container.querySelector<HTMLElement>('[data-testid="scroller"]')!
+  expect(el.classList.contains('scroll-fade-x')).toBe(true)
+  on.value = false
+  await nextTick()
+  expect(el.classList.contains('scroll-fade-x')).toBe(false)
   expect(el.classList.contains('scroll-fade-manual')).toBe(false)
+  expect(el.style.getPropertyValue('--fade-left-end')).toBe('')
+  expect(el.style.getPropertyValue('--ui-scroll-bar-x')).toBe('')
+})
+
+test('a panel leaving through a transition keeps its fade until it is gone', async () => {
+  const open = shallowRef(true)
+  const Panel = defineComponent({
+    setup: () => () =>
+      h(Transition, { duration: 300 }, () =>
+        open.value
+          ? withDirectives(
+              h(
+                'div',
+                { 'data-testid': 'scroller', style: 'height: 100px; overflow-y: auto' },
+                h('div', { style: 'height: 1000px' }),
+              ),
+              [[vScrollMask, 'y']],
+            )
+          : null,
+      ),
+  })
+  const screen = await render(Panel, { global: { stubs: { transition: false } } })
+  const el = screen.container.querySelector<HTMLElement>('[data-testid="scroller"]')!
+  expect(el.classList.contains('scroll-fade')).toBe(true)
+  open.value = false
+  await nextTick()
+  await frame()
+  // Still on screen for its exit, still faded.
+  expect(el.isConnected).toBe(true)
+  expect(el.classList.contains('scroll-fade')).toBe(true)
+  screen.unmount()
 })
 
 test('with scroll-driven animation support, no scroll listener or inline variables are used', async () => {
@@ -127,7 +186,6 @@ test("the scrollbar's strip stays out of the fade: its own width, none when hidd
     // An overlay scrollbar (0 here) takes no room, so content runs under it: no strip.
     expect(own.style.getPropertyValue('--ui-scroll-bar-y')).toBe(`${bar}px`)
     bordered.unmount()
-    expect(own.style.getPropertyValue('--ui-scroll-bar-y')).toBe('')
 
     const hidden = await mountScroller('x', { style: '; scrollbar-width: none' })
     await nextTick()

@@ -156,7 +156,9 @@ function start(el: HTMLElement, axis: ScrollMaskAxis) {
   })
 }
 
-function stop(el: HTMLElement) {
+// `keepLook`: the element is being unmounted, not unmasked. A leaving panel stays on screen for its
+// exit, so its fade stays as it was until the element goes.
+function stop(el: HTMLElement, keepLook = false) {
   const entry = state.get(el)
   if (entry) {
     entry.observer.disconnect()
@@ -164,10 +166,11 @@ function stop(el: HTMLElement) {
     cancelAnimationFrame(entry.frame)
     if (entry.onScroll) {
       el.removeEventListener('scroll', entry.onScroll)
-      for (const property of FADE_PROPERTIES) el.style.removeProperty(property)
+      if (!keepLook) for (const property of FADE_PROPERTIES) el.style.removeProperty(property)
     }
   }
   state.delete(el)
+  if (keepLook) return
   el.classList.remove('scroll-fade', 'scroll-fade-x', 'scroll-fade-manual')
   el.style.removeProperty('--ui-scroll-bar-y')
   el.style.removeProperty('--ui-scroll-bar-x')
@@ -183,7 +186,7 @@ export const vScrollMask: Directive<HTMLElement, ScrollMaskValue> = {
     else start(el, resolveAxis(binding.value, binding.modifiers))
   },
   unmounted(el) {
-    stop(el)
+    stop(el, true)
   },
 }
 
@@ -206,5 +209,5 @@ export function vScrollMaskVapor(
     if (current === false) stop(el)
     else start(el, resolveAxis(current, picked))
   })
-  return () => stop(el)
+  return () => stop(el, true)
 }
