@@ -177,7 +177,7 @@ test('Separator: the label names the separator', async () => {
 })
 
 // 6. Resizable always has a maximum and a localized default name.
-test('Resizable: aria-valuemax is the room the container gives it when there is no max', async () => {
+test('Resizable: aria-valuemax is the whole container when there is no max, else max as its share', async () => {
   const screen = await render(() =>
     h('div', { style: 'inline-size: 600px; display: flex' }, [
       h(Resizable, { size: 200 }, () => 'Panel'),
@@ -185,12 +185,15 @@ test('Resizable: aria-valuemax is the room the container gives it when there is 
   )
   const handle = screen.getByRole('separator', { name: 'Resize' })
   await expect.element(handle).toBeInTheDocument()
-  await vi.waitFor(() => expect(handle.element().getAttribute('aria-valuemax')).toBe('600'))
+  await vi.waitFor(() => expect(handle.element().getAttribute('aria-valuemax')).toBe('100'))
 
-  const bounded = await render(() => h(Resizable, { size: 200, max: 400 }, () => 'Panel'))
-  expect(bounded.container.querySelector('[role="separator"]')!.getAttribute('aria-valuemax')).toBe(
-    '400',
+  const bounded = await render(() =>
+    h('div', { style: 'inline-size: 800px; display: flex' }, [
+      h(Resizable, { size: 200, max: 400 }, () => 'Panel'),
+    ]),
   )
+  const boundedHandle = bounded.container.querySelector('[role="separator"]')!
+  await vi.waitFor(() => expect(boundedHandle.getAttribute('aria-valuemax')).toBe('50'))
 })
 
 test('Resizable: the default name comes from the messages', async () => {

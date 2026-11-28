@@ -198,3 +198,16 @@ test('Resizable: --ui-resizable-handle-color colours the handle line while it is
   handle.setAttribute('data-active', '')
   expect(getComputedStyle(handle, '::after').backgroundColor).toBe('rgb(4, 5, 6)')
 })
+
+test('the handle reads as the panel’s share of its container, while size stays in pixels', async () => {
+  const screen = await render(() =>
+    h('div', { style: 'display: flex; width: 400px' }, [
+      h(Resizable, { size: 200, min: 80, max: 320 }, () => 'Panel'),
+    ]),
+  )
+  const handle = screen.container.querySelector<HTMLElement>('[role="separator"]')!
+  await vi.waitFor(() => expect(handle.getAttribute('aria-valuenow')).toBe('50'))
+  expect(handle.getAttribute('aria-valuemin')).toBe('20')
+  expect(handle.getAttribute('aria-valuemax')).toBe('80')
+  expect(handle.getAttribute('aria-valuetext')).toMatch(/50\s?%/)
+})

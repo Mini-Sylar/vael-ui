@@ -25,9 +25,10 @@
       :data-active="(isDragging && grabbed === side) || undefined"
       role="separator"
       :aria-orientation="direction === 'horizontal' ? 'vertical' : 'horizontal'"
-      :aria-valuenow="Math.round(modelValue)"
-      :aria-valuemin="min"
-      :aria-valuemax="valueMax"
+      :aria-valuenow="share(modelValue)"
+      :aria-valuemin="share(min)"
+      :aria-valuemax="share(valueMax)"
+      :aria-valuetext="shareText"
       :aria-label="labelOf(side)"
       :aria-controls="boxId"
       :tabindex="disabled ? -1 : 0"
@@ -329,6 +330,19 @@ useResizeObserver(
 // reaches its container's edge there's nothing past it to grab, and the outer half would only push
 // the page sideways: there, it tucks inside.
 const flushOf = reactive<Record<ResizeEdge, boolean>>({ start: false, end: false })
+// The handle reports the panel's share of its container, in percent, as a splitter's value is
+// read: "51 percent" tells a screen reader user the split, a pixel count doesn't. `size` stays px.
+const containerSize = shallowRef(0)
+const share = (px: number) =>
+  containerSize.value > 0 ? Math.round((px / containerSize.value) * 1000) / 10 : Math.round(px)
+const shareText = computed(() =>
+  containerSize.value > 0
+    ? new Intl.NumberFormat(document.documentElement.lang || undefined, {
+        style: 'percent',
+        maximumFractionDigits: 0,
+      }).format(modelValue.value / containerSize.value)
+    : undefined,
+)
 function measureFlush() {
   const panel = root.value
   const parent = panel?.parentElement
@@ -340,6 +354,9 @@ function measureFlush() {
   const rtl = horizontal && style.direction === 'rtl'
   const pad = (side: 'Left' | 'Right' | 'Top' | 'Bottom') =>
     Number.parseFloat(style[`padding${side}`]) + Number.parseFloat(style[`border${side}Width`])
+  containerSize.value = horizontal
+    ? room.width - pad('Left') - pad('Right')
+    : room.height - pad('Top') - pad('Bottom')
   for (const side of edges.value) {
     // The edge the handle is on, in screen terms, against the container's content edge there.
     const towardEnd = (side === 'end') !== rtl
