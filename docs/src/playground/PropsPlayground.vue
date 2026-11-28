@@ -132,7 +132,7 @@
                 :is="activeComponent"
                 :key="resetKey"
                 v-bind="boundProps"
-                :data="boundProps.loading ? [] : DATATABLE_PLACEHOLDER_ROWS"
+                :data="dataTableRows"
                 row-key="id"
               >
                 <template #columns="{ columnData }">
@@ -1646,6 +1646,10 @@ watch(
   },
 )
 
+// DataTable's `loading` shows a first load: no rows yet, so its placeholders draw.
+const dataTableRows = computed(() =>
+  (boundProps.value as { loading?: boolean }).loading ? [] : DATATABLE_PLACEHOLDER_ROWS,
+)
 const boundProps = computed(() => ({
   // A cleared text control means unset; an empty string would render an empty aria-label.
   ...Object.fromEntries(Object.entries(values).filter(([, v]) => v !== '')),
