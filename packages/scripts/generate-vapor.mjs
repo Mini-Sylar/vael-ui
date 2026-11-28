@@ -61,6 +61,7 @@ const PER_BUILD_MODULES = new Set([
   'composables/loaderType',
   'composables/numberParts',
   'composables/useTextOverlay',
+  'composables/watchResize',
   'motion/styleHolder',
   'motion/hook',
 ])

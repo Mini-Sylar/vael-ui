@@ -19,7 +19,7 @@ import './ScrollArea.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
 import { computed, onScopeDispose, shallowRef, useAttrs, useTemplateRef } from 'vue'
-import { useResizeObserver } from '@vueuse/core'
+import { watchResize } from '../../composables/watchResize'
 import { useScrollState } from '../../composables/useScrollState'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
@@ -115,7 +115,7 @@ const atStart = computed(() => arrivedState.left)
 const atEnd = computed(() => arrivedState.right)
 
 // A size change with no scroll (a height transition, new content) moves the edges too.
-useResizeObserver(viewport, () => measure())
+watchResize(viewport, () => measure())
 
 function scrollTo(options: ScrollToOptions) {
   viewport.value?.scrollTo(options)

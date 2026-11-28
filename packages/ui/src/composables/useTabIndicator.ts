@@ -9,7 +9,6 @@ import {
   watch,
 } from 'vue'
 import type { MaybeRefOrGetter, Ref, ShallowRef, WatchSource } from 'vue'
-import { useResizeObserver } from '@vueuse/core'
 import type { ElRef } from './dom'
 import { injectDefaults, isOutside } from '../config'
 import type { SpringHandle } from '../motion/useSpringValue'
@@ -26,6 +25,7 @@ let loadingStretch: Promise<unknown> | undefined
 const loadStretch = () =>
   (loadingStretch ??= import('./indicatorStretch').then((m) => (stretch$ = m)))
 import { isRtl, prefersReducedMotion } from './dom'
+import { watchResize } from './watchResize'
 
 /**
  * How a sliding indicator moves: `'glide'` (a CSS transition, the default), `'instant'`, or a
@@ -523,7 +523,7 @@ export function useTabIndicator(
       }
   }
 
-  useResizeObserver(options.listEl, (entries) => {
+  watchResize(options.listEl, (entries) => {
     for (const entry of entries) borders.delete(entry.target as HTMLElement)
     measure()
   })

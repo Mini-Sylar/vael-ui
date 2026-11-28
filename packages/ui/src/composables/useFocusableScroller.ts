@@ -1,6 +1,7 @@
 import { toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
-import { useMutationObserver, useResizeObserver } from '@vueuse/core'
+import { useMutationObserver } from '@vueuse/core'
+import { watchResize } from './watchResize'
 import type { ElRef } from './dom'
 
 const TABBABLE =
@@ -41,7 +42,7 @@ export function useFocusableScroller(
     }
   }
 
-  useResizeObserver(el, update)
+  watchResize(el, update)
   useMutationObserver(el, update, {
     childList: true,
     subtree: true,

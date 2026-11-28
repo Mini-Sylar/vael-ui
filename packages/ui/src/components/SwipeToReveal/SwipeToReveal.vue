@@ -70,7 +70,7 @@ import {
   useTemplateRef,
   watch,
 } from 'vue'
-import { useResizeObserver } from '@vueuse/core'
+import { watchResize } from '../../composables/watchResize'
 import { useComponentHaptic } from '../../composables/componentHaptic'
 import { useSwipeReveal } from '../../composables/useSwipeReveal'
 import type { SwipeRevealSide } from '../../composables/useSwipeReveal'
@@ -153,8 +153,8 @@ const trailingActionsEl = useTemplateRef<HTMLElement>('trailingActionsEl')
 // The actions' widths, kept by an observer so an open row follows a panel that resizes.
 const leadingWidth = shallowRef<number>()
 const trailingWidth = shallowRef<number>()
-useResizeObserver(leadingActionsEl, ([entry]) => (leadingWidth.value = widthOf(entry!)))
-useResizeObserver(trailingActionsEl, ([entry]) => (trailingWidth.value = widthOf(entry!)))
+watchResize(leadingActionsEl, ([entry]) => (leadingWidth.value = widthOf(entry!)))
+watchResize(trailingActionsEl, ([entry]) => (trailingWidth.value = widthOf(entry!)))
 const widthOf = (entry: ResizeObserverEntry) =>
   entry.borderBoxSize?.[0]?.inlineSize ?? (entry.target as HTMLElement).offsetWidth
 const haptic = useComponentHaptic()

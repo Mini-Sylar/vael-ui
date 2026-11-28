@@ -1,6 +1,7 @@
 import { onMounted, onScopeDispose, nextTick, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
-import { useEventListener, useResizeObserver } from '@vueuse/core'
+import { useEventListener } from '@vueuse/core'
+import { watchResize } from './watchResize'
 import { ssrWindow } from '../ssr'
 import type { ElRef } from './dom'
 import { prefersReducedMotion } from './dom'
@@ -464,7 +465,7 @@ export function useDock(
   onMounted(() => {
     nextTick(measure)
   })
-  useResizeObserver(rootEl, () => measure())
+  watchResize(rootEl, () => measure())
   watch(
     () => toValue(itemCount),
     () => nextTick(measure),

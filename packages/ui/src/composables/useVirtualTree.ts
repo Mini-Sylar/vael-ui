@@ -1,6 +1,7 @@
 import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 import type { ComputedRef } from 'vue'
-import { defaultWindow, useEventListener, useResizeObserver } from '@vueuse/core'
+import { defaultWindow, useEventListener } from '@vueuse/core'
+import { watchResize } from './watchResize'
 import {
   DEFAULT_FOLD_SPRING,
   foldFrameTime,
@@ -355,7 +356,7 @@ export function useVirtualTree<R extends VirtualTreeRow>(options: UseVirtualTree
   // Any scroll in the page may move the rows; read where they show at once, before the frame paints.
   useEventListener(defaultWindow, 'scroll', readRegion, { capture: true, passive: true })
   useEventListener(defaultWindow, 'resize', readRegion, { passive: true })
-  useResizeObserver(() => options.rowsEl() ?? null, readRegion)
+  watchResize(() => options.rowsEl() ?? null, readRegion)
   watch(
     () => options.enabled() && options.rowsEl(),
     (block) => {

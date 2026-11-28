@@ -1,6 +1,7 @@
 import { effectScope, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
-import { useEventListener, useResizeObserver } from '@vueuse/core'
+import { useEventListener } from '@vueuse/core'
+import { watchResize } from './watchResize'
 import type { ElRef } from './dom'
 import { prefersReducedMotion } from './dom'
 import { createVelocityTracker, dampen, DRAG_THRESHOLD } from './gesture'
@@ -486,7 +487,7 @@ export function useSheetDrag(
         'resize',
         onAreaResize,
       )
-      useResizeObserver(
+      watchResize(
         () => (active.value ? (toValue(options.bounds) ?? undefined) : undefined),
         onAreaResize,
       )
