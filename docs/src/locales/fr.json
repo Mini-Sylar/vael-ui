@@ -333,6 +333,8 @@
       "easeIndicator": "Courbe du surlignage de survol.",
       "indicatorBg": "Couleur du surlignage de survol. Définissez-la plutôt qu'un fond :hover sur la ligne, qui recouvrirait le surlignage.",
       "durationPress": "Durée du retour visuel à l'appui.",
+      "durationPressRelease": "Durée du retour d'un appui une fois relâché.",
+      "easePressRelease": "Le ressort sur lequel un appui revient : sans rebond notable, un clic rapide se lit comme un seul appui arrondi.",
       "durationToast": "Durée d'entrée d'un toast.",
       "durationToastExit": "Durée de sortie d'un toast.",
       "durationTooltip": "Durée d'ouverture d'une info-bulle.",

@@ -394,6 +394,16 @@ const motionRows = computed<TokenRow[]>(() => [
     description: t('stylingLayers.rows.durationPress'),
   },
   {
+    name: '--ui-duration-press-release',
+    value: '300ms',
+    description: t('stylingLayers.rows.durationPressRelease'),
+  },
+  {
+    name: '--ui-ease-press-release',
+    value: 'linear(…)',
+    description: t('stylingLayers.rows.easePressRelease'),
+  },
+  {
     name: '--ui-duration-enter',
     value: '200ms',
     description: t('stylingLayers.rows.durationEnter'),

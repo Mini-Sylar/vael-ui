@@ -340,6 +340,8 @@
       "easeIndicator": "ホバーハイライトのイージング。",
       "indicatorBg": "ホバーハイライトの色。行の :hover 背景はハイライトの上に描かれるため、代わりにこれを設定してください。",
       "durationPress": "押したときのフィードバックの時間。",
+      "durationPressRelease": "離したあと、押した状態が戻るまでの時間。",
+      "easePressRelease": "押した状態が戻るときのスプリング。跳ね返りはほぼなく、素早いクリックがひとつの丸い押下として感じられます。",
       "durationToast": "トーストが現れるときの時間。",
       "durationToastExit": "トーストが消えるときの時間。",
       "durationTooltip": "ツールチップが開くときの時間。",

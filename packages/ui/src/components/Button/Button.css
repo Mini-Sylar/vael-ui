@@ -24,7 +24,9 @@
     background: none;
     isolation: isolate;
     /* Pressing goes down at once; letting go rises on a spring. Every layer reads this. */
-    --ui-button-press-timing: var(--ui-duration-press-release) var(--ui-ease-press-release);
+    --ui-press-timing: var(--ui-duration-press-release) var(--ui-ease-press-release);
+    /* `--ui-button-press-scale` sets how far a press shrinks the button, less on a `block` one so a wide button moves only a few pixels. */
+    --ui-button-press-scale: 0.97;
   }
   /* A wide button moves the same few pixels a small one does, not a squeeze across its width. */
   .ui-button--block {
@@ -39,7 +41,7 @@
     border-radius: inherit;
     background: var(--ui-button-bg, transparent);
     transition:
-      scale var(--ui-button-press-timing),
+      scale var(--ui-press-timing),
       background-color var(--ui-duration-press) ease,
       border-color var(--ui-duration-press) ease;
   }
@@ -220,7 +222,7 @@
   }
   .ui-button:active:not(:disabled):not(.ui-button--disabled):not(.ui-button--loading),
   .ui-button[data-hold='holding'] {
-    --ui-button-press-timing: var(--ui-duration-press) var(--ui-ease-out);
+    --ui-press-timing: var(--ui-duration-press) var(--ui-ease-out);
   }
 
   /* hold: a fill sweeps across while you hold, linear so it reads as time, and snaps back on release. */
@@ -240,7 +242,7 @@
     pointer-events: none;
     transition:
       clip-path 200ms var(--ui-ease-out),
-      scale var(--ui-button-press-timing);
+      scale var(--ui-press-timing);
   }
   .ui-button-hold:dir(rtl) {
     clip-path: inset(0 0 0 100%);
@@ -259,7 +261,7 @@
   .ui-button[data-hold='holding'] .ui-button-hold {
     transition:
       clip-path var(--ui-hold-duration) linear,
-      scale var(--ui-button-press-timing);
+      scale var(--ui-press-timing);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -318,7 +320,7 @@
     flex: 1;
     min-inline-size: 0;
     will-change: transform;
-    transition: scale var(--ui-button-press-timing);
+    transition: scale var(--ui-press-timing);
   }
   /* `truncate` (or overflow + text-overflow) on the button reaches the label. */
   .ui-button-inner,

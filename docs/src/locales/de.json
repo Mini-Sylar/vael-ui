@@ -333,6 +333,8 @@
       "easeIndicator": "Easing-Kurve der Hover-Hervorhebung.",
       "indicatorBg": "Farbe der Hover-Hervorhebung. Setzen Sie sie statt eines :hover-Hintergrunds auf der Zeile, der die Hervorhebung überdecken würde.",
       "durationPress": "Dauer des Feedbacks beim Drücken.",
+      "durationPressRelease": "Wie lange ein Druck nach dem Loslassen braucht, um zurückzufedern.",
+      "easePressRelease": "Die Feder, auf der ein Druck zurückkommt: praktisch ohne Nachschwingen, sodass ein kurzer Klick wie ein einziger runder Druck wirkt.",
       "durationToast": "Dauer des Einblendens eines Toasts.",
       "durationToastExit": "Dauer des Ausblendens eines Toasts.",
       "durationTooltip": "Dauer des Öffnens eines Tooltips.",

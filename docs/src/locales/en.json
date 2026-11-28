@@ -233,6 +233,8 @@
       "easeDrawer": "Easing for slides from an edge, such as drawers and sheets.",
       "durationDrawer": "How long a drawer or sheet takes to slide open.",
       "durationPress": "Duration of press feedback.",
+      "durationPressRelease": "How long a press takes to rise back after you let go.",
+      "easePressRelease": "The spring a press rises back on: no bounce to speak of, so a quick click reads as one rounded press.",
       "durationEnter": "Duration of opening and entering.",
       "durationExit": "Duration of closing and leaving.",
       "durationIndicator": "How long the hover highlight in lists and menus takes to glide to the next row.",

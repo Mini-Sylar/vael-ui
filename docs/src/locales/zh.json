@@ -340,6 +340,8 @@
       "easeIndicator": "悬停高亮的缓动曲线。",
       "indicatorBg": "悬停高亮的颜色。请设置它，而不是给行设置 :hover 背景，后者会盖在高亮之上。",
       "durationPress": "按下反馈的持续时间。",
+      "durationPressRelease": "松开后，按下效果回弹所用的时间。",
+      "easePressRelease": "按下效果回弹所用的弹簧：几乎没有回弹，所以快速点击读起来是一次圆润的按压。",
       "durationToast": "toast 进入时的动画时长。",
       "durationToastExit": "toast 离开时的动画时长。",
       "durationTooltip": "工具提示打开时的动画时长。",

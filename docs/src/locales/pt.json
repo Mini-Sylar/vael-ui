@@ -340,6 +340,8 @@
       "easeIndicator": "Easing do destaque de hover.",
       "indicatorBg": "Cor do destaque de hover. Defina-a em vez de um fundo :hover na linha, que pintaria por cima do destaque.",
       "durationPress": "Duração do feedback ao pressionar.",
+      "durationPressRelease": "Quanto tempo uma pressão leva para voltar depois que você solta.",
+      "easePressRelease": "A mola em que uma pressão volta: sem quique perceptível, então um clique rápido parece uma única pressão arredondada.",
       "durationToast": "Duração da entrada de um toast.",
       "durationToastExit": "Duração da saída de um toast.",
       "durationTooltip": "Duração da abertura de uma tooltip.",

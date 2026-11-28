@@ -340,6 +340,8 @@
       "easeIndicator": "Easing del resaltado de hover.",
       "indicatorBg": "Color del resaltado de hover. Defínelo en lugar de un fondo :hover en la fila, que se pintaría encima del resaltado.",
       "durationPress": "Duración de la respuesta al presionar.",
+      "durationPressRelease": "Cuánto tarda una pulsación en volver al soltarla.",
+      "easePressRelease": "El muelle con el que vuelve una pulsación: sin rebote apreciable, así un clic rápido se lee como una sola pulsación redonda.",
       "durationToast": "Duración de la entrada de un toast.",
       "durationToastExit": "Duración de la salida de un toast.",
       "durationTooltip": "Duración de la apertura de un tooltip.",

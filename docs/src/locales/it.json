@@ -340,6 +340,8 @@
       "easeIndicator": "Easing dell'evidenziazione al passaggio.",
       "indicatorBg": "Colore dell'evidenziazione al passaggio. Impostalo invece di uno sfondo :hover sulla riga, che coprirebbe l'evidenziazione.",
       "durationPress": "Durata del feedback alla pressione.",
+      "durationPressRelease": "Quanto impiega una pressione a tornare su quando la rilasci.",
+      "easePressRelease": "La molla su cui torna una pressione: senza rimbalzo apprezzabile, così un clic rapido si legge come un'unica pressione morbida.",
       "durationToast": "Durata dell'entrata di un toast.",
       "durationToastExit": "Durata dell'uscita di un toast.",
       "durationTooltip": "Durata dell'apertura di un tooltip.",
