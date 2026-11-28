@@ -924,6 +924,8 @@ const virtualizer = useVirtualizer({
   count: () => (virtualActive.value ? props.items!.length : 0),
   dynamic: () => virtualActive.value,
   estimateSize: ROW_ESTIMATE,
+  // Its rows carry no data-virtual-index, so there is no row to keep: no focus listeners.
+  keepFocused: false,
 })
 const renderedEntries = computed(() => {
   const items = props.items ?? []

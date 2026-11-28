@@ -1,7 +1,7 @@
 import { computed, nextTick, onScopeDispose, shallowRef, toValue, watch } from 'vue'
 import type { ComponentPublicInstance, MaybeRefOrGetter, Ref } from 'vue'
-import { tryOnMounted, useEventListener, useResizeObserver } from '@vueuse/core'
 import { focusTargetIn, getFocusable } from './dom'
+import { watchResize } from './watchResize'
 import type { ElRef } from './dom'
 
 export type ScrollAlign = 'nearest' | 'start' | 'end' | 'center'
@@ -121,42 +121,16 @@ function findIndexAtOffset(offsets: number[], target: number): number {
 
 export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerReturn {
   const scrollTop = shallowRef(0)
-  // The container's visible height: read at mount and when a new container arrives, then kept by a
-  // ResizeObserver. Both read clientHeight, so the observer's first report changes nothing.
+  // The box's visible height and top padding (where the list starts), read while it has rows.
   const containerSize = shallowRef(0)
-  // The box's top padding, where its content (and so the list) starts; read with its size.
   const paddingTop = shallowRef(0)
-  const readPadding = (container: HTMLElement | null) =>
-    (paddingTop.value = container
-      ? Number.parseFloat(getComputedStyle(container).paddingTop) || 0
-      : 0)
-  let sizedEl: HTMLElement | null = null
-  function readSize() {
-    const container = options.containerEl.value ?? null
-    if (container === sizedEl) return
-    sizedEl = container
-    containerSize.value = container?.clientHeight ?? 0
-    readPadding(container)
-  }
-  tryOnMounted(readSize)
-  watch(options.containerEl, readSize, { flush: 'post' })
-  // Its border box, so a change of padding alone is seen too.
-  useResizeObserver(
-    options.containerEl,
-    ([entry]) => {
-      const container = entry!.target as HTMLElement
-      containerSize.value = container.clientHeight
-      readPadding(container)
-      if (autoMargin()) measureListTop()
-    },
-    { box: 'border-box' },
-  )
   const measuredSize = shallowRef<number | null>(null)
 
   const isDynamic = computed(() => toValue(options.dynamic) ?? false)
   const estimateSize = computed(() => toValue(options.estimateSize) ?? DEFAULT_ESTIMATE_SIZE)
   const overscan = computed(() => toValue(options.overscan) ?? 8)
   const count = computed(() => Math.max(0, toValue(options.count)))
+
   const ownMargin = computed(() => toValue(options.scrollMargin))
   // `listEl` without a `scrollMargin`: where the list sits in the box, measured on resize, never on scroll.
   const measuredTop = shallowRef(0)
@@ -166,6 +140,19 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
     autoMargin() ? measuredTop.value : paddingTop.value + (ownMargin.value ?? 0),
   )
   const keepFocused = computed(() => toValue(options.keepFocused) ?? true)
+
+  // Read when it gets rows, then on each resize of its border box (a padding change included).
+  const sizedBox = () => (count.value > 0 && options.containerEl.value) || null
+  function readSize() {
+    const container = sizedBox()
+    containerSize.value = container?.clientHeight ?? 0
+    paddingTop.value = container
+      ? Number.parseFloat(getComputedStyle(container).paddingTop) || 0
+      : 0
+    if (container && autoMargin()) measureListTop()
+  }
+  watch(sizedBox, readSize, { immediate: true, flush: 'post' })
+  watchResize(sizedBox, readSize, { box: 'border-box' })
 
   // Fixed-size resolution — untouched by dynamic mode.
   const resolvedSize = computed(
@@ -218,17 +205,8 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
   // index <-> el bookkeeping for the ResizeObserver below.
   const elByIndex = new Map<number, HTMLElement>()
   const indexByEl = new Map<HTMLElement, number>()
-  const rowResizeObserver =
-    typeof ResizeObserver !== 'undefined'
-      ? new ResizeObserver((entries) => {
-          for (const entry of entries) {
-            const index = indexByEl.get(entry.target as HTMLElement)
-            if (index === undefined) continue
-            const height = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height
-            applyMeasurement(index, height)
-          }
-        })
-      : undefined
+  // Created with the first row it measures.
+  let rowResizeObserver: ResizeObserver | undefined
 
   // Bound to a row's `:ref` — a fresh closure every render, so it fires on
   // every re-render, not just first mount. Re-measuring on each of those
@@ -272,8 +250,17 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
     elByIndex.set(index, el)
     indexByEl.set(el, index)
     // Its first size comes from the observer, after layout and before paint: no forced layout per row.
-    if (rowResizeObserver) rowResizeObserver.observe(el)
-    else applyMeasurement(index, el.getBoundingClientRect().height)
+    if (typeof ResizeObserver === 'undefined')
+      return applyMeasurement(index, el.getBoundingClientRect().height)
+    rowResizeObserver ??= new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const index = indexByEl.get(entry.target as HTMLElement)
+        if (index === undefined) continue
+        const height = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height
+        applyMeasurement(index, height)
+      }
+    })
+    rowResizeObserver.observe(el)
   }
 
   const totalSize = computed(() =>
@@ -401,43 +388,33 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
   function onScroll() {
     scrollTop.value = options.containerEl.value?.scrollTop ?? 0
   }
-
-  // useEventListener tracks `containerEl` reactively (rebinding if it ever points at a
-  // different element, and cleaning up on scope dispose) - a plain addEventListener/onMounted
-  // pairing here bound to whatever element was current at mount time, and onScopeDispose's own
-  // removeEventListener read `containerEl.value` again at dispose time, so a container swap
-  // mid-lifetime would've torn down the listener on the NEW element while leaking the old one.
+  // Follows `containerEl`, so a new box gets the listener and the old one loses it.
   watch(
     options.containerEl,
-    (container) => {
+    (container, _, onCleanup) => {
       if (!container) return
       scrollTop.value = container.scrollTop
       measureFirstRow()
+      container.addEventListener('scroll', onScroll, { passive: true })
+      onCleanup(() => container.removeEventListener('scroll', onScroll))
     },
     { immediate: true },
   )
-  useEventListener(options.containerEl, 'scroll', onScroll, { passive: true })
 
   // keepFocused: which row holds focus, and whether a Tab key moved it there.
   // Only while there are rows: an empty list (a closed Menu) keeps no listener.
-  const tracksFocus = () => keepFocused.value && count.value > 0
-  const focusTarget = () => (tracksFocus() ? scopeEl() : null)
+  const focusTarget = () => (keepFocused.value && count.value > 0 && scopeEl()) || null
   const rowOf = (node: EventTarget | null) => {
     const row = (node as Element | null)?.closest?.<HTMLElement>('[data-virtual-index]')
     return row && scopeEl()?.contains(row) ? row : null
   }
   let tabbing: 'forward' | 'back' | null = null
-  useEventListener(
-    () => (tracksFocus() && typeof document !== 'undefined' ? document : null),
-    'keydown',
-    (event: KeyboardEvent) => {
-      if (event.key !== 'Tab') return
-      tabbing = event.shiftKey ? 'back' : 'forward'
-      setTimeout(() => (tabbing = null))
-    },
-    { capture: true },
-  )
-  useEventListener(focusTarget, 'focusin', (event: FocusEvent) => {
+  function onKeydown(event: KeyboardEvent) {
+    if (event.key !== 'Tab') return
+    tabbing = event.shiftKey ? 'back' : 'forward'
+    setTimeout(() => (tabbing = null))
+  }
+  function onFocusin(event: FocusEvent) {
     const row = rowOf(event.target)
     focusedIndex.value = row ? Number(row.dataset.virtualIndex) : null
     const from = event.relatedTarget as Element | null
@@ -447,13 +424,28 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
     const edge = back ? count.value - 1 : 0
     const fromBelow = !!(row.compareDocumentPosition(from) & Node.DOCUMENT_POSITION_FOLLOWING)
     if (focusedIndex.value !== edge && back === fromBelow) void focusEdge(edge, back)
-  })
-  useEventListener(focusTarget, 'focusout', () => {
+  }
+  function onFocusout() {
     // Checked once focus has landed: a window blur keeps the row, a move out of the list drops it.
     setTimeout(() => {
       if (!scopeEl()?.contains(document.activeElement)) focusedIndex.value = null
     })
-  })
+  }
+  watch(
+    focusTarget,
+    (el, _, onCleanup) => {
+      if (!el) return
+      document.addEventListener('keydown', onKeydown, true)
+      el.addEventListener('focusin', onFocusin)
+      el.addEventListener('focusout', onFocusout)
+      onCleanup(() => {
+        document.removeEventListener('keydown', onKeydown, true)
+        el.removeEventListener('focusin', onFocusin)
+        el.removeEventListener('focusout', onFocusout)
+      })
+    },
+    { immediate: true, flush: 'post' },
+  )
   async function focusEdge(index: number, back: boolean) {
     scrollToIndex(index, back ? 'end' : 'start')
     await nextTick()
@@ -495,9 +487,7 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
       { immediate: true, flush: 'post' },
     )
 
-  onScopeDispose(() => {
-    rowResizeObserver?.disconnect()
-  })
+  onScopeDispose(() => rowResizeObserver?.disconnect())
 
   function scrollToIndex(index: number, align: ScrollAlign = 'nearest') {
     const container = options.containerEl.value
