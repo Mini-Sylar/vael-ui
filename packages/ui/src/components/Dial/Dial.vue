@@ -6,6 +6,7 @@
     :data-dragging="isDragging || undefined"
     :data-bounded="isBounded || undefined"
     :data-invalid="isInvalid || undefined"
+    :data-motion="motionOff() ? 'off' : undefined"
     :aria-disabled="isDisabled || undefined"
     v-bind="rootAttrs"
   >
@@ -116,7 +117,8 @@ export const DIAL_TICKS = Array.from({ length: DIAL_TICK_COUNT }, (_, i) => {
 import './Dial.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { computed, nextTick, useAttrs, useTemplateRef } from 'vue'
+import { computed, inject, nextTick, useAttrs, useTemplateRef } from 'vue'
+import { defaultsKey } from '../../config'
 import { useFieldControl } from '../../composables/useFieldControl'
 import { useFormReset } from '../../composables/useFormReset'
 import { omitAttrs } from '../../composables/forwardedListeners'
@@ -223,6 +225,9 @@ const root = useTemplateRef<HTMLElement>('root')
 useFormReset(modelValue, () => root.value)
 const dialEl = useTemplateRef<HTMLElement>('dialEl')
 const ticksEl = useTemplateRef<SVGGElement>('ticksEl')
+// Its own `motion: false`, or a ConfigProvider's: the face doesn't press either.
+const providerDefaults = inject(defaultsKey, undefined)
+const motionOff = () => props.motion === false || providerDefaults?.value.motion === false
 const parts = useStateMotion({
   key: 'dial',
   mainPart: 'root',

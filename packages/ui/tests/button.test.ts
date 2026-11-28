@@ -8,7 +8,7 @@ import ButtonFixture from './fixtures/ButtonFixture.vue'
 import ButtonSlotToggle from './fixtures/ButtonSlotToggle.vue'
 import { contrast } from './utils/contrast'
 import Button from '../src/components/Button/Button.vue'
-import { h } from 'vue'
+import { h, nextTick, shallowRef } from 'vue'
 import { userEvent } from 'vitest/browser'
 import ConfigProvider from '../src/components/ConfigProvider/ConfigProvider.vue'
 import Input from '../src/components/Input/Input.vue'
@@ -96,6 +96,113 @@ test('inline loader keeps the label visible and slides the spinner in', async ()
 
   resolve()
   await vi.waitFor(() => expect(loader().offsetWidth).toBe(0))
+})
+
+test('inline loader: the width and the label move once, and the spinner spins until it has gone', async () => {
+  const loading = shallowRef(false)
+  await render(() =>
+    h(Button, { loading: loading.value, loader: 'inline', variant: 'secondary' }, () =>
+      loading.value ? 'Saving…' : 'Save as draft',
+    ),
+  )
+  await sleep(200)
+  const button = document.querySelector<HTMLElement>('.ui-button')!
+  const spinner = () => button.querySelector('.ui-loader-part, .ui-loader')!
+  const widths: number[] = []
+  const labels: number[] = []
+  const heights: number[] = []
+  const record = (ms: number) =>
+    new Promise<void>((done) => {
+      const t0 = performance.now()
+      const tick = () => {
+        widths.push(button.getBoundingClientRect().width)
+        labels.push(button.querySelector('.ui-button-label')!.getBoundingClientRect().left)
+        heights.push(button.querySelector('.ui-button-label')!.getBoundingClientRect().height)
+        if (performance.now() - t0 < ms) requestAnimationFrame(tick)
+        else done()
+      }
+      tick()
+    })
+  loading.value = true
+  await record(260)
+  const loadingWidth = widths.at(-1)!
+  // The label slides aside for the spinner: no frame covers most of the way.
+  const steps = labels.slice(1).map((left, i) => Math.abs(left - labels[i]!))
+  expect(Math.max(...steps)).toBeLessThan(Math.abs(labels.at(-1)! - labels[0]!) * 0.6)
+  widths.length = 0
+  labels.length = 0
+  loading.value = false
+  const leaving = record(260)
+  await nextTick()
+  await new Promise(requestAnimationFrame)
+  // Still spinning as it fades out, not frozen.
+  expect(button).toHaveAttribute('data-loader-leaving')
+  expect(spinner().getAnimations().length).toBeGreaterThan(0)
+  await leaving
+  const idleWidth = widths.at(-1)!
+  // One change between the two widths: never past either end (no jump, then a slide back).
+  for (const w of widths) {
+    expect(w).toBeLessThanOrEqual(Math.max(loadingWidth, idleWidth) + 0.5)
+    expect(w).toBeGreaterThanOrEqual(Math.min(loadingWidth, idleWidth) - 0.5)
+  }
+  // The label stays on one line the whole way, never wrapping as the box passes through.
+  expect(Math.max(...heights)).toBeLessThan(Math.min(...heights) * 1.3)
+  await vi.waitFor(() => expect(button).not.toHaveAttribute('data-loader-leaving'))
+  expect(spinner().getAnimations().length).toBe(0)
+})
+
+test('inline loader with loading="auto": the label slides aside when the click starts loading', async () => {
+  await render(() =>
+    h(
+      Button,
+      {
+        loading: 'auto',
+        loader: 'inline',
+        variant: 'secondary',
+        onClick: () => new Promise((resolve) => setTimeout(resolve, 400)),
+      },
+      { default: ({ loading }: { loading: boolean }) => (loading ? 'Saving…' : 'Save as draft') },
+    ),
+  )
+  await sleep(200)
+  const button = document.querySelector<HTMLElement>('.ui-button')!
+  const left = () => button.querySelector('.ui-button-label')!.getBoundingClientRect().left
+  const start = left()
+  const lefts: number[] = []
+  button.click()
+  await new Promise<void>((done) => {
+    const t0 = performance.now()
+    const tick = () => {
+      lefts.push(left())
+      if (performance.now() - t0 < 250) requestAnimationFrame(tick)
+      else done()
+    }
+    tick()
+  })
+  const end = lefts.at(-1)!
+  expect(Math.abs(end - start)).toBeGreaterThan(5)
+  // Somewhere on its way, not already there in the first frames.
+  expect(lefts.some((x) => Math.abs(x - start) > 2 && Math.abs(x - end) > 2)).toBe(true)
+})
+
+test('inline loader: a press duration written in seconds (as a minified stylesheet does) still animates', async () => {
+  const loading = shallowRef(false)
+  await render(() =>
+    h(
+      Button,
+      { loading: loading.value, loader: 'inline', style: { '--ui-duration-press': '.16s' } },
+      () => (loading.value ? 'Saving…' : 'Save as draft'),
+    ),
+  )
+  await sleep(100)
+  const button = document.querySelector<HTMLElement>('.ui-button')!
+  loading.value = true
+  await vi.waitFor(() => {
+    const widthRun = button
+      .getAnimations()
+      .find((a) => 'width' in (a.effect as KeyframeEffect).getKeyframes()[0]!)
+    expect(widthRun?.effect?.getComputedTiming().duration).toBe(160)
+  })
 })
 
 test('loading keeps focus in the button (aria-disabled, not native disabled) and guards re-entrant clicks', async () => {
@@ -338,10 +445,33 @@ test('Button: motion false keeps it still while pressed, on the button or from a
     await userEvent.keyboard('{/ }')
     return scale
   }
-  expect(await scaleWhilePressed('moves')).toBe('0.96')
+  expect(await scaleWhilePressed('moves')).toBe('0.97')
   expect(screen.getByTestId('still').element()).toHaveAttribute('data-motion', 'off')
   expect(await scaleWhilePressed('still')).toBe('none')
   expect(await scaleWhilePressed('app')).toBe('none')
+})
+
+test('Button: a full-width button presses a few pixels in, not by its width', async () => {
+  const screen = await render(() => h(Button, { block: true, 'data-testid': 'wide' }, () => 'Wide'))
+  const button = screen.getByTestId('wide').element() as HTMLElement
+  button.focus()
+  await userEvent.keyboard('{ >}')
+  await sleep(300)
+  const scale = getComputedStyle(button.querySelector('.ui-button-inner')!).scale
+  await userEvent.keyboard('{/ }')
+  expect(scale).toBe('0.985')
+})
+
+test('Button: pressing goes down on the press curve; letting go rises on the release spring', async () => {
+  const screen = await render(() => h(Button, { 'data-testid': 'b' }, () => 'Save'))
+  const button = screen.getByTestId('b').element() as HTMLElement
+  const timing = () =>
+    getComputedStyle(button.querySelector('.ui-button-inner')!).transitionTimingFunction
+  expect(timing()).toContain('linear(')
+  button.focus()
+  await userEvent.keyboard('{ >}')
+  expect(timing()).not.toContain('linear(')
+  await userEvent.keyboard('{/ }')
 })
 
 test('Button: as="a" is not underlined; the link variant still underlines on hover', async () => {

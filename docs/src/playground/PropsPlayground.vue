@@ -1219,7 +1219,7 @@ const NUMBER_DEFAULT_OVERRIDES: Record<string, number> = {
 // Select/Combobox's `virtualize`: unset means automatic (on past 100 items), `true` forces it.
 // Button's `pressed`: any value, `false` too, makes the button a toggle, so a click in the stage
 // left it switched on with the pressed tint. Off is no toggle at all.
-const BOOLEAN_UNSET_WHEN_OFF = new Set(['filter', 'capture', 'virtualize', 'pressed'])
+const BOOLEAN_UNSET_WHEN_OFF = new Set(['filter', 'capture', 'virtualize', 'pressed', 'loading'])
 
 function setBooleanControl(name: string, checked: boolean) {
   values[name] = !checked && BOOLEAN_UNSET_WHEN_OFF.has(name) ? undefined : checked

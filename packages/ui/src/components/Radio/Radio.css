@@ -36,11 +36,12 @@
     transition:
       background-color var(--ui-duration-press) ease,
       border-color var(--ui-duration-press) ease,
-      scale var(--ui-duration-press) var(--ui-ease-out);
+      scale var(--ui-press-timing, var(--ui-duration-press-release) var(--ui-ease-press-release));
     /* Own layer, so the press can't shift the dot at fractional zoom (e.g. Windows scaling). */
     will-change: transform;
   }
   .ui-radio-input:active:not(:disabled) + .ui-radio-control {
+    --ui-press-timing: var(--ui-duration-press) var(--ui-ease-out);
     scale: 0.94;
   }
   .ui-radio-dot {
@@ -77,6 +78,9 @@
   :is(.ui-radio--no-anim, .ui-radio[data-fresh]) .ui-radio-control,
   :is(.ui-radio--no-anim, .ui-radio[data-fresh]) .ui-radio-dot {
     transition: none;
+  }
+  .ui-radio--no-anim .ui-radio-input:active:not(:disabled) + .ui-radio-control {
+    scale: 1;
   }
   .ui-radio-text {
     display: flex;

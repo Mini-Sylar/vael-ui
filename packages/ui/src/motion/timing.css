@@ -72,6 +72,36 @@
     --ui-duration-drawer: 500ms;
     --ui-duration-drawer-exit: 350ms;
     --ui-duration-press: 160ms;
+    /* A press lets go on a spring (no bounce to speak of), so it rises from rest instead of
+       snapping back: a quick click reads as one rounded press. */
+    --ui-duration-press-release: 300ms;
+    --ui-ease-press-release: linear(
+      0,
+      0.053,
+      0.172,
+      0.315,
+      0.457,
+      0.585,
+      0.693,
+      0.781,
+      0.849,
+      0.899,
+      0.936,
+      0.962,
+      0.979,
+      0.991,
+      0.998,
+      1.002,
+      1.004,
+      1.004,
+      1.004,
+      1.004,
+      1.003,
+      1.003,
+      1.002,
+      1.002,
+      1
+    );
     /* The highlight sliding between rows in menus and lists (shared/indicator.css). */
     --ui-duration-indicator: 120ms;
     /* Wide rows (MenuList, Tree, DataTable) move as a heavier slab, so they glide a little longer. */

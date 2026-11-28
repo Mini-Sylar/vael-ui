@@ -138,8 +138,16 @@
   }
   /* The press shrinks what's in the handle, not the handle: its box stays under the pointer, so a
      release at the edge still lands on it and a click on content inside it still reaches that. */
+  .ui-sortable-handle > * {
+    transition: scale
+      var(--ui-press-timing, var(--ui-duration-press-release) var(--ui-ease-press-release));
+  }
   .ui-sortable-handle:active:not(:disabled) > * {
+    --ui-press-timing: var(--ui-duration-press) var(--ui-ease-out);
     scale: 0.94;
+  }
+  [data-motion='off'] .ui-sortable-handle:active > * {
+    scale: 1;
   }
   /* `disabled` stops the dragging, not the rows: the grips read as off, the content stays as is. */
   .ui-sortable-handle:disabled {

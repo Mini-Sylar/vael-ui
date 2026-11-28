@@ -141,6 +141,10 @@ export type ButtonVariant =
   | 'danger'
 export type ButtonSize = 'sm' | 'md' | 'lg'
 export type ButtonLoaderPlacement = 'overlay' | 'inline'
+
+// iOS Safari only applies :active to a touch while the page listens for touches: one passive,
+// empty listener, added once, lets every button show its press on a phone.
+let touchPressArmed = false
 </script>
 
 <!--
@@ -159,19 +163,21 @@ import './Button.css'
 import { defaultsKey, withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { elementOf, nativeTag, useSlotPresence } from '../../composables/dom'
+import { elementOf, nativeTag, prefersReducedMotion, useSlotPresence } from '../../composables/dom'
 import '../shared/loader-spinner.css'
 import LoaderMark from '../internal/LoaderMark.vue'
 import type { LoaderSource } from '../../composables/loaderType'
 import {
   computed,
   inject,
+  nextTick,
   onScopeDispose,
   shallowRef,
   useAttrs,
   useId,
   useSlots,
   useTemplateRef,
+  watch,
 } from 'vue'
 import { useMessages, buttonMessages } from '../../messages'
 import { useComponentHaptic } from '../../composables/componentHaptic'
@@ -252,7 +258,8 @@ const rawProps = withDefaults(
     motion?: ButtonMotion
   }>(),
   {
-    loading: false,
+    // Absent reads as unset, so a button that can't load sets up nothing for it (below).
+    loading: undefined,
     disabled: false,
     variant: 'primary',
     loader: 'overlay',
@@ -307,7 +314,7 @@ const ariaPressed = () => {
 }
 
 const { loading: autoLoading, run } = useAsyncLoading()
-const isLoading = computed(() => (props.loading === 'auto' ? autoLoading.value : props.loading))
+const isLoading = computed(() => (props.loading === 'auto' ? autoLoading.value : !!props.loading))
 // The spinner mounts the first time it loads, then stays for the crossfade (its wrapper always is).
 let loadedOnce = false
 const loaderShown = computed(() => (loadedOnce ||= isLoading.value))
@@ -498,6 +505,98 @@ const slotProps = {
 }
 // Found when motion asks, not held as template refs: a plain button sets up none of them.
 const part = (selector: string) => innerEl.value?.querySelector<HTMLElement>(selector) ?? null
+
+if (
+  !touchPressArmed &&
+  typeof window !== 'undefined' &&
+  window.matchMedia?.('(pointer: coarse)').matches
+) {
+  touchPressArmed = true
+  document.addEventListener('touchstart', () => {}, { passive: true })
+}
+
+// Loading starts or stops: the button eases to its new width as one change (the label's swap and
+// the spinner's room would each move it), a changed label clears from a short blur, and a leaving
+// spinner spins on until it has faded. Read before the update (pre), then after it (nextTick from
+// inside the flush lands after the render; a sync read could settle before the render was queued).
+let leaveTimer: ReturnType<typeof setTimeout> | undefined
+if (rawProps.loading !== undefined)
+  watch(
+    isLoading,
+    (now) => {
+      const root = el.value
+      if (!root || typeof window === 'undefined') return
+      const before = root.getBoundingClientRect().width
+      const label = part(':scope > .ui-button-content > .ui-button-label')
+      const text = label?.textContent
+      // What sits beside the spinner, and where: it slides to its new place instead of jumping.
+      const movers = [part(':scope > .ui-button-content'), part(':scope > .ui-button-trailing')]
+      const lefts = movers.map((m) => m?.getBoundingClientRect().left)
+      void nextTick(() => settleLoading(root, now, before, label, text, movers, lefts))
+    },
+    { flush: 'pre' },
+  )
+onScopeDispose(() => clearTimeout(leaveTimer))
+function settleLoading(
+  root: HTMLElement,
+  now: boolean,
+  before: number,
+  label: HTMLElement | null,
+  text: string | null | undefined,
+  movers: (HTMLElement | null)[],
+  lefts: (number | undefined)[],
+) {
+  const style = getComputedStyle(root)
+  // In ms, whichever unit it's written in: a minified stylesheet writes 160ms as .16s.
+  const raw = style.getPropertyValue('--ui-duration-press').trim()
+  const value = Number.parseFloat(raw)
+  const ms = Number.isFinite(value) ? (raw.endsWith('ms') ? value : value * 1000) : 160
+  clearTimeout(leaveTimer)
+  root.toggleAttribute('data-loader-leaving', !now)
+  if (!now) leaveTimer = setTimeout(() => root.removeAttribute('data-loader-leaving'), ms)
+  if (motionOff() || prefersReducedMotion()) return
+  const easing = style.getPropertyValue('--ui-ease-out').trim() || 'ease-out'
+  const after = root.getBoundingClientRect().width
+  if (Math.abs(after - before) >= 0.5) {
+    // Its own width property, whatever its box-sizing; growing, what isn't revealed yet is clipped.
+    const edges =
+      style.boxSizing === 'border-box'
+        ? 0
+        : ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce(
+            (sum, key) => sum + (Number.parseFloat(style[key as 'paddingLeft']) || 0),
+            0,
+          )
+    // The label keeps its line while the width passes through sizes too narrow for it (a longer
+    // label arriving as the box grows would wrap for a few frames); growing, what isn't revealed
+    // yet is clipped.
+    const hold = { whiteSpace: 'nowrap', ...(after > before ? { overflow: 'hidden' } : {}) }
+    root.animate(
+      [
+        { width: `${before - edges}px`, ...hold },
+        { width: `${after - edges}px`, ...hold },
+      ],
+      { duration: ms, easing },
+    )
+  }
+  if (props.loader === 'inline')
+    movers.forEach((mover, i) => {
+      const from = lefts[i]
+      if (!mover?.isConnected || from === undefined) return
+      const dx = from - mover.getBoundingClientRect().left
+      if (Math.abs(dx) < 0.5) return
+      const slide = { translate: [`${dx}px 0`, '0 0'] }
+      mover.animate(slide, { duration: ms, easing })
+      // A leaving spinner sits just before the label: it moves with it while it fades.
+      const spinner = part(':scope > .ui-button-loader')?.firstElementChild
+      if (!now && i === 0 && spinner instanceof HTMLElement)
+        spinner.animate(slide, { duration: ms, easing })
+    })
+  if (props.loader === 'inline' && label?.isConnected && label.textContent !== text)
+    part(':scope > .ui-button-content')?.animate(
+      { filter: ['blur(2px)', 'blur(0px)'], opacity: [0.7, 1] },
+      { duration: 200, easing: 'ease' },
+    )
+}
 useStateMotion({
   key: 'button',
   role: 'press',

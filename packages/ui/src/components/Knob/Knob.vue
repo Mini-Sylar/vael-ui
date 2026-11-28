@@ -5,6 +5,7 @@
     :style="[knobStyle, rootPart.style]"
     :data-dragging="isDragging || undefined"
     :data-invalid="isInvalid || undefined"
+    :data-motion="motionOff() ? 'off' : undefined"
     :aria-disabled="isDisabled || undefined"
     v-bind="rootAttrs"
   >
@@ -62,7 +63,8 @@ export const KNOB_ARC_PATH = `M ${start.x.toFixed(3)} ${start.y.toFixed(3)} A ${
 import './Knob.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { computed, nextTick, useAttrs, useTemplateRef } from 'vue'
+import { computed, inject, nextTick, useAttrs, useTemplateRef } from 'vue'
+import { defaultsKey } from '../../config'
 import { useFieldControl } from '../../composables/useFieldControl'
 import { omitAttrs } from '../../composables/forwardedListeners'
 import {
@@ -147,6 +149,9 @@ const root = useTemplateRef<HTMLElement>('root')
 useFormReset(modelValue, () => root.value)
 const dialEl = useTemplateRef<HTMLElement>('dialEl')
 const indicatorEl = useTemplateRef<HTMLElement>('indicatorEl')
+// Its own `motion: false`, or a ConfigProvider's: the face doesn't press either.
+const providerDefaults = inject(defaultsKey, undefined)
+const motionOff = () => props.motion === false || providerDefaults?.value.motion === false
 const parts = useStateMotion({
   key: 'knob',
   mainPart: 'root',

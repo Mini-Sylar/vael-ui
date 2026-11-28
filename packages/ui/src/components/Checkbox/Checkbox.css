@@ -47,11 +47,12 @@
     transition:
       background-color var(--ui-duration-press) ease,
       border-color var(--ui-duration-press) ease,
-      scale var(--ui-duration-press) var(--ui-ease-out);
+      scale var(--ui-press-timing, var(--ui-duration-press-release) var(--ui-ease-press-release));
     /* Own layer, so the press can't shift the tick at fractional zoom (e.g. Windows scaling). */
     will-change: transform;
   }
   .ui-checkbox-input:active:not(:disabled) + .ui-checkbox-box {
+    --ui-press-timing: var(--ui-duration-press) var(--ui-ease-out);
     scale: 0.94;
   }
   .ui-checkbox-check {
@@ -122,6 +123,10 @@
   :is(.ui-checkbox--no-anim, .ui-checkbox[data-fresh]) .ui-checkbox-check path,
   :is(.ui-checkbox--no-anim, .ui-checkbox[data-fresh]) .ui-checkbox-box::after {
     transition: none;
+  }
+  /* `motion: false`: no press either, as Button keeps still. */
+  .ui-checkbox--no-anim .ui-checkbox-input:active:not(:disabled) + .ui-checkbox-box {
+    scale: 1;
   }
   .ui-checkbox-label {
     line-height: 1.4;

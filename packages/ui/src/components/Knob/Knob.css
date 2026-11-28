@@ -56,15 +56,20 @@
     border: 1px solid var(--ui-border);
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
     scale: 1;
-    transition: scale var(--ui-duration-press) var(--ui-ease-out);
+    transition: scale
+      var(--ui-press-timing, var(--ui-duration-press-release) var(--ui-ease-press-release));
   }
   @media (hover: hover) and (pointer: fine) {
     .ui-knob-dial:hover .ui-knob-face {
       scale: 1.04;
     }
   }
+  [data-motion='off'] .ui-knob-dial:is(:active, [data-active]) .ui-knob-face {
+    scale: 1;
+  }
   .ui-knob-dial:active .ui-knob-face,
   .ui-knob-dial[data-active] .ui-knob-face {
+    --ui-press-timing: var(--ui-duration-press) var(--ui-ease-out);
     scale: 0.96;
   }
   .ui-knob-indicator-pivot {

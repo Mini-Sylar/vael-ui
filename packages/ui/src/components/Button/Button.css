@@ -23,6 +23,12 @@
        Its own stacking context keeps the box layer behind the label and above the page. */
     background: none;
     isolation: isolate;
+    /* Pressing goes down at once; letting go rises on a spring. Every layer reads this. */
+    --ui-button-press-timing: var(--ui-duration-press-release) var(--ui-ease-press-release);
+  }
+  /* A wide button moves the same few pixels a small one does, not a squeeze across its width. */
+  .ui-button--block {
+    --ui-button-press-scale: 0.985;
   }
   .ui-button::before {
     content: '';
@@ -33,7 +39,7 @@
     border-radius: inherit;
     background: var(--ui-button-bg, transparent);
     transition:
-      scale var(--ui-duration-press) var(--ui-ease-out),
+      scale var(--ui-button-press-timing),
       background-color var(--ui-duration-press) ease,
       border-color var(--ui-duration-press) ease;
   }
@@ -210,7 +216,11 @@
   .ui-button[data-hold='holding']:not([data-motion='off'])::before,
   .ui-button[data-hold='holding']:not([data-motion='off']) .ui-button-inner,
   .ui-button[data-hold='holding']:not([data-motion='off']) .ui-button-hold {
-    scale: 0.96;
+    scale: var(--ui-button-press-scale, 0.97);
+  }
+  .ui-button:active:not(:disabled):not(.ui-button--disabled):not(.ui-button--loading),
+  .ui-button[data-hold='holding'] {
+    --ui-button-press-timing: var(--ui-duration-press) var(--ui-ease-out);
   }
 
   /* hold: a fill sweeps across while you hold, linear so it reads as time, and snaps back on release. */
@@ -230,7 +240,7 @@
     pointer-events: none;
     transition:
       clip-path 200ms var(--ui-ease-out),
-      scale var(--ui-duration-press) var(--ui-ease-out);
+      scale var(--ui-button-press-timing);
   }
   .ui-button-hold:dir(rtl) {
     clip-path: inset(0 0 0 100%);
@@ -249,7 +259,7 @@
   .ui-button[data-hold='holding'] .ui-button-hold {
     transition:
       clip-path var(--ui-hold-duration) linear,
-      scale var(--ui-duration-press) var(--ui-ease-out);
+      scale var(--ui-button-press-timing);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -308,7 +318,7 @@
     flex: 1;
     min-inline-size: 0;
     will-change: transform;
-    transition: scale var(--ui-duration-press) var(--ui-ease-out);
+    transition: scale var(--ui-button-press-timing);
   }
   /* `truncate` (or overflow + text-overflow) on the button reaches the label. */
   .ui-button-inner,
@@ -369,42 +379,88 @@
     opacity: 0;
     pointer-events: none;
   }
-  /* The spinner stays mounted for the crossfade once it has loaded; idle, it has no animation. */
-  .ui-button:not(.ui-button--loading) .ui-button-loader :is(.ui-loader, .ui-loader-part) {
+  /* The spinner stays mounted for the crossfade once it has loaded; idle, it has no animation.
+     Leaving, it spins on until it has faded: stopped, it would freeze mid-fade. */
+  .ui-button:not(.ui-button--loading):not([data-loader-leaving])
+    .ui-button-loader
+    :is(.ui-loader, .ui-loader-part) {
     animation: none;
   }
 
+  /* The loader leaves quicker than it came, so the button is back before the eye settles on it. */
   .ui-button--loader-overlay .ui-button-loader {
     position: absolute;
     inset: 0;
     scale: 0.6;
     transition:
-      opacity var(--ui-duration-press) ease,
-      scale var(--ui-duration-press) var(--ui-ease-out);
+      opacity calc(var(--ui-duration-press) * 0.5) var(--ui-ease-out),
+      scale calc(var(--ui-duration-press) * 0.5) var(--ui-ease-out);
   }
+  /* One after the other, never both in the same spot: what leaves is gone (a quick, strong
+     ease-out) before what arrives starts, so the label never shows over the spinner. */
   .ui-button--loader-overlay.ui-button--loading .ui-button-loader {
     opacity: 1;
     scale: 1;
+    transition:
+      opacity var(--ui-duration-press) ease calc(var(--ui-duration-press) * 0.5),
+      scale var(--ui-duration-press) var(--ui-ease-out) calc(var(--ui-duration-press) * 0.5);
   }
   .ui-button--loader-overlay.ui-button--loading
     :is(.ui-button-content, .ui-button-leading, .ui-button-trailing) {
     opacity: 0;
     filter: blur(2px);
+    transition:
+      opacity calc(var(--ui-duration-press) * 0.5) var(--ui-ease-out),
+      filter calc(var(--ui-duration-press) * 0.5) var(--ui-ease-out);
+  }
+  .ui-button--loader-overlay:not(.ui-button--loading)
+    :is(.ui-button-content, .ui-button-leading, .ui-button-trailing) {
+    transition-delay: calc(var(--ui-duration-press) * 0.5);
   }
 
+  /* Its room opens and closes at once; the button eases to its new width as a whole (Button.vue),
+     so the width moves once instead of jumping with the label and sliding after the spinner. */
   .ui-button--loader-inline .ui-button-loader {
+    position: relative;
     inline-size: 0;
     margin-inline-end: 0;
     overflow: hidden;
+    scale: 0.6;
     transition:
-      opacity var(--ui-duration-press) ease,
-      inline-size var(--ui-duration-press) var(--ui-ease-out),
-      margin-inline-end var(--ui-duration-press) var(--ui-ease-out);
+      opacity calc(var(--ui-duration-press) * 0.75) ease,
+      scale calc(var(--ui-duration-press) * 0.75) var(--ui-ease-out);
   }
   .ui-button--loader-inline.ui-button--loading .ui-button-loader {
     inline-size: var(--ui-loader-size, 1em);
     margin-inline-end: 0.5em;
     opacity: 1;
+    scale: 1;
+    /* In order: the label slides aside first (Button.vue), then the spinner takes the room, so it
+       never shows over the label's first letters. */
+    transition:
+      opacity var(--ui-duration-press) ease calc(var(--ui-duration-press) * 0.3),
+      scale var(--ui-duration-press) var(--ui-ease-out) calc(var(--ui-duration-press) * 0.3);
+  }
+  /* Leaving: its room has closed, so the spinner fades just before the label, never cut off. */
+  .ui-button--loader-inline[data-loader-leaving] .ui-button-loader {
+    overflow: visible;
+  }
+  .ui-button--loader-inline[data-loader-leaving] .ui-button-loader > * {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: 0.5em;
+    translate: 0 -50%;
+  }
+  /* `motion: false`: the loader and the content switch at once. */
+  .ui-button[data-motion='off']
+    :is(.ui-button-loader, .ui-button-content, .ui-button-leading, .ui-button-trailing) {
+    transition: none;
+  }
+  /* The leading icon gives its room to the spinner at once too, and fades. */
+  .ui-button--loader-inline .ui-button-leading {
+    transition:
+      opacity var(--ui-duration-press) ease,
+      filter var(--ui-duration-press) ease;
   }
   .ui-button--loader-inline.ui-button--loading .ui-button-leading {
     inline-size: 0;

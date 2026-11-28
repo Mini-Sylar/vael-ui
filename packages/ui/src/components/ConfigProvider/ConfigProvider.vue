@@ -193,6 +193,7 @@ const scopeSelector = `[data-ui-theme~='${scopeId}']`
 const DURATION_TOKENS = [
   'drawer',
   'press',
+  'press-release',
   'enter',
   'exit',
   'tooltip',
