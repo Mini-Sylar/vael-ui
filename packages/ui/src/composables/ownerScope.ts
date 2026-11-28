@@ -36,46 +36,48 @@ function current(): InstanceLike | null {
     getCurrentInstance()) as InstanceLike | null
 }
 
-function push(ids: string[], scopeId?: string | null, slotIds?: string[] | null) {
-  if (scopeId && !ids.includes(scopeId)) ids.push(scopeId)
-  if (slotIds) for (const id of slotIds) if (!ids.includes(id)) ids.push(id)
-}
-
-// A dev-only root fragment (a comment beside the root) still counts as a single root.
+// A dev-only root fragment (a comment beside the root) still counts as a single root, as in Vue.
 function singleRoot(tree: VNodeLike): VNodeLike {
-  if (tree.patchFlag && tree.patchFlag > 0 && tree.patchFlag & 2048 && Array.isArray(tree.children))
+  if (
+    process.env.NODE_ENV !== 'production' &&
+    tree.patchFlag &&
+    tree.patchFlag > 0 &&
+    tree.patchFlag & 2048 &&
+    Array.isArray(tree.children)
+  )
     return (tree.children as VNodeLike[]).find((child) => child.type !== vue.Comment) ?? tree
   return tree
 }
 
 // The ids Vue gives this component's root element: its own, then each parent it is the root of.
 function rootScopeIds(instance: InstanceLike): string[] {
-  const ids: string[] = []
+  const ids: unknown[] = []
   if (instance.vapor) {
     let child = instance
-    push(ids, child.scopeId, child.slotScopeIds)
+    ids.push(child.scopeId, child.slotScopeIds)
     while (child.parent?.vapor && child.parent.block === child) {
       child = child.parent
-      push(ids, child.scopeId, child.slotScopeIds)
+      ids.push(child.scopeId, child.slotScopeIds)
     }
-    return ids
+  } else {
+    let vnode = instance.vnode
+    let parent = instance.parent
+    ids.push(vnode?.scopeId, vnode?.slotScopeIds)
+    while (
+      vnode &&
+      parent &&
+      !parent.vapor &&
+      parent.subTree &&
+      singleRoot(parent.subTree) === vnode
+    ) {
+      vnode = parent.vnode
+      parent = parent.parent ?? null
+      ids.push(vnode?.scopeId, vnode?.slotScopeIds)
+    }
+    ids.push(vnode?.vaporScopeIds)
   }
-  let vnode = instance.vnode
-  let parent = instance.parent
-  push(ids, vnode?.scopeId, vnode?.slotScopeIds)
-  while (
-    vnode &&
-    parent &&
-    !parent.vapor &&
-    parent.subTree &&
-    singleRoot(parent.subTree) === vnode
-  ) {
-    vnode = parent.vnode
-    parent = parent.parent ?? null
-    push(ids, vnode?.scopeId, vnode?.slotScopeIds)
-  }
-  if (vnode?.vaporScopeIds) push(ids, null, vnode.vaporScopeIds)
-  return ids
+  // Each once, in the order found.
+  return [...new Set(ids.flat())].filter(Boolean) as string[]
 }
 
 // In Vapor a parent's root is only known once it has rendered: any ancestor still rendering may count.

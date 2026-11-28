@@ -17,6 +17,7 @@ import ScopedRootsFixture from './fixtures/ScopedRootsFixture.vue'
 import ScopedPartsFixture from './fixtures/ScopedPartsFixture.vue'
 import { toast } from '../src/composables/useToast'
 import Select from '../src/components/Select/Select.vue'
+import Popover from '../src/components/Popover/Popover.vue'
 
 const PLAIN = 'rgb(1, 2, 3)'
 const DEEP = 'rgb(4, 5, 6)'
@@ -146,6 +147,30 @@ test.each([
     )
   },
 )
+
+test("a component that is its scoped parent's root carries both scopes, to its panel and its trigger", async () => {
+  const Inner = defineComponent({
+    __scopeId: 'data-v-inner',
+    setup: () => () =>
+      h(
+        Popover as never,
+        { open: true, openOnTriggerClick: true, motion: false },
+        { trigger: () => 'Open', default: () => 'Body' },
+      ),
+  })
+  const Outer = defineComponent({ __scopeId: 'data-v-outer', setup: () => () => h(Inner) })
+  await render(Outer)
+  const ids = (selector: string) =>
+    document
+      .querySelector(selector)
+      ?.getAttributeNames()
+      .filter((name) => name.startsWith('data-v-'))
+      .sort()
+  await vi.waitFor(() => expect(ids('.ui-popover-panel')).toEqual(['data-v-inner', 'data-v-outer']))
+  await vi.waitFor(() =>
+    expect(ids('.ui-popover-trigger')).toEqual(['data-v-inner', 'data-v-outer']),
+  )
+})
 
 test("openDialog in a component's setup carries that component's scope, and only to its own dialog", async () => {
   const open = shallowRef(false)
