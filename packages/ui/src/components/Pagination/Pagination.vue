@@ -30,30 +30,46 @@
         aria-hidden="true"
         inert
       >
-        <span v-for="n in 2" :key="`start-${n}`" class="ui-pagination-labels-spacer">
-          <Button :class="labelPart.class" icon size="sm" variant="ghost" tabindex="-1" />
-        </span>
-        <span v-for="item in pageItems" :key="`label-${item}`">
+        <!-- A Button's markup, without a Button unless a shared button style animates it. -->
+        <span
+          v-for="{ key, item } in labelItems"
+          :key="key"
+          :class="item === null ? 'ui-pagination-labels-spacer' : undefined"
+        >
           <span
-            v-if="typeof item !== 'number'"
+            v-if="typeof item === 'string'"
             :class="labelEllipsisPart.class"
             :style="labelEllipsisPart.style"
             >…</span
           >
           <Button
-            v-else
+            v-else-if="labelFace === null"
             :class="labelPart.class"
-            :style="labelPart.style"
+            :style="item === null ? undefined : labelPart.style"
             icon
             size="sm"
             variant="ghost"
             tabindex="-1"
           >
-            {{ item }}
+            {{ item ?? '' }}
           </Button>
-        </span>
-        <span v-for="n in 2" :key="`end-${n}`" class="ui-pagination-labels-spacer">
-          <Button :class="labelPart.class" icon size="sm" variant="ghost" tabindex="-1" />
+          <button
+            v-else
+            :class="[labelPart.class, labelFace.root.class]"
+            :style="[item === null ? undefined : labelPart.style, labelFace.root.style]"
+            tabindex="-1"
+            type="button"
+            :data-motion="labelFace.motionOff ? 'off' : undefined"
+          >
+            <span :class="labelFace.inner.class" :style="labelFace.inner.style">
+              <span class="ui-button-loader" aria-hidden="true" />
+              <span :class="labelFace.content.class" :style="labelFace.content.style">
+                <span :class="labelFace.label.class" :style="labelFace.label.style">{{
+                  item ?? ''
+                }}</span>
+              </span>
+            </span>
+          </button>
         </span>
       </li>
       <li>
@@ -191,10 +207,11 @@
 <!-- Uses MUI/PrimeVue sibling count algorithm for pagination layout. -->
 <script setup lang="ts">
 import './Pagination.css'
-import { withProviderDefaults } from '../../config'
+import { defaultsKey, withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { computed, onBeforeUnmount, onMounted, useAttrs, useTemplateRef, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, useAttrs, useTemplateRef, watch } from 'vue'
+import { useMotionStyle } from '../../motion/context'
 import Button from '../Button/Button.vue'
 import Select from '../Select/Select.vue'
 import type { SelectItemData } from '../Select/Select.vue'
@@ -399,6 +416,39 @@ function pageButtonPart(active: boolean) {
   )
 }
 const labelPart = computed(() => resolveUiPart(cx, themedUi()?.button, 'ui-pagination-label'))
+// The labels, with a spacer for each nav button (null).
+const labelItems = computed(() =>
+  [null, null, ...pageItems.value, null, null].map((item, i, all) => ({
+    key: item === null ? (i < 2 ? `start-${i + 1}` : `end-${i - all.length + 3}`) : `label-${item}`,
+    item,
+  })),
+)
+// What a label Button would render, as Button.vue builds it; null while a shared style animates it.
+const buttonUi = useThemedUi(
+  (theme) => theme.button,
+  () => undefined,
+)
+const motionStyle = useMotionStyle()
+const providerDefaults = inject(defaultsKey, undefined)
+const labelFace = computed(() => {
+  if (motionStyle?.value?.button || motionStyle?.value?.press) return null
+  const ui = buttonUi()
+  return {
+    root: resolveUiPart(
+      cx,
+      ui?.root,
+      'ui-button',
+      'ui-button--ghost',
+      'ui-button--sm',
+      'ui-button--loader-overlay',
+      'ui-button--icon',
+    ),
+    inner: resolveUiPart(cx, ui?.inner, 'ui-button-inner'),
+    content: resolveUiPart(cx, ui?.content, 'ui-button-content'),
+    label: resolveUiPart(cx, ui?.label, 'ui-button-label'),
+    motionOff: providerDefaults?.value.motion === false,
+  }
+})
 const labelEllipsisPart = computed(() =>
   resolveUiPart(
     cx,
