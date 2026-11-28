@@ -525,6 +525,8 @@ export function createCssEngine(host: RunnerHost, fallback: () => Promise<Runner
       if (kit && part === main) continue
       const from = turned?.get(name)
       const start = from && from.el !== part ? from.look : (m.initial[name] ?? {})
+      // Nothing to move and nothing of ours on it: left as it is, as a close leaves it.
+      if (!from && !m.initial[name] && part !== main && !part.hasAttribute('data-ui-m')) continue
       start$(part as HTMLElement, start, partTiming(name), from ? 0 : (delays[name] ?? 0) * 1000)
     }
     // What the morph carries stays seen: a target holding it doesn't fade in over it.
@@ -568,6 +570,11 @@ export function createCssEngine(host: RunnerHost, fallback: () => Promise<Runner
     for (const [, go] of moving) go()
     // The clip can't interpolate to `none`: it goes to its resting inset, removed once settled.
     if (rest) for (const node of [main, mirror]) node?.style.setProperty('clip-path', rest)
+    // Looked up once the frame that starts them has painted: here they forced a style pass.
+    await new Promise((go) =>
+      pageHidden() ? setTimeout(go) : requestAnimationFrame(() => setTimeout(go)),
+    )
+    if (id !== generation) return
     await settle(el)
     if (id !== generation) return
     for (const [node] of moving) clear(node)
