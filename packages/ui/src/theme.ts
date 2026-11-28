@@ -1,6 +1,6 @@
-import { inject, normalizeClass, normalizeStyle } from 'vue'
+import { inject, normalizeStyle } from 'vue'
 import type { ComputedRef, InjectionKey, StyleValue } from 'vue'
-import { useClassMerge } from './classes'
+import { splitUiPart, useClassMerge } from './classes'
 import type { ClassValue, UiPartValue } from './classes'
 
 export interface UiTheme {
@@ -688,19 +688,16 @@ function mergePart(
   base: UiPartValue,
   over: UiPartValue,
 ): UiPartValue {
-  const a = typeof base === 'object' ? base : { class: base }
-  const b = typeof over === 'object' ? over : { class: over }
-  const cls = cx(normalizeClass(a.class), normalizeClass(b.class))
-  if (a.style == null && b.style == null) return cls
-  return {
-    class: cls,
-    style:
-      a.style == null
-        ? b.style
-        : b.style == null
-          ? a.style
-          : (normalizeStyle([a.style, b.style]) as StyleValue),
-  }
+  const a = splitUiPart(base)
+  const b = splitUiPart(over)
+  const cls = cx(a.class, b.class)
+  const style =
+    a.style == null
+      ? b.style
+      : b.style == null
+        ? a.style
+        : (normalizeStyle([a.style, b.style]) as StyleValue)
+  return style == null ? cls : { class: cls, style }
 }
 
 /**
@@ -714,17 +711,17 @@ export function useThemedUi<T extends Record<string, UiPartValue | undefined>>(
   localUi: () => Partial<T> | undefined,
 ): () => Partial<T> | undefined {
   const theme = inject(themeKey, undefined)
-  const cx = useClassMerge()
+  // Without a theme above, nothing merges.
+  const cx = theme && useClassMerge()
   return () => {
     const fromTheme = theme?.value && slice(theme.value)?.ui
     const local = localUi()
-    if (!fromTheme) return local
-    if (!local) return fromTheme
+    if (!fromTheme || !local) return fromTheme || local
     const merged: Record<string, UiPartValue | undefined> = { ...fromTheme, ...local }
     for (const key in local) {
       const base = fromTheme[key]
       const over = local[key]
-      if (base != null && over != null) merged[key] = mergePart(cx, base, over)
+      if (base != null && over != null) merged[key] = mergePart(cx!, base, over)
     }
     return merged as Partial<T>
   }

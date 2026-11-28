@@ -32,9 +32,9 @@ function holderOf(el: Element): Holder | undefined {
 // A teleported overlay's root lists its providers' scopes, outermost first (`data-ui-theme`).
 function scopedHolder(el: Element): Holder | undefined {
   const scopes = el.closest('[data-ui-theme]')?.getAttribute('data-ui-theme')?.split(' ') ?? []
-  for (let i = scopes.length - 1; i >= 0; i--) {
+  for (const scope of scopes.reverse()) {
     const provider = document.querySelector(
-      `[data-ui-motion-style][data-ui-theme='${CSS.escape(scopes[i]!)}']`,
+      `[data-ui-motion-style][data-ui-theme='${CSS.escape(scope)}']`,
     ) as Holds | null
     if (provider?._uiMotionStyle) return provider._uiMotionStyle
   }

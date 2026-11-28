@@ -260,6 +260,62 @@ test('theme ui and a local ui merge per part: classes through classMerge, styles
   expect(label.style.letterSpacing).toBe('1px')
 })
 
+test('useThemedUi hands back the local ui untouched without a theme, and merges once one is set', async () => {
+  const { useThemedUi, themeKey } = await import('../src/theme')
+  const { classMergerKey } = await import('../src/classes')
+  const { computed, defineComponent, h, provide, shallowRef } = await import('vue')
+  const local = { root: 'mine', label: { class: ['a', { b: true }], style: 'color: red' } }
+  const theme = shallowRef<{ button: { ui: Record<string, unknown> } } | undefined>()
+  let plain!: () => unknown
+  let themed!: () => unknown
+  const Probe = defineComponent({
+    setup() {
+      themed = useThemedUi(
+        (t) => t.button,
+        () => local as never,
+      )
+      return () => null
+    },
+  })
+  const Plain = defineComponent({
+    setup() {
+      plain = useThemedUi(
+        (t) => t.button,
+        () => local as never,
+      )
+      return () => null
+    },
+  })
+  await render(() => h(Plain))
+  await render(
+    defineComponent({
+      setup() {
+        provide(
+          themeKey,
+          computed(() => theme.value as never),
+        )
+        provide(classMergerKey, (classes: string) => `${classes} merged`)
+        return () => h(Probe)
+      },
+    }),
+  )
+  expect(plain()).toBe(local)
+  expect(themed()).toBe(local)
+  theme.value = {
+    button: { ui: { root: { class: 'theirs', style: { margin: '1px' } }, inner: 'x' } },
+  }
+  expect(themed()).toEqual({
+    root: { class: 'theirs mine merged', style: { margin: '1px' } },
+    inner: 'x',
+    label: local.label,
+  })
+  theme.value = { button: { ui: { label: { style: { color: 'blue', padding: '2px' } } } } }
+  expect(themed()).toEqual({
+    root: 'mine',
+    label: { class: 'a b merged', style: { color: 'red', padding: '2px' } },
+  })
+})
+
 test('the seed color survives dark mode instead of reverting to the library default', async () => {
   // Regression test: the library's own `:root[data-theme='dark']` block has
   // HIGHER specificity than a plain `:root` override (attribute selector),
