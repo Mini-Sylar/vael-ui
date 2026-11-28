@@ -414,14 +414,16 @@ test("filter is diacritic- and case-insensitive, matching Tree/Combobox's own be
   })
 })
 
-test('a filter query matching nothing falls back to the empty slot/text', async () => {
+test('a filter query matching nothing shows, in view, what was searched', async () => {
   const screen = await render(SelectFixture, { props: { filter: true } })
   await screen.getByRole('combobox').click()
   await expect.element(screen.getByRole('listbox')).toBeInTheDocument()
   const filterInput = document.querySelector<HTMLInputElement>('.ui-select-filter input')!
 
   await userEvent.type(filterInput, 'zzz')
-  await expect.element(screen.getByText('No options')).toBeInTheDocument()
+  await expect.element(screen.getByText('No results for "zzz"')).toBeInTheDocument()
+  // Seen, not only read out: a full row, not a clipped 1px box.
+  expect(document.querySelector<HTMLElement>('.ui-select-empty')!.offsetHeight).toBeGreaterThan(20)
 })
 
 test('a custom filter function replaces the built-in label match', async () => {

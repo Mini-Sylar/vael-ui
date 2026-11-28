@@ -39,7 +39,6 @@
     --ui-list-edge: 2rem;
     transition: block-size var(--ui-duration-enter) var(--ui-ease-out);
   }
-  .ui-select-empty,
   /* Read out, not shown: the spinner is what's seen. */
   .ui-select-loading-label {
     position: absolute;
@@ -49,6 +48,7 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  .ui-select-empty,
   .ui-select-loading {
     display: flex;
     align-items: center;

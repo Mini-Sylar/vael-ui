@@ -216,7 +216,7 @@
               loading,
               scrollFade,
               motionOn,
-              messages.select.empty,
+              emptyText,
               $slots.item,
               $slots['group-label'],
               $slots.empty,
@@ -233,7 +233,7 @@
             :listbox-id="listboxId"
             :multiple="multiple"
             :loading="loading"
-            :empty-text="messages.select.empty"
+            :empty-text="emptyText"
             :item-size="virtualizeConfig?.itemSize"
             :windowed="!!virtualizeConfig"
             :overscan="effectiveOverscan"
@@ -637,6 +637,13 @@ const filtered = computed(() => {
   return groupSections(props.items, (item) => matchesQuery(item, q))
 })
 const filteredItems = computed<T[]>(() => filtered.value.items)
+// A search that matches nothing says what was searched, as Combobox does.
+const emptyText = computed(() => {
+  const q = query.value.trim()
+  return q && props.items.length
+    ? messages.value.select.emptyFor.replace('{query}', q)
+    : messages.value.select.empty
+})
 // Selection always resolves against the full list — an item filtered out of view stays selected.
 const selectedItems = useRememberedSelection(
   () => options.value,

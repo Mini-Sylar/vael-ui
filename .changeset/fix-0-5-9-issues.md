@@ -73,6 +73,8 @@
 - **Input, DatePicker, Combobox, InputNumber:** a placeholder or value in a field that opens inside a Dialog, Drawer or Popover sits centred, where the input puts its own text. Before, the field measured itself while the panel was still scaling in, and the text stuck to the top.
 - **useVirtualizer:** the container's top padding counts the same way in the rendered rows and `scrollToIndex`, and a list further than `overscan` from the view renders no rows.
 - **Button, Tag:** a label you truncate with `overflow: hidden` and `text-overflow: ellipsis` keeps its descenders and accents. Before, the "g" in "Backlog" lost its tail, since the label's box ends at the baseline. The button and tag keep their size and the label its place.
+- **Select, Combobox, DatePicker and the other pickers:** a list with nothing in it, or nothing matching a search, shows its empty message again. Since 0.5.4 the message was only read out by screen readers, so a search that matched nothing showed a blank panel.
+- **Select:** a search that matches nothing says what was searched, `No results for "…"`, as Combobox does; "No options" stays for a list with no options. Translate it with the new `select.emptyFor` message.
 - **Menu, Select, Combobox, Popover and other scrolling panels:** a panel's scroll fade stays while it closes. Before, the fade went the moment the close began, so the list's edges sharpened before the panel faded out.
 - **Breadcrumb:** a focused link in a scrolling trail shows its whole focus ring instead of a clipped one.
 - **Checkbox, Switch, RadioGroup:** when the parent declines a change in `@update:model-value`, the native input stays on the model, so its checked state (and a checkbox's indeterminate state) no longer drifts from what the page shows.

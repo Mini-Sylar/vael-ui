@@ -784,6 +784,8 @@ test('nothing matching what you typed says what: "No results for …"; no query,
       'No results for "kiwi"',
     ),
   )
+  // Closed first: its empty row now covers the next field.
+  screen.unmount()
   const none = await render(Combobox, { props: { items: [], 'aria-label': 'Empty' } })
   await none.getByRole('combobox', { name: 'Empty' }).click()
   await vi.waitFor(() =>

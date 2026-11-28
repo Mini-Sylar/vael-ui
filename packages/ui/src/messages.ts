@@ -43,6 +43,8 @@ export interface UiMessages {
   }
   select: {
     empty: string
+    /** Shown instead when a search matches nothing; `{query}` is replaced with it. */
+    emptyFor: string
     clear: string
     /** `{count}` is replaced with the number of selected items — the
      * `display="count"` trigger summary in `multiple` mode. */
@@ -255,6 +257,7 @@ export const passwordInputMessages: UiMessages['passwordInput'] = {
 }
 export const selectMessages: UiMessages['select'] = {
   empty: 'No options',
+  emptyFor: 'No results for "{query}"',
   clear: 'Clear selection',
   selectedCount: '{count} selected',
   loading: 'Loading…',
