@@ -96,3 +96,49 @@ test('a card dragged across grouped columns paints above them, whatever their st
     for (const mode of ['element', 'clone'] as const) out.push(await probe(st, mode, 1))
   for (const line of out) expect(line).toContain('ON TOP')
 })
+
+// A list in a drawer or dialog sits on a layer above the drag's own z-index: the copy being carried
+// still shows over it.
+test('a dragged copy paints above the dialog layer its list is in', async () => {
+  const items = ref([
+    { value: 'a', label: 'One' },
+    { value: 'b', label: 'Two' },
+    { value: 'c', label: 'Three' },
+  ])
+  const screen = await render(() =>
+    h(
+      'div',
+      { style: 'position: fixed; inset: 0; z-index: 1000; background: Canvas' },
+      h(Sortable as never, { items: items.value, previewMode: 'clone', motion: false }),
+    ),
+  )
+  const handle = screen.container.querySelector<HTMLElement>('.ui-sortable-handle')!
+  const b = handle.getBoundingClientRect()
+  const x0 = b.left + b.width / 2,
+    y0 = b.top + b.height / 2
+  handle.dispatchEvent(
+    new PointerEvent('pointerdown', {
+      bubbles: true,
+      pointerId: 42,
+      button: 0,
+      clientX: x0,
+      clientY: y0,
+    }),
+  )
+  for (const y of [y0 + 12, y0 + 40]) {
+    window.dispatchEvent(
+      new PointerEvent('pointermove', { bubbles: true, pointerId: 42, clientX: x0, clientY: y }),
+    )
+    await frame()
+  }
+  const style = document.createElement('style')
+  style.textContent =
+    '[data-sortable-preview], [data-sortable-preview] * { pointer-events: auto !important }'
+  document.head.append(style)
+  const top = document.elementFromPoint(x0, y0 + 40)
+  style.remove()
+  const onTop = !!top?.closest('[data-sortable-preview]')
+  window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 42 }))
+  screen.unmount()
+  expect(onTop).toBe(true)
+})

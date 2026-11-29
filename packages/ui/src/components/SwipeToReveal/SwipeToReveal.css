@@ -24,6 +24,11 @@
     border-radius: inherit;
     overflow: hidden;
   }
+  /* Fully under the row: nothing of it shows, not even the hairline a sub-pixel row edge or a
+     rounded corner lets through. Still there for focus, which reveals it. */
+  .ui-swipe-reveal-actions[data-shut] {
+    opacity: 0;
+  }
   .ui-swipe-reveal-actions[data-side='trailing'] {
     inset-inline-end: 0;
     border-start-start-radius: 0;

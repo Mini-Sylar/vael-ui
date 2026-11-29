@@ -70,16 +70,45 @@ let pendingBacks = 0
 const historyOwners = new Map<number, () => void>()
 const deferredPushes = new Map<number, () => void>()
 let popStateListening = false
+// The entry of a panel the app closed, left in place for a page change that may follow (see
+// popHistoryEntryIfOwned), while it's still the current one.
+let spent: { restore: () => void } | null = null
+// Some entry was ever left that way: landing on one later skips it.
+let anySpent = false
+
+// A back() that has landed, or one that turned out not to be needed: pushes held behind it go.
+function backSettled() {
+  pendingBacks--
+  if (pendingBacks === 0) {
+    const pushes = [...deferredPushes.values()]
+    deferredPushes.clear()
+    pushes.forEach((push) => push())
+  }
+}
+
+function clearSpent() {
+  spent?.restore()
+  spent = null
+}
+
+// Our own step through history; its landing is counted off in onPopState.
+function step(direction: -1 | 1) {
+  pendingBacks++
+  history.go(direction)
+}
 
 function onPopState() {
   if (pendingBacks > 0) {
-    // Our own back() landing.
-    pendingBacks--
-    if (pendingBacks === 0) {
-      const pushes = [...deferredPushes.values()]
-      deferredPushes.clear()
-      pushes.forEach((push) => push())
-    }
+    // Our own step landing.
+    backSettled()
+  } else if (spent) {
+    // Off a spent entry: it showed the page under it, so the step back the person took meant the
+    // page before that one. On to it.
+    clearSpent()
+    step(-1)
+  } else if (anySpent && history.state?.__uiSpent) {
+    // Forward onto a spent entry: it's the page before it again, so on past it.
+    step(1)
   } else {
     const current = history.state?.__uiDialog
     const live = typeof current === 'number' ? current : 0
@@ -93,11 +122,35 @@ function onPopState() {
 }
 
 function syncPopStateListener() {
-  const shouldListen = historyOwners.size > 0 || pendingBacks > 0
+  const shouldListen = historyOwners.size > 0 || pendingBacks > 0 || anySpent
   if (shouldListen === popStateListening) return
   popStateListening = shouldListen
   if (shouldListen) window.addEventListener('popstate', onPopState)
   else window.removeEventListener('popstate', onPopState)
+}
+
+/**
+ * Leaves the current entry, a closed panel's, for whatever comes next: the next page pushed (a
+ * router committing a link tapped in the panel, however long its page took to load) replaces it
+ * rather than stacking on it, and a step back off it goes on to the page before. No timing to
+ * guess, and nothing that could land on top of a page change still on its way.
+ */
+function spendEntry(id: number) {
+  clearSpent()
+  anySpent = true
+  history.replaceState({ ...history.state, __uiDialog: undefined, __uiSpent: id }, '')
+  const own = Object.getOwnPropertyDescriptor(history, 'pushState')
+  const replacing: History['pushState'] = (data, unused, url) => {
+    clearSpent()
+    history.replaceState(data, unused, url)
+  }
+  const restore = () => {
+    if (history.pushState !== replacing) return
+    if (own) Object.defineProperty(history, 'pushState', own)
+    else delete (history as Partial<History>).pushState
+  }
+  history.pushState = replacing
+  spent = { restore }
 }
 
 /** Headless dialog: cancelable close, Escape, Tab trap, scroll lock, focus save/restore. */
@@ -123,6 +176,8 @@ export function useDialog(open: Ref<boolean>, options: UseDialogOptions) {
     }
     options.onOpenChange?.(false, details)
     if (cancelled) return
+    // Escape, ✕, the backdrop: the panel closing itself, with no page change behind it.
+    ownClose = reason !== 'programmatic'
 
     closeGuarded(reason)
   }
@@ -137,6 +192,8 @@ export function useDialog(open: Ref<boolean>, options: UseDialogOptions) {
   // the outer one. `history.state` is checked before popping so we only ever consume our own
   // still-current entry, never an app router's newer navigation.
   let historyId = 0
+  // The close came from the panel itself (see requestClose), not from the app.
+  let ownClose = false
 
   function pushHistoryEntry() {
     if (!toValue(options.closeOnHistoryBack) || typeof history === 'undefined') return
@@ -167,9 +224,14 @@ export function useDialog(open: Ref<boolean>, options: UseDialogOptions) {
     if (deferredPushes.delete(id)) return
     historyOwners.delete(id)
     if (history.state?.__uiDialog === id) {
-      pendingBacks++
-      history.back()
+      // Escape, ✕, the backdrop: the panel closed itself and nothing follows, so step back now.
+      // Closed by the app, a page change may be on its way (a link in the panel whose page is still
+      // loading), and a step back landing first would make the router drop it: the entry stays
+      // until that page takes it over, or the person steps back past it.
+      if (ownClose) step(-1)
+      else spendEntry(id)
     }
+    ownClose = false
     syncPopStateListener()
   }
 

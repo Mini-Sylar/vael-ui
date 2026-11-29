@@ -1270,6 +1270,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     copy.setAttribute('aria-hidden', 'true')
     copy.setAttribute('data-sortable-preview', '')
     appendToBody(copy, previewEl)
+    liftToTop(copy)
     return copy
   }
 
@@ -1488,9 +1489,10 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     target.style.insetInlineStart = `${rect.left}px`
     target.style.insetBlockStart = `${rect.top}px`
     target.style.translate = ''
-    // The real row lifted: into the top layer, so a column with its own stacking (a z-index, a
-    // transform, isolation) can't paint over it, and a transformed one can't trap it.
-    if (mode === 'element') liftToTop(target)
+    // Into the top layer, the real row or its copy alike: a column with its own stacking (a
+    // z-index, a transform, isolation) can't paint over it, a transformed one can't trap it, and a
+    // list inside a drawer or dialog (above the drag's own z-index) can't hide it.
+    liftToTop(target)
     previewEl = target
     previewIsCopy = mode === 'clone'
     // Respect where the row was actually grabbed, so it doesn't jump to a

@@ -365,3 +365,24 @@ test('an open row follows its actions panel when it resizes', async () => {
   width.value = 120
   await vi.waitFor(() => expect(x()).toBe(-120))
 })
+
+// A closed row hides its actions outright: a sub-pixel or rounded edge of the row let a hairline of
+// them show through. Revealed, they're back.
+test('a closed row shows nothing of its actions', async () => {
+  const row = shallowRef<{ reveal: (side?: 'leading' | 'trailing') => void } | null>(null)
+  const screen = await render({
+    setup: () => () =>
+      h(
+        SwipeToReveal,
+        { ref: row, motion: false },
+        {
+          default: () => h('div', { style: 'block-size: 40px' }, 'Row'),
+          'trailing-actions': () => h('button', { style: 'inline-size: 80px' }, 'Archive'),
+        },
+      ),
+  })
+  const actions = screen.container.querySelector<HTMLElement>('[data-side="trailing"]')!
+  expect(getComputedStyle(actions).opacity).toBe('0')
+  row.value!.reveal('trailing')
+  await vi.waitFor(() => expect(getComputedStyle(actions).opacity).toBe('1'))
+})

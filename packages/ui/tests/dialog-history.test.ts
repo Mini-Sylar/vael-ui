@@ -34,15 +34,13 @@ test('closing a nested closeOnHistoryBack dialog leaves the outer one open', asy
   expect(history.length).toBeGreaterThanOrEqual(startLength)
 })
 
-test('reopening a closeOnHistoryBack dialog before the closing back() lands keeps it open', async () => {
+test('reopening a closeOnHistoryBack dialog right after closing it keeps it open', async () => {
   const screen = await render(HistoryDialogsFixture)
   await screen.getByTestId('open-a').click()
   await expect.element(page.getByRole('dialog', { name: 'Outer' })).toBeVisible()
 
-  const popped = waitForPopState()
   // Behind the overlay, so dispatch the click directly.
   ;(screen.getByTestId('reopen-a').element() as HTMLElement).click()
-  await popped
   await settle()
 
   await expect.element(screen.getByTestId('state-a')).toHaveTextContent('open')
@@ -50,4 +48,59 @@ test('reopening a closeOnHistoryBack dialog before the closing back() lands keep
 
   history.back()
   await vi.waitFor(() => expect(screen.getByTestId('state-a').element().textContent).toBe('closed'))
+})
+
+test('a page change that begins as the dialog closes is not undone by its back()', async () => {
+  const screen = await render(HistoryDialogsFixture)
+  await screen.getByTestId('open-a').click()
+  await expect.element(page.getByRole('dialog', { name: 'Outer' })).toBeVisible()
+
+  ;(screen.getByTestId('leave-a').element() as HTMLElement).click()
+  await settle()
+
+  await expect.element(screen.getByTestId('state-a')).toHaveTextContent('closed')
+  expect(history.state?.page).toBe('elsewhere')
+})
+
+test('a link in the dialog whose page is still loading is not cancelled by its back()', async () => {
+  history.replaceState({ page: 'start' }, '')
+  const screen = await render(HistoryDialogsFixture)
+  await screen.getByTestId('open-a').click()
+  await expect.element(page.getByRole('dialog', { name: 'Outer' })).toBeVisible()
+
+  await page.getByRole('dialog', { name: 'Outer' }).getByTestId('go-later').click()
+  await vi.waitFor(() => expect(history.state?.page).toBe('loaded later'))
+
+  // The page took the dialog's entry: one step back is the page before the dialog.
+  history.back()
+  await vi.waitFor(() => expect(history.state?.page).toBe('start'))
+})
+
+test('a page change that commits as the dialog closes takes its entry', async () => {
+  history.replaceState({ page: 'start' }, '')
+  const screen = await render(HistoryDialogsFixture)
+  await screen.getByTestId('open-a').click()
+  await expect.element(page.getByRole('dialog', { name: 'Outer' })).toBeVisible()
+
+  ;(screen.getByTestId('leave-a').element() as HTMLElement).click()
+  await settle()
+  expect(history.state?.page).toBe('elsewhere')
+  history.back()
+  await vi.waitFor(() => expect(history.state?.page).toBe('start'))
+})
+
+test('after the app closes a dialog with no page change, one step back leaves the page', async () => {
+  history.replaceState({ page: 'before' }, '')
+  history.pushState({ page: 'here' }, '')
+  const screen = await render(HistoryDialogsFixture)
+  await screen.getByTestId('open-a').click()
+  await expect.element(page.getByRole('dialog', { name: 'Outer' })).toBeVisible()
+
+  await page.getByRole('dialog', { name: 'Outer' }).getByTestId('done-a').click()
+  await settle()
+  await expect.element(screen.getByTestId('state-a')).toHaveTextContent('closed')
+
+  // The dialog's entry showed this same page: the step back goes on past it.
+  history.back()
+  await vi.waitFor(() => expect(history.state?.page).toBe('before'))
 })

@@ -17,6 +17,7 @@
       :class="actionsPart.class"
       :style="[{ '--ui-swipe-reveal-progress': leadingProgress }, actionsPart.style]"
       data-side="leading"
+      :data-shut="leadingProgress === 0 || undefined"
       @focusin="onActionsFocus('leading')"
     >
       <slot
@@ -41,6 +42,7 @@
       :class="actionsPart.class"
       :style="[{ '--ui-swipe-reveal-progress': trailingProgress }, actionsPart.style]"
       data-side="trailing"
+      :data-shut="trailingProgress === 0 || undefined"
       @focusin="onActionsFocus('trailing')"
     >
       <slot
