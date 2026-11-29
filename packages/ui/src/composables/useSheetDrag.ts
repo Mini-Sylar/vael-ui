@@ -9,8 +9,11 @@ import { flingTiming } from '../motion/fling'
 
 export interface SheetSnapPoint {
   id: string
-  /** Fraction of dvh, e.g. `0.6` for 60% of the viewport height. */
-  height: number
+  /**
+   * Fraction of the viewport's height (`0.6` for 60%), or `'fit'`: as tall as the sheet's content,
+   * following it as it grows or shrinks, up to 92% (past that the content scrolls).
+   */
+  height: number | 'fit'
 }
 
 export interface UseSheetDragOptions {
@@ -64,6 +67,8 @@ const NESTED_DISPLACEMENT = 16 // px — Vaul's own recede distance for stacked 
 const VELOCITY_WINDOW = 80 // ms
 // Shifted-log curve (Vaul); viewport-scale range.
 const RUBBER_BAND_DAMPEN = 60
+// A `fit` stop's ceiling, the default large stop's height: the page behind still shows above it.
+const FIT_MAX = 0.92
 
 function reducedMotion(): boolean {
   return prefersReducedMotion()
@@ -97,9 +102,37 @@ export function useSheetDrag(
     return toValue(options.snapPoints)
   }
 
+  // The content's own height: from the panel's top to the last row's bottom, plus what closes
+  // the panel below it. The body grows to fill the panel, so its box can't say.
+  function fitHeight(): number {
+    const panel = options.panelEl.value
+    const content = options.contentEl?.value
+    if (!panel || !content) return Infinity
+    const last = content.lastElementChild
+    const contentTop = content.getBoundingClientRect().top
+    const inner = last
+      ? last.getBoundingClientRect().bottom +
+        Number.parseFloat(getComputedStyle(last).marginBlockEnd) -
+        contentTop +
+        content.scrollTop
+      : 0
+    const below = (style: CSSStyleDeclaration) =>
+      Number.parseFloat(style.paddingBlockEnd) + Number.parseFloat(style.borderBlockEndWidth)
+    const panelRect = panel.getBoundingClientRect()
+    // Measured mid-entrance the panel may be scaled: screen sizes back to layout sizes.
+    const scale = panel.offsetHeight > 0 ? panelRect.height / panel.offsetHeight : 1
+    return (
+      (contentTop - panelRect.top + inner) / scale +
+      below(getComputedStyle(content)) +
+      below(getComputedStyle(panel))
+    )
+  }
+
   function offsetFor(point: SheetSnapPoint): number {
     const height = areaHeight()
-    return height - point.height * height
+    const visible =
+      point.height === 'fit' ? Math.min(fitHeight(), height * FIT_MAX) : point.height * height
+    return height - visible
   }
 
   function offsets(): number[] {
@@ -461,6 +494,12 @@ export function useSheetDrag(
     const point = currentPoint()
     if (point) moveTo(offsetFor(point), true)
   }
+  // The content grew or shrank (a section came or went): a sheet resting on a `fit` stop follows.
+  function onContentResize() {
+    if (!active.value || isDragging.value) return
+    const point = currentPoint()
+    if (point?.height === 'fit') moveTo(offsetFor(point), true)
+  }
   // Its listeners and watchers start with the first panel: a sheet never opened sets up none.
   const live = effectScope()
   let started = false
@@ -501,6 +540,33 @@ export function useSheetDrag(
       watchResize(
         () => (active.value ? (toValue(options.bounds) ?? undefined) : undefined),
         onAreaResize,
+      )
+      // Only with a `fit` stop, and only while open: each of the content's children as it resizes,
+      // and children that come or go.
+      watch(
+        () =>
+          active.value && points().some((point) => point.height === 'fit')
+            ? options.contentEl?.value
+            : undefined,
+        (content, _, onCleanup) => {
+          if (!content) return
+          const sizes = new ResizeObserver(onContentResize)
+          const observeChildren = () => {
+            sizes.disconnect()
+            for (const child of content.children) sizes.observe(child)
+          }
+          const children = new MutationObserver(() => {
+            observeChildren()
+            onContentResize()
+          })
+          observeChildren()
+          children.observe(content, { childList: true })
+          onCleanup(() => {
+            sizes.disconnect()
+            children.disconnect()
+          })
+        },
+        { immediate: true },
       )
     })
   }

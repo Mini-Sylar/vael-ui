@@ -4,6 +4,7 @@
 
 ## Features
 
+- **BottomSheet:** a snap point's `height` takes `'fit'`: the sheet rests as tall as its content and follows it as rows come and go, up to 92% of the screen, past which the content scrolls. `[{ id: 'fit', height: 'fit' }]` suits a short sheet, such as filters, that would otherwise leave empty space below its last row.
 - **Button:** alignment and truncation on the button reach its label and icons, so a full-width row is plain CSS: `<Button block class="justify-start truncate">`. `justify-between` puts a trailing icon at the far end and keeps a leading icon beside the label, and `truncate` ends a long label with "…" and lets the button shrink. `ui.inner` styles the row that holds the label, icons and loader. `:motion="false"`, or a ConfigProvider with `motion: false`, also turns off the press scale, and the button gets `data-motion="off"`.
 - **DataTable:** `<Column expander>` puts a row's expand toggle at the start of that column's cells, under its header, instead of in a column of its own (with no header of its own). Without it, the toggle keeps its column.
 - **Popover:** `open-on-trigger-hover` makes a hover card: resting on the `#trigger` opens it after `open-delay` (500 ms), keyboard focus opens it at once, and it stays while the pointer is on the trigger or the panel, closing `close-delay` (300 ms) after it leaves both. Touch doesn't hover. A hover close reports the reason `'hover'`.
@@ -76,6 +77,7 @@
 - **Button, Tag:** a label you truncate with `overflow: hidden` and `text-overflow: ellipsis` keeps its descenders and accents. Before, the "g" in "Backlog" lost its tail, since the label's box ends at the baseline. The button and tag keep their size and the label its place.
 - **Select, Combobox, DatePicker and the other pickers:** a list with nothing in it, or nothing matching a search, shows its empty message again. Since 0.5.4 the message was only read out by screen readers, so a search that matched nothing showed a blank panel.
 - **Select:** a search that matches nothing says what was searched, `No results for "…"`, as Combobox does; "No options" stays for a list with no options. Translate it with the new `select.emptyFor` message.
+- **AnimatedNumber, Sortable, Tree, DataTable, Input, PasswordInput, FileUpload, PullToRefresh:** the text only screen readers hear stays inside its box. Inside wide content that scrolls on its own, such as a table that scrolls sideways, it was placed against a box outside that scroller, so the whole page scrolled sideways on a phone.
 - **Menu, Select, Combobox, Popover and other scrolling panels:** a panel's scroll fade stays while it closes. Before, the fade went the moment the close began, so the list's edges sharpened before the panel faded out.
 - **Breadcrumb:** a focused link in a scrolling trail shows its whole focus ring instead of a clipped one.
 - **Checkbox, Switch, RadioGroup:** when the parent declines a change in `@update:model-value`, the native input stays on the model, so its checked state (and a checkbox's indeterminate state) no longer drifts from what the page shows.

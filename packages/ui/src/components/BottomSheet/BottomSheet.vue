@@ -93,8 +93,9 @@ const DEFAULT_SNAP_POINTS: SheetSnapPoint[] = [
 export interface BottomSheetProps {
   /** Renders the default header with a built-in close button, and names the sheet. */
   title?: string
-  /** Snap points, ordered smallest to largest. Unset, the sheet snaps at 60% and 92% of viewport height,
-   * or fills it when `fullScreen` is set. */
+  /** Snap points, ordered smallest to largest: a fraction of the viewport's height, or `'fit'` for as
+   * tall as the content, up to 92% (`[{ id: 'fit', height: 'fit' }]`). Unset, the sheet snaps at
+   * 60% and 92%, or fills the viewport when `fullScreen` is set. */
   snapPoints?: SheetSnapPoint[]
   /** `id` of the snap point to open at. Unset, the sheet opens at the first (smallest). */
   initialSnap?: string
