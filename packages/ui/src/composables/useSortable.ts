@@ -1783,9 +1783,12 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
 
     const pointer = (axis() === 'x' ? event.clientX : event.clientY) + shift
     if (dropOnTarget()) {
-      const hovered = resolveHoveredIndex(bands, pointer)
+      // Above the first row (dragged up past the list's start): the first place, not the end,
+      // which is where empty space past every row goes.
+      const aboveAll = !!bands.length && pointer < bands[0]!.start
+      const hovered = aboveAll ? 0 : resolveHoveredIndex(bands, pointer)
       const row = hovered === -1 ? null : remaining[hovered]!
-      const nestable = !!row && (options.canNestInto?.(row.value) ?? true)
+      const nestable = !aboveAll && !!row && (options.canNestInto?.(row.value) ?? true)
       // Empty space past every row always resolves to top level (see
       // resolveTargetDrop's `!row` case) — reaching it is a re-parent, not a
       // sibling reorder, unless the dragged item was already top-level.
@@ -1800,9 +1803,16 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
       }
       const intent = !row
         ? 'after'
-        : !siblingReorderAllowed()
-          ? 'inside'
-          : resolveDropIntent(bands[hovered]!, pointer, nestable, toValue(options.nestEdgeFraction))
+        : aboveAll
+          ? 'before'
+          : !siblingReorderAllowed()
+            ? 'inside'
+            : resolveDropIntent(
+                bands[hovered]!,
+                pointer,
+                nestable,
+                toValue(options.nestEdgeFraction),
+              )
       scheduleAutoExpand(intent === 'inside' ? (row?.value ?? null) : null)
       dropIntoValue.value = intent === 'inside' ? (row?.value ?? null) : null
       dropTargetValue.value = row?.value ?? null

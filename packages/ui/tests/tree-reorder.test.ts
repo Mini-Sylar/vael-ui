@@ -513,3 +513,30 @@ test('the reorder live region sits beside the tree, since a tree may only hold t
   expect(status).not.toBeNull()
   expect(status.closest('[role="tree"]')).toBeNull()
 })
+
+// Dragged up past the tree's first row (into whatever sits above the tree), a row goes first. It
+// went last: the pointer was above every row, and that read as past the end.
+test('a row dragged above the tree lands first, not last', async () => {
+  const screen = await render(TreeReorderFixture)
+  const row = rowFor(screen, 'z')
+  const box = row.getBoundingClientRect()
+  const top = rowFor(screen, 'a').getBoundingClientRect().top
+  const x = box.left + 10
+  row.dispatchEvent(
+    new PointerEvent('pointerdown', {
+      bubbles: true,
+      pointerId: 9,
+      button: 0,
+      clientX: x,
+      clientY: box.top + box.height / 2,
+    }),
+  )
+  for (const y of [box.top, top + 4, top - 30, top - 60]) {
+    window.dispatchEvent(
+      new PointerEvent('pointermove', { bubbles: true, pointerId: 9, clientX: x, clientY: y }),
+    )
+    await new Promise(requestAnimationFrame)
+  }
+  window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 9 }))
+  await vi.waitFor(() => expect(shape(screen)).toBe('z,a,folder(f1,f2)'))
+})
