@@ -1,6 +1,6 @@
 // What only runs once a panel is placed: Floating UI and the middleware around it, loaded with it.
-import { computePosition, flip, offset, platform, shift, size } from '@floating-ui/dom'
-import type { Middleware, Placement, Platform, Side, VirtualElement } from '@floating-ui/dom'
+import { computePosition, flip, limitShift, offset, platform, shift, size } from '@floating-ui/dom'
+import type { Middleware, Placement, Platform, Rect, Side, VirtualElement } from '@floating-ui/dom'
 import { toValue } from 'vue'
 import type { ShallowRef } from 'vue'
 import type { Align, UseFloatingPositionOptions } from './useFloatingPosition'
@@ -90,7 +90,61 @@ function facingEdge(
   }
 }
 
-type Held = { anchorInlineSize?: string }
+type Held = { anchorInlineSize?: string; availableWidth?: number }
+
+// The notch, the home indicator and the rounded corners: a panel keeps clear of them, as a
+// dialog does. Read from CSS's env(), once per screen size.
+let insets: { key: string; top: number; right: number; bottom: number; left: number } | undefined
+function safeInsets() {
+  const key = `${window.innerWidth}x${window.innerHeight}`
+  if (insets?.key === key) return insets
+  const probe = document.createElement('div')
+  probe.style.cssText =
+    'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)'
+  document.body.append(probe)
+  const style = getComputedStyle(probe)
+  insets = {
+    key,
+    top: Number.parseFloat(style.paddingTop) || 0,
+    right: Number.parseFloat(style.paddingRight) || 0,
+    bottom: Number.parseFloat(style.paddingBottom) || 0,
+    left: Number.parseFloat(style.paddingLeft) || 0,
+  }
+  probe.remove()
+  return insets
+}
+
+/**
+ * @internal While a panel is open: the boxes that scroll its trigger out of sight go in `away`, and
+ * a move of the visual viewport (an iPhone's keyboard, a pinch-zoom) places it again.
+ */
+export function watchSurroundings(
+  reference: Element,
+  away: Set<EventTarget>,
+  update: () => void,
+): () => void {
+  const onScroll = (event: Event) => {
+    const box = event.target
+    if (!(box instanceof Element) || !box.contains(reference)) return
+    const r = reference.getBoundingClientRect()
+    // A point (a context menu's cursor) is placed on purpose: it never counts as scrolled away.
+    if (!r.width && !r.height) return
+    const c = box.getBoundingClientRect()
+    if (r.bottom <= c.top || r.top >= c.bottom || r.right <= c.left || r.left >= c.right)
+      away.add(box)
+    else away.delete(box)
+  }
+  // Capture: scroll doesn't bubble, and this runs before autoUpdate's own listener places it.
+  document.addEventListener('scroll', onScroll, { capture: true, passive: true })
+  const viewport = window.visualViewport
+  viewport?.addEventListener('resize', update, { passive: true })
+  viewport?.addEventListener('scroll', update, { passive: true })
+  return () => {
+    document.removeEventListener('scroll', onScroll, true)
+    viewport?.removeEventListener('resize', update)
+    viewport?.removeEventListener('scroll', update)
+  }
+}
 
 /** @internal One placement pass; `size` sets `maxHeight` and `held.anchorInlineSize` as it runs. */
 export function place(
@@ -103,6 +157,18 @@ export function place(
   const side = toValue(options.side) ?? 'bottom'
   const align = toValue(options.align) ?? 'center'
   const matchWidth = toValue(options.matchReferenceWidth) ?? false
+  // What's actually on screen: on an iPhone the keyboard and a pinch-zoom shrink the visual
+  // viewport but not the layout one, so a panel measured against the layout one opened under them.
+  const vv = typeof window === 'undefined' ? null : window.visualViewport
+  const safe = typeof window === 'undefined' ? null : safeInsets()
+  const rootBoundary: Rect | 'viewport' = vv
+    ? {
+        x: vv.offsetLeft + (safe?.left ?? 0),
+        y: vv.offsetTop + (safe?.top ?? 0),
+        width: vv.width - (safe?.left ?? 0) - (safe?.right ?? 0),
+        height: vv.height - (safe?.top ?? 0) - (safe?.bottom ?? 0),
+      }
+    : 'viewport'
   return computePosition(reference, floating, {
     placement: toPlacement(side, align),
     strategy: 'absolute',
@@ -121,13 +187,17 @@ export function place(
       // trigger counts: poking out above or below is shift's, or a row near the top would drop under.
       flip(
         side === 'left' || side === 'right'
-          ? { fallbackAxisSideDirection: 'end', crossAxis: false }
-          : {},
+          ? { fallbackAxisSideDirection: 'end', crossAxis: false, rootBoundary }
+          : { rootBoundary },
       ),
-      shift({ padding: 8 }),
+      // Slides it into view, but no further than keeps it beside its trigger: a trigger near an
+      // edge keeps its panel next to it instead of the panel parting from it.
+      shift({ padding: 8, rootBoundary, limiter: limitShift() }),
       size({
         padding: 8,
-        apply({ availableHeight, rects }) {
+        rootBoundary,
+        apply({ availableHeight, availableWidth, rects }) {
+          held.availableWidth = availableWidth
           const cap = toValue(options.maxHeightCap)
           maxHeight.value = cap != null ? Math.min(availableHeight, cap) : availableHeight
           held.anchorInlineSize = matchWidth ? `${rects.reference.width}px` : undefined
@@ -158,6 +228,10 @@ export function placedStyle(
         : { top: `${snap(result.y)}px`, left: `${snap(result.x)}px` }),
       visibility: 'visible',
       ...(held.anchorInlineSize ? { '--ui-anchor-inline-size': held.anchorInlineSize } : {}),
+      // Never wider than the room on screen: a phone wraps a long menu instead of spilling off it.
+      ...(held.availableWidth != null
+        ? { maxInlineSize: `${Math.floor(held.availableWidth)}px` }
+        : {}),
     },
     origin ? `${origin.x}px ${origin.y}px` : toTransformOrigin(result.placement),
   ]

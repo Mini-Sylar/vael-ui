@@ -59,6 +59,27 @@ export function useFloatingPosition(options: UseFloatingPositionOptions) {
   // EARLIER call for a newer reference resolves first, and consumers (Tooltip's warm-glide) see a
   // stream of stale/duplicate position updates instead of one settled value.
   let updateToken = 0
+  // Boxes that have scrolled the trigger out of sight (floatingKit fills it while open): the panel
+  // hides with its trigger instead of floating over what's there now.
+  const scrolledAwayBy = new Set<EventTarget>()
+  let stopWatching: (() => void) | undefined
+  // Once it has been scrolled away, it fades out and back (and stays out of the way while hidden);
+  // until then its style is exactly what was placed, so an entrance's own opacity is untouched.
+  let everAway = false
+  function withScrollAway(style: Record<string, string>): Record<string, string> {
+    const away = scrolledAwayBy.size > 0
+    everAway ||= away
+    if (!everAway) return style
+    return away
+      ? {
+          ...style,
+          opacity: '0',
+          visibility: 'hidden',
+          pointerEvents: 'none',
+          transition: 'opacity 120ms ease-out, visibility 0s linear 120ms',
+        }
+      : { ...style, opacity: '1', transition: 'opacity 120ms ease-out' }
+  }
 
   async function update() {
     const reference = options.referenceEl.value
@@ -77,7 +98,7 @@ export function useFloatingPosition(options: UseFloatingPositionOptions) {
     // again) — this result is stale, discard it rather than clobber a more current position.
     if (token !== updateToken) return
     const [style, origin] = kit.placedStyle(floating, result, options, size)
-    setStyle(style)
+    setStyle(withScrollAway(style))
     placement.value = result.placement
     transformOrigin.value = origin
   }
@@ -100,6 +121,10 @@ export function useFloatingPosition(options: UseFloatingPositionOptions) {
       const wasActive = previous?.[0] ?? false
       stopAutoUpdate?.()
       stopAutoUpdate = undefined
+      stopWatching?.()
+      stopWatching = undefined
+      scrolledAwayBy.clear()
+      everAway = false
       disconnectObserver?.disconnect()
       disconnectObserver = undefined
       // Invalidate whatever `update()` call might already be in flight for the config being torn
@@ -116,8 +141,9 @@ export function useFloatingPosition(options: UseFloatingPositionOptions) {
       const floating = options.floatingEl.value
       if (!isActive || !reference || !floating) return
       // Opened before the positioning code arrived: placed as soon as it does, hidden till then.
-      const start = ({ autoUpdate }: FloatingUi) => {
+      const start = ({ autoUpdate, watchSurroundings }: FloatingUi) => {
         stopAutoUpdate = autoUpdate(reference, floating, update)
+        stopWatching = watchSurroundings(reference, scrolledAwayBy, update)
       }
       if (floatingUi) start(floatingUi)
       else {
@@ -155,6 +181,7 @@ export function useFloatingPosition(options: UseFloatingPositionOptions) {
 
   onScopeDispose(() => {
     stopAutoUpdate?.()
+    stopWatching?.()
     disconnectObserver?.disconnect()
     // In case an `update()` call is still in flight when the scope tears down — its resolution
     // must not write to a ref nothing will ever read again.
