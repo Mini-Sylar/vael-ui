@@ -11,7 +11,6 @@ interface SelectPanelMotionOptions {
   positioner: () => HTMLElement | null | undefined
   panel: () => HTMLElement | null | undefined
   trigger: () => Element | null | undefined
-  forceMount: () => boolean
   /** Placed where it opens: hooks measure it there. */
   placed: () => boolean
 }
@@ -44,8 +43,7 @@ function whenPlacedNow(placed: () => boolean): Promise<void> {
 }
 /**
  * A select-style panel on the motion system, like Menu's: it opens from a touch further than it
- * closes to, scaling from the trigger via the panel's own transform-origin. forceMount leaves it
- * to you.
+ * closes to, scaling from the trigger via the panel's own transform-origin.
  */
 export function useSelectPanelMotion(
   options: SelectPanelMotionOptions,
@@ -61,7 +59,7 @@ export function useSelectPanelMotion(
     defaults: () => ({ panel: { opacity: 0, scale: '0.97' } }),
     exitDefaults: () => ({ panel: { opacity: 0, scale: '0.99' } }),
     timing: () => ({ duration: 'var(--ui-duration-enter)', easing: 'var(--ui-ease-out)' }),
-    owns: () => !options.forceMount(),
+    owns: () => true,
     trigger: options.trigger,
     ready: () => whenPlaced(options.placed),
   })
@@ -70,7 +68,7 @@ export function useSelectPanelMotion(
     const transition = motion.transition.value
     return {
       ...transition,
-      css: !options.forceMount() && transition.css !== false,
+      css: transition.css !== false,
       onBeforeEnter: (el: Element) => {
         transition.onBeforeEnter?.(el)
         phase.value = 'entering'

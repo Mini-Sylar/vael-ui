@@ -13,12 +13,7 @@
   </span>
   <slot v-else-if="$slots.trigger" name="trigger" :open="open" :setTriggerEl="setTriggerEl" />
   <Teleport v-if="panelMounted" :to="teleportTarget">
-    <Transition
-      name="ui-popover"
-      appear
-      v-bind="motionHooks"
-      :css="!forceMount && motionTransition.css !== false"
-    >
+    <Transition name="ui-popover" appear v-bind="motionHooks" :css="motionTransition.css !== false">
       <div
         v-if="forceMount || open"
         v-show="open"
@@ -126,7 +121,7 @@ export interface PopoverProps {
   closeOnOutside?: boolean
   /** Runs before the panel closes. Return `true` to close it, `false` to keep it open, or a promise of either, like `() => confirmAction(…).result`. The panel stays open while the promise is pending. */
   beforeClose?: BeforeClose<PopoverCloseReason>
-  /** Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. vael-ui then leaves its motion to you. @default false */
+  /** Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. It opens and closes with its own motion, as without it. @default false */
   forceMount?: boolean
   /**
    * How it moves: `false` for instantly, `{ spring }` to retime the built-in motion, states by part
@@ -379,11 +374,11 @@ const motion = useComponentMotion({
   motion: () => props.motion,
   // The built-in look as data, played by the CSS engine: it opens from a touch further than it
   // closes to (the close should get out of the way), scaling from the trigger via the panel's own
-  // transform-origin, on the enter tokens. forceMount leaves the motion to you.
+  // transform-origin, on the enter tokens.
   defaults: () => ({ panel: { opacity: 0, scale: '0.97' } }),
   exitDefaults: () => ({ panel: { opacity: 0, scale: '0.99' } }),
   timing: () => ({ duration: 'var(--ui-duration-enter)', easing: 'var(--ui-ease-out)' }),
-  owns: () => !props.forceMount,
+  owns: () => true,
   // morph: 'trigger' grows from the trigger.
   trigger: () => triggerElRef.value,
   ready: placed,

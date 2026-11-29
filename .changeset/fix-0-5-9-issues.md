@@ -40,6 +40,7 @@
 
 ## Behavior changes
 
+- **`forceMount` (Dialog, Drawer, Popover, Menu, Select, Combobox, DatePicker, TreeSelect, CascadeSelect, CommandPalette, ContextMenu, SplitButton, Tooltip, Tour, Message):** it keeps the content mounted while closed, and the overlay still opens and closes with its own motion, the first open included. Before, it also turned the built-in motion off, so a drawer kept mounted appeared and vanished at once. If you animate the panel yourself outside `motion` (on `panelEl` or `overlayEl`, or with your own CSS), pass `:motion="false"` for the old behaviour. Your own `motion` values and hooks play as before.
 - **Resizable:** the handle reads as the panel's share of its container, in percent ("51 percent"), with `min` and `max` as shares too. A screen reader now hears the split instead of a pixel count. `v-model:size` stays in pixels.
 - **Vue:** `vael-ui/vapor` is built against Vue `3.6.0-rc.17`: pin that exact version with `--save-exact`. The regular build works with any Vue `^3.5.0`.
 - **DataTable `loading`:** with no rows yet, the table draws placeholder rows instead of an empty row: a bar in each column you declared, in that column's own cell, as many rows as a page (`rows`) or the `scroll-height` holds, else 5. Rows already shown stay, dimmed, while more load, and the table is marked busy; before, `loading` swapped them for the loading row, so a refresh flashed the table empty. A `#loading` slot still replaces the placeholders.

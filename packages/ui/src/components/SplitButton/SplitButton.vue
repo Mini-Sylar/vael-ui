@@ -153,7 +153,7 @@ const rawProps = withDefaults(
     /** Runs before the menu closes. Return `true` to close it, `false` to keep it open, or a promise of either, like `() => confirmAction(…).result`. The menu stays open while the promise is pending. */
     beforeClose?: BeforeClose<PopoverCloseReason>
     /** Keeps the panel mounted while closed, toggled with `v-show`, so its content keeps its state.
-     * vael-ui then leaves its motion to you. */
+     * It opens and closes with its own motion, as without it. */
     forceMount?: boolean
     /**
      * How the menu moves, like Menu's. `false` opens and closes it at once. An object moves it your

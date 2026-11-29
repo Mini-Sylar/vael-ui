@@ -229,8 +229,7 @@ const rawProps = withDefaults(
     /** Runs before the palette closes. Return `true` to close it, `false` to keep it open, or a promise of either, like `() => confirmAction(…).result`. The palette stays open while the promise is pending. CommandPalette passes it to its Dialog. */
     beforeClose?: BeforeClose<DialogCloseReason>
     /**
-     * Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. vael-ui
-     * then leaves its motion to you. Forwarded to the underlying Dialog.
+     * Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. It opens and closes with its own motion, as without it. Forwarded to the underlying Dialog.
      * @default false
      */
     forceMount?: boolean
@@ -451,7 +450,6 @@ const { style: indicatorStyle } = useTabIndicator(() => [activeIndex.value, rows
 // The list eases its own height (with a soft edge): the panel mustn't ease the same change too.
 // The dialog gets yours without `items`, which the rows read.
 const dialogMotion = computed(() => {
-  if (props.forceMount) return undefined
   if (props.motion === false) return false
   if (typeof props.motion !== 'object') return { resize: false }
   const { items: _items, ...dialog } = props.motion

@@ -74,7 +74,7 @@ export interface MessageProps {
   closable?: boolean
   /** Runs before the message closes. Return `true` to close it, `false` to keep it open, or a promise of either, like `() => confirmAction(…).result`. `v-model` stays `true` while the promise is pending. */
   beforeClose?: BeforeClose<MessageCloseReason>
-  /** Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. vael-ui then leaves its motion to you. @default false */
+  /** Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. It opens and closes with its own motion, as without it. @default false */
   forceMount?: boolean
   /**
    * How it comes and goes. `false` shows and hides it at once. An object moves it your way: values
@@ -279,7 +279,6 @@ function shrink(el: Element) {
 const messageTransition = useMessageMotion({
   motion: () => props.motion,
   root: () => root.value,
-  forceMount: () => props.forceMount,
   builtIn: {
     onBeforeEnter: collapse,
     onEnter: grow,

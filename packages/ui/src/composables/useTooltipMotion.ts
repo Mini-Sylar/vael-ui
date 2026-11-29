@@ -10,7 +10,6 @@ interface TooltipMotionOptions {
   positioner: () => HTMLElement | null | undefined
   panel: () => HTMLElement | null | undefined
   trigger: () => Element | null | undefined
-  forceMount: () => boolean
   /** Placed where it opens: hooks measure it there. */
   placed: () => boolean
   /** A warm open (another tooltip just showed): it appears at once. */
@@ -26,7 +25,7 @@ export function useTooltipMotion(options: TooltipMotionOptions): ComputedRef<Tra
   if (typeof options.motion() !== 'object' && !style?.value?.tooltip)
     return computed(() => ({
       name: 'ui-tooltip',
-      css: !options.forceMount() && options.motion() !== false,
+      css: options.motion() !== false,
     }))
   const motion = useComponentMotion({
     name: options.name,
@@ -39,7 +38,7 @@ export function useTooltipMotion(options: TooltipMotionOptions): ComputedRef<Tra
     defaults: () => ({ panel: { opacity: 0, scale: '0.98' } }),
     exitDefaults: () => ({ panel: { opacity: 0 } }),
     timing: () => ({ duration: 'var(--ui-duration-tooltip)', easing: 'var(--ui-ease-out)' }),
-    owns: () => !options.forceMount(),
+    owns: () => true,
     trigger: options.trigger,
     ready: () => whenPlaced(options.placed),
   })

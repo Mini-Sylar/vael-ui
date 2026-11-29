@@ -156,7 +156,6 @@ const tooltipTransition = useTooltipMotion({
   positioner: () => positionerEl.value,
   panel: () => panelEl.value,
   trigger: () => currentEl.value,
-  forceMount: () => forceMount.value,
   instant: () => instant.value,
   placed: () => positionerStyle.value.visibility === 'visible',
 })

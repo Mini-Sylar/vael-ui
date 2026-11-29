@@ -4,7 +4,7 @@
       name="ui-dialog"
       appear
       v-bind="motionHooks"
-      :css="!forceMount && motionTransition.css !== false"
+      :css="motionTransition.css !== false"
       @enter="aimAtTrigger"
       @before-leave="aimAtTrigger"
       @after-leave="releaseScroll"
@@ -231,7 +231,7 @@ export interface DialogProps {
   closeOnHistoryBack?: boolean
   /** Runs before the dialog closes. Return `true` to close it, `false` to keep it open, or a promise of either, like `() => confirmAction(…).result`. The dialog stays open while the promise is pending. */
   beforeClose?: BeforeClose<DialogCloseReason>
-  /** Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. vael-ui then leaves its motion to you. @default false */
+  /** Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. It opens and closes with its own motion, as without it. @default false */
   forceMount?: boolean
   /**
    * How it moves: `false` for instantly, `{ spring }` to retime the built-in motion, states by part
@@ -281,7 +281,7 @@ export interface DialogExposed {
 }
 </script>
 
-<!-- v-if mode: Transition owns enter/exit; forceMount: v-show + consumer drives motion. -->
+<!-- Transition owns enter/exit, through v-if, or v-show with forceMount. -->
 <!-- Generic over your target names, so `target('…')` autocompletes from `motion.targets`. -->
 <script setup lang="ts" generic="N extends string = string">
 import { FLING_SPRING, springOf } from '../../motion/springEasing'
@@ -389,7 +389,7 @@ const panelAttrs = useAttrListeners(
   () => panelEl.value,
   () => attrs,
 )
-// Exposed so a forceMount consumer can fade the backdrop with the panel.
+// Exposed so your own motion hooks can reach the backdrop.
 const overlayEl = useTemplateRef<HTMLElement>('overlay')
 // Outermost teleported node. `useInert` spares this rather than `panelEl` — otherwise
 // the overlay is a sibling, goes inert, and stops dispatching the outside-click.
@@ -623,8 +623,8 @@ const motion = useComponentMotion({
   // A style's `overlay` look is for a centred overlay: it would replace an edge panel's slide.
   roleApplies: () => !(isSidePosition.value || isEdgePanel.value),
   timing: () => ({ duration: 'var(--ui-duration-enter)', easing: 'var(--ui-ease-out)' }),
-  // forceMount means you drive the motion; otherwise the engine plays the built-in look too.
-  owns: () => !props.forceMount,
+  // forceMount only keeps the content: it opens and closes the same.
+  owns: () => true,
   // morph: 'trigger' grows from the element that opened it.
   trigger: () => (triggerEl?.isConnected && triggerEl !== document.body ? triggerEl : null),
   open: () => open.value,
@@ -771,8 +771,7 @@ defineExpose({
   /** `'entering' | 'entered' | 'leaving' | 'left'`. */
   phase,
   /**
-   * Backdrop element. `null` while closed or when `modal` is `false`. With `forceMount`, an inline
-   * `opacity` on it replaces the built-in fade.
+   * Backdrop element. `null` while closed or when `modal` is `false`.
    */
   overlayEl,
   /** `true` while a `beforeClose` close is pending. */

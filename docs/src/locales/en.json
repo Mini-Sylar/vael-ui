@@ -303,7 +303,7 @@
     "guardsIntro": "<code>beforeClose</code> is a guard. Return <code>true</code> to close, <code>false</code> to stay open, or a promise of either. While the promise is pending, the overlay stays open and still. A confirmation takes one line:",
     "guardsExit": "The guard receives the <code>reason</code> for closing. It doesn’t run your exit animation: put that in <code>motion.leave</code>. The <code>done()</code> callback is gone.",
     "forceMountTitle": "forceMount",
-    "forceMountIntro": "<code>forceMount</code> keeps the content mounted while it’s closed and toggles it with <code>v-show</code>. Use it when the content must stay in the DOM, such as to keep its state or to measure it. The built-in motion doesn’t play on content kept this way, so it shows and hides at once. To animate it, use <code>motion</code> hooks.",
+    "forceMountIntro": "<code>forceMount</code> keeps the content mounted while it’s closed and toggles it with <code>v-show</code>. Use it when the content must stay in the DOM, such as to keep its state or to measure it. It opens and closes with the same motion as without it. To show and hide it at once, pass <code>:motion=\"false\"</code>.",
     "appWideTitle": "One style for the whole app",
     "appWideIntro": "Pass a style to <code>ConfigProvider</code> to set motion once. Role keys, such as <code>overlay</code> and <code>list</code>, apply to every component of that kind. Component keys, such as <code>dialog</code> and <code>toaster</code>, override their role. A component’s own <code>motion</code> prop overrides both. <code>version: 1</code> marks the format, so a saved style keeps working in later releases.",
     "vAnimateTitle": "Animate your own elements with v-animate",

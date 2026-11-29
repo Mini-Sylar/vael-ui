@@ -34,7 +34,7 @@
     "guardsIntro": "<code>beforeClose</code> 是一个守卫。返回 <code>true</code> 关闭，返回 <code>false</code> 保持打开，或返回二者之一的 Promise。Promise 未完成时，浮层保持打开且静止不动。确认只需一行：",
     "guardsExit": "守卫会收到关闭的原因 <code>reason</code>。它不会运行你的退场动画，退场请写在 <code>motion.leave</code> 中。<code>done()</code> 回调已被移除。",
     "forceMountTitle": "forceMount",
-    "forceMountIntro": "<code>forceMount</code> 让内容在关闭时仍保持挂载，并用 <code>v-show</code> 切换。当内容必须留在 DOM 中时使用它，例如保留状态或测量尺寸。以这种方式保留的内容不会播放内置动效，因此会立即显示和隐藏。要为它添加动画，请使用 <code>motion</code> 钩子。",
+    "forceMountIntro": "<code>forceMount</code> 让内容在关闭时仍保持挂载，并用 <code>v-show</code> 切换。当内容必须留在 DOM 中时使用它，例如保留状态或测量尺寸。它的打开和关闭动效与不使用时相同。若要立即显示和隐藏，请传入 <code>:motion=\"false\"</code>。",
     "appWideTitle": "整个应用使用一种风格",
     "appWideIntro": "把风格传给 <code>ConfigProvider</code>，一次设定动效。角色键（如 <code>overlay</code> 和 <code>list</code>）作用于该类的所有组件。组件键（如 <code>dialog</code> 和 <code>toaster</code>）覆盖其角色的设置。组件自己的 <code>motion</code> prop 优先于二者。<code>version: 1</code> 标明格式，让保存下来的风格在以后的版本中继续可用。",
     "vAnimateTitle": "用 v-animate 为你自己的元素添加动画",

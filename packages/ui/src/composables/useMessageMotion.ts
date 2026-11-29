@@ -8,7 +8,6 @@ import { prefersReducedMotion } from './dom'
 interface MessageMotionOptions {
   motion: () => unknown
   root: () => HTMLElement | null | undefined
-  forceMount: () => boolean
   /** The built-in CSS look's own hooks (its height grows and shrinks with the fade). */
   builtIn: TransitionProps
 }
@@ -63,9 +62,7 @@ export function useMessageMotion(options: MessageMotionOptions): ComputedRef<Tra
   const style = useMotionStyle()
   if (typeof options.motion() !== 'object' && !style?.value?.message)
     return computed(() =>
-      options.forceMount() || options.motion() === false
-        ? { css: false }
-        : { ...options.builtIn, css: true },
+      options.motion() === false ? { css: false } : { ...options.builtIn, css: true },
     )
   const motion = useComponentMotion({
     name: 'Message',
@@ -78,11 +75,10 @@ export function useMessageMotion(options: MessageMotionOptions): ComputedRef<Tra
     defaults: () => ({ root: { opacity: 0, y: -4 } }),
     exitDefaults: () => ({ root: { opacity: 0 } }),
     timing: () => ({ duration: 'var(--ui-duration-enter)', easing: 'var(--ui-ease-out)' }),
-    owns: () => !options.forceMount(),
+    owns: () => true,
   })
   return computed(() => {
     const transition = motion.transition.value
-    if (options.forceMount()) return transition
     const enter = transition.onEnter as (el: Element, done: () => void) => void
     const leave = transition.onLeave as (el: Element, done: () => void) => void
     return {

@@ -365,7 +365,13 @@ export function useComponentMotion(options: ComponentMotionOptions): ComponentMo
   function enter(el: Element, done: () => void) {
     el.removeAttribute(LEAVING)
     leaving = null
-    if (resolved.value.off || pageHidden() || fromServer) {
+    // Hidden by v-show (forceMount, mounted closed): nothing to see, so its first open plays.
+    if (
+      resolved.value.off ||
+      pageHidden() ||
+      fromServer ||
+      (el as HTMLElement).style.display == 'none'
+    ) {
       fromServer = false
       return enterNow(done)
     }

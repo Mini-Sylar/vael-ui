@@ -34,7 +34,7 @@
     "guardsIntro": "<code>beforeClose</code> はガードです。閉じるなら <code>true</code>、開いたままにするなら <code>false</code>、またはそのどちらかの Promise を返します。Promise が保留中の間、オーバーレイは開いたまま静止しています。確認なら 1 行で書けます:",
     "guardsExit": "ガードには閉じる理由 <code>reason</code> が渡されます。退場アニメーションは実行しないので、それは <code>motion.leave</code> に書いてください。<code>done()</code> コールバックはなくなりました。",
     "forceMountTitle": "forceMount",
-    "forceMountIntro": "<code>forceMount</code> は、閉じている間もコンテンツをマウントしたままにし、<code>v-show</code> で切り替えます。状態を保ちたい、サイズを測りたいなど、コンテンツを DOM に残す必要があるときに使います。この方法で残したコンテンツでは組み込みのモーションは再生されず、すぐに表示・非表示になります。アニメーションさせるには <code>motion</code> フックを使ってください。",
+    "forceMountIntro": "<code>forceMount</code> は、閉じている間もコンテンツをマウントしたままにし、<code>v-show</code> で切り替えます。状態を保ちたい、サイズを測りたいなど、コンテンツを DOM に残す必要があるときに使います。開閉のモーションは、使わないときと同じです。すぐに表示・非表示にするには <code>:motion=\"false\"</code> を渡してください。",
     "appWideTitle": "アプリ全体で 1 つのスタイル",
     "appWideIntro": "<code>ConfigProvider</code> にスタイルを渡すと、モーションを一度で設定できます。<code>overlay</code> や <code>list</code> などのロールキーは、その種類のすべてのコンポーネントに適用されます。<code>dialog</code> や <code>toaster</code> などのコンポーネントキーは、ロールの設定を上書きします。コンポーネント自身の <code>motion</code> prop はその両方より優先されます。<code>version: 1</code> は形式を示すもので、保存したスタイルが今後のリリースでも使えるようにします。",
     "vAnimateTitle": "v-animate で独自の要素をアニメーションする",

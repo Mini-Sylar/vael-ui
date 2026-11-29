@@ -138,8 +138,10 @@ const dist = join(dirname(fileURLToPath(import.meta.url)), '../ui/dist')
 // states 8.4 → 8.45 KB (2026-11-25): the spring lookup moves out of every component's up-front
 // code into the wiring that loads only once a component's motion is customised, so Button, Switch,
 // Input and the rest each ship about 115 B less; the states chunk is counted with it.
+// upFront +8 B (2026-11-29): an overlay mounted closed with forceMount skips its hidden enter, so
+// its first open plays.
 const BUDGET = {
-  upFront: 9.75 * 1024,
+  upFront: 9.75 * 1024 + 8,
   runtime: 8.05 * 1024,
   morph: 1.55 * 1024,
   button: 1.4 * 1024,

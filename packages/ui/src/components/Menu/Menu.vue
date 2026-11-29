@@ -9,12 +9,7 @@
     <slot name="trigger" :open="open" />
   </span>
   <Teleport v-if="panelMounted" :to="teleportTo">
-    <Transition
-      name="ui-menu"
-      appear
-      v-bind="motionHooks"
-      :css="!forceMount && motionTransition.css !== false"
-    >
+    <Transition name="ui-menu" appear v-bind="motionHooks" :css="motionTransition.css !== false">
       <div
         v-if="forceMount || open"
         v-show="open"
@@ -282,7 +277,7 @@ export interface MenuProps<T extends MenuItemData = MenuItemData> {
   closeOnOutside?: boolean
   /** Runs before the menu closes. Return `true` to close it, `false` to keep it open, or a promise of either, like `() => confirmAction(…).result`. The menu stays open while the promise is pending. */
   beforeClose?: BeforeClose<PopoverCloseReason>
-  /** Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. vael-ui then leaves its motion to you. @default false */
+  /** Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. It opens and closes with its own motion, as without it. @default false */
   forceMount?: boolean
   /**
    * How it moves: `false` for instantly, `{ spring }` to retime the built-in motion, your own
@@ -614,7 +609,7 @@ const motion = useComponentMotion({
   defaults: () => ({ panel: { opacity: 0, scale: '0.97' } }),
   exitDefaults: () => ({ panel: { opacity: 0, scale: '0.99' } }),
   timing: () => ({ duration: 'var(--ui-duration-enter)', easing: 'var(--ui-ease-out)' }),
-  owns: () => !props.forceMount,
+  owns: () => true,
   trigger: () => triggerElRef.value,
   ready: () => whenPlaced(() => positionerStyle.value.visibility === 'visible'),
 })

@@ -71,7 +71,7 @@ export interface TooltipProps {
   closeOnEsc?: boolean
   /** Runs before the tooltip closes. Return `true` to close it, `false` to keep it open, or a promise of either, like `() => confirmAction(…).result`. The tooltip stays open while the promise is pending. */
   beforeClose?: BeforeClose<TooltipCloseReason>
-  /** Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. vael-ui then leaves its motion to you. @default false */
+  /** Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. It opens and closes with its own motion, as without it. @default false */
   forceMount?: boolean
   /**
    * How it moves. `false` shows and hides it at once. An object moves it your way, like Popover's:
@@ -209,7 +209,6 @@ const tooltipTransition = useTooltipMotion({
   positioner: () => positionerEl.value,
   panel: () => panelEl.value,
   trigger: () => triggerElRef.value,
-  forceMount: () => props.forceMount,
   instant: () => instant.value,
   placed: () => positionerStyle.value.visibility === 'visible',
 })
