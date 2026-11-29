@@ -218,6 +218,10 @@ export function useDialog(open: Ref<boolean>, options: UseDialogOptions) {
   }
 
   function popHistoryEntryIfOwned() {
+    // Read and cleared first: a close that left no entry of ours (a back gesture took it) must not
+    // leave its answer for the next close.
+    const closedItself = ownClose
+    ownClose = false
     const id = historyId
     if (!id) return
     historyId = 0
@@ -228,10 +232,9 @@ export function useDialog(open: Ref<boolean>, options: UseDialogOptions) {
       // Closed by the app, a page change may be on its way (a link in the panel whose page is still
       // loading), and a step back landing first would make the router drop it: the entry stays
       // until that page takes it over, or the person steps back past it.
-      if (ownClose) step(-1)
+      if (closedItself) step(-1)
       else spendEntry(id)
     }
-    ownClose = false
     syncPopStateListener()
   }
 

@@ -104,3 +104,18 @@ test('after the app closes a dialog with no page change, one step back leaves th
   history.back()
   await vi.waitFor(() => expect(history.state?.page).toBe('before'))
 })
+
+test('a close by the back gesture does not make the next close, by the app, step back', async () => {
+  history.replaceState({ page: 'start' }, '')
+  const screen = await render(HistoryDialogsFixture)
+  await screen.getByTestId('open-a').click()
+  await expect.element(page.getByRole('dialog', { name: 'Outer' })).toBeVisible()
+  history.back()
+  await vi.waitFor(() => expect(screen.getByTestId('state-a').element().textContent).toBe('closed'))
+
+  await screen.getByTestId('open-a').click()
+  await expect.element(page.getByRole('dialog', { name: 'Outer' })).toBeVisible()
+  await page.getByRole('dialog', { name: 'Outer' }).getByTestId('go-later').click()
+  // The page change that was on its way lands, instead of being cancelled by a step back.
+  await vi.waitFor(() => expect(history.state?.page).toBe('loaded later'))
+})
