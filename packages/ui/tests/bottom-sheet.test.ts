@@ -475,7 +475,8 @@ test('container: opening is left to the slide in; only a real resize of the cont
   // replaces the opening's transition.
   expect(panel().style.transition).not.toMatch(/^transform /)
   box.value!.style.height = '300px'
-  await vi.waitFor(() => expect(panel().style.transition).toMatch(/^transform /))
+  // Pinned to the new size at once, not a glide after it.
+  await vi.waitFor(() => expect(panel().style.transition).toMatch(/^transform( 0s)?$/))
 })
 
 // The body's height cap re-lays out the whole sheet when it changes, so a drag

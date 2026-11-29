@@ -322,3 +322,24 @@ test('.size eases to a new width when its content sizes it', async () => {
   expect(mid).toBeGreaterThan(before + 1)
   expect(mid).toBeLessThan(after - 1)
 })
+
+test('v-animate.size: a box whose own height is set (a sheet fitted to the screen) snaps to a new one', async () => {
+  const height = shallowRef(200)
+  render({
+    setup: () => () =>
+      withDirectives(
+        h('section', { 'data-testid': 'fixed', style: { height: `${height.value}px` } }, [
+          h('div', { style: { height: '100%' } }, 'fills it'),
+        ]),
+        [[vAnimate, { duration: 300, easing: 'linear' }, undefined, { size: true }]],
+      ),
+  })
+  const el = () => document.querySelector<HTMLElement>('[data-testid="fixed"]')!
+  await frame()
+  height.value = 500
+  await nextTick()
+  await frame()
+  await frame()
+  expect(sizing(el())).toHaveLength(0)
+  expect(el().getBoundingClientRect().height).toBe(500)
+})

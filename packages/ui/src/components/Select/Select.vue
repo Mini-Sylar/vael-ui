@@ -466,6 +466,8 @@ const rawProps = withDefaults(
     closeOnEsc?: boolean
     /** Clicking outside the panel closes it. @default true */
     closeOnOutside?: boolean
+    /** A back gesture closes the panel instead of leaving the page. Opening adds a history entry, and any other close removes it. @default false */
+    closeOnHistoryBack?: boolean
     /** Runs before the panel closes. Return `true` to close it, `false` to keep it open, or a promise of either, like `() => confirmAction(…).result`. The panel stays open while the promise is pending. */
     beforeClose?: BeforeClose<PopoverCloseReason>
     /** Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. It opens and closes with its own motion, as without it. @default false */
@@ -541,6 +543,7 @@ const rawProps = withDefaults(
     alignOffset: 0,
     closeOnEsc: true,
     closeOnOutside: true,
+    closeOnHistoryBack: false,
     maxPanelHeight: 320,
     forceMount: false,
     teleportTo: 'body',
@@ -758,6 +761,7 @@ const {
   matchReferenceWidth: true,
   closeOnEsc: () => props.closeOnEsc,
   closeOnOutside: () => props.closeOnOutside,
+  closeOnHistoryBack: () => props.closeOnHistoryBack,
   beforeClose: () => props.beforeClose,
   maxHeightCap: () => props.maxPanelHeight,
   onOpenChange: (value, details) => emit('open-change', value, details),

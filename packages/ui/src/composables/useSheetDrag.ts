@@ -478,10 +478,10 @@ export function useSheetDrag(
       : `translateY(${offset}px)`
   }
 
-  // The area changed size: a phone's toolbars hid or showed (Samsung Internet and Chrome collapse
-  // them on scroll), the keyboard opened, or the container resized. Refit the panel and glide back
-  // to the same snap point, so the sheet doesn't drift off it or leave a toolbar-tall strip with
-  // no content at the bottom. Mid-drag the finger owns the position; the release settles it.
+  // The area changed size: a phone's toolbars hid or showed, the keyboard opened or closed, or the
+  // container resized. Refit the panel and stay on the same snap point at once: the browser already
+  // animates its keyboard and toolbars, and a glide after it replays the sheet's own slide. Mid-drag
+  // the finger owns the position; the release settles it.
   // The area's size as the sheet opened: an observer's first report, the same size, isn't a resize
   // and mustn't cut the opening slide short.
   let area = ''
@@ -492,7 +492,7 @@ export function useSheetDrag(
     applyFixedHeight()
     if (isDragging.value) return
     const point = currentPoint()
-    if (point) moveTo(offsetFor(point), true)
+    if (point) moveTo(offsetFor(point), false)
   }
   // The content grew or shrank (a section came or went): a sheet resting on a `fit` stop follows.
   function onContentResize() {

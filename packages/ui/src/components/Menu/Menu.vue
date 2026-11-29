@@ -275,6 +275,8 @@ export interface MenuProps<T extends MenuItemData = MenuItemData> {
   closeOnEsc?: boolean
   /** Clicking outside the panel closes it. @default true */
   closeOnOutside?: boolean
+  /** A back gesture closes the panel instead of leaving the page. Opening adds a history entry, and any other close removes it. @default false */
+  closeOnHistoryBack?: boolean
   /** Runs before the menu closes. Return `true` to close it, `false` to keep it open, or a promise of either, like `() => confirmAction(…).result`. The menu stays open while the promise is pending. */
   beforeClose?: BeforeClose<PopoverCloseReason>
   /** Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. It opens and closes with its own motion, as without it. @default false */
@@ -387,6 +389,7 @@ const props = withDefaults(defineProps<MenuProps<T>>(), {
   alignOffset: 0,
   closeOnEsc: true,
   closeOnOutside: true,
+  closeOnHistoryBack: false,
   forceMount: false,
   teleportTo: 'body',
   scrollFade: true,
@@ -590,6 +593,7 @@ const {
   alignOffset: () => props.alignOffset,
   closeOnEsc: () => props.closeOnEsc,
   closeOnOutside: () => props.closeOnOutside,
+  closeOnHistoryBack: () => props.closeOnHistoryBack,
   beforeClose: () => props.beforeClose,
   maxHeightCap: () => props.maxPanelHeight,
   matchReferenceWidth: () => props.panelWidth === 'trigger',

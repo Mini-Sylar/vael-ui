@@ -44,6 +44,7 @@ export const composableCategories: ComposableCategory[] = [
       'useToast',
       'useTour',
       'useOverlayState',
+      'useHistoryEntry',
     ],
   },
   {
@@ -104,6 +105,7 @@ export const allComposables = composableCategories.flatMap((c) => c.items)
 export const NEW_COMPOSABLES: Record<string, string> = {
   useAnimate: '2026-11-05',
   useOverlayState: '2026-11-27',
+  useHistoryEntry: '2026-11-29',
   useDrag: '2026-11-18',
   useResizable: '2026-11-23',
   usePanZoom: '2026-11-18',

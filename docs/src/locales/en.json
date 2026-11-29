@@ -511,6 +511,7 @@
     "useToast": "Shows toast notifications from anywhere in your app, with variant shortcuts and a promise helper that swaps a loading toast for success or error. Use it for feedback that shouldn’t interrupt the page.",
     "useTour": "The step and group navigation behind Tour, as headless state with no DOM or rendering. Use it to build your own tour.",
     "useOverlayState": "Whether a vael-ui overlay is open, and whether a modal one covers the page. Use it to pause your own keyboard shortcuts or tint the browser bar under a backdrop.",
+    "useHistoryEntry": "Lets a back gesture close a panel of your own instead of leaving the page, on the same stack as the overlays. Use it for a custom list or panel on a phone.",
     "useAsyncLoading": "Tracks every async task you run through it, and stays loading until all of them settle. Use it for one loading state over several requests.",
     "useNumberFormat": "Formats and parses numbers for a locale with the same options, so typed text and its formatted display always match. Use it for your own number fields, or to give AnimatedNumber the same format.",
     "useColorScheme": "Switches between light, dark and system modes, and can spread the new scheme in a circle from a click. Use it for a theme toggle, and pass your own storage functions to remember the choice.",

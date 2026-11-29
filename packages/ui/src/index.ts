@@ -256,6 +256,7 @@ export type {
   DialogOpenChangeDetails,
   UseDialogOptions,
 } from './composables/useDialog'
+export { useHistoryEntry } from './composables/useHistoryEntry'
 export { useOverlayState } from './composables/useOverlayState'
 export type { UseOverlayStateReturn } from './composables/useOverlayState'
 export {

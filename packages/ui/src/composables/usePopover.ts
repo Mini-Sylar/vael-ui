@@ -7,9 +7,16 @@ import type { Align } from './useFloatingPosition'
 import { focusTargetIn, getFocusable } from './dom'
 import type { ElRef } from './dom'
 import { useCloseGuard } from './useCloseGuard'
+import { useHistoryEntry } from './useHistoryEntry'
 import type { BeforeClose } from '../motion/types'
 
-export type PopoverCloseReason = 'trigger' | 'hover' | 'escape' | 'outside' | 'programmatic'
+export type PopoverCloseReason =
+  | 'trigger'
+  | 'hover'
+  | 'escape'
+  | 'outside'
+  | 'history'
+  | 'programmatic'
 
 export interface PopoverOpenChangeDetails {
   reason: PopoverCloseReason
@@ -37,6 +44,8 @@ export interface UsePopoverOptions {
   scope?: ElRef<HTMLElement | null>
   /** Tab from the trigger enters the panel, and Tab past its ends closes it and continues from the trigger. For panels that take focus (Popover, Menu); leave off where focus stays on the trigger (Combobox). */
   tabIntoPanel?: boolean
+  /** Adds a history entry while open, so a back gesture closes the panel instead of leaving the page. */
+  closeOnHistoryBack?: MaybeRefOrGetter<boolean | undefined>
 }
 
 export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
@@ -72,9 +81,14 @@ export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
     }
     options.onOpenChange?.(false, details)
     if (cancelled) return
+    // Escape, outside, the trigger: the panel closing itself, with no page change behind it.
+    ownClose = reason !== 'programmatic'
 
     closeGuarded(reason)
   }
+
+  let ownClose = false
+  const historyEntry = useHistoryEntry(options.closeOnHistoryBack, () => requestClose('history'))
 
   function close() {
     requestClose('programmatic')
@@ -251,6 +265,7 @@ export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
     isOpen = true
     listen(true)
     rememberFocus()
+    historyEntry.push()
   }
 
   function deactivate() {
@@ -259,7 +274,11 @@ export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
     layer.pop()
     isOpen = false
     listen(false)
-    if (wasOpen) restoreFocus()
+    if (wasOpen) {
+      historyEntry.pop(ownClose)
+      restoreFocus()
+    }
+    ownClose = false
     // Clear pending close on raw model writes mid-close.
     cancelClose()
   }

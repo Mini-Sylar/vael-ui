@@ -443,6 +443,7 @@
     "useToast": "Mostra notifiche toast da qualsiasi punto della tua app, con scorciatoie per variante e un helper per le promise che trasforma un toast di caricamento in successo o errore. Usalo per un feedback che non deve interrompere la pagina.",
     "useTour": "La navigazione tra passi e gruppi dietro Tour, come stato headless senza DOM né rendering. Usalo per costruire il tuo tour.",
     "useOverlayState": "Indica se un overlay di vael-ui è aperto e se uno modale copre la pagina. Usalo per sospendere le tue scorciatoie da tastiera o colorare la barra del browser sotto uno sfondo.",
+    "useHistoryEntry": "Fa sì che il gesto indietro chiuda un tuo pannello invece di lasciare la pagina, nella stessa pila degli overlay. Usalo per un elenco o un pannello personalizzato su telefono.",
     "useAsyncLoading": "Tiene traccia di ogni attività asincrona che esegui tramite esso e resta in caricamento finché non si sono concluse tutte. Usalo per un unico stato di caricamento su più richieste.",
     "useNumberFormat": "Formatta e analizza i numeri per una lingua con le stesse opzioni, così il testo digitato e la visualizzazione formattata coincidono sempre. Usalo per i tuoi campi numerici, o per dare ad AnimatedNumber lo stesso formato.",
     "useColorScheme": "Passa tra le modalità chiara, scura e di sistema, e può diffondere il nuovo schema in un cerchio a partire da un clic. Usalo per un selettore di tema, e passa le tue funzioni di archiviazione per ricordare la scelta.",
