@@ -1,7 +1,7 @@
 import '../src/style.css'
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { h, nextTick, shallowRef } from 'vue'
+import { defineComponent, h, nextTick, shallowRef } from 'vue'
 import AnimatedNumber from '../src/components/AnimatedNumber/AnimatedNumber.vue'
 import ConfigProvider from '../src/components/ConfigProvider/ConfigProvider.vue'
 import { digitGlyphs, numberParts } from '../src/composables/numberParts'
@@ -138,4 +138,26 @@ test('updating 200 numbers reads no computed style', async () => {
     style.mockRestore()
   }
   expect(document.querySelector('.ui-animated-number-text')?.textContent).toBe('22')
+})
+
+test('a number in a scrolling box keeps its read-out text inside it, so the page doesn’t scroll sideways', async () => {
+  const screen = await render(
+    defineComponent({
+      setup: () => () =>
+        // A page that scrolls, a positioned card in it, and the card's own sideways-scrolling table
+        // with a number at its far end: the number's read-out text belongs to the card, not the table.
+        h('div', { 'data-testid': 'page', style: 'width: 300px; overflow: auto' }, [
+          h('div', { style: 'position: relative' }, [
+            h('div', { style: 'overflow-x: auto' }, [
+              h('div', { style: 'width: 900px; text-align: end' }, [
+                h(AnimatedNumber, { value: 1284 }),
+              ]),
+            ]),
+          ]),
+        ]),
+    }),
+  )
+  await nextTick()
+  const page = screen.container.querySelector<HTMLElement>('[data-testid="page"]')!
+  expect(page.scrollWidth).toBe(page.clientWidth)
 })

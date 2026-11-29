@@ -1,5 +1,7 @@
 @layer ui-components {
   .ui-animated-number {
+    /* Holds its read-out text: placed against a box outside a scroller, it widened the page. */
+    position: relative;
     display: inline-block;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;

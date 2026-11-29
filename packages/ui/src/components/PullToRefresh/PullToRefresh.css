@@ -26,6 +26,9 @@
   }
   .ui-pull-to-refresh-status {
     position: absolute;
+    /* Heard, never seen: at its box's corner, so wide scrolled content can't widen the page. */
+    inset-block-start: 0;
+    inset-inline-start: 0;
     inline-size: 1px;
     block-size: 1px;
     padding: 0;
