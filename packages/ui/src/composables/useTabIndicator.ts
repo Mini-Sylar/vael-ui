@@ -136,6 +136,9 @@ export function useTabIndicator(
     const selector = toValue(options.selector) ?? '[role="tab"][aria-selected="true"]'
     const tab = list?.querySelector<HTMLElement>(selector)
     if (!list) return
+    // Hidden (v-show, a force-mounted drawer closed): nothing to measure, and a zero-size read would
+    // collapse it, to grow back in on reopening. It keeps its place until the list shows again.
+    if (!list.getClientRects().length) return
     // Asked once a list exists: each read of fonts.ready forces a style and layout pass.
     fontsLoaded ??= document.fonts?.ready.then(() => {
       measuredOnce = false
