@@ -177,8 +177,17 @@ export function usePullToRefresh(options: UsePullToRefreshOptions): UsePullToRef
     return null
   }
 
+  // A touch that starts on something that owns its own drag (a resize handle, a draggable bar:
+  // `touch-action: none`) is that drag's, not a pull.
+  function ownsTouch(target: EventTarget | null, boundary: HTMLElement | null) {
+    for (let el = target as HTMLElement | null; el && el !== boundary; el = el.parentElement)
+      if (el.nodeType === 1 && getComputedStyle(el).touchAction === 'none') return true
+    return false
+  }
+
   function onTouchStart(event: TouchEvent) {
     if (drag !== null || event.touches.length !== 1) return
+    if (ownsTouch(event.target, options.scrollEl.value)) return
     const touch = event.touches[0]!
     if (begin(touch.clientY)) drag = { kind: 'touch', id: touch.identifier }
   }

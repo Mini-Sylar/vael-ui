@@ -67,6 +67,7 @@
 
 ## Fixes
 
+- **PullToRefresh:** a touch that starts on something that owns its own drag (`touch-action: none`, such as a resize handle or a draggable bar) no longer starts a pull. The indicator and the pulled content stay inside the component's box instead of showing over a header above it.
 - **BottomSheet:** when the keyboard opens or closes, or the browser toolbars show or hide, the sheet stays on its snap point at once instead of sliding back to it. A panel whose own height is set (a sheet fitted to the screen) no longer eases to a new height that came from outside, so the opening slide doesn't replay. This also applies to `v-animate.size` on such a box.
 - **BottomSheet:** reopened while it's still closing, it turns back from where it is. Before, it jumped back to the bottom and started its rise over (with custom motion it dropped to fully hidden first).
 - **Pagination:** a `ui.button` that sets a size (a `minWidth`, say) keeps each high-contrast label over its own button. Before, the spacers standing in for the previous and next buttons didn't get it, so every label after them sat off its button.
