@@ -229,3 +229,55 @@ test('a hovered row that slides into place (a delete above it) is highlighted wh
     Math.abs(indicator.getBoundingClientRect().top - three.getBoundingClientRect().top),
   ).toBeLessThan(1)
 })
+
+// A sidebar: two lists with a heading between. The highlight gliding into the lower list starts
+// over the upper one and would paint over the heading and the rows between (a positioned list draws
+// after them): on a light theme, their text blinked out under the solid fill.
+test('a highlight handed to a neighbour never paints over what lies between the lists', async () => {
+  const Pair = defineComponent({
+    setup() {
+      const a = useTemplateRef<HTMLElement>('a')
+      const b = useTemplateRef<HTMLElement>('b')
+      const aEl = useTemplateRef<HTMLElement>('aEl')
+      const bEl = useTemplateRef<HTMLElement>('bEl')
+      useHoverIndicator(a, { itemSelector: '.row', indicatorEl: aEl, group: 'side' })
+      useHoverIndicator(b, { itemSelector: '.row', indicatorEl: bEl, group: 'side' })
+      const list = (ref: string, indicator: string, label: string) =>
+        h('div', { ref, style: 'position: relative; isolation: isolate; width: 200px' }, [
+          h('div', { ref: indicator, class: `ui-indicator ${indicator}` }),
+          h('button', { class: 'row', style: 'display: block; height: 30px' }, label),
+        ])
+      return () =>
+        h('div', [
+          list('a', 'aEl', 'In A'),
+          h('p', { class: 'heading', style: 'margin: 0; height: 24px' }, 'Heading'),
+          list('b', 'bEl', 'In B'),
+        ])
+    },
+  })
+  const screen = await render(Pair)
+  await userEvent.hover(screen.getByText('In A'))
+  await vi.waitFor(() =>
+    expect(getComputedStyle(document.querySelector('.aEl')!).opacity).toBe('1'),
+  )
+  await userEvent.hover(screen.getByText('In B'))
+  const b = screen.getByText('In B').element().parentElement!
+  await vi.waitFor(() =>
+    expect(
+      document
+        .querySelector('.bEl')!
+        .getAnimations()
+        .some((a) => a.id === 'ui-indicator-handoff'),
+    ).toBe(true),
+  )
+  // Mid-glide the lower list is clipped at its own top: the heading above it stays seen.
+  expect(b.style.clipPath).toBe('inset(0px -100vmax)')
+  const glide = document
+    .querySelector('.bEl')!
+    .getAnimations()
+    .find((a) => a.id === 'ui-indicator-handoff')!
+  await glide.finished
+  await new Promise(requestAnimationFrame)
+  expect(b.style.clipPath).toBe('')
+  screen.unmount()
+})
