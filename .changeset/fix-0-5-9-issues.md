@@ -67,6 +67,7 @@
 
 ## Fixes
 
+- **MenuList:** coming back to a current row after the page was somewhere outside the list (a project in a sidebar, say), the highlight lands on its row. It used to start at the top of the list and slide down over every row above, a flash on each one.
 - **Tree, MenuList, `v-hover-indicator` with `group`:** when the hover highlight glides from one list into the next (two Trees in a sidebar), it no longer paints over the heading and rows between them. It started over the list you left, and the list it arrived in draws after its neighbours, so its solid fill hid their text for a few frames: a white flash on light themes. It now slides in from the edge of its own list.
 - **PullToRefresh:** a touch that starts on something that owns its own drag (`touch-action: none`, such as a resize handle or a draggable bar) no longer starts a pull. The indicator and the pulled content stay inside the component's box instead of showing over a header above it.
 - **BottomSheet:** when the keyboard opens or closes, or the browser toolbars show or hide, the sheet stays on its snap point at once instead of sliding back to it. A panel whose own height is set (a sheet fitted to the screen) no longer eases to a new height that came from outside, so the opening slide doesn't replay. This also applies to `v-animate.size` on such a box.

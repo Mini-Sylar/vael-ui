@@ -227,3 +227,25 @@ test('MenuList: the hover highlight steps aside on the current page row', async 
   const highlight = screen.container.querySelector<HTMLElement>('.ui-menu-list-hover')!
   await vi.waitFor(() => expect(getComputedStyle(highlight).opacity).toBe('0'))
 })
+
+test('MenuList: coming back to a current row from outside the list lands on it, not sliding in', async () => {
+  const { defineComponent, nextTick, shallowRef } = await import('vue')
+  const active = shallowRef<string | undefined>('a')
+  const Host = defineComponent({
+    setup: () => () =>
+      h(MenuList as never, {
+        active: active.value,
+        items: ['a', 'b', 'c', 'd'].map((value) => ({ value, label: value.toUpperCase() })),
+      }),
+  })
+  const screen = await render(Host)
+  const indicator = () => screen.container.querySelector<HTMLElement>('.ui-menu-list-indicator')
+  await vi.waitFor(() => expect(indicator()?.style.translate).toBeTruthy())
+  // The page moves out of the list (a project, say), then to its last row.
+  active.value = 'z'
+  await vi.waitFor(() => expect(indicator()).toBeNull())
+  active.value = 'd'
+  await nextTick()
+  await vi.waitFor(() => expect(indicator()?.style.translate).toBeTruthy())
+  expect(indicator()!.style.transitionDuration).toMatch(/^0ms/)
+})

@@ -246,6 +246,8 @@ const { style: indicatorStyle, placed: indicatorPlaced } = useTabIndicator(
     indicatorEl: pageIndicatorEl,
     position: 'translate',
     indicator: indicatorMotion.spring,
+    // The current page can sit outside this list for a while (a project, say): coming back, the highlight lands on its row instead of sliding in from where it last stood.
+    maxGlide: Number.POSITIVE_INFINITY,
     motion: () => (indicatorMotion.handsOff() || props.motion === false ? false : undefined),
   },
 )
