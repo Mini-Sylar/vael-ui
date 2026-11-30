@@ -187,10 +187,10 @@ test('lists in a group hand the highlight over: it glides into a neighbour, not 
     expect(glide.length > 0).toBe(hands)
     // One highlight: A's is gone at once while B's travels.
     if (hands) expect(getComputedStyle(document.querySelector('.aEl')!).opacity).toBe('0')
-    // It starts where A's was: above, by the gap and a row.
+    // It starts at B's own top edge, nearest where A's was (B's one row is right there).
     if (hands)
       expect(String((glide[0]!.effect as KeyframeEffect).getKeyframes()[0]!.transform)).toMatch(
-        /translate\(0px, -3\dpx\)/,
+        /translate\(0px, 0px\)/,
       )
     screen.unmount()
   }
@@ -242,16 +242,18 @@ test('a highlight handed to a neighbour never paints over what lies between the 
       const bEl = useTemplateRef<HTMLElement>('bEl')
       useHoverIndicator(a, { itemSelector: '.row', indicatorEl: aEl, group: 'side' })
       useHoverIndicator(b, { itemSelector: '.row', indicatorEl: bEl, group: 'side' })
-      const list = (ref: string, indicator: string, label: string) =>
+      const list = (ref: string, indicator: string, labels: string[]) =>
         h('div', { ref, style: 'position: relative; isolation: isolate; width: 200px' }, [
           h('div', { ref: indicator, class: `ui-indicator ${indicator}` }),
-          h('button', { class: 'row', style: 'display: block; height: 30px' }, label),
+          ...labels.map((label) =>
+            h('button', { class: 'row', style: 'display: block; height: 30px' }, label),
+          ),
         ])
       return () =>
         h('div', [
-          list('a', 'aEl', 'In A'),
+          list('a', 'aEl', ['In A']),
           h('p', { class: 'heading', style: 'margin: 0; height: 24px' }, 'Heading'),
-          list('b', 'bEl', 'In B'),
+          list('b', 'bEl', ['B first', 'In B']),
         ])
     },
   })
@@ -270,14 +272,18 @@ test('a highlight handed to a neighbour never paints over what lies between the 
         .some((a) => a.id === 'ui-indicator-handoff'),
     ).toBe(true),
   )
-  // Mid-glide the lower list is clipped at its own top: the heading above it stays seen.
-  expect(b.style.clipPath).toBe('inset(0px -100vmax)')
+  // It starts at the top edge of the lower list, a row above where it lands, never over the
+  // heading or the list above.
   const glide = document
-    .querySelector('.bEl')!
+    .querySelector<HTMLElement>('.bEl')!
     .getAnimations()
     .find((a) => a.id === 'ui-indicator-handoff')!
-  await glide.finished
-  await new Promise(requestAnimationFrame)
-  expect(b.style.clipPath).toBe('')
+  const start = String((glide.effect as KeyframeEffect).getKeyframes()[0]!.transform)
+  const dy = Number(/translate\([^,]+, (-?[\d.]+)px\)/.exec(start)![1])
+  const landed = document.querySelector<HTMLElement>('.bEl')!
+  glide.finish()
+  const top = landed.getBoundingClientRect().top + dy
+  expect(top).toBeGreaterThanOrEqual(b.getBoundingClientRect().top - 0.5)
+  expect(dy).toBeCloseTo(-30, 0)
   screen.unmount()
 })

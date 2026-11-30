@@ -27,21 +27,6 @@ export function release(group: string, list: HTMLElement, indicator: HTMLElement
   setTimeout(() => released === mine && (released = null), HANDOFF_MS)
 }
 
-// Lists clipped for a glide, with the clip they had: a second glide reuses the first's.
-const clipped = new Map<HTMLElement, { was: string; count: number }>()
-function clipWhile(list: HTMLElement, clip: string, run: Animation) {
-  const held = clipped.get(list) ?? { was: list.style.clipPath, count: 0 }
-  held.count++
-  clipped.set(list, held)
-  list.style.clipPath = clip
-  const done = () => {
-    if (--held.count > 0) return
-    clipped.delete(list)
-    list.style.clipPath = held.was
-  }
-  run.finished.then(done, done)
-}
-
 /** Plays this list's indicator from where the neighbour's was seen to where this one lands. */
 export function receive(
   options: UseHoverIndicatorOptions,
@@ -72,10 +57,15 @@ export function receive(
     // `200ms` or `0.2s`; unset, 200 ms.
     const ms = Number.isNaN(n) ? 200 : n * (raw.endsWith('ms') ? 1 : 1000)
     const easing = style.getPropertyValue('--ui-ease-indicator').trim() || 'ease-out'
-    const x = from.rect.left - to.left
-    const y = from.rect.top - to.top
+    // From the edge of this list nearest where the highlight was, not from over the neighbour:
+    // outside its list it would paint over what lies between (a heading, the neighbour's rows, as
+    // a positioned list draws after them) and hide their text.
+    const box = list.getBoundingClientRect()
+    const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max)
+    const x = clamp(from.rect.left, box.left, Math.max(box.left, box.right - to.width)) - to.left
+    const y = clamp(from.rect.top, box.top, Math.max(box.top, box.bottom - to.height)) - to.top
     const scale = `${from.rect.width / to.width}, ${from.rect.height / to.height}`
-    const glide = el.animate(
+    el.animate(
       [
         {
           transformOrigin: '0 0',
@@ -86,10 +76,7 @@ export function receive(
       ],
       { id: 'ui-indicator-handoff', duration: ms, easing },
     )
-    // Outside its list it would paint over what lies between (a heading, the neighbour's rows: a
-    // positioned list draws after them), hiding their text. Kept to its list's edges on the axis
-    // it travels, it slides in from the edge instead.
-    clipWhile(list, Math.abs(y) >= Math.abs(x) ? 'inset(0 -100vmax)' : 'inset(-100vmax 0)', glide)
+
     // One highlight: the one it came from is gone at once instead of fading beside it.
     from.indicator.animate([{ opacity: 0 }, { opacity: 0 }], { duration: ms })
   })
