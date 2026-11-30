@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "gen": "node scripts/extract-component-meta.mjs && node scripts/extract-motion-meta.mjs && node scripts/extract-anatomy.mjs && node scripts/generate-doc-demos.mjs",
-    "dev": "pnpm gen && vite",
+    "dev": "pnpm gen && vite --force",
     "build": "pnpm gen && vite-ssg build",
     "typecheck": "pnpm gen && vue-tsc --noEmit",
     "preview": "pnpm gen && vite preview"
@@ -24,7 +24,7 @@
     "vee-validate": "^4.15.1",
     "vite-ssg": "^28.3.0",
     "vue": "3.6.0-rc.17",
-    "vue-i18n": "12.0.0-alpha.13",
+    "vue-i18n": "12.0.0-alpha.15",
     "vue-router": "^5.5.1",
     "zod": "^4.6.7"
   },
