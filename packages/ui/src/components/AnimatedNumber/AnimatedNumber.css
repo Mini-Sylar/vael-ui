@@ -38,8 +38,17 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    translate: 0 calc(var(--ui-digit) * -10%);
+    /* A whole-pixel row height, and so a whole-pixel roll: with a fractional one (12.64px, say) a 7 or a 9 came to rest a fraction off its neighbours, drawn a little high or low. */
+    --ui-cell: round(up, 1lh, 1px);
+    translate: 0 calc(var(--ui-digit) * var(--ui-cell) * -1);
     transition: translate var(--ui-duration-number) var(--ui-ease-number);
+  }
+  .ui-animated-number-reel > * {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    block-size: var(--ui-cell);
+    line-height: inherit;
   }
   .ui-animated-number-enter-active,
   .ui-animated-number-leave-active {

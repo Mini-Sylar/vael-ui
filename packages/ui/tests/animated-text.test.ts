@@ -133,3 +133,19 @@ test('a new value reads no layout before the swap: the old width comes from its 
   // Only after the new text is in: never while the old page is still laid out.
   expect(reads.every((text) => text.includes('My tasks'))).toBe(true)
 })
+
+test('a narrow box that truncates ends the text in an ellipsis, not mid-letter', async () => {
+  const screen = await render(
+    () =>
+      h(AnimatedText, {
+        value: 'SMPP Messaging Platform',
+        style: 'width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap',
+      }),
+    // The real Transition, which renders no element of its own between the box and its text.
+    { global: { stubs: { transition: false } } },
+  )
+  const value = screen.container.querySelector<HTMLElement>('.ui-animated-text-value')!
+  expect(value.clientWidth).toBeLessThanOrEqual(80)
+  expect(value.scrollWidth).toBeGreaterThan(value.clientWidth)
+  expect(getComputedStyle(value).textOverflow).toBe('ellipsis')
+})

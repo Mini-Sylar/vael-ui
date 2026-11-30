@@ -529,3 +529,11 @@ test('Button: an idle button runs no spinner animation; its box is drawn inside 
     input.container.querySelector('.ui-input')!.getBoundingClientRect().height,
   )
 })
+
+test('a button that has never loaded keeps no loader box, so long lists of buttons stay cheap', async () => {
+  const { task } = deferredTask()
+  const screen = await render(ButtonFixture, { props: { task, staticLabel: true } })
+  expect(getComputedStyle(loader()).display).toBe('none')
+  await screen.getByRole('button').click()
+  await vi.waitFor(() => expect(getComputedStyle(loader()).opacity).toBe('1'))
+})

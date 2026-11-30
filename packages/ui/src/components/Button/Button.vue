@@ -33,7 +33,7 @@
         <span :id="holdHintId" hidden>{{ messages.button.hold }}</span>
       </template>
       <span ref="innerEl" :class="partUi.inner.class" :style="partUi.inner.style">
-        <span class="ui-button-loader" aria-hidden="true">
+        <span class="ui-button-loader" aria-hidden="true" :data-idle="loaderShown ? undefined : ''">
           <slot v-if="loaderShown" name="loader" v-bind="slotProps">
             <LoaderMark :type="loaderType" />
           </slot>
@@ -100,7 +100,7 @@
       <span :id="holdHintId" hidden>{{ messages.button.hold }}</span>
     </template>
     <span ref="innerEl" :class="partUi.inner.class" :style="partUi.inner.style">
-      <span class="ui-button-loader" aria-hidden="true">
+      <span class="ui-button-loader" aria-hidden="true" :data-idle="loaderShown ? undefined : ''">
         <slot v-if="loaderShown" name="loader" v-bind="slotProps">
           <LoaderMark :type="loaderType" />
         </slot>

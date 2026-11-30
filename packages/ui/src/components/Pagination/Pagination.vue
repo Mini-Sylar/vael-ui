@@ -62,7 +62,7 @@
             :data-motion="labelFace.motionOff ? 'off' : undefined"
           >
             <span :class="labelFace.inner.class" :style="labelFace.inner.style">
-              <span class="ui-button-loader" aria-hidden="true" />
+              <span class="ui-button-loader" aria-hidden="true" data-idle="" />
               <span :class="labelFace.content.class" :style="labelFace.content.style">
                 <span :class="labelFace.label.class" :style="labelFace.label.style">{{
                   item ?? ''

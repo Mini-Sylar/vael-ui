@@ -286,3 +286,25 @@ test('v-scroll-mask: content growing inside a fixed box fades in the same frame 
   await frame()
   expect(box).toHaveClass('scroll-fade')
 })
+
+test('a box that only clips (overflow: hidden) gets no fade, however tall', async () => {
+  const screen = await mountScroller('y', { style: ';overflow-y: hidden; height: 400px' })
+  await frame()
+  const el = screen.getByTestId('scroller').element() as HTMLElement
+  expect(el.scrollHeight).toBeGreaterThan(el.clientHeight)
+  expect(el.classList.contains('scroll-fade')).toBe(false)
+})
+
+test('a long list keeps its bottom fade until its last 40px, however long it is', async () => {
+  const screen = await mountScroller('y', { style: ';height: 200px' })
+  const el = screen.getByTestId('scroller').element() as HTMLElement
+  ;(el.firstElementChild as HTMLElement).style.height = '20000px'
+  await frame()
+  const fade = () => getComputedStyle(el).getPropertyValue('--fade-bottom-start')
+  // 1,000px from the end, within the old "last tenth": rows still lie below, so the fade shows.
+  el.scrollTop = el.scrollHeight - el.clientHeight - 1000
+  await frame()
+  await vi.waitFor(() => expect(fade()).toBe('91%'))
+  el.scrollTop = el.scrollHeight
+  await vi.waitFor(() => expect(fade()).toBe('100%'))
+})

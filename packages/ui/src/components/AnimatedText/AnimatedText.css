@@ -11,6 +11,13 @@
   }
   .ui-animated-text-value {
     display: inline-block;
+    /* Truncates with its box: `overflow: hidden` and `text-overflow: ellipsis` on the root reach the
+       text, which as its own inline block was cut off mid-letter instead. Top-aligned, so a clipped
+       box (its baseline moves to its bottom edge) keeps the text where it sat. */
+    max-inline-size: 100%;
+    overflow: inherit;
+    text-overflow: inherit;
+    vertical-align: top;
     white-space: inherit;
   }
   /* While the box eases to the new width, the text stays on one line instead of wrapping in it. */

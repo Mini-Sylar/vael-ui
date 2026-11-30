@@ -58,7 +58,7 @@
     animation-timeline: var(--timeline-self), var(--timeline-self);
     animation-range:
       0px 40px,
-      90% 100%;
+      calc(100% - 40px) 100%;
   }
 
   /* Right to left, the vertical scrollbar sits on the left. */
@@ -121,7 +121,7 @@
     animation-timeline: var(--timeline-self-x), var(--timeline-self-x);
     animation-range:
       0px 40px,
-      90% 100%;
+      calc(100% - 40px) 100%;
   }
 
   /* Right to left, the inline start (and its fade) is on the right. */
@@ -199,9 +199,9 @@
       var(--timeline-self), var(--timeline-self), var(--timeline-self-x), var(--timeline-self-x);
     animation-range:
       0px 40px,
-      90% 100%,
+      calc(100% - 40px) 100%,
       0px 40px,
-      90% 100%;
+      calc(100% - 40px) 100%;
   }
   .scroll-fade.scroll-fade-x:dir(rtl) {
     mask-image:

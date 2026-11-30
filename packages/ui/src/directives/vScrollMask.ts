@@ -38,11 +38,11 @@ function clamp01(value: number) {
   return Math.min(1, Math.max(0, value))
 }
 
-// Mirrors scroll-fade.css's keyframes: start fade over the first 40px, end fade over the last 10%.
+// Mirrors scroll-fade.css's keyframes: each fade goes over the first and last 40px of the scroll.
 function applyManualFade(el: HTMLElement, axis: ScrollMaskAxis) {
   const fade = (start: string, end: string, scrolled: number, max: number) => {
     el.style.setProperty(start, `${clamp01(scrolled / 40) * 9}%`)
-    el.style.setProperty(end, `${91 + clamp01(((max > 0 ? scrolled / max : 0) - 0.9) / 0.1) * 9}%`)
+    el.style.setProperty(end, `${91 + clamp01(1 - (max - scrolled) / 40) * 9}%`)
   }
   if (axis !== 'x')
     fade('--fade-top-end', '--fade-bottom-start', el.scrollTop, el.scrollHeight - el.clientHeight)
@@ -100,9 +100,19 @@ function overflowsX(el: HTMLElement): boolean {
   return end - start + padding > el.clientWidth + 0.5
 }
 
+// Only a box people can scroll hints at more. One that clips (`overflow: hidden`, say, for its
+// rounded corners) is a scroll container too, so a pixel of overflow gave it a live fade over its
+// last tenth: the bottom 1,500px of a tall list faded out, and every hover repainted that mask.
+const scrolls = (value: string) => value === 'auto' || value === 'scroll'
+
 function check(el: HTMLElement, axis: ScrollMaskAxis) {
-  if (axis !== 'x') el.classList.toggle('scroll-fade', el.scrollHeight > el.clientHeight)
-  if (axis !== 'y') el.classList.toggle('scroll-fade-x', overflowsX(el))
+  const style = getComputedStyle(el)
+  if (axis !== 'x')
+    el.classList.toggle(
+      'scroll-fade',
+      scrolls(style.overflowY) && el.scrollHeight > el.clientHeight,
+    )
+  if (axis !== 'y') el.classList.toggle('scroll-fade-x', scrolls(style.overflowX) && overflowsX(el))
   if (el.classList.contains('scroll-fade') || el.classList.contains('scroll-fade-x'))
     measureBars(el)
   if (state.get(el)?.onScroll) applyManualFade(el, axis)

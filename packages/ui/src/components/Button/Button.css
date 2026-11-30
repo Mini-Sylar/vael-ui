@@ -376,6 +376,11 @@
     opacity: 0;
     pointer-events: none;
   }
+  /* Never loaded: no box at all. Hidden by opacity and scale, each idle wrapper still cost the page a
+     paint layer of its own, and a list of a few hundred rows of buttons lagged on every hover. */
+  .ui-button-loader[data-idle] {
+    display: none;
+  }
   /* The spinner stays mounted for the crossfade once it has loaded; idle, it has no animation.
      Leaving, it spins on until it has faded: stopped, it would freeze mid-fade. */
   .ui-button:not(.ui-button--loading):not([data-loader-leaving])
@@ -437,6 +442,15 @@
     transition:
       opacity var(--ui-duration-press) ease calc(var(--ui-duration-press) * 0.3),
       scale var(--ui-duration-press) var(--ui-ease-out) calc(var(--ui-duration-press) * 0.3);
+  }
+  /* Its first load starts from the hidden look, as later ones do (same selectors: a starting style
+     cascades with the rest, so a weaker one loses to the loading look). */
+  @starting-style {
+    .ui-button--loader-overlay.ui-button--loading .ui-button-loader,
+    .ui-button--loader-inline.ui-button--loading .ui-button-loader {
+      opacity: 0;
+      scale: 0.6;
+    }
   }
   /* Leaving: its room has closed, so the spinner fades just before the label, never cut off. */
   .ui-button--loader-inline[data-loader-leaving] .ui-button-loader {

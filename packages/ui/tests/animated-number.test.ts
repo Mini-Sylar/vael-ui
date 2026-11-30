@@ -161,3 +161,20 @@ test('a number in a scrolling box keeps its read-out text inside it, so the page
   const page = screen.container.querySelector<HTMLElement>('[data-testid="page"]')!
   expect(page.scrollWidth).toBe(page.clientWidth)
 })
+
+test('every digit rests at the same place in its window, whatever its row height', async () => {
+  const screen = await render(AnimatedNumber, {
+    props: { value: 987654 },
+    attrs: { style: 'font-size: 13.3px; line-height: 1.17', 'data-motion': 'off' },
+  })
+  await nextTick()
+  const digits = [...screen.container.querySelectorAll<HTMLElement>('.ui-animated-number-digit')]
+  expect(digits).toHaveLength(6)
+  const gaps = digits.map((digit, i) => {
+    const row = digit.querySelector('.ui-animated-number-reel')!.children[Number('987654'[i])]!
+    return row.getBoundingClientRect().top - digit.getBoundingClientRect().top
+  })
+  // The row of the shown digit sits exactly where the window starts, in every column.
+  for (const gap of gaps) expect(Math.abs(gap - gaps[0]!)).toBeLessThan(0.01)
+  expect(Math.abs(gaps[0]!)).toBeLessThan(0.01)
+})
