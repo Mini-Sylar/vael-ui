@@ -493,3 +493,16 @@ test('clearable: no × while no date is set', async () => {
   await new Promise((r) => setTimeout(r, 50))
   expect(screen.container.querySelector('.ui-input-clear')).toBeNull()
 })
+
+test('the hour and minute fields are as tall as the AM/PM switch beside them', async () => {
+  const screen = await render(DatePickerFixture, {
+    props: { showTime: true, initialValue: JUNE_15_2024 },
+  })
+  await screen.getByRole('combobox').click()
+  await vi.waitFor(() => expect(document.querySelector('.ui-date-picker-ampm')).not.toBeNull())
+  const height = (selector: string) =>
+    document.querySelector<HTMLElement>(selector)!.getBoundingClientRect().height
+  await vi.waitFor(() =>
+    expect(Math.abs(height('.ui-time-field') - height('.ui-date-picker-ampm'))).toBeLessThan(0.5),
+  )
+})

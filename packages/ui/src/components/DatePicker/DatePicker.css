@@ -44,13 +44,15 @@
   }
   .ui-date-picker-time {
     display: flex;
-    align-items: center;
+    /* One height for the row: the hour and minute fields grow to the AM/PM switch beside them. */
+    align-items: stretch;
     justify-content: center;
     gap: 0.375rem;
     padding: 0.75rem 0.5rem;
     border-block-start: 1px solid var(--ui-border);
   }
   .ui-date-picker-time-sep {
+    align-self: center;
     color: var(--ui-text-muted);
     font-variant-numeric: tabular-nums;
   }
