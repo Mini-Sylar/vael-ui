@@ -64,6 +64,12 @@ interface Follower {
 // `_uiLiveStyle`: read by the CSS engine (which doesn't import this) when it puts styles back.
 type Following = HTMLElement & { _uiLive?: Follower; _uiLiveStyle?: () => Record<string, string> }
 
+// A number to spring, and the unit it's written back with: `'50%'` springs 50, as `%`.
+const numberOf = (value: unknown): [number, string] => {
+  const [, n, unit = ''] = /^\s*(-?[\d.]+(?:e[-+]?\d+)?)([a-z%]*)\s*$/i.exec(String(value)) ?? []
+  return n === undefined ? [Number.NaN, ''] : [Number(n), unit]
+}
+
 const shapeOf = (live: Record<string, LiveEntry>) =>
   JSON.stringify(Object.entries(live).map(([key, entry]) => [key, entry.spring ?? null]))
 
@@ -89,7 +95,10 @@ export function followLive(
   at._uiLive = at._uiLiveStyle = undefined
   if (!Object.keys(live).length) return
 
-  const rtl = getComputedStyle(el).direction === 'rtl'
+  // Read again as values change (not each spring frame), so a later `dir` is mirrored.
+  const direction = () => getComputedStyle(el).direction === 'rtl'
+  let rtl = direction()
+  const units = new Map<string, string>()
   const current: Record<string, unknown> = {}
   const springs = new Map<string, SpringHandle>()
   const trackers = new Map<string, VelocityTracker>()
@@ -160,14 +169,15 @@ export function followLive(
   }
   for (const [key, entry] of Object.entries(live)) {
     if (!entry.spring) continue
-    const start = Number(entry.read())
-    current[key] = start
+    const [start, unit] = numberOf(entry.read())
+    units.set(key, unit)
+    current[key] = unit ? start + unit : start
     changed.add(key)
     begin(key, start)
     springs.set(
       key,
       createSpring(start, { ...springNow(entry.spring), epsilon: 0.01 }, (value) => {
-        note(key, value)
+        note(key, units.get(key) ? value + units.get(key)! : value)
         write()
       }),
     )
@@ -175,13 +185,22 @@ export function followLive(
   const effect = watchEffect(
     () => {
       void follower.bump.value
+      if ('x' in follower.readers && direction() !== rtl) {
+        rtl = !rtl
+        changed.add('x')
+      }
       for (const [key, entry] of Object.entries(follower.readers)) {
         const value = entry.read()
         const spring = springs.get(key)
-        if (!spring) note(key, value)
-        else if (instant()) spring.jump(Number(value))
-        // Read as it moves, so a change of the app's spring (a settings toggle) is followed.
-        else spring.set(Number(value), springNow(entry.spring))
+        const [n, unit] = numberOf(value)
+        // Not a number (a colour): shown as it is.
+        if (!spring || Number.isNaN(n)) note(key, value)
+        else {
+          units.set(key, unit)
+          if (instant()) spring.jump(n)
+          // Read as it moves, so a change of the app's spring (a settings toggle) is followed.
+          else spring.set(n, springNow(entry.spring))
+        }
       }
       write()
     },

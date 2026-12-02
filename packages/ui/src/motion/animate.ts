@@ -1,7 +1,7 @@
 // `animate()` and `useAnimate()`: motion from code, on vael-ui's engine, so it follows the app's
 // spring, `motion: false` and reduced motion like everything else. What plays loads on first use.
 import './timing.css'
-import { onScopeDispose, shallowRef } from 'vue'
+import { getCurrentScope, onScopeDispose, shallowRef } from 'vue'
 import type { ComponentPublicInstance, ShallowRef } from 'vue'
 import { refElement } from './presence'
 import { loading } from './styleKey'
@@ -216,9 +216,11 @@ export function useAnimate(
   const live = new Set<AnimationControls>()
   // Fetched now, so the first animate() starts on time.
   if (typeof window !== 'undefined') void loadPlayer()
-  onScopeDispose(() => {
-    for (const run of live) run.stop()
-  })
+  // Outside a component or scope, nothing stops them: they play to their end.
+  if (getCurrentScope())
+    onScopeDispose(() => {
+      for (const run of live) run.stop()
+    })
   return {
     scope,
     animate(target: AnimateTarget | readonly SequenceStep[], values?: unknown, options?: unknown) {

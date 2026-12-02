@@ -290,7 +290,10 @@ export function createStatePlayer() {
         if (!frame.flags[state] || again.has(state)) homing.set(state, stopLoops(state))
       before = { ...frame.flags }
       // Per element: what every state that's on holds, later states winning.
-      const targets = new Map<HTMLElement, Record<string, unknown>>()
+      // Each element held before too: one no state names now (its states removed) goes back.
+      const targets = new Map<HTMLElement, Record<string, unknown>>(
+        [...holds.keys()].map((el) => [el as HTMLElement, {}]),
+      )
       const plays: [HTMLElement, MotionValues, string][] = []
       for (const [state, byPart] of Object.entries(frame.spec))
         for (const [part, raw] of Object.entries(byPart)) {
@@ -724,7 +727,11 @@ export function holdElementStates(
     startStates({
       mainPart: 'root',
       parts: () => ({ root: el }),
-      states: () => ({ inView: seen.value }),
+      // A disabled control neither hovers nor presses, as a component's doesn't.
+      states: () => ({
+        inView: seen.value,
+        disabled: el.matches(':disabled'),
+      }),
       // Its callbacks get the element; the player sees the values alone.
       spec: () =>
         Object.fromEntries(

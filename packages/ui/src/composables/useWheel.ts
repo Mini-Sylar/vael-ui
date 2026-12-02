@@ -548,6 +548,8 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
       observer?.observe(el)
       onCleanup(() => {
         el.style.touchAction = previous
+        // Let go mid-drag (unmounted, or a new element): the old one gets its user-select back.
+        if (pointerId !== null && committed) el.style.userSelect = userSelect
         el.removeEventListener('pointerdown', onPointerdown)
         el.removeEventListener('wheel', onWheel)
         el.removeEventListener('click', onClickCapture, true)

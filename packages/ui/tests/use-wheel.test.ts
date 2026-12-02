@@ -217,6 +217,16 @@ test('a tap leaves the element’s own user-select alone', () => {
   expect(el.style.userSelect).toBe('text')
 })
 
+test('stopped mid-drag, it gives the element its own user-select back', () => {
+  const { el } = setup(4)
+  el.style.userSelect = 'text'
+  pointer(el, 'pointerdown', 100)
+  pointer(window, 'pointermove', 60)
+  expect(el.style.userSelect).toBe('none')
+  scopes.splice(0).forEach((scope) => scope.stop())
+  expect(el.style.userSelect).toBe('text')
+})
+
 test('a key pressed while a mouse wheel scroll is still settling is not undone by it', async () => {
   const { el, settled, wheel } = setup(5)
   el.dispatchEvent(new WheelEvent('wheel', { deltaY: 20, cancelable: true, bubbles: true }))

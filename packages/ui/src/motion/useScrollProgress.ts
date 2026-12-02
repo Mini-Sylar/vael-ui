@@ -52,8 +52,10 @@ const pending = new Set<() => () => void>()
 let frame = 0
 function flush() {
   frame = 0
-  const writes = [...pending].map((measure) => measure())
+  // Emptied first: one queued while this frame runs waits for the next.
+  const measures = [...pending]
   pending.clear()
+  const writes = measures.map((measure) => measure())
   for (const write of writes) write()
 }
 function queue(measure: () => () => void) {

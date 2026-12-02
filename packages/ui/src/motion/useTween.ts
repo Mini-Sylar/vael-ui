@@ -1,6 +1,7 @@
 // `useTween`: a number that eases to each new value of its source, for a total, a percentage or
 // anything you draw yourself. `useSpringValue`'s sibling on a timing: what plays loads on first use.
 import {
+  getCurrentScope,
   hasInjectionContext,
   inject,
   onScopeDispose,
@@ -52,9 +53,11 @@ export function useTween(
       })
     },
   )
-  onScopeDispose(() => {
-    change++
-    run?.cancel()
-  })
+  // Outside a component or scope it lives as long as the page.
+  if (getCurrentScope())
+    onScopeDispose(() => {
+      change++
+      run?.cancel()
+    })
   return shallowReadonly(value)
 }

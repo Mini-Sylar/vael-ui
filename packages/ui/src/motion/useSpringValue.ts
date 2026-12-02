@@ -128,10 +128,12 @@ export function createSpring(
       return animating
     },
     set(next, setOptions) {
+      // Not a number (an input not there yet): ignored, or it would never settle.
+      if (!Number.isFinite(next)) return
       target = next
       flightDamping = setOptions?.damping ?? damping
       flightResponse = setOptions?.response ?? response
-      if (setOptions?.velocity != null) state.velocity = setOptions.velocity
+      if (Number.isFinite(setOptions?.velocity)) state.velocity = setOptions!.velocity!
       if (Math.abs(state.value - target) < epsilon && Math.abs(state.velocity) < epsilon) {
         state = { value: target, velocity: 0 }
         animating = false
@@ -143,6 +145,7 @@ export function createSpring(
       schedule(runner)
     },
     jump(next) {
+      if (!Number.isFinite(next)) return
       target = next
       state = { value: next, velocity: 0 }
       animating = false

@@ -19,6 +19,20 @@ async function settledAll(): Promise<void> {
     await whenLoaded()
     await whenIdle()
   }
+  // What the CSS engine plays (an opening, an entrance) isn't tracked: it marks the element instead.
+  if (typeof document === 'undefined') return
+  const running = [...document.querySelectorAll('[data-ui-m]')].flatMap((el) =>
+    el
+      .getAnimations()
+      .filter(
+        (animation) =>
+          animation.playState === 'running' &&
+          animation.effect?.getComputedTiming().iterations !== Infinity,
+      ),
+  )
+  if (!running.length) return
+  await Promise.allSettled(running.map((animation) => animation.finished))
+  return settledAll()
 }
 
 const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))

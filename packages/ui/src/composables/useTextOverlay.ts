@@ -52,7 +52,8 @@ export function useTextOverlay(
     const shared = {
       left: `${left}px`,
       top: `${top}px`,
-      fontFamily: css.fontFamily,
+      // Inherited when it is the frame's own, so a later font change reaches it.
+      ...(css.fontFamily === frameCss.fontFamily ? {} : { fontFamily: css.fontFamily }),
       fontSize: css.fontSize,
       fontWeight: css.fontWeight,
       fontStyle: css.fontStyle,
