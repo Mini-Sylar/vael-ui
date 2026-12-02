@@ -13,7 +13,8 @@ const STATES = {
   active: ':active',
   focus: ':focus-visible,[data-focus-visible],:has(:focus-visible)',
   disabled: ":disabled,[aria-disabled='true'],[data-disabled]",
-  checked: "[data-state='checked'],[aria-checked='true'],:checked,:has(> input:checked)",
+  checked:
+    "[data-state='checked'],[data-checked],[aria-checked='true'],:checked,:has(> input:checked)",
   indeterminate: "[data-state='indeterminate'],[aria-checked='mixed']",
   selected: "[aria-selected='true'],[data-selected]",
   pressed: "[aria-pressed='true']",
@@ -32,23 +33,33 @@ type Environment = 'dark' | 'reducedTransparency' | 'reducedMotion' | 'highContr
  * it goes. For what CSS can't do (a glass lens, a ripple).
  */
 export type PartHook = (el: HTMLElement) => void | (() => void)
+// Hover, press and focus show on any element; the other states only where the component has them.
+type AnyState = 'hover' | 'active' | 'focus'
 /** A part's CSS, its states and its hook: `{ background: 'red', hover: { background: 'blue' } }`. */
-export type PartStyle = Css & { [K in PartState | Environment]?: Css } & {
+export type PartStyle<S extends string = PartState> = Css & {
+  [K in Extract<S, PartState> | AnyState | Environment]?: Css
+} & {
   /** Code for the part's element; `false` in a variant turns the base part's off for it. */
   use?: PartHook | false
 }
-type Parts<P extends string> = { [K in P]?: PartStyle }
-/** A component in a theme: its parts, then the same parts for one `variant` or `size`. */
+type Parts<P extends Record<string, string>> = { [K in keyof P]?: PartStyle<P[K]> }
+/**
+ * A component in a theme: its parts (each with the states it can have), then the same parts for
+ * one `variant` or `size`.
+ */
 export type ThemedComponent<
-  P extends string,
+  P extends Record<string, string>,
   V extends string = never,
   Z extends string = never,
-> = Parts<P> & { variant?: { [K in V]?: Parts<P> }; size?: { [K in Z]?: Parts<P> } }
+> = Parts<P> & {
+  variant?: [V] extends [never] ? never : { [K in V]?: Parts<P> }
+  size?: [Z] extends [never] ? never : { [K in Z]?: Parts<P> }
+}
 
 interface Def {
   root: string
-  /** A part's selector. */
-  part: (name: string) => string
+  /** A part's selector, with a modifier (`--sm`) on its class. */
+  part: (name: string, modifier?: string) => string
   /** State → the parts whose own element carries it. */
   owners: Record<string, string[]>
   /** The part that takes the `variant` and `size` classes. */
@@ -56,6 +67,8 @@ interface Def {
   size: string
   /** The root paints its box on `::before`: a theme's fill and border go there. */
   before: boolean
+  /** Parts on an outermost element, the root's included. */
+  outer: string[]
 }
 
 const kebab = (key: string) =>
@@ -69,19 +82,25 @@ function defOf(name: string): Def | undefined {
   if (!row) return undefined
   let def = defs.get(name)
   if (!def) {
-    const root = `.ui-${row[0]}`
-    const odd = pairs(row[1])
+    const odd = row[1]
     const flags = pairs(row[3] ?? '')
+    // A class, or [class, inside one of these, not inside these] where other components share it.
+    const part = (name: string, modifier = '') => {
+      const [cls, within, not] = ([] as string[]).concat(
+        odd[name] ?? (name === 'root' ? row[0] : `${row[0]}-${kebab(name)}`),
+      )
+      return `${within ? `:is(${within}) ` : ''}.ui-${cls}${modifier}${not ? `:not(${not})` : ''}`
+    }
     def = {
-      root,
-      part: (part) =>
-        odd[part] ? `.ui-${odd[part]}` : part === 'root' ? root : `${root}-${kebab(part)}`,
+      root: part('root'),
+      part,
       owners: Object.fromEntries(
         Object.entries(pairs(row[2])).map(([state, owned]) => [state, owned.split(',')]),
       ),
       variant: flags.variant ?? 'root',
       size: flags.size ?? 'root',
       before: 'before' in flags,
+      outer: ['root', ...(flags.outer?.split(',') ?? [])],
     }
     defs.set(name, def)
   }
@@ -96,10 +115,42 @@ const ENVIRONMENT: Record<string, string> = {
   highContrast: '(prefers-contrast: more)',
 }
 const PROPERTY = /^(--[\w-]+|[a-zA-Z]+)$/
-const COLOUR_PROPS = /^(background|backgroundColor|color|borderColor)$/
-const LITERAL = /#[\da-f]{3,8}\b|\b(rgb|hsl|oklch|oklab|lab|lch)a?\(/i
+// Properties that paint a colour, longhands included (`borderBottomColor`).
+const COLOUR_PROPS =
+  /^(background|color|fill|stroke|outline|border(Top|Right|Bottom|Left|Block|Inline)?(Start|End)?)$|Color$/
+// A colour written out: hex, a colour function, or a named colour other than black and white.
+const LITERAL =
+  /#[\da-f]{3,8}\b|\b(?:rgb|hsl|hwb|oklch|oklab|lab|lch)a?\([^)]*\)|\b(?!black\b|white\b|transparent\b|currentcolor\b|inherit\b|none\b)[a-z]+\b/gi
+// Black and white at any alpha (a scrim, a highlight) read the same on both schemes.
+const NEUTRAL =
+  /^(?:#(?:000|fff)(?:[\da-f]|f)?$|#(?:000000|ffffff)(?:[\da-f]{2})?$|(?:rgba?)\(\s*(?:0[\s,]+0[\s,]+0|255[\s,]+255[\s,]+255)\b)/i
+const NAMED = /^(?:[a-z]+)$/i
 // A value that could close the block or load something is left out.
-const UNSAFE = /[{};<>]|\/\*|\\|url\(|expression\(|@import/i
+const UNSAFE = /[{};<>]|\/\*|\\|url\(|image-set\(|\bsrc\(|expression\(|@import/i
+// A bracket or quote left open swallows every rule after it.
+function unbalanced(value: string): boolean {
+  const open: string[] = []
+  for (const c of value.replace(/"[^"]*"|'[^']*'/g, '')) {
+    if (c === '"' || c === "'") return true
+    if (c === '(' || c === '[') open.push(c === '(' ? ')' : ']')
+    else if ((c === ')' || c === ']') && open.pop() !== c) return true
+  }
+  return open.length > 0
+}
+// A value with a colour of its own in it that dark mode can't flip: not a `var()`, not black or white.
+function fixedColour(value: string): boolean {
+  if (value.includes('var(--')) return false
+  return (value.match(LITERAL) ?? []).some(
+    (colour) =>
+      !NEUTRAL.test(colour) && (!NAMED.test(colour) || CSS_NAMED.has(colour.toLowerCase())),
+  )
+}
+// Named colours a theme is likely to write; other words in a value are keywords (`solid`, `to`).
+const CSS_NAMED = new Set(
+  'red orange yellow green blue purple pink brown gray grey navy teal olive maroon aqua lime fuchsia silver gold indigo violet crimson coral salmon tomato khaki beige ivory lavender plum orchid tan cyan magenta'.split(
+    ' ',
+  ),
+)
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v)
 
@@ -114,7 +165,10 @@ function declarations(
   for (const [key, value] of Object.entries(style)) {
     if (key === 'use' || skip(key) || (take && !take(key))) continue
     if (!PROPERTY.test(key)) warn(`${where}.${key}: not a CSS property, left out`)
-    else if (typeof value === 'number' || (typeof value === 'string' && !UNSAFE.test(value)))
+    else if (
+      typeof value === 'number' ||
+      (typeof value === 'string' && !UNSAFE.test(value) && !unbalanced(value))
+    )
       out.push(`${kebab(key)}: ${value}`)
     else if (value !== undefined)
       warn(`${where}.${key}: value left out (a stray brace, url() or tag)`)
@@ -131,7 +185,7 @@ function selectors(
 ) {
   const own = def.part(part)
   if (!modifier) return `${scope} ${own}`
-  const host = `${def.part(modifier[0])}--${modifier[1]}`
+  const host = def.part(modifier[0], `--${modifier[1]}`)
   if (modifier[0] === part) return `${scope} ${host}`
   // The class sits on the root (around every part) or on a part beside this one.
   return modifier[0] === 'root'
@@ -139,7 +193,9 @@ function selectors(
     : `${scope} :is(${host}, ${def.root}:has(${host})) ${own}`
 }
 
-// A state is read on the element that carries it: the part itself, or the one it sits in or after.
+// A state is read on the element that carries it: the part itself, one it sits in, one it holds,
+// or one it comes after. An outermost element (a Switch's root, a Select's trigger) is only read
+// around what it holds: a later sibling is another instance.
 function stateSelector(def: Def, base: string, part: string, state: PartState): string {
   const marks = STATES[state].includes(',') ? `:is(${STATES[state]})` : STATES[state]
   const own = def.part(part)
@@ -151,21 +207,43 @@ function stateSelector(def: Def, base: string, part: string, state: PartState): 
     const carrier = `${def.part(owner)}${marks}`
     // Under a variant the root is already in the selector: the state goes on it.
     if (before.includes(def.part(owner))) forms.push(before.replace(def.part(owner), carrier) + own)
-    else
-      forms.push(
-        `${before}${carrier} ${own}`,
-        `${before}${carrier} ~ ${own}`,
-        `${before}${carrier} ~ * ${own}`,
-      )
+    else {
+      forms.push(`${before}${carrier} ${own}`, `${base}:has(${carrier})`)
+      if (!def.outer.includes(owner))
+        forms.push(`${before}${carrier} ~ ${own}`, `${before}${carrier} ~ * ${own}`)
+    }
   }
   return forms.length > 1 ? `:is(${forms.join(', ')})` : forms[0]!
 }
 
+// A teleported panel carries the scope on its own outermost element: each `scope X` becomes
+// `X:is(scope, scope *)`, so X matches whether it is the scoped element or inside it.
+function within(scope: string, selector: string): string {
+  const mark = `${scope} `
+  let out = selector
+  for (let at = out.indexOf(mark); at !== -1; at = out.indexOf(mark, at)) {
+    let end = at + mark.length
+    for (let depth = 0; end < out.length; end++) {
+      const c = out[end]!
+      if (c === '(' || c === '[') depth++
+      else if (c === ')' || c === ']') {
+        if (--depth < 0) break
+      } else if (depth === 0 && ' ,>~+'.includes(c)) break
+    }
+    const compound = out.slice(at + mark.length, end)
+    const placed = `${compound}:is(${scope}, ${scope} *)`
+    out = out.slice(0, at) + placed + out.slice(end)
+    at += placed.length
+  }
+  return out
+}
+
 type Slice = [parts: Record<string, unknown>, modifier: [string, string] | null, path: string]
-// A component's parts, then the same for each variant and size it styles.
+// A component's parts, then the same for each size and variant it styles. Both weigh the same,
+// so the later wins: a variant over a size, as in the components' own CSS.
 function slices(def: Def, slice: Record<string, unknown>): Slice[] {
   const out: Slice[] = [[slice, null, '']]
-  for (const prop of ['variant', 'size'] as const) {
+  for (const prop of ['size', 'variant'] as const) {
     const values = slice[prop]
     if (isRecord(values))
       for (const [value, parts] of Object.entries(values))
@@ -194,7 +272,8 @@ export function componentCss(
         const isRoot = def.part(part) === def.root
         const box = isRoot && def.before
         const where = `theme.${name}.${path}${part}`
-        const plain = (target: string, css: Record<string, unknown>) => {
+        const plain = (selector: string, css: Record<string, unknown>) => {
+          const target = within(scope, selector)
           const own = declarations(css, isState, warn, where, box ? (k) => !BOX.test(k) : undefined)
           const onBox = box ? declarations(css, isState, warn, where, (k) => BOX.test(k)) : ''
           if (own) rules.push(`${target} { ${own} }`)
@@ -202,18 +281,18 @@ export function componentCss(
         }
         const base = selectors(def, scope, part, modifier)
         plain(base, style)
-        // A colour written out stays put when the page goes dark; say so where it's written.
+        // A colour written out stays put when the page goes dark; say so where it's written, its
+        // states' too.
         if (!fixed && !isRecord(style.dark))
-          for (const [key, value] of Object.entries(style))
-            if (
-              COLOUR_PROPS.test(key) &&
-              typeof value === 'string' &&
-              LITERAL.test(value) &&
-              !value.includes('var(--')
-            )
-              warn(
-                `${where}.${key}: "${value}" stays the same in dark mode. Use a --ui-* colour, or give the part a dark value.`,
-              )
+          for (const [at, css] of [
+            ['', style] as const,
+            ...Object.entries(style).filter(([k, v]) => k in STATES && isRecord(v)),
+          ])
+            for (const [key, value] of Object.entries(css as Record<string, unknown>))
+              if (COLOUR_PROPS.test(key) && typeof value === 'string' && fixedColour(value))
+                warn(
+                  `${where}.${at ? `${at}.` : ''}${key}: "${value}" stays the same in dark mode. Use a --ui-* colour, or give the part a dark value.`,
+                )
         // A themed fill replaces the library's own hover and press (those change the colour it
         // paints with), so it gets a shade of its own unless you write one.
         if (box && Object.keys(style).some((k) => !isState(k) && BOX.test(k)))
@@ -223,7 +302,7 @@ export function componentCss(
           ] as const)
             if (!isRecord(style[state]))
               rules.push(
-                `${stateSelector(def, base, part, state)}:not(:disabled)::before { filter: brightness(${shade}) }`,
+                `${within(scope, stateSelector(def, base, part, state))}:not(:disabled)::before { filter: brightness(${shade}) }`,
               )
         for (const [key, value] of Object.entries(style)) {
           if (!isRecord(value)) continue
@@ -270,13 +349,13 @@ export function watchParts(theme: Record<string, unknown>, scope: string): () =>
       if (modifier)
         for (const [part, style] of Object.entries(parts))
           if (isRecord(style) && style.use === false)
-            (off[part] ??= []).push(selectors(def, scope, part, modifier))
+            (off[part] ??= []).push(within(scope, selectors(def, scope, part, modifier)))
     for (const [parts, modifier] of all)
       for (const [part, style] of Object.entries(parts)) {
         if (!isRecord(style) || typeof style.use !== 'function') continue
         const not = modifier ? '' : (off[part] ?? []).map((sel) => `:not(${sel})`).join('')
         hooks.push({
-          sel: selectors(def, scope, part, modifier) + not,
+          sel: within(scope, selectors(def, scope, part, modifier)) + not,
           hook: style.use as PartHook,
         })
       }

@@ -118,8 +118,53 @@ test('a typo in a part, a state, a variant or a property fails the type check', 
     { button: { variant: { primry: { root: { color: 'red' } } } } },
     // @ts-expect-error not a CSS property
     { button: { root: { colour: 'red' } } },
+    // @ts-expect-error Card has no variants
+    { card: { variant: { elevated: { root: { color: 'red' } } } } },
+    // @ts-expect-error Tabs never has `checked`
+    { tabs: { item: { checked: { color: 'red' } } } },
+    // @ts-expect-error a Select option's `selected` is in the panel, its trigger is not
+    { select: { trigger: { selected: { color: 'red' } } } },
   ]
-  expect(themes).toHaveLength(4)
+  expect(themes).toHaveLength(7)
+  // States a part reaches through another element type-check: the current step, any part's hover.
+  const fine: UiTheme = {
+    stepper: { step: { current: { color: 'red' } } },
+    card: { root: { hover: { color: 'red' } } },
+  }
+  expect(fine).toBeTruthy()
+})
+
+test('a size and a variant on the same part: the variant wins, as in the components’ CSS', () => {
+  const css = componentCss(
+    {
+      button: {
+        variant: { primary: { root: { color: 'rgb(1, 1, 1)' } } },
+        size: { sm: { root: { color: 'rgb(2, 2, 2)' } } },
+      },
+    },
+    '[x]',
+    () => {},
+  ).join('\n')
+  expect(css.indexOf('rgb(2, 2, 2)')).toBeLessThan(css.indexOf('rgb(1, 1, 1)'))
+})
+
+test('a literal colour in a state or a longhand is named too; black and white scrims are not', () => {
+  const warn = vi.fn()
+  componentCss(
+    {
+      dataTable: { tr: { selected: { background: '#f5f0ff' } } },
+      card: { header: { borderBottomColor: 'rgb(200 180 255)' } },
+      dialog: { overlay: { background: 'rgb(0 0 0 / .4)' }, panel: { outlineColor: 'white' } },
+      button: { root: { background: 'linear-gradient(to right, black, #fff8)' } },
+    },
+    '[x]',
+    warn,
+  )
+  const named = warn.mock.calls.map(([m]) => String(m).split(':')[0])
+  expect(named).toEqual([
+    'theme.dataTable.tr.selected.background',
+    'theme.card.header.borderBottomColor',
+  ])
 })
 
 test('a part’s use runs on its element once, and its cleanup runs when the provider goes', async () => {
@@ -146,8 +191,8 @@ test('a themed button fill keeps a hover and a press of its own, unless you writ
   const css = (theme: UiTheme) =>
     componentCss(theme as Record<string, unknown>, '[x]', () => {}).join('\n')
   const filled = css({ button: { root: { background: 'red' } } })
-  expect(filled).toContain(':hover:not(:disabled)::before { filter: brightness(0.94) }')
-  expect(filled).toContain(':active:not(:disabled)::before { filter: brightness(0.88) }')
+  expect(filled).toMatch(/:hover[^{]*:not\(:disabled\)::before \{ filter: brightness\(0.94\) \}/)
+  expect(filled).toMatch(/:active[^{]*:not\(:disabled\)::before \{ filter: brightness\(0.88\) \}/)
   const written = css({ button: { root: { background: 'red', hover: { background: 'blue' } } } })
   expect(written).not.toContain('brightness(0.94)')
   expect(css({ button: { root: { color: 'red' } } })).not.toContain('brightness')
@@ -169,7 +214,9 @@ test('a large radius rounds a checkbox, but never into a circle', async () => {
 
 test('a teleported part is matched on its own, not inside its trigger', () => {
   const css = componentCss({ select: { panel: { background: 'red' } } }, '[x]', () => {}).join('\n')
-  expect(css).toContain('[x] .ui-select-panel { background: red }')
+  expect(css).toMatch(
+    /^\.ui-select-panel:not\([^{]*\):is\(\[x\], \[x\] \*\) \{ background: red \}$/,
+  )
   expect(css).not.toContain('.ui-select-trigger .ui-select-panel')
 })
 
@@ -180,10 +227,10 @@ test('a part’s dark styles land under both dark hooks, after its light ones', 
     () => {},
   ).join('\n')
   expect(css).toContain(
-    ":where(:root[data-theme='dark']) [x] .ui-tabs-indicator { background: black }",
+    ":where(:root[data-theme='dark']) .ui-tabs-indicator:is([x], [x] *) { background: black }",
   )
   expect(css).toContain(
-    "@media (prefers-color-scheme: dark) { :where(:root:not([data-theme='light'])) [x] .ui-tabs-indicator { background: black } }",
+    "@media (prefers-color-scheme: dark) { :where(:root:not([data-theme='light'])) .ui-tabs-indicator:is([x], [x] *) { background: black } }",
   )
   expect(css.indexOf('background: white')).toBeLessThan(css.indexOf('background: black'))
 })

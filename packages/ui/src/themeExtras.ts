@@ -1,6 +1,6 @@
 // @experimental Everything a theme says beyond its seeds and `ui` classes: colours, dark mode and
 // component parts. Its own chunk, so a theme of seeds alone never pays for it.
-import { seedBlock } from './theme'
+import { SEEDS, seedBlock } from './theme'
 import type { UiTheme } from './theme'
 import { componentCss } from './themeParts'
 
@@ -43,7 +43,7 @@ export function extrasCss(theme: UiTheme, scope: string): string {
   const derived: string[] = []
 
   // A brand colour keeps its hue in dark mode, unless you pick another for it.
-  for (const token of ['primary', 'danger'] as const) {
+  for (const token of SEEDS) {
     const own = theme.dark?.[token]
     if (own) dark.push(...seedBlock(token, own).dark)
   }
@@ -89,6 +89,9 @@ export function extrasCss(theme: UiTheme, scope: string): string {
       parts.push(`@supports (color: oklch(from red l c h)) {\n${both(derived)}\n}`)
     if (dark.length) parts.push(both(dark))
   }
-  parts.push(...componentCss(theme as Record<string, unknown>, scope, warn, fixed))
+  // In a layer right after the library's: it beats the components' own rules, and your own
+  // classes (a `ui` prop, Tailwind's utilities) beat it.
+  const rules = componentCss(theme as Record<string, unknown>, scope, warn, fixed)
+  if (rules.length) parts.push(`@layer ui-theme {\n${rules.join('\n')}\n}`)
   return parts.join('\n')
 }

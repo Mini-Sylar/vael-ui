@@ -382,3 +382,25 @@ test('theme contrast colours parse without the DOM, the same on server and clien
   expect(b).toBeLessThan(120)
   expect(resolveRgb('rebeccapurple')).toEqual([102, 51, 153])
 })
+
+test('a seed gets whichever ink reads better on it, mid-light colours included', async () => {
+  const { generateThemeCss } = await import('../src/theme')
+  const inkOn = (primary: string) =>
+    /--ui-primary-contrast: (#\w+)/.exec(generateThemeCss({ primary }))?.[1]
+  // White on these is under 3:1; dark ink is over 6:1.
+  expect(inkOn('#818cf8')).toBe('#18181b')
+  expect(inkOn('#c4b5fd')).toBe('#18181b')
+  expect(inkOn('#6366f1')).toBe('#fafafa')
+  expect(inkOn('#18181b')).toBe('#fafafa')
+})
+
+test('success, warning and info are seeds: each brings its hover and its ink', async () => {
+  const { generateThemeCss } = await import('../src/theme')
+  const css = generateThemeCss({ success: '#15803d', warning: '#fbbf24', info: '#1d4ed8' })
+  expect(css).toContain('--ui-success: #15803d;')
+  expect(css).toContain('--ui-success-contrast: #fafafa;')
+  expect(css).toContain('--ui-success-hover: color-mix(in oklch, #15803d 85%, black);')
+  expect(css).toContain('--ui-warning-contrast: #18181b;')
+  // The dark preset's own darker info fill gives way to the seed.
+  expect(css).toContain('--ui-info-solid: #1d4ed8;')
+})

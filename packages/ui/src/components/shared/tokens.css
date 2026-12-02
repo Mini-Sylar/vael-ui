@@ -1,3 +1,5 @@
+/* The library's layer, then a theme's parts right after it (before your own). */
+@layer ui-components, ui-theme;
 @layer ui-components {
   /* The soft bottom edge of a list easing to a new height (useEasedHeight). Registered so it eases. */
   @property --ui-list-edge {

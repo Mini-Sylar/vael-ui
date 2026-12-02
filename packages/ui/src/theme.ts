@@ -9,6 +9,9 @@ export interface UiThemeDark {
   background?: string
   primary?: string
   danger?: string
+  success?: string
+  warning?: string
+  info?: string
   text?: string
   textMuted?: string
   surface?: string
@@ -23,6 +26,10 @@ interface UiThemeBase {
   /** Any valid CSS color (hex, rgb(), hsl(), oklch(), a named color…). */
   primary?: string
   danger?: string
+  /** Success, warning and info: tags, badges, messages, toasts and progress in those variants. */
+  success?: string
+  warning?: string
+  info?: string
   /** Overrides the single `--ui-radius` token every component size derives from. */
   radius?: string
   /** Component text size. Unset, components follow the root (`html`) font size. */
@@ -309,6 +316,7 @@ interface UiThemeBase {
       panel: UiPartValue
       header: UiPartValue
       footer: UiPartValue
+      item: UiPartValue
       icon: UiPartValue
       chevron: UiPartValue
     }>
@@ -854,15 +862,23 @@ function pickContrast(color: string): string {
     return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
   })
   const luminance = 0.2126 * R + 0.7152 * G + 0.0722 * B
-  return luminance > 0.55 ? '#18181b' : '#fafafa'
+  // Whichever ink reads better on it, by WCAG contrast.
+  return (luminance + 0.05) / 0.059 > 1.005 / (luminance + 0.05) ? '#18181b' : '#fafafa'
 }
 
-export function seedBlock(token: 'primary' | 'danger', seed: string) {
+/** The colours a theme seeds: each brings its hover shade and a readable text colour. */
+export const SEEDS = ['primary', 'danger', 'success', 'warning', 'info'] as const
+
+export function seedBlock(token: (typeof SEEDS)[number], seed: string) {
   const contrast = pickContrast(seed)
   // A seeded danger fills buttons as-is; the dark preset's own darker fill
   // (--ui-danger-solid) is only for the default light-red danger.
   const solid = (hover: string) =>
-    token === 'danger' ? [`--ui-danger-solid: ${seed};`, `--ui-danger-solid-hover: ${hover};`] : []
+    token === 'danger'
+      ? [`--ui-danger-solid: ${seed};`, `--ui-danger-solid-hover: ${hover};`]
+      : token === 'info'
+        ? [`--ui-info-solid: ${seed};`]
+        : []
   const lightHover = `color-mix(in oklch, ${seed} 85%, black)`
   const darkHover = `color-mix(in oklch, ${seed} 85%, white)`
   return {
@@ -900,13 +916,10 @@ export function generateThemeCss(theme: UiTheme, scope: string = ':root'): strin
   const root: string[] = []
   const dark: string[] = []
 
-  if (theme.primary) {
-    const block = seedBlock('primary', theme.primary)
-    root.push(...block.root)
-    dark.push(...block.dark)
-  }
-  if (theme.danger) {
-    const block = seedBlock('danger', theme.danger)
+  for (const token of SEEDS) {
+    const seed = theme[token]
+    if (!seed) continue
+    const block = seedBlock(token, seed)
     root.push(...block.root)
     dark.push(...block.dark)
   }
@@ -941,7 +954,7 @@ export function generateThemeCss(theme: UiTheme, scope: string = ':root'): strin
 
 // The seeds and the `ui` classes are the core path. Everything else a theme can say (colours, dark,
 // component parts) is its own chunk, fetched the first time a theme asks for it.
-const CORE_KEYS = new Set(['primary', 'danger', 'radius', 'fontSize'])
+const CORE_KEYS = new Set<string>([...SEEDS, 'radius', 'fontSize'])
 /** Whether a theme says more than seeds and `ui` classes. */
 export function needsExtras(theme: UiTheme | undefined): boolean {
   if (!theme) return false
