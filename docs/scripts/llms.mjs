@@ -215,10 +215,11 @@ export function writeLlms(site) {
   const add = (section, title, route, markdown, summary = summaryOf(markdown)) =>
     pages.push({ section, title, route, summary: cell(summary), markdown })
 
-  // Prose first, in reading order: getting started, the guides, then the motion guide.
+  // Prose first, in reading order: getting started, the guides, then the motion and theming guides.
   for (const [section, dir, first] of [
     ['Docs', 'docs', '/docs/getting-started'],
     ['Motion', 'motion', '/motion'],
+    ['Theming', 'theming', '/theming'],
   ])
     for (const route of routesUnder(dist, dir, first)) {
       if (SKIP.has(route)) continue

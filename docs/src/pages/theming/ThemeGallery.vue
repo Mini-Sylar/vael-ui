@@ -1,9 +1,13 @@
 <template>
   <GuideLayout wide :links="[]">
     <header class="head">
-      <Tag>{{ t('experimentalDocs.badge') }}</Tag>
-      <h1>{{ t('experimentalDocs.themes.title') }}</h1>
-      <p class="lede">{{ t('experimentalDocs.themes.lede') }}</p>
+      <h1>{{ t('theming.gallery.title') }}</h1>
+      <p class="lede">{{ t('theming.gallery.lede') }}</p>
+      <i18n-t keypath="theming.gallery.ledeGuide" tag="p" class="lede" scope="global">
+        <template #link>
+          <RouterLink to="/theming/">{{ t('theming.gallery.ledeLink') }}</RouterLink>
+        </template>
+      </i18n-t>
     </header>
 
     <div class="bar">
@@ -11,13 +15,13 @@
         v-model="id"
         :items="themeItems"
         :allow-empty="false"
-        :aria-label="t('experimentalDocs.themes.theme')"
+        :aria-label="t('theming.gallery.theme')"
       />
       <SelectButton
         :model-value="resolvedMode"
         :items="schemeItems"
         :allow-empty="false"
-        :aria-label="t('experimentalDocs.themes.scheme')"
+        :aria-label="t('theming.gallery.scheme')"
         @update:model-value="(value) => setMode(value as 'light' | 'dark')"
       />
       <SelectButton
@@ -25,14 +29,23 @@
         :items="darkItems"
         :disabled="!hasDark"
         :allow-empty="false"
-        :aria-label="t('experimentalDocs.themes.dark')"
+        :aria-label="t('theming.gallery.dark')"
       />
     </div>
+    <Tabs
+      v-model:active="view"
+      :items="viewKeys"
+      :aria-label="t('theming.gallery.view')"
+      class="views"
+    >
+      <template #tab="{ item }">{{ viewLabel(item) }}</template>
+    </Tabs>
 
     <div class="lab">
       <ConfigProvider :theme="active">
         <div ref="stage" class="stage" :data-style="id">
-          <ThemeStage :paint="paint" />
+          <ThemeStage v-if="view === 'glance'" :paint="paint" />
+          <ThemeSpecimens v-else :key="view" :category="view" :style="paint" />
           <!-- Read back, so the list (outside the theme) can show what the theme resolved to. -->
           <span
             v-for="token in TOKENS"
@@ -45,9 +58,9 @@
         </div>
       </ConfigProvider>
 
-      <aside class="paints" :aria-label="t('experimentalDocs.themes.paintsTitle')">
-        <h2>{{ t('experimentalDocs.themes.paintsTitle') }}</h2>
-        <p class="hint">{{ t('experimentalDocs.themes.paintsHint') }}</p>
+      <aside class="paints" :aria-label="t('theming.gallery.usedTitle')">
+        <h2>{{ t('theming.gallery.usedTitle') }}</h2>
+        <p class="hint">{{ t('theming.gallery.usedHint') }}</p>
         <ul>
           <li
             v-for="token in TOKENS"
@@ -71,28 +84,16 @@
               <code>{{ token.key }}</code>
             </Button>
             <span :id="`says-${token.key}`" class="says">{{
-              t(`experimentalDocs.themes.paints.${token.key}`)
+              t(`theming.colours.keys.${token.key}`)
             }}</span>
           </li>
         </ul>
       </aside>
     </div>
 
-    <h2>{{ t('experimentalDocs.themes.sourceTitle') }}</h2>
-    <p>{{ t('experimentalDocs.themes.sourceBody') }}</p>
+    <h2>{{ t('theming.gallery.sourceTitle') }}</h2>
+    <p>{{ t('theming.gallery.sourceBody') }}</p>
     <CodeBlock lang="typescript" :code="source" />
-
-    <h2>{{ t('experimentalDocs.themes.rulesTitle') }}</h2>
-    <ol class="rules">
-      <li>{{ t('experimentalDocs.themes.rule1') }}</li>
-      <li>{{ t('experimentalDocs.themes.rule2') }}</li>
-      <li>{{ t('experimentalDocs.themes.rule3') }}</li>
-    </ol>
-
-    <h2>{{ t('experimentalDocs.themes.gapsTitle') }}</h2>
-    <ul class="gaps">
-      <li v-for="n in 7" :key="n">{{ t(`experimentalDocs.themes.gap${n}`) }}</li>
-    </ul>
   </GuideLayout>
 </template>
 
@@ -100,31 +101,60 @@
 import { computed, nextTick, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
 import { useHead } from '@unhead/vue'
 import { useI18n } from 'vue-i18n'
-import { Button, ConfigProvider, SelectButton, Tag, useColorScheme } from 'vael-ui'
+import { useRoute, useRouter } from 'vue-router'
+import { Button, ConfigProvider, SelectButton, Tabs, useColorScheme } from 'vael-ui'
 import type { UiTheme } from 'vael-ui'
 import CodeBlock from '../../components/CodeBlock.vue'
 import GuideLayout from '../../components/GuideLayout.vue'
-import ThemeStage from '../../experimental/ThemeStage.vue'
-import { THEMES, THEME_IDS, sourceOf } from '../../experimental/themes'
-import type { ThemeId } from '../../experimental/themes'
+import { useBreadcrumbSchema } from '../../composables/useBreadcrumbSchema'
+import { categories } from '../../taxonomy'
+import ThemeSpecimens from '../../theming/ThemeSpecimens.vue'
+import ThemeStage from '../../theming/ThemeStage.vue'
+import { THEMES, THEME_IDS, sourceOf } from '../../theming/themes'
+import type { ThemeId } from '../../theming/themes'
 
 const { t } = useI18n()
-useHead({ title: () => t('experimentalDocs.themes.title') })
+useHead({ title: () => t('theming.gallery.title') })
+
+useBreadcrumbSchema(() => [
+  { name: 'Home', url: 'https://vael-ui.dev/' },
+  { name: t('theming.gallery.title'), url: 'https://vael-ui.dev/theming/gallery/' },
+])
 
 const id = shallowRef<ThemeId>('material')
 // The same state the header's switch writes: the whole page changes scheme, as an app would.
 const { resolvedMode, setMode } = useColorScheme()
 
 const themeItems = computed(() =>
-  THEME_IDS.map((value) => ({ label: t(`experimentalDocs.themes.names.${value}`), value })),
+  THEME_IDS.map((value) => ({ label: t(`theming.gallery.names.${value}`), value })),
 )
 const schemeItems = computed(() => [
   { label: t('header.light'), value: 'light' },
   { label: t('header.dark'), value: 'dark' },
 ])
+// One composed screen first, then every component by its category in the sidebar.
+const view = shallowRef('glance')
+const viewKeys = [
+  'glance',
+  ...categories.map((category) => category.key).filter((key) => key !== 'setup'),
+]
+const viewLabel = (key: string) =>
+  key === 'glance' ? t('theming.gallery.glance') : t(`taxonomy.${key}`)
+// The address keeps the theme and the group, so a link opens what you were looking at. Read after
+// mount: the prerendered page always shows the first of each.
+const route = useRoute()
+const router = useRouter()
+onMounted(() => {
+  const { theme, view: group } = route.query
+  if (typeof theme === 'string' && theme in THEMES) id.value = theme as ThemeId
+  if (typeof group === 'string' && viewKeys.includes(group)) view.value = group
+  watch([id, view], () =>
+    router.replace({ query: { ...route.query, theme: id.value, view: view.value } }),
+  )
+})
 const darkItems = computed(() => [
-  { label: t('experimentalDocs.themes.auto'), value: 'auto' },
-  { label: t('experimentalDocs.themes.handTuned'), value: 'hand' },
+  { label: t('theming.gallery.auto'), value: 'auto' },
+  { label: t('theming.gallery.themeOwn'), value: 'hand' },
 ])
 
 // Dark mode: what the theme worked out itself, or what its author wrote on top of that.
@@ -197,6 +227,9 @@ const paint = computed(() => {
   gap: 0.75rem;
   margin-block-end: 1rem;
 }
+.views {
+  margin-block-end: 1rem;
+}
 .lab {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 17rem;
@@ -262,13 +295,6 @@ const paint = computed(() => {
   color: var(--ui-text-muted);
   font-size: 0.8125rem;
   line-height: 1.4;
-  text-wrap: pretty;
-}
-.rules,
-.gaps {
-  display: grid;
-  gap: 0.5rem;
-  max-inline-size: 46rem;
   text-wrap: pretty;
 }
 </style>

@@ -35,8 +35,8 @@ import { useI18n } from 'vue-i18n'
 import {
   PhCaretUpDown,
   PhCheck,
-  PhFlask,
   PhFunction,
+  PhPalette,
   PhSquaresFour,
   PhTextbox,
   PhWaveSine,
@@ -44,7 +44,7 @@ import {
 import { Button, Menu } from 'vael-ui'
 import type { DocsMode } from '../docsNav'
 
-// What the sidebar lists: components, composables or motion, each with what you'll find there.
+// What the sidebar lists: components, composables, motion, forms or theming, each with what you'll find there.
 const mode = defineModel<DocsMode>({ required: true })
 // Picked by you (not by landing on a page): the sidebar takes you to that section.
 const emit = defineEmits<{ switch: [mode: DocsMode] }>()
@@ -80,10 +80,10 @@ const items = computed(() => [
     description: t('formsDocs.mode'),
   },
   {
-    label: t('experimentalDocs.nav.experimental'),
-    value: 'experimental',
-    icon: PhFlask,
-    description: t('experimentalDocs.mode'),
+    label: t('theming.nav.theming'),
+    value: 'theming',
+    icon: PhPalette,
+    description: t('theming.mode'),
   },
 ])
 const current = computed(() => items.value.find((item) => item.value === mode.value)!)

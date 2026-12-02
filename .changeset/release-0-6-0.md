@@ -11,6 +11,7 @@
 - **Press feedback:** a button presses to `0.97` (was `0.96`) and a `block` button to `0.985`, so a wide button moves a few pixels, not by its width. Everything that shrinks on press (Button, Checkbox, Radio, ColorPicker's swatches and eyedropper, Dial, Knob, Slider's thumb, Sortable's handle) still goes down at once on `--ui-duration-press`, then rises on a spring when you let go (`--ui-duration-press-release`, `--ui-ease-press-release`) instead of snapping back, so a quick click reads as one rounded press. Sortable's handle used to jump in and out; it moves now. Set `--ui-button-press-scale` on a button to change how far it goes. With `motion: false`, on the component or a ConfigProvider, none of them moves when pressed: Checkbox, Radio, ColorPicker, Dial, Knob, Slider and Sortable jumped to their pressed size before, and Dial and Knob now carry `data-motion="off"` as the others do. A button with `motion: false` switches its loading look at once. On iPhone, buttons show their press on touch: Safari needs a touch listener on the page for `:active`, and Button adds one passive listener the first time it mounts on a touch screen.
 - **Button loading:** when loading starts or stops, the button eases to its new width in one move. Before, a label that changed with `loading` jumped the width at once while the inline spinner's room slid after it, so the button grew and then shrank. A label in `AnimatedText` eases with it, with no jump once it settles. A label that changes clears from a short blur, and the spinner spins on while it fades out instead of freezing. The inline spinner fades out just before the label instead of being cut off as its room closes, and both loaders leave faster than they arrive.
 - **Popover:** the panel is a non-modal dialog, `role="dialog"` named by the button in `#trigger`, so a screen reader announces it as a dialog with that button's name. Before, it had no role. A `role`, `aria-label` or `aria-labelledby` you set on Popover replaces these; pass `:role="undefined"` for a panel that only describes its trigger, such as a hint.
+- **ConfigProvider `theme`:** the text colour on `primary` and `danger` is whichever of dark and light ink reads better on it, by WCAG contrast. Before, a mid-light colour such as `#818cf8` or `#3b82f6` got white text at under 4:1; it now gets dark text. Set `--ui-primary-contrast` yourself to choose otherwise.
 
 ## Features
 
@@ -51,6 +52,8 @@
 
 - **useVirtualizer:** `listEl` keeps focus keeping and row measurement inside that list, so several lists can share one scroll container, and `scrollMargin` is measured for you when you leave it unset.
 - **ConfigProvider `theme` (experimental):** one typed object styles the whole app. Beyond `primary`, `danger`, `radius` and `fontSize` it takes the neutral colours by their variable names (`background`, `surface`, `muted`, `text`, `textMuted`, `border`, `panelShadow`) and `fontFamily`. Dark mode follows: the neutrals flip by themselves, `dark: { … }` chooses any of them yourself, and `colorScheme: 'dark'` keeps a theme drawn for one scheme. A component is styled by its `ui` part names, with states by their HTML and ARIA names and the component's own `variant` and `size` values: `button: { root: { borderRadius: '999px', hover: { … } }, variant: { ghost: { root: { … } } } }`. Part, state, variant and size names are read from each component, so a typo fails `vue-tsc` with `satisfies UiTheme`. A theme of seeds alone loads nothing extra; the rest is a 5 KB chunk fetched when a theme first uses it, and waited for on the server.
+- **Menu:** `ui` takes `item`, a class or style for every row, as CommandPalette's does.
+- **ConfigProvider `theme`:** `success`, `warning` and `info` are seeds like `primary` and `danger`: each sets its colour, hover shade and readable text colour for tags, badges, messages, toasts and progress.
 
 ## Performance
 
@@ -127,3 +130,12 @@
 - **mapRange:** an input range that runs downward (`[100, 0]`) maps along the line. Before, it returned the first output for every value.
 - **animate():** `finish()` called right after `animate()`, before its code has loaded, jumps to the end.
 - **useDrag, useWheel, usePanZoom, useDragSelect on the server:** a component that uses one no longer throws `window is not defined` when its scope is disposed during server rendering.
+- **CommandPalette:** the list and its rows are `div`s. A group's heading row was an `li` with `role="group"`, a role HTML does not allow on that element. Classes, roles and ids are unchanged.
+- **Input, InputNumber, Combobox, DatePicker:** the display text over a field follows a font that changes after mount, such as a theme's `fontFamily`. Before, it kept the font it was first measured with.
+- **useWheel:** an element that unmounts or is swapped mid-drag gets its own `user-select` back.
+- **animate(), useAnimate, useTween:** called outside a component or an effect scope, they no longer warn. With no scope to stop them, a tween plays to its end.
+- **v-animate live values:** a value with a unit, such as `'50%'`, springs as that number and keeps its unit. Before, a string with a spring became `NaN`. A colour or other text is shown as it is.
+- **v-animate live values:** `x` mirrors when the element's direction changes after mount, such as a `dir="rtl"` set later.
+- **settled():** it also waits for the CSS animations vael-ui starts, such as an overlay opening or a first paint entrance.
+- **v-animate `states`:** an element whose states are removed goes back to its look without them. A disabled control no longer takes `hover` or `pressed`.
+- **useSpringValue:** `set()` and `jump()` ignore a value or a speed that is not a finite number. Before, one `NaN` left the spring unable to settle.

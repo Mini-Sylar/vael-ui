@@ -1,6 +1,5 @@
 import { brutalist } from './brutalist'
 import { candy } from './candy'
-import { glass } from './glass'
 import { ledger } from './ledger'
 import { material } from './material'
 import { metro } from './metro'
@@ -14,7 +13,6 @@ export const THEMES = {
   ledger,
   candy,
   material,
-  glass,
   soft,
   brutalist,
   terminal,

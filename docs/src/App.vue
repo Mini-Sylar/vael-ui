@@ -50,7 +50,11 @@
           <div class="header-desktop-controls">
             <MotionMenu v-model="motionPreset" v-model:tune="motionTune" @tour="startWhatsNew" />
             <!-- Held open while a "Show me how" points into it, so you can change the setting right there. -->
-            <Popover v-model:open="themeOpen" :close-on-outside="!holdSettings">
+            <Popover
+              :open="themeOpen && swatchesReady"
+              :close-on-outside="!holdSettings"
+              @update:open="themeOpen = $event"
+            >
               <template #trigger="{ setTriggerEl }">
                 <Button
                   :ref="setTriggerEl"
@@ -67,7 +71,7 @@
                 <div class="theme-panel">
                   <div class="theme-row">
                     <span>{{ t('header.primaryColor') }}</span>
-                    <ThemeSwatches />
+                    <component :is="ThemeSwatches" />
                   </div>
                   <label class="theme-row">
                     <span>{{ t('header.radius') }}</span>
@@ -208,10 +212,11 @@
 
     <BottomSheet
       v-if="settingsSheetUsed"
-      v-model:open="mobileSettingsOpen"
+      :open="mobileSettingsOpen && swatchesReady"
       :title="t('header.settings')"
       width="md"
       :snap-points="settingsSnapPoints"
+      @update:open="mobileSettingsOpen = $event"
     >
       <div class="mobile-settings">
         <section class="settings-group" aria-labelledby="settings-appearance">
@@ -228,7 +233,7 @@
           </label>
           <div class="theme-row">
             <span>{{ t('header.primaryColor') }}</span>
-            <ThemeSwatches />
+            <component :is="ThemeSwatches" />
           </div>
           <label class="theme-row">
             <span>{{ t('header.radius') }}</span>
@@ -330,7 +335,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, provide, shallowRef, watch, h } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  markRaw,
+  onMounted,
+  provide,
+  shallowRef,
+  watch,
+  h,
+} from 'vue'
+import type { Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useEventListener, useLocalStorage, useMediaQuery } from '@vueuse/core'
@@ -380,8 +395,14 @@ import { setLocale, SUPPORTED_LOCALES, type Locale } from './i18n'
 import { defaultVariant, primaryColor, readableAccent, restorePreferences } from './preferences'
 import { useHead } from '@unhead/vue'
 
-// Lazy: it pulls in motion, which the rest of the shell doesn't need up front.
-const ThemeSwatches = defineAsyncComponent(() => import('./components/ThemeSwatches.vue'))
+// Lazy: it pulls in motion. A panel that holds it opens once it's here, so it opens at its size.
+const ThemeSwatches = shallowRef<Component>()
+const swatchesReady = computed(() => !!ThemeSwatches.value)
+let swatchesLoad: Promise<unknown> | undefined
+const loadSwatches = () =>
+  (swatchesLoad ??= import('./components/ThemeSwatches.vue').then(
+    (module) => (ThemeSwatches.value = markRaw(module.default)),
+  ))
 // Tours and the phone settings sheet load the first time they open, not with the first paint.
 const Tour = defineAsyncComponent(() => import('./components/LazyTour.vue'))
 const BottomSheet = defineAsyncComponent(() => import('./components/LazyBottomSheet.vue'))
@@ -809,6 +830,13 @@ watch(
 )
 const settingsSheetUsed = shallowRef(false)
 watch(mobileSettingsOpen, (open) => open && (settingsSheetUsed.value = true))
+watch([themeOpen, mobileSettingsOpen], (open) => open.some(Boolean) && loadSwatches())
+// Fetched while idle, so the first click doesn't wait on the network.
+onMounted(() =>
+  'requestIdleCallback' in window
+    ? requestIdleCallback(loadSwatches)
+    : setTimeout(loadSwatches, 2000),
+)
 const settingTourSteps = shallowRef<TourStep[]>([])
 // The tour hands focus back as it closes; the panel stays until your own next click or key.
 const holdSettings = shallowRef(false)
@@ -823,6 +851,7 @@ watch(settingTourOpen, (open) => {
 })
 async function showSetting(name: 'loader') {
   const phone = window.matchMedia('(max-width: 850px)').matches
+  await loadSwatches()
   if (phone) mobileSettingsOpen.value = true
   else themeOpen.value = true
   const panel = phone ? '.mobile-settings' : '.theme-panel'

@@ -1,19 +1,12 @@
 <template>
   <div class="stage-ui" :style="paint">
-    <div class="hero">
-      <div class="pills" aria-hidden="true">
-        <div v-for="row in 2" :key="row" class="pill-row">
-          <span v-for="(colour, i) in pillsFor(row)" :key="i" :style="{ background: colour }" />
-        </div>
-      </div>
-      <div class="front">
-        <Button>Primary</Button>
-        <Button variant="secondary">Secondary</Button>
-        <Button variant="outline">Outline</Button>
-        <Button variant="ghost">Ghost</Button>
-        <Button variant="danger">Delete</Button>
-        <Button disabled>Disabled</Button>
-      </div>
+    <div class="front">
+      <Button>Primary</Button>
+      <Button variant="secondary">Secondary</Button>
+      <Button variant="outline">Outline</Button>
+      <Button variant="ghost">Ghost</Button>
+      <Button variant="danger">Delete</Button>
+      <Button disabled>Disabled</Button>
     </div>
 
     <div class="grid">
@@ -85,11 +78,6 @@ import {
 // Painted by the page: a token set to a loud colour, to show what it touches.
 defineProps<{ paint?: Record<string, string> }>()
 
-// Busy colour behind the buttons, so glass has something to bend.
-const COLOURS = ['#ff375f', '#ffd60a', '#bf5af2', '#0a84ff', '#ff6b35', '#30d158']
-const pillsFor = (row: number) =>
-  Array.from({ length: 10 }, (_, i) => COLOURS[(i + row * 3) % COLOURS.length]!)
-
 const email = shallowRef('')
 const password = shallowRef('')
 const plan = shallowRef('pro')
@@ -123,35 +111,7 @@ const open = shallowRef(false)
   padding: 1.75rem;
   color: var(--ui-text);
 }
-.hero {
-  position: relative;
-  display: grid;
-  place-items: center;
-  min-block-size: 9rem;
-}
-.pills {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  align-content: center;
-  gap: 0.75rem;
-  overflow: hidden;
-}
-.pill-row {
-  display: flex;
-  gap: 1rem;
-}
-.pill-row:nth-child(2) {
-  translate: -3.5rem;
-}
-.pill-row span {
-  flex: none;
-  inline-size: 7.5rem;
-  block-size: 3.25rem;
-  border-radius: 99rem;
-}
 .front {
-  position: relative;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;

@@ -184,6 +184,192 @@
     "mergingIntro": "Every component takes a <code>ui</code> prop for part classes, such as <code>:ui=\"{'{'} root: 'my-class' {'}'}\"</code>. To resolve conflicting Tailwind utilities there the way <code>tailwind-merge</code> does, where the last one wins per property, set it up once:",
     "mergingNote": "Every <code>ui.*</code> part class in the tree now goes through <code>twMerge</code>."
   },
+  "theming": {
+    "nav": {
+      "theming": "Theming",
+      "overview": "Overview",
+      "colours": "Colours",
+      "darkMode": "Dark mode",
+      "components": "Components",
+      "gallery": "Gallery",
+      "reference": "Reference"
+    },
+    "mode": "Colours, dark mode and component styles",
+    "overview": {
+      "eyebrow": "ConfigProvider theme",
+      "title": "Theme your app",
+      "lede": "Pass one object to <code>ConfigProvider</code> to set your app’s colours, its dark mode and the look of any component. TypeScript checks every key, and every value is plain CSS.",
+      "startTitle": "Add a theme",
+      "startBody": "Write the theme as a plain object and pass it to the <code>ConfigProvider</code> at the root of your app. With <code>satisfies UiTheme</code>, TypeScript reports a misspelt key and your editor suggests the valid ones.",
+      "startResult": "Every component inside the provider now uses the theme. This preview is live:",
+      "configTitle": "Put the theme on ConfigProvider",
+      "configBody": "<code>ConfigProvider</code> is the component that turns your theme object into styles. It applies them to every vael-ui component inside it, including dialogs, menus and toasts that render elsewhere in the page. A theme you don’t pass to a <code>ConfigProvider</code> has no effect.",
+      "configRoot": "Most apps need one provider, at the root, around everything.",
+      "nestedTitle": "Theme one section differently",
+      "nestedBody": "To give one section its own look, wrap it in a second <code>ConfigProvider</code>. The section inherits the outer theme, and the keys you set on the inner provider replace the outer ones.",
+      "nestedApp": "The app, in the outer theme",
+      "nestedSection": "A section, with two keys replaced",
+      "configMore": "{link} lists what else the provider sets, such as size, motion and locale.",
+      "configMoreLink": "The ConfigProvider page",
+      "tourTitle": "Read the guide",
+      "card": {
+        "colours": "Brand colours, page and surface colours, corner radius and font.",
+        "darkMode": "The colours vael-ui inverts for you, and the ones you set yourself.",
+        "components": "Style any component by its parts, states, variants and sizes.",
+        "gallery": "Ten themes, each shown on every component.",
+        "reference": "The parts, states, variants and sizes of every component."
+      },
+      "fitsTitle": "Choose between the theme, the ui prop and CSS variables",
+      "fitsBody": "A theme applies to every component inside its provider. For a narrower change, use the tool in this table:",
+      "want": "To change",
+      "reach": "Use",
+      "fits": {
+        "rebrand": {
+          "want": "Colours, corners and font across the app",
+          "reach": "The colour keys, <code>radius</code> and <code>fontFamily</code>."
+        },
+        "component": {
+          "want": "Every button, field or card",
+          "reach": "That component’s parts in the theme."
+        },
+        "section": {
+          "want": "One section of the app",
+          "reach": "A second <code>ConfigProvider</code> around the section. It inherits the outer theme, and its own keys take priority."
+        },
+        "instance": {
+          "want": "One instance of a component",
+          "reach": "The instance’s <code>ui</code> prop, or a class."
+        },
+        "classes": {
+          "want": "The utility classes on every instance",
+          "reach": "<code>theme.button.ui</code>, which has the same shape as the <code>ui</code> prop."
+        },
+        "variable": {
+          "want": "One variable, from plain CSS",
+          "reach": "The <code>--ui-*</code> variables."
+        }
+      },
+      "fitsVariablesLink": "Styling and cascade layers",
+      "fitsVariablesNote": "{link} lists every variable."
+    },
+    "colours": {
+      "title": "Set colours, corners and font",
+      "intro": "Most themes need only the keys on this page. Start with your brand colour, then change the page, surface and text colours if your design needs it.",
+      "brandTitle": "Start with your brand colour",
+      "brandBody": "Set <code>primary</code> to your brand colour. Buttons, focus rings and selected items use it. vael-ui also works out its hover shade and a text colour that stays readable on it.",
+      "brandOthers": "<code>danger</code>, <code>success</code>, <code>warning</code> and <code>info</code> work the same way for errors, confirmations, warnings and notices. <code>radius</code> sets how round corners are, and <code>fontSize</code> sets the base text size.",
+      "brandCost": "A theme with only these seven keys adds no JavaScript. Any other key loads one extra 5 KB file the first time you use it. With server rendering, the theme’s styles are in the HTML, so the first paint is already themed.",
+      "neutralTitle": "Change the page, surface and text colours",
+      "neutralBody": "Each key is a CSS variable’s name without <code>--ui-</code>, in camelCase, so <code>textMuted</code> sets <code>--ui-text-muted</code>. You can use any CSS colour: a hex value, <code>oklch()</code>, or one of your own variables with <code>var()</code>.",
+      "key": "Key",
+      "used": "Where it’s used",
+      "keys": {
+        "background": "The page behind your content. vael-ui components don’t use it, so you apply it yourself.",
+        "primary": "Your brand colour, used by the main button, focus rings and selected items.",
+        "text": "Body text.",
+        "textMuted": "Secondary text, such as captions, placeholders and hints.",
+        "surface": "The fill of cards, dialogs, popovers, menus and fields.",
+        "muted": "A light fill for secondary buttons, tab strips, hovered rows and badges.",
+        "border": "Borders and dividers.",
+        "danger": "Destructive buttons and error messages.",
+        "mutedHover": "The muted fill while hovered. If you leave it out, vael-ui derives it from muted.",
+        "borderStrong": "A darker border for controls and cards. If you leave it out, vael-ui derives it from border.",
+        "panelShadow": "The shadow under cards, dialogs and popovers.",
+        "fontFamily": "The font for everything inside the provider."
+      },
+      "backgroundTitle": "Apply the page background yourself",
+      "backgroundBody": "vael-ui components don’t use <code>background</code>, so your page keeps its own colour until you apply the key. Set <code>background: var(--ui-background)</code> on an element inside the provider. The variable isn’t defined outside the provider."
+    },
+    "dark": {
+      "title": "Support dark mode",
+      "intro": "Write your theme for light mode. In dark mode, vael-ui inverts the lightness of <code>background</code>, <code>surface</code>, <code>muted</code>, <code>text</code>, <code>textMuted</code> and <code>border</code>, and keeps their hue.",
+      "brandTitle": "Set your brand colours for dark mode",
+      "brandBody": "vael-ui doesn’t change <code>primary</code>, <code>danger</code>, <code>success</code>, <code>warning</code> or <code>info</code> in dark mode, because the right lightness depends on your brand. Set their dark values in <code>dark</code>. It accepts the same colour keys, and its values replace the inverted ones.",
+      "tryIt": "To see the preview change, switch this site to dark mode with the button in the header.",
+      "switchTitle": "Choose when dark mode is on",
+      "switchBody": "Dark mode follows the operating system setting. If your app has its own switch, set <code>data-theme=\"dark\"</code> or <code>data-theme=\"light\"</code> on the <code>html</code> element.",
+      "fixedTitle": "Use one scheme only",
+      "fixedBody": "If you designed a theme for one scheme, set <code>colorScheme</code> to <code>'dark'</code> or <code>'light'</code>. vael-ui then skips the inverted colours, and native scrollbars and inputs use that scheme."
+    },
+    "components": {
+      "title": "Style a component",
+      "intro": "When a colour key isn’t enough, style a component directly. Write the component’s name, then one of its parts, then CSS properties in camelCase.",
+      "partsTitle": "Style a part",
+      "partsBody": "A part is one element of a component, such as a button’s <code>root</code> or a tab strip’s <code>indicator</code>. Parts have the same names as in the component’s <code>ui</code> prop.",
+      "partsReference": "{link} lists the parts of every component.",
+      "partsReferenceLink": "The reference",
+      "typed": "TypeScript checks every name. A misspelt component, part, state, variant or size fails <code>vue-tsc</code>, and your editor suggests the valid names.",
+      "variables": "Inside a part, use the variables, such as <code>var(--ui-primary)</code>, instead of repeating a hex value. The part then changes with dark mode like the rest of the theme.",
+      "statesTitle": "Style a state",
+      "statesBody": "Add a state inside a part to style the part while it’s in that state. States use their HTML and ARIA names.",
+      "state": "State",
+      "when": "Applies when",
+      "states": {
+        "hover": "The pointer is over the part.",
+        "active": "You’re pressing the part.",
+        "focus": "The part has keyboard focus.",
+        "disabled": "The control is disabled.",
+        "checked": "A checkbox, radio, switch or segment is on.",
+        "indeterminate": "A checkbox is partly checked.",
+        "selected": "A tab, option or row is selected.",
+        "pressed": "A toggle button is on.",
+        "current": "The item is the current page or step.",
+        "open": "The trigger’s panel is open.",
+        "invalid": "The field failed validation.",
+        "highlighted": "The keyboard or pointer is on the option in a list.",
+        "dragging": "You’re dragging the element."
+      },
+      "statesEnvironment": "Four more keys work inside any part: <code>dark</code>, <code>reducedMotion</code>, <code>reducedTransparency</code> and <code>highContrast</code>. Each applies while that mode or system setting is on.",
+      "variantsTitle": "Style a variant or a size",
+      "variantsBody": "Under <code>variant</code> and <code>size</code>, use the values the component’s own props accept. Then style parts the same way.",
+      "useTitle": "Run code on a part",
+      "useBody": "Some effects need JavaScript, such as the ripple in this preview. <code>use</code> takes a function that vael-ui calls with the part’s element when the element appears. If your function returns another function, vael-ui calls that one when the element is removed. Set <code>use: false</code> in a variant to skip it there.",
+      "useNote": "<code>use</code> is experimental, and the way it finds elements may change in a later release.",
+      "limitsTitle": "What a theme can’t do",
+      "limits": {
+        "l1": "A value must be a plain CSS value. vael-ui skips any value that contains a brace, an HTML tag or <code>url()</code>, and logs a warning in development.",
+        "l2": "<code>radius</code> applies to every component. To give one component a different radius, set <code>borderRadius</code> on its part."
+      }
+    },
+    "gallery": {
+      "title": "Theme gallery",
+      "lede": "Ten themes, each shown on every vael-ui component. Pick a theme, pick a group of components, and switch between light and dark.",
+      "ledeGuide": "A theme is one object passed to ConfigProvider. {link} explains every key.",
+      "ledeLink": "The theming guide",
+      "theme": "Theme",
+      "scheme": "Colour scheme",
+      "dark": "Dark colours",
+      "auto": "Inverted",
+      "themeOwn": "Theme’s own",
+      "view": "Components shown",
+      "glance": "At a glance",
+      "names": {
+        "standard": "Default",
+        "ledger": "Ledger",
+        "candy": "Candy",
+        "material": "Material",
+        "metro": "Metro",
+        "skeuomorphic": "Skeuomorphic",
+        "soft": "Soft",
+        "brutalist": "Brutalist",
+        "terminal": "Terminal"
+      },
+      "usedTitle": "Where each colour is used",
+      "usedHint": "Hover a key to highlight where it’s used, in pink. Click the key to keep the highlight on.",
+      "sourceTitle": "Theme source",
+      "sourceBody": "This is the theme’s whole file. Copy it into your app and change what you need."
+    },
+    "reference": {
+      "title": "Theme reference",
+      "intro": "This page lists what a theme can style in each component: its parts, its states, and its variant and size values. A component’s key is its name in camelCase, such as <code>datePicker</code>.",
+      "filter": "Filter by component or part",
+      "empty": "No component or part matches “{query}”.",
+      "parts": "Parts",
+      "states": "States",
+      "variants": "Variants",
+      "sizes": "Sizes"
+    }
+  },
   "stylingLayers": {
     "title": "Styling and cascade layers",
     "intro": "vael-ui ships in {layer}. Unlayered CSS always beats layered CSS, whatever its specificity, so an unlayered base reset overrides vael-ui’s styles without any warning. To prevent that, put your base styles in a layer too, and order that layer first.",
@@ -1307,60 +1493,6 @@
         "title": "Windows and a dock",
         "note": "Non-modal dialogs you can move, resize and maximize while the page stays live. Drag the header, or focus the grip and use the arrow keys: 10 px, or 50 px with Shift. Resize from any edge or corner, or focus the bottom-right corner and use the arrow keys. Minimize shrinks a window into its icon in the dock, and the icon brings it back, or to the front if it's already open."
       }
-    }
-  },
-  "experimentalDocs": {
-    "mode": "Ideas we're trying",
-    "badge": "Experimental",
-    "nav": {
-      "experimental": "Experimental",
-      "themes": "Themes"
-    },
-    "themes": {
-      "title": "Themes",
-      "lede": "One typed object on ConfigProvider restyles every component. Write the light theme and dark follows; edit the dark part yourself when you want more control.",
-      "theme": "Theme",
-      "scheme": "Colour scheme",
-      "dark": "Dark mode",
-      "auto": "Auto",
-      "handTuned": "Hand-tuned",
-      "names": {
-        "standard": "Default",
-        "ledger": "Ledger",
-        "candy": "Candy",
-        "material": "Material",
-        "metro": "Metro",
-        "skeuomorphic": "Skeuomorphic",
-        "soft": "Soft",
-        "brutalist": "Brutalist",
-        "terminal": "Terminal",
-        "glass": "Glass"
-      },
-      "paintsTitle": "What each name paints",
-      "paintsHint": "Point at a name to paint it hot pink on the page. Press it to keep it.",
-      "paints": {
-        "background": "The page behind everything. Components never paint it; your app does, with var(--ui-background).",
-        "primary": "Your brand: the main button, focus rings, the selected state.",
-        "text": "Main text.",
-        "textMuted": "Quieter text: captions, placeholders, hints.",
-        "surface": "Every box: cards, dialogs, popovers, menus, fields and the selected pill. Not the page.",
-        "muted": "The soft fill behind secondary things: secondary buttons, a tab strip, hovers, badges.",
-        "border": "The line between things."
-      },
-      "sourceTitle": "The theme",
-      "sourceBody": "This is the whole file. It is a typed object you own: a typo in a name fails vue-tsc, and any colour you already pass around (a constant, var(), oklch) is accepted.",
-      "rulesTitle": "What you learn",
-      "rule1": "A key is the CSS variable's name without --ui-, in camelCase: textMuted is --ui-text-muted.",
-      "rule2": "Set a colour and everything that follows from it follows: dark mode, the hover shade, the firmer line.",
-      "rule3": "For what a colour can't say, style a component by its parts: its part names, states and variants are the ones it already has, and the values are CSS.",
-      "gapsTitle": "Not solved yet",
-      "gap1": "A brand colour does not flip in dark mode by itself: lightness is a design choice there. Greys do.",
-      "gap2": "Glass refraction and ripples are code, not CSS: a part's use runs a function on its element. It finds elements by watching the page; a later version would hand each part over itself.",
-      "gap3": "The page font and background are not part of a theme: they belong to your app.",
-      "gap4": "success, warning and info are not themed yet.",
-      "gap5": "Names like surface and muted say nothing on their own. The list above is the interim answer.",
-      "gap6": "One radius drives every shape. A component that needs its own takes it on a part, as the Material theme's pill buttons do.",
-      "gap7": "The glass lens is Chromium only, and over a busy backdrop it costs text contrast. Elsewhere the same theme falls back to a frosted fill, and asking for reduced transparency gives a solid one."
     }
   },
   "formsDocs": {

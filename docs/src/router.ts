@@ -116,9 +116,34 @@ const pages: RouteRecordRaw[] = [
     component: () => import('./pages/forms/FormsApi.vue'),
   },
   {
-    path: '/experimental/themes',
-    name: 'experimental-themes',
-    component: () => import('./pages/experimental/Themes.vue'),
+    path: '/theming',
+    name: 'theming-overview',
+    component: () => import('./pages/theming/ThemingOverview.vue'),
+  },
+  {
+    path: '/theming/colours',
+    name: 'theming-colours',
+    component: () => import('./pages/theming/ThemingColours.vue'),
+  },
+  {
+    path: '/theming/dark-mode',
+    name: 'theming-dark-mode',
+    component: () => import('./pages/theming/ThemingDarkMode.vue'),
+  },
+  {
+    path: '/theming/components',
+    name: 'theming-components',
+    component: () => import('./pages/theming/ThemingComponents.vue'),
+  },
+  {
+    path: '/theming/gallery',
+    name: 'theming-gallery',
+    component: () => import('./pages/theming/ThemeGallery.vue'),
+  },
+  {
+    path: '/theming/reference',
+    name: 'theming-reference',
+    component: () => import('./pages/theming/ThemeReference.vue'),
   },
   {
     path: '/components/:name',

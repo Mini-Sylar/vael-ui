@@ -130,14 +130,13 @@ import { NEW_COMPONENTS, NEW_BADGE_DAYS } from '../taxonomy'
 import { NEW_COMPOSABLES, composableCategories } from '../composablesTaxonomy'
 import {
   composableValue,
-  EXPERIMENTAL_ROUTES,
-  FORMS_ROUTES,
   GUIDE_ROUTES,
   FORMS_LINK,
   MOTION_LINK,
-  MOTION_ROUTES,
+  THEMING_LINK,
   navSections,
   routeFor,
+  sectionOf,
   valueFor,
 } from '../docsNav'
 import type { DocsMode } from '../docsNav'
@@ -152,9 +151,8 @@ const router = useRouter()
 // The page you're on picks the list: every Motion page shows Motion's, a component, directive
 // or guide shows the components. A composable or directive opened from the Motion list keeps it.
 function modeFor(routeName: unknown, current: DocsMode): DocsMode | null {
-  if (MOTION_ROUTES.some((g) => g.routeName === routeName)) return 'motion'
-  if (FORMS_ROUTES.some((g) => g.routeName === routeName)) return 'forms'
-  if (EXPERIMENTAL_ROUTES.some((g) => g.routeName === routeName)) return 'experimental'
+  const section = sectionOf(routeName)
+  if (section) return section
   if (routeName === 'composable') return current === 'motion' ? 'motion' : 'composables'
   if (routeName === 'directive') return current === 'motion' ? 'motion' : 'components'
   if (routeName === 'component' || GUIDE_ROUTES.some((g) => g.routeName === routeName))
@@ -167,7 +165,7 @@ const sidebarMode = shallowRef<DocsMode>(modeFor(route.name, 'components') ?? 'c
 // A mode switch moves the way the switcher reads: a mode further along comes in from the right,
 // one before it from the left. The old list goes first (`swap: 'wait'`), so two never overlap.
 // Never on the first render: no page loads moving.
-const ORDER: DocsMode[] = ['components', 'composables', 'motion', 'forms', 'experimental']
+const ORDER: DocsMode[] = ['components', 'composables', 'motion', 'forms', 'theming']
 const switched = shallowRef(false)
 let step = 1
 watch(sidebarMode, (now, before) => {
@@ -187,7 +185,8 @@ const swap = () => ({
 
 // In the components' sidebar, the Motion row is marked like a link: it opens its own section.
 const leavesSection = (value: unknown) =>
-  sidebarMode.value === 'components' && (value === MOTION_LINK || value === FORMS_LINK)
+  sidebarMode.value === 'components' &&
+  (value === MOTION_LINK || value === FORMS_LINK || value === THEMING_LINK)
 
 // Switching modes takes you there: back to the last component or composable you read, or to
 // the section's first page. A reload then lands where the switch took you.
@@ -212,7 +211,7 @@ watch(
 function goToMode(mode: DocsMode) {
   if (mode === 'motion') return router.push({ name: 'motion-overview' })
   if (mode === 'forms') return router.push({ name: 'forms-overview' })
-  if (mode === 'experimental') return router.push({ name: 'experimental-themes' })
+  if (mode === 'theming') return router.push({ name: 'theming-overview' })
   if (mode === 'composables') {
     const name = remembered('composable') ?? composableCategories[0]!.items[0]!
     return router.push({ name: 'composable', params: { name } })

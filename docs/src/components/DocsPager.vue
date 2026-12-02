@@ -28,30 +28,21 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
 import { PhArrowLeft, PhArrowRight } from '@phosphor-icons/vue'
 import {
-  EXPERIMENTAL_ROUTES,
-  FORMS_ROUTES,
   FORMS_LINK,
   MOTION_LINK,
-  MOTION_ROUTES,
+  THEMING_LINK,
   navSections,
   routeFor,
+  sectionOf,
   valueFor,
 } from '../docsNav'
 
 const { t } = useI18n()
 const route = useRoute()
 
-// A Motion or Forms page pages through its own list, in its order.
+// A Motion, Forms or Theming page pages through its own list, in its order.
 const mode = computed(() =>
-  route.name === 'composable'
-    ? 'composables'
-    : MOTION_ROUTES.some((page) => page.routeName === route.name)
-      ? 'motion'
-      : FORMS_ROUTES.some((page) => page.routeName === route.name)
-        ? 'forms'
-        : EXPERIMENTAL_ROUTES.some((page) => page.routeName === route.name)
-          ? 'experimental'
-          : 'components',
+  route.name === 'composable' ? 'composables' : (sectionOf(route.name) ?? 'components'),
 )
 // The row that opens the Motion section isn't a next page: the guides read straight on.
 const pages = computed(() =>
@@ -60,7 +51,8 @@ const pages = computed(() =>
     .filter(
       (page) =>
         (mode.value === 'motion' || page.value !== MOTION_LINK) &&
-        (mode.value === 'forms' || page.value !== FORMS_LINK),
+        (mode.value === 'forms' || page.value !== FORMS_LINK) &&
+        (mode.value === 'theming' || page.value !== THEMING_LINK),
     ),
 )
 const index = computed(() => pages.value.findIndex((page) => page.value === valueFor(route)))

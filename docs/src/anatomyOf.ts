@@ -78,6 +78,9 @@ export function slotsOf(name: string): Slot[] {
 }
 
 const specimens = import.meta.glob<{ default: Component }>('./anatomy/*.vue')
+/** Its specimen once its code has arrived, for a page that shows several and lays them out together. */
+export const loadSpecimen = async (name: string): Promise<Component | undefined> =>
+  (await specimens[`./anatomy/${name}.vue`]?.())?.default
 const loaded = new Map<string, Component>()
 /** Its specimen, if it has one. */
 export function specimenOf(name: string): Component | undefined {

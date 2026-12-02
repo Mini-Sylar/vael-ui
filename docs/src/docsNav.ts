@@ -46,9 +46,14 @@ export const FORMS_ROUTES = [
   })),
   { routeName: 'forms-api', labelKey: 'formsDocs.nav.api' },
 ] as const
-// Ideas being tried: nothing here is promised, and it can change or go.
-export const EXPERIMENTAL_ROUTES = [
-  { routeName: 'experimental-themes', labelKey: 'experimentalDocs.nav.themes' },
+// The Theming section: the guide's chapters, every demo theme on every component, and each part's name.
+export const THEMING_ROUTES = [
+  { routeName: 'theming-overview', labelKey: 'theming.nav.overview' },
+  { routeName: 'theming-colours', labelKey: 'theming.nav.colours' },
+  { routeName: 'theming-dark-mode', labelKey: 'theming.nav.darkMode' },
+  { routeName: 'theming-components', labelKey: 'theming.nav.components' },
+  { routeName: 'theming-gallery', labelKey: 'theming.nav.gallery' },
+  { routeName: 'theming-reference', labelKey: 'theming.nav.reference' },
 ] as const
 // Composables (`use…`) hold state in a component; utilities are plain functions you call anywhere.
 const MOTION_COMPOSABLES = [
@@ -70,7 +75,7 @@ const MOTION_UTILITIES = ['springEasing', 'mapRange', 'settled']
 // The directives that move things, listed in Motion's sidebar too.
 const MOTION_DIRECTIVES = ['vAnimate', 'vHoverIndicator', 'vDraggable']
 
-export type DocsMode = 'components' | 'composables' | 'motion' | 'forms' | 'experimental'
+export type DocsMode = 'components' | 'composables' | 'motion' | 'forms' | 'theming'
 export interface DocsNavItem {
   label: string
   value: string
@@ -85,6 +90,15 @@ export const guideValue = (routeName: string) => `guide:${routeName}`
 export const MOTION_LINK = guideValue('motion-overview')
 /** The row that opens the Forms section, among the guides. */
 export const FORMS_LINK = guideValue('forms-overview')
+/** The row that opens the Theming section, among the guides. */
+export const THEMING_LINK = guideValue('theming-overview')
+/** The section a page belongs to, when it has one of its own. */
+export function sectionOf(routeName: unknown): 'motion' | 'forms' | 'theming' | null {
+  if (MOTION_ROUTES.some((g) => g.routeName === routeName)) return 'motion'
+  if (FORMS_ROUTES.some((g) => g.routeName === routeName)) return 'forms'
+  if (THEMING_ROUTES.some((g) => g.routeName === routeName)) return 'theming'
+  return null
+}
 export const composableValue = (name: string) => `composable:${name}`
 export const directiveValue = (name: string) => `directive:${name}`
 
@@ -106,29 +120,27 @@ export function valueFor(
   if (to.name === 'composable') return composableValue(to.params.name as string)
   if (to.name === 'directive') return directiveValue(to.params.name as string)
   if (GUIDE_ROUTES.some((g) => g.routeName === to.name)) return guideValue(to.name as string)
-  if (MOTION_ROUTES.some((g) => g.routeName === to.name)) return guideValue(to.name as string)
-  if (FORMS_ROUTES.some((g) => g.routeName === to.name)) return guideValue(to.name as string)
-  if (EXPERIMENTAL_ROUTES.some((g) => g.routeName === to.name)) return guideValue(to.name as string)
+  if (sectionOf(to.name)) return guideValue(to.name as string)
   return null
 }
 
 export function navSections(mode: DocsMode, t: (key: string) => string): DocsNavSection[] {
-  if (mode === 'experimental') {
-    return [
-      {
-        label: t('experimentalDocs.nav.experimental'),
-        items: EXPERIMENTAL_ROUTES.map((g) => ({
-          label: t(g.labelKey),
-          value: guideValue(g.routeName),
-        })),
-      },
-    ]
-  }
   if (mode === 'forms') {
     return [
       {
         label: t('formsDocs.nav.forms'),
         items: FORMS_ROUTES.map((g) => ({ label: t(g.labelKey), value: guideValue(g.routeName) })),
+      },
+    ]
+  }
+  if (mode === 'theming') {
+    return [
+      {
+        label: t('theming.nav.theming'),
+        items: THEMING_ROUTES.map((g) => ({
+          label: t(g.labelKey),
+          value: guideValue(g.routeName),
+        })),
       },
     ]
   }
@@ -166,7 +178,8 @@ export function navSections(mode: DocsMode, t: (key: string) => string): DocsNav
       label: t('nav.guides'),
       items: [
         ...GUIDE_ROUTES.map((g) => ({ label: t(g.labelKey), value: guideValue(g.routeName) })),
-        // Forms has a section of its own: this row takes you there.
+        // Theming and Forms have sections of their own: these rows take you there.
+        { label: t('theming.nav.theming'), value: THEMING_LINK },
         { label: t('formsDocs.nav.forms'), value: FORMS_LINK },
       ],
     },

@@ -17,6 +17,7 @@ import {
   PhLayout,
   PhLightning,
   PhListChecks,
+  PhPalette,
   PhPlayCircle,
   PhPlug,
   PhPuzzlePiece,
@@ -38,6 +39,7 @@ import {
   GUIDE_ROUTES,
   MOTION_ROUTES,
   FORMS_ROUTES,
+  THEMING_ROUTES,
   composableValue,
   directiveValue,
   guideValue,
@@ -131,6 +133,15 @@ const FORMS_INTRO: Record<string, string> = {
   ),
 }
 
+const THEMING_INTRO: Record<string, string> = {
+  'theming-overview': 'theming.overview.lede',
+  'theming-colours': 'theming.colours.intro',
+  'theming-dark-mode': 'theming.dark.intro',
+  'theming-components': 'theming.components.intro',
+  'theming-gallery': 'theming.gallery.lede',
+  'theming-reference': 'theming.reference.intro',
+}
+
 /** Every page, grouped and ordered like the sidebar, components first. */
 export function pageEntries(t: Translate, te: Has): PaletteEntry[] {
   const describe = (key: string) => (te(key) ? plain(t(key)) : undefined)
@@ -189,6 +200,17 @@ export function pageEntries(t: Translate, te: Has): PaletteEntry[] {
       copy: "import { useForm } from 'vael-form'",
       copyKind: 'import' as const,
     },
+    ...THEMING_ROUTES.map((page) => ({
+      id: guideValue(page.routeName),
+      kind: 'page' as const,
+      label: page.routeName === 'theming-overview' ? t('theming.nav.theming') : t(page.labelKey),
+      to: routeFor(guideValue(page.routeName)),
+      text: plain(htmlText(t(THEMING_INTRO[page.routeName] ?? ''))),
+      icon: PhPalette,
+      keywords: [t('theming.nav.theming'), 'theme', 'dark mode', 'colours', 'colors', 'brand'],
+      boost: 6,
+      group: t('theming.nav.theming'),
+    })),
     // The Motion section's pages, its customizing guide among them.
     ...MOTION_ROUTES.map((page) => ({
       id: guideValue(page.routeName),
@@ -301,16 +323,20 @@ const GUIDE_FILES: Record<string, string> = {
   UsingWithTailwind: 'guide-tailwind',
   GlobalSetup: 'guide-global-setup',
   AnimationIntegration: 'guide-animation-integration',
+  ThemingOverview: 'theming-overview',
+  ThemingColours: 'theming-colours',
+  ThemingDarkMode: 'theming-dark-mode',
+  ThemingComponents: 'theming-components',
   StylingAndLayers: 'guide-styling-and-layers',
   I18nKeys: 'guide-i18n-keys',
   AutoImport: 'guide-auto-import',
   Nuxt: 'guide-nuxt',
   Skill: 'guide-skill',
 }
-const guideSources = import.meta.glob(['../pages/GettingStarted.vue', '../pages/guides/*.vue'], {
-  query: '?raw',
-  import: 'default',
-}) as Record<string, () => Promise<string>>
+const guideSources = import.meta.glob(
+  ['../pages/GettingStarted.vue', '../pages/guides/*.vue', '../pages/theming/Theming*.vue'],
+  { query: '?raw', import: 'default' },
+) as Record<string, () => Promise<string>>
 
 // The headings in a guide's template: `<h2 id="install">{{ t('gettingStarted.installTitle') }}</h2>`.
 // An h3 without an id lands on the section heading above it.

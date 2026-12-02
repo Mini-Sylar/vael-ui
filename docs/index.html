@@ -42,7 +42,7 @@
           document.documentElement.style.setProperty('--ui-primary', storedPrimary)
           document.documentElement.style.setProperty(
             '--ui-primary-contrast',
-            luminance > 0.55 ? '#18181b' : '#fafafa',
+            (luminance + 0.05) / 0.059 > 1.005 / (luminance + 0.05) ? '#18181b' : '#fafafa',
           )
           document.documentElement.style.setProperty(
             '--ui-primary-hover',
