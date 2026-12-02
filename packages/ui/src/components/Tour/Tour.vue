@@ -684,19 +684,18 @@ watch(targetEl, (next, previous) => {
   // starts there.
   const start = el.getBoundingClientRect()
   const origin = { x: start.x, y: start.y }
-  let first = true
+  // When this step's glide began: its clock, kept apart from any animation that may have ended.
+  let startedAt: number | null = null
   // Runs before the paint that would show the new spot. Placement writes the style again while the
   // panel settles to the new content: each time, the same glide re-aims at the new spot from the
-  // same origin and carries on at the same moment, instead of starting over.
+  // same origin and carries on at the same moment, instead of starting over. A write after the
+  // glide's time is up (the page moving under a callout at rest) leaves it where it is.
   glideObserver = new MutationObserver(() => {
+    const elapsed = startedAt === null ? 0 : performance.now() - startedAt
+    if (elapsed >= ms) return stopGlide()
     // The last step's glide, if still going, hands over; this step's own keeps its clock.
-    let elapsed = 0
-    for (const running of el.getAnimations())
-      if (running.id === GLIDE_ID) {
-        if (!first) elapsed = Number(running.currentTime ?? 0)
-        running.cancel()
-      }
-    first = false
+    for (const running of el.getAnimations()) if (running.id === GLIDE_ID) running.cancel()
+    startedAt ??= performance.now()
     const layout = el.getBoundingClientRect()
     const dx = origin.x - layout.x
     const dy = origin.y - layout.y

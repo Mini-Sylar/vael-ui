@@ -242,3 +242,34 @@ test('on a curve that starts slow, the callout still lands on its step', async (
   expect(performance.now() - clicked).toBeLessThan(560)
   expect(getComputedStyle(positioner).translate).toBe('none')
 })
+
+// Placement writes the callout's style again after a glide (the page shifting under it): that must
+// not replay the glide from the last step's spot, which slid it back and then forward again.
+test('a placement write after the glide has ended leaves the callout at rest', async () => {
+  const { tour } = await renderTour({ motion: { duration: 200, easing: 'linear' } })
+  const positioner = tour.value!.positionerEl as HTMLElement
+  await page.getByRole('button', { name: 'Next' }).click()
+  await expect.element(page.getByText('Timing B')).toBeVisible()
+  const glide = () => positioner.getAnimations().find((a) => a.id === 'ui-tour-glide')
+  await vi.waitFor(() => expect(glide()).toBeDefined())
+  await vi.waitFor(() => expect(glide()).toBeUndefined())
+  const rest = positioner.getBoundingClientRect()
+  // A late write, as autoUpdate makes when the page moves under the callout.
+  positioner.style.setProperty('--late-write', '1')
+  await nextFrame()
+  await nextFrame()
+  expect(glide()).toBeUndefined()
+  expect(positioner.getBoundingClientRect().x).toBeCloseTo(rest.x, 0)
+})
+
+test('a placement write mid-glide carries on from where the glide is, not from its start', async () => {
+  const { tour } = await renderTour({ motion: { duration: 600, easing: 'linear' } })
+  const positioner = tour.value!.positionerEl as HTMLElement
+  await page.getByRole('button', { name: 'Next' }).click()
+  const glide = () => positioner.getAnimations().find((a) => a.id === 'ui-tour-glide')
+  await vi.waitFor(() => expect(glide()).toBeDefined())
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  positioner.style.setProperty('--mid-write', '1')
+  await nextFrame()
+  expect(Number(glide()?.currentTime ?? 0)).toBeGreaterThan(200)
+})

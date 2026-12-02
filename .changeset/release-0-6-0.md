@@ -67,6 +67,7 @@
 
 ## Fixes
 
+- **Tour:** moving to the next step, the callout no longer slides back towards the last step and then forward again when the page shifts under it just after the glide ends. A placement after the glide leaves the callout where it is, and one during the glide carries on from where it is.
 - **DatePicker:** with `show-time` on a 12-hour clock, the hour and minute fields are as tall as the AM/PM switch beside them. They were shorter, so the row didn't line up.
 - **AnimatedText:** `overflow: hidden` and `text-overflow: ellipsis` on it end a long value in "…". The text sat in an inline block of its own, so it was cut off mid-letter, and could run under whatever came next, such as a project title under the avatars beside it.
 - **Button:** a button that has never shown its loader keeps no box for it. The hidden wrapper still cost the page a paint layer per button, so a list of a few hundred rows with a few buttons each dropped to half its frame rate while the pointer moved over it (measured: 3.8 s of frame work for the same hover, now 0.8 s). The first load still fades and scales the spinner in.
