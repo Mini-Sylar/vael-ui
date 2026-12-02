@@ -1,6 +1,6 @@
 import '../src/style.css'
 import { userEvent } from 'vitest/browser'
-import { expect, test, vi } from 'vitest'
+import { expect, onTestFinished, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { nextTick } from 'vue'
 import Pagination from '../src/components/Pagination/Pagination.vue'
@@ -204,4 +204,16 @@ test('a ui.button that sets a size keeps every contrast label over its own butto
     expect(Math.abs(at.left - own.left), `label ${i}`).toBeLessThan(1)
     expect(Math.abs(at.width - own.width), `label ${i}`).toBeLessThan(1)
   })
+})
+
+test('the arrow buttons sit on the same line as the page numbers', async () => {
+  // A roomy page line-height used to drop the number buttons below the arrows.
+  document.body.style.lineHeight = '1.75'
+  onTestFinished(() => void document.body.style.removeProperty('line-height'))
+  const screen = await render(Pagination, { props: { total: 50, pageSize: 10 } })
+  await nextTick()
+  const first = navButtons(screen.container)[0]!.getBoundingClientRect()
+  const page = pageButtons(screen.container)[0]!.getBoundingClientRect()
+  expect(Math.abs(first.top - page.top)).toBeLessThan(0.5)
+  expect(Math.abs(first.bottom - page.bottom)).toBeLessThan(0.5)
 })

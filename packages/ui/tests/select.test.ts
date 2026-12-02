@@ -54,6 +54,27 @@ test('typeahead jumps the active option to the next label match', async () => {
   })
 })
 
+test('typing a letter on the closed trigger opens it on the first match', async () => {
+  const screen = await render(SelectFixture)
+  const trigger = screen.getByRole('combobox')
+  trigger.element().focus()
+  await userEvent.keyboard('d')
+  await expect.element(screen.getByTestId('open-state')).toHaveTextContent('open')
+  await vi.waitFor(() => {
+    const id = trigger.element().getAttribute('aria-activedescendant')
+    expect(document.getElementById(id!)?.textContent).toContain('Date')
+  })
+  await userEvent.keyboard('{Escape}')
+  await expect.element(screen.getByTestId('open-state')).toHaveTextContent('closed')
+  // The first option matches too: from nothing picked, it is the one.
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  await userEvent.keyboard('a')
+  await vi.waitFor(() => {
+    const id = trigger.element().getAttribute('aria-activedescendant')
+    expect(document.getElementById(id!)?.textContent).toContain('Apple')
+  })
+})
+
 test('Enter commits the active option and closes; multiple keeps it open and toggles aria-selected', async () => {
   const screen = await render(SelectFixture)
   const trigger = screen.getByRole('combobox')

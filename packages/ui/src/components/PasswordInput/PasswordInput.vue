@@ -392,10 +392,18 @@ const innerUi = computed(() => ({ root: themedUi()?.frame, input: themedUi()?.in
 const attrs = useAttrs()
 // The requirements list describes the input, after your own description.
 const hintListId = useId()
+// Named only while the list is on the page: never with 'none', in popover mode while it's open.
+const hintListShown = computed(
+  () =>
+    hasHintContent.value &&
+    !hasSlot('hint') &&
+    (props.hintPlacement === 'inline' ||
+      (props.hintPlacement === 'popover' && (hintOpen.value || props.forceMount))),
+)
 const inputAttrs = computed(() => ({
   ...omitAttrs(attrs, ['class', 'style']),
   'aria-describedby':
-    [attrs['aria-describedby'], hasHintContent.value && !hasSlot('hint') ? hintListId : undefined]
+    [attrs['aria-describedby'], hintListShown.value ? hintListId : undefined]
       .filter(Boolean)
       .join(' ') || undefined,
 }))

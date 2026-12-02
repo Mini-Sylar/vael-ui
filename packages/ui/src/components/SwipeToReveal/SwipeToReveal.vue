@@ -211,12 +211,22 @@ function onKeydown(event: KeyboardEvent) {
   openedByFocus = false
   close()
 }
+// Like a native list row, a press anywhere else, another row included, closes an open row.
+function onOutsidePointerdown(event: PointerEvent) {
+  if (root.value?.contains(event.target as Node | null)) return
+  openedByFocus = false
+  close()
+}
 watch(
   openSide,
   (side, _, onCleanup) => {
     if (side === null || typeof window === 'undefined') return
     window.addEventListener('keydown', onKeydown, true)
-    onCleanup(() => window.removeEventListener('keydown', onKeydown, true))
+    window.addEventListener('pointerdown', onOutsidePointerdown, true)
+    onCleanup(() => {
+      window.removeEventListener('keydown', onKeydown, true)
+      window.removeEventListener('pointerdown', onOutsidePointerdown, true)
+    })
   },
   { immediate: true },
 )

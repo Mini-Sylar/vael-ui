@@ -1,5 +1,5 @@
 import '../src/style.css'
-import { userEvent } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import DatePickerFixture from './fixtures/DatePickerFixture.vue'
@@ -505,4 +505,26 @@ test('the hour and minute fields are as tall as the AM/PM switch beside them', a
   await vi.waitFor(() =>
     expect(Math.abs(height('.ui-time-field') - height('.ui-date-picker-ampm'))).toBeLessThan(0.5),
   )
+})
+
+test('two months on a short phone screen: the panel stays on screen and scrolls', async () => {
+  await page.viewport(390, 640)
+  const { default: DatePicker } = await import('../src/components/DatePicker/DatePicker.vue')
+  const screen = await render(DatePicker, {
+    props: { modelValue: null, months: 2, selectionMode: 'range', 'aria-label': 'Trip dates' },
+  })
+  await userEvent.click(screen.getByRole('combobox'))
+  const panel = await vi.waitFor(() => {
+    const el = document.querySelector<HTMLElement>('.ui-date-picker-panel')
+    if (!el || getComputedStyle(el.parentElement!).visibility !== 'visible')
+      throw new Error('closed')
+    return el
+  })
+  await vi.waitFor(() => {
+    const box = panel.getBoundingClientRect()
+    expect(box.top).toBeGreaterThanOrEqual(0)
+    expect(box.bottom).toBeLessThanOrEqual(640)
+  })
+  expect(panel.scrollHeight).toBeGreaterThan(panel.clientHeight)
+  await page.viewport(1000, 800)
 })

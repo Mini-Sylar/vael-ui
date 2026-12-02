@@ -135,6 +135,7 @@ export const a11yContent: Record<string, A11yInfo> = {
         keys: 'Escape',
         action: 'Closes the dial, and focuses the trigger if focus was inside it.',
       },
+      { keys: 'Tab', action: 'Closes the dial and moves focus on.' },
     ],
     notes: [
       'The trigger is a native `<button>` with `aria-haspopup="menu"`, `aria-expanded`, `aria-controls` while open, and `aria-label` (a translated “Actions” by default). While open, the actions sit in `role="menu"` as `menuitem` buttons named by each item’s `label`.',

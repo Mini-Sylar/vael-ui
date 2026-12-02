@@ -17,8 +17,10 @@
       <div ref="previewEl" class="playground-preview">
         <component :is="specimen" v-if="anatomyOn && specimen" />
         <template v-else>
+          <!-- After mount: the prerendered page has no <body> teleport to hydrate against. -->
           <component
             :is="toasterComponent"
+            v-if="mounted"
             :position="position"
             :max-visible="maxVisible"
             :gap="gap"
@@ -98,7 +100,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, shallowRef, useTemplateRef, type Component } from 'vue'
+import { computed, onMounted, shallowRef, useTemplateRef, type Component } from 'vue'
 import * as VaelUi from 'vael-ui'
 import { Button, InputNumber, Select, SelectButton, Switch, toast } from 'vael-ui'
 import type { ToasterPosition } from 'vael-ui'
@@ -110,6 +112,8 @@ import { defaultVariant } from '../preferences'
 import { useVaporComponents } from '../composables/useVaporComponents'
 
 const vaelUi = VaelUi as unknown as Record<string, Component>
+const mounted = shallowRef(false)
+onMounted(() => (mounted.value = true))
 
 // Anatomy: its parts outlined over a specimen that has every one of them.
 const previewEl = useTemplateRef<HTMLElement>('previewEl')

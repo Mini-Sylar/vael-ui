@@ -869,6 +869,9 @@ function onTriggerClick() {
   if (open.value) close()
   else openSelect()
 }
+let typedOnOpen = ''
+const isTypeahead = (event: KeyboardEvent) =>
+  event.key.length === 1 && event.key !== ' ' && !event.ctrlKey && !event.metaKey && !event.altKey
 function onTriggerKeydown(event: KeyboardEvent) {
   if (isDisabled.value || event.target !== event.currentTarget) return
   // Chips' remove buttons are pointer-only, so the keyboard removes the last chip, as in Combobox.
@@ -883,6 +886,11 @@ function onTriggerKeydown(event: KeyboardEvent) {
   if (!open.value) {
     if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key)) {
       event.preventDefault()
+      openSelect()
+    } else if (!hasFilter() && isTypeahead(event)) {
+      // A letter opens it on the first match, as a native select jumps to one.
+      event.preventDefault()
+      typedOnOpen = event.key
       openSelect()
     }
     return
@@ -938,6 +946,12 @@ watch(
       // A list mounted by this open starts at its top: the first option needs no scroll.
       if (initial > 0 || (initial === 0 && props.forceMount))
         listBody.value?.scrollToIndex(initial, 'center')
+      if (typedOnOpen) {
+        // From nothing picked, the search starts at the first option, not after it.
+        if (!filteredItems.value.some((item) => isSelected(item))) point(-1)
+        listboxKeydown(new KeyboardEvent('keydown', { key: typedOnOpen }))
+        typedOnOpen = ''
+      }
       if (props.filter) filterInputRef.value?.inputEl?.focus()
     })
   },

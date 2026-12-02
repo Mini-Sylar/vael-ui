@@ -79,7 +79,12 @@
           aria-modal="false"
           :aria-label="messages.datePicker.chooseDate"
           :class="panelPart.class"
-          :style="[{ transformOrigin }, panelWidthStyle(props.panelWidth), panelPart.style]"
+          :style="[
+            { transformOrigin },
+            panelMaxHeightStyle,
+            panelWidthStyle(props.panelWidth),
+            panelPart.style,
+          ]"
           v-bind="panelAttrs"
         >
           <!-- v-memo: placing the panel re-renders this component; the calendar only with its own inputs. -->
@@ -825,22 +830,35 @@ watch(
 let everShown = false
 const panelMounted = computed(() => (everShown ||= open.value || props.forceMount))
 
-const { positionerStyle, placement, transformOrigin, isClosing, close, cancelClose, layerIndex } =
-  usePopover(shown, {
-    triggerEl: el,
-    positionerEl,
-    side: () => props.side,
-    align: () => props.align,
-    sideOffset: () => props.sideOffset,
-    alignOffset: () => props.alignOffset,
-    // Calendar grid width is content-driven, not trigger-width-dependent like Select/TreeSelect.
-    matchReferenceWidth: () => props.panelWidth === 'trigger',
-    closeOnEsc: () => props.closeOnEsc,
-    closeOnOutside: () => props.closeOnOutside,
-    closeOnHistoryBack: () => props.closeOnHistoryBack,
-    beforeClose: () => props.beforeClose,
-    onOpenChange: (value, details) => emit('open-change', value, details),
-  })
+const {
+  positionerStyle,
+  placement,
+  transformOrigin,
+  maxHeight,
+  isClosing,
+  close,
+  cancelClose,
+  layerIndex,
+} = usePopover(shown, {
+  triggerEl: el,
+  positionerEl,
+  side: () => props.side,
+  align: () => props.align,
+  sideOffset: () => props.sideOffset,
+  alignOffset: () => props.alignOffset,
+  // Calendar grid width is content-driven, not trigger-width-dependent like Select/TreeSelect.
+  matchReferenceWidth: () => props.panelWidth === 'trigger',
+  closeOnEsc: () => props.closeOnEsc,
+  closeOnOutside: () => props.closeOnOutside,
+  closeOnHistoryBack: () => props.closeOnHistoryBack,
+  beforeClose: () => props.beforeClose,
+  onOpenChange: (value, details) => emit('open-change', value, details),
+})
+
+// Taller than the room on screen (two months on a phone), the panel scrolls instead of leaving it.
+const panelMaxHeightStyle = computed(() =>
+  maxHeight.value != null ? { maxHeight: `${maxHeight.value}px`, overflowY: 'auto' as const } : {},
+)
 
 // Same shared-layer-stack stacking as Popover.vue/Dialog.vue - see Popover's own comment.
 const zIndex = computed(() => `calc(var(--ui-z-dialog, 50) + ${Math.max(0, layerIndex())})`)

@@ -386,3 +386,27 @@ test('a closed row shows nothing of its actions', async () => {
   row.value!.reveal('trailing')
   await vi.waitFor(() => expect(getComputedStyle(actions).opacity).toBe('1'))
 })
+
+test('a press outside an open row closes it, so one row is open at a time', async () => {
+  const rows = [shallowRef<{ reveal: () => void } | null>(null), shallowRef(null)]
+  const screen = await render({
+    setup: () => () =>
+      ['Alex Morgan', 'Sam Taylor'].map((name, i) =>
+        h(
+          SwipeToReveal,
+          { key: name, ref: rows[i] },
+          {
+            default: () => h('div', { style: 'block-size: 40px' }, name),
+            'trailing-actions': () => h('button', { style: 'inline-size: 80px' }, 'Delete'),
+          },
+        ),
+      ),
+  })
+  const [first, second] = screen.container.querySelectorAll<HTMLElement>('.ui-swipe-reveal')
+  rows[0]!.value!.reveal()
+  await vi.waitFor(() => expect(first!.dataset.openSide).toBe('trailing'))
+  // Pressing the next row closes the first one.
+  pointerdown(second!.querySelector('.ui-swipe-reveal-content')!, 10, 60)
+  pointerup(10, 60)
+  await vi.waitFor(() => expect(first!.dataset.openSide).toBeUndefined())
+})

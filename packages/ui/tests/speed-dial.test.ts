@@ -197,6 +197,17 @@ test('Escape closes the dial and returns focus to the trigger', async () => {
   await vi.waitFor(() => expect(document.activeElement).toBe(trigger(screen)))
 })
 
+test('Tab from an action closes the dial, even when focus lands on its own trigger', async () => {
+  const screen = await render(SpeedDialFixture, {})
+  await userEvent.click(trigger(screen))
+  await vi.waitFor(() => expect(actionButtons(screen)).toHaveLength(4))
+  await vi.waitFor(() => expect(actionButtons(screen)).toContain(document.activeElement))
+
+  await userEvent.keyboard('{Tab}')
+  await expect.element(screen.getByTestId('open-state')).toHaveTextContent('false')
+  expect(trigger(screen).getAttribute('aria-expanded')).toBe('false')
+})
+
 test('a pointerdown outside the dial closes it', async () => {
   const screen = await render(SpeedDialFixture, {})
   await userEvent.click(trigger(screen))

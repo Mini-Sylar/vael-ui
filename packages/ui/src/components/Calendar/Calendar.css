@@ -9,7 +9,8 @@
     /* Border-box, so max-inline-size: 100% includes the padding: a narrow panel or phone screen
        can't push the calendar, and its last arrow, past the edge. */
     box-sizing: border-box;
-    inline-size: max-content;
+    /* Fit-content, not max-content: in a grid column the months wrap instead of widening it. */
+    inline-size: fit-content;
     max-inline-size: 100%;
   }
   /* Several months: each labels itself, and the arrows sit on that label row at the outer edges. */

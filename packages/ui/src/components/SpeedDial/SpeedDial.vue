@@ -302,6 +302,8 @@ const { onKeydown: onMenuKeydown, focusFirst, focusItem, initRoving } = useMenu(
 // Arrow keys follow the visual direction; useMenu's vertical-only mapping would
 // send ArrowUp toward the trigger on an upward dial and ignore Left/Right.
 function onKeydown(event: KeyboardEvent) {
+  // Tab leaves the menu, so it closes (APG menu button); focus moves on as usual.
+  if (event.key === 'Tab') return closeDial()
   const step = ARROW_STEPS[props.direction][event.key]
   if (!step) {
     if (!event.key.startsWith('Arrow')) onMenuKeydown(event)
