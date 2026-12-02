@@ -103,8 +103,8 @@
     display: grid;
     place-items: center;
     flex: none;
-    inline-size: 1.25rem;
-    block-size: 1.25rem;
+    inline-size: var(--ui-timeline-marker-size, 1.25rem);
+    block-size: var(--ui-timeline-marker-size, 1.25rem);
   }
 
   /* A hollow ring by default (neither completed nor active), filling solid on completed — the
@@ -176,6 +176,30 @@
   .ui-timeline--horizontal .ui-timeline-connector {
     block-size: 2px;
     min-inline-size: 1rem;
+  }
+  /* With the built-in dots the line runs from one dot's centre to the next, behind them: a dot with
+     no halo sits on it. A #marker of your own keeps the line off it. */
+  .ui-timeline--vertical .ui-timeline-marker:has(> .ui-timeline-dot) + .ui-timeline-connector {
+    margin-block-start: calc(var(--ui-timeline-marker-size, 1.25rem) / -2);
+  }
+  .ui-timeline--vertical
+    .ui-timeline-step:has(
+      + .ui-timeline-step > .ui-timeline-marker-col > .ui-timeline-marker > .ui-timeline-dot
+    )
+    > .ui-timeline-marker-col
+    > .ui-timeline-connector {
+    margin-block-end: calc(var(--ui-timeline-marker-size, 1.25rem) / -2);
+  }
+  .ui-timeline--horizontal .ui-timeline-marker:has(> .ui-timeline-dot) + .ui-timeline-connector {
+    margin-inline-start: calc(var(--ui-timeline-marker-size, 1.25rem) / -2);
+  }
+  .ui-timeline--horizontal
+    .ui-timeline-step:has(
+      + .ui-timeline-step > .ui-timeline-marker-col > .ui-timeline-marker > .ui-timeline-dot
+    )
+    > .ui-timeline-marker-col
+    > .ui-timeline-connector {
+    margin-inline-end: calc(var(--ui-timeline-marker-size, 1.25rem) / -2);
   }
   .ui-timeline-connector::after {
     content: '';

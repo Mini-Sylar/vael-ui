@@ -237,13 +237,17 @@ onServerPrefetch(async () => {
 })
 // A token value that could close the scope's block and style the page is left out.
 const escapes = (value: unknown) => typeof value === 'string' && /[{};<>\\]|\/\*/.test(value)
+const clean = <R extends object>(record: R) =>
+  Object.fromEntries(Object.entries(record).filter(([, v]) => !escapes(v))) as R
 const safeTheme = computed(() => {
   const theme = props.theme
   if (!theme) return theme
-  const dark = theme.dark && Object.entries(theme.dark).filter(([, v]) => !escapes(v))
+  const dark = theme.dark && clean(theme.dark)
+  if (dark?.vars) dark.vars = clean(dark.vars)
   return {
-    ...Object.fromEntries(Object.entries(theme).filter(([, v]) => !escapes(v))),
-    ...(dark && { dark: Object.fromEntries(dark) }),
+    ...clean(theme),
+    ...(theme.vars && { vars: clean(theme.vars) }),
+    ...(dark && { dark }),
   } as typeof theme
 })
 const themeCss = computed(() => {

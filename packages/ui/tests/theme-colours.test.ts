@@ -132,3 +132,38 @@ test('a theme drawn for dark only keeps its colours in light mode, and says so',
   expect(css).toContain('--ui-background: #000')
   expect(css).not.toContain('oklch(from')
 })
+
+// Read a CSS colour as 0–255 channels, whatever colour space the browser reports it in.
+function channels(value: string) {
+  const context = document.createElement('canvas').getContext('2d')!
+  context.fillStyle = value
+  context.fillRect(0, 0, 1, 1)
+  return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3)
+}
+
+test('the strong border worked out from a cool grey stays cool, not pink', async () => {
+  const screen = await mount({ border: '#d1d9e0', text: '#1f2328' })
+  const probe = document.createElement('div')
+  probe.style.color = 'var(--ui-border-strong)'
+  document.querySelector('[data-ui-theme]')!.append(probe)
+  const [r, , b] = channels(getComputedStyle(probe).color)
+  // A mix of two blue-greys has more blue than red; the old oklch mix put red ahead.
+  expect(b!).toBeGreaterThan(r!)
+  probe.remove()
+  await screen.unmount()
+})
+
+test('a theme sets variables of its own, for each scheme, and a bad name is left out', () => {
+  const css = extrasCss(
+    {
+      vars: { '--app-well': '#f6f8fa', '--app-gap': '12px', '--bad name': 'red' },
+      dark: { vars: { '--app-well': '#151b23' } },
+    },
+    '[x]',
+  )
+  expect(css).toMatch(/\[x\] \{[^}]*--app-well: #f6f8fa;[^}]*--app-gap: 12px;/)
+  expect(css).toMatch(/\[data-theme='dark'\] \[x\] \{ --app-well: #151b23; \}/)
+  expect(css).not.toContain('bad name')
+  // Not a colour of the library's: it keeps its value in dark unless you write one.
+  expect(css).not.toMatch(/--app-gap: oklch/)
+})

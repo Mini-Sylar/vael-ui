@@ -130,3 +130,31 @@ test('ButtonGroup attached={false}: separate buttons with a gap, still a togglin
   await expect.element(tue!).toHaveAttribute('aria-pressed', 'true')
   await screen.unmount()
 })
+
+test('attached: a segment wrapped in a Menu trigger or a SplitButton still joins', async () => {
+  const Menu = (await import('../src/components/Menu/Menu.vue')).default
+  const SplitButton = (await import('../src/components/SplitButton/SplitButton.vue')).default
+  const items = [{ label: 'One', value: 'one' }]
+  const screen = await render(() =>
+    h(ButtonGroup, { 'aria-label': 'Wrapped' }, () => [
+      h(Button, null, () => 'First'),
+      h(Menu as never, { items }, { trigger: () => h(Button, null, () => 'Menu') }),
+      h(SplitButton as never, { items }, () => 'Split'),
+    ]),
+  )
+  try {
+    const [first, menu, main, trigger] = Array.from(
+      screen.container.querySelectorAll<HTMLButtonElement>('.ui-button'),
+    ).map((el) => getComputedStyle(el))
+    expect(first!.borderStartEndRadius).toBe('0px')
+    expect(menu!.borderStartStartRadius).toBe('0px')
+    expect(menu!.borderStartEndRadius).toBe('0px')
+    expect(menu!.marginInlineStart).toBe('-1px')
+    expect(main!.borderStartStartRadius).toBe('0px')
+    expect(main!.marginInlineStart).toBe('-1px')
+    // The last segment keeps its outer corner.
+    expect(trigger!.borderStartEndRadius).not.toBe('0px')
+  } finally {
+    await screen.unmount()
+  }
+})

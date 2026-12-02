@@ -447,3 +447,31 @@ test('Calendar planner: a task drags from one day to another through a Sortable 
   await vi.waitFor(() => expect(tasks.value['2024-06-11']?.map((t) => t.value)).toEqual(['t1']))
   expect(tasks.value['2024-06-10']).toEqual([])
 })
+
+test('Calendar: a control by its ARIA role inside a day (a Select’s combobox) keeps its click', async () => {
+  const picked = vi.fn()
+  const screen = await render(() =>
+    h(
+      Calendar as never,
+      { modelValue: new Date(2024, 5, 15), firstDayOfWeek: 0, planner: true, onChange: picked },
+      {
+        day: ({ date }: { date: Date }) => [
+          h('span', String(date.getDate())),
+          h(
+            'div',
+            { role: 'combobox', tabindex: 0, class: 'who', 'aria-expanded': 'false' },
+            'Assign',
+          ),
+        ],
+      },
+    ),
+  )
+  try {
+    const cell = document.querySelector<HTMLElement>('[data-date="2024-06-10"]')!
+    await userEvent.click(cell.querySelector('.who')!)
+    expect(picked).not.toHaveBeenCalled()
+    expect(cell.getAttribute('aria-selected')).toBeNull()
+  } finally {
+    await screen.unmount()
+  }
+})

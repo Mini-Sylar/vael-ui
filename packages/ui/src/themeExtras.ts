@@ -35,6 +35,12 @@ function warn(message: string): void {
   console.warn(`[vael-ui theme] ${message}`)
 }
 
+const VARIABLE = /^--[\w-]+$/
+function custom(key: string, value: unknown, into: string[]): void {
+  if (!VARIABLE.test(key)) warn(`theme.${key}: not a CSS variable name, left out`)
+  else if (typeof value === 'string' || typeof value === 'number') into.push(`${key}: ${value};`)
+}
+
 /** The CSS for a theme's colours, dark mode and component parts, scoped to the provider. */
 export function extrasCss(theme: UiTheme, scope: string): string {
   const root: string[] = []
@@ -65,11 +71,15 @@ export function extrasCss(theme: UiTheme, scope: string): string {
     const own = theme.dark?.[key]
     if (own) dark.push(`${name}: ${own};`)
   }
-  // Hover and the firmer line follow what they sit on, in both schemes, unless you set them.
+  // Variables of the theme's own (`vars: { '--well': '#eee' }`), each scheme as written; nothing flips them.
+  for (const [key, value] of Object.entries(theme.vars ?? {})) custom(key, value, root)
+  for (const [key, value] of Object.entries(theme.dark?.vars ?? {})) custom(key, value, dark)
+  // Hover and the firmer line follow what they sit on, in both schemes, unless you set them. Mixed
+  // in oklab: two near-greys have no steady hue, and an oklch mix of them drifts to pink.
   if (theme.muted && !theme.mutedHover)
-    root.push(`--ui-muted-hover: color-mix(in oklch, var(--ui-muted) 90%, var(--ui-text));`)
+    root.push(`--ui-muted-hover: color-mix(in oklab, var(--ui-muted) 90%, var(--ui-text));`)
   if (theme.border && !theme.borderStrong)
-    root.push(`--ui-border-strong: color-mix(in oklch, var(--ui-border) 92%, var(--ui-text));`)
+    root.push(`--ui-border-strong: color-mix(in oklab, var(--ui-border) 92%, var(--ui-text));`)
 
   const parts = root.length ? [`${scope} { ${root.join(' ')} }`] : []
   if (dark.length > 0 || derived.length > 0) {

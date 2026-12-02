@@ -45,7 +45,7 @@
           </slot>
         </span>
         <span
-          v-if="!row.isLast"
+          v-if="!row.isLast || continues"
           ref="connectorEls"
           :class="connectorPart.class"
           :style="connectorPart.style"
@@ -134,6 +134,8 @@ const rawProps = withDefaults(
     motion?: TimelineMotion
     /** Adds a looping pulse ring to the active marker. @default false */
     pulse?: boolean
+    /** Runs the line on past the last item, for a list that goes on (a feed with more below). @default false */
+    continues?: boolean
     /**
      * Stable key for each item. Pass it when items can be reordered or removed.
      * @default (item, index) => index
@@ -161,6 +163,7 @@ const rawProps = withDefaults(
     orientation: 'vertical',
     motion: undefined,
     pulse: false,
+    continues: false,
     itemKey: (_item: T, index: number) => index,
   },
 )
@@ -261,7 +264,7 @@ const registerRootEl = transitionGroupRef(root, groupKey)
 
 // Per-item elements, not just the root — an external animation library needs real nodes to
 // stagger-reveal markers, scrub a "draw the line" effect across connectors, etc. `connectorEls`
-// has one fewer entry than `stepEls`/`markerEls` (the last item has no trailing connector).
+// has one fewer entry than `stepEls`/`markerEls` (the last item has no trailing connector, unless `continues`).
 const stepEls = useTemplateRef<HTMLElement[]>('stepEls')
 const markerEls = useTemplateRef<HTMLElement[]>('markerEls')
 const connectorEls = useTemplateRef<HTMLElement[]>('connectorEls')

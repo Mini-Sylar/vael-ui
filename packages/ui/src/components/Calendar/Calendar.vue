@@ -332,7 +332,7 @@ export type CalendarView = 'date' | 'month' | 'year'
      Keyboard: ARIA APG grid pattern, one roving tab stop per level (focusedDate, viewDate's month, focusedYear).
      Month transition: grid re-keys inside Transition, slides by --ui-calendar-direction. motion=false disables. -->
 <script setup lang="ts">
-import { inlineKey, prefersReducedMotion } from '../../composables/dom'
+import { INNER_CONTROL, inlineKey, prefersReducedMotion } from '../../composables/dom'
 import './Calendar.css'
 import '../shared/indicator.css'
 import { useHoverIndicator } from '../../composables/useHoverIndicator'
@@ -942,8 +942,7 @@ function selectDate(day: Date) {
   else commitSingle(day)
 }
 // A control inside the cell (a chip, a button, a row being dragged) keeps its click.
-const CELL_CONTROL =
-  'button, a[href], input, select, textarea, [role="button"], [data-sortable-item]'
+const CELL_CONTROL = `${INNER_CONTROL}, [data-sortable-item]`
 function onDayClick(day: Date, event?: MouseEvent) {
   const control = event && (event.target as Element).closest(CELL_CONTROL)
   if (

@@ -20,6 +20,8 @@ export interface UiThemeDark {
   border?: string
   borderStrong?: string
   panelShadow?: string
+  /** Your own variables' dark values, by the same names as `vars`. */
+  vars?: Record<`--${string}`, string>
 }
 
 interface UiThemeBase {
@@ -67,6 +69,12 @@ interface UiThemeBase {
    * inverts, hue and transparency stay); write one here to choose it yourself.
    */
   dark?: UiThemeDark
+  /**
+   * @experimental Variables of your own, set inside the provider: `{ '--brand-well': '#f6f8fa' }`.
+   * They don't flip in dark mode: build a neutral one from a `--ui-*` colour
+   * (`color-mix(in oklab, var(--ui-border) 70%, transparent)`) and it follows, or set it in `dark.vars`.
+   */
+  vars?: Record<`--${string}`, string>
   /** App-wide default `ui` part-class/style overrides — same shape as each component's own `ui` prop. */
   button?: {
     ui?: Partial<{

@@ -237,6 +237,8 @@ test('a token value can’t close the provider’s block and style the page', as
     { fontFamily: escape },
     { colorScheme: escape as 'dark' },
     { dark: { text: escape } },
+    { vars: { '--x': escape } },
+    { dark: { vars: { '--x': escape } } },
   ]) {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const screen = await render(

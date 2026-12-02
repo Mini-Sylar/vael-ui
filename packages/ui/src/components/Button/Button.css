@@ -90,6 +90,10 @@
     padding-inline-end: calc(var(--ui-btn-px) - 1px);
     padding-inline-end: round(calc(var(--ui-btn-px) - 1px), 1px);
   }
+  /* A lone leading icon (no label, no trailing) is centred: even padding both sides. */
+  .ui-button--has-leading:not(.ui-button--has-trailing):has(.ui-button-label:empty) {
+    padding-inline-start: var(--ui-btn-px);
+  }
 
   .ui-button--icon {
     padding-inline: 0;
@@ -337,6 +341,29 @@
   .ui-button-label {
     display: inline-block;
   }
+  /* An icon, image or avatar in the label is centred on the capitals, at any size; the label stays
+     one line of text, so it still truncates. */
+  .ui-button-label > :is(svg, img, picture, canvas, video, .ui-avatar, .ui-loader) {
+    translate: 0 calc(0.5ex - 0.5cap);
+  }
+  /* Layered !important beats a reset's `svg { display: block }` (Tailwind's preflight), which would
+     break the line. */
+  .ui-button-label > :is(svg, img, picture, canvas, video) {
+    display: inline-block !important;
+    vertical-align: middle !important;
+  }
+  .ui-button-label > :is(.ui-avatar, .ui-loader) {
+    vertical-align: middle;
+  }
+  /* An icon button's label has no text to trim or truncate: its icon sits in the box's centre. */
+  .ui-button--icon .ui-button-label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .ui-button--icon .ui-button-label > * {
+    translate: none;
+  }
   @supports (text-box-trim: trim-both) {
     .ui-button-label {
       text-box: trim-both cap alphabetic;
@@ -368,6 +395,10 @@
   .ui-button-trailing {
     margin-inline-start: 0.5em;
     margin-inline-start: round(0.5em, 1px);
+  }
+  /* No label: no gap after the icon, so a lone icon sits in the centre. */
+  .ui-button-leading:has(+ .ui-button-label:empty) {
+    margin-inline-end: 0;
   }
 
   .ui-button-loader {

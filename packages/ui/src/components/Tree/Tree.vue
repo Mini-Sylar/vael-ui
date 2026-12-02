@@ -331,7 +331,7 @@ import { createFoldScheduler } from '../../composables/useFold'
 import { loadVirtualTree, loadedVirtualTree } from '../../composables/lazyVirtualTree'
 import type { useVirtualTree } from '../../composables/useVirtualTree'
 import { useEventListener } from '@vueuse/core'
-import { inlineKey, prefersReducedMotion } from '../../composables/dom'
+import { INNER_CONTROL, inlineKey, prefersReducedMotion } from '../../composables/dom'
 import { vScrollMask } from '../../directives/vScrollMask'
 import type { FoldScheduler, FoldSpring } from '../../composables/useFold'
 import { DEFAULT_FOLD_SPRING } from '../../composables/useFold'
@@ -1114,9 +1114,7 @@ function onRowClick(node: TreeNode, event: MouseEvent) {
   }
   const target = event.target as HTMLElement
   // A control inside the row (the chevron, a checkbox, your own button or link) keeps its click.
-  const control = target.closest(
-    '.ui-tree-chevron, .ui-checkbox, button, a[href], input, select, textarea, [role="button"]',
-  )
+  const control = target.closest(`.ui-tree-chevron, .ui-checkbox, ${INNER_CONTROL}`)
   if (control && control !== event.currentTarget) return
   const hasChildren = !!node.children && node.children.length > 0
   if (props.expandOnRowClick && hasChildren) toggleExpand(node)

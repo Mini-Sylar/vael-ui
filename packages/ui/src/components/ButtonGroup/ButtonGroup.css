@@ -5,7 +5,11 @@
   .ui-button-group--vertical {
     flex-direction: column;
   }
-  .ui-button-group > .ui-button {
+  /* A segment is a Button, a Button in a wrapper (a Menu or Popover trigger, a badge), or a
+     SplitButton, whose outer edges are its main button's start and its arrow's end. */
+  .ui-button-group > .ui-button,
+  .ui-button-group > :not(.ui-button, .ui-split-button) > .ui-button,
+  .ui-button-group > .ui-split-button {
     position: relative;
   }
   /* Separate: the buttons keep their own shape, a gap apart, and wrap when the row runs out. */
@@ -13,38 +17,55 @@
     flex-wrap: wrap;
     gap: 0.5rem;
   }
-  .ui-button-group--attached:not(.ui-button-group--vertical) > .ui-button:not(:first-child) {
+  .ui-button-group--attached:not(.ui-button-group--vertical) > .ui-button:not(:first-child),
+  .ui-button-group--attached:not(.ui-button-group--vertical)
+    > :not(.ui-button, .ui-split-button):not(:first-child)
+    > .ui-button,
+  .ui-button-group--attached:not(.ui-button-group--vertical)
+    > .ui-split-button:not(:first-child)
+    > .ui-split-button-main {
     margin-inline-start: -1px;
     border-start-start-radius: 0;
     border-end-start-radius: 0;
   }
-  .ui-button-group--attached:not(.ui-button-group--vertical) > .ui-button:not(:last-child) {
+  .ui-button-group--attached:not(.ui-button-group--vertical) > .ui-button:not(:last-child),
+  .ui-button-group--attached:not(.ui-button-group--vertical)
+    > :not(.ui-button, .ui-split-button):not(:last-child)
+    > .ui-button,
+  .ui-button-group--attached:not(.ui-button-group--vertical)
+    > .ui-split-button:not(:last-child)
+    .ui-split-button-trigger {
     border-start-end-radius: 0;
     border-end-end-radius: 0;
   }
-  .ui-button-group--attached.ui-button-group--vertical > .ui-button:not(:first-child) {
+  /* Grows by the next segment's 1px overlap to keep a 24px target (WCAG 2.5.8). */
+  .ui-button-group--attached:not(.ui-button-group--vertical) > .ui-button:not(:last-child),
+  .ui-button-group--attached:not(.ui-button-group--vertical)
+    > :not(.ui-button, .ui-split-button):not(:last-child)
+    > .ui-button {
+    min-inline-size: calc(24px + 1px);
+  }
+  .ui-button-group--attached.ui-button-group--vertical > .ui-button:not(:first-child),
+  .ui-button-group--attached.ui-button-group--vertical
+    > :not(.ui-button, .ui-split-button):not(:first-child)
+    > .ui-button {
     margin-block-start: -1px;
     border-start-start-radius: 0;
     border-start-end-radius: 0;
   }
-  .ui-button-group--attached.ui-button-group--vertical > .ui-button:not(:last-child) {
+  .ui-button-group--attached.ui-button-group--vertical > .ui-button:not(:last-child),
+  .ui-button-group--attached.ui-button-group--vertical
+    > :not(.ui-button, .ui-split-button):not(:last-child)
+    > .ui-button {
     border-end-start-radius: 0;
     border-end-end-radius: 0;
-  }
-  /* Grows by the next segment's 1px overlap to keep a 24px target (WCAG 2.5.8). */
-  .ui-button-group--attached:not(.ui-button-group--vertical) > .ui-button:not(:last-child) {
-    min-inline-size: calc(24px + 1px);
-  }
-  .ui-button-group--attached.ui-button-group--vertical > .ui-button:not(:last-child) {
     min-block-size: calc(24px + 1px);
   }
   /* A pressed segment sits above its neighbours so its whole border shows. */
-  .ui-button-group > .ui-button[aria-pressed='true'] {
+  .ui-button-group :is(.ui-button[aria-pressed='true']) {
     z-index: 1;
   }
-  .ui-button-group > .ui-button:hover,
-  .ui-button-group > .ui-button:focus-visible,
-  .ui-button-group > .ui-button:active {
+  .ui-button-group :is(.ui-button:hover, .ui-button:focus-visible, .ui-button:active) {
     z-index: 2;
   }
 }

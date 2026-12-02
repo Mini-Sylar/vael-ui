@@ -14,7 +14,9 @@
       :loading="loading"
       :ui="mainUi"
     >
+      <template v-if="$slots.leading" #leading><slot name="leading" /></template>
       <slot />
+      <template v-if="$slots.trailing" #trailing><slot name="trailing" /></template>
     </Button>
     <Menu
       ref="menuRef"
@@ -53,7 +55,9 @@
           :ui="triggerUi"
           :aria-label="resolvedTriggerLabel"
         >
+          <slot v-if="$slots.chevron" name="chevron" />
           <svg
+            v-else
             :class="chevronPart.class"
             :style="chevronPart.style"
             viewBox="0 0 16 16"
@@ -209,6 +213,12 @@ const emit = defineEmits<{
 defineSlots<{
   /** Main action button content. */
   default(): unknown
+  /** Icon before the main button's label, as Button's `#leading`. */
+  leading(): unknown
+  /** Icon after the main button's label, as Button's `#trailing`. */
+  trailing(): unknown
+  /** Replaces the dropdown button's arrow. */
+  chevron(): unknown
   /** Forwarded to the dropdown Menu's own `#header`. */
   header(): unknown
   /** Custom content for one dropdown row, keeping its behavior; forwarded to Menu's own `#item`. */

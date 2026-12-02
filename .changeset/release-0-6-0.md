@@ -54,6 +54,10 @@
 - **ConfigProvider `theme` (experimental):** one typed object styles the whole app. Beyond `primary`, `danger`, `radius` and `fontSize` it takes the neutral colours by their variable names (`background`, `surface`, `muted`, `text`, `textMuted`, `border`, `panelShadow`) and `fontFamily`. Dark mode follows: the neutrals flip by themselves, `dark: { … }` chooses any of them yourself, and `colorScheme: 'dark'` keeps a theme drawn for one scheme. A component is styled by its `ui` part names, with states by their HTML and ARIA names and the component's own `variant` and `size` values: `button: { root: { borderRadius: '999px', hover: { … } }, variant: { ghost: { root: { … } } } }`. Part, state, variant and size names are read from each component, so a typo fails `vue-tsc` with `satisfies UiTheme`. A theme of seeds alone loads nothing extra; the rest is a 5 KB chunk fetched when a theme first uses it, and waited for on the server.
 - **Menu:** `ui` takes `item`, a class or style for every row, as CommandPalette's does.
 - **ConfigProvider `theme`:** `success`, `warning` and `info` are seeds like `primary` and `danger`: each sets its colour, hover shade and readable text colour for tags, badges, messages, toasts and progress.
+- **ConfigProvider `theme`:** `vars` sets variables of your own inside the provider, and `dark: { vars }` gives them dark values: `vars: { '--brand-well': '#f6f8fa' }`. A part's `dark` takes states too: `dark: { hover: { background: '#333' } }`. A themed Button fill and border colour go through `--ui-button-bg` and `--ui-button-border`, so a class of yours that sets those still wins.
+- **SplitButton:** `#leading` and `#trailing` put an icon beside the main button's label, as on Button, and `#chevron` replaces the dropdown arrow.
+- **Timeline:** `continues` runs the line on past the last item, for a list with more below it.
+- **ButtonGroup:** a Button inside a Menu or Popover trigger, or with a badge, joins the group like any other segment, and so does a SplitButton.
 
 ## Performance
 
@@ -74,6 +78,9 @@
 
 ## Fixes
 
+- **Tree, Calendar:** a control inside a row or a day keeps its click when it's a control by its ARIA role, not only a `<button>` or `<input>`: a Select or Combobox trigger (`role="combobox"`), a switch, a tab, a `contenteditable` field. Before, clicking a Select in a Tree row opened its list and also selected the row.
+- **Button:** an icon, image or Avatar in the label is centred in the button at any size, beside text or alone, and a label with one still truncates with "…". A reset that makes `svg` a block (Tailwind's preflight) no longer pushes the text after an icon onto a second line.
+- **Timeline:** with the built-in dots, the line runs from one dot's centre to the next, behind them, so a theme's dot without a halo sits on an unbroken line. A `#marker` of your own keeps the line off it.
 - **Tour:** moving to the next step, the callout no longer slides back towards the last step and then forward again when the page shifts under it just after the glide ends. A placement after the glide leaves the callout where it is, and one during the glide carries on from where it is.
 - **DatePicker:** with `show-time` on a 12-hour clock, the hour and minute fields are as tall as the AM/PM switch beside them. They were shorter, so the row didn't line up.
 - **AnimatedText:** `overflow: hidden` and `text-overflow: ellipsis` on it end a long value in "…". The text sat in an inline block of its own, so it was cut off mid-letter, and could run under whatever came next, such as a project title under the avatars beside it.

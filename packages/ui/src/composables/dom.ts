@@ -96,6 +96,34 @@ export function useDOMTarget(target: MaybeRefOrGetter<DOMTarget>): UseDOMTargetR
   return { el, refresh }
 }
 
+/** A control inside a clickable row or cell, by tag or ARIA role: its click is its own. */
+export const INNER_CONTROL = [
+  'button',
+  'a[href]',
+  'input',
+  'select',
+  'textarea',
+  'label',
+  'summary',
+  '[contenteditable]:not([contenteditable="false"])',
+  ...[
+    'button',
+    'link',
+    'checkbox',
+    'radio',
+    'switch',
+    'combobox',
+    'menuitem',
+    'menuitemcheckbox',
+    'menuitemradio',
+    'tab',
+    'slider',
+    'spinbutton',
+    'textbox',
+    'searchbox',
+  ].map((role) => `[role="${role}"]`),
+].join(', ')
+
 const FOCUSABLE_SELECTOR = [
   'a[href]',
   'button:not([disabled])',

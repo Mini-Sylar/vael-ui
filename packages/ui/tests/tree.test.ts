@@ -683,3 +683,41 @@ test('Tree entrance: rows that open just after it mounts join the entrance', asy
     for (const row of nested) expect(runsOn(row).length).toBeGreaterThan(0)
   })
 })
+
+test('a Select, or any control by its ARIA role, inside a row keeps its click', async () => {
+  const Select = (await import('../src/components/Select/Select.vue')).default
+  const onSelect = vi.fn()
+  const screen = await render(() =>
+    h(
+      Tree as never,
+      { items: [{ value: 'a', label: 'Write the brief' }], onSelect },
+      {
+        node: ({ node }: { node: { label: string } }) =>
+          h('span', [
+            h('span', { 'data-testid': 'title' }, node.label),
+            h(Select as never, {
+              items: [{ label: 'Alex Morgan', value: 'alex' }],
+              'aria-label': 'Assignee',
+            }),
+            h(
+              'span',
+              { role: 'switch', 'aria-checked': 'false', tabindex: 0, 'data-testid': 'sw' },
+              'Notify',
+            ),
+          ]),
+      },
+    ),
+  )
+  try {
+    await userEvent.click(screen.container.querySelector<HTMLElement>('[role="combobox"]')!)
+    await userEvent.keyboard('{Escape}')
+    await vi.waitFor(() => expect(document.querySelector('[role="listbox"]')).toBeNull())
+    await userEvent.click(screen.container.querySelector<HTMLElement>('[data-testid="sw"]')!)
+    expect(onSelect).not.toHaveBeenCalled()
+    // The row itself still selects.
+    await userEvent.click(screen.getByTestId('title'))
+    expect(onSelect).toHaveBeenCalledTimes(1)
+  } finally {
+    await screen.unmount()
+  }
+})

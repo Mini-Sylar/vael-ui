@@ -2,6 +2,7 @@
 // assertions need the real stylesheet.
 import '../src/style.css'
 import { expect, test, vi } from 'vitest'
+import { page } from 'vitest/browser'
 import { render } from 'vitest-browser-vue'
 import { useAsyncLoading } from '../src/composables/useAsyncLoading'
 import ButtonFixture from './fixtures/ButtonFixture.vue'
@@ -536,4 +537,125 @@ test('a button that has never loaded keeps no loader box, so long lists of butto
   expect(getComputedStyle(loader()).display).toBe('none')
   await screen.getByRole('button').click()
   await vi.waitFor(() => expect(getComputedStyle(loader()).opacity).toBe('1'))
+})
+
+test('an icon in the label sits on the button’s centre line, not on the text baseline', async () => {
+  const icon = (size = '1em') =>
+    h('svg', { width: size, height: size, viewBox: '0 0 16 16', 'data-testid': 'icon' }, [
+      h('rect', { width: 16, height: 16 }),
+    ])
+  // A page's reset (Tailwind's preflight, the docs') makes svg a block: centred either way.
+  for (const reset of ['', 'svg { display: block }']) {
+    const style = document.head.appendChild(document.createElement('style'))
+    style.textContent = reset
+    const screen = await render(() =>
+      h('div', { style: 'display: grid; justify-items: start; gap: 8px; font-size: 14px' }, [
+        h(Button, { 'data-testid': 'text' }, () => [icon(), ' Star']),
+        h(Button, { 'data-testid': 'only' }, () => [icon(), icon()]),
+        h(Button, { 'data-testid': 'large' }, () => [icon('20px'), ' Star']),
+        h(Button, { 'data-testid': 'iconbtn', icon: true, 'aria-label': 'Inbox' }, () =>
+          icon('16px'),
+        ),
+      ]),
+    )
+    try {
+      for (const id of ['text', 'only', 'large', 'iconbtn']) {
+        const button = document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect()
+        const svg = document
+          .querySelector(`[data-testid="${id}"] [data-testid="icon"]`)!
+          .getBoundingClientRect()
+        const off = svg.top + svg.height / 2 - (button.top + button.height / 2)
+        expect(Math.abs(off), `${id} ${reset}`).toBeLessThanOrEqual(0.25)
+      }
+      // The text stays on the icon's line.
+      const text = document.querySelector('[data-testid="text"]')!.getBoundingClientRect()
+      expect(text.height, reset).toBeLessThan(40)
+    } finally {
+      await screen.unmount()
+      style.remove()
+    }
+  }
+})
+
+test('a #leading icon with no label sits in the button’s centre', async () => {
+  const icon = () => h('svg', { width: '1em', height: '1em', 'data-testid': 'lead' })
+  const screen = await render(() =>
+    h(Button, { 'aria-label': 'Chat', 'data-testid': 'lone' }, { leading: icon }),
+  )
+  try {
+    const button = document.querySelector('[data-testid="lone"]')!.getBoundingClientRect()
+    const svg = document.querySelector('[data-testid="lead"]')!.getBoundingClientRect()
+    const off = svg.left + svg.width / 2 - (button.left + button.width / 2)
+    expect(Math.abs(off)).toBeLessThanOrEqual(0.5)
+  } finally {
+    await screen.unmount()
+  }
+})
+
+test('an Avatar in the label sits on the button’s centre line, like an icon', async () => {
+  const Avatar = (await import('../src/components/Avatar/Avatar.vue')).default
+  const screen = await render(() =>
+    h('div', { style: 'display: flex; gap: 8px; font-size: 14px' }, [
+      h(Button, { variant: 'ghost', 'aria-label': 'Me', 'data-testid': 'me' }, () =>
+        h(Avatar, { name: 'Alex Morgan', size: 'sm', 'data-testid': 'av' }),
+      ),
+      h(Button, { 'data-testid': 'named' }, () => [
+        h(Avatar, { name: 'Sam Taylor', size: 'sm', 'data-testid': 'av2' }),
+        ' Sam',
+      ]),
+    ]),
+  )
+  try {
+    for (const [btn, av] of [
+      ['me', 'av'],
+      ['named', 'av2'],
+    ]) {
+      const b = document.querySelector(`[data-testid="${btn}"]`)!.getBoundingClientRect()
+      const a = document.querySelector(`[data-testid="${av}"]`)!.getBoundingClientRect()
+      const off = a.top + a.height / 2 - (b.top + b.height / 2)
+      expect(Math.abs(off), btn).toBeLessThanOrEqual(0.5)
+    }
+  } finally {
+    await screen.unmount()
+  }
+})
+
+test('a label with an icon in it still truncates, under an svg reset too', async () => {
+  for (const reset of ['', 'svg { display: block; vertical-align: top }']) {
+    const style = document.head.appendChild(document.createElement('style'))
+    style.textContent = reset
+    const screen = await render(() =>
+      h(
+        Button,
+        { 'data-testid': 'long', style: 'max-inline-size: 120px', class: 'truncate-me' },
+        () => [
+          h('svg', { width: '1em', height: '1em', 'data-testid': 'long-icon' }),
+          ' A label far too long for its button',
+        ],
+      ),
+    )
+    const css = document.head.appendChild(document.createElement('style'))
+    css.textContent =
+      '.truncate-me { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }'
+    try {
+      const button = document.querySelector<HTMLElement>('[data-testid="long"]')!
+      const label = button.querySelector<HTMLElement>('.ui-button-label')!
+      expect(button.getBoundingClientRect().width, reset).toBeLessThanOrEqual(120)
+      // An ellipsis is drawn: the button looks different from the same text clipped.
+      const shot = () => page.screenshot({ element: button, base64: true, save: false })
+      const withEllipsis = await shot()
+      button.style.textOverflow = 'clip'
+      const clipped = await shot()
+      button.style.textOverflow = ''
+      expect(withEllipsis, reset).not.toBe(clipped)
+      // Icon and text share one line.
+      const icon = button.querySelector('[data-testid="long-icon"]')!.getBoundingClientRect()
+      expect(icon.bottom, reset).toBeGreaterThan(label.getBoundingClientRect().top)
+      expect(label.getBoundingClientRect().height, reset).toBeLessThan(30)
+    } finally {
+      await screen.unmount()
+      style.remove()
+      css.remove()
+    }
+  }
 })

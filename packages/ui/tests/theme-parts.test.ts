@@ -282,3 +282,31 @@ test('a literal colour with no dark value is named, once, unless the theme is on
   componentCss({ button: { root: { background: '#c6f1ff' } } }, '[x]', quiet, true)
   expect(quiet).not.toHaveBeenCalled()
 })
+
+test('a button’s fill and border colour go through its variables, so a class can still set them', () => {
+  const css = componentCss(
+    { button: { root: { background: 'red', borderColor: 'blue', boxShadow: 'none' } } },
+    '[x]',
+    () => {},
+  ).join('\n')
+  expect(css).toMatch(
+    /\.ui-button:is\(\[x\], \[x\] \*\) \{ --ui-button-bg: red; --ui-button-border: blue \}/,
+  )
+  expect(css).toMatch(/::before \{ box-shadow: none \}/)
+  expect(css).not.toMatch(/::before \{[^}]*background/)
+})
+
+test('a state can sit inside dark', () => {
+  const css = componentCss(
+    { button: { root: { dark: { color: 'white', hover: { background: 'blue' } } } } },
+    '[x]',
+    () => {},
+  ).join('\n')
+  expect(css).toMatch(
+    /:where\(:root\[data-theme='dark'\]\) [^{]*:hover[^{]*\{ --ui-button-bg: blue \}/,
+  )
+  expect(css).toMatch(
+    /@media \(prefers-color-scheme: dark\) \{[^\n]*:hover[^\n]*--ui-button-bg: blue/,
+  )
+  expect(css).not.toContain('hover: [object')
+})

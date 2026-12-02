@@ -37,7 +37,10 @@ export type PartHook = (el: HTMLElement) => void | (() => void)
 type AnyState = 'hover' | 'active' | 'focus'
 /** A part's CSS, its states and its hook: `{ background: 'red', hover: { background: 'blue' } }`. */
 export type PartStyle<S extends string = PartState> = Css & {
-  [K in Extract<S, PartState> | AnyState | Environment]?: Css
+  [K in Extract<S, PartState> | AnyState | Exclude<Environment, 'dark'>]?: Css
+} & {
+  /** The part in dark mode, its states too: `dark: { background: '#222', hover: { … } }`. */
+  dark?: Css & { [K in Extract<S, PartState> | AnyState]?: Css }
 } & {
   /** Code for the part's element; `false` in a variant turns the base part's off for it. */
   use?: PartHook | false
@@ -108,6 +111,18 @@ function defOf(name: string): Def | undefined {
 }
 
 const BOX = /^(background|border(?!Radius)|boxShadow)/
+// A box's fill and edge colour, as the variables its `::before` paints with.
+const BOX_VARS: Record<string, string> = {
+  background: 'bg',
+  backgroundColor: 'bg',
+  borderColor: 'border',
+}
+function boxVars(name: string, css: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(css))
+    out[key in BOX_VARS ? `--ui-${kebab(name)}-${BOX_VARS[key]}` : key] = value
+  return out
+}
 
 const ENVIRONMENT: Record<string, string> = {
   reducedTransparency: '(prefers-reduced-transparency: reduce)',
@@ -274,10 +289,25 @@ export function componentCss(
         const where = `theme.${name}.${path}${part}`
         const plain = (selector: string, css: Record<string, unknown>) => {
           const target = within(scope, selector)
-          const own = declarations(css, isState, warn, where, box ? (k) => !BOX.test(k) : undefined)
-          const onBox = box ? declarations(css, isState, warn, where, (k) => BOX.test(k)) : ''
+          // The fill and edge colour go through the box's variables, so a class still sets them.
+          const vars = box ? boxVars(name, css) : css
+          const own = declarations(
+            vars,
+            isState,
+            warn,
+            where,
+            box ? (k) => !BOX.test(k) : undefined,
+          )
+          const onBox = box ? declarations(vars, isState, warn, where, (k) => BOX.test(k)) : ''
           if (own) rules.push(`${target} { ${own} }`)
           if (onBox) rules.push(`${target}::before { ${onBox} }`)
+        }
+        // Dark mode's own states (`dark: { hover }`), each read where the light one is.
+        const darkStates = (css: Record<string, unknown>) => {
+          plain(base, css)
+          for (const [key, value] of Object.entries(css))
+            if (key in STATES && isRecord(value))
+              plain(stateSelector(def, base, part, key as PartState), value)
         }
         const base = selectors(def, scope, part, modifier)
         plain(base, style)
@@ -309,7 +339,7 @@ export function componentCss(
           if (key === 'dark') {
             // The page's dark mode, by the same two hooks the colours use.
             const save = rules.length
-            plain(base, value)
+            darkStates(value)
             const inner = rules.splice(save)
             rules.push(
               // `:where()` adds nothing to the weight, so a variant's light style still beats its
