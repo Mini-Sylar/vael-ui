@@ -16,7 +16,7 @@
         </h1>
         <p class="tagline">{{ t('home.tagline') }}</p>
         <div class="hero-actions">
-          <RouterLink to="/docs/getting-started" class="cta-link">
+          <RouterLink to="/docs/getting-started/" class="cta-link">
             <Button size="lg">{{ t('nav.gettingStarted') }}</Button>
           </RouterLink>
           <SplitButton size="lg" variant="outline" :items="githubMenuItems" @click="openGithub">
@@ -80,7 +80,7 @@
         </template>
       </FeatureCard>
       <FeatureCard
-        to="/docs/guides/skill"
+        to="/docs/guides/skill/"
         :icon="PhRobot"
         :title="t('home.featureSkillTitle')"
         :body="t('home.featureSkillBody')"
@@ -96,10 +96,10 @@
 
     <section class="closing">
       <div class="closing-actions">
-        <RouterLink to="/components/Button" class="cta-link">
+        <RouterLink to="/components/Button/" class="cta-link">
           <Button size="lg">{{ t('home.browseComponents') }}</Button>
         </RouterLink>
-        <RouterLink to="/docs/getting-started" class="cta-link">
+        <RouterLink to="/docs/getting-started/" class="cta-link">
           <Button size="lg" variant="outline">{{ t('nav.gettingStarted') }}</Button>
         </RouterLink>
       </div>
@@ -191,7 +191,7 @@ const githubMenuItems = computed<MenuItemData[]>(() => [
   {
     label: t('home.featureSkillTitle'),
     icon: PhRobot,
-    onSelect: () => router.push('/docs/guides/skill'),
+    onSelect: () => router.push('/docs/guides/skill/'),
   },
 ])
 </script>
@@ -237,7 +237,7 @@ const githubMenuItems = computed<MenuItemData[]>(() => [
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--ui-primary);
+  color: var(--docs-accent-ink);
 }
 
 .headline-nowrap {

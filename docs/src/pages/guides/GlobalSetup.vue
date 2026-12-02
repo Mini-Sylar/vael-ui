@@ -36,7 +36,7 @@
     <i18n-t keypath="globalSetup.toasterIntro" tag="p" scope="global">
       <template #code><code>toast()</code></template>
       <template #link>
-        <RouterLink to="/components/Toaster">{{ t('globalSetup.toasterIntroLink') }}</RouterLink>
+        <RouterLink to="/components/Toaster/">{{ t('globalSetup.toasterIntroLink') }}</RouterLink>
       </template>
     </i18n-t>
     <CodeBlock

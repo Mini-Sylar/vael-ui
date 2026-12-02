@@ -22,7 +22,7 @@ export default defineNuxtConfig({
     <h2 id="app-setup">{{ t('nuxt.appSetupTitle') }}</h2>
     <i18n-t keypath="nuxt.appSetupIntro" tag="p" scope="global">
       <template #link>
-        <RouterLink to="/docs/guides/global-setup">{{ t('nuxt.appSetupIntroLink') }}</RouterLink>
+        <RouterLink to="/docs/guides/global-setup/">{{ t('nuxt.appSetupIntroLink') }}</RouterLink>
       </template>
     </i18n-t>
     <CodeBlock
@@ -96,7 +96,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     <h2 id="resolver">{{ t('nuxt.resolverTitle') }}</h2>
     <i18n-t keypath="nuxt.resolverIntro" tag="p" scope="global">
       <template #link>
-        <RouterLink to="/docs/guides/auto-import">{{ t('nuxt.resolverIntroLink') }}</RouterLink>
+        <RouterLink to="/docs/guides/auto-import/">{{ t('nuxt.resolverIntroLink') }}</RouterLink>
       </template>
     </i18n-t>
   </GuideLayout>

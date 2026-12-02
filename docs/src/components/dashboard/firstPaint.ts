@@ -1,5 +1,5 @@
-// The page's first paint, prerendered or the app's copy over it: entrances start with the
-// dashboard's rise, and the app's copy carries on from the prerendered one's (main.ts).
+// The page's first paint, prerendered and then hydrated: entrances start with the
+// dashboard's rise, and hydration keeps them running.
 // Later pages play their own.
 let first = true
 

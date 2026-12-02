@@ -1,4 +1,6 @@
-import { codeToHtml, codeToTokens } from 'shiki'
+// Loaded on first use: the shell's first paint doesn't wait for the highlighter, and pages
+// that arrive prerendered never need it for what they already show.
+const shiki = () => import('shiki')
 
 /**
  * - `ts`: a TypeScript expression (`openDialog()`, `'md'`, `true`).
@@ -40,6 +42,11 @@ export function classifyInline(code: string): InlineKind {
 }
 
 const themes = { light: 'github-light', dark: 'github-dark' } as const
+// The themes' comment grey is under 4.5:1 on the code background: GitHub's current, readable greys.
+const colorReplacements = {
+  'github-light': { '#6a737d': '#59636e' },
+  'github-dark': { '#6a737d': '#9198a1' },
+}
 
 // API tables highlight hundreds of short snippets per page, and the same
 // ones (`boolean`, `'md'`, `false`) repeat across every table, so each
@@ -58,7 +65,16 @@ export function highlightInline(code: string, lang: InlineLang = 'ts'): Promise<
     if (lang === 'type') html = highlightInContext(code, 'ts', 'type _ = ', '')
     else if (lang === 'cssVar') html = highlightInContext(code, 'css', 'a{', ':0}')
     else if (lang === 'cssValue') html = highlightInContext(code, 'css', 'a{b:', '}')
-    else html = codeToHtml(code, { lang, themes, defaultColor: false, structure: 'inline' })
+    else
+      html = shiki().then((s) =>
+        s.codeToHtml(code, {
+          lang,
+          themes,
+          colorReplacements,
+          defaultColor: false,
+          structure: 'inline',
+        }),
+      )
     cache.set(key, html)
     html.then(
       (result) => known.set(key, result),
@@ -82,7 +98,9 @@ export function highlightBlock(code: string, lang: string): Promise<string> {
   const key = `${lang}\u0000${code}`
   let html = blockCache.get(key)
   if (!html) {
-    html = codeToHtml(code, { lang, themes, defaultColor: false })
+    html = shiki().then((s) =>
+      s.codeToHtml(code, { lang, themes, colorReplacements, defaultColor: false }),
+    )
     blockCache.set(key, html)
     html.then(
       (result) => known.set(`block:${key}`, result),
@@ -124,7 +142,9 @@ export async function tokenizeBlock(
   code: string,
   lang: 'vue' | 'ts' | 'css',
 ): Promise<StyledToken[][]> {
-  const { tokens } = await codeToTokens(code, { lang, themes, defaultColor: false })
+  const { tokens } = await (
+    await shiki()
+  ).codeToTokens(code, { lang, themes, colorReplacements, defaultColor: false })
   return tokens.map((line) =>
     line.map((token) => ({
       offset: token.offset,
@@ -148,9 +168,12 @@ async function highlightInContext(
   prefix: string,
   suffix: string,
 ): Promise<string> {
-  const { tokens } = await codeToTokens(prefix + code + suffix, {
+  const { tokens } = await (
+    await shiki()
+  ).codeToTokens(prefix + code + suffix, {
     lang,
     themes,
+    colorReplacements,
     defaultColor: false,
   })
   const start = prefix.length

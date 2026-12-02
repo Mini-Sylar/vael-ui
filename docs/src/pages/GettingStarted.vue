@@ -97,7 +97,7 @@ const { mode, setMode } = useColorScheme({
     />
     <i18n-t keypath="gettingStarted.darkModeReveal" tag="p" scope="global">
       <template #link>
-        <RouterLink to="/composables/useColorScheme">{{
+        <RouterLink to="/composables/useColorScheme/">{{
           t('gettingStarted.darkModeRevealLink')
         }}</RouterLink>
       </template>
@@ -131,7 +131,7 @@ app.mount('#app')"
     <h2 id="ssr">{{ t('gettingStarted.ssrTitle') }}</h2>
     <i18n-t keypath="gettingStarted.ssrIntro" tag="p" scope="global">
       <template #link>
-        <RouterLink to="/docs/guides/nuxt">{{ t('gettingStarted.ssrIntroLink') }}</RouterLink>
+        <RouterLink to="/docs/guides/nuxt/">{{ t('gettingStarted.ssrIntroLink') }}</RouterLink>
       </template>
     </i18n-t>
     <p v-html="t('gettingStarted.ssrNoExternal')" />
@@ -170,7 +170,7 @@ const html = template
     >
       <i18n-t keypath="gettingStarted.usageImportNote" tag="span" scope="global">
         <template #link>
-          <RouterLink to="/docs/guides/styling-and-layers">{{
+          <RouterLink to="/docs/guides/styling-and-layers/">{{
             t('gettingStarted.usageImportNoteLink')
           }}</RouterLink>
         </template>

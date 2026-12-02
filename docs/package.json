@@ -30,11 +30,11 @@
   },
   "devDependencies": {
     "@mdream/js": "2.2.1",
+    "@phosphor-icons/core": "^2.1.1",
     "@vitejs/plugin-vue": "^6.1.1",
     "beasties": "^0.5.7",
     "typescript": "^6.0.3",
     "vite": "^8.4.1",
-    "vite-ssg-sitemap": "^0.11.1",
     "vue-component-meta": "3.3.14",
     "vue-tsc": "3.3.14"
   }

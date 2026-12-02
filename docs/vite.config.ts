@@ -1,12 +1,11 @@
 /// <reference types="vite-ssg" />
 
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
-import generateSitemap from 'vite-ssg-sitemap'
 import { allComponents, categories } from './src/taxonomy.ts'
 import { allComposables, composableCategories } from './src/composablesTaxonomy.ts'
 import { composablesContent } from './src/composablesContent.ts'
@@ -17,6 +16,11 @@ import messages from './src/locales/en.json' with { type: 'json' }
 import { a11yContent } from './src/a11yContent.ts'
 import { writeLlms } from './scripts/llms.mjs'
 import { highlightPrerenderedCode } from './scripts/highlight-prerendered.ts'
+
+// Filled by includedRoutes, read when the build finishes to write the sitemap.
+let sitemapPaths: string[] = []
+// The old Blocks address redirects; side-by-side is an internal comparison page.
+const SITEMAP_SKIP = new Set(['/motion/blocks/', '/motion/side-by-side/'])
 
 // The composables that drive a component have a page of their own, written up in pairedComposables.ts.
 const pairedContent = Object.fromEntries(
@@ -84,16 +88,42 @@ import { useSSRContext as __docsSsr } from 'vue'
   }
 }
 
+// Every page is prerendered and the app hydrates it, so its scripts start after the first paint
+// instead of sharing the network with the CSS and fonts that paint it.
+function bootAfterFirstPaint(html: string): string {
+  const preloads: string[] = []
+  let entry = ''
+  const out = html
+    .replace(/<link rel="modulepreload" crossorigin href="([^"]+)">/g, (_tag, href: string) => {
+      preloads.push(href)
+      return ''
+    })
+    .replace(/<script type="module" crossorigin src="([^"]+)"><\/script>/, (_tag, src: string) => {
+      entry = src
+      return ''
+    })
+  if (!entry) return html
+  const boot = `<script type="module">let started=!1;const go=()=>{if(started)return;started=!0;for(const href of ${JSON.stringify(preloads)}){const link=document.createElement('link');link.rel='modulepreload';link.href=href;document.head.append(link)}import(${JSON.stringify(entry)})};try{new PerformanceObserver((list,observer)=>{if(list.getEntriesByName('first-contentful-paint').length){observer.disconnect();setTimeout(go)}}).observe({type:'paint',buffered:!0})}catch{}setTimeout(go,1000)</script>`
+  return out.replace('</body>', `${boot}</body>`)
+}
+
 export default defineConfig({
   plugins: [vue(), batchLibraryReloads(), registerLibraryModules()],
   resolve: { dedupe: ['vue'] },
   optimizeDeps: { exclude: ['motion-v'] },
+  // Public maps: the code is open source, and they let Lighthouse and visitors debug it.
+  build: { sourcemap: true },
   define: {
     __VAEL_UI_VERSION__: JSON.stringify(uiPackageJson.version),
+    // Nothing here (docs or dependencies) uses the Options API or prod devtools.
+    __VUE_OPTIONS_API__: false,
+    __VUE_PROD_DEVTOOLS__: false,
+    __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: false,
+    __INTLIFY_PROD_DEVTOOLS__: false,
   },
   ssgOptions: {
     dirStyle: 'nested',
-    formatting: 'minify',
+    formatting: 'none',
     // beasties drops the layer-order.css link (see index.html) since it has no matched selector.
     beastiesOptions: false,
     // `/components/:name`, `/composables/:name` and `/directives/:name` are dynamic and get
@@ -102,25 +132,51 @@ export default defineConfig({
     // to produce a static 404.html.
     includedRoutes(paths) {
       const staticPaths = paths.filter((p) => !p.includes(':'))
-      const componentPaths = allComponents.map((name) => `/components/${name}`)
-      const composablePaths = allComposables.map((name) => `/composables/${name}`)
-      const directivePaths = DIRECTIVES.map((name) => `/directives/${name}`)
-      return [...staticPaths, ...componentPaths, ...composablePaths, ...directivePaths, '/404']
+      const componentPaths = allComponents.map((name) => `/components/${name}/`)
+      const composablePaths = allComposables.map((name) => `/composables/${name}/`)
+      const directivePaths = DIRECTIVES.map((name) => `/directives/${name}/`)
+      sitemapPaths = [...staticPaths, ...componentPaths, ...composablePaths, ...directivePaths]
+      return [...sitemapPaths, '/404']
     },
     // `dirStyle: 'nested'` would otherwise write `404/index.html` — static
     // hosts (Netlify, Vercel, GitHub Pages) look for `404.html` at the root.
     // Prose code the app would highlight after it loads is highlighted in the HTML already.
-    onPageRendered: (_route, html) => highlightPrerenderedCode(html),
+    onPageRendered: async (_route, html) =>
+      bootAfterFirstPaint(await highlightPrerenderedCode(html)),
     htmlFileName(filename) {
       if (filename === '404/index.html') return '404.html'
       return undefined
     },
     onFinished() {
-      generateSitemap({
-        hostname: 'https://vael-ui.dev',
-        exclude: ['/404'],
-        robots: [{ userAgent: '*', allow: '/' }],
-      })
+      // Each page at its folder address (/forms/), the one the server answers without a redirect.
+      const dist = (file: string) => fileURLToPath(new URL(`./dist/${file}`, import.meta.url))
+      const urls = sitemapPaths
+        .filter((path) => !SITEMAP_SKIP.has(path))
+        .map((path) => `<url><loc>https://vael-ui.dev${path.replace(/\/?$/, '/')}</loc></url>`)
+      writeFileSync(
+        dist('sitemap.xml'),
+        `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join('')}</urlset>`,
+      )
+      writeFileSync(
+        dist('robots.txt'),
+        'User-agent: *\nAllow: /\n\nSitemap: https://vael-ui.dev/sitemap.xml\n',
+      )
+      // Folders without a page of their own forward to one, instead of the server's 403.
+      const forwards: Record<string, string> = {
+        docs: '/docs/getting-started/',
+        'docs/guides': '/docs/getting-started/',
+        components: '/components/Button/',
+        composables: `/composables/${allComposables[0]}/`,
+        directives: `/directives/${DIRECTIVES[0]}/`,
+      }
+      for (const [folder, to] of Object.entries(forwards)) {
+        const file = dist(`${folder}/index.html`)
+        if (existsSync(file)) continue
+        writeFileSync(
+          file,
+          `<!doctype html><meta charset="utf-8"><title>vael-ui</title><meta name="robots" content="noindex"><link rel="canonical" href="https://vael-ui.dev${to}"><meta http-equiv="refresh" content="0; url=${to}"><a href="${to}">${to}</a>`,
+        )
+      }
       // llms.txt, llms-full.txt and a Markdown copy of every page, for language models.
       writeLlms({
         dist: fileURLToPath(new URL('./dist', import.meta.url)),

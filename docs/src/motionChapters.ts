@@ -12,7 +12,7 @@ export const MOTION_CHAPTERS: MotionChapter[] = [
   {
     id: 'start',
     routeName: 'motion-start',
-    path: '/motion/start',
+    path: '/motion/start/',
     sections: [
       { id: 'already', demo: 'start/01-ItAlreadyMoves' },
       { id: 'one', demo: 'start/02-OneComponent' },
@@ -24,7 +24,7 @@ export const MOTION_CHAPTERS: MotionChapter[] = [
   {
     id: 'elements',
     routeName: 'motion-elements',
-    path: '/motion/elements',
+    path: '/motion/elements/',
     sections: [
       { id: 'appear', demo: 'elements/01-AppearAndLeave' },
       {
@@ -100,7 +100,7 @@ const page = {
   {
     id: 'states',
     routeName: 'motion-states',
-    path: '/motion/states',
+    path: '/motion/states/',
     sections: [
       { id: 'press', demo: 'states/01-Press' },
       { id: 'shake', demo: 'states/02-Shake' },
@@ -115,7 +115,7 @@ const page = {
   {
     id: 'overlays',
     routeName: 'motion-overlays',
-    path: '/motion/overlays',
+    path: '/motion/overlays/',
     sections: [
       { id: 'morph', demo: 'overlays/01-Morph' },
       { id: 'morphAny', demo: 'overlays/02-MorphFromAny' },
@@ -135,7 +135,7 @@ const page = {
   {
     id: 'choreography',
     routeName: 'motion-choreography',
-    path: '/motion/choreography',
+    path: '/motion/choreography/',
     sections: [
       { id: 'which' },
       { id: 'after', demo: 'choreography/01-After' },
@@ -149,7 +149,7 @@ const page = {
   {
     id: 'callbacks',
     routeName: 'motion-callbacks',
-    path: '/motion/callbacks',
+    path: '/motion/callbacks/',
     sections: [
       { id: 'enterLeave', demo: 'callbacks/01-EnterLeave' },
       { id: 'states', demo: 'callbacks/02-States' },
@@ -164,7 +164,7 @@ const page = {
   {
     id: 'styles',
     routeName: 'motion-styles',
-    path: '/motion/styles',
+    path: '/motion/styles/',
     sections: [
       { id: 'style', demo: 'styles/01-Style' },
       {
@@ -224,7 +224,7 @@ declare module 'vael-ui/motion' {
   {
     id: 'server',
     routeName: 'motion-server',
-    path: '/motion/server',
+    path: '/motion/server/',
     sections: [
       { id: 'paint' },
       { id: 'stagger' },

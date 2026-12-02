@@ -90,7 +90,7 @@ defineProps<{ icon: Component; title: string; body: string; to?: string }>()
 
 .feature-copy p {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   line-height: 1.5;
   color: var(--ui-text-muted);
   text-wrap: pretty;

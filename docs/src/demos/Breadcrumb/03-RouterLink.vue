@@ -9,7 +9,7 @@
     <Breadcrumb aria-label="Router breadcrumb">
       <BreadcrumbItem as="RouterLink" to="/">Home</BreadcrumbItem>
       <BreadcrumbSeparator />
-      <BreadcrumbItem as="RouterLink" to="/components">Components</BreadcrumbItem>
+      <BreadcrumbItem as="RouterLink" to="/components/Breadcrumb/">Components</BreadcrumbItem>
       <BreadcrumbSeparator />
       <BreadcrumbItem current>Breadcrumb</BreadcrumbItem>
     </Breadcrumb>

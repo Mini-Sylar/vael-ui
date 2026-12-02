@@ -90,7 +90,9 @@ async function highlightCode(attrs: string, inner: string): Promise<string> {
   classes.delete('')
   if (kind === 'ref') classes.add('code-ref')
   if (!/\s/.test(text)) classes.add('code-token')
-  let rest = attrs.replace(/\sclass="[^"]*"/, '') + ` data-highlighted="${escape(text)}"`
+  // Highlighted here, not by the app's first render: hydration keeps it.
+  let rest =
+    attrs.replace(/\sclass="[^"]*"/, '') + ` data-highlighted="${escape(text)}" data-allow-mismatch`
   let body = inner
   if (kind !== 'ref' && kind !== 'plain') {
     const lang = kind === 'code' ? 'ts' : kind

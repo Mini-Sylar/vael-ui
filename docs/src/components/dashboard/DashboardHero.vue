@@ -82,7 +82,12 @@
     />
     <Tour v-model:open="tourOpen" :steps="tourSteps" :container="dashShell" />
     <!-- The showcase's own toasts stay inside its frame, like its palette and tour. -->
-    <Toaster name="dashboard" aria-label="Showcase notifications" :container="dashShell" />
+    <Toaster
+      v-if="dashShell"
+      name="dashboard"
+      aria-label="Showcase notifications"
+      :container="dashShell"
+    />
   </div>
 </template>
 

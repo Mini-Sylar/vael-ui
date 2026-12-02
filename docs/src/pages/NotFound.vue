@@ -18,7 +18,7 @@
         <RouterLink to="/" class="cta-link">
           <Button>{{ t('notFound.home') }}</Button>
         </RouterLink>
-        <RouterLink to="/docs/getting-started" class="cta-link">
+        <RouterLink to="/docs/getting-started/" class="cta-link">
           <Button variant="outline">{{ t('nav.gettingStarted') }}</Button>
         </RouterLink>
       </div>

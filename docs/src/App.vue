@@ -20,7 +20,7 @@
           </Tag>
         </RouterLink>
         <nav class="main-nav" :aria-label="t('nav.mainNav')">
-          <RouterLink to="/docs/getting-started">{{ t('nav.gettingStarted') }}</RouterLink>
+          <RouterLink to="/docs/getting-started/">{{ t('nav.gettingStarted') }}</RouterLink>
           <a href="https://github.com/Mini-Sylar/vael-ui" target="_blank" rel="noreferrer">{{
             t('nav.github')
           }}</a>
@@ -192,11 +192,22 @@
       magnify
       tooltips
     />
-    <Tour v-model:open="dockTourOpen" :steps="dockTourSteps" :scroll-into-view="false" />
-    <Tour v-model:open="settingTourOpen" :steps="settingTourSteps" :scroll-into-view="false" />
-    <Tour v-model:open="whatsNewOpen" :steps="whatsNewSteps" />
+    <Tour
+      v-if="toursUsed"
+      v-model:open="dockTourOpen"
+      :steps="dockTourSteps"
+      :scroll-into-view="false"
+    />
+    <Tour
+      v-if="toursUsed"
+      v-model:open="settingTourOpen"
+      :steps="settingTourSteps"
+      :scroll-into-view="false"
+    />
+    <Tour v-if="toursUsed" v-model:open="whatsNewOpen" :steps="whatsNewSteps" />
 
     <BottomSheet
+      v-if="settingsSheetUsed"
       v-model:open="mobileSettingsOpen"
       :title="t('header.settings')"
       width="md"
@@ -307,11 +318,14 @@
          nothing at all. Toaster's own page runs a second, page-local
          instance to demo its props live — since the toast queue is a real
          singleton, both would render every fired toast, so this one steps
-         aside there. -->
-    <TooltipHost />
-    <DialogHost />
-    <PopoverHost />
-    <Toaster v-if="!isToasterPage" />
+         aside there. They teleport to <body>, which the prerendered page doesn't carry, so they
+         mount after hydration. -->
+    <template v-if="hostsMounted">
+      <TooltipHost />
+      <DialogHost />
+      <PopoverHost />
+      <Toaster v-if="!isToasterPage" />
+    </template>
   </ConfigProvider>
 </template>
 
@@ -332,7 +346,6 @@ import {
   PhTag,
 } from '@phosphor-icons/vue'
 import {
-  BottomSheet,
   Button,
   ConfigProvider,
   DialogHost,
@@ -348,7 +361,6 @@ import {
   Tag,
   Toaster,
   TooltipHost,
-  Tour,
   useColorScheme,
 } from 'vael-ui'
 import type { ColorSchemeMode, DockItemData, LoaderType, TourStep } from 'vael-ui'
@@ -365,11 +377,14 @@ import { docsSettingsKey } from './docsSettings'
 import SupportMenu from './components/SupportMenu.vue'
 import Logo from './components/Logo.vue'
 import { setLocale, SUPPORTED_LOCALES, type Locale } from './i18n'
-import { defaultVariant, primaryColor, readableAccent } from './preferences'
+import { defaultVariant, primaryColor, readableAccent, restorePreferences } from './preferences'
 import { useHead } from '@unhead/vue'
 
 // Lazy: it pulls in motion, which the rest of the shell doesn't need up front.
 const ThemeSwatches = defineAsyncComponent(() => import('./components/ThemeSwatches.vue'))
+// Tours and the phone settings sheet load the first time they open, not with the first paint.
+const Tour = defineAsyncComponent(() => import('./components/LazyTour.vue'))
+const BottomSheet = defineAsyncComponent(() => import('./components/LazyBottomSheet.vue'))
 
 const version = shallowRef(__VAEL_UI_VERSION__)
 
@@ -424,10 +439,17 @@ const router = useRouter()
 // Pages behind the links on screen load while idle, so navigating doesn't wait on the network.
 let rescanLinks = () => {}
 onMounted(() => (rescanLinks = prefetchPages(router)))
-const canonicalUrl = computed(() => `https://vael-ui.dev${route.path}`)
+
+const hostsMounted = shallowRef(false)
+onMounted(() => (hostsMounted.value = true))
+onMounted(restorePreferences)
+// The folder address (/forms/): the one the server answers without a redirect.
+const canonicalUrl = computed(() => `https://vael-ui.dev${route.path.replace(/\/?$/, '/')}`)
 
 useHead({
-  titleTemplate: (title) => (title ? `${title} — Vael-ui` : 'Vael-ui'),
+  // index.html's own <title>Vael-ui</title> arrives here too: it means no page title.
+  titleTemplate: (title) =>
+    title && title !== 'Vael-ui' ? `${title} — Vael-ui` : 'Vael-ui — A Vue 3 UI library',
   link: [{ rel: 'canonical', href: () => canonicalUrl.value }],
   meta: [
     {
@@ -493,7 +515,8 @@ const mobileSettingsOpen = shallowRef(false)
 
 const i18n = useI18n()
 const { t } = i18n
-const locale = useLocalStorage<Locale>('vael-ui-docs-locale', 'en')
+// Saved choices apply once hydrated (initOnMounted): the first render matches the prerendered page.
+const locale = useLocalStorage<Locale>('vael-ui-docs-locale', 'en', { initOnMounted: true })
 watch(
   locale,
   (l) => {
@@ -679,7 +702,6 @@ const radiusItems = [
   { label: t('header.radiusPill'), value: '999px' },
 ]
 function initialRadiusChoice(): string {
-  if (typeof localStorage === 'undefined') return 'default'
   try {
     const saved = localStorage.getItem('vael-ui-docs-radius')
     return saved && radiusItems.some((item) => item.value === saved) ? saved : 'default'
@@ -687,7 +709,8 @@ function initialRadiusChoice(): string {
     return 'default'
   }
 }
-const radiusChoice = shallowRef(initialRadiusChoice())
+const radiusChoice = shallowRef('default')
+onMounted(() => (radiusChoice.value = initialRadiusChoice()))
 watch(radiusChoice, (r) => {
   if (typeof localStorage !== 'undefined') localStorage.setItem('vael-ui-docs-radius', r)
 })
@@ -703,7 +726,8 @@ function storedFontSize(): number {
     return 14
   }
 }
-const fontSize = shallowRef(typeof localStorage === 'undefined' ? 14 : storedFontSize())
+const fontSize = shallowRef(14)
+onMounted(() => (fontSize.value = storedFontSize()))
 watch(fontSize, (f) => {
   try {
     localStorage.setItem('vael-ui-docs-font-size', String(f))
@@ -712,11 +736,16 @@ watch(fontSize, (f) => {
 })
 
 // ConfigProvider defaults, so every component on the site follows them.
-const uiSize = useLocalStorage<'sm' | 'md' | 'lg'>('vael-ui-docs-size', 'md')
-const motion = useLocalStorage('vael-ui-docs-motion', true)
+const uiSize = useLocalStorage<'sm' | 'md' | 'lg'>('vael-ui-docs-size', 'md', {
+  initOnMounted: true,
+})
+const motion = useLocalStorage('vael-ui-docs-motion', true, { initOnMounted: true })
 // The header's motion menu: a preset style on every component, unless animations are off.
-const motionPreset = useLocalStorage<MotionPreset>('vael-ui-docs-motion-preset', 'default')
+const motionPreset = useLocalStorage<MotionPreset>('vael-ui-docs-motion-preset', 'default', {
+  initOnMounted: true,
+})
 const motionTune = useLocalStorage<MotionTune | null>('vael-ui-docs-motion-tune', null, {
+  initOnMounted: true,
   serializer: { read: (raw) => (raw ? JSON.parse(raw) : null), write: JSON.stringify },
 })
 const presetStyle = computed(() =>
@@ -730,7 +759,9 @@ const presetItems = computed(() =>
   MOTION_PRESETS.map((id) => ({ label: t(`motionDocs.presets.${id}.label`), value: id })),
 )
 const LOADER_TYPES: LoaderType[] = ['ring', 'dots', 'bars', 'comet', 'dither']
-const storedLoader = useLocalStorage<LoaderType>('vael-ui-docs-loader', 'ring')
+const storedLoader = useLocalStorage<LoaderType>('vael-ui-docs-loader', 'ring', {
+  initOnMounted: true,
+})
 // A stale or hand-edited value falls back to the ring rather than reaching the library.
 const loaderType = computed<LoaderType>({
   get: () => (LOADER_TYPES.includes(storedLoader.value) ? storedLoader.value : 'ring'),
@@ -770,6 +801,14 @@ async function startWhatsNew() {
   whatsNewOpen.value = true
 }
 const settingTourOpen = shallowRef(false)
+// Mounted from their first open on, so each keeps its closing motion afterwards.
+const toursUsed = shallowRef(false)
+watch(
+  () => dockTourOpen.value || whatsNewOpen.value || settingTourOpen.value,
+  (open) => open && (toursUsed.value = true),
+)
+const settingsSheetUsed = shallowRef(false)
+watch(mobileSettingsOpen, (open) => open && (settingsSheetUsed.value = true))
 const settingTourSteps = shallowRef<TourStep[]>([])
 // The tour hands focus back as it closes; the panel stays until your own next click or key.
 const holdSettings = shallowRef(false)

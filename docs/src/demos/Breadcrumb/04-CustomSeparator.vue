@@ -4,7 +4,7 @@
     <Breadcrumb aria-label="Breadcrumb with custom separator">
       <BreadcrumbItem href="/">Home</BreadcrumbItem>
       <BreadcrumbSeparator>/</BreadcrumbSeparator>
-      <BreadcrumbItem href="/docs">Docs</BreadcrumbItem>
+      <BreadcrumbItem href="/docs/getting-started/">Docs</BreadcrumbItem>
       <BreadcrumbSeparator>/</BreadcrumbSeparator>
       <BreadcrumbItem current>Breadcrumb</BreadcrumbItem>
     </Breadcrumb>
@@ -28,7 +28,7 @@ import type { BreadcrumbItemData } from 'vael-ui'
 
 const trail: BreadcrumbItemData[] = [
   { label: 'Home', attrs: { href: '/' } },
-  { label: 'Docs', attrs: { href: '/docs' }, current: false },
+  { label: 'Docs', attrs: { href: '/docs/getting-started/' }, current: false },
 ]
 </script>
 

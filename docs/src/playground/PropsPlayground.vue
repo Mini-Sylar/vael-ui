@@ -308,7 +308,9 @@
               <component :is="activeComponent" :key="resetKey" v-bind="boundProps">
                 <component :is="breadcrumbItemComponent" href="/">Home</component>
                 <component :is="breadcrumbSeparatorComponent" />
-                <component :is="breadcrumbItemComponent" href="/docs">Docs</component>
+                <component :is="breadcrumbItemComponent" href="/docs/getting-started/"
+                  >Docs</component
+                >
                 <component :is="breadcrumbSeparatorComponent" />
                 <component :is="breadcrumbItemComponent" current>Breadcrumb</component>
               </component>
@@ -979,8 +981,8 @@ const CONTROL_HELP: Record<string, string> = {
 
 // Where a hint's "?" leads, for the props a guide covers.
 const CONTROL_GUIDE: Record<string, string> = {
-  motion: '/docs/guides/animation-integration',
-  forceMount: '/docs/guides/animation-integration',
+  motion: '/docs/guides/animation-integration/',
+  forceMount: '/docs/guides/animation-integration/',
 }
 
 interface NamedControl {
@@ -2052,7 +2054,7 @@ const snippetParts = computed<{ extraAttrs?: string; children?: string[]; import
         children: [
           '<BreadcrumbItem href="/">Home</BreadcrumbItem>',
           '<BreadcrumbSeparator />',
-          '<BreadcrumbItem href="/docs">Docs</BreadcrumbItem>',
+          '<BreadcrumbItem href="/docs/getting-started/">Docs</BreadcrumbItem>',
           '<BreadcrumbSeparator />',
           '<BreadcrumbItem current>Breadcrumb</BreadcrumbItem>',
         ],

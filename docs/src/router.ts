@@ -5,7 +5,10 @@ import { DIRECTIVES } from './directivesTaxonomy'
 import { MOTION_CHAPTERS } from './motionChapters'
 import { FORMS_CHAPTERS } from './formsChapters'
 
-export const routes: RouteRecordRaw[] = [
+// Pages live at their folder (/forms/), the address the server answers without a redirect.
+const withSlash = (path: string) => (path.endsWith('/') || path.includes('(') ? path : `${path}/`)
+
+const pages: RouteRecordRaw[] = [
   { path: '/', name: 'home', component: () => import('./pages/Home.vue') },
   {
     path: '/docs/getting-started',
@@ -133,6 +136,12 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('./pages/NotFound.vue'),
   },
 ]
+
+export const routes = pages.map((record) =>
+  'redirect' in record && typeof record.redirect === 'string'
+    ? { ...record, path: withSlash(record.path), redirect: withSlash(record.redirect) }
+    : { ...record, path: withSlash(record.path) },
+) as RouteRecordRaw[]
 
 // `history` is intentionally omitted — ViteSSG supplies createMemoryHistory()
 // during static generation and createWebHistory() on the client itself.

@@ -18,7 +18,7 @@ import { PhFolder, PhHouse } from '@phosphor-icons/vue'
 
 const itemsData: BreadcrumbItemData[] = [
   { label: 'Home', icon: PhHouse, attrs: { href: '/' } },
-  { label: 'Docs', icon: PhFolder, attrs: { href: '/docs' } },
+  { label: 'Docs', icon: PhFolder, attrs: { href: '/docs/getting-started/' } },
   { label: 'Breadcrumb' },
 ]
 </script>

@@ -8,7 +8,7 @@
     <Breadcrumb aria-label="Composed breadcrumb">
       <BreadcrumbItem href="/">Home</BreadcrumbItem>
       <BreadcrumbSeparator />
-      <BreadcrumbItem href="/docs">Docs</BreadcrumbItem>
+      <BreadcrumbItem href="/docs/getting-started/">Docs</BreadcrumbItem>
       <BreadcrumbSeparator />
       <BreadcrumbItem current>Breadcrumb</BreadcrumbItem>
     </Breadcrumb>

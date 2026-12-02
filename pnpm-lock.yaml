@@ -300,6 +300,9 @@ importers:
       '@mdream/js':
         specifier: 2.2.1
         version: 2.2.1
+      '@phosphor-icons/core':
+        specifier: ^2.1.1
+        version: 2.1.1
       '@vitejs/plugin-vue':
         specifier: ^6.1.1
         version: 6.1.1(vite@8.4.1(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(vue@3.6.0-rc.17(typescript@6.0.3))
@@ -312,9 +315,6 @@ importers:
       vite:
         specifier: ^8.4.1
         version: 8.4.1(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
-      vite-ssg-sitemap:
-        specifier: ^0.11.1
-        version: 0.11.1
       vue-component-meta:
         specifier: 3.3.14
         version: 3.3.14(typescript@6.0.3)
@@ -1572,6 +1572,9 @@ packages:
     engines: {node: '>= 10.0.0'}
     bundledDependencies:
       - napi-wasm
+
+  '@phosphor-icons/core@2.1.1':
+    resolution: {integrity: sha512-v4ARvrip4qBCImOE5rmPUylOEK4iiED9ZyKjcvzuezqMaiRASCHKcRIuvvxL/twvLpkfnEODCOJp5dM4eZilxQ==}
 
   '@phosphor-icons/vue@2.2.1':
     resolution: {integrity: sha512-3RNg1utc2Z5RwPKWFkW3eXI/0BfQAwXgtFxPUPeSzi55jGYUq16b+UqcgbKLazWFlwg5R92OCLKjDiJjeiJcnA==}
@@ -4811,9 +4814,6 @@ packages:
       vue-tsc:
         optional: true
 
-  vite-ssg-sitemap@0.11.1:
-    resolution: {integrity: sha512-/zrSDzHJCHuj83wp9sLS1uQ7+y378wEY7QSZPIX3W9rejDXTM6FPD2jRByBuqHvd+MWGPk8P+NdeDtn1IjDZmA==}
-
   vite-ssg@29.0.0:
     resolution: {integrity: sha512-vhrTCptYxV+3SgCcO1jJa1K9CfPLvGbM5bGV0sBclHIRawXWxHNJZxddf+YvDUxFUZ8tj4C2qJtTxl76Gf8ZuQ==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
@@ -6325,6 +6325,8 @@ snapshots:
     dependencies:
       is-glob: 4.0.3
       picomatch: 4.0.7
+
+  '@phosphor-icons/core@2.1.1': {}
 
   '@phosphor-icons/vue@2.2.1(vue@3.6.0-rc.17(typescript@6.0.3))':
     dependencies:
@@ -9671,8 +9673,6 @@ snapshots:
       oxlint: 1.96.0
       typescript: 6.0.3
       vue-tsc: 3.3.14(typescript@6.0.3)
-
-  vite-ssg-sitemap@0.11.1: {}
 
   vite-ssg@29.0.0(@oxc-project/types@0.160.0)(beasties@0.5.7)(esbuild@0.28.2)(lightningcss@1.33.0)(rolldown@1.3.4)(rollup@4.69.1)(vite@8.4.1(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(vue-router@5.6.0(@vue/compiler-sfc@3.6.0-rc.17)(esbuild@0.28.2)(rolldown@1.3.4)(rollup@4.69.1)(vite@8.4.1(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(vue@3.6.0-rc.17(typescript@6.0.3)))(vue@3.6.0-rc.17(typescript@6.0.3)):
     dependencies:

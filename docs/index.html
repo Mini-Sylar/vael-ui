@@ -5,11 +5,14 @@
     <link rel="expect" href="#painted" blocking="render" />
     <!-- Pins @layer order first, before Vite's chunked component CSS can establish it wrong. -->
     <link rel="stylesheet" href="/layer-order.css" />
-    <meta name="theme-color" content="#ffffff" />
     <!-- Restore saved appearance before the statically rendered app can paint. -->
     <script>
       var prefersDark = matchMedia('(prefers-color-scheme: dark)').matches
-      var themeColor = document.querySelector('meta[name="theme-color"]')
+      // Made here, not in the head above: unhead reorders those tags, and this script ran before
+      // the meta it looked for.
+      var themeColor = document.createElement('meta')
+      themeColor.name = 'theme-color'
+      document.head.appendChild(themeColor)
       themeColor.content = prefersDark ? '#1f1f23' : '#ffffff'
       try {
         var storedTheme = localStorage.getItem('vael-ui-docs-theme')
@@ -75,6 +78,9 @@
           var shell = document.querySelector('.sidebar-shell')
           var box = shell && shell.querySelector('.sidebar-scroll')
           if (!box) return
+          // What this script sets differs from the app's first render on purpose: Vue keeps it.
+          shell.setAttribute('data-allow-mismatch', 'style')
+          box.setAttribute('data-allow-mismatch', 'class,style')
           var width = Number(localStorage.getItem('vael-ui-docs-sidebar-width'))
           if (width > 0) shell.style.inlineSize = width + 'px'
           var seen = JSON.parse(localStorage.getItem('vael-ui-docs-seen-new-components') || '[]')
@@ -127,6 +133,7 @@
             fill.style.translate = '0px ' + (rowBox.top - listRect.top - list.clientTop) + 'px'
             fill.style.transitionDuration = '0ms'
             fill.style.blockSize = rowBox.height + 'px'
+            fill.setAttribute('data-allow-mismatch', 'style')
           }
           // The bar, placed as useGlidingIndicator places it, without its fade.
           var bar = box.querySelector('.sidebar-indicator')
@@ -142,6 +149,7 @@
             }
             at = parent && box.contains(parent) ? parent : null
           }
+          bar.setAttribute('data-allow-mismatch', 'style')
           bar.style.transition = 'none'
           bar.style.opacity = '1'
           bar.style.left = left - 8 + 'px'

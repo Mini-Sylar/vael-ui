@@ -27,7 +27,7 @@ import './style.css'  // your base layer, loads first"
     <i18n-t keypath="stylingLayers.overrideNote" tag="p" scope="global">
       <template #code><code>ui</code></template>
       <template #link>
-        <RouterLink to="/docs/guides/tailwind">{{
+        <RouterLink to="/docs/guides/tailwind/">{{
           t('stylingLayers.overrideNoteLink')
         }}</RouterLink>
       </template>

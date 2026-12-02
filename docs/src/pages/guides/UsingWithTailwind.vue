@@ -5,7 +5,7 @@
       <template #layer><code>@layer ui-components</code></template>
       <template #important><code>!important</code></template>
       <template #link>
-        <RouterLink to="/docs/guides/styling-and-layers">{{
+        <RouterLink to="/docs/guides/styling-and-layers/">{{
           t('tailwind.layerNoteLink')
         }}</RouterLink>
       </template>
