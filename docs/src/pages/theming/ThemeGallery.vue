@@ -10,86 +10,89 @@
       </i18n-t>
     </header>
 
+    <div class="rail" role="group" :aria-label="t('theming.gallery.theme')">
+      <ThemeTile
+        v-for="value in THEME_IDS"
+        :key="value"
+        :theme="THEMES[value] as UiTheme"
+        :name="t(`theming.gallery.names.${value}`)"
+        :selected="id === value"
+        @select="id = value"
+      />
+    </div>
+
     <div class="bar">
       <SelectButton
-        v-model="id"
-        :items="themeItems"
+        v-model="screen"
+        :items="screenItems"
         :allow-empty="false"
-        :aria-label="t('theming.gallery.theme')"
+        :aria-label="t('theming.gallery.view')"
       />
-      <SelectButton
-        :model-value="resolvedMode"
-        :items="schemeItems"
-        :allow-empty="false"
-        :aria-label="t('theming.gallery.scheme')"
-        @update:model-value="(value) => setMode(value as 'light' | 'dark')"
-      />
-      <SelectButton
-        v-model="darkChoice"
-        :items="darkItems"
-        :disabled="!hasDark"
-        :allow-empty="false"
-        :aria-label="t('theming.gallery.dark')"
-      />
-    </div>
-    <Tabs
-      v-model:active="view"
-      :items="viewKeys"
-      :aria-label="t('theming.gallery.view')"
-      class="views"
-    >
-      <template #tab="{ item }">{{ viewLabel(item) }}</template>
-    </Tabs>
-
-    <div class="lab">
-      <ConfigProvider :theme="active">
-        <div ref="stage" class="stage" :data-style="id">
-          <ThemeStage v-if="view === 'glance'" :paint="paint" />
-          <ThemeSpecimens v-else :key="view" :category="view" :style="paint" />
-          <!-- Read back, so the list (outside the theme) can show what the theme resolved to. -->
-          <span
-            v-for="token in TOKENS"
-            :key="token.key"
-            class="probe"
-            :data-probe="token.key"
-            :style="{ background: `var(--ui-${token.css})` }"
-            aria-hidden="true"
-          />
-        </div>
-      </ConfigProvider>
-
-      <aside class="paints" :aria-label="t('theming.gallery.usedTitle')">
-        <h2>{{ t('theming.gallery.usedTitle') }}</h2>
-        <p class="hint">{{ t('theming.gallery.usedHint') }}</p>
-        <ul>
-          <li
-            v-for="token in TOKENS"
-            :key="token.key"
-            :class="{ on: shown === token.key }"
+      <!-- The colour keys: point at one to paint it pink in the window. -->
+      <ul class="keys" :aria-label="t('theming.gallery.usedTitle')">
+        <li v-for="token in TOKENS" :key="token.key">
+          <Button
+            variant="outline"
+            size="sm"
+            :pressed="pinned === token.key"
             @pointerenter="peek = token.key"
             @pointerleave="peek = null"
+            @focus="peek = token.key"
+            @blur="peek = null"
+            @update:pressed="(on) => (pinned = on ? token.key : null)"
           >
-            <Button
-              variant="ghost"
-              size="sm"
-              block
-              :ui="{ root: 'token' }"
-              :pressed="pinned === token.key"
-              :aria-describedby="`says-${token.key}`"
-              @update:pressed="(on) => (pinned = on ? token.key : null)"
-            >
-              <template #leading>
-                <span class="swatch" :style="{ background: colours[token.key] }" />
-              </template>
-              <code>{{ token.key }}</code>
-            </Button>
-            <span :id="`says-${token.key}`" class="says">{{
-              t(`theming.colours.keys.${token.key}`)
-            }}</span>
-          </li>
-        </ul>
-      </aside>
+            <template #leading>
+              <span class="swatch" :style="{ background: colours[token.key] }" />
+            </template>
+            <code>{{ token.key }}</code>
+          </Button>
+        </li>
+      </ul>
+      <div class="bar-end">
+        <SelectButton
+          v-if="hasDark && resolvedMode === 'dark'"
+          v-model="darkChoice"
+          :items="darkItems"
+          :allow-empty="false"
+          :aria-label="t('theming.gallery.dark')"
+        />
+        <SelectButton
+          :model-value="resolvedMode"
+          :items="schemeItems"
+          :allow-empty="false"
+          :aria-label="t('theming.gallery.scheme')"
+          @update:model-value="(value) => setMode(value as 'light' | 'dark')"
+        />
+      </div>
     </div>
+    <p class="says" aria-live="polite">
+      {{ shown ? t(`theming.colours.keys.${shown}`) : t('theming.gallery.usedHint') }}
+    </p>
+    <Tabs
+      v-if="screen === 'components'"
+      v-model:active="group"
+      :items="groupKeys"
+      :aria-label="t('theming.gallery.view')"
+      class="groups"
+    >
+      <template #tab="{ item }">{{ t(`taxonomy.${item}`) }}</template>
+    </Tabs>
+
+    <ConfigProvider :theme="active">
+      <div ref="stage" class="stage" :data-style="id" :style="paint">
+        <component :is="scenes[id] ?? StudioApp" v-if="screen === 'app'" />
+        <ThemeSpecimens v-else :key="group" :category="group" />
+        <!-- Read back, so the list (outside the theme) can show what the theme resolved to. -->
+        <span
+          v-for="token in TOKENS"
+          :key="token.key"
+          class="probe"
+          :data-probe="token.key"
+          :style="{ background: `var(--ui-${token.css})` }"
+          aria-hidden="true"
+        />
+      </div>
+    </ConfigProvider>
 
     <h2>{{ t('theming.gallery.sourceTitle') }}</h2>
     <p>{{ t('theming.gallery.sourceBody') }}</p>
@@ -98,6 +101,7 @@
 </template>
 
 <script setup lang="ts">
+import type { Component } from 'vue'
 import { computed, nextTick, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
 import { useHead } from '@unhead/vue'
 import { useI18n } from 'vue-i18n'
@@ -109,7 +113,9 @@ import GuideLayout from '../../components/GuideLayout.vue'
 import { useBreadcrumbSchema } from '../../composables/useBreadcrumbSchema'
 import { categories } from '../../taxonomy'
 import ThemeSpecimens from '../../theming/ThemeSpecimens.vue'
-import ThemeStage from '../../theming/ThemeStage.vue'
+import GitHubScene from '../../theming/gallery/GitHubScene.vue'
+import StudioApp from '../../theming/gallery/StudioApp.vue'
+import ThemeTile from '../../theming/gallery/ThemeTile.vue'
 import { THEMES, THEME_IDS, sourceOf } from '../../theming/themes'
 import type { ThemeId } from '../../theming/themes'
 
@@ -121,35 +127,43 @@ useBreadcrumbSchema(() => [
   { name: t('theming.gallery.title'), url: 'https://vael-ui.dev/theming/gallery/' },
 ])
 
+// Themes with their own scene; the rest show the rehearsal-room app.
+const scenes: Partial<Record<ThemeId, Component>> = { github: GitHubScene }
 const id = shallowRef<ThemeId>('material')
 // The same state the header's switch writes: the whole page changes scheme, as an app would.
 const { resolvedMode, setMode } = useColorScheme()
 
-const themeItems = computed(() =>
-  THEME_IDS.map((value) => ({ label: t(`theming.gallery.names.${value}`), value })),
-)
 const schemeItems = computed(() => [
   { label: t('header.light'), value: 'light' },
   { label: t('header.dark'), value: 'dark' },
 ])
-// One composed screen first, then every component by its category in the sidebar.
-const view = shallowRef('glance')
-const viewKeys = [
-  'glance',
-  ...categories.map((category) => category.key).filter((key) => key !== 'setup'),
-]
-const viewLabel = (key: string) =>
-  key === 'glance' ? t('theming.gallery.glance') : t(`taxonomy.${key}`)
-// The address keeps the theme and the group, so a link opens what you were looking at. Read after
+// A product first, then every component by its category in the sidebar.
+const screen = shallowRef<'app' | 'components'>('app')
+const screenItems = computed(() => [
+  { label: t('theming.gallery.app'), value: 'app' },
+  { label: t('theming.gallery.components'), value: 'components' },
+])
+const groupKeys = categories.map((category) => category.key).filter((key) => key !== 'setup')
+const group = shallowRef(groupKeys[0]!)
+// The address keeps the theme and the view, so a link opens what you were looking at. Read after
 // mount: the prerendered page always shows the first of each.
 const route = useRoute()
 const router = useRouter()
 onMounted(() => {
-  const { theme, view: group } = route.query
+  const { theme, view } = route.query
   if (typeof theme === 'string' && theme in THEMES) id.value = theme as ThemeId
-  if (typeof group === 'string' && viewKeys.includes(group)) view.value = group
-  watch([id, view], () =>
-    router.replace({ query: { ...route.query, theme: id.value, view: view.value } }),
+  if (typeof view === 'string' && groupKeys.includes(view)) {
+    screen.value = 'components'
+    group.value = view
+  }
+  watch([id, screen, group], () =>
+    router.replace({
+      query: {
+        ...route.query,
+        theme: id.value,
+        view: screen.value === 'app' ? 'app' : group.value,
+      },
+    }),
   )
 })
 const darkItems = computed(() => [
@@ -221,67 +235,66 @@ const paint = computed(() => {
   color: var(--ui-text-muted);
   text-wrap: pretty;
 }
+
+/* The themes, each a live look at itself; one row that scrolls on a narrow screen. */
+.rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(9rem, 1fr);
+  gap: 0.75rem;
+  margin-block-end: 1.25rem;
+  padding: 0.25rem;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.rail > * {
+  scroll-snap-align: start;
+}
+@media (min-width: 1100px) {
+  .rail {
+    grid-auto-columns: 1fr;
+    overflow: visible;
+  }
+}
 .bar {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
   gap: 0.75rem;
   margin-block-end: 1rem;
 }
-.views {
+.bar-end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.groups {
   margin-block-end: 1rem;
 }
-.lab {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 17rem;
-  gap: 1.25rem;
-  align-items: start;
-}
-@media (max-width: 1000px) {
-  .lab {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 
-/* The page the theme sits on: its own background, when it has one. */
+/* The canvas: the app on the page the theme draws, framed so it reads as a window. */
 .stage {
   position: relative;
+  margin-block-end: 2rem;
   border-radius: 1rem;
-  outline: 1px solid color-mix(in oklch, currentColor 12%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in oklch, currentColor 12%, transparent),
+    0 12px 32px -12px color-mix(in oklch, black 22%, transparent);
   overflow: clip;
   background: var(--ui-background, transparent);
 }
 
-.paints h2 {
-  margin: 0 0 0.25rem;
-  font-size: 1rem;
-}
-.hint {
-  margin: 0 0 0.75rem;
-  color: var(--ui-text-muted);
-  font-size: 0.8125rem;
-}
-.paints ul {
-  display: grid;
-  gap: 0.25rem;
+.keys {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.375rem;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-.paints li {
-  display: grid;
-  gap: 0.125rem;
-  padding: 0.5rem 0.625rem;
-  border-radius: 0.5rem;
-  transition: background-color 120ms ease;
-}
-.paints li.on {
-  background: color-mix(in oklch, #ff2d95 10%, transparent);
-}
-.paints :deep(.token) {
-  justify-content: start;
-  block-size: auto;
-  padding: 0.125rem 0.25rem;
-  font-size: inherit;
 }
 .swatch {
   flex: none;
@@ -291,10 +304,11 @@ const paint = computed(() => {
   box-shadow: inset 0 0 0 1px color-mix(in oklch, currentColor 22%, transparent);
 }
 .says {
-  padding-inline-start: 1.5rem;
+  margin: 0 0 1rem;
+  min-block-size: 1.4em;
+  text-align: center;
   color: var(--ui-text-muted);
   font-size: 0.8125rem;
-  line-height: 1.4;
   text-wrap: pretty;
 }
 </style>

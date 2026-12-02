@@ -333,7 +333,7 @@
     },
     "gallery": {
       "title": "Theme gallery",
-      "lede": "Ten themes, each shown on every vael-ui component. Pick a theme, pick a group of components, and switch between light and dark.",
+      "lede": "The same app and the same components in nine themes. Only the object passed to ConfigProvider changes. Pick one, try the app, then check every component.",
       "ledeGuide": "A theme is one object passed to ConfigProvider. {link} explains every key.",
       "ledeLink": "The theming guide",
       "theme": "Theme",
@@ -341,8 +341,7 @@
       "dark": "Dark colours",
       "auto": "Inverted",
       "themeOwn": "Theme’s own",
-      "view": "Components shown",
-      "glance": "At a glance",
+      "view": "View",
       "names": {
         "standard": "Default",
         "ledger": "Ledger",
@@ -352,12 +351,14 @@
         "skeuomorphic": "Skeuomorphic",
         "soft": "Soft",
         "brutalist": "Brutalist",
-        "terminal": "Terminal"
+        "github": "GitHub"
       },
-      "usedTitle": "Where each colour is used",
-      "usedHint": "Hover a key to highlight where it’s used, in pink. Click the key to keep the highlight on.",
+      "usedTitle": "Where each colour goes",
+      "usedHint": "Point at a key to paint it pink wherever it is used. Press it to keep it painted.",
       "sourceTitle": "Theme source",
-      "sourceBody": "This is the theme’s whole file. Copy it into your app and change what you need."
+      "sourceBody": "This is the theme’s whole file. Copy it into your app and change what you need.",
+      "app": "The app",
+      "components": "Every component"
     },
     "reference": {
       "title": "Theme reference",

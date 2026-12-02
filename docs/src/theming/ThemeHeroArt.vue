@@ -21,7 +21,7 @@ import type { UiTheme } from 'vael-ui'
 import { THEMES } from './themes'
 
 // Starts as the docs look (what the prerendered page shows), runs through four themes once, and rests.
-const LOOKS = ['standard', 'material', 'candy', 'brutalist', 'terminal'] as const
+const LOOKS = ['standard', 'material', 'candy', 'brutalist', 'github'] as const
 const at = shallowRef(0)
 const theme = computed(() => THEMES[LOOKS[at.value]!] as UiTheme)
 const next = () => (at.value = (at.value + 1) % LOOKS.length)

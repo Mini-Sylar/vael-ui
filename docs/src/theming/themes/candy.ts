@@ -82,7 +82,14 @@ export const candy = {
     option: { checked: { color: 'var(--ui-primary-contrast)' } },
   },
   tabs: {
-    root: { ...block, borderRadius: 'var(--ui-radius)', padding: '3px' },
+    // Tabs draw no border of their own, so the style is set here too.
+    root: {
+      ...block,
+      borderStyle: 'solid',
+      borderColor: 'var(--ui-border)',
+      borderRadius: 'var(--ui-radius)',
+      padding: '3px',
+    },
     indicator: { background: '#ffd84d', dark: { background: '#7a5c00' } },
   },
   switch: { track: { borderWidth: line, checked: { background: 'var(--ui-primary)' } } },

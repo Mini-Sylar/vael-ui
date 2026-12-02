@@ -37,7 +37,13 @@ export const soft = {
     variant: {
       primary: { root: { ...flat, color: 'var(--ui-primary)' } },
       danger: { root: { ...flat, color: 'var(--ui-danger)' } },
-      ghost: { root: { boxShadow: 'none' } },
+      // The chosen item sinks into the surface, like a pressed key.
+      ghost: {
+        root: {
+          boxShadow: 'none',
+          pressed: { boxShadow: pressedSmall, color: 'var(--ui-primary)' },
+        },
+      },
       link: { root: { boxShadow: 'none' } },
       text: { root: { boxShadow: 'none' } },
     },

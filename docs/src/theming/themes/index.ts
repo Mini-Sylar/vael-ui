@@ -1,12 +1,12 @@
 import { brutalist } from './brutalist'
 import { candy } from './candy'
+import { github } from './github'
 import { ledger } from './ledger'
 import { material } from './material'
 import { metro } from './metro'
 import { skeuomorphic } from './skeuomorphic'
 import { soft } from './soft'
 import { standard } from './standard'
-import { terminal } from './terminal'
 
 export const THEMES = {
   standard,
@@ -15,7 +15,7 @@ export const THEMES = {
   material,
   soft,
   brutalist,
-  terminal,
+  github,
   metro,
   skeuomorphic,
 }

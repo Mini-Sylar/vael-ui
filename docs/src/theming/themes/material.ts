@@ -41,6 +41,11 @@ export const material = {
       focus: { borderColor: 'var(--ui-primary)', boxShadow: 'inset 0 -2px 0 var(--ui-primary)' },
     },
   },
+  // A prefix or suffix joins the underlined field as a filled cell with a line under it.
+  field: {
+    prepend: { borderWidth: '0 0 1px', borderStartStartRadius: '4px', borderEndStartRadius: 0 },
+    append: { borderWidth: '0 0 1px', borderStartEndRadius: '4px', borderEndEndRadius: 0 },
+  },
   // A segmented button: outlined, the chosen segment filled with the secondary container.
   selectButton: {
     root: { background: 'transparent', border: '1px solid var(--ui-border)' },

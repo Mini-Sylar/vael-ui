@@ -54,7 +54,15 @@ export const skeuomorphic = {
           textShadow: '0 -1px 0 rgb(0 0 0 / .35)',
         },
       },
-      ghost: { root: { background: 'transparent', boxShadow: 'none', textShadow: 'none' } },
+      ghost: {
+        root: {
+          background: 'transparent',
+          boxShadow: 'none',
+          textShadow: 'none',
+          // The chosen item is a key held down: darker, with a shadow inside the top edge.
+          pressed: { background: 'var(--ui-muted)', boxShadow: 'inset 0 1px 3px rgb(0 0 0 / .3)' },
+        },
+      },
     },
   },
   input: { root: { boxShadow: 'inset 0 2px 3px rgb(0 0 0 / .22)' } },
