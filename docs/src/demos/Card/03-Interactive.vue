@@ -8,7 +8,7 @@
       one control.
     </p>
     <div class="row">
-      <Card as="a" href="https://vuejs.org" target="_blank" rel="noopener" title="Read the docs">
+      <Card as="a" :href="docs" target="_blank" rel="noopener" title="Read the docs">
         <p class="panel-text">
           Opens in a new tab, hover/press feedback comes from <code>as="a"</code> alone.
         </p>
@@ -24,5 +24,6 @@
 import { shallowRef } from 'vue'
 import { Card } from 'vael-ui'
 
+const docs = 'https://vuejs.org'
 const runs = shallowRef(0)
 </script>
