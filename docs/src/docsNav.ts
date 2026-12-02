@@ -46,6 +46,10 @@ export const FORMS_ROUTES = [
   })),
   { routeName: 'forms-api', labelKey: 'formsDocs.nav.api' },
 ] as const
+// Ideas being tried: nothing here is promised, and it can change or go.
+export const EXPERIMENTAL_ROUTES = [
+  { routeName: 'experimental-themes', labelKey: 'experimentalDocs.nav.themes' },
+] as const
 // Composables (`use…`) hold state in a component; utilities are plain functions you call anywhere.
 const MOTION_COMPOSABLES = [
   'useAnimate',
@@ -66,7 +70,7 @@ const MOTION_UTILITIES = ['springEasing', 'mapRange', 'settled']
 // The directives that move things, listed in Motion's sidebar too.
 const MOTION_DIRECTIVES = ['vAnimate', 'vHoverIndicator', 'vDraggable']
 
-export type DocsMode = 'components' | 'composables' | 'motion' | 'forms'
+export type DocsMode = 'components' | 'composables' | 'motion' | 'forms' | 'experimental'
 export interface DocsNavItem {
   label: string
   value: string
@@ -104,10 +108,22 @@ export function valueFor(
   if (GUIDE_ROUTES.some((g) => g.routeName === to.name)) return guideValue(to.name as string)
   if (MOTION_ROUTES.some((g) => g.routeName === to.name)) return guideValue(to.name as string)
   if (FORMS_ROUTES.some((g) => g.routeName === to.name)) return guideValue(to.name as string)
+  if (EXPERIMENTAL_ROUTES.some((g) => g.routeName === to.name)) return guideValue(to.name as string)
   return null
 }
 
 export function navSections(mode: DocsMode, t: (key: string) => string): DocsNavSection[] {
+  if (mode === 'experimental') {
+    return [
+      {
+        label: t('experimentalDocs.nav.experimental'),
+        items: EXPERIMENTAL_ROUTES.map((g) => ({
+          label: t(g.labelKey),
+          value: guideValue(g.routeName),
+        })),
+      },
+    ]
+  }
   if (mode === 'forms') {
     return [
       {

@@ -1309,6 +1309,60 @@
       }
     }
   },
+  "experimentalDocs": {
+    "mode": "Ideas we're trying",
+    "badge": "Experimental",
+    "nav": {
+      "experimental": "Experimental",
+      "themes": "Themes"
+    },
+    "themes": {
+      "title": "Themes",
+      "lede": "One typed object on ConfigProvider restyles every component. Write the light theme and dark follows; edit the dark part yourself when you want more control.",
+      "theme": "Theme",
+      "scheme": "Colour scheme",
+      "dark": "Dark mode",
+      "auto": "Auto",
+      "handTuned": "Hand-tuned",
+      "names": {
+        "standard": "Default",
+        "ledger": "Ledger",
+        "candy": "Candy",
+        "material": "Material",
+        "metro": "Metro",
+        "skeuomorphic": "Skeuomorphic",
+        "soft": "Soft",
+        "brutalist": "Brutalist",
+        "terminal": "Terminal",
+        "glass": "Glass"
+      },
+      "paintsTitle": "What each name paints",
+      "paintsHint": "Point at a name to paint it hot pink on the page. Press it to keep it.",
+      "paints": {
+        "background": "The page behind everything. Components never paint it; your app does, with var(--ui-background).",
+        "primary": "Your brand: the main button, focus rings, the selected state.",
+        "text": "Main text.",
+        "textMuted": "Quieter text: captions, placeholders, hints.",
+        "surface": "Every box: cards, dialogs, popovers, menus, fields and the selected pill. Not the page.",
+        "muted": "The soft fill behind secondary things: secondary buttons, a tab strip, hovers, badges.",
+        "border": "The line between things."
+      },
+      "sourceTitle": "The theme",
+      "sourceBody": "This is the whole file. It is a typed object you own: a typo in a name fails vue-tsc, and any colour you already pass around (a constant, var(), oklch) is accepted.",
+      "rulesTitle": "What you learn",
+      "rule1": "A key is the CSS variable's name without --ui-, in camelCase: textMuted is --ui-text-muted.",
+      "rule2": "Set a colour and everything that follows from it follows: dark mode, the hover shade, the firmer line.",
+      "rule3": "For what a colour can't say, style a component by its parts: its part names, states and variants are the ones it already has, and the values are CSS.",
+      "gapsTitle": "Not solved yet",
+      "gap1": "A brand colour does not flip in dark mode by itself: lightness is a design choice there. Greys do.",
+      "gap2": "Glass refraction and ripples are code, not CSS: a part's use runs a function on its element. It finds elements by watching the page; a later version would hand each part over itself.",
+      "gap3": "The page font and background are not part of a theme: they belong to your app.",
+      "gap4": "success, warning and info are not themed yet.",
+      "gap5": "Names like surface and muted say nothing on their own. The list above is the interim answer.",
+      "gap6": "One radius drives every shape. A component that needs its own takes it on a part, as the Material theme's pill buttons do.",
+      "gap7": "The glass lens is Chromium only, and over a busy backdrop it costs text contrast. Elsewhere the same theme falls back to a frosted fill, and asking for reduced transparency gives a solid one."
+    }
+  },
   "formsDocs": {
     "nav": {
       "forms": "Forms",

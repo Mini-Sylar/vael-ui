@@ -175,8 +175,10 @@ export { default as Toaster } from './components/Toaster/Toaster.vue'
 export type { ToasterPosition } from './components/Toaster/Toaster.vue'
 export { generateThemeCss, useThemedUi, themeKey, themeScopeKey } from './theme'
 export { ssrWindow, ssrDocument } from './ssr'
+export type { PartHook, PartStyle, UiThemeParts } from './themeParts'
 export type {
   UiTheme,
+  UiThemeDark,
   ButtonUi,
   ButtonGroupUi,
   SplitButtonUi,

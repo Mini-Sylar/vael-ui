@@ -28,6 +28,7 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
 import { PhArrowLeft, PhArrowRight } from '@phosphor-icons/vue'
 import {
+  EXPERIMENTAL_ROUTES,
   FORMS_ROUTES,
   FORMS_LINK,
   MOTION_LINK,
@@ -48,7 +49,9 @@ const mode = computed(() =>
       ? 'motion'
       : FORMS_ROUTES.some((page) => page.routeName === route.name)
         ? 'forms'
-        : 'components',
+        : EXPERIMENTAL_ROUTES.some((page) => page.routeName === route.name)
+          ? 'experimental'
+          : 'components',
 )
 // The row that opens the Motion section isn't a next page: the guides read straight on.
 const pages = computed(() =>

@@ -92,7 +92,7 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "gen": "node ../scripts/generate-resolver-manifest.mjs",
+    "gen": "node ../scripts/generate-resolver-manifest.mjs && node ../scripts/generate-theme-registry.mjs",
     "build": "pnpm gen && tsdown && node -e \"const fs = require('fs'); fs.copyFileSync('../../README.md', './README.md'); fs.copyFileSync('./src/layers.css', './dist/layers.css')\"",
     "dev": "pnpm gen && tsdown --watch --no-clean --no-report",
     "test": "pnpm gen && vitest run",

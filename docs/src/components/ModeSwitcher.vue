@@ -35,6 +35,7 @@ import { useI18n } from 'vue-i18n'
 import {
   PhCaretUpDown,
   PhCheck,
+  PhFlask,
   PhFunction,
   PhSquaresFour,
   PhTextbox,
@@ -77,6 +78,12 @@ const items = computed(() => [
     value: 'forms',
     icon: PhTextbox,
     description: t('formsDocs.mode'),
+  },
+  {
+    label: t('experimentalDocs.nav.experimental'),
+    value: 'experimental',
+    icon: PhFlask,
+    description: t('experimentalDocs.mode'),
   },
 ])
 const current = computed(() => items.value.find((item) => item.value === mode.value)!)

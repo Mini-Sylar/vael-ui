@@ -73,11 +73,11 @@
   .ui-input-el[data-ui-display='value'] {
     color: transparent;
   }
-  /* WebKit paints its own yellow/blue fill behind autofilled inputs and ignores a plain `background` override — an opaque inset shadow the size of the whole field is the only thing that actually beats it. Tokens, not literal colors, so this still matches the surface in dark mode; the absurd transition-delay is the standard trick to stop Chrome flashing its own color for one frame before this rule's shadow paints over it. */
+  /* The browser's autofill fill is held off by the long transition, so the field keeps its own look: a theme's
+     inset or gradient field stays whole instead of being painted over. */
   .ui-input-el:-webkit-autofill,
   .ui-input-el:-webkit-autofill:hover,
   .ui-input-el:-webkit-autofill:focus {
-    box-shadow: 0 0 0 1000px var(--ui-surface) inset;
     -webkit-text-fill-color: var(--ui-text);
     caret-color: var(--ui-text);
     transition: background-color 999999s ease-in-out 0s;

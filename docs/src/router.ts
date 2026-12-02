@@ -116,6 +116,11 @@ const pages: RouteRecordRaw[] = [
     component: () => import('./pages/forms/FormsApi.vue'),
   },
   {
+    path: '/experimental/themes',
+    name: 'experimental-themes',
+    component: () => import('./pages/experimental/Themes.vue'),
+  },
+  {
     path: '/components/:name',
     name: 'component',
     component: () => import('./pages/ComponentPage.vue'),

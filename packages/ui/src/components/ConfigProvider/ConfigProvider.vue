@@ -21,7 +21,7 @@
   </svg>
   <div
     :ref="holdStyle"
-    :data-ui-theme="themeCss ? scopeId : undefined"
+    :data-ui-theme="scoped ? scopeId : undefined"
     :data-ui-motion-style="motionStyle || motion === false || defaults.spring ? '' : undefined"
     style="display: contents"
     v-bind="$attrs"
@@ -31,7 +31,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, provide, shallowRef, toValue, useId, watchEffect } from 'vue'
+import {
+  computed,
+  inject,
+  onServerPrefetch,
+  provide,
+  shallowRef,
+  toValue,
+  useId,
+  watchEffect,
+} from 'vue'
 
 // Its class and attributes go on the wrapper around your content.
 defineOptions({ inheritAttrs: false })
@@ -39,7 +48,8 @@ import { messagesKey, resolveMessagesFromI18n } from '../../messages'
 import type { I18nInstance, PartialUiMessages } from '../../messages'
 import { classMergerKey } from '../../classes'
 import type { ClassMerger } from '../../classes'
-import { generateThemeCss, themeKey, themeScopeKey } from '../../theme'
+import { generateThemeCss, needsExtras, themeKey, themeScopeKey } from '../../theme'
+import { loadThemeExtras } from '../../themeExtrasLazy'
 import type { UiTheme } from '../../theme'
 import { defaultsKey, validLocale } from '../../config'
 import type { UiDefaults } from '../../config'
@@ -214,8 +224,23 @@ const springCss = computed(() => {
   const tokens = Object.entries(springTokens(spring.value))
   return `${scopeSelector} { ${tokens.map(([name, value]) => `${name}: ${value};`).join(' ')} }`
 })
+// Colours, dark mode and component parts are their own chunk, fetched when a theme first asks.
+const needsParts = computed(() => needsExtras(props.theme))
+const parts = shallowRef<typeof import('../../themeExtras')>()
+const loadParts = () => loadThemeExtras().then((module) => (parts.value = module))
+watchEffect(() => {
+  if (needsParts.value && !parts.value) void loadParts()
+})
+// On the server it is waited for, so the first paint already has it.
+onServerPrefetch(async () => {
+  if (needsParts.value) await loadParts()
+})
 const themeCss = computed(() => {
-  const theme = [props.theme ? generateThemeCss(props.theme, scopeSelector) : '', springCss.value]
+  const theme = [
+    props.theme ? generateThemeCss(props.theme, scopeSelector) : '',
+    props.theme && parts.value ? parts.value.extrasCss(props.theme, scopeSelector) : '',
+    springCss.value,
+  ]
     .filter(Boolean)
     .join('\n')
   if (defaults.value.motion !== false) return theme
@@ -224,6 +249,16 @@ const themeCss = computed(() => {
   const still = `${scopeSelector} [data-ui-appear], [data-ui-appear]${scopeSelector} { animation: none !important; }`
   return `${theme}\n${scopeSelector} { ${zero} }\n${still}`
 })
+// A theme with only a part hook writes no CSS, and still needs its scope to find the elements.
+const scoped = computed(() => !!themeCss.value || needsParts.value)
+// A part's `use` runs on its element for as long as the theme holds.
+watchEffect(
+  (onCleanup) => {
+    if (props.theme && parts.value)
+      onCleanup(parts.value.watchParts(props.theme as Record<string, unknown>, scopeSelector))
+  },
+  { flush: 'post' },
+)
 // `<` is the only character that can end a <style> early, and a theme value can be user input.
 const safeThemeCss = computed(() => themeCss.value.replace(/</g, '\\3c '))
 provide(
@@ -236,7 +271,7 @@ const inheritedScope = inject(themeScopeKey, undefined)
 provide(
   themeScopeKey,
   computed(() =>
-    themeCss.value
+    scoped.value
       ? inheritedScope?.value
         ? `${inheritedScope.value} ${scopeId}`
         : scopeId

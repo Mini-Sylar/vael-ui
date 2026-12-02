@@ -2,8 +2,24 @@ import { inject, normalizeStyle } from 'vue'
 import type { ComputedRef, InjectionKey, StyleValue } from 'vue'
 import { splitUiPart, useClassMerge } from './classes'
 import type { ClassValue, UiPartValue } from './classes'
+import type { UiThemeParts } from './themeParts'
 
-export interface UiTheme {
+/** @experimental What a theme can set for dark mode: the colours and the shadow, by the same names. */
+export interface UiThemeDark {
+  background?: string
+  primary?: string
+  danger?: string
+  text?: string
+  textMuted?: string
+  surface?: string
+  muted?: string
+  mutedHover?: string
+  border?: string
+  borderStrong?: string
+  panelShadow?: string
+}
+
+interface UiThemeBase {
   /** Any valid CSS color (hex, rgb(), hsl(), oklch(), a named color…). */
   primary?: string
   danger?: string
@@ -11,6 +27,39 @@ export interface UiTheme {
   radius?: string
   /** Component text size. Unset, components follow the root (`html`) font size. */
   fontSize?: string
+  /** @experimental The font of everything inside the provider. */
+  fontFamily?: string
+  /**
+   * @experimental The page behind everything: components don't paint it, your app does, with
+   * `var(--ui-background)`.
+   */
+  background?: string
+  /**
+   * @experimental Which schemes the theme is drawn for. `'dark'` or `'light'` keeps it as written in
+   * both (no flipping) and tells native controls. Unset, it flips with the page.
+   */
+  colorScheme?: 'light' | 'dark' | 'light dark'
+  /** @experimental Main text. */
+  text?: string
+  /** @experimental Quieter text: captions, placeholders, hints. */
+  textMuted?: string
+  /** @experimental The fill of every box: cards, dialogs, popovers, menus, fields and the selected pill. Not the page. */
+  surface?: string
+  /** @experimental The soft fill behind secondary things: secondary buttons, a tab strip, hovers, badges. */
+  muted?: string
+  /** @experimental `muted` on hover. Unset, it follows from `muted`. */
+  mutedHover?: string
+  /** @experimental The line between things. */
+  border?: string
+  /** @experimental A firmer line for controls and cards. Unset, it follows from `border`. */
+  borderStrong?: string
+  /** @experimental The shadow of cards, dialogs and popovers. */
+  panelShadow?: string
+  /**
+   * @experimental Dark mode. Colours you set above flip to dark by themselves (lightness
+   * inverts, hue and transparency stay); write one here to choose it yourself.
+   */
+  dark?: UiThemeDark
   /** App-wide default `ui` part-class/style overrides — same shape as each component's own `ui` prop. */
   button?: {
     ui?: Partial<{
@@ -523,6 +572,9 @@ export interface UiTheme {
   }
 }
 
+/** The theme a ConfigProvider takes: seeds, colours, dark, and the components it styles. */
+export type UiTheme = UiThemeBase & UiThemeParts
+
 // Each component's `ui` prop type, read off the theme so the two never drift apart.
 type ThemeUi<K extends keyof UiTheme> = NonNullable<
   NonNullable<UiTheme[K]> extends { ui?: infer U } ? U : never
@@ -805,7 +857,7 @@ function pickContrast(color: string): string {
   return luminance > 0.55 ? '#18181b' : '#fafafa'
 }
 
-function seedBlock(token: 'primary' | 'danger', seed: string) {
+export function seedBlock(token: 'primary' | 'danger', seed: string) {
   const contrast = pickContrast(seed)
   // A seeded danger fills buttons as-is; the dark preset's own darker fill
   // (--ui-danger-solid) is only for the default light-red danger.
@@ -885,4 +937,19 @@ export function generateThemeCss(theme: UiTheme, scope: string = ':root'): strin
     )
   }
   return parts.join('\n')
+}
+
+// The seeds and the `ui` classes are the core path. Everything else a theme can say (colours, dark,
+// component parts) is its own chunk, fetched the first time a theme asks for it.
+const CORE_KEYS = new Set(['primary', 'danger', 'radius', 'fontSize'])
+/** Whether a theme says more than seeds and `ui` classes. */
+export function needsExtras(theme: UiTheme | undefined): boolean {
+  if (!theme) return false
+  return Object.entries(theme).some(
+    ([key, value]) =>
+      !CORE_KEYS.has(key) &&
+      value !== undefined &&
+      (typeof value !== 'object' ||
+        (value !== null && Object.keys(value).some((part) => part !== 'ui'))),
+  )
 }

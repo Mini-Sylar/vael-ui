@@ -1,0 +1,237 @@
+import '../src/style.css'
+import { expect, test, vi } from 'vitest'
+import { render } from 'vitest-browser-vue'
+import ThemedPartsFixture from './fixtures/ThemedPartsFixture.vue'
+import { componentCss } from '../src/themeParts'
+import type { UiTheme } from '../src/theme'
+
+const el = (id: string) => document.querySelector(`[data-testid="${id}"]`)!
+const style = (id: string, pseudo?: string) => getComputedStyle(el(id), pseudo)
+
+async function mount(theme: UiTheme, inner?: UiTheme, css = true) {
+  const screen = await render(ThemedPartsFixture, { props: { theme, inner } })
+  await vi.waitFor(() => expect(document.querySelector('[data-ui-theme]')).not.toBeNull())
+  // The part styling is its own chunk: it lands once it has loaded.
+  if (css)
+    await vi.waitFor(() =>
+      expect(document.querySelector('body style')?.textContent ?? '').toContain('.ui-'),
+    )
+  return screen
+}
+
+test('a part is styled by its name, and a card outside the provider is left alone', async () => {
+  const screen = await mount({ card: { root: { outline: '3px solid rgb(1, 2, 3)' } } })
+  expect(style('card').outlineColor).toBe('rgb(1, 2, 3)')
+  expect(style('outside-card').outlineStyle).not.toBe('solid')
+  await screen.unmount()
+})
+
+test('a variant is keyed by the component’s own prop value', async () => {
+  const screen = await mount({
+    button: { variant: { secondary: { root: { color: 'rgb(9, 8, 7)' } } } },
+  })
+  expect(style('secondary').color).toBe('rgb(9, 8, 7)')
+  expect(style('primary').color).not.toBe('rgb(9, 8, 7)')
+  await screen.unmount()
+})
+
+test('a button’s background lands on the layer that paints it', async () => {
+  const screen = await mount({
+    button: { variant: { primary: { root: { background: 'rgb(10, 20, 30)' } } } },
+  })
+  await vi.waitFor(() =>
+    expect(style('primary', '::before').backgroundColor).toBe('rgb(10, 20, 30)'),
+  )
+  expect(style('secondary', '::before').backgroundColor).not.toBe('rgb(10, 20, 30)')
+  await screen.unmount()
+})
+
+test('a state is the component’s own: a checked switch’s track', async () => {
+  const screen = await mount({ switch: { track: { checked: { background: 'rgb(5, 6, 7)' } } } })
+  const track = () =>
+    getComputedStyle(
+      document.querySelector('[data-testid="switch"] .ui-switch-track, .ui-switch-track')!,
+    )
+  await vi.waitFor(() => expect(track().backgroundColor).toBe('rgb(5, 6, 7)'))
+  await screen.unmount()
+})
+
+test('a Dialog panel, which Teleports out of the provider, is still styled', async () => {
+  const screen = await mount({ dialog: { panel: { outline: '3px solid rgb(9, 8, 7)' } } })
+  await vi.waitFor(() => expect(document.querySelector('.ui-dialog-panel')).not.toBeNull())
+  expect(getComputedStyle(document.querySelector('.ui-dialog-panel')!).outlineColor).toBe(
+    'rgb(9, 8, 7)',
+  )
+  await screen.unmount()
+})
+
+test('a nested provider styles its own cards, and the outer one still reaches in', async () => {
+  const screen = await mount(
+    { card: { root: { outline: '2px solid rgb(1, 1, 1)' } } },
+    { card: { root: { outlineColor: 'rgb(2, 2, 2)' } } },
+  )
+  await vi.waitFor(() => expect(el('inner-card')).not.toBeNull())
+  expect(style('card').outlineColor).toBe('rgb(1, 1, 1)')
+  expect(style('inner-card').outlineColor).toBe('rgb(2, 2, 2)')
+  await screen.unmount()
+})
+
+test('a value that could close the block, or load something, is left out and named', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  // Every value is dropped, so nothing is written and there is no scope to wait for.
+  const theme: UiTheme = {
+    card: {
+      root: {
+        background: 'red; } body { display: none',
+        backgroundImage: 'url(https://example.invalid/x.png)',
+      },
+    },
+  }
+  const screen = await render(ThemedPartsFixture, { props: { theme } })
+  await vi.waitFor(() =>
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('theme.card.root.background')),
+  )
+  expect(getComputedStyle(document.body).display).not.toBe('none')
+  expect(style('card').backgroundImage).toBe('none')
+  warn.mockRestore()
+  await screen.unmount()
+})
+
+test('a state named after a media feature becomes that media query', () => {
+  const css = componentCss(
+    { card: { root: { reducedTransparency: { backdropFilter: 'none' } } } },
+    '[data-ui-theme~="a"]',
+    () => {},
+  ).join('\n')
+  expect(css).toContain('@media (prefers-reduced-transparency: reduce)')
+  expect(css).toContain('backdrop-filter: none')
+})
+
+test('a typo in a part, a state, a variant or a property fails the type check', () => {
+  // These lines are the test: vue-tsc rejects each one, so each carries an expected error.
+  const themes: UiTheme[] = [
+    // @ts-expect-error not a part of Button
+    { button: { rooot: { color: 'red' } } },
+    // @ts-expect-error not a state of Button
+    { button: { root: { hoover: { color: 'red' } } } },
+    // @ts-expect-error not a Button variant
+    { button: { variant: { primry: { root: { color: 'red' } } } } },
+    // @ts-expect-error not a CSS property
+    { button: { root: { colour: 'red' } } },
+  ]
+  expect(themes).toHaveLength(4)
+})
+
+test('a part’s use runs on its element once, and its cleanup runs when the provider goes', async () => {
+  const cleanup = vi.fn()
+  const use = vi.fn((_el: HTMLElement) => cleanup)
+  const screen = await mount({ card: { root: { use } } }, undefined, false)
+  await vi.waitFor(() => expect(use).toHaveBeenCalledTimes(1))
+  // The card outside the provider is not touched.
+  expect(use.mock.calls[0]![0]).toBe(el('card'))
+  expect(cleanup).not.toHaveBeenCalled()
+  await screen.unmount()
+  expect(cleanup).toHaveBeenCalledTimes(1)
+})
+
+test('use reaches a teleported Dialog panel', async () => {
+  const use = vi.fn()
+  const screen = await mount({ dialog: { panel: { use } } }, undefined, false)
+  await vi.waitFor(() => expect(use).toHaveBeenCalled())
+  expect((use.mock.calls[0]![0] as HTMLElement).classList.contains('ui-dialog-panel')).toBe(true)
+  await screen.unmount()
+})
+
+test('a themed button fill keeps a hover and a press of its own, unless you write them', () => {
+  const css = (theme: UiTheme) =>
+    componentCss(theme as Record<string, unknown>, '[x]', () => {}).join('\n')
+  const filled = css({ button: { root: { background: 'red' } } })
+  expect(filled).toContain(':hover:not(:disabled)::before { filter: brightness(0.94) }')
+  expect(filled).toContain(':active:not(:disabled)::before { filter: brightness(0.88) }')
+  const written = css({ button: { root: { background: 'red', hover: { background: 'blue' } } } })
+  expect(written).not.toContain('brightness(0.94)')
+  expect(css({ button: { root: { color: 'red' } } })).not.toContain('brightness')
+})
+
+test('a large radius rounds a checkbox, but never into a circle', async () => {
+  const screen = await mount({ radius: '20px' }, undefined, false)
+  const box = document.querySelector('.ui-checkbox-box') as HTMLElement
+  await vi.waitFor(() => expect(box.offsetWidth).toBeGreaterThan(0))
+  // A clamped radius reads back as its `min()`; an unclamped one as a plain 13px on an 18px box.
+  const radius = getComputedStyle(box).borderTopLeftRadius
+  expect(
+    radius.includes('min(') ||
+      radius.includes('%') ||
+      parseFloat(radius) <= box.offsetWidth * 0.25 + 0.01,
+  ).toBe(true)
+  await screen.unmount()
+})
+
+test('a teleported part is matched on its own, not inside its trigger', () => {
+  const css = componentCss({ select: { panel: { background: 'red' } } }, '[x]', () => {}).join('\n')
+  expect(css).toContain('[x] .ui-select-panel { background: red }')
+  expect(css).not.toContain('.ui-select-trigger .ui-select-panel')
+})
+
+test('a part’s dark styles land under both dark hooks, after its light ones', () => {
+  const css = componentCss(
+    { tabs: { indicator: { background: 'white', dark: { background: 'black' } } } },
+    '[x]',
+    () => {},
+  ).join('\n')
+  expect(css).toContain(
+    ":where(:root[data-theme='dark']) [x] .ui-tabs-indicator { background: black }",
+  )
+  expect(css).toContain(
+    "@media (prefers-color-scheme: dark) { :where(:root:not([data-theme='light'])) [x] .ui-tabs-indicator { background: black } }",
+  )
+  expect(css.indexOf('background: white')).toBeLessThan(css.indexOf('background: black'))
+})
+
+test('a variant can turn the base part’s use off for its own buttons', async () => {
+  const use = vi.fn()
+  const screen = await mount(
+    { button: { root: { use }, variant: { secondary: { root: { use: false } } } } },
+    undefined,
+    false,
+  )
+  await vi.waitFor(() => expect(use).toHaveBeenCalled())
+  const touched = use.mock.calls.map(([el]) => el as HTMLElement)
+  expect(touched).toContain(el('primary'))
+  expect(touched).not.toContain(el('secondary'))
+  await screen.unmount()
+})
+
+test('a variant’s style beats its base part’s dark style, as written', async () => {
+  document.documentElement.setAttribute('data-theme', 'dark')
+  const screen = await mount({
+    button: {
+      root: { color: 'rgb(1, 1, 1)', dark: { color: 'rgb(2, 2, 2)' } },
+      variant: { secondary: { root: { color: 'rgb(3, 3, 3)' } } },
+    },
+  })
+  await vi.waitFor(() => expect(style('primary').color).toBe('rgb(2, 2, 2)'))
+  expect(style('secondary').color).toBe('rgb(3, 3, 3)')
+  document.documentElement.removeAttribute('data-theme')
+  await screen.unmount()
+})
+
+test('a literal colour with no dark value is named, once, unless the theme is one scheme only', () => {
+  const warn = vi.fn()
+  componentCss(
+    { button: { variant: { secondary: { root: { background: '#c6f1ff' } } } } },
+    '[x]',
+    warn,
+  )
+  expect(warn).toHaveBeenCalledWith(
+    expect.stringContaining('button.variant.secondary.root.background'),
+  )
+  const quiet = vi.fn()
+  componentCss(
+    { button: { root: { background: 'var(--ui-muted)', color: '#111', dark: { color: '#eee' } } } },
+    '[x]',
+    quiet,
+  )
+  componentCss({ button: { root: { background: '#c6f1ff' } } }, '[x]', quiet, true)
+  expect(quiet).not.toHaveBeenCalled()
+})

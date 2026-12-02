@@ -130,6 +130,7 @@ import { NEW_COMPONENTS, NEW_BADGE_DAYS } from '../taxonomy'
 import { NEW_COMPOSABLES, composableCategories } from '../composablesTaxonomy'
 import {
   composableValue,
+  EXPERIMENTAL_ROUTES,
   FORMS_ROUTES,
   GUIDE_ROUTES,
   FORMS_LINK,
@@ -153,6 +154,7 @@ const router = useRouter()
 function modeFor(routeName: unknown, current: DocsMode): DocsMode | null {
   if (MOTION_ROUTES.some((g) => g.routeName === routeName)) return 'motion'
   if (FORMS_ROUTES.some((g) => g.routeName === routeName)) return 'forms'
+  if (EXPERIMENTAL_ROUTES.some((g) => g.routeName === routeName)) return 'experimental'
   if (routeName === 'composable') return current === 'motion' ? 'motion' : 'composables'
   if (routeName === 'directive') return current === 'motion' ? 'motion' : 'components'
   if (routeName === 'component' || GUIDE_ROUTES.some((g) => g.routeName === routeName))
@@ -165,7 +167,7 @@ const sidebarMode = shallowRef<DocsMode>(modeFor(route.name, 'components') ?? 'c
 // A mode switch moves the way the switcher reads: a mode further along comes in from the right,
 // one before it from the left. The old list goes first (`swap: 'wait'`), so two never overlap.
 // Never on the first render: no page loads moving.
-const ORDER: DocsMode[] = ['components', 'composables', 'motion', 'forms']
+const ORDER: DocsMode[] = ['components', 'composables', 'motion', 'forms', 'experimental']
 const switched = shallowRef(false)
 let step = 1
 watch(sidebarMode, (now, before) => {
@@ -210,6 +212,7 @@ watch(
 function goToMode(mode: DocsMode) {
   if (mode === 'motion') return router.push({ name: 'motion-overview' })
   if (mode === 'forms') return router.push({ name: 'forms-overview' })
+  if (mode === 'experimental') return router.push({ name: 'experimental-themes' })
   if (mode === 'composables') {
     const name = remembered('composable') ?? composableCategories[0]!.items[0]!
     return router.push({ name: 'composable', params: { name } })

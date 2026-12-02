@@ -18,14 +18,14 @@
     block-size: 1rem;
   }
   .ui-checkbox--sm .ui-checkbox-box {
-    border-radius: calc(var(--ui-radius) - 7px);
+    border-radius: min(calc(var(--ui-radius) - 7px), 25%);
   }
   .ui-checkbox--md .ui-checkbox-control {
     inline-size: 1.125rem;
     block-size: 1.125rem;
   }
   .ui-checkbox--md .ui-checkbox-box {
-    border-radius: calc(var(--ui-radius) - 6px);
+    border-radius: min(calc(var(--ui-radius) - 6px), 25%);
   }
   .ui-checkbox-input {
     position: absolute;

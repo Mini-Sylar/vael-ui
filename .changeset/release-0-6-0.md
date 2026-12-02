@@ -50,6 +50,7 @@
 - **useVirtualizer:** `scrollMargin` takes the px of content above the list in the same scroll container, such as a header or a form, so the rendered rows and `scrollToIndex` start where the list does. The row that holds focus stays rendered while it scrolls away, and Tab or Shift+Tab from outside the list reaches the first or last row, as in a list that renders every row. Pass `keepFocused: false` for a layout that places rows with spacers.
 
 - **useVirtualizer:** `listEl` keeps focus keeping and row measurement inside that list, so several lists can share one scroll container, and `scrollMargin` is measured for you when you leave it unset.
+- **ConfigProvider `theme` (experimental):** one typed object styles the whole app. Beyond `primary`, `danger`, `radius` and `fontSize` it takes the neutral colours by their variable names (`background`, `surface`, `muted`, `text`, `textMuted`, `border`, `panelShadow`) and `fontFamily`. Dark mode follows: the neutrals flip by themselves, `dark: { … }` chooses any of them yourself, and `colorScheme: 'dark'` keeps a theme drawn for one scheme. A component is styled by its `ui` part names, with states by their HTML and ARIA names and the component's own `variant` and `size` values: `button: { root: { borderRadius: '999px', hover: { … } }, variant: { ghost: { root: { … } } } }`. Part, state, variant and size names are read from each component, so a typo fails `vue-tsc` with `satisfies UiTheme`. A theme of seeds alone loads nothing extra; the rest is a 5 KB chunk fetched when a theme first uses it, and waited for on the server.
 
 ## Performance
 
@@ -64,6 +65,9 @@
 - **Popover, Menu, Select:** a closed one reads no layout when it mounts; its trigger is measured on the first open.
 - **Input, Combobox, DatePicker, Textarea:** text drawn as an overlay no longer forces a layout when it mounts; it is placed once layout is done, before the first paint.
 - **AnimatedNumber:** reads its direction from the `dir` attribute and no longer forces a style recalculation each time its value changes.
+- **useScrollProgress:** every instance on a page shares one frame: all of them measure, then all of them write. A page with many scroll-linked elements lays out once per frame instead of once per element.
+- **useAnimate:** the animation code is fetched when the composable is set up, so the first `animate()` starts on time instead of after a network round trip.
+- **Button:** an app that uses Button without ButtonGroup no longer loads ButtonGroup's CSS (1 KB).
 
 ## Fixes
 
@@ -116,3 +120,10 @@
 - **Dialog, Drawer, BottomSheet:** with `closeOnHistoryBack`, a link tapped inside the panel always opens its page. Before, closing the panel stepped history back, and when that step landed while the router was still loading the page (a route loaded on demand), the router dropped the navigation: the panel closed and nothing opened. Now a close made by the panel itself (Escape, ✕, the backdrop) steps back as before. A close made by your code leaves the panel's entry for the next page to take over, so back goes straight to the page before. With no page change, the next back press skips the entry.
 - **SwipeToReveal:** a closed row shows nothing of its actions. Before, a hairline of them showed along the row's edge or in its rounded corners. Focus still reveals them.
 - **Tree, Sortable:** a row dragged above the list's first row goes first. Before, the pointer above every row read as space past the end, and the row went last.
+- **useWheel:** a tap, or a touch the browser cancels, that stops it mid-flight rests it on the nearest item and reports `onSettle`. Before, it stayed between two items. One mouse-wheel notch settles once, after it has come to rest. A key press, `goTo` or a drag during a wheel scroll is no longer undone by the scroll's pending snap. An element that already exists when `useWheel` runs is measured before its rows are placed, and a tap leaves the element's own `user-select` alone.
+- **useDrag:** a tap that catches a thrown element reports `onRest` where it stopped, as a press off the `handle` does.
+- **usePanZoom:** a tap that catches content coming back from past an edge, or a pinch giving back from past `maxScale`, still lets it return inside its limits.
+- **useDragSelect:** with `spring`, a click while the band is settling ends that band. Before, `isDragging` stayed `true` and the band stayed on screen.
+- **mapRange:** an input range that runs downward (`[100, 0]`) maps along the line. Before, it returned the first output for every value.
+- **animate():** `finish()` called right after `animate()`, before its code has loaded, jumps to the end.
+- **useDrag, useWheel, usePanZoom, useDragSelect on the server:** a component that uses one no longer throws `window is not defined` when its scope is disposed during server rendering.
