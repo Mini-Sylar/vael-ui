@@ -360,7 +360,11 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
     }
     if (pointers.size > 0) return
     stopListening()
-    if (!committed) return tap(event)
+    if (!committed) {
+      // A press that caught it past an edge or a limit still lets it back inside.
+      release(false)
+      return tap(event)
+    }
     isDragging.value = false
     clickGuard.arm()
     // A cancelled touch carries no real position: the drag's own samples are all there is.
@@ -577,7 +581,8 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
     { immediate: true, flush: 'post' },
   )
 
-  if (getCurrentScope()) {
+  // Nothing to undo on the server, where there is no window.
+  if (getCurrentScope() && typeof window !== 'undefined') {
     onScopeDispose(() => {
       sx.destroy()
       sy.destroy()

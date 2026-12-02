@@ -10,6 +10,9 @@
 export function mapRange(value: number, from: readonly number[], to: readonly number[]): number {
   const n = Math.min(from.length, to.length)
   if (!n) return value
+  // A range that runs downward is the same line read from its other end.
+  if (n > 1 && from[n - 1]! < from[0]!)
+    return mapRange(value, from.slice(0, n).reverse(), to.slice(0, n).reverse())
   if (value <= from[0]!) return to[0]!
   for (let i = 1; i < n; i++) {
     if (value <= from[i]!) {

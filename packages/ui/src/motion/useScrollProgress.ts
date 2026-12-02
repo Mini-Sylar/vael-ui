@@ -46,6 +46,21 @@ function watchContent(root: Element, extra: Element | null | undefined, schedule
   }
 }
 
+// One frame for every instance: all of them measure before any of them writes, so the page lays
+// out once however many elements follow the scroll.
+const pending = new Set<() => () => void>()
+let frame = 0
+function flush() {
+  frame = 0
+  const writes = [...pending].map((measure) => measure())
+  pending.clear()
+  for (const write of writes) write()
+}
+function queue(measure: () => () => void) {
+  pending.add(measure)
+  frame ||= requestAnimationFrame(flush)
+}
+
 /**
  * The scroll position, from 0 to 1. With no target: the page (or `container`) from top to bottom.
  * With a target: its way through the viewport, by `offset`.
@@ -57,10 +72,8 @@ export function useScrollProgress(
   const progress = shallowRef(0)
   if (typeof window === 'undefined') return progress
   const vertical = options.axis !== 'x'
-  let frame = 0
 
   function measure() {
-    frame = 0
     const box = toValue(options.container) ?? null
     const scroller = box ?? document.scrollingElement ?? document.documentElement
     const scroll = vertical ? scroller.scrollTop : scroller.scrollLeft
@@ -93,9 +106,10 @@ export function useScrollProgress(
       to = at(last)
     }
     const span = to - from
-    progress.value = span ? Math.min(1, Math.max(0, (scroll - from) / span)) : scroll >= to ? 1 : 0
+    const next = span ? Math.min(1, Math.max(0, (scroll - from) / span)) : scroll >= to ? 1 : 0
+    return () => (progress.value = next)
   }
-  const schedule = () => (frame ||= requestAnimationFrame(measure))
+  const schedule = () => queue(measure)
 
   let stop: (() => void) | undefined
   watch(
@@ -111,13 +125,13 @@ export function useScrollProgress(
         window.removeEventListener('resize', schedule)
         unwatch()
       }
-      measure()
+      measure()()
     },
     { immediate: true, flush: 'post' },
   )
   onScopeDispose(() => {
     stop?.()
-    if (frame) cancelAnimationFrame(frame)
+    pending.delete(measure)
   })
   return progress
 }

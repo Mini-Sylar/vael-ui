@@ -93,6 +93,26 @@ test('stopped or paused after it ends, it stays at its end, not back at its star
   expect(el.style.opacity).not.toBe('0')
 })
 
+test('finish right after the call, before the player has loaded, still jumps to the end', async () => {
+  const el = box()
+  const start = performance.now()
+  const run = animate(el, { x: 100 }, { duration: 2000 })
+  run.finish()
+  await run
+  expect(performance.now() - start).toBeLessThan(500)
+  expect(el.style.translate).toBe('100px')
+})
+
+test('play right after pause, before the player has loaded, plays', async () => {
+  const el = box()
+  const run = animate(el, { x: 100 }, { duration: MS, easing: 'linear' })
+  run.pause()
+  run.play()
+  await wait(MS / 2)
+  expect(shownX(el)).toBeGreaterThan(10)
+  await run
+})
+
 test('with motion off it jumps to the end and resolves at once', async () => {
   render(() => h(ConfigProvider, { motion: false }, () => h('div', { class: 'inside' }, 'Hi')))
   await nextTick()

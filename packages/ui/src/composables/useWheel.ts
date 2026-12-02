@@ -266,6 +266,9 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
     } else {
       target = Math.min(last(), Math.max(0, i))
     }
+    // A key or goTo wins over a mouse wheel's pending snap.
+    clearTimeout(wheelTimer)
+    wheelTimer = 0
     const l = layout.value
     const to = l.clamp(l.pxOf(target))
     heading.value = target
@@ -285,6 +288,8 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
   let startPointer = 0
   let startPx = 0
   let committed = false
+  // The press stopped it mid-flight.
+  let caught = false
   // The px of the drag threshold not yet followed: the content starts under the finger, not 8 px
   // ahead of it, and catches up over the next few moves instead of jumping.
   let slack = 0
@@ -299,9 +304,12 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
     if (event.pointerType === 'mouse' && event.button !== 0) return
     pointerId = event.pointerId
     committed = false
+    caught = moving
     startPointer = along(event)
     // Catch it mid-flight: the pointer takes over from where the spring is.
     spring.stop()
+    window.clearTimeout(wheelTimer)
+    wheelTimer = 0
     startPx = px
     const el = toValue(options.el)
     const rect = el?.getBoundingClientRect()
@@ -351,15 +359,22 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
     window.removeEventListener('pointerup', onPointerup)
     window.removeEventListener('pointercancel', onPointerup)
     pointerId = null
-    const el = toValue(options.el)
-    if (el) el.style.userSelect = userSelect
-    if (!committed) return
-    isDragging.value = false
-    clickGuard.arm()
-    // A cancelled touch carries no real position: the drag's own samples are all there is.
-    if (event.type === 'pointerup') tracker.add(along(event))
+    if (!committed) {
+      // A press that stopped it mid-flight rests it on the nearest item; one at rest changes nothing.
+      if (!caught) {
+        moving = false
+        return
+      }
+    } else {
+      const el = toValue(options.el)
+      if (el) el.style.userSelect = userSelect
+      isDragging.value = false
+      clickGuard.arm()
+      // A cancelled touch carries no real position: the drag's own samples are all there is.
+      if (event.type === 'pointerup') tracker.add(along(event))
+    }
     // px/ms along the axis → px/s, the other way round (dragging forward is toward row 0).
-    const pxPerSecond = (-tracker.velocity() * 1000 * dir()) / scale
+    const pxPerSecond = committed ? (-tracker.velocity() * 1000 * dir()) / scale : 0
     const l = layout.value
     const reduced = prefersReducedMotion()
     // Where it would stop if left to coast (Apple's projection), then where it rests near that.
@@ -425,6 +440,11 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
     if (outward) {
       // At an end with the wheel still pushing (trackpad momentum): one small stretch that comes
       // straight back. Holding it out until the events stop reads as sticking, then sliding in.
+      window.clearTimeout(wheelTimer)
+      wheelTimer = window.setTimeout(() => {
+        wheelTimer = 0
+        goTo(Math.round(rowNow() / snapEvery()) * snapEvery())
+      }, WHEEL_IDLE)
       if (!bounced) {
         bounced = true
         const settle = springs().end
@@ -436,11 +456,6 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
         heading.value = l.rowAt(sign > 0 ? l.hi : l.lo)
         spring.set(sign > 0 ? l.hi : l.lo, { ...settle, velocity: sign * w * Math.E * stretch })
       }
-      window.clearTimeout(wheelTimer)
-      wheelTimer = window.setTimeout(() => {
-        wheelTimer = 0
-        goTo(Math.round(rowNow() / snapEvery()) * snapEvery())
-      }, WHEEL_IDLE)
       return
     }
     spring.stop()
@@ -458,7 +473,7 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
       ? px + moved
       : Math.min(l.hi + stretch, Math.max(l.lo - stretch, soft(px + moved)))
     heading.value = l.rowAt(next)
-    spring.jump(next)
+    // The snap is pending before the jump, so the jump's frame isn't taken for rest.
     window.clearTimeout(wheelTimer)
     wheelTimer = window.setTimeout(
       () => {
@@ -468,6 +483,7 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
       },
       !loops() && (next < l.lo - 0.5 || next > l.hi + 0.5) ? WHEEL_IDLE_STRETCHED : WHEEL_IDLE,
     )
+    spring.jump(next)
   }
 
   function onKeydown(event: KeyboardEvent) {
@@ -499,6 +515,21 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
     viewport.value = axis() === 'x' ? el.clientWidth : el.clientHeight
   }
 
+  // New rows, sizes or a resize keep it on its row; watched before `el` so its first measure counts.
+  watch(layout, () => {
+    if (isDragging.value || !count()) return
+    const row = Math.min(last(), Math.max(0, Math.round(heading.value)))
+    if (!loops() && row !== Math.round(heading.value)) heading.value = row
+    const to = layout.value.pxOf(heading.value)
+    // Mid-flight it carries on to the same slide at its new place; at rest it moves there at once.
+    if (moving) {
+      spring.set(to, prefersReducedMotion() ? springs().reduced : springs().settle)
+      return
+    }
+    spring.jump(to)
+    lastNearest = Math.round(rowNow())
+  })
+
   watch(
     () => toValue(options.el),
     (el, _, onCleanup) => {
@@ -527,27 +558,13 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
     { immediate: true, flush: 'post' },
   )
 
-  // Rows added or removed, a resize, new sizes: it stays on its row, and the rows are placed again.
-  watch(layout, () => {
-    if (isDragging.value || !count()) return
-    const row = Math.min(last(), Math.max(0, Math.round(heading.value)))
-    if (!loops() && row !== Math.round(heading.value)) heading.value = row
-    const to = layout.value.pxOf(heading.value)
-    // Mid-flight it carries on to the same slide at its new place; at rest it moves there at once.
-    if (moving) {
-      spring.set(to, prefersReducedMotion() ? springs().reduced : springs().settle)
-      return
-    }
-    spring.jump(to)
-    lastNearest = Math.round(rowNow())
-  })
-
   // The model moving from outside (a form reset, a "today" button) takes it there.
   watch(model, (value) => {
     if (value !== index.value) goTo(value)
   })
 
-  if (getCurrentScope()) {
+  // Nothing to undo on the server, where there is no window.
+  if (getCurrentScope() && typeof window !== 'undefined') {
     onScopeDispose(() => {
       spring.destroy()
       window.clearTimeout(wheelTimer)

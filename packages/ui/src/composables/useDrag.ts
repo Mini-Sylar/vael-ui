@@ -201,7 +201,8 @@ export function useDrag(options: UseDragOptions): UseDragReturn {
       // One axis only, and the drag started across it: that's the page's scroll, not ours.
       if (axis() !== 'both' && along !== axis()) {
         stopListening()
-        return
+        // Caught mid-flight by the press: it rests there.
+        return frame()
       }
       committed = true
       slack = { x: Math.sign(dx) * DRAG_THRESHOLD, y: Math.sign(dy) * DRAG_THRESHOLD }
@@ -231,7 +232,8 @@ export function useDrag(options: UseDragOptions): UseDragReturn {
     if (event.pointerId !== pointerId) return
     const wasCommitted = committed
     stopListening()
-    if (!wasCommitted) return
+    // A tap that caught it mid-flight rests it there, as a press off the handle does.
+    if (!wasCommitted) return frame()
     isDragging.value = false
     clickGuard.arm()
     // A cancelled touch goes home: there's no telling what the hand meant.
@@ -302,7 +304,8 @@ export function useDrag(options: UseDragOptions): UseDragReturn {
     { immediate: true, flush: 'post' },
   )
 
-  if (getCurrentScope()) {
+  // Nothing to undo on the server, where there is no window.
+  if (getCurrentScope() && typeof window !== 'undefined') {
     onScopeDispose(() => {
       sx.destroy()
       sy.destroy()

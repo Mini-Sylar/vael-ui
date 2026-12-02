@@ -263,6 +263,8 @@ export function useDragSelect(options: UseDragSelectOptions): UseDragSelectRetur
     holding = event.pointerType === 'touch'
     last = { ...origin }
     from = inBox(box, event.clientX, event.clientY)
+    // The last band, still catching up, is done.
+    if (settling) isDragging.value = false
     settling = false
     frozen = false
     sx.stop()
@@ -392,7 +394,8 @@ export function useDragSelect(options: UseDragSelectOptions): UseDragSelectRetur
     },
     { immediate: true, flush: 'post' },
   )
-  if (getCurrentScope())
+  // Nothing to undo on the server, where there is no window.
+  if (getCurrentScope() && typeof window !== 'undefined')
     onScopeDispose(() => {
       sx.destroy()
       sy.destroy()

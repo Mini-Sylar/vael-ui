@@ -166,3 +166,109 @@ test('a wheel gesture stays the wheel’s: a sideways or empty event inside it n
   expect([send(1, 30), send(6, 2), send(0, 0), send(2, 25)]).toEqual([true, true, true, true])
   expect(wheel.position.value).toBeGreaterThan(5)
 })
+
+const frames = (n: number) =>
+  new Promise<void>((resolve) => {
+    const next = (left: number) => (left ? requestAnimationFrame(() => next(left - 1)) : resolve())
+    next(n)
+  })
+const pointer = (target: EventTarget, type: string, y: number) =>
+  target.dispatchEvent(
+    new PointerEvent(type, { pointerId: 7, button: 0, clientX: 0, clientY: y, bubbles: true }),
+  )
+
+test('a tap that catches it mid-flight still lets it rest on an item', async () => {
+  const { el, settled, wheel, model } = setup(0)
+  wheel.goTo(12)
+  await frames(4)
+  pointer(el, 'pointerdown', 100)
+  pointer(window, 'pointerup', 100)
+  const at = await Promise.race([settled, frames(90).then(() => -1)])
+  expect(at).not.toBe(-1)
+  expect(wheel.position.value).toBe(Math.round(wheel.position.value))
+  expect(model.value).toBe(wheel.position.value)
+})
+
+test('a cancelled touch that catches it mid-flight still lets it rest on an item', async () => {
+  const { el, settled, wheel } = setup(0)
+  wheel.goTo(12)
+  await frames(4)
+  pointer(el, 'pointerdown', 100)
+  pointer(window, 'pointercancel', 100)
+  const at = await Promise.race([settled, frames(90).then(() => -1)])
+  expect(at).not.toBe(-1)
+  expect(wheel.position.value).toBe(Math.round(wheel.position.value))
+})
+
+test('a tap at rest does not report a settle', async () => {
+  let settles = 0
+  const { el } = setup(4, { onSettle: () => settles++ })
+  pointer(el, 'pointerdown', 100)
+  pointer(window, 'pointerup', 100)
+  await frames(20)
+  expect(settles).toBe(0)
+})
+
+test('a tap leaves the element’s own user-select alone', () => {
+  const { el } = setup(4)
+  el.style.userSelect = 'text'
+  pointer(el, 'pointerdown', 100)
+  pointer(window, 'pointerup', 100)
+  expect(el.style.userSelect).toBe('text')
+})
+
+test('a key pressed while a mouse wheel scroll is still settling is not undone by it', async () => {
+  const { el, settled, wheel } = setup(5)
+  el.dispatchEvent(new WheelEvent('wheel', { deltaY: 20, cancelable: true, bubbles: true }))
+  wheel.onKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }))
+  expect(await settled).toBe(7)
+  await new Promise((resolve) => setTimeout(resolve, 120))
+  expect(wheel.index.value).toBe(7)
+})
+
+test('a drag that starts while a mouse wheel scroll is settling is not taken over by it', async () => {
+  const { el, wheel } = setup(5)
+  el.dispatchEvent(new WheelEvent('wheel', { deltaY: 20, cancelable: true, bubbles: true }))
+  pointer(el, 'pointerdown', 100)
+  pointer(window, 'pointermove', 80)
+  pointer(window, 'pointermove', 60)
+  const held = wheel.position.value
+  await new Promise((resolve) => setTimeout(resolve, 150))
+  // Still under the finger: the wheel's snap doesn't pull it away.
+  expect(wheel.position.value).toBe(held)
+  pointer(window, 'pointerup', 60)
+})
+
+test('one mouse wheel notch settles once, after it has come to rest', async () => {
+  const settles: number[] = []
+  const { el, wheel, model } = setup(5, { onSettle: (i) => settles.push(i) })
+  el.dispatchEvent(new WheelEvent('wheel', { deltaY: 20, cancelable: true, bubbles: true }))
+  // Still moving: nothing has settled, and the model is where it was.
+  expect(settles).toEqual([])
+  expect(model.value).toBe(5)
+  await new Promise((resolve) => setTimeout(resolve, 800))
+  expect(settles).toEqual([wheel.index.value])
+})
+
+test('an element already there when it starts is measured before the rows are placed', async () => {
+  const el = document.createElement('div')
+  el.style.cssText = 'width: 300px; height: 40px'
+  for (let i = 0; i < 6; i++) el.append(document.createElement('div'))
+  document.body.append(el)
+  const scope = effectScope()
+  scopes.push(scope)
+  scope.run(() =>
+    useWheel(shallowRef(3), {
+      el: shallowRef(el),
+      count: 6,
+      size: 'auto',
+      orientation: 'horizontal',
+    }),
+  )
+  await nextTick()
+  await frames(2)
+  const distance = (i: number) =>
+    (el.children[i] as HTMLElement).style.getPropertyValue('--ui-wheel-distance')
+  expect(distance(3)).toBe('0px')
+  expect(distance(4)).toBe('300px')
+})

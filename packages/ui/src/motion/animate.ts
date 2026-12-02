@@ -93,6 +93,7 @@ function start(
   let backwards = false
   let rate = 1
   let seek: number | undefined
+  let finishing = false
   let done!: () => void
   const finished = new Promise<void>((resolve) => (done = resolve))
   // A run that has ended is settled into the element's own style and cancelled: pausing it again
@@ -115,6 +116,7 @@ function start(
           if (seek !== undefined) run.currentTime = seek
           if (backwards) run.reverse()
           if (paused) run.pause()
+          if (finishing && Number.isFinite(run.effect?.getTiming().iterations)) run.finish()
         })
         const finite = runs.filter((run) => Number.isFinite(run.effect?.getTiming().iterations))
         if (runs.length && finite.length < runs.length && sequence) return
@@ -141,7 +143,10 @@ function start(
       each((run) => run.pause())
       done()
     },
-    finish: () => each((run) => run.finish()),
+    finish: () => {
+      finishing = true
+      each((run) => run.finish())
+    },
     get time() {
       return Number(runs[0]?.currentTime ?? seek ?? 0)
     },
@@ -209,6 +214,8 @@ export function useAnimate(
   const scope =
     (element as ShallowRef<Element | null> | undefined) ?? shallowRef<Element | null>(null)
   const live = new Set<AnimationControls>()
+  // Fetched now, so the first animate() starts on time.
+  if (typeof window !== 'undefined') void loadPlayer()
   onScopeDispose(() => {
     for (const run of live) run.stop()
   })

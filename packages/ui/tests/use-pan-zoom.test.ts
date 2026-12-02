@@ -281,6 +281,45 @@ test("Safari's pinch past the largest scale gives, then settles back at the larg
   expect(pz.scale.value).toBeCloseTo(3, 1)
 })
 
+const frames = (n: number) =>
+  new Promise<void>((resolve) => {
+    const next = (left: number) => (left ? requestAnimationFrame(() => next(left - 1)) : resolve())
+    next(n)
+  })
+
+test('a tap that catches a pull coming back from past an edge still lets it back inside', async () => {
+  const { el, pz } = setup()
+  pz.zoomTo(2, { at: { x: 0, y: 0 }, animate: false })
+  down(el, 1, 50, 50)
+  for (let i = 1; i <= 20; i++) move(el, 1, 50 + i * 5, 50)
+  up(el, 1, 150, 50)
+  await frames(2)
+  // Past the left edge, on its way back.
+  expect(pz.x.value).toBeGreaterThan(1)
+  down(el, 2, 120, 50)
+  up(el, 2, 120, 50)
+  await rest()
+  expect(pz.x.value).toBeLessThan(0.01)
+})
+
+test('a tap that catches a pinch giving back from past the largest scale still lands on it', async () => {
+  const { el, pz } = setup({ maxScale: 2 })
+  down(el, 1, 95, 50)
+  down(el, 2, 105, 50)
+  for (let i = 1; i <= 10; i++) {
+    move(el, 1, 95 - i * 8, 50)
+    move(el, 2, 105 + i * 8, 50)
+  }
+  up(el, 2, 185, 50)
+  up(el, 1, 15, 50)
+  await frames(2)
+  expect(pz.scale.value).toBeGreaterThan(2.01)
+  down(el, 3, 100, 50)
+  up(el, 3, 100, 50)
+  await rest()
+  expect(Math.round(pz.scale.value * 100) / 100).toBe(2)
+})
+
 test('a disabled pan zoom ignores the pinch', () => {
   const { el, pz } = setup({ disabled: true })
   gesture(el, 'gesturestart', 1, { x: 100, y: 50 })

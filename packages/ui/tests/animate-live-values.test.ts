@@ -100,6 +100,13 @@ test('mapRange maps between stops and holds the ends', () => {
   expect(mapRange(450, [0, 300, 600], [1, 1, 0])).toBe(0.5)
 })
 
+test('mapRange lines up a range that runs downward, such as a scroll back to the top', () => {
+  expect(mapRange(50, [100, 0], [0, 1])).toBe(0.5)
+  expect(mapRange(150, [100, 0], [0, 1])).toBe(0)
+  expect(mapRange(-20, [100, 0], [0, 1])).toBe(1)
+  expect(mapRange(150, [300, 0, -300], [20, 0, -20])).toBe(10)
+})
+
 test('an exit on a spring starts at the speed the element was moving', async () => {
   const travelled = async (speed: number) => {
     const shown = shallowRef(true)
