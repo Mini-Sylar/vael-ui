@@ -45,7 +45,7 @@
       <TransitionGroup
         :id="listId"
         :ref="registerListEl"
-        tag="ul"
+        tag="div"
         role="listbox"
         :aria-busy="loading || undefined"
         v-scroll-mask
@@ -53,7 +53,7 @@
         :style="listPart.style"
         v-bind="rowsTransition"
       >
-        <li
+        <div
           key="indicator"
           ref="indicatorEl"
           role="none"
@@ -61,23 +61,23 @@
           class="ui-indicator ui-command-palette-indicator"
           :style="indicatorStyle"
         />
-        <li
+        <div
           v-if="filteredItems.length === 0 && loading"
           key="loading"
           :class="[emptyPart.class, 'ui-command-palette-loading']"
           :style="emptyPart.style"
         >
           <slot name="loading"><LoaderMark /></slot>
-        </li>
-        <li
+        </div>
+        <div
           v-else-if="filteredItems.length === 0"
           key="empty"
           :class="emptyPart.class"
           :style="emptyPart.style"
         >
           <slot name="empty">{{ messages.commandPalette.empty }}</slot>
-        </li>
-        <li
+        </div>
+        <div
           v-for="row in rows"
           :id="row.kind === 'item' ? optionId(row.index) : undefined"
           :key="row.key"
@@ -124,7 +124,7 @@
               <Kbd v-for="key in row.item.shortcut" :key="key">{{ key }}</Kbd>
             </span>
           </slot>
-        </li>
+        </div>
       </TransitionGroup>
       <span role="status" :style="visuallyHidden">{{ resultsText }}</span>
       <div v-if="$slots.footer" :class="footerPart.class" :style="footerPart.style">

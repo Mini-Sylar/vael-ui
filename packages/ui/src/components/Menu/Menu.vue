@@ -89,8 +89,8 @@
                   :type="tagOf(entry) === 'button' ? 'button' : undefined"
                   :role="isCheckable(entry) ? 'menuitemcheckbox' : 'menuitem'"
                   :aria-checked="isCheckable(entry) ? entry.checked : undefined"
-                  class="ui-menu-item"
-                  :class="{ 'ui-menu-item--danger': entry.danger }"
+                  :class="[itemPart.class, { 'ui-menu-item--danger': entry.danger }]"
+                  :style="itemPart.style"
                   :disabled="tagOf(entry) === 'button' ? entry.disabled : undefined"
                   :aria-disabled="
                     tagOf(entry) !== 'button' ? entry.disabled || undefined : undefined
@@ -313,6 +313,8 @@ export interface MenuProps<T extends MenuItemData = MenuItemData> {
     panel: UiPartValue
     header: UiPartValue
     footer: UiPartValue
+    /** Each row. */
+    item: UiPartValue
     /** The icon at the start of an item. */
     icon: UiPartValue
     /** The chevron at the end of an item that opens a submenu. */
@@ -1110,6 +1112,7 @@ const positionerPart = computed(() =>
 const panelPart = computed(() => resolveUiPart(cx, themedUi()?.panel, 'ui-menu-panel'))
 const headerPart = computed(() => resolveUiPart(cx, themedUi()?.header, 'ui-menu-header'))
 const footerPart = computed(() => resolveUiPart(cx, themedUi()?.footer, 'ui-menu-footer'))
+const itemPart = computed(() => resolveUiPart(cx, themedUi()?.item, 'ui-menu-item'))
 const iconPart = computed(() => resolveUiPart(cx, themedUi()?.icon, 'ui-menu-item-icon'))
 const chevronPart = computed(() => resolveUiPart(cx, themedUi()?.chevron, 'ui-menu-item-chevron'))
 

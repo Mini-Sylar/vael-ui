@@ -289,3 +289,26 @@ test('scrub: dragging sideways steps the value, Shift by ten, and a click still 
   input.dispatchEvent(pointer('pointerup', 50))
   expect(document.activeElement).toBe(input)
 })
+
+test('the display follows a font that changes after it was measured', async () => {
+  const font = shallowRef('Georgia')
+  const screen = await render({
+    render: () =>
+      h('div', { style: { fontFamily: font.value } }, [
+        h(InputNumber, {
+          modelValue: 1200,
+          animated: true,
+          locale: 'en-US',
+          'aria-label': 'Amount',
+        }),
+      ]),
+  })
+  const input = screen.container.querySelector<HTMLInputElement>('input')!
+  const display = () => screen.container.querySelector<HTMLElement>('.ui-input-display')!
+  await vi.waitFor(() => expect(display().style.left).not.toBe(''))
+  // A theme's font arrives later and resizes nothing, so nothing measures again.
+  font.value = 'Courier New'
+  await nextTick()
+  expect(getComputedStyle(input).fontFamily).toContain('Courier New')
+  expect(getComputedStyle(display()).fontFamily).toContain('Courier New')
+})

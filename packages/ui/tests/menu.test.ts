@@ -361,3 +361,26 @@ test('Menu #label replaces the text and keeps the shortcut', async () => {
   expect(row.querySelector('.ui-menu-item-shortcut')!.textContent!.trim()).toBe('⌘S')
   screen.unmount()
 })
+
+test('the `item` part styles every row, and keeps the row its own class', async () => {
+  const screen = await render(() =>
+    h(
+      Menu as never,
+      {
+        items: [{ label: 'Rename' }, { label: 'Delete', danger: true }],
+        ui: { item: { class: 'app-row', style: { letterSpacing: '1px' } } },
+      },
+      { trigger: () => h('button', { 'data-testid': 'open' }, 'Open') },
+    ),
+  )
+  await screen.getByTestId('open').click()
+  await expect.element(screen.getByRole('menuitem', { name: 'Rename' })).toBeInTheDocument()
+  const rows = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+  expect(rows).toHaveLength(2)
+  for (const row of rows) {
+    expect(row.classList.contains('ui-menu-item')).toBe(true)
+    expect(row.classList.contains('app-row')).toBe(true)
+    expect(row.style.letterSpacing).toBe('1px')
+  }
+  expect(rows[1]!.classList.contains('ui-menu-item--danger')).toBe(true)
+})
