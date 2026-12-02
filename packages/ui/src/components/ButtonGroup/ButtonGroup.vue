@@ -12,20 +12,7 @@
 </template>
 
 <script lang="ts">
-import type { InjectionKey } from 'vue'
-
 export type ButtonGroupValue = string | number
-
-/** @internal What a Button inside reads to act as a toggle. */
-export interface ButtonGroupContext {
-  /** True once the group has a `v-model`, so Buttons with a `value` become toggles. */
-  toggles: () => boolean
-  isPressed: (value: ButtonGroupValue) => boolean
-  toggle: (value: ButtonGroupValue) => void
-}
-
-/** Injection key for ButtonGroup context. */
-export const buttonGroupKey: InjectionKey<ButtonGroupContext> = Symbol('ui-button-group')
 </script>
 
 <script setup lang="ts">
@@ -33,6 +20,8 @@ import './ButtonGroup.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
 import { computed, provide, useAttrs, useTemplateRef } from 'vue'
+import { buttonGroupKey } from '../../composables/buttonGroup'
+import type { ButtonGroupContext } from '../../composables/buttonGroup'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'

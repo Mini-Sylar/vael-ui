@@ -62,6 +62,7 @@ const PER_BUILD_MODULES = new Set([
   'composables/sortableSettle',
   'composables/sortableAutoScroll',
   'composables/useActiveDescendant',
+  'composables/buttonGroup',
   'composables/loaderType',
   'composables/numberParts',
   'composables/useTextOverlay',
