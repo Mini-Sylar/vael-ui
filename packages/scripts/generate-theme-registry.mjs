@@ -126,6 +126,10 @@ const ATTR_STATES = [
   [/^(?:data-active)$/, ['highlighted']],
   [/^(?:data-dragging)$/, ['dragging']],
 ]
+// Components that render another and hand it these `ui` keys (TreeSelect's rows are Tree's).
+const FORWARDS = { TreeSelect: { Tree: ['node'] } }
+// States a script sets on an element (the select list marks its highlighted option itself).
+const SCRIPT_STATES = { 'ui-select-option': ['highlighted'] }
 const DATA_STATES = ['open', 'checked', 'indeterminate', 'invalid']
 // Wrappers that render no element of their own.
 const NO_ELEMENT = /^(?:Transition|TransitionGroup|template|slot|KeepAlive|Teleport)$/
@@ -151,7 +155,7 @@ function readTemplate(source, partOfVar, partsOfClass) {
     }
     if (close || NO_ELEMENT.test(tag)) continue
     const parts = new Set()
-    for (const m of attrs.matchAll(/:class="\[?\s*(\w+)(?:\([^)]*\))?\.class/g))
+    for (const m of attrs.matchAll(/:class="\[?\s*(?:\w+\.)?(\w+)(?:\([^)]*\))?\.class/g))
       for (const part of partOfVar[m[1]] ?? []) parts.add(part)
     for (const m of attrs.matchAll(/\sclass="([^"]+)"/g))
       for (const cls of m[1].split(/\s+/)) for (const part of partsOfClass(cls)) parts.add(part)
@@ -265,6 +269,8 @@ for (const name of readdirSync(COMPONENTS_DIR).sort()) {
     // What `:has()` or `:not()` holds is about another element, or is not there.
     const own = m[2]
       .replace(':has(> input:checked)', ':checked')
+      // A frame that rings while what it holds has focus carries the focus (Select's trigger).
+      .replace(/:has\((?:[^()]|\([^()]*\))*:focus-visible\)/g, ':focus-visible')
       .replace(/:(?:has|not)\((?:[^()]|\([^()]*\))*\)/g, '')
     for (const part of partOf[m[1]] ?? [])
       for (const [state, marks] of Object.entries(STATE_MARKS))
@@ -274,11 +280,22 @@ for (const name of readdirSync(COMPONENTS_DIR).sort()) {
   // ... and what the templates bind (`aria-current` on Stepper's trigger, which its CSS never styles).
   // `const triggerPart = computed(() => resolveUiPart(…))` or `function pagePart() { return resolveUiPart(…) }`.
   const partOfVar = {}
-  for (const text of sources)
+  // The component it hands its `ui` to (TreeSelect's Tree): those parts' states are read there too.
+  const handed = Object.values(FORWARDS[name] ?? {}).flat()
+  const forwarded = Object.keys(FORWARDS[name] ?? {}).flatMap((child) =>
+    readdirSync(join(COMPONENTS_DIR, child))
+      .filter((f) => f.endsWith('.vue'))
+      .map((f) => readFileSync(join(COMPONENTS_DIR, child, f), 'utf8')),
+  )
+  for (const text of [...sources, ...forwarded])
     for (const m of text.matchAll(
       /(?:const (\w+) = computed\(\s*\(\)\s*=>|function (\w+)\([^)]*\)\s*\{\s*return)\s*resolveUiPart\(\s*cx,\s*(?:props\.ui|themedUi\(\)|ui|\w+\(\))\?\.(\w+),\s*'(ui-[\w-]+)'/g,
     ))
       partOfVar[m[1] ?? m[2]] = [...(partOf[m[4]] ?? (m[3] in parts ? [m[3]] : []))]
+  // A row SFC's `const part = computed(() => ctx.nodePart(…))`: the part its parent resolves.
+  for (const text of [...sources, ...forwarded])
+    for (const m of text.matchAll(/const (\w+) = computed\(\s*\(\)\s*=>\s*(?:\w+\.)?(\w+)\(/g))
+      if (partOfVar[m[2]] && !partOfVar[m[1]]) partOfVar[m[1]] = partOfVar[m[2]]
   const outer = new Set(['root'])
   const away = new Set()
   for (const text of sources) {
@@ -289,6 +306,12 @@ for (const name of readdirSync(COMPONENTS_DIR).sort()) {
     if (text === source) for (const part of read.outer) outer.add(part)
     for (const part of read.away) away.add(part)
   }
+  for (const text of forwarded)
+    for (const [state, set] of Object.entries(readTemplate(text, partOfVar, () => []).states))
+      for (const part of set) if (handed.includes(part)) (owners[state] ??= new Set()).add(part)
+  for (const [cls, states] of Object.entries(SCRIPT_STATES))
+    for (const part of partOf[cls] ?? [])
+      for (const state of states) (owners[state] ??= new Set()).add(part)
   const teleported = [
     ...(source.match(/<template>([\s\S]*)<\/template>/)?.[1] ?? '').matchAll(
       /<Teleport[\s\S]*?<\/Teleport>/g,

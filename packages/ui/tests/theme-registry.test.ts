@@ -1,6 +1,7 @@
 import '../src/layers.css'
 import '../src/style.css'
 import { expect, test, vi } from 'vitest'
+import { userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-vue'
 import { defineComponent, h, nextTick } from 'vue'
 import type { VNode } from 'vue'
@@ -18,6 +19,7 @@ import Stepper from '../src/components/Stepper/Stepper.vue'
 import Switch from '../src/components/Switch/Switch.vue'
 import TreeSelect from '../src/components/TreeSelect/TreeSelect.vue'
 import { REGISTRY } from '../src/theme/generated/registry'
+import type { UiTheme } from '../src/theme'
 import registrySource from '../src/theme/generated/registry.ts?raw'
 import { SPECS } from './utils/themeSpecs'
 import type { Spec } from './utils/themeSpecs'
@@ -261,5 +263,85 @@ test('a state the part only holds is read through it: the current step, not the 
   await settle()
   const steps = [...document.querySelectorAll('.ui-stepper-step')]
   expect(reached(['stepper'])['stepper.step']).toEqual([steps[1]])
+  await screen.unmount()
+})
+
+test('a state a row carries reaches its own cells, not the rows after it', async () => {
+  const { default: DataTable } = await import('../src/components/DataTable/DataTable.vue')
+  const data = [
+    { id: 1, name: 'Alex Morgan' },
+    { id: 2, name: 'Sam Taylor' },
+    { id: 3, name: 'Riley Chen' },
+  ]
+  const theme = { dataTable: { td: { selected: { [probe('dataTable', 'td')]: '1' } } } }
+  const screen = await mount(theme, () =>
+    h(
+      DataTable as never,
+      { data, rowKey: 'id', selectable: true, selectionMode: 'row' },
+      {
+        columns: ({ Column }: { Column: never }) => h(Column, { field: 'name', label: 'Name' }),
+      },
+    ),
+  )
+  await settle()
+  const rows = () => [...document.querySelectorAll('.ui-datatable-tbody .ui-datatable-tr')]
+  ;(rows()[0] as HTMLElement).click()
+  await nextTick()
+  await settle()
+  const hits = reached(['dataTable'])['dataTable.td'] ?? []
+  expect(hits.length).toBeGreaterThan(0)
+  expect(hits.every((el) => rows()[0]!.contains(el))).toBe(true)
+  await screen.unmount()
+})
+
+test('a tree’s selected row is themed, in Tree and in TreeSelect’s panel', async () => {
+  const { default: Tree } = await import('../src/components/Tree/Tree.vue')
+  const items = [
+    { value: 'a', label: 'Alex Morgan' },
+    { value: 'b', label: 'Sam Taylor' },
+  ]
+  for (const [name, render] of [
+    ['tree', () => h(Tree as never, { items, modelValue: 'a', selectionMode: 'single' })],
+    ['treeSelect', () => h(TreeSelect as never, { items, modelValue: 'a', open: true })],
+  ] as const) {
+    const theme = { [name]: { node: { selected: { [probe(name, 'node')]: '1' } } } }
+    // The row's states are offered by name, as its own.
+    void ({
+      tree: { node: { selected: {} } },
+      treeSelect: { node: { selected: {} } },
+    } satisfies UiTheme)
+    const screen = await mount(theme, render)
+    await settle()
+    const hits = reached([name])[`${name}.node`] ?? []
+    expect(hits.length, name).toBe(1)
+    expect(hits[0]!.getAttribute('aria-selected'), name).toBe('true')
+    await screen.unmount()
+  }
+})
+
+test('a Select’s value is themed while the field has keyboard focus', async () => {
+  const items = [{ label: 'Alex Morgan', value: 'a' }]
+  const theme = { select: { value: { focus: { [probe('select', 'value')]: '1' } } } }
+  const screen = await mount(theme, () => h(Select as never, { items, modelValue: 'a' }))
+  await settle()
+  expect(reached(['select'])['select.value']).toBeUndefined()
+  await userEvent.tab()
+  await settle()
+  expect(reached(['select'])['select.value']?.length).toBe(1)
+  await screen.unmount()
+})
+
+test('a Select’s highlighted option, which its script marks, is themed', async () => {
+  void ({ select: { option: { highlighted: {} } } } satisfies UiTheme)
+  const items = [
+    { label: 'Alex Morgan', value: 'a' },
+    { label: 'Sam Taylor', value: 's' },
+  ]
+  const theme = { select: { option: { highlighted: { [probe('select', 'option')]: '1' } } } }
+  const screen = await mount(theme, () => h(Select as never, { items, open: true }))
+  await settle()
+  const hits = reached(['select'])['select.option'] ?? []
+  expect(hits.length).toBe(1)
+  expect(hits[0]!.hasAttribute('data-active')).toBe(true)
   await screen.unmount()
 })

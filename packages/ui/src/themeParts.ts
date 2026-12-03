@@ -7,22 +7,23 @@ import { REGISTRY } from './theme/generated/registry'
 export type { UiThemeParts } from './theme/generated/registry'
 
 type Css = CSSProperties
-// How each state shows in the DOM, whatever the component: its selector list.
+// How each state shows in the DOM, whatever the component: its selector list. Written in the
+// order they win in, whatever order a theme writes them: a selected tab stays selected on hover.
 const STATES = {
   hover: ':hover',
-  active: ':active',
   focus: ':focus-visible,[data-focus-visible],:has(:focus-visible)',
-  disabled: ":disabled,[aria-disabled='true'],[data-disabled]",
+  active: ':active',
+  highlighted: '[data-active]',
+  open: "[data-state='open'],[aria-expanded='true']",
+  current: '[aria-current]',
+  selected: "[aria-selected='true'],[data-selected]",
   checked:
     "[data-state='checked'],[data-checked],[aria-checked='true'],:checked,:has(> input:checked)",
   indeterminate: "[data-state='indeterminate'],[aria-checked='mixed']",
-  selected: "[aria-selected='true'],[data-selected]",
   pressed: "[aria-pressed='true']",
-  current: '[aria-current]',
-  open: "[data-state='open'],[aria-expanded='true']",
-  invalid: "[data-state='invalid'],[data-invalid],[aria-invalid='true']",
-  highlighted: '[data-active]',
   dragging: '[data-dragging]',
+  invalid: "[data-state='invalid'],[data-invalid],[aria-invalid='true']",
+  disabled: ":disabled,[aria-disabled='true'],[data-disabled]",
 }
 /** A part's states, by their HTML and ARIA names. `highlighted` is the option the keyboard is on. */
 export type PartState = keyof typeof STATES
@@ -37,11 +38,13 @@ export type PartHook = (el: HTMLElement) => void | (() => void)
 type AnyState = 'hover' | 'active' | 'focus'
 /** A part's `::before` and `::after`; `content` is `''` unless you write one. */
 type Pseudo = { '::before'?: Css; '::after'?: Css }
+/** A state's CSS, and the same under a setting of the user's: `hover: { reducedMotion: { … } }`. */
+type StateStyle = Css & Pseudo & { [K in Exclude<Environment, 'dark'>]?: Css & Pseudo }
 /** A part's CSS, its states and its hook: `{ background: 'red', hover: { background: 'blue' } }`. */
 export type PartStyle<S extends string = PartState> = Css &
   Pseudo & {
-    [K in Extract<S, PartState> | AnyState | Exclude<Environment, 'dark'>]?: Css & Pseudo
-  } & {
+    [K in Extract<S, PartState> | AnyState]?: StateStyle
+  } & { [K in Exclude<Environment, 'dark'>]?: Css & Pseudo } & {
     /** The part in dark mode, its states too: `dark: { background: '#222', hover: { … } }`. */
     dark?: Css & Pseudo & { [K in Extract<S, PartState> | AnyState]?: Css & Pseudo }
   } & {
@@ -269,8 +272,12 @@ function stateSelector(def: Def, base: string, part: string, state: PartState): 
     if (before.includes(def.part(owner))) forms.push(before.replace(def.part(owner), carrier) + own)
     else {
       forms.push(`${before}${carrier} ${own}`, `${base}:has(${carrier})`)
+      // Not into a later carrier of the same kind: a selected row's cells, not the next row's.
       if (!def.outer.includes(owner))
-        forms.push(`${before}${carrier} ~ ${own}`, `${before}${carrier} ~ * ${own}`)
+        forms.push(
+          `${before}${carrier} ~ ${own}`,
+          `${before}${carrier} ~ :not(${def.part(owner)}) ${own}`,
+        )
     }
   }
   return forms.length > 1 ? `:is(${forms.join(', ')})` : forms[0]!
@@ -364,12 +371,29 @@ export function componentCss(
             if (decls || content) rules.push(`${target}${pseudo} { ${content}${decls} }`)
           }
         }
+        // Rules written inside a user setting's media query.
+        const media = (env: string, write: () => void) => {
+          const save = rules.length
+          write()
+          const inner = rules.splice(save)
+          if (inner.length) rules.push(`@media ${ENVIRONMENT[env]} { ${inner.join(' ')} }`)
+        }
+        // Each state in the order they win in, and a state's own user settings after it.
+        const states = (css: Record<string, unknown>, settings = true) => {
+          for (const state of Object.keys(STATES) as PartState[]) {
+            const value = css[state]
+            if (!isRecord(value)) continue
+            const selector = stateSelector(def, base, part, state)
+            plain(selector, value)
+            if (settings)
+              for (const env of Object.keys(ENVIRONMENT))
+                if (isRecord(value[env])) media(env, () => plain(selector, value[env] as never))
+          }
+        }
         // Dark mode's own states (`dark: { hover }`), each read where the light one is.
         const darkStates = (css: Record<string, unknown>) => {
           plain(base, css)
-          for (const [key, value] of Object.entries(css))
-            if (key in STATES && isRecord(value))
-              plain(stateSelector(def, base, part, key as PartState), value)
+          states(css, false)
         }
         const base = selectors(def, scope, part, modifier)
         plain(base, style)
@@ -396,32 +420,28 @@ export function componentCss(
               rules.push(
                 `${within(scope, stateSelector(def, base, part, state))}:not(:disabled)::before { filter: brightness(${shade}) }`,
               )
-        for (const [key, value] of Object.entries(style)) {
-          if (!isRecord(value)) continue
-          if (key === 'dark') {
-            // The page's dark mode, by the same two hooks the colours use.
-            const save = rules.length
-            darkStates(value)
-            const inner = rules.splice(save)
-            // The page's dark outside a light section, and a dark section not inside a light one.
-            const mark = `:is(${scope}, ${scope} *)`
-            const guard = (rule: string, extra: string) => rule.split(mark).join(mark + extra)
-            const page = inner.map((rule) => guard(rule, NOT_LIGHT))
-            rules.push(
-              // `:where()` adds nothing to the weight, so a variant's light style still beats its
-              // base part's dark one, as written.
-              ...page.map((rule) => `:where(:root[data-theme='dark']) ${rule}`),
-              ...inner.map((rule) => guard(rule, IN_DARK)),
-              `@media (prefers-color-scheme: dark) { ${page.map((rule) => `:where(:root:not([data-theme='light'])) ${rule}`).join(' ')} }`,
-            )
-          } else if (key in ENVIRONMENT) {
-            const save = rules.length
-            plain(base, value)
-            const inner = rules.splice(save)
-            if (inner.length) rules.push(`@media ${ENVIRONMENT[key]} { ${inner.join(' ')} }`)
-          } else if (key in STATES) {
-            plain(stateSelector(def, base, part, key as PartState), value)
-          }
+        // States, then dark mode (its states beat the light ones), then the user's settings.
+        states(style)
+        if (isRecord(style.dark)) {
+          // The page's dark mode, by the same two hooks the colours use.
+          const save = rules.length
+          darkStates(style.dark)
+          const inner = rules.splice(save)
+          // The page's dark outside a light section, and a dark section not inside a light one.
+          const mark = `:is(${scope}, ${scope} *)`
+          const guard = (rule: string, extra: string) => rule.split(mark).join(mark + extra)
+          const page = inner.map((rule) => guard(rule, NOT_LIGHT))
+          rules.push(
+            // `:where()` adds nothing to the weight, so a variant's light style still beats its
+            // base part's dark one, as written.
+            ...page.map((rule) => `:where(:root[data-theme='dark']) ${rule}`),
+            ...inner.map((rule) => guard(rule, IN_DARK)),
+            `@media (prefers-color-scheme: dark) { ${page.map((rule) => `:where(:root:not([data-theme='light'])) ${rule}`).join(' ')} }`,
+          )
+        }
+        for (const env of Object.keys(ENVIRONMENT)) {
+          const value = style[env]
+          if (isRecord(value)) media(env, () => plain(base, value))
         }
       }
     }

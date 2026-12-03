@@ -382,7 +382,7 @@ const rootClass = computed(() =>
   cx(
     'ui-input',
     `ui-input--${props.size}`,
-    props.variant && props.variant !== 'outline' && `ui-input--${props.variant}`,
+    `ui-input--${props.variant ?? 'outline'}`,
     isDisabled.value && 'ui-input--disabled',
     rootSplit.value.class,
     attrs.class as string | undefined,

@@ -412,3 +412,77 @@ test('a pseudo-element written without its colons says how to write it', () => {
   expect(css).not.toContain('::after')
   expect(warn).toHaveBeenCalledWith(expect.stringContaining("'::after'"))
 })
+
+test('a state can name a user setting: hover without motion', () => {
+  const css = componentCss(
+    {
+      card: {
+        root: { hover: { translate: '0 -2px', reducedMotion: { translate: 'none' } } },
+      },
+    },
+    '[x]',
+    () => {},
+  ).join('\n')
+  expect(css).toMatch(
+    /@media \(prefers-reduced-motion: reduce\) \{ [^{]*\.ui-card[^{]*:hover[^{]*\{ translate: none \} \}/,
+  )
+  expect(css).not.toContain('reduced-motion: [object')
+  expect(css.indexOf('translate: 0 -2px')).toBeLessThan(css.indexOf('translate: none'))
+})
+
+test('states win in a fixed order, whatever order the theme writes them in', () => {
+  const css = componentCss(
+    {
+      tabs: {
+        item: {
+          disabled: { color: 'gray' },
+          selected: { color: 'navy' },
+          hover: { color: 'teal' },
+          focus: { color: 'olive' },
+        },
+      },
+    },
+    '[x]',
+    () => {},
+  ).join('\n')
+  const at = (colour: string) => css.indexOf(`color: ${colour}`)
+  expect(at('teal')).toBeLessThan(at('olive'))
+  expect(at('olive')).toBeLessThan(at('navy'))
+  expect(at('navy')).toBeLessThan(at('gray'))
+})
+
+test('a dark state beats its light one, even written before it', () => {
+  const css = componentCss(
+    { card: { root: { dark: { hover: { color: 'white' } }, hover: { color: 'black' } } } },
+    '[x]',
+    () => {},
+  ).join('\n')
+  expect(css.indexOf('color: black')).toBeLessThan(css.indexOf('color: white'))
+})
+
+test('a field’s default variant is themed by its name, like any other', async () => {
+  const { defineComponent, h } = await import('vue')
+  const { ConfigProvider, Input, Textarea } = await import('../src')
+  const theme = {
+    input: { variant: { outline: { root: { outline: '3px solid rgb(4, 5, 6)' } } } },
+    textarea: { variant: { outline: { root: { outline: '3px solid rgb(4, 5, 6)' } } } },
+  } satisfies UiTheme
+  const Fields = defineComponent(
+    () => () =>
+      h(ConfigProvider, { theme }, () => [
+        h(Input, { 'aria-label': 'a' }),
+        h(Input, { 'aria-label': 'b', variant: 'ghost' }),
+        h(Textarea, { 'aria-label': 'c' }),
+      ]),
+  )
+  const screen = await render(Fields)
+  await vi.waitFor(() => {
+    const [outline, ghost] = [...document.querySelectorAll('.ui-input')]
+    expect(getComputedStyle(outline!).outlineColor).toBe('rgb(4, 5, 6)')
+    expect(getComputedStyle(ghost!).outlineStyle).not.toBe('solid')
+    expect(getComputedStyle(document.querySelector('.ui-textarea')!).outlineColor).toBe(
+      'rgb(4, 5, 6)',
+    )
+  })
+  await screen.unmount()
+})
