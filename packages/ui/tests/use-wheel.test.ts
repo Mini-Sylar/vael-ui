@@ -282,3 +282,15 @@ test('an element already there when it starts is measured before the rows are pl
   expect(distance(3)).toBe('0px')
   expect(distance(4)).toBe('300px')
 })
+
+test('a mouse notch over large items moves one item, either way, where a trackpad stays 1:1', async () => {
+  const notch = async (deltaY: number, size: number) => {
+    const { el, settled } = setup(5, { size, loop: true })
+    el.dispatchEvent(new WheelEvent('wheel', { deltaY, cancelable: true, bubbles: true }))
+    return settled
+  }
+  expect(await notch(100, 250)).toBe(6)
+  expect(await notch(-100, 250)).toBe(4)
+  // A small trackpad nudge over the same items rounds back to where it was.
+  expect(await notch(20, 250)).toBe(5)
+})

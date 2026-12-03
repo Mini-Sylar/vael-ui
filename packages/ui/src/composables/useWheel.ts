@@ -193,6 +193,9 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
   // True from the first move to the moment it rests, so a jump at the start isn't mistaken for rest.
   let moving = false
   let wheelTimer = 0
+  // The row a run of wheel events started on, and whether a mouse notch was among them.
+  let notchFrom: number | null = null
+  let notched = false
 
   // The row it is on its way to once let go, and whether it has got there: a spring that
   // overshoots it and comes back doesn't tick the rows it brushes. null while the pointer or the
@@ -269,6 +272,8 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
     // A key or goTo wins over a mouse wheel's pending snap.
     clearTimeout(wheelTimer)
     wheelTimer = 0
+    notchFrom = null
+    notched = false
     const l = layout.value
     const to = l.clamp(l.pxOf(target))
     heading.value = target
@@ -464,6 +469,9 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
     // A trackpad's small deltas move it 1:1, like a finger. A mouse notch (100 or more) is eased
     // down to about a row and a half, so one click doesn't skip rows.
     const mag = Math.abs(delta)
+    // Where this run of events started, and whether a mouse notch was among them.
+    notchFrom ??= rowNow()
+    if (mag > WHEEL_FINE) notched = true
     const eased = mag <= WHEEL_FINE ? mag : WHEEL_FINE + (mag - WHEEL_FINE) * 0.45
     // Past an end the pull stretches only a little: there is no finger, and trackpad momentum
     // would otherwise carry it a long way out into nothing.
@@ -478,7 +486,20 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
     wheelTimer = window.setTimeout(
       () => {
         wheelTimer = 0
-        goTo(snaps() ? Math.round(rowNow() / snapEvery()) * snapEvery() : rowNow())
+        const now = rowNow()
+        let to = snaps() ? Math.round(now / snapEvery()) * snapEvery() : now
+        // Over large items a notch eases to less than half of one: it still moves one, that way.
+        const from = notchFrom ?? now
+        if (
+          snaps() &&
+          notched &&
+          to === Math.round(from / snapEvery()) * snapEvery() &&
+          now !== from
+        )
+          to += Math.sign(now - from) * snapEvery()
+        notchFrom = null
+        notched = false
+        goTo(to)
         // Stretched past an end, it lets go sooner: waiting there reads as a stall.
       },
       !loops() && (next < l.lo - 0.5 || next > l.hi + 0.5) ? WHEEL_IDLE_STRETCHED : WHEEL_IDLE,

@@ -29,6 +29,8 @@ const TAP_MS = 250
 /** Zoom per px of a mouse wheel's delta while ctrl is held (a trackpad pinch sends it too). */
 const WHEEL_ZOOM = 0.01
 const EPSILON = 0.05
+/** How much of the box a fitted element fills, leaving room around it. */
+const FIT = 0.9
 
 export interface UsePanZoomOptions {
   /** The box you pan and zoom in. It receives the pointer, the wheel and the focus. */
@@ -42,6 +44,8 @@ export interface UsePanZoomOptions {
   /** The scale a double tap zooms to, from the smallest. Default `2`. */
   doubleTapScale?: MaybeRefOrGetter<number>
   disabled?: MaybeRefOrGetter<boolean>
+  /** A plain wheel or two-finger scroll pans the content instead of scrolling the page, as on a canvas. Ctrl and the wheel still zoom. Default `false`. */
+  wheelPan?: MaybeRefOrGetter<boolean>
   /**
    * The spring it settles on: a name or `{ damping, response }`. Default: the ConfigProvider's
    * `spring`, else the default every component uses.
@@ -63,6 +67,8 @@ export interface UsePanZoomReturn {
   zoomTo: (scale: number, options?: { at?: { x: number; y: number }; animate?: boolean }) => void
   /** Zooms by a factor from where it is: `1.5` in, `1 / 1.5` out. */
   zoomBy: (factor: number, options?: { at?: { x: number; y: number }; animate?: boolean }) => void
+  /** Brings an element of the content to the middle of the box, at `scale` (default: the scale that fits it), kept inside the content. */
+  zoomToElement: (target: Element, options?: { scale?: number; animate?: boolean }) => void
   /** Moves by `by` px, kept inside the content. */
   panBy: (by: { x: number; y: number }, options?: { animate?: boolean }) => void
   /** Back to the smallest scale, centred. */
@@ -199,6 +205,30 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
     const t = translateFor(s, at)
     const r = range(s)
     go({ x: clamp(t.x, r.x), y: clamp(t.y, r.y), s }, opts.animate)
+  }
+  function zoomToElement(target: Element, opts: { scale?: number; animate?: boolean } = {}) {
+    measure()
+    const content = contentEl()
+    if (!content) return
+    // The element's centre and size in the content's own px.
+    const c = content.getBoundingClientRect()
+    const t = target.getBoundingClientRect()
+    const at = {
+      x: (t.left + t.width / 2 - c.left) / scale.value,
+      y: (t.top + t.height / 2 - c.top) / scale.value,
+    }
+    const size = { w: t.width / scale.value, h: t.height / scale.value }
+    const fit = Math.min(box.w / Math.max(size.w, 1), box.h / Math.max(size.h, 1)) * FIT
+    const s = clampScale(opts.scale ?? fit)
+    const r = range(s)
+    go(
+      {
+        x: clamp(box.w / 2 - base.x - at.x * s, r.x),
+        y: clamp(box.h / 2 - base.y - at.y * s, r.y),
+        s,
+      },
+      opts.animate,
+    )
   }
   const zoomBy: UsePanZoomReturn['zoomBy'] = (factor, opts) => zoomTo(ss.target * factor, opts)
   function panBy(by: Pt, opts: { animate?: boolean } = {}) {
@@ -450,8 +480,9 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
   // --- the wheel and the keys ---
   function onWheel(event: WheelEvent) {
     if (toValue(options.disabled)) return
-    // Ctrl and the wheel is a zoom (a trackpad pinch sends it too). A plain scroll is the page's.
-    if (!event.ctrlKey && !event.metaKey) return
+    // Ctrl and the wheel is a zoom (a trackpad pinch sends it too). A plain scroll is the page's,
+    // unless the content pans with it.
+    if (!event.ctrlKey && !event.metaKey) return wheelPan(event)
     event.preventDefault()
     measure()
     sx.stop()
@@ -464,6 +495,22 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
     ss.jump(s)
     sx.jump(clamp(t.x, r.x))
     sy.jump(clamp(t.y, r.y))
+  }
+
+  function wheelPan(event: WheelEvent) {
+    if (!toValue(options.wheelPan)) return
+    event.preventDefault()
+    measure()
+    sx.stop()
+    sy.stop()
+    const lines = event.deltaMode === 1 ? 16 : 1
+    // A mouse wheel with shift held scrolls sideways.
+    const dx = (event.shiftKey && !event.deltaX ? event.deltaY : event.deltaX) * lines
+    const dy = (event.shiftKey && !event.deltaX ? 0 : event.deltaY) * lines
+    const r = range(scale.value)
+    const o = overflows(scale.value)
+    if (o.x) sx.jump(clamp(x.value - dx, r.x))
+    if (o.y) sy.jump(clamp(y.value - dy, r.y))
   }
 
   function onKeydown(event: KeyboardEvent) {
@@ -592,5 +639,17 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
     })
   }
 
-  return { x, y, scale, isDragging, isZoomed, zoomTo, zoomBy, panBy, reset, onKeydown }
+  return {
+    x,
+    y,
+    scale,
+    isDragging,
+    isZoomed,
+    zoomTo,
+    zoomBy,
+    zoomToElement,
+    panBy,
+    reset,
+    onKeydown,
+  }
 }

@@ -326,3 +326,51 @@ test('a disabled pan zoom ignores the pinch', () => {
   gesture(el, 'gesturechange', 3, { x: 100, y: 50 })
   expect(pz.scale.value).toBe(1)
 })
+
+test('zoomToElement brings an element of the content to the middle, at the scale asked for', () => {
+  const { pz, inner } = setup({ minScale: 0.5, maxScale: 4 }, { w: 800, h: 400 })
+  inner.style.position = 'relative'
+  const card = document.createElement('div')
+  card.style.cssText = 'position: absolute; left: 500px; top: 200px; width: 100px; height: 50px'
+  inner.append(card)
+  pz.zoomToElement(card, { scale: 1, animate: false })
+  expect(pz.scale.value).toBe(1)
+  // Its centre (550, 225) lands on the box's centre (100, 50).
+  const r = card.getBoundingClientRect()
+  const host = inner.parentElement!.getBoundingClientRect()
+  expect(Math.round(r.left + r.width / 2 - host.left)).toBe(100)
+  expect(Math.round(r.top + r.height / 2 - host.top)).toBe(50)
+})
+
+test('zoomToElement fits the element by default, kept inside the content', () => {
+  const { pz, inner } = setup({ minScale: 0.25, maxScale: 4 }, { w: 800, h: 400 })
+  inner.style.position = 'relative'
+  const card = document.createElement('div')
+  card.style.cssText = 'position: absolute; left: 0; top: 0; width: 400px; height: 100px'
+  inner.append(card)
+  pz.zoomToElement(card, { animate: false })
+  // 400 wide fits a 200 box at 0.5 (with a little room around it, so below that).
+  expect(pz.scale.value).toBeLessThan(0.5)
+  expect(pz.scale.value).toBeGreaterThan(0.4)
+  // At the content's corner: it can't be pulled past the edge to centre it.
+  expect(pz.x.value).toBeLessThanOrEqual(0)
+  expect(pz.y.value).toBeLessThanOrEqual(0)
+})
+
+test('with wheelPan, a plain wheel pans the content instead of scrolling the page', () => {
+  const { el, pz } = setup({ wheelPan: true }, { w: 800, h: 400 })
+  const wheel = new WheelEvent('wheel', { deltaX: 30, deltaY: 40, cancelable: true, bubbles: true })
+  el.dispatchEvent(wheel)
+  expect(wheel.defaultPrevented).toBe(true)
+  expect(pz.x.value).toBe(-30)
+  expect(pz.y.value).toBe(-40)
+  // Ctrl and the wheel still zooms.
+  const zoom = new WheelEvent('wheel', {
+    deltaY: -100,
+    ctrlKey: true,
+    cancelable: true,
+    bubbles: true,
+  })
+  el.dispatchEvent(zoom)
+  expect(pz.scale.value).toBeGreaterThan(1)
+})

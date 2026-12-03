@@ -17,7 +17,7 @@
 ## Features
 
 - **BottomSheet:** a snap point's `height` takes `'fit'`: the sheet rests as tall as its content and follows it as rows come and go, up to 92% of the screen, past which the content scrolls. `[{ id: 'fit', height: 'fit' }]` suits a short sheet, such as filters, that would otherwise leave empty space below its last row.
-- **Button:** alignment and truncation on the button reach its label and icons, so a full-width row is plain CSS: `<Button block class="justify-start truncate">`. `justify-between` puts a trailing icon at the far end and keeps a leading icon beside the label, and `truncate` ends a long label with "…" and lets the button shrink. `ui.inner` styles the row that holds the label, icons and loader. `:motion="false"`, or a ConfigProvider with `motion: false`, also turns off the press scale, and the button gets `data-motion="off"`.
+- **Button:** alignment and truncation on the button reach its label and icons, so a full-width row is plain CSS: `<Button block class="justify-start truncate">`. `justify-between` puts a trailing icon at the far end and keeps a leading icon beside the label, and `truncate` ends a long label with "…" and lets the button shrink. `ui.inner` styles the wrapper around the loader and the content, and `ui.content` the row that holds the label and icons. `:motion="false"`, or a ConfigProvider with `motion: false`, also turns off the press scale, and the button gets `data-motion="off"`.
 - **DataTable:** `<Column expander>` puts a row's expand toggle at the start of that column's cells, under its header, instead of in a column of its own (with no header of its own). Without it, the toggle keeps its column.
 - **Popover:** `open-on-trigger-hover` makes a hover card: resting on the `#trigger` opens it after `open-delay` (500 ms), keyboard focus opens it at once, and it stays while the pointer is on the trigger or the panel, closing `close-delay` (300 ms) after it leaves both. Touch doesn't hover. A hover close reports the reason `'hover'`.
 - **Unknown props warn in development:** a prop a component doesn't have, which renders as an attribute its element ignores (`auto-resize` on Textarea, `size` on ButtonGroup, `disabled` on Menu), logs a warning naming the component and the attribute, once. HTML attributes, `aria-*`, `data-*`, listeners and attributes an `as` component takes stay quiet. Production builds leave the check out.
@@ -37,6 +37,7 @@
 
 - **useFileDrop:** `browse()` opens the file picker and passes the picked files to `onFiles`, so an Upload button needs no hidden `<input type="file">`. Call `useFileDrop({ onFiles, accept: 'image/*' })` with no element when you don't want a drop target. `accept` filters the picker, and `multiple: false` picks one file and keeps only the first file of a drop or paste.
 - **Tabs:** with no default slot, Tabs renders its own tabs, one per `items` value, with the sliding indicator. Label them with the `#tab="{ item, active }"` slot (a count, an icon) and style them with `ui.item`. The default slot still renders your own tabs, and a vael-ui `Button` works there with `v-bind="itemProps(item)"`.
+- **usePanZoom:** `zoomToElement(el, { scale })` moves to an element inside the content and centres it, at the scale that fits it unless you pass one. `wheelPan: true` makes a plain scroll, or two fingers on a trackpad, pan the content instead of the page, as on a canvas. Ctrl and the wheel still zoom.
 - **ButtonGroup:** `:attached="false"` keeps the buttons apart with a gap and lets them wrap, for weekday pills or a chip row. It's still one group, with `v-model` and toggling.
 - **Input, Textarea, Combobox, DatePicker, PasswordInput, InputNumber, Editable:** `variant="plain"` drops the whole frame (border, background, padding, hover fill and focus ring), for a field inside a frame of your own. Keyboard focus still rings the input itself.
 - **Radio:** `ui.text` styles the wrapper around the label and description, for laying out a custom tile.
@@ -83,6 +84,10 @@
 
 ## Fixes
 
+- **v-animate:** an element with both an entrance (`initial`) and a held look (`animate`) plays its entrance, then holds the look from there. Before, the look was applied as it mounted and the entrance never showed.
+- **v-animate:** a scrolled element, or one with scrolled content, plays its `exit` from where it was scrolled. Before, it jumped back to the start as the exit began.
+- **useWheel:** a mouse-wheel notch over items taller or wider than the notch moves one item, either way. Before, it moved less than half an item and snapped back to where it started. A trackpad still follows 1:1.
+- **Input, Textarea:** a theme's `variant.outline` styles fields left on their default variant. Before, it matched only fields with `variant="outline"` written out.
 - **v-animate live values:** a live CSS variable (`animate: { '--pull': () => drag.x.value }`) is written to the element. Before, it was dropped, so CSS that read the variable never moved.
 - **Button:** an icon button's larger hit area sits on its inner layer, so the button's own `::after` is free for a theme's `'::after'` or your CSS. The hit area keeps its size, at least 2.5rem each way.
 - **Tree, Calendar:** a control inside a row or a day keeps its click when it's a control by its ARIA role, not only a `<button>` or `<input>`: a Select or Combobox trigger (`role="combobox"`), a switch, a tab, a `contenteditable` field. Before, clicking a Select in a Tree row opened its list and also selected the row.
