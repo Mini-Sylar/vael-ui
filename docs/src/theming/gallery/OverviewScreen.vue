@@ -87,7 +87,10 @@
       </Card>
 
       <Card title="Calendar">
-        <Calendar v-model="day" locale="en-US" />
+        <!-- The calendar is as wide as its month: the card centres it. -->
+        <div class="calendar">
+          <Calendar v-model="day" locale="en-US" />
+        </div>
       </Card>
 
       <Card title="Today">
@@ -368,5 +371,9 @@ p {
 }
 .short {
   inline-size: 60%;
+}
+.calendar {
+  display: grid;
+  justify-items: center;
 }
 </style>

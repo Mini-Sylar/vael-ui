@@ -10,12 +10,12 @@ import { standard } from './standard'
 
 export const THEMES = {
   standard,
+  github,
   ledger,
   candy,
   material,
   soft,
   brutalist,
-  github,
   metro,
   skeuomorphic,
 }
