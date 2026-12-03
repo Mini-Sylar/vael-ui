@@ -154,10 +154,7 @@
                   setMode(resolvedMode === 'dark' ? 'light' : 'dark', { from: event })
               "
             >
-              <!-- Both icons, picked by CSS: the prerendered HTML can't know the saved theme, so a
-                   v-if showed the light icon in dark mode until the app hydrated. -->
-              <PhSun class="mode-icon mode-icon--sun" :size="18" aria-hidden="true" />
-              <PhMoon class="mode-icon mode-icon--moon" :size="18" aria-hidden="true" />
+              <SchemeIcon :dark="resolvedMode === 'dark'" :size="18" />
             </Button>
           </div>
         </div>
@@ -355,9 +352,7 @@ import {
   PhHouse,
   PhMagnifyingGlass,
   PhSquaresFour,
-  PhMoon,
   PhPalette,
-  PhSun,
   PhTag,
 } from '@phosphor-icons/vue'
 import {
@@ -391,6 +386,7 @@ import { siteSearchOpen } from './siteSearch'
 import { docsSettingsKey } from './docsSettings'
 import SupportMenu from './components/SupportMenu.vue'
 import Logo from './components/Logo.vue'
+import SchemeIcon from './components/SchemeIcon.vue'
 import { setLocale, SUPPORTED_LOCALES, type Locale } from './i18n'
 import { defaultVariant, primaryColor, readableAccent, restorePreferences } from './preferences'
 import { useHead } from '@unhead/vue'
@@ -897,25 +893,6 @@ const theme = computed(() => ({
 </script>
 
 <style scoped>
-/* Follows the same signals as the page's colours (index.html restores data-theme before paint). */
-.mode-icon--sun {
-  display: none;
-}
-:root[data-theme='dark'] .mode-icon--sun {
-  display: block;
-}
-:root[data-theme='dark'] .mode-icon--moon {
-  display: none;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .mode-icon--sun {
-    display: block;
-  }
-  :root:not([data-theme='light']) .mode-icon--moon {
-    display: none;
-  }
-}
-
 .app-shell {
   display: flex;
   flex-direction: column;

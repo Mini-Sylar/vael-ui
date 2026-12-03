@@ -108,6 +108,7 @@ const { mode, setMode } = useColorScheme({
 const toggleTheme = (event: MouseEvent) =>
   setMode(mode.value === 'dark' ? 'light' : 'dark', { from: event })"
     />
+    <p v-html="t('gettingStarted.darkModeSection')" />
     <p v-html="t('gettingStarted.appearanceHeadIntro')" />
     <CodeBlock lang="html" :code="appearanceHeadCode" />
 

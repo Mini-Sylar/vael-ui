@@ -50,19 +50,26 @@
       </ul>
       <div class="bar-end">
         <SelectButton
-          v-if="hasDark && resolvedMode === 'dark'"
+          v-if="hasDark && scheme === 'dark'"
           v-model="darkChoice"
           :items="darkItems"
           :allow-empty="false"
+          size="sm"
           :aria-label="t('theming.gallery.dark')"
         />
-        <SelectButton
-          :model-value="resolvedMode"
-          :items="schemeItems"
-          :allow-empty="false"
+        <!-- Only the window changes scheme; the page stays as it is. -->
+        <Button
+          v-tooltip="t('theming.gallery.scheme')"
+          icon
+          variant="outline"
+          size="sm"
           :aria-label="t('theming.gallery.scheme')"
-          @update:model-value="(value) => setMode(value as 'light' | 'dark')"
-        />
+          @click="
+            (event: MouseEvent) => setMode(scheme === 'dark' ? 'light' : 'dark', { from: event })
+          "
+        >
+          <SchemeIcon :dark="scheme === 'dark'" :size="16" />
+        </Button>
       </div>
     </div>
     <p class="says" aria-live="polite">
@@ -78,7 +85,7 @@
       <template #tab="{ item }">{{ t(`taxonomy.${item}`) }}</template>
     </Tabs>
 
-    <ConfigProvider :theme="active">
+    <ConfigProvider :theme="active" :color-scheme="windowMode">
       <div ref="stage" class="stage" :data-style="id" :style="paint">
         <component :is="scenes[id] ?? StudioApp" v-if="screen === 'app'" />
         <ThemeSpecimens v-else :key="group" :category="group" />
@@ -106,9 +113,10 @@ import { computed, nextTick, onMounted, shallowRef, useTemplateRef, watch } from
 import { useHead } from '@unhead/vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { Button, ConfigProvider, SelectButton, Tabs, useColorScheme } from 'vael-ui'
+import { Button, ConfigProvider, SelectButton, Tabs, useColorScheme, vTooltip } from 'vael-ui'
 import type { UiTheme } from 'vael-ui'
 import CodeBlock from '../../components/CodeBlock.vue'
+import SchemeIcon from '../../components/SchemeIcon.vue'
 import GuideLayout from '../../components/GuideLayout.vue'
 import { useBreadcrumbSchema } from '../../composables/useBreadcrumbSchema'
 import { categories } from '../../taxonomy'
@@ -130,13 +138,8 @@ useBreadcrumbSchema(() => [
 // Themes with their own scene; the rest show the rehearsal-room app.
 const scenes: Partial<Record<ThemeId, Component>> = { github: GitHubScene }
 const id = shallowRef<ThemeId>('material')
-// The same state the header's switch writes: the whole page changes scheme, as an app would.
-const { resolvedMode, setMode } = useColorScheme()
-
-const schemeItems = computed(() => [
-  { label: t('header.light'), value: 'light' },
-  { label: t('header.dark'), value: 'dark' },
-])
+// The window's own scheme, switched like the page's: it starts by following the page.
+const { mode: windowMode, resolvedMode: scheme, setMode } = useColorScheme({ local: true })
 // A product first, then every component by its category in the sidebar.
 const screen = shallowRef<'app' | 'components'>('app')
 const screenItems = computed(() => [
@@ -211,7 +214,7 @@ function measure() {
 }
 // The theme's style and the scheme land a frame after the change.
 const settle = () => requestAnimationFrame(() => requestAnimationFrame(measure))
-watch([active, resolvedMode], () => nextTick(settle))
+watch([active, scheme], () => nextTick(settle))
 onMounted(settle)
 const paint = computed(() => {
   const token = TOKENS.find((entry) => entry.key === shown.value)
@@ -267,8 +270,8 @@ const paint = computed(() => {
 }
 .bar-end {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
+  align-items: center;
+  gap: 0.5rem;
 }
 .groups {
   margin-block-end: 1rem;

@@ -147,6 +147,7 @@
     "darkModeIntro": "Dark mode is CSS only. It follows <code>&lt;html data-theme=\"dark\"&gt;</code> and falls back to <code>prefers-color-scheme</code>. vael-ui ships no toggle, but <code>useColorScheme()</code> tracks changes to the OS setting and saves the choice through the <code>persist</code> option you pass:",
     "darkModeReveal": "To animate the switch, pass where it came from. The new theme spreads in a circle from the click, an element or a point, and browsers without View Transitions, or with reduced motion, switch at once. {link} has a live demo.",
     "darkModeRevealLink": "The useColorScheme page",
+    "darkModeSection": "One section can have a scheme of its own: <code>useColorScheme({ local: true })</code> switches it the same way, reveal and saving included, and its <code>mode</code> goes to that section’s <code>&lt;ConfigProvider :color-scheme=\"mode\"&gt;</code>. On <code>'system'</code> it follows the page.",
     "appearanceHeadIntro": "If you save the color mode or an app-wide font size in <code>localStorage</code>, put this script in your HTML <code>&lt;head&gt;</code>, before the app bundle. It restores both before the first paint. Save a CSS font size such as <code>13px</code> or <code>1rem</code> under <code>app-font-size</code>. Components inherit it unless you set a scoped <code>theme.fontSize</code>.",
     "directivesTitle": "Directives",
     "directivesIntro": "<code>v-tooltip</code>, <code>v-scroll-mask</code> and <code>v-hover-indicator</code> aren’t registered globally by default. If you use any of them in more than one component, register them once:",
@@ -289,7 +290,7 @@
       "switchTitle": "Choose when dark mode is on",
       "switchBody": "Dark mode follows the operating system setting. If your app has its own switch, set <code>data-theme=\"dark\"</code> or <code>data-theme=\"light\"</code> on the <code>html</code> element.",
       "fixedTitle": "Use one scheme only",
-      "fixedBody": "If you designed a theme for one scheme, set <code>colorScheme</code> to <code>'dark'</code> or <code>'light'</code>. vael-ui then skips the inverted colours, and native scrollbars and inputs use that scheme."
+      "fixedBody": "If you designed a theme for one scheme, set <code>colorScheme</code> to <code>'dark'</code> or <code>'light'</code>. It then shows in that scheme whatever the page’s: your colours as written, vael-ui’s own for that scheme where you set none, and native scrollbars and inputs to match."
     },
     "components": {
       "title": "Style a component",
@@ -337,7 +338,7 @@
       "ledeGuide": "A theme is one object passed to ConfigProvider. {link} explains every key.",
       "ledeLink": "The theming guide",
       "theme": "Theme",
-      "scheme": "Colour scheme",
+      "scheme": "Toggle the window’s colour scheme",
       "dark": "Dark colours",
       "auto": "Inverted",
       "themeOwn": "Theme’s own",
