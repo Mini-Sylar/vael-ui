@@ -17,7 +17,7 @@
         :theme="THEMES[value] as UiTheme"
         :name="t(`theming.gallery.names.${value}`)"
         :selected="id === value"
-        @select="id = value"
+        @select="pick(value)"
       />
     </div>
 
@@ -210,6 +210,16 @@ onMounted(async () => {
     }),
   )
 })
+// Picking a theme brings its example into view, unless it already is.
+function pick(value: ThemeId) {
+  id.value = value
+  void nextTick(() => {
+    const top = stage.value?.getBoundingClientRect().top
+    if (top === undefined || (top > 64 && top < innerHeight * 0.45)) return
+    const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches
+    scrollTo({ top: scrollY + top - 80, behavior: smooth ? 'smooth' : 'instant' })
+  })
+}
 const hasDark = computed(() => !!(THEMES[id.value] as UiTheme).dark)
 const active = computed<UiTheme>(() => {
   const theme = THEMES[id.value] as UiTheme

@@ -558,21 +558,15 @@
                     :items="changelog"
                     :current="0"
                     :item-key="(item) => item.title"
-                    continues
                     :ui="{ root: { style: { '--ui-timeline-marker-size': '1.125rem' } } }"
                   >
                     <template #item="{ item }">
                       <p class="when">{{ item.when }}</p>
                       <a href="#" @click.prevent>{{ item.title }}</a>
-                      <a
-                        v-if="item === changelog[changelog.length - 1]"
-                        href="#"
-                        class="view-all"
-                        @click.prevent
-                        >View changelog →</a
-                      >
                     </template>
                   </Timeline>
+                  <!-- Off the line: the timeline ends at its last entry. -->
+                  <a href="#" class="view-all" @click.prevent>View changelog →</a>
                 </Card>
               </aside>
             </div>

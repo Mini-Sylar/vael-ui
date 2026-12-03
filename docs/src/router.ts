@@ -182,6 +182,8 @@ let pageEntering: (() => void) | undefined
 export const pageEntered = () => pageEntering?.()
 const scrollBehavior: RouterScrollBehavior = (to, from) => {
   if (to.hash) return { el: to.hash, top: 88 }
+  // Only the query changed (a gallery pick, a tab): the page stays where it is.
+  if (to.path === from.path && to.hash === from.hash) return false
   const top = { top: 0, behavior: 'instant' as ScrollBehavior }
   // The same page component re-renders in place; another one swaps out first, then in.
   if (to.name === from.name) return top
