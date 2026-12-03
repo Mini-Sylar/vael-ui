@@ -35,16 +35,19 @@ type Environment = 'dark' | 'reducedTransparency' | 'reducedMotion' | 'highContr
 export type PartHook = (el: HTMLElement) => void | (() => void)
 // Hover, press and focus show on any element; the other states only where the component has them.
 type AnyState = 'hover' | 'active' | 'focus'
+/** A part's `::before` and `::after`; `content` is `''` unless you write one. */
+type Pseudo = { before?: Css; after?: Css }
 /** A part's CSS, its states and its hook: `{ background: 'red', hover: { background: 'blue' } }`. */
-export type PartStyle<S extends string = PartState> = Css & {
-  [K in Extract<S, PartState> | AnyState | Exclude<Environment, 'dark'>]?: Css
-} & {
-  /** The part in dark mode, its states too: `dark: { background: '#222', hover: { … } }`. */
-  dark?: Css & { [K in Extract<S, PartState> | AnyState]?: Css }
-} & {
-  /** Code for the part's element; `false` in a variant turns the base part's off for it. */
-  use?: PartHook | false
-}
+export type PartStyle<S extends string = PartState> = Css &
+  Pseudo & {
+    [K in Extract<S, PartState> | AnyState | Exclude<Environment, 'dark'>]?: Css & Pseudo
+  } & {
+    /** The part in dark mode, its states too: `dark: { background: '#222', hover: { … } }`. */
+    dark?: Css & Pseudo & { [K in Extract<S, PartState> | AnyState]?: Css & Pseudo }
+  } & {
+    /** Code for the part's element; `false` in a variant turns the base part's off for it. */
+    use?: PartHook | false
+  }
 type Parts<P extends Record<string, string>> = { [K in keyof P]?: PartStyle<P[K]> }
 /**
  * A component in a theme: its parts (each with the states it can have), then the same parts for
@@ -129,6 +132,7 @@ const ENVIRONMENT: Record<string, string> = {
   reducedMotion: '(prefers-reduced-motion: reduce)',
   highContrast: '(prefers-contrast: more)',
 }
+const PSEUDO = { before: true, after: true }
 const PROPERTY = /^(--[\w-]+|[a-zA-Z]+)$/
 // Properties that paint a colour, longhands included (`borderBottomColor`).
 const COLOUR_PROPS =
@@ -283,7 +287,8 @@ export function componentCss(
   fixed = false,
 ): string[] {
   const rules: string[] = []
-  const isState = (key: string) => key === 'dark' || key in STATES || key in ENVIRONMENT
+  const isState = (key: string) =>
+    key === 'dark' || key in STATES || key in ENVIRONMENT || key in PSEUDO
   for (const [name, slice] of Object.entries(theme)) {
     const def = defOf(name)
     if (!def || !isRecord(slice)) continue
@@ -307,6 +312,13 @@ export function componentCss(
           const onBox = box ? declarations(vars, isState, warn, where, (k) => BOX.test(k)) : ''
           if (own) rules.push(`${target} { ${own} }`)
           if (onBox) rules.push(`${target}::before { ${onBox} }`)
+          for (const pseudo of Object.keys(PSEUDO)) {
+            const rec = css[pseudo]
+            if (!isRecord(rec)) continue
+            const decls = declarations(rec, isState, warn, `${where}.${pseudo}`)
+            const content = 'content' in rec ? '' : "content: ''; "
+            if (decls || content) rules.push(`${target}::${pseudo} { ${content}${decls} }`)
+          }
         }
         // Dark mode's own states (`dark: { hover }`), each read where the light one is.
         const darkStates = (css: Record<string, unknown>) => {

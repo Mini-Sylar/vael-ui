@@ -313,3 +313,41 @@ test('a state can sit inside dark', () => {
   )
   expect(css).not.toContain('hover: [object')
 })
+
+test('progress.track styles a bar’s track, not a ring’s box; ringTrack styles the ring', async () => {
+  const screen = await mount({
+    progress: {
+      track: { boxShadow: 'rgb(1, 2, 3) 0px 0px 0px 4px' },
+      ringTrack: { stroke: 'rgb(4, 5, 6)' },
+    },
+  })
+  const track = (id: string) => el(id).querySelector<HTMLElement>('.ui-progress-track')!
+  await vi.waitFor(() => expect(getComputedStyle(track('bar')).boxShadow).toContain('rgb(1, 2, 3)'))
+  expect(getComputedStyle(track('ring')).boxShadow).toBe('none')
+  const ring = el('ring').querySelector('.ui-progress-ring-track')!
+  expect(getComputedStyle(ring).stroke).toBe('rgb(4, 5, 6)')
+  await screen.unmount()
+})
+
+test('before and after style a part’s pseudo-elements, content filled in, states too', async () => {
+  const screen = await mount({
+    card: {
+      root: {
+        position: 'relative',
+        before: { position: 'absolute', inset: 0, background: 'rgb(7, 7, 7)' },
+        after: { content: '"★"', color: 'rgb(8, 8, 8)' },
+        hover: { after: { color: 'rgb(9, 9, 9)' } },
+      },
+    },
+  })
+  await vi.waitFor(() => expect(style('card', '::before').backgroundColor).toBe('rgb(7, 7, 7)'))
+  expect(style('card', '::before').content).toBe('""')
+  expect(style('card', '::after').content).toBe('"★"')
+  expect(style('card', '::after').color).toBe('rgb(8, 8, 8)')
+  expect(document.querySelector('body style')!.textContent).toMatch(
+    /:hover[^{]*::after \{[^}]*color: rgb\(9, 9, 9\)/,
+  )
+  // Not a property on the part itself.
+  expect(document.querySelector('body style')!.textContent).not.toMatch(/[{;] ?(before|after):/)
+  await screen.unmount()
+})

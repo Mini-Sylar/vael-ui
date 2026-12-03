@@ -7,6 +7,8 @@
     <Switch v-model="checked" label="On" data-testid="switch" />
     <Checkbox v-model="checked" label="Tick" />
     <Dialog :open="true" title="Invite" aria-label="Invite" />
+    <Progress :value="40" label="Bar" data-testid="bar" />
+    <Progress type="circle" :value="40" label="Ring" data-testid="ring" />
     <ConfigProvider v-if="inner" :theme="inner">
       <Card data-testid="inner-card" title="Nested" />
     </ConfigProvider>
@@ -20,6 +22,7 @@ import Button from '../../src/components/Button/Button.vue'
 import Card from '../../src/components/Card/Card.vue'
 import Checkbox from '../../src/components/Checkbox/Checkbox.vue'
 import Dialog from '../../src/components/Dialog/Dialog.vue'
+import Progress from '../../src/components/Progress/Progress.vue'
 import Switch from '../../src/components/Switch/Switch.vue'
 import type { UiTheme } from '../../src/theme'
 

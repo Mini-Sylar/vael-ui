@@ -390,13 +390,23 @@ for (const c of Object.values(components))
       if (c.away.delete(part)) c.away.add('root')
     }
 
+// A part a theme styles in one form only: a ring's track is its square box (its visible track is
+// `ringTrack`), so a theme's track shadow or fill would paint a square behind the ring.
+const SKIP = { progress: { track: '.ui-progress--ring > *' } }
+const skipping = (name, part, sel) => {
+  const not = SKIP[name]?.[part]
+  if (!not) return sel
+  const [cls, within = '', other] = [].concat(sel)
+  return [cls, within, other ? `${other}, ${not}` : not]
+}
+
 // Compact at runtime: [root, { part: class or [class, inside, not] } where the class isn't the
 // root's name plus the part's, "state=part,part …", flags].
 const rows = Object.entries(components)
   .map(([name, c]) => {
     const parts = Object.fromEntries(
       Object.entries(c.parts)
-        .map(([part, cls]) => [part, selectorOf(name, c, cls)])
+        .map(([part, cls]) => [part, skipping(name, part, selectorOf(name, c, cls))])
         .filter(
           ([part, sel]) => sel !== (part === 'root' ? c.root : `${c.root}-${kebab(part)}`).slice(3),
         ),
