@@ -10,13 +10,17 @@ const raised =
   '0 0 0 1px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.08), 0 4px 12px -2px rgb(0 0 0 / 0.1)'
 const raisedDark =
   'inset 0 1px 0 rgb(255 255 255 / 0.08), 0 0 0 1px rgb(255 255 255 / 0.06), 0 4px 12px -2px rgb(0 0 0 / 0.5)'
-// Blue, green, yellow, red, left to right, glowing from under the bottom edge.
-const underlight = [
-  '-10px 4px 6px -5px rgb(58 144 253 / 0.5)',
-  '-3px 4px 6px -5px rgb(12 187 94 / 0.4)',
-  '3px 4px 6px -5px rgb(254 199 1 / 0.45)',
-  '10px 4px 6px -5px rgb(252 65 63 / 0.45)',
-].join(', ')
+// A plain raised pill; the brand's light round it is the assistant scene's, not every button's.
+const ai = {
+  background: 'var(--ui-background)',
+  boxShadow: raised,
+  hover: { background: 'var(--ui-surface)' },
+  dark: {
+    background: 'var(--ui-surface)',
+    boxShadow: raisedDark,
+    hover: { background: 'var(--ui-muted)' },
+  },
+}
 
 export const google = {
   primary: '#0b57d0',
@@ -46,20 +50,8 @@ export const google = {
   button: {
     root: { ...pill, fontWeight: 500 },
     variant: {
-      // The AI button: a raised white pill, with the brand's light under its edge.
-      secondary: {
-        root: {
-          background: 'var(--ui-background)',
-          boxShadow: `${raised}, ${underlight}`,
-          hover: { background: 'var(--ui-surface)' },
-          dark: {
-            background: 'var(--ui-surface)',
-            boxShadow: `${raisedDark}, ${underlight}`,
-            hover: { background: 'var(--ui-muted)' },
-          },
-        },
-      },
-      outline: { root: { boxShadow: raised, dark: { boxShadow: raisedDark } } },
+      secondary: { root: ai },
+      outline: { root: ai },
     },
   },
   // The search bar: raised off the page, a hairline above and a soft shadow below.

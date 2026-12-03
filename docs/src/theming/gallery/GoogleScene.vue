@@ -1,5 +1,5 @@
 <template>
-  <div ref="root" class="frame" :data-state="state">
+  <div ref="root" class="frame" :class="{ flat }" :data-state="state">
     <canvas ref="canvas" class="energy" aria-hidden="true" />
 
     <header class="top">
@@ -29,29 +29,35 @@
     <ScrollArea class="stage" aria-label="Conversation">
       <section v-if="!asked" class="hello">
         <h3 class="greet">
-          <span class="lit">Hello, Alex</span>
+          <span>Hello, <span class="lit">Alex</span></span>
           <span class="sub">What should we make today?</span>
         </h3>
         <div class="chips">
-          <Button
-            v-for="s in suggestions"
-            :key="s.prompt"
-            variant="secondary"
-            :disabled="state !== 'idle'"
-            @click="send(s.prompt)"
-          >
-            <template #leading>
-              <component :is="s.icon" :size="18" weight="fill" :style="{ color: s.tint }" />
-            </template>
-            {{ s.prompt }}
-          </Button>
+          <Glow v-for="s in suggestions" :key="s.prompt">
+            <Button variant="secondary" :disabled="state !== 'idle'" @click="send(s.prompt)">
+              <template #leading>
+                <component :is="s.icon" :size="18" weight="fill" :style="{ color: s.tint }" />
+              </template>
+              {{ s.prompt }}
+            </Button>
+          </Glow>
         </div>
       </section>
 
-      <section v-else class="thread">
+      <section
+        v-else
+        ref="thread"
+        class="thread"
+        :style="lensing ? { filter: `url(#${lensId})` } : undefined"
+      >
         <p class="you">{{ asked.prompt }}</p>
         <div class="reply" aria-live="polite">
-          <span class="mark small" :class="{ busy: state === 'thinking' }" aria-hidden="true">
+          <span
+            ref="mark"
+            class="mark small"
+            :class="{ busy: state === 'thinking' }"
+            aria-hidden="true"
+          >
             <i class="sq" /><i class="ci" />
           </span>
           <div class="body">
@@ -97,57 +103,95 @@
     </ScrollArea>
 
     <form class="ask" @submit.prevent="send(draft)">
-      <span class="glow" aria-hidden="true" />
-      <div class="bar">
-        <Menu :items="attach" side="top">
-          <template #trigger>
-            <Button v-tooltip="'Add files'" icon variant="ghost" aria-label="Add files">
-              <PhPlus :size="20" />
-            </Button>
-          </template>
-        </Menu>
-        <Input
-          v-model="draft"
-          variant="plain"
-          class="field"
-          :placeholder="state === 'listening' ? 'Listening…' : 'Ask anything'"
-          aria-label="Ask anything"
-          @keydown.esc="stopListening"
-        />
-        <Button
-          v-tooltip="listening ? 'Stop' : 'Talk'"
-          icon
-          variant="ghost"
-          :aria-label="listening ? 'Stop talking' : 'Talk'"
-          :pressed="listening"
-          :disabled="state === 'thinking'"
-          @update:pressed="listening ? stopListening() : listen()"
-        >
-          <PhMicrophone :size="20" :weight="listening ? 'fill' : 'regular'" />
-        </Button>
-        <Button
-          v-if="draft.trim() && !listening"
-          v-animate="{ initial: { opacity: 0, scale: '0.9' } }"
-          icon
-          type="submit"
-          aria-label="Send"
-          :disabled="state === 'thinking'"
-        >
-          <PhArrowUp :size="20" weight="bold" />
-        </Button>
+      <div ref="shell" class="shell">
+        <div class="bar">
+          <Menu :items="attach" side="top">
+            <template #trigger>
+              <Button v-tooltip="'Add files'" icon variant="ghost" aria-label="Add files">
+                <PhPlus :size="20" />
+              </Button>
+            </template>
+          </Menu>
+          <Input
+            v-model="draft"
+            variant="plain"
+            class="field"
+            :placeholder="state === 'listening' ? 'Listening…' : 'Ask anything'"
+            aria-label="Ask anything"
+            @keydown.esc="stopListening"
+          />
+          <Button
+            v-tooltip="listening ? 'Stop' : 'Talk'"
+            icon
+            variant="ghost"
+            :aria-label="listening ? 'Stop talking' : 'Talk'"
+            :pressed="listening"
+            :disabled="state === 'thinking'"
+            @update:pressed="listening ? stopListening() : listen()"
+          >
+            <PhMicrophone :size="20" :weight="listening ? 'fill' : 'regular'" />
+          </Button>
+          <Button
+            v-if="draft.trim() && !listening"
+            v-animate="{ initial: { opacity: 0, scale: '0.9' } }"
+            icon
+            type="submit"
+            aria-label="Send"
+            :disabled="state === 'thinking'"
+          >
+            <PhArrowUp :size="20" weight="bold" />
+          </Button>
+        </div>
       </div>
       <p class="note">Answers here are written ahead of time. Nothing leaves this page.</p>
     </form>
+
+    <canvas ref="sparkCanvas" class="sparks" aria-hidden="true" />
+    <!-- The shockwave when an answer lands: a ring of swell, each colour bent its own amount. -->
+    <svg v-if="map" class="defs" aria-hidden="true" focusable="false">
+      <filter
+        :id="lensId"
+        x="-10%"
+        y="-10%"
+        width="120%"
+        height="120%"
+        color-interpolation-filters="sRGB"
+      >
+        <feFlood flood-color="rgb(128, 128, 128)" result="flat" />
+        <feImage ref="lensImage" :href="map" preserveAspectRatio="none" result="lens" />
+        <feComposite in="lens" in2="flat" operator="over" result="map" />
+        <feDisplacementMap
+          v-for="c in ['r', 'g', 'b']"
+          :key="c"
+          ref="displace"
+          in="SourceGraphic"
+          in2="map"
+          scale="0"
+          xChannelSelector="R"
+          yChannelSelector="G"
+          :result="`shift-${c}`"
+        />
+        <feColorMatrix in="shift-r" values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="r" />
+        <feColorMatrix in="shift-g" values="0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0" result="g" />
+        <feColorMatrix in="shift-b" values="0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0" result="b" />
+        <feBlend in="r" in2="g" mode="screen" result="rg" />
+        <feBlend in="rg" in2="b" mode="screen" />
+      </filter>
+    </svg>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, shallowRef, useId, useTemplateRef } from 'vue'
 import type { Component } from 'vue'
 import { useIntersectionObserver, usePreferredReducedMotion, useResizeObserver } from '@vueuse/core'
 import { Avatar, Button, Input, Menu, ScrollArea, SelectButton } from 'vael-ui'
 import type { MenuEntry } from 'vael-ui'
-import { vAnimate } from 'vael-ui/motion'
+import { animate, vAnimate } from 'vael-ui/motion'
+import { createEnergy } from './google/energy'
+import { lensBox, lensMap } from './google/lens'
+import { createSparks } from './google/sparks'
+import Glow from './google/Glow.vue'
 import {
   PhArrowUp,
   PhCamera,
@@ -255,26 +299,40 @@ function send(text: string) {
   later(mode.value === 'deep' ? 2600 : 1400, () => {
     state.value = 'answer'
     if (reduced.value) shown.value = words.value.length
-    else stream()
+    else {
+      land()
+      stream()
+    }
   })
 }
 function stream() {
   shown.value++
-  voice = 0.35
+  voice = Math.max(voice, 0.2)
   if (shown.value < words.value.length) later(45, stream)
 }
 
-// Talking is acted out: the words arrive one by one and the light answers each.
+// Talking is acted out: light gathers into the mic, then each word lifts the horizon.
 function listen() {
   clear()
   asked.value = null
   draft.value = ''
   state.value = 'listening'
+  const at = micPoint()
+  if (at && !reduced.value) {
+    sparks?.gather(at.x, at.y, clock(), COLORS)
+    animate(shell.value!, { scale: [1, 0.97, 1] }, { duration: 520 })
+  }
   const parts = VOICE.split(' ')
   parts.forEach((w, i) =>
     later(500 + i * 300, () => {
       draft.value = parts.slice(0, i + 1).join(' ')
       voice = 0.7 + Math.random() * 0.3
+      const box = shell.value?.getBoundingClientRect()
+      const frame = root.value?.getBoundingClientRect()
+      if (box && frame && !reduced.value) {
+        const x = box.left - frame.left + Math.random() * box.width
+        sparks?.burst(x, box.top - frame.top, clock(), COLORS, 5, 36)
+      }
     }),
   )
   later(500 + parts.length * 300 + 700, () => send(draft.value))
@@ -291,139 +349,201 @@ function reset() {
   state.value = 'idle'
 }
 
-// The energy field. Each state is a look; the field eases toward it, so any change mid-way is smooth.
-type Look = {
-  x: number
-  y: number
-  spread: number
-  size: number
-  swirl: number
-  alpha: number
-  ground: number
-}
+// The field. Each state is a look; the field eases toward it, so a change mid-way stays smooth.
+type Look = { level: number; wave: number; think: number; flow: number; alpha: number; rim: number }
 const LOOKS: Record<State, Look> = {
-  idle: { x: 0.5, y: 0.58, spread: 0.36, size: 0.28, swirl: 0.12, alpha: 1, ground: 0 },
-  listening: { x: 0.5, y: 0.9, spread: 0.5, size: 0.2, swirl: 0.3, alpha: 1, ground: 1 },
-  thinking: { x: 0.5, y: 0.5, spread: 0.26, size: 0.16, swirl: 1.4, alpha: 0.6, ground: 0 },
-  answer: { x: 0.5, y: 1.04, spread: 0.55, size: 0.24, swirl: 0.08, alpha: 0.55, ground: 0.6 },
+  // A low calm horizon, blue and pink.
+  idle: { level: 0.2, wave: 0.035, think: 0, flow: 0.25, alpha: 1, rim: 0.3 },
+  // It rises, takes the four colours and ripples with the voice; the bar lights.
+  listening: { level: 0.3, wave: 0.03, think: 0, flow: 1, alpha: 1, rim: 1 },
+  // A highlight glides along the edge.
+  thinking: { level: 0.24, wave: 0.03, think: 1, flow: 0.6, alpha: 1, rim: 0.8 },
+  // It settles low and quiet under the answer.
+  answer: { level: 0.1, wave: 0.02, think: 0, flow: 0.15, alpha: 0.75, rim: 0.2 },
 }
-const blobs = Array.from({ length: 8 }, (_, i) => ({
-  pair: PAIRS[i % 4]!.map(hex),
-  phase: (i / 8) * Math.PI * 2 + (i % 2) * 0.6,
-  orbit: 0.6 + ((i * 37) % 10) / 25,
-  speed: 0.75 + ((i * 53) % 10) / 20,
-  size: 0.8 + ((i * 29) % 10) / 25,
-}))
-function hex(h: string) {
-  const n = parseInt(h.slice(1), 16)
-  return [n >> 16, (n >> 8) & 255, n & 255] as const
-}
+const COLORS = PAIRS.flat()
 
 const root = useTemplateRef('root')
 const canvas = useTemplateRef('canvas')
+const sparkCanvas = useTemplateRef('sparkCanvas')
+const shell = useTemplateRef('shell')
+const thread = useTemplateRef('thread')
+const mark = useTemplateRef('mark')
+const lensImage = useTemplateRef('lensImage')
+const displace = useTemplateRef<SVGFEDisplacementMapElement[]>('displace')
+const lensId = `lens-${useId().replace(/[^\w-]/g, '')}`
+const map = shallowRef<string | null>(null)
+const lensing = shallowRef(false)
+const flat = shallowRef(false)
+
+let energy: ReturnType<typeof createEnergy> = null
+let sparks: ReturnType<typeof createSparks> | null = null
 const look: Look = { ...LOOKS.idle }
-const lean = { x: 0, y: 0, tx: 0, ty: 0 }
+const lean = { x: 0, tx: 0 }
 let voice = 0
+let deep = 0
 let t = 0
-let hue = 0
 let dark = false
+let bg: [number, number, number] = [1, 1, 1]
+let bar: [number, number, number, number] = [0, 0, 0, 0]
+let focused = false
 let frame = 0
 let raf = 0
+let last = 0
 let visible = false
-let w = 0
-let h = 0
+let lensAt = -1
+const clock = () => performance.now() / 1000
 
 function readScheme() {
   const m = root.value && getComputedStyle(root.value).backgroundColor.match(/\d+(\.\d+)?/g)
-  if (m) dark = (+m[0]! * 0.299 + +m[1]! * 0.587 + +m[2]! * 0.114) / 255 < 0.5
+  if (!m) return
+  bg = [+m[0]! / 255, +m[1]! / 255, +m[2]! / 255]
+  dark = bg[0] * 0.299 + bg[1] * 0.587 + bg[2] * 0.114 < 0.5
+}
+function micPoint() {
+  const box = shell.value?.getBoundingClientRect()
+  const frame = root.value?.getBoundingClientRect()
+  return box && frame
+    ? { x: box.right - frame.left - 28, y: box.top - frame.top + box.height / 2 }
+    : null
 }
 
-function draw() {
-  const ctx = canvas.value?.getContext('2d')
-  if (!ctx || !w) return
-  ctx.clearRect(0, 0, w, h)
-  // Overlaps add light in the dark and mix like inks on white: one plus one makes a third.
-  ctx.globalCompositeOperation = dark ? 'screen' : 'source-over'
-  const base = (dark ? 0.75 : 0.5) * look.alpha
-  const cx = (look.x + lean.x) * w
-  const cy = (look.y + lean.y) * h
-  for (const [i, b] of blobs.entries()) {
-    const a = b.phase + t * look.swirl * b.speed
-    const x = cx + Math.cos(a) * look.spread * w * 0.5 * b.orbit
-    const y = cy + Math.sin(a * 1.3) * look.spread * h * 0.5 * b.orbit * (1 - look.ground * 0.8)
-    // Each blob takes its own share of the voice, so the band moves like a level meter.
-    const say = voice * (0.6 + 0.4 * Math.sin(t * 9 + i * 1.7))
-    const breathe = 1 + 0.06 * Math.sin(t * 1.4 + b.phase) * (1 - look.ground)
-    const r = look.size * Math.max(w, h) * 0.5 * b.size * (breathe + say * 0.9)
-    const k = (Math.sin(hue * b.speed + b.phase) + 1) / 2
-    const [c1, c2] = b.pair
-    const rgb = [0, 1, 2].map((j) => Math.round(c1![j]! + (c2![j]! - c1![j]!) * k)).join(' ')
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r)
-    g.addColorStop(0, `rgb(${rgb} / ${base})`)
-    g.addColorStop(0.45, `rgb(${rgb} / ${base * 0.45})`)
-    g.addColorStop(1, `rgb(${rgb} / 0)`)
-    ctx.fillStyle = g
-    ctx.fillRect(x - r, y - r, r * 2, r * 2)
+// The answer lands: sparks off the mark, and a ring of swell runs out across the reply.
+function land() {
+  const m = mark.value?.getBoundingClientRect()
+  const frame = root.value?.getBoundingClientRect()
+  if (m && frame)
+    sparks?.burst(
+      m.left - frame.left + m.width / 2,
+      m.top - frame.top + m.height / 2,
+      clock(),
+      COLORS,
+      26,
+    )
+  lensAt = clock()
+  lensing.value = !!map.value
+}
+function lens(now: number) {
+  if (lensAt < 0) return
+  const k = (now - lensAt) / 0.85
+  const el = thread.value
+  const m = mark.value
+  if (k >= 1 || !el || !m) {
+    lensAt = -1
+    lensing.value = false
+    return
   }
+  const box = el.getBoundingClientRect()
+  const at = m.getBoundingClientRect()
+  const ox = at.left - box.left + at.width / 2
+  const oy = at.top - box.top + at.height / 2
+  const radius = Math.max(1, (1 - (1 - k) ** 3) * Math.hypot(box.width, box.height))
+  const size = lensBox(radius)
+  const image = lensImage.value
+  image?.setAttribute('x', String(ox - size / 2))
+  image?.setAttribute('y', String(oy - size / 2))
+  image?.setAttribute('width', String(size))
+  image?.setAttribute('height', String(size))
+  const strength = (1 - k) ** 1.5 * 34
+  displace.value?.forEach((node, i) =>
+    node.setAttribute('scale', String(strength * (0.72 + i * 0.28))),
+  )
+}
+
+function measureBar() {
+  const box = shell.value?.querySelector('.bar')?.getBoundingClientRect()
+  const frame = root.value?.getBoundingClientRect()
+  if (box && frame) bar = [box.left - frame.left, box.top - frame.top, box.width, box.height]
+}
+function paint() {
+  const el = canvas.value
+  energy?.draw({
+    time: t,
+    level: look.level,
+    wave: look.wave,
+    voice,
+    think: look.think,
+    flow: look.flow,
+    alpha: look.alpha,
+    peak: 0.5 + lean.x,
+    bar,
+    rim: Math.max(look.rim, focused ? 0.6 : 0),
+    deep,
+    dark,
+    bg,
+    scale: el ? el.clientWidth / Math.max(1, el.width) : 2,
+  })
 }
 
 function tick(now: number) {
-  const dt = Math.min(0.05, (now - (tick.last || now)) / 1000)
-  tick.last = now
+  const dt = Math.min(0.05, last ? (now - last) / 1000 : 0)
+  last = now
   const target = LOOKS[state.value]
-  const ease = 1 - Math.exp(-dt * 3.5)
+  const ease = 1 - Math.exp(-dt * 3)
   for (const k of Object.keys(target) as (keyof Look)[]) look[k] += (target[k] - look[k]) * ease
   lean.x += (lean.tx - lean.x) * ease
-  lean.y += (lean.ty - lean.y) * ease
   voice = Math.max(0, voice - dt * 2.2)
-  t += dt
-  // Colours drift slowly at rest and shift quickly while it thinks.
-  hue += dt * (0.5 + look.swirl * 2.5)
-  if (frame++ % 30 === 0) readScheme()
-  draw()
+  // Deep comes in slowly, and the whole field slows with it.
+  deep += ((mode.value === 'deep' ? 1 : 0) - deep) * (1 - Math.exp(-dt * 1.6))
+  t += dt * (1 - 0.45 * deep)
+  if (frame++ % 30 === 0) {
+    readScheme()
+    measureBar()
+  }
+  paint()
+  sparks?.draw(now / 1000, dark)
+  lens(now / 1000)
   raf = visible ? requestAnimationFrame(tick) : 0
 }
-tick.last = 0
-
 function run() {
   if (raf || reduced.value || !visible) return
-  tick.last = 0
+  last = 0
   raf = requestAnimationFrame(tick)
 }
 // Without motion the field holds still, and redraws only when its look or scheme changes.
 let still: ReturnType<typeof setInterval> | undefined
 function hold() {
   Object.assign(look, LOOKS[state.value])
+  deep = mode.value === 'deep' ? 1 : 0
   readScheme()
-  draw()
+  paint()
 }
 
 function size() {
   const el = canvas.value
-  if (!el) return
-  // Half resolution: the field is all soft gradients, so it costs a quarter and looks the same.
-  w = el.width = Math.max(1, Math.round(el.clientWidth / 2))
-  h = el.height = Math.max(1, Math.round(el.clientHeight / 2))
+  const box = root.value
+  if (!el || !box) return
+  // Half resolution: the field is all soft light, so it costs a quarter and looks the same.
+  el.width = Math.max(1, Math.round(el.clientWidth / 2))
+  el.height = Math.max(1, Math.round(el.clientHeight / 2))
+  sparks?.size(box.clientWidth, box.clientHeight)
+  measureBar()
   if (!raf) hold()
 }
-useResizeObserver(canvas, size)
+useResizeObserver(root, size)
 useIntersectionObserver(root, ([entry]) => {
   visible = !!entry?.isIntersecting
   run()
 })
 
+// The horizon's crown leans a little toward the pointer.
 function onMove(e: PointerEvent) {
   const r = root.value!.getBoundingClientRect()
-  lean.tx = ((e.clientX - r.left) / r.width - 0.5) * 0.12
-  lean.ty = ((e.clientY - r.top) / r.height - 0.5) * 0.08
+  lean.tx = ((e.clientX - r.left) / r.width - 0.5) * 0.25
 }
 function onLeave() {
-  lean.tx = lean.ty = 0
+  lean.tx = 0
 }
 
 onMounted(() => {
+  energy = createEnergy(canvas.value!)
+  flat.value = !energy
+  sparks = createSparks(sparkCanvas.value!)
+  map.value = lensMap()
   root.value!.addEventListener('pointermove', onMove)
   root.value!.addEventListener('pointerleave', onLeave)
+  shell.value!.addEventListener('focusin', () => (focused = true))
+  shell.value!.addEventListener('focusout', () => (focused = false))
   still = setInterval(() => reduced.value && hold(), 400)
   size()
 })
@@ -431,6 +551,7 @@ onBeforeUnmount(() => {
   clear()
   cancelAnimationFrame(raf)
   clearInterval(still)
+  energy?.dispose()
 })
 </script>
 
@@ -445,6 +566,28 @@ onBeforeUnmount(() => {
   color: var(--ui-text);
   background: var(--ui-background);
   -webkit-font-smoothing: antialiased;
+}
+.sparks {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+.defs {
+  position: absolute;
+  inline-size: 0;
+  block-size: 0;
+}
+/* Without WebGL, the light holds still in plain gradients. */
+.flat {
+  background:
+    radial-gradient(40% 30% at 40% 62%, rgb(58 144 253 / 0.22), transparent),
+    radial-gradient(35% 28% at 60% 66%, rgb(255 99 159 / 0.18), transparent), var(--ui-background);
+}
+.flat .energy {
+  display: none;
 }
 .energy {
   position: absolute;
@@ -529,17 +672,25 @@ onBeforeUnmount(() => {
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
-/* The greeting carries the brand's light: deep tones on white, bright ones in the dark. */
+/* The name carries the brand's light, swept in once as the greeting appears. */
 .lit {
-  inline-size: fit-content;
   background: linear-gradient(
-    90deg,
-    light-dark(#1266cb, #85b0fd),
-    light-dark(#3c69ee, #ff639f) 55%,
-    light-dark(#fc413f, #ffb5e8)
-  );
+      90deg,
+      light-dark(#1266cb, #85b0fd),
+      light-dark(#3c69ee, #a78bfa) 16%,
+      light-dark(#d6336c, #ff639f) 30%,
+      light-dark(#fc413f, #ffb5e8) 40%,
+      var(--ui-text) 58%
+    )
+    0 0 / 250% 100%;
   background-clip: text;
   color: transparent;
+  animation: arrive 1.4s cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+@keyframes arrive {
+  from {
+    background-position: 100% 0;
+  }
 }
 .sub {
   color: var(--ui-text-muted);
@@ -643,43 +794,7 @@ onBeforeUnmount(() => {
   font-size: 1rem;
 }
 
-/* The light along the bar's edge: a trail at rest, brighter and turning while it listens or thinks. */
-@property --spin {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 200deg;
-}
-.glow {
-  position: absolute;
-  inset: 0 0 auto;
-  block-size: 3.5rem;
-  border-radius: 999px;
-  background: conic-gradient(
-    from var(--spin),
-    #0cbb5e,
-    #3a90fd 18%,
-    transparent 40% 62%,
-    #fc413f 75%,
-    #b18cff 88%,
-    #0cbb5e
-  );
-  filter: blur(14px);
-  opacity: 0.45;
-  transition: opacity 400ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-.ask:focus-within .glow {
-  opacity: 0.7;
-}
-.frame[data-state='listening'] .glow,
-.frame[data-state='thinking'] .glow {
-  opacity: 1;
-  animation: spin 2.4s linear infinite;
-}
-@keyframes spin {
-  to {
-    --spin: 560deg;
-  }
-}
+/* The bar's light is the field's: the shader draws it round the pill, so no border here. */
 .note {
   margin: 0;
   font-size: 0.75rem;
@@ -689,7 +804,7 @@ onBeforeUnmount(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .mark.busy,
-  .glow,
+  .lit,
   .thinking {
     animation: none !important;
   }
