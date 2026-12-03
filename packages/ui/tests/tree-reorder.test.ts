@@ -1,10 +1,13 @@
 import '../src/style.css'
 import { userEvent } from 'vitest/browser'
+import { reactive } from 'vue'
 import { beforeAll, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { loadSortableEngine } from '../src/composables/useLazySortable'
 import type { RenderResult } from 'vitest-browser-vue'
 import TreeReorderFixture from './fixtures/TreeReorderFixture.vue'
+import Tree from '../src/components/Tree/Tree.vue'
+import type { TreeNode } from '../src/components/Tree/Tree.vue'
 import type { SortableDropDetails } from '../src/composables/useSortable'
 
 // Tree loads the drag engine on demand. Loading it up front means a test can drag as soon as the
@@ -539,4 +542,19 @@ test('a row dragged above the tree lands first, not last', async () => {
   }
   window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 9 }))
   await vi.waitFor(() => expect(shape(screen)).toBe('z,a,folder(f1,f2)'))
+})
+
+test('a filtered tree drops a row where it was shown, past a hidden sibling', async () => {
+  const items = reactive<TreeNode[]>([
+    { label: 'Beta notes', value: 'beta' },
+    { label: 'Alpha report', value: 'report' },
+    { label: 'Alpha plan', value: 'plan' },
+  ])
+  const screen = await render(Tree, { props: { items, reorderable: true } })
+  await userEvent.fill(screen.container.querySelector('input')!, 'alpha')
+  await vi.waitFor(() => expect(rowFor(screen, 'beta')).toBeNull())
+
+  rowFor(screen, 'report').focus()
+  await userEvent.keyboard(' {ArrowDown} ')
+  await vi.waitFor(() => expect(items.map((n) => n.value).join()).toBe('beta,plan,report'))
 })

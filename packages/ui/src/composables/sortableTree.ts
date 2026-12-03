@@ -68,20 +68,23 @@ export function isDescendantOf<T>(
   return containsValue(children, candidateValue, accessors)
 }
 
-function detach<T>(
-  nodes: T[],
-  value: string | number,
-  accessors?: TreeAccessors<T>,
-): { node: T; from: T[]; index: number } | null {
-  const index = nodes.findIndex((node) => keyOfNode(node, accessors) === value)
-  if (index !== -1) return { node: nodes.splice(index, 1)[0]!, from: nodes, index }
-  for (const node of nodes) {
-    const children = childrenOfNode(node, accessors)
-    if (!children) continue
-    const hit = detach(children, value, accessors)
-    if (hit) return hit
+// An accessor may hand back a fresh array (`f.folders ?? []`) or a copy: write the changed list back.
+function keep<T>(owner: T | undefined, list: T[], accessors?: TreeAccessors<T>): void {
+  if (owner !== undefined) assignChildren(owner, list, accessors)
+}
+
+// Removes `node` from wherever it sits; true once it's gone.
+function detach<T>(nodes: T[], node: T, accessors?: TreeAccessors<T>, owner?: T): boolean {
+  const index = nodes.indexOf(node)
+  if (index !== -1) {
+    nodes.splice(index, 1)
+    keep(owner, nodes, accessors)
+    return true
   }
-  return null
+  return nodes.some((child) => {
+    const children = childrenOfNode(child, accessors)
+    return children !== undefined && detach(children, node, accessors, child)
+  })
 }
 
 /**
@@ -104,27 +107,39 @@ export function moveTreeNode<T>(
   }
 
   // Both ends must exist before anything changes, so a move that fails leaves the data untouched.
-  if (!findNodeIn(nodes, value, accessors)) return false
+  const node = findNodeIn(nodes, value, accessors)
+  if (!node) return false
   const parent = to.parentValue == null ? undefined : findNodeIn(nodes, to.parentValue, accessors)
   if (to.parentValue != null && !parent) return false
 
-  const detached = detach(nodes, value, accessors)
-  if (!detached) return false
-
-  let target = nodes
-  if (parent) {
-    let children = childrenOfNode(parent, accessors)
-    if (!children) {
-      children = []
-      assignChildren(parent, children, accessors)
-    }
-    target = children
-  }
+  detach(nodes, node, accessors)
+  const target = parent ? (childrenOfNode(parent, accessors) ?? []) : nodes
 
   // `to.index` is the node's FINAL resting slot, counted with the node itself
   // already gone — which is exactly the basis `resolveDropPosition` works on
   // (it is handed rows with the dragged subtree removed). Detaching first
   // therefore lands on that basis directly; no off-by-one correction.
-  target.splice(Math.min(target.length, Math.max(0, to.index)), 0, detached.node)
+  target.splice(Math.min(target.length, Math.max(0, to.index)), 0, node)
+  keep(parent, target, accessors)
   return true
+}
+
+/**
+ * A drop counted among the siblings a filtered tree shows, as the same drop among all of them: right
+ * after the shown sibling it follows, or first when it follows none.
+ */
+export function positionAmongShown<T>(
+  nodes: readonly T[],
+  value: string | number,
+  to: DropPosition,
+  shown: (node: T) => boolean,
+  accessors?: TreeAccessors<T>,
+): DropPosition {
+  const parent = to.parentValue == null ? undefined : findNodeIn(nodes, to.parentValue, accessors)
+  const siblings = (parent ? (childrenOfNode(parent, accessors) ?? []) : nodes).filter(
+    (node) => keyOfNode(node, accessors) !== value,
+  )
+  const visible = siblings.filter(shown)
+  const before = visible[Math.min(to.index, visible.length) - 1]
+  return { ...to, index: before === undefined ? 0 : siblings.indexOf(before) + 1 }
 }

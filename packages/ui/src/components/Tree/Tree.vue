@@ -338,7 +338,7 @@ import { DEFAULT_FOLD_SPRING } from '../../composables/useFold'
 import { useMotionStyle } from '../../motion/context'
 import { timingOf } from '../../composables/tourGlide'
 import type { Spring } from '../../motion/types'
-import { moveTreeNode } from '../../composables/sortableTree'
+import { moveTreeNode, positionAmongShown } from '../../composables/sortableTree'
 import { useLazySortable } from '../../composables/useLazySortable'
 import type {
   DropPosition,
@@ -915,7 +915,9 @@ const {
         .replace('{position}', String(event.position))
         .replace('{total}', String(event.total))
         .replace('{depth}', String(event.depth + 1)),
-    onCommit: (value, to) => {
+    onCommit: (value, drop) => {
+      // A filtered tree counts the drop among the rows it shows.
+      const to = isFiltering.value ? positionAmongShown(props.items, value, drop, isVisible) : drop
       // Same shared function Sortable commits through.
       if (!moveTreeNode(props.items as T[], value, to)) return
       emit('reorder', value, to)

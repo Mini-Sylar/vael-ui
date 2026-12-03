@@ -161,3 +161,6 @@
 - **settled():** it also waits for the CSS animations vael-ui starts, such as an overlay opening or a first paint entrance.
 - **v-animate `states`:** an element whose states are removed goes back to its look without them. A disabled control no longer takes `hover` or `pressed`.
 - **useSpringValue:** `set()` and `jump()` ignore a value or a speed that is not a finite number. Before, one `NaN` left the spring unable to settle.
+- **ConfigProvider `theme`:** a seed written in `hsl()` or `oklch()` with its hue in `turn`, `rad` or `grad`, or with a negative hue, reads as CSS reads it, and so gets the right hover and text colour. Before, the number was taken as degrees: `hsl(0.5turn 80% 50%)` read as red, and a pale cyan seed got white text.
+- **Tree:** a row dropped in a filtered tree lands where the drag showed it. Before, rows hidden by the filter still counted, so with a hidden row in front a drop could land a place early or not move at all. `reorder` reports the drop's index among all the children.
+- **moveTreeNode:** with `getChildren` returning a fresh array (`f.folders ?? []`) or a copy, the move is written back with `setChildren`. Before, only the copy changed, so the node could stay where it was as well as land, or be lost.
