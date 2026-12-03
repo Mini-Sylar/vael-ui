@@ -20,6 +20,12 @@ export interface UseColorSchemeOptions {
    * once. A switch's own `motion` overrides it.
    */
   motion?: ColorSchemeMotion | false
+  /**
+   * A scheme of its own, for one section instead of the page: `<html>` is left alone, and `mode`
+   * goes to that section's ConfigProvider (`:color-scheme="mode"`). `'system'` follows the page.
+   * `persist`, `setMode` and its reveal work as they do for the page.
+   */
+  local?: boolean
 }
 
 /**
@@ -135,11 +141,18 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
       ),
     }
   }
-  const { mode, resolvedMode } = typeof window === 'undefined' ? create() : (shared ??= create())
+  const { mode, resolvedMode } =
+    typeof window === 'undefined' || options.local ? create() : (shared ??= create())
   const defaults = injectDefaults()
+  // What the page shows: its own choice, else the system's.
+  const pageScheme = () => {
+    const set = document.documentElement.dataset.theme
+    return set === 'light' || set === 'dark' ? set : query?.matches ? 'dark' : 'light'
+  }
 
   function apply() {
-    if (mode.value === 'system') {
+    if (options.local) resolvedMode.value = mode.value === 'system' ? pageScheme() : mode.value
+    else if (mode.value === 'system') {
       delete document.documentElement.dataset.theme
       resolvedMode.value = query?.matches ? 'dark' : 'light'
     } else {
@@ -149,8 +162,12 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
   }
 
   function setMode(next: ColorSchemeMode, reveal?: ColorSchemeRevealOptions) {
-    mode.value = next
     options.persist?.set(next === 'system' ? null : next)
+    // Inside the switch, so a reveal pictures the old scheme first (a section reads `mode` itself).
+    const commit = () => {
+      mode.value = next
+      apply()
+    }
     const doc = document as ViewTransitionDocument
     // This switch's motion, else this call's; with either, it plays without a `reveal`.
     const motion = reveal?.motion ?? options.motion
@@ -169,7 +186,7 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
         })
     // Without View Transitions, or at zero duration (motion tokens turned off), it switches at once.
     if (!timing || !(timing.duration > 0) || !doc.startViewTransition) {
-      apply()
+      commit()
       return
     }
     const { x, y } = revealPoint(reveal?.from)
@@ -178,7 +195,7 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
     // Switches inside a View Transition, then hands `play` the browser's own animations of it.
     const run = (play: (root: Animation[], done: Promise<unknown>) => void) => {
       const transition = doc.startViewTransition!(async () => {
-        apply()
+        commit()
         await nextTick()
       })
       void transition.ready.then(() =>
@@ -242,6 +259,12 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
     const onChange = () => apply()
     query?.addEventListener('change', onChange)
     onScopeDispose(() => query?.removeEventListener('change', onChange))
+    // A local scheme on system follows the page, whatever switches it.
+    if (options.local) {
+      const page = new MutationObserver(onChange)
+      page.observe(document.documentElement, { attributeFilter: ['data-theme'] })
+      onScopeDispose(() => page.disconnect())
+    }
   })
 
   return { mode, resolvedMode, setMode }

@@ -346,12 +346,6 @@
   .ui-button-label > :is(svg, img, picture, canvas, video, .ui-avatar, .ui-loader) {
     translate: 0 calc(0.5ex - 0.5cap);
   }
-  /* Layered !important beats a reset's `svg { display: block }` (Tailwind's preflight), which would
-     break the line. */
-  .ui-button-label > :is(svg, img, picture, canvas, video) {
-    display: inline-block !important;
-    vertical-align: middle !important;
-  }
   .ui-button-label > :is(.ui-avatar, .ui-loader) {
     vertical-align: middle;
   }
@@ -578,5 +572,14 @@
     inset-block-end: 0;
     inset-inline-end: 0;
     translate: 50% 50%;
+  }
+}
+
+/* In the resets' own layer (Tailwind's `base`): beats their `svg { display: block }`, which would
+   break the line, and loses to your classes, `v-show` and `hidden`. */
+@layer base {
+  .ui-button-label > :is(svg, img, picture, canvas, video):not([hidden]) {
+    display: inline-block;
+    vertical-align: middle;
   }
 }

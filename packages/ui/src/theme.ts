@@ -44,10 +44,10 @@ interface UiThemeBase {
    */
   background?: string
   /**
-   * @experimental Which schemes the theme is drawn for. `'dark'` or `'light'` keeps it as written in
-   * both (no flipping) and tells native controls. Unset, it flips with the page.
+   * @experimental The one scheme the theme is drawn for, shown whatever the page's: its colours as
+   * written, the library's own for that scheme, native controls to match. Unset, it follows the page.
    */
-  colorScheme?: 'light' | 'dark' | 'light dark'
+  colorScheme?: 'light' | 'dark'
   /** @experimental Main text. */
   text?: string
   /** @experimental Quieter text: captions, placeholders, hints. */
@@ -911,6 +911,27 @@ export function seedBlock(token: (typeof SEEDS)[number], seed: string) {
   }
 }
 
+const LIGHT_SECTION = "[data-ui-theme~='light']"
+const DARK_SECTION = "[data-ui-theme~='dark']"
+/**
+ * Where a theme's colours go in each scheme. A scoped one follows the page, unless it sits in a
+ * section with a scheme of its own (ConfigProvider `colorScheme`), which carries it in its scope.
+ * `light` also lands on such a section inside, so its colours come back there.
+ */
+export function schemeSelectors(scope: string): { light: string; media: string; attr: string } {
+  if (scope === ':root')
+    return {
+      light: ':root',
+      media: ":root:not([data-theme='light'])",
+      attr: ":root[data-theme='dark']",
+    }
+  return {
+    light: `:where(${scope}) ${LIGHT_SECTION}`,
+    media: `:where(:root:not([data-theme='light'])) ${scope}:not(${LIGHT_SECTION})`,
+    attr: `:where(:root[data-theme='dark']) ${scope}:not(${LIGHT_SECTION}), ${scope}${DARK_SECTION}, :where(${scope}) ${DARK_SECTION}`,
+  }
+}
+
 /**
  * Generates a `--ui-*` custom-property override block from seed colors. Only
  * overrides one token per color plus its two derived tokens (-hover via
@@ -931,6 +952,7 @@ export function generateThemeCss(theme: UiTheme, scope: string = ':root'): strin
     root.push(...block.root)
     dark.push(...block.dark)
   }
+  const colours = [...root]
   if (theme.radius) root.push(`--ui-radius: ${theme.radius};`)
   if (theme.fontSize) {
     root.push(`font-size: ${theme.fontSize};`)
@@ -940,21 +962,14 @@ export function generateThemeCss(theme: UiTheme, scope: string = ':root'): strin
   if (root.length === 0) return ''
 
   const parts = [`${scope} { ${root.join(' ')} }`]
+  const at = schemeSelectors(scope)
+  // A light section inside gets the colours back (not the size: a relative one would compound).
+  if (scope !== ':root' && colours.length) parts.push(`${at.light} { ${colours.join(' ')} }`)
   if (dark.length > 0) {
-    // Same dual dark-mode hook as the library's own tokens. `data-theme` is
-    // only ever set on `:root` (never the scoped wrapper), so the dark
-    // variant checks `:root`'s attribute while applying the override to the
-    // descendant scope selector: `:root[data-theme='dark'] ${scope}`.
-    const isRootScope = scope === ':root'
-    const mediaSelector = isRootScope
-      ? `:root:not([data-theme='light'])`
-      : `:root:not([data-theme='light']) ${scope}`
-    const attrSelector = isRootScope
-      ? `:root[data-theme='dark']`
-      : `:root[data-theme='dark'] ${scope}`
+    // Same dual dark-mode hook as the library's own tokens, plus a section's own scheme.
     parts.push(
-      `@media (prefers-color-scheme: dark) { ${mediaSelector} { ${dark.join(' ')} } }`,
-      `${attrSelector} { ${dark.join(' ')} }`,
+      `@media (prefers-color-scheme: dark) { ${at.media} { ${dark.join(' ')} } }`,
+      `${at.attr} { ${dark.join(' ')} }`,
     )
   }
   return parts.join('\n')

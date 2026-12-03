@@ -21,7 +21,7 @@
   </svg>
   <div
     :ref="holdStyle"
-    :data-ui-theme="scoped ? scopeId : undefined"
+    :data-ui-theme="scoped ? ownScope : undefined"
     :data-ui-motion-style="motionStyle || motion === false || defaults.spring ? '' : undefined"
     style="display: contents"
     v-bind="$attrs"
@@ -84,6 +84,11 @@ const props = withDefaults(
     classMerge?: ClassMerger
     /** Auto-derives colors and applies radius and component font size. Injects a scoped `<style>` tag. */
     theme?: UiTheme
+    /** Shows everything inside in one scheme, whatever the page's: the library's colours, the
+     * theme's `dark` values and its parts' dark styles, panels that open from inside included.
+     * Wins over the theme's own `colorScheme`; `'system'` or unset follows that, else the page.
+     * Switch it with `useColorScheme({ local: true })`: `:color-scheme="mode"`. */
+    colorScheme?: 'light' | 'dark' | 'system'
     /** Default size for buttons, form controls and tables inside. A component's own `size` wins. */
     size?: 'sm' | 'md' | 'lg'
     /** Motion for everything inside. `false` makes every component change instantly, e.g. for
@@ -265,7 +270,14 @@ const themeCss = computed(() => {
   return `${theme}\n${scopeSelector} { ${zero} }\n${still}`
 })
 // A theme with only a part hook writes no CSS, and still needs its scope to find the elements.
-const scoped = computed(() => !!themeCss.value || needsParts.value)
+// Yours, else the theme's own (one drawn for one scheme), else the page's.
+const ONE_SCHEME = ['light', 'dark'] as const
+const pick = (value: unknown) =>
+  ONE_SCHEME.find((scheme) => scheme === value) as 'light' | 'dark' | undefined
+const scheme = computed(() => pick(props.colorScheme) ?? pick(props.theme?.colorScheme))
+const scoped = computed(() => !!themeCss.value || needsParts.value || !!scheme.value)
+// The scheme rides in the scope as one word, so panels teleported out carry it too.
+const ownScope = computed(() => (scheme.value ? `${scopeId} ${scheme.value}` : scopeId))
 // A part's `use` runs on its element for as long as the theme holds.
 watchEffect(
   (onCleanup) => {
@@ -288,8 +300,9 @@ provide(
   computed(() =>
     scoped.value
       ? inheritedScope?.value
-        ? `${inheritedScope.value} ${scopeId}`
-        : scopeId
+        ? // A scheme of its own replaces the parent's.
+          `${scheme.value ? inheritedScope.value.replace(/ (light|dark)\b/g, '') : inheritedScope.value} ${ownScope.value}`
+        : ownScope.value
       : inheritedScope?.value,
   ),
 )

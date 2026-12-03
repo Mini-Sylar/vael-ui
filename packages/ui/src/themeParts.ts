@@ -231,6 +231,12 @@ function stateSelector(def: Def, base: string, part: string, state: PartState): 
   return forms.length > 1 ? `:is(${forms.join(', ')})` : forms[0]!
 }
 
+// A section with a scheme of its own (ConfigProvider colorScheme) carries it in its scope.
+const LIGHT = "[data-ui-theme~='light']"
+const DARK = "[data-ui-theme~='dark']"
+const NOT_LIGHT = `:where(:not(${LIGHT}, ${LIGHT} *))`
+const IN_DARK = `:where(:is(${DARK}, ${DARK} *):not(${DARK} ${LIGHT}, ${DARK} ${LIGHT} *))`
+
 // A teleported panel carries the scope on its own outermost element: each `scope X` becomes
 // `X:is(scope, scope *)`, so X matches whether it is the scoped element or inside it.
 function within(scope: string, selector: string): string {
@@ -341,11 +347,16 @@ export function componentCss(
             const save = rules.length
             darkStates(value)
             const inner = rules.splice(save)
+            // The page's dark outside a light section, and a dark section not inside a light one.
+            const mark = `:is(${scope}, ${scope} *)`
+            const guard = (rule: string, extra: string) => rule.split(mark).join(mark + extra)
+            const page = inner.map((rule) => guard(rule, NOT_LIGHT))
             rules.push(
               // `:where()` adds nothing to the weight, so a variant's light style still beats its
               // base part's dark one, as written.
-              ...inner.map((rule) => `:where(:root[data-theme='dark']) ${rule}`),
-              `@media (prefers-color-scheme: dark) { ${inner.map((rule) => `:where(:root:not([data-theme='light'])) ${rule}`).join(' ')} }`,
+              ...page.map((rule) => `:where(:root[data-theme='dark']) ${rule}`),
+              ...inner.map((rule) => guard(rule, IN_DARK)),
+              `@media (prefers-color-scheme: dark) { ${page.map((rule) => `:where(:root:not([data-theme='light'])) ${rule}`).join(' ')} }`,
             )
           } else if (key in ENVIRONMENT) {
             const save = rules.length

@@ -162,7 +162,7 @@ test('a theme sets variables of its own, for each scheme, and a bad name is left
     '[x]',
   )
   expect(css).toMatch(/\[x\] \{[^}]*--app-well: #f6f8fa;[^}]*--app-gap: 12px;/)
-  expect(css).toMatch(/\[data-theme='dark'\] \[x\] \{ --app-well: #151b23; \}/)
+  expect(css).toMatch(/\[data-theme='dark'\]\) \[x\][^{]*\{ --app-well: #151b23; \}/)
   expect(css).not.toContain('bad name')
   // Not a colour of the library's: it keeps its value in dark unless you write one.
   expect(css).not.toMatch(/--app-gap: oklch/)

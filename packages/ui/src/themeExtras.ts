@@ -1,6 +1,6 @@
 // @experimental Everything a theme says beyond its seeds and `ui` classes: colours, dark mode and
 // component parts. Its own chunk, so a theme of seeds alone never pays for it.
-import { SEEDS, seedBlock } from './theme'
+import { SEEDS, schemeSelectors, seedBlock } from './theme'
 import type { UiTheme } from './theme'
 import { componentCss } from './themeParts'
 
@@ -82,16 +82,11 @@ export function extrasCss(theme: UiTheme, scope: string): string {
     root.push(`--ui-border-strong: color-mix(in oklab, var(--ui-border) 92%, var(--ui-text));`)
 
   const parts = root.length ? [`${scope} { ${root.join(' ')} }`] : []
+  const at = schemeSelectors(scope)
+  // A light section inside gets them back.
+  if (scope !== ':root' && root.length) parts.push(`${at.light} { ${root.join(' ')} }`)
   if (dark.length > 0 || derived.length > 0) {
-    // `data-theme` is only ever set on `:root`, so dark checks its attribute while the override
-    // applies to the descendant scope selector.
-    const isRootScope = scope === ':root'
-    const mediaSelector = isRootScope
-      ? `:root:not([data-theme='light'])`
-      : `:root:not([data-theme='light']) ${scope}`
-    const attrSelector = isRootScope
-      ? `:root[data-theme='dark']`
-      : `:root[data-theme='dark'] ${scope}`
+    const [mediaSelector, attrSelector] = [at.media, at.attr]
     const both = (block: string[]) =>
       `@media (prefers-color-scheme: dark) { ${mediaSelector} { ${block.join(' ')} } }\n${attrSelector} { ${block.join(' ')} }`
     // Derived first, so what you wrote for dark wins over it.

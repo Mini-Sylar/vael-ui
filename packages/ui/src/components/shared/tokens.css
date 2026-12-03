@@ -7,7 +7,9 @@
     inherits: false;
     initial-value: 0px;
   }
-  :root {
+  /* A light section (ConfigProvider colorScheme) takes the colours again, so the mixes redo. */
+  :root,
+  [data-ui-theme~='light'] {
     /* Native parts (scrollbars, form controls) follow the theme too. */
     color-scheme: light;
     --ui-primary: #18181b;
@@ -32,12 +34,23 @@
     --ui-text-muted: #71717a;
     --ui-border: #e4e4e7;
     --ui-overlay: rgb(0 0 0 / 0.4);
+    --ui-border-strong: #d4d4d8;
+    --ui-panel-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.12), 0 24px 48px rgb(0 0 0 / 0.08);
+  }
+  /* The dark-only colours, dropped again in a light section. */
+  [data-ui-theme~='light'] {
+    --ui-danger-solid: initial;
+    --ui-danger-solid-hover: initial;
+    --ui-info-solid: initial;
+    --ui-info-text: initial;
+  }
+  :root {
     --ui-radius: 10px;
     --ui-font-size: 1rem;
     /* Optional floor for form-field text on touch screens. 0px: fields match your text (pair with
        preventFocusZoom() so iOS doesn't zoom a focused field). */
     --ui-touch-font-size: 0px;
-    --ui-border-strong: #d4d4d8;
 
     /* Below dialog: a drag preview floats over page content, never over a modal. */
     --ui-z-drag: 45;
@@ -47,8 +60,6 @@
     --ui-z-popover: 55;
     --ui-z-toast: 60;
     --ui-z-tooltip: 70;
-    --ui-panel-shadow:
-      0 0 0 1px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.12), 0 24px 48px rgb(0 0 0 / 0.08);
 
     --ui-toast-offset: 1rem;
   }
@@ -144,7 +155,9 @@
     }
   }
 
-  :root[data-theme='dark'] {
+  /* A section in one scheme (ConfigProvider colorScheme) carries it in its scope. */
+  :root[data-theme='dark'],
+  [data-ui-theme~='dark'] {
     color-scheme: dark;
     --ui-primary: #fafafa;
     --ui-primary-hover: #e4e4e7;

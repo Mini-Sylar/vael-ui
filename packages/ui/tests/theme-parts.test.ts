@@ -220,17 +220,20 @@ test('a teleported part is matched on its own, not inside its trigger', () => {
   expect(css).not.toContain('.ui-select-trigger .ui-select-panel')
 })
 
-test('a part’s dark styles land under both dark hooks, after its light ones', () => {
+test('a part’s dark styles land under the page’s dark hooks and a dark section, after its light ones', () => {
   const css = componentCss(
     { tabs: { indicator: { background: 'white', dark: { background: 'black' } } } },
     '[x]',
     () => {},
   ).join('\n')
   expect(css).toContain(
-    ":where(:root[data-theme='dark']) .ui-tabs-indicator:is([x], [x] *) { background: black }",
+    ":where(:root[data-theme='dark']) .ui-tabs-indicator:is([x], [x] *):where(:not([data-ui-theme~='light'], [data-ui-theme~='light'] *)) { background: black }",
   )
   expect(css).toContain(
-    "@media (prefers-color-scheme: dark) { :where(:root:not([data-theme='light'])) .ui-tabs-indicator:is([x], [x] *) { background: black } }",
+    "@media (prefers-color-scheme: dark) { :where(:root:not([data-theme='light'])) .ui-tabs-indicator:is([x], [x] *):where(:not(",
+  )
+  expect(css).toContain(
+    ".ui-tabs-indicator:is([x], [x] *):where(:is([data-ui-theme~='dark'], [data-ui-theme~='dark'] *):not(",
   )
   expect(css.indexOf('background: white')).toBeLessThan(css.indexOf('background: black'))
 })

@@ -10,7 +10,7 @@ import ButtonSlotToggle from './fixtures/ButtonSlotToggle.vue'
 import { contrast } from './utils/contrast'
 import Button from '../src/components/Button/Button.vue'
 import AnimatedText from '../src/components/AnimatedText/AnimatedText.vue'
-import { h, nextTick, shallowRef } from 'vue'
+import { h, nextTick, shallowRef, vShow, withDirectives } from 'vue'
 import { userEvent } from 'vitest/browser'
 import ConfigProvider from '../src/components/ConfigProvider/ConfigProvider.vue'
 import Input from '../src/components/Input/Input.vue'
@@ -544,8 +544,8 @@ test('an icon in the label sits on the button’s centre line, not on the text b
     h('svg', { width: size, height: size, viewBox: '0 0 16 16', 'data-testid': 'icon' }, [
       h('rect', { width: 16, height: 16 }),
     ])
-  // A page's reset (Tailwind's preflight, the docs') makes svg a block: centred either way.
-  for (const reset of ['', 'svg { display: block }']) {
+  // A page's reset (Tailwind's preflight, in its base layer) makes svg a block: centred either way.
+  for (const reset of ['', '@layer base { svg { display: block } }']) {
     const style = document.head.appendChild(document.createElement('style'))
     style.textContent = reset
     const screen = await render(() =>
@@ -621,7 +621,7 @@ test('an Avatar in the label sits on the button’s centre line, like an icon', 
 })
 
 test('a label with an icon in it still truncates, under an svg reset too', async () => {
-  for (const reset of ['', 'svg { display: block; vertical-align: top }']) {
+  for (const reset of ['', '@layer base { svg { display: block; vertical-align: top } }']) {
     const style = document.head.appendChild(document.createElement('style'))
     style.textContent = reset
     const screen = await render(() =>
@@ -657,5 +657,29 @@ test('a label with an icon in it still truncates, under an svg reset too', async
       style.remove()
       css.remove()
     }
+  }
+})
+
+test('an icon in the label can still be hidden: by a class, v-show, hidden or a utility layer', async () => {
+  const style = document.head.appendChild(document.createElement('style'))
+  style.textContent =
+    // Tailwind v4's preflight, in its base layer, with its own rule for `hidden`.
+    "@layer base { svg { display: block } [hidden]:where(:not([hidden='until-found'])) { display: none !important } } .gone { display: none } @layer utilities { .tw-hidden { display: none } }"
+  const svg = (attrs: Record<string, unknown>) =>
+    h('svg', { width: 16, height: 16, 'data-testid': 'hide', ...attrs })
+  const screen = await render(() =>
+    h('div', [
+      h(Button, () => [svg({ class: 'gone' }), 'A']),
+      h(Button, () => [withDirectives(svg({}), [[vShow, false]]), 'B']),
+      h(Button, () => [svg({ hidden: true }), 'C']),
+      h(Button, () => [svg({ class: 'tw-hidden' }), 'D']),
+    ]),
+  )
+  try {
+    for (const icon of document.querySelectorAll('[data-testid="hide"]'))
+      expect(getComputedStyle(icon).display, icon.outerHTML).toBe('none')
+  } finally {
+    await screen.unmount()
+    style.remove()
   }
 })
