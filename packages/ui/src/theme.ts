@@ -831,6 +831,13 @@ function fromHsl(h: number, sat: number, light: number): [number, number, number
   return [f(0), f(8), f(4)]
 }
 
+// Degrees in [0, 360) from a CSS hue: `deg`, `turn`, `rad`, `grad` or a bare number, any sign.
+const HUE_UNITS: Record<string, number> = { turn: 360, rad: 180 / Math.PI, grad: 0.9 }
+function hueOf(raw: string | undefined): number {
+  const deg = (Number.parseFloat(raw ?? '') || 0) * (HUE_UNITS[/[a-z]*$/.exec(raw ?? '')![0]] ?? 1)
+  return ((deg % 360) + 360) % 360
+}
+
 /**
  * A CSS colour's sRGB channels, parsed the same way on the server and in the browser (hex, `rgb()`,
  * `hsl()`, `oklch()`, `oklab()`), so the contrast text server-renders as it hydrates. Anything else
@@ -851,12 +858,11 @@ export function resolveRgb(color: string): [number, number, number] {
   if (fn) {
     const [a, b, c] = fn[2]!.split(/[\s,/]+/).filter(Boolean)
     if (fn[1]!.startsWith('rgb')) return [channel(a, 255), channel(b, 255), channel(c, 255)]
-    if (fn[1]!.startsWith('hsl'))
-      return fromHsl(Number.parseFloat(a!) || 0, channel(b, 1), channel(c, 1))
+    if (fn[1]!.startsWith('hsl')) return fromHsl(hueOf(a), channel(b, 1), channel(c, 1))
     const l = channel(a, 1)
     if (fn[1] === 'oklab') return fromOklab(l, channel(b, 0.4), channel(c, 0.4))
     const chroma = channel(b, 0.4)
-    const hue = ((Number.parseFloat(c ?? '0') || 0) * Math.PI) / 180
+    const hue = (hueOf(c) * Math.PI) / 180
     return fromOklab(l, chroma * Math.cos(hue), chroma * Math.sin(hue))
   }
   if (typeof document === 'undefined') return [128, 128, 128]
@@ -866,20 +872,27 @@ export function resolveRgb(color: string): [number, number, number] {
   return /^#[\da-f]{6}$/i.test(ctx.fillStyle) ? resolveRgb(ctx.fillStyle) : [128, 128, 128]
 }
 
+/** WCAG relative luminance. */
+function luminance(color: string): number {
+  const [R, G, B] = resolveRgb(color).map((c) => {
+    const s = c / 255
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * R! + 0.7152 * G! + 0.0722 * B!
+}
+const DARK_INK = '#18181b'
+const LIGHT_INK = '#fafafa'
 /**
  * WCAG relative luminance, thresholded to pick the library's own near-black
  * or near-white text token — not pure #000/#fff, so themed contrast text
  * still matches the rest of the design system's ink color.
  */
 function pickContrast(color: string): string {
-  const [r, g, b] = resolveRgb(color)
-  const [R, G, B] = [r, g, b].map((c) => {
-    const s = c / 255
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
-  })
-  const luminance = 0.2126 * R + 0.7152 * G + 0.0722 * B
+  const own = luminance(color)
   // Whichever ink reads better on it, by WCAG contrast.
-  return (luminance + 0.05) / 0.059 > 1.005 / (luminance + 0.05) ? '#18181b' : '#fafafa'
+  return (own + 0.05) / (luminance(DARK_INK) + 0.05) > (luminance(LIGHT_INK) + 0.05) / (own + 0.05)
+    ? DARK_INK
+    : LIGHT_INK
 }
 
 /** The colours a theme seeds: each brings its hover shade and a readable text colour. */
