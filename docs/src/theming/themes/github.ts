@@ -104,6 +104,7 @@ export const github = {
         root: {
           color: 'var(--ui-danger)',
           hover: { background: '#a40e26', color: '#ffffff' },
+          dark: { hover: { background: '#b62324' } },
         },
       },
     },

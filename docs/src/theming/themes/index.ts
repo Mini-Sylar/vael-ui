@@ -1,6 +1,8 @@
 import { android } from './android'
 import { brutalist } from './brutalist'
 import { candy } from './candy'
+import { classic } from './classic'
+import { vaelOs } from './vaelOs'
 import { github } from './github'
 import { google } from './google'
 import { ledger } from './ledger'
@@ -22,6 +24,8 @@ export const THEMES = {
   metro,
   skeuomorphic,
   android,
+  classic,
+  vaelOs,
 }
 export type ThemeId = keyof typeof THEMES
 export const THEME_IDS = Object.keys(THEMES) as ThemeId[]

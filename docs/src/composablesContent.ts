@@ -1424,7 +1424,7 @@ const look = { scale: [0.7, 0.8, 0.9, 1, 0.9, 0.8, 0.7], opacity: [0, 0.4, 0.8, 
   },
   usePanZoom: {
     description:
-      'Pans, pinches and zooms content inside a box: an image, a map, a diagram. It moves the content with its own `translate` and `scale`, from its top left corner. One finger or the mouse pans, two fingers pinch, and a double tap zooms in and back out. Hold ctrl (or cmd) and scroll to zoom around the cursor; in Safari, a trackpad pinch does the same. A plain scroll scrolls the page. With `onKeydown` bound, `+`, `-`, `0` and the arrow keys zoom, reset and pan. `x`, `y` and `scale` are live, for `v-animate` getters. Content stays inside the box, gives a little at the edges, and keeps coasting after a flick. It sets `touch-action: none` on the box, so the page does not scroll there on touch.',
+      'Pans, pinches and zooms content inside a box: an image, a map, a diagram. It moves the content with its own `translate` and `scale`, from its top left corner. One finger or the mouse pans, two fingers pinch, and a double tap zooms in and back out. Hold ctrl (or cmd) and scroll to zoom around the cursor; in Safari, a trackpad pinch does the same. A plain scroll scrolls the page, or pans the content with `wheelPan`, as on a canvas. With `onKeydown` bound, `+`, `-`, `0` and the arrow keys zoom, reset and pan. `x`, `y` and `scale` are live, for `v-animate` getters. Content stays inside the box, gives a little at the edges, and keeps coasting after a flick. It sets `touch-action: none` on the box, so the page does not scroll there on touch.',
     installNames: ['usePanZoom'],
     hasLiveDemo: true,
     exampleCode: `<script setup lang="ts">
@@ -1480,6 +1480,12 @@ const pz = usePanZoom({ el: useTemplateRef('box'), maxScale: 6 })
         description: 'Ignores the pointer, the wheel and the keys.',
       },
       {
+        name: 'options.wheelPan',
+        type: 'MaybeRefOrGetter<boolean>',
+        description:
+          'A plain scroll, from a wheel or two fingers on a trackpad, pans the content instead of the page. Ctrl and the wheel still zoom. Default `false`.',
+      },
+      {
         name: 'options.spring',
         type: 'MaybeRefOrGetter<Spring | SpringName>',
         description:
@@ -1517,6 +1523,12 @@ const pz = usePanZoom({ el: useTemplateRef('box'), maxScale: 6 })
         name: 'zoomBy(factor, { at?, animate? })',
         type: '(factor: number, options?) => void',
         description: 'Zooms by a factor from where it is: `1.5` in, `1 / 1.5` out.',
+      },
+      {
+        name: 'zoomToElement(target, { scale?, animate? })',
+        type: '(target: Element, options?) => void',
+        description:
+          'Brings an element inside the content to the middle of the box, at `scale`. Default: the scale that fits it, with room around it.',
       },
       {
         name: 'panBy({ x, y }, { animate? })',

@@ -46,12 +46,16 @@ export const skeuomorphic = {
         root: {
           background: 'linear-gradient(#5b97ef, #2f6fd6 50%, #2260c4 51%, #2a6bd0)',
           textShadow: '0 -1px 0 rgb(0 0 0 / .35)',
+          // Coloured gel reads the same on light and dark stock.
+          dark: {},
         },
       },
       danger: {
         root: {
           background: 'linear-gradient(#e0665a, #c0392b 50%, #a93226 51%, #b8392d)',
           textShadow: '0 -1px 0 rgb(0 0 0 / .35)',
+          // Coloured gel reads the same on light and dark stock.
+          dark: {},
         },
       },
       ghost: {

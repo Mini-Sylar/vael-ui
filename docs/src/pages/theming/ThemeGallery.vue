@@ -86,7 +86,13 @@
     </Tabs>
 
     <ConfigProvider :theme="active" :color-scheme="windowMode">
-      <div ref="stage" class="stage" :data-style="id" :style="paint">
+      <div
+        ref="stage"
+        class="stage"
+        :data-style="id"
+        :data-captions="raisedCaptions ? 'raised' : undefined"
+        :style="paint"
+      >
         <component :is="scenes[id] ?? StudioApp" v-if="screen === 'app'" />
         <ThemeSpecimens v-else :key="group" :category="group" />
         <!-- Read back, so the list (outside the theme) can show what the theme resolved to. -->
@@ -122,6 +128,7 @@ import { useBreadcrumbSchema } from '../../composables/useBreadcrumbSchema'
 import { categories } from '../../taxonomy'
 import ThemeSpecimens from '../../theming/ThemeSpecimens.vue'
 import GitHubScene from '../../theming/gallery/GitHubScene.vue'
+import VaelOsScene from '../../theming/gallery/VaelOsScene.vue'
 import LedgerScene from '../../theming/gallery/LedgerScene.vue'
 import MaterialScene from '../../theming/gallery/MaterialScene.vue'
 import GoogleScene from '../../theming/gallery/GoogleScene.vue'
@@ -131,6 +138,7 @@ import SkeuomorphicScene from '../../theming/gallery/SkeuomorphicScene.vue'
 import CandyScene from '../../theming/gallery/CandyScene.vue'
 import SoftScene from '../../theming/gallery/SoftScene.vue'
 import AndroidScene from '../../theming/gallery/AndroidScene.vue'
+import ClassicScene from '../../theming/gallery/ClassicScene.vue'
 import StudioApp from '../../theming/gallery/StudioApp.vue'
 import ThemeTile from '../../theming/gallery/ThemeTile.vue'
 import { THEMES, THEME_IDS, sourceOf } from '../../theming/themes'
@@ -156,6 +164,8 @@ const scenes: Partial<Record<ThemeId, Component>> = {
   candy: CandyScene,
   soft: SoftScene,
   android: AndroidScene,
+  classic: ClassicScene,
+  vaelOs: VaelOsScene,
 }
 const id = shallowRef<ThemeId>('github')
 const route = useRoute()
@@ -245,6 +255,7 @@ async function reveal(themeChanged: boolean) {
   const easing = () =>
     root?.getAnimations({ subtree: true }).some((a) => a instanceof CSSTransition)
   while (easing() && !late()) await frame()
+  measure()
   document.documentElement.removeAttribute('data-gallery-wait')
 }
 onUnmounted(() => document.documentElement.removeAttribute('data-gallery-wait'))
@@ -282,6 +293,27 @@ function measure() {
 const settle = () => requestAnimationFrame(() => requestAnimationFrame(measure))
 watch([active, scheme], () => nextTick(settle))
 onMounted(settle)
+// Captions are muted text, chosen to read on the surface; on a background they don't (Classic's
+// teal) they sit on the surface instead.
+let pixel: CanvasRenderingContext2D | null = null
+function channels(colour: string): number[] {
+  pixel ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+  if (!pixel || !colour) return [0, 0, 0, 0]
+  pixel.clearRect(0, 0, 1, 1)
+  pixel.fillStyle = colour
+  pixel.fillRect(0, 0, 1, 1)
+  return [...pixel.getImageData(0, 0, 1, 1).data]
+}
+const luminance = ([r, g, b]: number[]) =>
+  [r!, g!, b!]
+    .map((c) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i]!, 0)
+const raisedCaptions = computed(() => {
+  const back = channels(colours.value.background ?? '')
+  if (back[3]! < 128) return false
+  const [a, b] = [luminance(back), luminance(channels(colours.value.textMuted ?? ''))]
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 4.5
+})
 const paint = computed(() => {
   const token = TOKENS.find((entry) => entry.key === shown.value)
   return token ? { [`--ui-${token.css}`]: '#ff2d95' } : undefined

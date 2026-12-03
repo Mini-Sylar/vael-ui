@@ -54,6 +54,7 @@ watch(
   min-inline-size: 0;
 }
 .tile-name {
+  justify-self: start;
   margin: 0;
   font-size: 0.8125rem;
   font-weight: 600;
@@ -62,6 +63,14 @@ watch(
 .tile-name a {
   color: var(--ui-text-muted);
   text-decoration: none;
+}
+/* Muted text that doesn't read on the theme's background sits on its surface (the gallery says). */
+:global([data-captions='raised'] .tile-name a) {
+  display: block;
+  padding: 0.125rem 0.5rem;
+  margin-inline-start: -0.5rem;
+  border-radius: calc(var(--ui-radius) - 2px);
+  background: var(--ui-surface);
 }
 @media (hover: hover) and (pointer: fine) {
   .tile-name a:hover {
