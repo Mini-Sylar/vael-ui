@@ -15,6 +15,7 @@
     </i18n-t>
     <p v-html="t('theming.components.typed')" />
     <p v-html="t('theming.components.variables')" />
+    <p v-html="t('theming.components.buttonFill')" />
 
     <h2 id="states">{{ t('theming.components.statesTitle') }}</h2>
     <p>{{ t('theming.components.statesBody') }}</p>
@@ -35,7 +36,15 @@
       </tbody>
     </table>
     <p v-html="t('theming.components.statesEnvironment')" />
-    <p v-html="t('theming.components.pseudo')" />
+
+    <h2 id="before-and-after">{{ t('theming.components.pseudoTitle') }}</h2>
+    <p v-html="t('theming.components.pseudoBody')" />
+    <p>{{ t('theming.components.pseudoDemo') }}</p>
+    <ThemeDemo name="pseudo" />
+    <p>{{ t('theming.components.pseudoTakenIntro') }}</p>
+    <ul>
+      <li v-for="n in 3" :key="n" v-html="t(`theming.components.pseudoTaken.p${n}`)" />
+    </ul>
 
     <h2 id="variants-and-sizes">{{ t('theming.components.variantsTitle') }}</h2>
     <p v-html="t('theming.components.variantsBody')" />
@@ -87,6 +96,7 @@ const STATES = [
 const tocLinks = computed(() => [
   { id: 'parts', label: t('theming.components.partsTitle') },
   { id: 'states', label: t('theming.components.statesTitle') },
+  { id: 'before-and-after', label: t('theming.components.pseudoTitle') },
   { id: 'variants-and-sizes', label: t('theming.components.variantsTitle') },
   { id: 'code-on-a-part', label: t('theming.components.useTitle') },
   { id: 'limits', label: t('theming.components.limitsTitle') },

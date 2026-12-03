@@ -278,6 +278,9 @@
         "panelShadow": "The shadow under cards, dialogs and popovers.",
         "fontFamily": "The font for everything inside the provider."
       },
+      "varsTitle": "Add colours of your own",
+      "varsBody": "<code>vars</code> sets your own CSS variables inside the provider, so your parts and your app’s CSS can share one value. Each name starts with <code>--</code>:",
+      "varsDark": "vael-ui doesn’t invert your variables in dark mode. Give each one a dark value in <code>dark.vars</code>, or build it from a key that does change, such as <code>color-mix(in oklab, var(--ui-surface) 90%, black)</code>.",
       "backgroundTitle": "Apply the page background yourself",
       "backgroundBody": "vael-ui components don’t use <code>background</code>, so your page keeps its own colour until you apply the key. Set <code>background: var(--ui-background)</code> on an element inside the provider. The variable isn’t defined outside the provider."
     },
@@ -297,10 +300,11 @@
       "intro": "When a colour key isn’t enough, style a component directly. Write the component’s name, then one of its parts, then CSS properties in camelCase.",
       "partsTitle": "Style a part",
       "partsBody": "A part is one element of a component, such as a button’s <code>root</code> or a tab strip’s <code>indicator</code>. Parts have the same names as in the component’s <code>ui</code> prop.",
-      "partsReference": "{link} lists the parts of every component.",
+      "partsReference": "{link} lists the parts of every component. A few parts exist only in a theme, such as <code>progress.ringTrack</code>, the track of a circular progress, which <code>progress.track</code> doesn’t style.",
       "partsReferenceLink": "The reference",
       "typed": "TypeScript checks every name. A misspelt component, part, state, variant or size fails <code>vue-tsc</code>, and your editor suggests the valid names.",
       "variables": "Inside a part, use the variables, such as <code>var(--ui-primary)</code>, instead of repeating a hex value. The part then changes with dark mode like the rest of the theme.",
+      "buttonFill": "A button paints its fill and border on its <code>::before</code>. A theme’s <code>background</code> and <code>borderColor</code> on <code>button.root</code> set <code>--ui-button-bg</code> and <code>--ui-button-border</code>, so a class of yours that sets those variables still wins.",
       "statesTitle": "Style a state",
       "statesBody": "Add a state inside a part to style the part while it’s in that state. States use their HTML and ARIA names.",
       "state": "State",
@@ -321,7 +325,15 @@
         "dragging": "You’re dragging the element."
       },
       "statesEnvironment": "Four more keys work inside any part: <code>dark</code>, <code>reducedMotion</code>, <code>reducedTransparency</code> and <code>highContrast</code>. Each applies while that mode or system setting is on.",
-      "pseudo": "<code>before</code> and <code>after</code> style a part’s <code>::before</code> and <code>::after</code>, in a state too: <code>hover: {'{'} after: {'{'} opacity: 1 {'}'} {'}'}</code>. <code>content</code> is empty unless you set it.",
+      "pseudoTitle": "Style ::before and ::after",
+      "pseudoBody": "Inside a part, <code>before</code> and <code>after</code> style the part’s <code>::before</code> and <code>::after</code>. They take the same properties as the part, and they work inside a state and inside the four keys above. vael-ui sets <code>content: ''</code> for you, so the element shows as soon as you style it. Set <code>content</code> yourself to show text.",
+      "pseudoDemo": "This theme draws a line below a field. The line grows from the middle while the field has focus:",
+      "pseudoTakenIntro": "A few parts already use their pseudo-elements. Your styles add to vael-ui’s, so check these before you use them:",
+      "pseudoTaken": {
+        "p1": "<strong>Button’s <code>::before</code></strong> is the button’s visible box. A <code>background</code>, <code>border</code> or <code>boxShadow</code> on <code>button.root</code> is drawn there for you, and <code>before</code> styles the same box.",
+        "p2": "<strong>An icon Button’s <code>::after</code></strong> is its hit area, which keeps a small button at least 2.5rem wide to tap. To draw on an icon button, use <code>before</code>.",
+        "p3": "<strong>A clickable Card’s <code>::after</code></strong> covers the card while you press it, so a press still lands as the card shrinks. For a decoration that has to stay put, use <code>before</code>."
+      },
       "variantsTitle": "Style a variant or a size",
       "variantsBody": "Under <code>variant</code> and <code>size</code>, use the values the component’s own props accept. Then style parts the same way.",
       "useTitle": "Run code on a part",

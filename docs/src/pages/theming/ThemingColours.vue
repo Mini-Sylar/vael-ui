@@ -29,6 +29,18 @@
       </tbody>
     </table>
 
+    <h2 id="your-own">{{ t('theming.colours.varsTitle') }}</h2>
+    <p v-html="t('theming.colours.varsBody')" />
+    <CodeBlock
+      lang="typescript"
+      code="const theme = {
+  vars: { '--brand-well': '#f6f8fa' },
+  dark: { vars: { '--brand-well': '#161b22' } },
+  card: { root: { background: 'var(--brand-well)' } },
+} satisfies UiTheme"
+    />
+    <p v-html="t('theming.colours.varsDark')" />
+
     <h2 id="background">{{ t('theming.colours.backgroundTitle') }}</h2>
     <p v-html="t('theming.colours.backgroundBody')" />
     <CodeBlock
@@ -74,6 +86,7 @@ const COLOURS = [
 const tocLinks = computed(() => [
   { id: 'brand', label: t('theming.colours.brandTitle') },
   { id: 'neutral', label: t('theming.colours.neutralTitle') },
+  { id: 'your-own', label: t('theming.colours.varsTitle') },
   { id: 'background', label: t('theming.colours.backgroundTitle') },
 ])
 </script>
