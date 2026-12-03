@@ -123,6 +123,21 @@ type SchemeState = {
   mode: ShallowRef<ColorSchemeMode>
   resolvedMode: ShallowRef<'light' | 'dark'>
 }
+// The switch on screen now, document-wide: a click mid-switch turns it back from where it is.
+type Playing = {
+  // Whose switch it is: a section's toggle doesn't turn the page's.
+  owner: ShallowRef<ColorSchemeMode>
+  moves: Animation[]
+  // Keeps the transition up while it turns back, until the scheme under it is changed back too.
+  hold?: Animation
+  from: 'light' | 'dark'
+  to: 'light' | 'dark'
+  back: boolean
+  // The mode it settles on: the last one asked for.
+  want: ColorSchemeMode
+}
+let playing: Playing | undefined
+
 // One document, one scheme: in the browser every call shares these, so a header toggle and a
 // settings page stay in step. The server makes fresh ones per call, so requests never share.
 let shared: SchemeState | undefined
@@ -150,6 +165,9 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
     return set === 'light' || set === 'dark' ? set : query?.matches ? 'dark' : 'light'
   }
 
+  const resolve = (value: ColorSchemeMode): 'light' | 'dark' =>
+    value !== 'system' ? value : options.local ? pageScheme() : query?.matches ? 'dark' : 'light'
+
   function apply() {
     if (options.local) resolvedMode.value = mode.value === 'system' ? pageScheme() : mode.value
     else if (mode.value === 'system') {
@@ -163,6 +181,18 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
 
   function setMode(next: ColorSchemeMode, reveal?: ColorSchemeRevealOptions) {
     options.persist?.set(next === 'system' ? null : next)
+    // A click mid-switch never starts another: it turns this one, from where it is, toward what
+    // was asked for last. `resolvedMode` says so at once, so a toggle reads where it's going.
+    if (playing?.owner === mode) {
+      const own = playing
+      own.want = next
+      resolvedMode.value = resolve(next)
+      if (resolvedMode.value !== (own.back ? own.from : own.to)) {
+        own.back = !own.back
+        for (const move of own.moves) move.reverse()
+      }
+      return
+    }
     // Inside the switch, so a reveal pictures the old scheme first (a section reads `mode` itself).
     const commit = () => {
       mode.value = next
@@ -193,21 +223,79 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
     const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
     const html = document.documentElement
     // Switches inside a View Transition, then hands `play` the browser's own animations of it.
-    const run = (play: (root: Animation[], done: Promise<unknown>) => void) => {
+    // `play` returns what it animates, so a click mid-switch can turn those back.
+    const run = (play: (root: Animation[], done: Promise<unknown>) => Animation[] | void) => {
+      // One still on screen (another toggle's) stops here, before it can paint this one.
+      if (playing) for (const move of [...playing.moves, playing.hold]) move?.cancel()
+      const own: Playing = {
+        owner: mode,
+        moves: [],
+        from: resolvedMode.value,
+        to: resolve(next),
+        back: false,
+        want: next,
+      }
+      playing = own
+      // Settles on what was asked for last, the scheme under it first, so the end shows no jump.
+      const settle = async () => {
+        if (mode.value === own.want) return
+        mode.value = own.want
+        apply()
+        await nextTick()
+      }
       const transition = doc.startViewTransition!(async () => {
         commit()
+        // Asked back before it started: it still shows the way back.
+        if (own.back) resolvedMode.value = resolve(own.want)
         await nextTick()
       })
-      void transition.ready.then(() =>
-        play(
+      const shown = transition.ready.then(() => {
+        const moves = play(
           document
             .getAnimations()
             .filter((animation) =>
               [OLD, NEW].includes((animation.effect as KeyframeEffect | null)?.pseudoElement ?? ''),
             ),
           transition.finished,
-        ),
-      )
+        )
+        // Your own CSS plays it: nothing to turn, so it ends where it was going.
+        if (!moves?.length) {
+          void transition.finished.then(() => {
+            if (playing === own) playing = undefined
+            void settle()
+          })
+          return
+        }
+        own.moves = moves
+        const hold = (own.hold = html.animate(
+          { opacity: [1, 1] },
+          { duration: 60_000, pseudoElement: OLD },
+        ))
+        if (own.back) for (const move of moves) move.reverse()
+        // However it ends (played out, cut short), nothing is left behind.
+        void transition.finished.then(() => {
+          for (const move of moves) move.cancel()
+          hold.cancel()
+          if (playing === own) playing = undefined
+        })
+        const end = async () => {
+          await Promise.all(moves.map((move) => move.finished))
+          if (playing !== own) return
+          // Turned again since: wait for the new end.
+          if (moves.some((move) => move.playState !== 'finished')) return void end()
+          playing = undefined
+          await settle()
+          // Gone in the same step the switch ends: one held at its end would paint the next switch.
+          for (const move of moves) move.cancel()
+          hold.cancel()
+        }
+        void end()
+      })
+      // Cut short before it played (the browser skipped it): still land on the last ask.
+      shown.catch(() => {
+        if (playing === own) playing = undefined
+        void settle()
+      })
     }
     // Yours, instead of the circle or any CSS of the page's own. The engine loads first, so no
     // frame shows without it.
@@ -235,6 +323,7 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
               )
           // Held at their ends until the switch is over, then gone: the next one starts clean.
           void done.then(() => runs.forEach((each) => each.cancel()))
+          return runs
         }),
       )
       return
@@ -244,10 +333,13 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
       if (!root.every(fromBrowser)) return
       // Drop the browser's crossfade, so the new scheme only shows inside the growing circle.
       for (const animation of root) animation.cancel()
-      html.animate(
-        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
-        { ...timing, pseudoElement: NEW },
-      )
+      return [
+        html.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+          // Held at either end: turned back to nothing, it stays hidden until the switch is undone.
+          { ...timing, fill: 'both', pseudoElement: NEW },
+        ),
+      ]
     })
   }
 

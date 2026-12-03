@@ -7,9 +7,18 @@ import ColorSchemeFixture from './fixtures/ColorSchemeFixture.vue'
 import ConfigProvider from '../src/components/ConfigProvider/ConfigProvider.vue'
 import { useColorScheme } from '../src/composables/useColorScheme'
 
-afterEach(() => {
-  delete document.documentElement.dataset.theme
+afterEach(async () => {
   for (const animation of document.getAnimations()) animation.finish()
+  // A switch still on screen would take the next test's call as a click mid-switch.
+  await vi.waitFor(() =>
+    expect(
+      document
+        .getAnimations()
+        .some((a) => String((a.effect as KeyframeEffect).pseudoElement).startsWith('::view-')),
+    ).toBe(false),
+  )
+  await new Promise((resolve) => setTimeout(resolve))
+  delete document.documentElement.dataset.theme
   document.getElementById('vt-author-css')?.remove()
 })
 
@@ -337,4 +346,64 @@ test('explicit duration and easing win over the tokens', async () => {
   const timing = circle()!.effect!.getTiming()
   expect(timing.duration).toBe(450)
   expect(timing.easing).toBe('ease-in')
+})
+
+const spreading = () =>
+  document
+    .getAnimations()
+    .find(
+      (animation) =>
+        (animation.effect as KeyframeEffect).pseudoElement === '::view-transition-new(root)',
+    )
+const switching = () =>
+  document
+    .getAnimations()
+    .some((animation) =>
+      String((animation.effect as KeyframeEffect).pseudoElement).startsWith('::view-transition'),
+    )
+
+test('a click mid-reveal turns the circle back from where it is, then switches back', async () => {
+  let api!: ReturnType<typeof useColorScheme>
+  await render({
+    setup() {
+      api = useColorScheme()
+      return () => null
+    },
+  })
+  api.setMode('light')
+  api.setMode('dark', { from: { x: 40, y: 30 }, duration: 600 })
+  await vi.waitFor(() => expect(spreading()?.playState).toBe('running'))
+  await new Promise((resolve) => setTimeout(resolve, 150))
+  const at = Number(spreading()!.currentTime)
+  api.setMode('light', { from: { x: 40, y: 30 } })
+  // The same circle, running back from where it was: no new switch, no jump. A rate change lands
+  // on the next frame.
+  await vi.waitFor(() => expect(spreading()!.playbackRate).toBe(-1))
+  // From about where it was (a frame or two either way), not from either end.
+  expect(Math.abs(Number(spreading()!.currentTime) - at)).toBeLessThan(60)
+  // The page holds the new scheme under it until the circle has closed.
+  expect(document.documentElement.dataset.theme).toBe('dark')
+  await vi.waitFor(() => expect(switching()).toBe(false), { timeout: 2000 })
+  expect(document.documentElement.dataset.theme).toBe('light')
+  expect(api.mode.value).toBe('light')
+})
+
+test('a third click sends it on again, and it ends on the scheme asked for last', async () => {
+  let api!: ReturnType<typeof useColorScheme>
+  await render({
+    setup() {
+      api = useColorScheme()
+      return () => null
+    },
+  })
+  api.setMode('light')
+  api.setMode('dark', { from: { x: 40, y: 30 }, duration: 600 })
+  await vi.waitFor(() => expect(spreading()?.playState).toBe('running'))
+  api.setMode('light')
+  api.setMode('dark')
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  expect(spreading()!.playbackRate).toBe(1)
+  await vi.waitFor(() => expect(switching()).toBe(false), { timeout: 2000 })
+  expect(document.documentElement.dataset.theme).toBe('dark')
+  expect(api.mode.value).toBe('dark')
 })
