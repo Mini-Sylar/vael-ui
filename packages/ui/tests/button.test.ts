@@ -295,8 +295,15 @@ test('icon-only button is square per size with an expanded hit area', async () =
 
   const el = document.querySelector<HTMLElement>('.ui-button')!
   expect(el.offsetWidth).toBe(el.offsetHeight)
-  // sm is 28px visible; the ::after pseudo must extend the hit target to 40px
-  expect(getComputedStyle(el, '::after').width).toBe('40px')
+  // sm is 28px visible; the inner layer's ::after extends the hit target to 40px, both ways.
+  const inner = el.querySelector('.ui-button-inner')!
+  expect(getComputedStyle(inner, '::after').width).toBe('40px')
+  expect(getComputedStyle(inner, '::after').height).toBe('40px')
+  // A press 5px outside the visible box still lands on the button.
+  const box = el.getBoundingClientRect()
+  expect(el.contains(document.elementFromPoint(box.right + 5, box.top + box.height / 2))).toBe(true)
+  // The root's own ::after is left free for a theme.
+  expect(getComputedStyle(el, '::after').content).toBe('none')
 })
 
 test('leading/trailing slots set the optical-alignment classes', async () => {

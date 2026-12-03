@@ -1,5 +1,5 @@
 import { inject, normalizeStyle } from 'vue'
-import type { ComputedRef, InjectionKey, StyleValue } from 'vue'
+import type { ComputedRef, CSSProperties, InjectionKey, StyleValue } from 'vue'
 import { splitUiPart, useClassMerge } from './classes'
 import type { ClassValue, UiPartValue } from './classes'
 import type { UiThemeParts } from './themeParts'
@@ -75,6 +75,14 @@ interface UiThemeBase {
    * (`color-mix(in oklab, var(--ui-border) 70%, transparent)`) and it follows, or set it in `dark.vars`.
    */
   vars?: Record<`--${string}`, string>
+  /**
+   * @experimental Keyframes for a part's `animation`, by name:
+   * `{ shine: { from: { opacity: 0.2 }, to: { opacity: 0.8 } } }`, then `animation: 'shine 2s infinite'`.
+   */
+  keyframes?: Record<
+    string,
+    { from?: CSSProperties; to?: CSSProperties; [step: string]: CSSProperties | undefined }
+  >
   /** App-wide default `ui` part-class/style overrides — same shape as each component's own `ui` prop. */
   button?: {
     ui?: Partial<{

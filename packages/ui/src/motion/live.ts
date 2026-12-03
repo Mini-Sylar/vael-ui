@@ -61,6 +61,14 @@ interface Follower {
   /** The CSS its values make now, by property name. */
   style: () => Record<string, string>
 }
+// A custom property (`--pull`) is only set through setProperty.
+// Each element's followers of a pseudo-element's live values, by `::before` / `::after`.
+const pseudoFollowers = new WeakMap<Element, Map<string, Follower>>()
+const setInline = (el: HTMLElement | SVGElement, prop: string, value: string) =>
+  prop.startsWith('--')
+    ? el.style.setProperty(prop, value)
+    : ((el.style as unknown as Record<string, string>)[prop] = value)
+
 // `_uiLiveStyle`: read by the CSS engine (which doesn't import this) when it puts styles back.
 type Following = HTMLElement & { _uiLive?: Follower; _uiLiveStyle?: () => Record<string, string> }
 
@@ -82,9 +90,16 @@ export function followLive(
   live: Record<string, LiveEntry>,
   keep: readonly string[],
   instant: () => boolean,
+  /** A pseudo-element's: it has no inline style, so its values go where this writes them. */
+  pseudo?: { name: string; set: (prop: string, value: string) => void },
 ): void {
   const at = el as Following
-  const now = at._uiLive
+  const followers = pseudo ? (pseudoFollowers.get(el) ?? new Map<string, Follower>()) : undefined
+  if (followers) pseudoFollowers.set(el, followers)
+  const now = pseudo ? followers!.get(pseudo.name) : at._uiLive
+  const setStyle = pseudo
+    ? (_: unknown, prop: string, value: string) => pseudo.set(prop, value)
+    : setInline
   if (now && Object.keys(live).length && now.shape === shapeOf(live)) {
     // Same values, new getters (an inline one each render): swapped without starting over.
     now.readers = live
@@ -92,7 +107,8 @@ export function followLive(
     return
   }
   now?.stop()
-  at._uiLive = at._uiLiveStyle = undefined
+  if (pseudo) followers!.delete(pseudo.name)
+  else at._uiLive = at._uiLiveStyle = undefined
   if (!Object.keys(live).length) return
 
   // Read again as values change (not each spring frame), so a later `dir` is mirrored.
@@ -119,11 +135,11 @@ export function followLive(
       rtl,
     ) as Record<string, unknown>
     for (const [prop, value] of Object.entries(frame)) {
-      ;(el.style as unknown as Record<string, string>)[prop] = String(value)
+      setStyle(el, prop, String(value))
       written.add(prop)
     }
     // An entrance easing the element doesn't ease these: each one shows as it comes.
-    if (el.hasAttribute('data-ui-m'))
+    if (!pseudo && el.hasAttribute('data-ui-m'))
       for (const run of el.getAnimations())
         if (
           ((run as CSSTransition).transitionProperty ?? '').replace(/-(\w)/g, (_, c: string) =>
@@ -206,20 +222,26 @@ export function followLive(
     },
     { flush: 'sync' },
   )
-  const unpublish = publishSpeed(el, () => {
-    const out: Record<string, number> = {}
-    for (const [key, t] of trackers) out[key] = springs.get(key)?.velocity ?? t.velocity() * 1000
-    return out
-  })
+  // A pseudo-element's speed isn't the element's: an exit never hands it off.
+  const unpublish = pseudo
+    ? () => {}
+    : publishSpeed(el, () => {
+        const out: Record<string, number> = {}
+        for (const [key, t] of trackers)
+          out[key] = springs.get(key)?.velocity ?? t.velocity() * 1000
+        return out
+      })
   follower.stop = () => {
     effect()
     unpublish()
     for (const spring of springs.values()) spring.destroy()
     // What no held look takes over goes back to the element's own style.
     const kept = new Set(Object.keys(toKeyframe(Object.fromEntries(keep.map((k) => [k, 0])))))
-    for (const prop of written)
-      if (!kept.has(prop)) (el.style as unknown as Record<string, string>)[prop] = ''
+    for (const prop of written) if (!kept.has(prop)) setStyle(el, prop, '')
   }
-  at._uiLive = follower
-  at._uiLiveStyle = follower.style
+  if (pseudo) followers!.set(pseudo.name, follower)
+  else {
+    at._uiLive = follower
+    at._uiLiveStyle = follower.style
+  }
 }

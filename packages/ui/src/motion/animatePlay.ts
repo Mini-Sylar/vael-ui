@@ -1,6 +1,7 @@
 // `animate()` playing on one element, loaded on first use: from where it is to your values (or
 // through your keyframes), on the app's spring, and left there as inline style, as GSAP and
 // motion do. A new call stops only the values it names, from wherever they are.
+import { restPseudo } from './pseudoHold'
 import { prefersReducedMotion } from '../composables/dom'
 import { staggerAt } from './playable'
 import { repeating } from './repeatPlan'
@@ -87,6 +88,8 @@ function keysOf(values: MotionValues): Set<string> {
 
 /** Keeps where a run is as the element's own style, then cancels it; `now`: translate read first. */
 function settle(run: Animation, now?: string[]) {
+  // A pseudo-element has no style of its own to keep the end in: its run holds it.
+  if ((run.effect as KeyframeEffect | null)?.pseudoElement) return
   const own = owns.get(run)
   const el = (run.effect as KeyframeEffect | null)?.target as HTMLElement | null
   if (own?.axes && el) {
@@ -186,6 +189,8 @@ export function playOn(
   all?: readonly Element[],
   plan?: SequencePlan,
 ): Animation[] {
+  if (options.pseudoElement)
+    return playPseudo(el, options.pseudoElement, input, options, index, count, all, plan)
   preparePath(el, input)
   const mine: Mine = plan?.get(el) ?? { runs: new Set(), spans: [] }
   plan?.set(el, mine)
@@ -308,6 +313,131 @@ export function playOn(
       runs.push(run)
     }
   playing.set(el, [...(playing.get(el) ?? []), ...runs])
+  return runs
+}
+
+// Runs on each element's pseudo-elements, by pseudo-element.
+const onPseudo = new WeakMap<Element, Map<string, Animation[]>>()
+
+/**
+ * `playOn` for one of `el`'s pseudo-elements. Its runs keep their ends until all of them are done,
+ * then a rule of ours holds them; a later run that covers all a run's values replaces it. x and y
+ * share one `translate`.
+ */
+function playPseudo(
+  el: HTMLElement,
+  pseudo: string,
+  input: MotionValues,
+  options: AnimateOptions,
+  index: number,
+  count: number,
+  all?: readonly Element[],
+  plan?: SequencePlan,
+): Animation[] {
+  const mine: Mine = plan?.get(el) ?? { runs: new Set(), spans: [] }
+  plan?.set(el, mine)
+  const style = getComputedStyle(el, pseudo)
+  const rtl = getComputedStyle(el).direction === 'rtl'
+  // x and y as one translate, an axis it doesn't name kept where it is.
+  const frameOf = (values: Record<string, unknown>) => {
+    const { x, y, ...rest } = values
+    const frame: Keyframe = toKeyframe(rest as MotionValues, rtl)
+    if (x != null || y != null) {
+      const now = translateOf(style.translate)
+      const to = translateOf(
+        String(toKeyframe({ x: x ?? 0, y: y ?? 0 } as MotionValues, rtl).translate),
+      )
+      frame.translate = `${x != null ? to[0] : now[0]} ${y != null ? to[1] : now[1]}`
+    }
+    return frame
+  }
+  // Motion off: all of it lands at once; reduced motion: all but fades and colours.
+  const plain = Object.entries(plainValues(input) as Record<string, unknown>)
+  let values = input as Record<string, unknown>
+  let instant: Record<string, unknown> = {}
+  if (motionOffAt(el)) [instant, values] = [Object.fromEntries(plain), {}]
+  else if (prefersReducedMotion()) {
+    instant = Object.fromEntries(plain.filter(([k]) => !FADES.test(k)))
+    values = Object.fromEntries(Object.entries(values).filter(([k]) => FADES.test(k)))
+  }
+  const spring = motionSpringAt(el)
+  const delay = ((options.delay ?? 0) + staggerAt(options.stagger, index, count, el, all)) * 1000
+  type Play = { frames: Keyframe[]; timing: KeyframeAnimationOptions; every?: number }
+  const plays: (Play & { onRepeat?: (count: number) => void })[] = []
+  if (Object.keys(instant).length) {
+    const end = Object.fromEntries(Object.entries(instant).map(([k, v]) => [k, last(v)]))
+    plays.push({ frames: [frameOf(end)], timing: { duration: 0 } })
+  }
+  for (const group of groupValues(values as MotionValues)) {
+    if (!Object.keys(group.values).length) continue
+    const own = { ...options, ...group.timing } as MotionTiming & AnimateOptions
+    const { duration, easing } = resolveTiming(el, own, spring)
+    const entries = Object.entries(group.values)
+    const arrays = Object.fromEntries(entries.filter(([, v]) => Array.isArray(v)))
+    const to = frameOf(Object.fromEntries(entries.filter(([, v]) => !Array.isArray(v))))
+    // From what's on screen now; in a sequence, from whatever the step before leaves.
+    const from: Keyframe = {}
+    if (!plan) for (const prop of Object.keys(to)) from[prop] = style.getPropertyValue(kebab(prop))
+    const sequence = Object.keys(arrays).length
+      ? toKeyframes(arrays as MotionValues, rtl, {
+          easing: easingOf(el, own.easing),
+          times: own.times,
+        })
+      : undefined
+    const frames = sequence
+      ? sequence.map((frame, i) =>
+          i === 0 ? { ...from, ...frame } : i === sequence.length - 1 ? { ...frame, ...to } : frame,
+        )
+      : [from, to]
+    const pair = frames.length === 2 && !own.times
+    const steps = pair ? frames.map(({ easing: _, ...step }) => ({ ...step, easing })) : frames
+    const repeats = repeating(steps, duration, own)
+    plays.push({
+      frames: repeats?.frames ?? (pair ? frames.map(({ easing: _, ...s }) => s) : frames),
+      timing: {
+        duration: repeats?.duration ?? duration,
+        easing: pair && !repeats ? easing : 'linear',
+        delay: delay + group.delay * 1000,
+        ...(repeats ?? repeatOf(own)),
+      },
+      every: repeats?.every ?? duration,
+      onRepeat: own.onRepeat,
+    })
+  }
+  const byPseudo = onPseudo.get(el) ?? new Map<string, Animation[]>()
+  onPseudo.set(el, byPseudo)
+  const keys = new Set(plays.flatMap((p) => p.frames.flatMap((f) => Object.keys(f))))
+  keys.delete('offset')
+  keys.delete('easing')
+  // What these values cover entirely gives way; the rest plays on under them.
+  const left = (byPseudo.get(pseudo) ?? []).filter((run) => {
+    if (mine.runs.has(run) || run.playState === 'idle') return run.playState !== 'idle'
+    const props = owns.get(run)?.props
+    if (props && [...props].every((p) => keys.has(p))) {
+      run.cancel()
+      return false
+    }
+    return true
+  })
+  const runs = plays.map(({ frames, timing, every, onRepeat }) => {
+    const run = el.animate(frames, { ...timing, fill: 'both', pseudoElement: pseudo })
+    // At rest, the ends go into a rule of ours (pseudoHold.ts) and the runs go.
+    void run.finished.then(
+      () => restPseudo(el, pseudo, byPseudo.get(pseudo) ?? []),
+      () => {},
+    )
+    owns.set(run, {
+      props: new Set(
+        frames.flatMap((f) => Object.keys(f)).filter((k) => !/^(offset|easing|composite)$/.test(k)),
+      ),
+    })
+    if (onRepeat) void import('./repeat').then((kit) => kit.onRepeats(run, onRepeat, every!))
+    if (Number.isFinite(run.effect?.getTiming().iterations))
+      void track(run.finished.catch(() => {}))
+    mine.runs.add(run)
+    return run
+  })
+  byPseudo.set(pseudo, [...left, ...runs])
   return runs
 }
 

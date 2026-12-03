@@ -334,9 +334,9 @@ test('before and after style a part’s pseudo-elements, content filled in, stat
     card: {
       root: {
         position: 'relative',
-        before: { position: 'absolute', inset: 0, background: 'rgb(7, 7, 7)' },
-        after: { content: '"★"', color: 'rgb(8, 8, 8)' },
-        hover: { after: { color: 'rgb(9, 9, 9)' } },
+        '::before': { position: 'absolute', inset: 0, background: 'rgb(7, 7, 7)' },
+        '::after': { content: '"★"', color: 'rgb(8, 8, 8)' },
+        hover: { '::after': { color: 'rgb(9, 9, 9)' } },
       },
     },
   })
@@ -350,4 +350,65 @@ test('before and after style a part’s pseudo-elements, content filled in, stat
   // Not a property on the part itself.
   expect(document.querySelector('body style')!.textContent).not.toMatch(/[{;] ?(before|after):/)
   await screen.unmount()
+})
+
+test('a theme’s keyframes play on a part’s pseudo-element, by the name it gave them', async () => {
+  const screen = await mount({
+    keyframes: { shine: { from: { opacity: 0.2 }, to: { opacity: 0.8 } } },
+    card: {
+      root: {
+        position: 'relative',
+        '::after': { position: 'absolute', inset: 0, animation: 'shine 1s linear infinite paused' },
+      },
+    },
+  })
+  await vi.waitFor(() => expect(style('card', '::after').opacity).toBe('0.2'))
+  expect(style('card', '::after').animationName).not.toBe('none')
+  await screen.unmount()
+})
+
+test('two providers can use one keyframes name, each playing its own', async () => {
+  const screen = await mount(
+    {
+      keyframes: { glow: { from: { opacity: 0.3 }, to: { opacity: 1 } } },
+      card: { root: { animation: 'glow 1s paused' } },
+    },
+    {
+      keyframes: { glow: { from: { opacity: 0.6 }, to: { opacity: 1 } } },
+      card: { root: { animation: 'glow 1s paused' } },
+    },
+  )
+  await vi.waitFor(() => expect(style('inner-card').opacity).toBe('0.6'))
+  expect(style('card').opacity).toBe('0.3')
+  await screen.unmount()
+})
+
+test('keyframes with a bad name, step or value are left out, and say so', () => {
+  const warn = vi.fn()
+  const css = componentCss(
+    {
+      keyframes: {
+        'bad name': { to: { opacity: 1 } },
+        pulse: { '50%': { opacity: 0.5 }, 'from}': { opacity: 0 }, to: { color: 'red}' } },
+      },
+    },
+    '[x]',
+    warn,
+  ).join('\n')
+  expect(css).toMatch(/@keyframes pulse-x \{ 50% \{ opacity: 0.5 \} \}/)
+  expect(css).not.toContain('bad name')
+  expect(warn).toHaveBeenCalledWith(expect.stringContaining('keyframes.bad name'))
+  expect(warn).toHaveBeenCalledWith(expect.stringContaining('keyframes.pulse.from}'))
+  expect(warn).toHaveBeenCalledWith(expect.stringContaining('keyframes.pulse.to.color'))
+})
+
+test('a pseudo-element written without its colons says how to write it', () => {
+  const warn = vi.fn()
+  const css = componentCss(
+    { card: { root: { after: { opacity: 1 } } } } as Record<string, unknown>,
+    '[x]',
+    warn,
+  ).join('\n')
+  expect(css).not.toContain('::after')
+  expect(warn).toHaveBeenCalledWith(expect.stringContaining("'::after'"))
 })

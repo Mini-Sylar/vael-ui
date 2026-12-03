@@ -64,6 +64,8 @@ export type {
   MoveContext,
   OwnMotion,
   PartValues,
+  PseudoValues,
+  StatePartValues,
   Spring,
   Stagger,
   StaggerFrom,

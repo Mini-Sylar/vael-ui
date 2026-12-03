@@ -194,6 +194,20 @@ export type PartValues<P extends string> = {
   [K in P]?: MotionValues | ((where: MotionWhere) => MotionValues)
 }
 
+/**
+ * The element's `::before` and `::after`, in a look it holds or a state:
+ * `'::after': { scale: '1 1' }`. Your CSS or the theme draws the pseudo-element (`content` and the
+ * rest); motion moves it. Not for an entrance, an exit or a layout move.
+ */
+export type PseudoValues = {
+  '::before'?: MotionValues
+  '::after'?: MotionValues
+}
+/** A state's values by part, each with its pseudo-elements. */
+export type StatePartValues<P extends string> = {
+  [K in P]?: (MotionValues & PseudoValues) | ((where: MotionWhere) => MotionValues & PseudoValues)
+}
+
 // ─── Hooks ───────────────────────────────────────────────────────────────────
 
 /** Anything awaitable: a Promise, a GSAP tween, motion's `animate()`. Looser than `PromiseLike` on purpose. */
@@ -405,9 +419,12 @@ export type PartElements<P extends string, R extends string = never> = {
   [K in P]: K extends R ? HTMLElement[] : HTMLElement
 }
 
-/** Per state: keyframe arrays play once on entering it; plain values are held while it's on. */
+/**
+ * Per state: keyframe arrays play on entering it and stay on their last frame until it turns off;
+ * plain values are held while it's on.
+ */
 export type StateMotion<S extends string, P extends string, R extends string = never> = {
-  [K in S]?: PartValues<P> & {
+  [K in S]?: StatePartValues<P> & {
     /**
      * Runs once the state has turned on and played, while it's still on: clear a field after its
      * invalid shake, `({ root }) => root.querySelector('input')?.focus()`. At once when nothing
@@ -1299,15 +1316,16 @@ export type PresetName = BuiltinPreset | keyof MotionPresets
 
 /** `v-animate`'s `states`: a look per state, held while it's on. */
 /** A look `v-animate` holds in a state, and what runs as the state turns on and off. */
-export type AnimateState = MotionValues & {
-  /**
-   * Runs once the state has turned on and its look has played, while it's still on: mark the
-   * section you're reading in the contents. At once when nothing plays.
-   */
-  onAfterEnter?: (el: HTMLElement) => void
-  /** Runs once the state has turned off and the element is back to its own look. */
-  onAfterLeave?: (el: HTMLElement) => void
-}
+export type AnimateState = MotionValues &
+  PseudoValues & {
+    /**
+     * Runs once the state has turned on and its look has played, while it's still on: mark the
+     * section you're reading in the contents. At once when nothing plays.
+     */
+    onAfterEnter?: (el: HTMLElement) => void
+    /** Runs once the state has turned off and the element is back to its own look. */
+    onAfterLeave?: (el: HTMLElement) => void
+  }
 export type AnimateStates = Partial<Record<'hover' | 'active' | 'focus', AnimateState>> & {
   /**
    * In view. Its own `viewport` counts for this state only, so an entrance (`when: 'visible'`)
@@ -1332,6 +1350,11 @@ export type AnimateOptions = MotionTiming & {
   repeatDelay?: number
   /** Keyframes, repeating: as each repeat starts, with how many it has done. */
   onRepeat?: (count: number) => void
+  /**
+   * Animates the element's `::before` or `::after` instead of the element. Its end stays on the
+   * pseudo-element until a later call on the same values replaces it.
+   */
+  pseudoElement?: '::before' | '::after' | '::marker' | `::${string}`
 }
 
 /**
@@ -1366,8 +1389,10 @@ export type AnimateDirectiveValue =
        * screen: `animate: { rotate: open ? 180 : 0 }`. Keyframe arrays play once per change, or
        * loop with `repeat`. A getter or ref is followed every frame without re-rendering (see
        * `AnimateValues`), and an exit or a new look starts at the speed it was moving.
+       * `'::before'` and `'::after'` hold the element's pseudo-elements' look the same way, live
+       * values included: `'::after': { x: () => drag.x.value }`. Your CSS draws them.
        */
-      animate?: AnimateValues
+      animate?: AnimateValues & { '::before'?: AnimateValues; '::after'?: AnimateValues }
       /**
        * `false`: no entrance when it mounts; `replay` and its exit still play. `'later'`: no
        * entrance for what's there when its component first renders (inside a vael-ui component,

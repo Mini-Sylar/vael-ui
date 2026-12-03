@@ -36,7 +36,7 @@ export type PartHook = (el: HTMLElement) => void | (() => void)
 // Hover, press and focus show on any element; the other states only where the component has them.
 type AnyState = 'hover' | 'active' | 'focus'
 /** A part's `::before` and `::after`; `content` is `''` unless you write one. */
-type Pseudo = { before?: Css; after?: Css }
+type Pseudo = { '::before'?: Css; '::after'?: Css }
 /** A part's CSS, its states and its hook: `{ background: 'red', hover: { background: 'blue' } }`. */
 export type PartStyle<S extends string = PartState> = Css &
   Pseudo & {
@@ -132,7 +132,7 @@ const ENVIRONMENT: Record<string, string> = {
   reducedMotion: '(prefers-reduced-motion: reduce)',
   highContrast: '(prefers-contrast: more)',
 }
-const PSEUDO = { before: true, after: true }
+const PSEUDO = { '::before': true, '::after': true }
 const PROPERTY = /^(--[\w-]+|[a-zA-Z]+)$/
 // Properties that paint a colour, longhands included (`borderBottomColor`).
 const COLOUR_PROPS =
@@ -179,20 +179,61 @@ function declarations(
   warn: (message: string) => void,
   where: string,
   take?: (key: string) => boolean,
+  names?: Record<string, string>,
 ): string {
   const out: string[] = []
   for (const [key, value] of Object.entries(style)) {
     if (key === 'use' || skip(key) || (take && !take(key))) continue
-    if (!PROPERTY.test(key)) warn(`${where}.${key}: not a CSS property, left out`)
+    if ((key === 'before' || key === 'after') && isRecord(value))
+      warn(`${where}.${key}: a pseudo-element is written as CSS writes it, '::${key}'`)
+    else if (!PROPERTY.test(key)) warn(`${where}.${key}: not a CSS property, left out`)
     else if (
       typeof value === 'number' ||
       (typeof value === 'string' && !UNSAFE.test(value) && !unbalanced(value))
     )
-      out.push(`${kebab(key)}: ${value}`)
+      out.push(
+        `${kebab(key)}: ${names && ANIMATION.test(key) ? renamed(String(value), names) : value}`,
+      )
     else if (value !== undefined)
       warn(`${where}.${key}: value left out (a stray brace, url() or tag)`)
   }
   return out.join('; ')
+}
+
+// A theme's keyframes are named for its provider, so two providers can each have a `shine`.
+const ANIMATION = /^animation(Name)?$/
+const NAME = /^[a-z_][\w-]*$/i
+const STEP = /^(from|to|\d+(\.\d+)?%)(\s*,\s*(from|to|\d+(\.\d+)?%))*$/
+const renamed = (value: string, names: Record<string, string>) =>
+  value.replace(/[\w-]+/g, (word) => names[word] ?? word)
+function keyframes(
+  theme: Record<string, unknown>,
+  scope: string,
+  warn: (message: string) => void,
+): [rules: string[], names: Record<string, string>] {
+  const rules: string[] = []
+  const names: Record<string, string> = {}
+  if (!isRecord(theme.keyframes)) return [rules, names]
+  const id = (scope.match(/'([^']+)'/)?.[1] ?? scope).replace(/[^\w-]/g, '')
+  for (const [name, steps] of Object.entries(theme.keyframes)) {
+    const where = `theme.keyframes.${name}`
+    if (!NAME.test(name) || !isRecord(steps)) {
+      warn(`${where}: not a keyframes name, left out`)
+      continue
+    }
+    const body: string[] = []
+    for (const [step, css] of Object.entries(steps)) {
+      if (!STEP.test(step) || !isRecord(css))
+        warn(`${where}.${step}: not a keyframe step, left out`)
+      else {
+        const decls = declarations(css, () => false, warn, `${where}.${step}`)
+        if (decls) body.push(`${step} { ${decls} }`)
+      }
+    }
+    names[name] = id ? `${name}-${id}` : name
+    rules.push(`@keyframes ${names[name]} { ${body.join(' ')} }`)
+  }
+  return [rules, names]
 }
 
 // Where a part's rules go: its own selector, and its selector under one variant or size.
@@ -286,7 +327,7 @@ export function componentCss(
   /** The theme is drawn for one scheme only: nothing to say about dark mode. */
   fixed = false,
 ): string[] {
-  const rules: string[] = []
+  const [rules, names] = keyframes(theme, scope, warn)
   const isState = (key: string) =>
     key === 'dark' || key in STATES || key in ENVIRONMENT || key in PSEUDO
   for (const [name, slice] of Object.entries(theme)) {
@@ -308,16 +349,19 @@ export function componentCss(
             warn,
             where,
             box ? (k) => !BOX.test(k) : undefined,
+            names,
           )
-          const onBox = box ? declarations(vars, isState, warn, where, (k) => BOX.test(k)) : ''
+          const onBox = box
+            ? declarations(vars, isState, warn, where, (k) => BOX.test(k), names)
+            : ''
           if (own) rules.push(`${target} { ${own} }`)
           if (onBox) rules.push(`${target}::before { ${onBox} }`)
           for (const pseudo of Object.keys(PSEUDO)) {
             const rec = css[pseudo]
             if (!isRecord(rec)) continue
-            const decls = declarations(rec, isState, warn, `${where}.${pseudo}`)
+            const decls = declarations(rec, isState, warn, `${where}${pseudo}`, undefined, names)
             const content = 'content' in rec ? '' : "content: ''; "
-            if (decls || content) rules.push(`${target}::${pseudo} { ${content}${decls} }`)
+            if (decls || content) rules.push(`${target}${pseudo} { ${content}${decls} }`)
           }
         }
         // Dark mode's own states (`dark: { hover }`), each read where the light one is.

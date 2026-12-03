@@ -111,7 +111,11 @@
     inline-size: round(2.5rem, 2px);
   }
 
-  .ui-button--icon::after {
+  /* The hit area sits on the inner layer, so the root's ::after stays free for a theme. */
+  .ui-button--icon .ui-button-inner {
+    position: relative;
+  }
+  .ui-button--icon .ui-button-inner::after {
     content: '';
     position: absolute;
     inset-block-start: 50%;

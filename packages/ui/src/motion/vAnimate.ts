@@ -34,6 +34,7 @@ import type {
   MotionStyle,
   MotionTiming,
   MotionValues,
+  PseudoValues,
   Spring,
   TargetMotion,
 } from './types'
@@ -107,11 +108,48 @@ function followStates(el: Marked, value: AnimateDirectiveValue | undefined) {
   onceEntered(el, begin)
 }
 
+// A pseudo-element's live values (`'::after': { x: () => drag.x }`): written into the rule that holds
+// its look (pseudoHold.ts), loaded with the first one. Returns the look without them.
+const PSEUDOS = { '::before': '::before', '::after': '::after' } as const
+let pseudoKit: typeof import('./pseudoHold') | undefined
+function followPseudoLive(
+  el: Marked,
+  animate: MotionValues | undefined,
+  instant: () => boolean,
+): MotionValues | undefined {
+  let out = animate
+  for (const [key, name] of Object.entries(PSEUDOS) as [keyof typeof PSEUDOS, string][]) {
+    const raw = (animate as PseudoValues | undefined)?.[key] as Record<string, unknown> | undefined
+    const { live, fixed } = splitLive(raw)
+    const follow = (kit: typeof import('./pseudoHold')) =>
+      followLive(el, live, Object.keys(fixed ?? {}), instant, {
+        name,
+        set: (prop, value) =>
+          value ? kit.holdPseudo(el, name, { [prop]: value }) : kit.releasePseudo(el, name, [prop]),
+      })
+    if (pseudoKit) follow(pseudoKit)
+    else if (Object.keys(live).length)
+      void import('./pseudoHold').then((kit) => {
+        pseudoKit = kit
+        if (el._uiAnimateValue === undefined || !el.isConnected) return
+        follow(kit)
+      })
+    if (raw && Object.keys(live).length) {
+      out = { ...out } as MotionValues & PseudoValues
+      if (fixed) (out as PseudoValues)[key] = fixed
+      else delete (out as PseudoValues)[key]
+    }
+  }
+  return out && Object.keys(out).length ? out : undefined
+}
+
 /** `animate`: the look it holds, moving to each new one as it changes (from the states player). */
 function followTarget(el: Marked, value: AnimateDirectiveValue | undefined, gone = false) {
   // Live values (a getter, a ref) are followed on their own; the rest is held or scrubbed.
-  const { live, fixed: animate } = splitLive(typeof value === 'object' ? value.animate : undefined)
-  followLive(el, live, Object.keys(animate ?? {}), () => motionOffAt(el) || prefersReducedMotion())
+  const { live, fixed: own } = splitLive(typeof value === 'object' ? value.animate : undefined)
+  const instant = () => motionOffAt(el) || prefersReducedMotion()
+  const animate = followPseudoLive(el, own, instant)
+  followLive(el, live, Object.keys(animate ?? {}), instant)
   el._uiProgressStop?.()
   el._uiProgressStop = undefined
   if (!animate) {
@@ -192,7 +230,9 @@ const put = (el: HTMLElement, prop: string, value: string) =>
   value ? el.style.setProperty(prop, value) : el.style.removeProperty(prop)
 /** Writes a look inline, returning what each property was before. */
 function showNow(el: HTMLElement, values: MotionValues): [string, string][] {
-  const frame = toKeyframe(values, getComputedStyle(el).direction === 'rtl')
+  // A pseudo-element's look has no inline style: its player shows it.
+  const { '::before': _b, '::after': _a, ...own } = values as MotionValues & PseudoValues
+  const frame = toKeyframe(own, getComputedStyle(el).direction === 'rtl')
   return Object.entries(frame).map(([key, value]) => {
     const prop = cssName(key)
     const before = el.style.getPropertyValue(prop)

@@ -140,12 +140,17 @@ const dist = join(dirname(fileURLToPath(import.meta.url)), '../ui/dist')
 // Input and the rest each ship about 115 B less; the states chunk is counted with it.
 // upFront +8 B (2026-11-29): an overlay mounted closed with forceMount skips its hidden enter, so
 // its first open plays.
+// states 8.45 → 8.9 KB (2026-12-03): `'::before'` and `'::after'` in states and held looks play on
+// the element's pseudo-elements; the rule that holds their end loads on its own when one is named.
+// Only components and elements given custom states load this chunk. Measured 9086 B.
+// states 8.9 → 9.3 KB (2026-12-03): keyframes in a state hold their last frame while it's on and
+// ease back when it ends, after playing to their end. Measured 9462 B.
 const BUDGET = {
   upFront: 9.75 * 1024 + 8,
   runtime: 8.05 * 1024,
   morph: 1.55 * 1024,
   button: 1.4 * 1024,
-  states: 8.45 * 1024,
+  states: 9.3 * 1024,
   linked: 3.4 * 1024,
 }
 

@@ -1,5 +1,5 @@
-// Plays `states` with WAAPI: keyframe arrays once on entering a state, plain values held while it's
-// on. Never writes `transition`, so the component's own transitions keep working underneath.
+// Plays `states` with WAAPI: keyframe arrays on entering a state, then held on their last frame
+// while it's on; plain values held while it's on. Never writes `transition`, so the component's own transitions keep working underneath.
 // Loaded only when a component's states are customised (useStateMotion), with the listeners for
 // hover, press and focus.
 import { cssDuration, cssEasing } from './ease'
@@ -19,6 +19,9 @@ import type {
   Viewport,
 } from './types'
 import { repeating } from './repeatPlan'
+// The rule that holds a pseudo-element's look loads with the first state that names one.
+let held: typeof import('./pseudoHold') | undefined
+const loadHeld = () => import('./pseudoHold').then((kit) => (held = kit))
 import { groupValues, preparePath, repeatOf, splitFrame, toKeyframe, toKeyframes } from './values'
 
 const STATE_ID = 'ui-state'
@@ -76,9 +79,52 @@ function split(
   const held: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(values ?? {})) {
     if (reduced && MOVES.has(key)) continue
+    // A pseudo-element's own values, split the same way.
+    if (key in PSEUDO && typeof value === 'object' && !isTimed(value) && !Array.isArray(value)) {
+      const inner = split(value, reduced)
+      if (Object.keys(inner.once).length) once[key] = inner.once
+      if (Object.keys(inner.held).length) held[key] = inner.held
+      continue
+    }
     ;(Array.isArray(isTimed(value) ? value.value : value) ? once : held)[key] = value
   }
   return { once: once as MotionValues, held: held as MotionValues }
+}
+
+// A part's `::before` or `::after`: played on its element with WAAPI's `pseudoElement`.
+const PSEUDO = { '::before': '::before', '::after': '::after' } as const
+interface Pseudo {
+  host: HTMLElement
+  pseudo: string
+}
+type Target = HTMLElement | Pseudo
+const pseudos = new WeakMap<Element, Partial<Record<keyof typeof PSEUDO, Pseudo>>>()
+const hostOf = (t: Target) => ('host' in t ? t.host : t)
+const styleOf = (t: Target) =>
+  'host' in t ? getComputedStyle(t.host, t.pseudo) : getComputedStyle(t)
+const animateOn = (t: Target, frames: Keyframe[], options: KeyframeAnimationOptions) =>
+  'host' in t
+    ? t.host.animate(frames, { ...options, pseudoElement: t.pseudo })
+    : t.animate(frames, options)
+/** An element and the pseudo-elements it has played on. */
+const withPseudos = (el: HTMLElement): Target[] => [el, ...Object.values(pseudos.get(el) ?? {})]
+/** The element's values, then each pseudo-element's. */
+function byTarget(
+  el: HTMLElement,
+  once: MotionValues,
+  held: MotionValues,
+): [Target, MotionValues, MotionValues][] {
+  const own = (values: MotionValues) =>
+    Object.fromEntries(Object.entries(values).filter(([key]) => !(key in PSEUDO))) as MotionValues
+  const out: [Target, MotionValues, MotionValues][] = [[el, own(once), own(held)]]
+  for (const key of Object.keys(PSEUDO) as (keyof typeof PSEUDO)[]) {
+    const [o, h] = [once, held].map((v) => (v as Record<string, MotionValues>)[key])
+    if (!o && !h) continue
+    const mine = pseudos.get(el) ?? {}
+    pseudos.set(el, mine)
+    out.push([(mine[key] ??= { host: el, pseudo: PSEUDO[key] }), o ?? {}, h ?? {}])
+  }
+  return out
 }
 
 const same = (a: Keyframe, b: Keyframe) =>
@@ -91,24 +137,32 @@ interface Held {
 }
 
 export function createStatePlayer() {
-  const holds = new Map<Element, Held>()
+  const holds = new Map<Target, Held>()
   let before: Record<string, boolean> = {}
 
   /** Moves `el` to what the states that are on hold; returns the runs it started. */
-  function hold(el: HTMLElement, values: MotionValues, frame: StateFrame): Animation[] {
-    preparePath(el, values)
+  function hold(at: Target, values: MotionValues, frame: StateFrame): Animation[] {
+    const el = hostOf(at)
+    if (at === el) preparePath(el, values)
     const rtl = getComputedStyle(el).direction === 'rtl'
     const target = toKeyframe(values, rtl)
-    const prev = holds.get(el)
+    const prev = holds.get(at)
     if (prev && same(prev.target, target)) return []
     const keys = [...new Set([...Object.keys(prev?.target ?? {}), ...Object.keys(target)])]
     if (!keys.length) return []
     // From what's on screen (a hold in flight included) to the new target; a key no state holds
     // any more goes back to the element's own value (the implicit end keyframe).
-    const style = getComputedStyle(el)
+    const style = styleOf(at)
     const from: Keyframe = {}
     for (const key of keys) from[key] = style.getPropertyValue(cssName(key))
     for (const run of prev?.runs ?? []) run.cancel()
+    // A pseudo-element's values no state holds now go back to its own CSS.
+    if (at !== el)
+      held?.releasePseudo(
+        el,
+        (at as Pseudo).pseudo,
+        keys.filter((key) => !(key in target)),
+      )
     // Held from the start through any delay; nothing held, back to its own value after.
     const fill: FillMode = Object.keys(target).length ? 'both' : 'backwards'
     const runs: Animation[] = []
@@ -121,13 +175,15 @@ export function createStatePlayer() {
       }
       if (!keys.length) return
       const { easing, duration } = resolveTiming(el, timing, frame.spring)
-      const run = el.animate(frame.instant ? [end, end] : [start, end], {
+      const run = animateOn(at, frame.instant ? [end, end] : [start, end], {
         id: STATE_ID,
         duration: frame.instant ? 1 : fade ? Math.min(duration, FADE_CAP) : duration,
         easing: fade ? EASE_OUT : easing,
         delay: frame.instant ? 0 : delay * 1000,
         fill,
       })
+      // A state's keyframes held on top would have the browser drop it as replaced.
+      run.persist()
       runs.push(run)
       void track(run.finished.catch(() => {}))
     }
@@ -144,23 +200,54 @@ export function createStatePlayer() {
     // A duration or easing you gave holds for fades too; on a spring they ease, capped.
     const given = frame.timing.duration !== undefined || frame.timing.easing !== undefined
     play(Object.keys(fades), frame.timing, 0, !given)
-    if (Object.keys(target).length) holds.set(el, { runs, target })
-    else holds.delete(el)
+    if (Object.keys(target).length) holds.set(at, { runs, target })
+    else holds.delete(at)
+    // A pseudo-element's look, once it's there, is held by a rule (pseudoHold.ts).
+    if (at !== el)
+      void Promise.all(runs.map((run) => run.finished)).then(
+        async () => {
+          if (holds.get(at)?.runs === runs)
+            (await loadHeld()).restPseudo(el, (at as Pseudo).pseudo, runs)
+        },
+        () => {},
+      )
     return runs
+  }
+
+  // `translate: 0px` and `none` look the same: compared as the same.
+  const IDENTITY: Record<string, RegExp> = {
+    translate: /^(0px ?)+$/,
+    scale: /^(1 ?)+$/,
+    rotate: /^0deg$/,
+  }
+  const plain = (key: string, value: string) => (IDENTITY[key]?.test(value) ? 'none' : value)
+  /** What shows now of the properties `run` animates. */
+  function readRun(run: Animation): Record<string, string> {
+    const effect = run.effect as KeyframeEffect | null
+    const el = effect?.target
+    const style = el ? getComputedStyle(el, effect.pseudoElement ?? undefined) : undefined
+    const out: Record<string, string> = {}
+    for (const key of Object.keys(effect?.getKeyframes()[0] ?? {}))
+      if (!['offset', 'easing', 'composite', 'computedOffset'].includes(key))
+        out[key] = plain(key, style?.getPropertyValue(cssName(key)) ?? '')
+    return out
   }
 
   // Keyframes repeating forever, by state: they stop, easing home, when the state turns off.
   const loops = new Map<string, Animation[]>()
+  // Keyframes that played through, by state: held on their last frame until it turns off.
+  const ends = new Map<string, Animation[]>()
   const played = new Map<string, string>()
 
   // The runs it started, for onAfterEnter; null when one of them loops.
   function once(
-    el: HTMLElement,
+    at: Target,
     values: MotionValues,
     frame: StateFrame,
     state: string,
   ): Animation[] | null {
-    preparePath(el, values)
+    const el = hostOf(at)
+    if (at === el) preparePath(el, values)
     const rtl = getComputedStyle(el).direction === 'rtl'
     const started: Animation[] = []
     let looping = false
@@ -184,14 +271,15 @@ export function createStatePlayer() {
         length,
         own,
       )
-      const run = el.animate(
+      const run = animateOn(
+        at,
         plan?.frames ?? (pair ? frames.map(({ easing: _, ...step }) => step) : frames),
         {
           id: STATE_ID,
           duration: plan?.duration ?? length,
           delay: group.delay * 1000,
           easing: pair && !plan ? easing : 'linear',
-          fill: 'backwards',
+          fill: 'both',
           ...(plan ?? repeatOf(own)),
         },
       )
@@ -202,7 +290,31 @@ export function createStatePlayer() {
         loops.set(state, [...(loops.get(state) ?? []), run])
         looping = true
       } else {
-        void track(run.finished.catch(() => {}))
+        ends.set(state, [...(ends.get(state) ?? []), run])
+        void track(
+          run.finished.then(
+            async () => {
+              if (!ends.get(state)?.includes(run)) return
+              // Ended where it rests (a shake): nothing to hold over the element's own CSS.
+              const effect = run.effect as KeyframeEffect
+              const now = readRun(run)
+              effect.updateTiming({ fill: 'backwards' })
+              const rest = readRun(run)
+              if (Object.keys(now).every((key) => rest[key] === now[key])) {
+                ends.set(
+                  state,
+                  ends.get(state)!.filter((other) => other !== run),
+                )
+                return
+              }
+              effect.updateTiming({ fill: 'both' })
+              // Chrome drops a pseudo-element's run when it's made again: its end goes in the rule.
+              if (at !== el)
+                (await loadHeld()).holdPseudo(el, (at as Pseudo).pseudo, held!.endOf(run))
+            },
+            () => {},
+          ),
+        )
         started.push(run)
       }
     }
@@ -219,13 +331,15 @@ export function createStatePlayer() {
     for (const [part, raw] of Object.entries(byPart)) {
       const el = frame.parts[part]
       if (!(el instanceof HTMLElement || el instanceof SVGElement)) continue
-      for (const group of groupValues(split(raw, reduced, frame.where).once)) {
-        const own = (group.timing ?? frame.timing) as MotionTiming & SequenceTiming
-        if (own.repeat !== Infinity) continue
-        const given = own.duration !== undefined
-        const { duration } = resolveTiming(el, own, frame.spring)
-        paces.push(given ? duration : Math.min(duration, ONCE_CAP))
-      }
+      const { once: all } = split(raw, reduced, frame.where)
+      for (const [, values] of byTarget(el as HTMLElement, all, {}))
+        for (const group of groupValues(values)) {
+          const own = (group.timing ?? frame.timing) as MotionTiming & SequenceTiming
+          if (own.repeat !== Infinity) continue
+          const given = own.duration !== undefined
+          const { duration } = resolveTiming(el, own, frame.spring)
+          paces.push(given ? duration : Math.min(duration, ONCE_CAP))
+        }
     }
     if (paces.length !== runs.length) return false
     runs.forEach((run, i) => {
@@ -235,25 +349,70 @@ export function createStatePlayer() {
     return true
   }
 
-  /** A state that turned off: its endless keyframes ease back to the element's own look. */
-  function stopLoops(state: string): Animation[] {
-    const home: Animation[] = []
+  /** Cancels `run` at once, its last frame out of a pseudo-element's rule. */
+  function drop(run: Animation) {
+    const effect = run.effect as KeyframeEffect | null
+    if (effect?.pseudoElement && effect.target)
+      held?.releasePseudo(effect.target, effect.pseudoElement, Object.keys(readRun(run)))
+    run.cancel()
+  }
+
+  /** Cancels `run` and eases what it showed back to the element's own look; the run doing so. */
+  function home(run: Animation): Animation | undefined {
+    const effect = run.effect as KeyframeEffect | null
+    const el = effect?.target as HTMLElement | null
+    const pseudoElement = effect?.pseudoElement ?? undefined
+    const now = readRun(run)
+    const keys = Object.keys(now)
+    run.cancel()
+    if (!el || !keys.length) return
+    if (pseudoElement) {
+      // Its last frame leaves the rule; what a held look keeps there goes back in.
+      held?.releasePseudo(el, pseudoElement, keys)
+      const kept = pseudos.get(el)?.[pseudoElement as keyof typeof PSEUDO]
+      const target = kept && holds.get(kept)?.target
+      if (target) held?.holdPseudo(el, pseudoElement, target)
+    }
+    // Already home (a shake ends where it began): nothing to ease.
+    const rest = readRun(run)
+    if (keys.every((key) => rest[key] === now[key])) return
+    const back = el.animate([now, {}], {
+      id: STATE_ID,
+      duration: 150,
+      easing: EASE_OUT,
+      pseudoElement,
+    })
+    void track(back.finished).catch(() => {})
+    return back
+  }
+
+  /**
+   * A state that turned off (or plays again): its endless keyframes ease home now; the rest play
+   * to their end first (a ripple on a quick tap), then ease home from their last frame.
+   */
+  function stopLoops(state: string, replay = false): Animation[] {
+    const out: Animation[] = []
     for (const run of loops.get(state) ?? []) {
-      const el = (run.effect as KeyframeEffect | null)?.target as HTMLElement | null
-      const keys = Object.keys(
-        (run.effect as KeyframeEffect | null)?.getKeyframes()[0] ?? {},
-      ).filter((key) => !['offset', 'easing', 'composite', 'computedOffset'].includes(key))
-      const style = el ? getComputedStyle(el) : undefined
-      const now: Keyframe = {}
-      for (const key of keys) now[key] = style?.getPropertyValue(cssName(key)) ?? ''
-      run.cancel()
-      if (!el || !keys.length) continue
-      const back = el.animate([now, {}], { id: STATE_ID, duration: 150, easing: EASE_OUT })
-      home.push(back)
-      void track(back.finished).catch(() => {})
+      const back = home(run)
+      if (back) out.push(back)
+    }
+    for (const run of ends.get(state) ?? []) {
+      if (replay) drop(run)
+      else if (run.playState === 'finished') {
+        const back = home(run)
+        if (back) out.push(back)
+      } else {
+        out.push(run)
+        // On again by its end: its new keyframes have taken over.
+        void run.finished.then(
+          () => (before[state] ? drop(run) : home(run)),
+          () => {},
+        )
+      }
     }
     loops.delete(state)
-    return home
+    ends.delete(state)
+    return out
   }
 
   return {
@@ -286,27 +445,29 @@ export function createStatePlayer() {
         (state) => before[state] && !frame.flags[state],
       )
       const homing = new Map<string, Animation[]>()
-      for (const state of loops.keys())
-        if (!frame.flags[state] || again.has(state)) homing.set(state, stopLoops(state))
+      for (const state of new Set([...loops.keys(), ...ends.keys()]))
+        if (!frame.flags[state] || again.has(state))
+          homing.set(state, stopLoops(state, !!frame.flags[state]))
       before = { ...frame.flags }
       // Per element: what every state that's on holds, later states winning.
       // Each element held before too: one no state names now (its states removed) goes back.
-      const targets = new Map<HTMLElement, Record<string, unknown>>(
-        [...holds.keys()].map((el) => [el as HTMLElement, {}]),
+      const targets = new Map<Target, Record<string, unknown>>(
+        [...holds.keys()].map((at) => [at, {}]),
       )
-      const plays: [HTMLElement, MotionValues, string][] = []
+      const plays: [Target, MotionValues, string][] = []
       for (const [state, byPart] of Object.entries(frame.spec))
         for (const [part, raw] of Object.entries(byPart)) {
           const el = frame.parts[part]
           if (!(el instanceof HTMLElement || el instanceof SVGElement)) continue
-          const target = el as HTMLElement
-          const { once: keyframes, held } = split(raw, reduced, frame.where)
-          if (!targets.has(target)) targets.set(target, {})
-          if (frame.flags[state]) Object.assign(targets.get(target)!, held)
-          if (!frame.instant && entered.has(state) && Object.keys(keyframes).length)
-            plays.push([target, keyframes, state])
+          const { once: all, held: allHeld } = split(raw, reduced, frame.where)
+          for (const [target, keyframes, held] of byTarget(el as HTMLElement, all, allHeld)) {
+            if (!targets.has(target)) targets.set(target, {})
+            if (frame.flags[state]) Object.assign(targets.get(target)!, held)
+            if (!frame.instant && entered.has(state) && Object.keys(keyframes).length)
+              plays.push([target, keyframes, state])
+          }
         }
-      const moved = new Map<HTMLElement, Animation[]>()
+      const moved = new Map<Target, Animation[]>()
       for (const [el, values] of targets) moved.set(el, hold(el, values as MotionValues, frame))
       const report = new Map<string, Animation[] | null>()
       const left = new Map<string, Animation[]>()
@@ -316,7 +477,8 @@ export function createStatePlayer() {
         const runs = [...(homing.get(state) ?? [])]
         for (const part of Object.keys(frame.spec[state] ?? {})) {
           const el = frame.parts[part]
-          if (el) runs.push(...(moved.get(el as HTMLElement) ?? []))
+          if (el)
+            for (const at of withPseudos(el as HTMLElement)) runs.push(...(moved.get(at) ?? []))
         }
         left.set(state, runs)
       }
@@ -325,7 +487,9 @@ export function createStatePlayer() {
         const runs: Animation[] = []
         for (const part of Object.keys(frame.spec[state] ?? {})) {
           const el = frame.parts[part]
-          if (el) runs.push(...(holds.get(el)?.runs ?? []))
+          if (el)
+            for (const at of withPseudos(el as HTMLElement))
+              runs.push(...(holds.get(at)?.runs ?? []))
         }
         report.set(state, runs)
       }
@@ -338,10 +502,16 @@ export function createStatePlayer() {
       return { entered: report, left }
     },
     dispose() {
-      for (const { runs } of holds.values()) for (const run of runs) run.cancel()
+      for (const [at, { runs }] of holds) {
+        for (const run of runs) run.cancel()
+        if ('host' in at)
+          held?.releasePseudo(at.host, at.pseudo, Object.keys(holds.get(at)!.target))
+      }
       holds.clear()
       for (const runs of loops.values()) for (const run of runs) run.cancel()
       loops.clear()
+      for (const runs of ends.values()) runs.forEach(drop)
+      ends.clear()
     },
   }
 }
