@@ -147,7 +147,7 @@
     "darkModeIntro": "Dark mode is CSS only. It follows <code>&lt;html data-theme=\"dark\"&gt;</code> and falls back to <code>prefers-color-scheme</code>. vael-ui ships no toggle, but <code>useColorScheme()</code> tracks changes to the OS setting and saves the choice through the <code>persist</code> option you pass:",
     "darkModeReveal": "To animate the switch, pass where it came from. The new theme spreads in a circle from the click, an element or a point, and browsers without View Transitions, or with reduced motion, switch at once. {link} has a live demo.",
     "darkModeRevealLink": "The useColorScheme page",
-    "darkModeSection": "One section can have a scheme of its own: <code>useColorScheme({ local: true })</code> switches it the same way, reveal and saving included, and its <code>mode</code> goes to that section’s <code>&lt;ConfigProvider :color-scheme=\"mode\"&gt;</code>. On <code>'system'</code> it follows the page.",
+    "darkModeSection": "One section can have a scheme of its own: <code>useColorScheme({'{'} local: true {'}'})</code> switches it the same way, reveal and saving included, and its <code>mode</code> goes to that section’s <code>&lt;ConfigProvider :color-scheme=\"mode\"&gt;</code>. On <code>'system'</code> it follows the page.",
     "appearanceHeadIntro": "If you save the color mode or an app-wide font size in <code>localStorage</code>, put this script in your HTML <code>&lt;head&gt;</code>, before the app bundle. It restores both before the first paint. Save a CSS font size such as <code>13px</code> or <code>1rem</code> under <code>app-font-size</code>. Components inherit it unless you set a scoped <code>theme.fontSize</code>.",
     "directivesTitle": "Directives",
     "directivesIntro": "<code>v-tooltip</code>, <code>v-scroll-mask</code> and <code>v-hover-indicator</code> aren’t registered globally by default. If you use any of them in more than one component, register them once:",
@@ -217,7 +217,7 @@
         "colours": "Brand colours, page and surface colours, corner radius and font.",
         "darkMode": "The colours vael-ui inverts for you, and the ones you set yourself.",
         "components": "Style any component by its parts, states, variants and sizes.",
-        "gallery": "Ten themes, each shown on every component.",
+        "gallery": "Eleven themes, each shown on every component.",
         "reference": "The parts, states, variants and sizes of every component."
       },
       "fitsTitle": "Choose between the theme, the ui prop and CSS variables",
@@ -321,6 +321,7 @@
         "dragging": "You’re dragging the element."
       },
       "statesEnvironment": "Four more keys work inside any part: <code>dark</code>, <code>reducedMotion</code>, <code>reducedTransparency</code> and <code>highContrast</code>. Each applies while that mode or system setting is on.",
+      "pseudo": "<code>before</code> and <code>after</code> style a part’s <code>::before</code> and <code>::after</code>, in a state too: <code>hover: {'{'} after: {'{'} opacity: 1 {'}'} {'}'}</code>. <code>content</code> is empty unless you set it.",
       "variantsTitle": "Style a variant or a size",
       "variantsBody": "Under <code>variant</code> and <code>size</code>, use the values the component’s own props accept. Then style parts the same way.",
       "useTitle": "Run code on a part",
@@ -334,7 +335,7 @@
     },
     "gallery": {
       "title": "Theme gallery",
-      "lede": "The same app and the same components in nine themes. Only the object passed to ConfigProvider changes. Pick one, try the app, then check every component.",
+      "lede": "Eleven themes, each shown as the kind of app it suits: payments, mail, a shop, an assistant, a wellness board, a phone. Every one is a single object passed to ConfigProvider. Pick one, try its app, then check every component in it.",
       "ledeGuide": "A theme is one object passed to ConfigProvider. {link} explains every key.",
       "ledeLink": "The theming guide",
       "theme": "Theme",
@@ -348,11 +349,13 @@
         "ledger": "Ledger",
         "candy": "Candy",
         "material": "Material",
+        "google": "Google",
         "metro": "Metro",
         "skeuomorphic": "Skeuomorphic",
         "soft": "Soft",
         "brutalist": "Brutalist",
-        "github": "GitHub"
+        "github": "GitHub",
+        "android": "Android"
       },
       "usedTitle": "Where each colour goes",
       "usedHint": "Point at a key to paint it pink wherever it is used. Press it to keep it painted.",

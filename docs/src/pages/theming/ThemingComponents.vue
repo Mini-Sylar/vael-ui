@@ -35,6 +35,7 @@
       </tbody>
     </table>
     <p v-html="t('theming.components.statesEnvironment')" />
+    <p v-html="t('theming.components.pseudo')" />
 
     <h2 id="variants-and-sizes">{{ t('theming.components.variantsTitle') }}</h2>
     <p v-html="t('theming.components.variantsBody')" />

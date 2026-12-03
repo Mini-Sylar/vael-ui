@@ -49,7 +49,14 @@ export const ledger = {
   },
   select: { trigger: { background: 'transparent', borderWidth: '0 0 1px', borderRadius: 0 } },
   selectButton: {
-    root: { background: 'transparent', border: rule, borderRadius: 0 },
+    // The rule drawn inside, taking no room: the strip stands as tall as a button beside it.
+    root: {
+      background: 'transparent',
+      border: 'none',
+      padding: 0,
+      boxShadow: 'inset 0 0 0 1px var(--ui-border)',
+      borderRadius: 0,
+    },
     indicator: { background: 'var(--ui-text)', borderRadius: 0 },
     // On an ink fill, the label turns to paper.
     option: { ...smallCaps, checked: { color: 'var(--ui-surface)' } },

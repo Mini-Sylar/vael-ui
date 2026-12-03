@@ -141,24 +141,26 @@
 
       <div class="body">
         <nav class="side" aria-label="Dashboard">
-          <Button
-            v-for="item in nav"
-            :key="item.key"
-            variant="ghost"
-            block
-            :ui="{ root: 'nav-item' }"
-            :pressed="view === item.key"
-            @update:pressed="(on) => on && (view = item.key)"
-          >
-            <template #leading><component :is="item.icon" /></template>
-            {{ item.label }}
-            <template #trailing>
-              <PhPushPin
-                :weight="view === item.key ? 'fill' : 'regular'"
-                :class="['pin', view === item.key && 'pin-on']"
-              />
-            </template>
-          </Button>
+          <div v-hover-indicator="'.nav-item'" class="group">
+            <Button
+              v-for="item in nav"
+              :key="item.key"
+              variant="ghost"
+              block
+              :ui="{ root: 'nav-item' }"
+              :pressed="view === item.key"
+              @update:pressed="(on) => on && (view = item.key)"
+            >
+              <template #leading><component :is="item.icon" /></template>
+              {{ item.label }}
+              <template #trailing>
+                <PhPushPin
+                  :weight="view === item.key ? 'fill' : 'regular'"
+                  :class="['pin', view === item.key && 'pin-on']"
+                />
+              </template>
+            </Button>
+          </div>
           <Separator class="rule" />
           <div class="side-head">
             <h2>Top repositories</h2>
@@ -182,10 +184,12 @@
             aria-label="Find a repository"
             autofocus
           />
-          <a v-for="repo in shownRepos" :key="repo" href="#" class="repo-link" @click.prevent>
-            <Avatar :src="avatar('Mini-Sylar')" name="Mini-Sylar" size="sm" class="tiny" />
-            <span class="repo-name">Mini-Sylar/{{ repo }}</span>
-          </a>
+          <div v-hover-indicator="'.repo-link'" class="group">
+            <a v-for="repo in shownRepos" :key="repo" href="#" class="repo-link" @click.prevent>
+              <Avatar :src="avatar('Mini-Sylar')" name="Mini-Sylar" size="sm" class="tiny" />
+              <span class="repo-name">Mini-Sylar/{{ repo }}</span>
+            </a>
+          </div>
           <Button
             v-if="!query && repos.length > 6"
             variant="ghost"
@@ -603,6 +607,7 @@ import {
   Separator,
   SplitButton,
   Timeline,
+  vHoverIndicator,
   vTooltip,
 } from 'vael-ui'
 import type { CommandPaletteItem, MenuEntry } from 'vael-ui'
@@ -645,8 +650,8 @@ import {
 // A panel's content, stacked: the body's layout as a style, no selector into the Card.
 const postUi = { body: { style: { display: 'grid', gap: '0.75rem' } } }
 const changelogUi = { body: { style: { display: 'grid', gap: '1rem' } } }
-// Public avatars from github.com; the initials show if one can't load.
-const avatar = (login: string) => `https://github.com/${login}.png?size=80`
+// Saved copies of the public avatars (docs/public), so the page never calls GitHub.
+const avatar = (login: string) => `/gallery/avatars/${login}.png`
 
 const nav = [
   { key: 'home', label: 'Home', icon: PhHouse },
@@ -915,6 +920,16 @@ ul {
   block-size: 2rem;
   padding-inline: 0.5rem;
   font-size: 0.875rem;
+}
+/* One highlight slides behind the rows; a row paints no hover of its own. */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+.side .nav-item:not([aria-pressed='true']),
+.side .nav-item:not([aria-pressed='true']):hover {
+  --ui-button-bg: transparent;
 }
 .side .nav-item[aria-pressed='true'] {
   font-weight: 600;
@@ -1358,9 +1373,6 @@ h1 {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .repo-link:hover {
-    background: var(--gh-control-hover);
-  }
   .name:hover,
   .repo-title:hover,
   .changelog a:hover,

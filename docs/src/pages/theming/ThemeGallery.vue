@@ -109,7 +109,7 @@
 
 <script setup lang="ts">
 import type { Component } from 'vue'
-import { computed, nextTick, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, shallowRef, useTemplateRef, watch } from 'vue'
 import { useHead } from '@unhead/vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -122,6 +122,15 @@ import { useBreadcrumbSchema } from '../../composables/useBreadcrumbSchema'
 import { categories } from '../../taxonomy'
 import ThemeSpecimens from '../../theming/ThemeSpecimens.vue'
 import GitHubScene from '../../theming/gallery/GitHubScene.vue'
+import LedgerScene from '../../theming/gallery/LedgerScene.vue'
+import MaterialScene from '../../theming/gallery/MaterialScene.vue'
+import GoogleScene from '../../theming/gallery/GoogleScene.vue'
+import BrutalistScene from '../../theming/gallery/BrutalistScene.vue'
+import MetroScene from '../../theming/gallery/MetroScene.vue'
+import SkeuomorphicScene from '../../theming/gallery/SkeuomorphicScene.vue'
+import CandyScene from '../../theming/gallery/CandyScene.vue'
+import SoftScene from '../../theming/gallery/SoftScene.vue'
+import AndroidScene from '../../theming/gallery/AndroidScene.vue'
 import StudioApp from '../../theming/gallery/StudioApp.vue'
 import ThemeTile from '../../theming/gallery/ThemeTile.vue'
 import { THEMES, THEME_IDS, sourceOf } from '../../theming/themes'
@@ -135,11 +144,34 @@ useBreadcrumbSchema(() => [
   { name: t('theming.gallery.title'), url: 'https://vael-ui.dev/theming/gallery/' },
 ])
 
-// Themes with their own scene; the rest show the rehearsal-room app.
-const scenes: Partial<Record<ThemeId, Component>> = { github: GitHubScene }
-const id = shallowRef<ThemeId>('material')
-// The window's own scheme, switched like the page's: it starts by following the page.
-const { mode: windowMode, resolvedMode: scheme, setMode } = useColorScheme({ local: true })
+// Each theme's own kind of product; the default shows the rehearsal-room app.
+const scenes: Partial<Record<ThemeId, Component>> = {
+  github: GitHubScene,
+  ledger: LedgerScene,
+  material: MaterialScene,
+  google: GoogleScene,
+  brutalist: BrutalistScene,
+  metro: MetroScene,
+  skeuomorphic: SkeuomorphicScene,
+  candy: CandyScene,
+  soft: SoftScene,
+  android: AndroidScene,
+}
+const id = shallowRef<ThemeId>('github')
+const route = useRoute()
+const router = useRouter()
+// Writes one key of the address; null drops it.
+const setQuery = (key: string, value: string | null) =>
+  router.replace({ query: { ...route.query, [key]: value ?? undefined } })
+// The window's own scheme, switched like the page's, and kept in the address like any saved choice.
+const {
+  mode: windowMode,
+  resolvedMode: scheme,
+  setMode,
+} = useColorScheme({
+  local: true,
+  persist: { get: () => route.query.scheme as string, set: (mode) => setQuery('scheme', mode) },
+})
 // A product first, then every component by its category in the sidebar.
 const screen = shallowRef<'app' | 'components'>('app')
 const screenItems = computed(() => [
@@ -148,27 +180,6 @@ const screenItems = computed(() => [
 ])
 const groupKeys = categories.map((category) => category.key).filter((key) => key !== 'setup')
 const group = shallowRef(groupKeys[0]!)
-// The address keeps the theme and the view, so a link opens what you were looking at. Read after
-// mount: the prerendered page always shows the first of each.
-const route = useRoute()
-const router = useRouter()
-onMounted(() => {
-  const { theme, view } = route.query
-  if (typeof theme === 'string' && theme in THEMES) id.value = theme as ThemeId
-  if (typeof view === 'string' && groupKeys.includes(view)) {
-    screen.value = 'components'
-    group.value = view
-  }
-  watch([id, screen, group], () =>
-    router.replace({
-      query: {
-        ...route.query,
-        theme: id.value,
-        view: screen.value === 'app' ? 'app' : group.value,
-      },
-    }),
-  )
-})
 const darkItems = computed(() => [
   { label: t('theming.gallery.auto'), value: 'auto' },
   { label: t('theming.gallery.themeOwn'), value: 'hand' },
@@ -176,12 +187,57 @@ const darkItems = computed(() => [
 
 // Dark mode: what the theme worked out itself, or what its author wrote on top of that.
 const darkChoice = shallowRef<'auto' | 'hand'>('hand')
+// The address keeps every choice, so a reload or a link opens what you were looking at. Read after
+// mount: the prerendered page shows the defaults, hidden until then (see index.html).
+onMounted(async () => {
+  const before = active.value
+  const { theme, view, dark } = route.query
+  if (typeof theme === 'string' && theme in THEMES) id.value = theme as ThemeId
+  if (typeof view === 'string' && groupKeys.includes(view)) {
+    screen.value = 'components'
+    group.value = view
+  }
+  if (dark === 'auto') darkChoice.value = 'auto'
+  void reveal(active.value !== before)
+  watch([id, screen, group, darkChoice], () =>
+    router.replace({
+      query: {
+        ...route.query,
+        theme: id.value,
+        view: screen.value === 'app' ? 'app' : group.value,
+        dark: darkChoice.value === 'auto' ? 'auto' : undefined,
+      },
+    }),
+  )
+})
 const hasDark = computed(() => !!(THEMES[id.value] as UiTheme).dark)
 const active = computed<UiTheme>(() => {
   const theme = THEMES[id.value] as UiTheme
   return darkChoice.value === 'auto' ? { ...theme, dark: undefined } : theme
 })
 const source = computed(() => sourceOf(id.value).trim())
+
+// Shows the window once the linked theme is in whole: its part styles (a chunk that lands later),
+// its web font, and the fills that ease to its colours once those land.
+async function reveal(themeChanged: boolean) {
+  await nextTick()
+  const root = stage.value
+  const scope = root?.closest('[data-ui-theme]')?.getAttribute('data-ui-theme')?.split(' ')[0]
+  const style = scope && document.querySelector(`style[data-ui-style="${CSS.escape(scope)}"]`)
+  const first = style ? style.textContent : null
+  const until = performance.now() + 2000
+  const frame = () => new Promise(requestAnimationFrame)
+  const late = () => performance.now() > until
+  while (themeChanged && style && style.textContent === first && !late()) await frame()
+  // A font starts loading once a styled element asks for it, so look a frame later.
+  await frame()
+  await Promise.race([document.fonts.ready, new Promise((done) => setTimeout(done, 1000))])
+  const easing = () =>
+    root?.getAnimations({ subtree: true }).some((a) => a instanceof CSSTransition)
+  while (easing() && !late()) await frame()
+  document.documentElement.removeAttribute('data-gallery-wait')
+}
+onUnmounted(() => document.documentElement.removeAttribute('data-gallery-wait'))
 
 // What each name paints, and the loud colour it takes while you point at it.
 const TOKENS = [
@@ -254,10 +310,18 @@ const paint = computed(() => {
 .rail > * {
   scroll-snap-align: start;
 }
-@media (min-width: 1100px) {
+/* Wide enough for two rows: every theme in view, wrapping instead of running off the edge. */
+@media (min-width: 640px) {
   .rail {
-    grid-auto-columns: 1fr;
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
     overflow: visible;
+  }
+}
+/* Eleven themes sit as six and five. */
+@media (min-width: 1280px) {
+  .rail {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
 .bar {
@@ -288,6 +352,10 @@ const paint = computed(() => {
   overflow: clip;
   background: var(--ui-background, transparent);
 }
+/* Set in index.html while a linked theme is still being applied. */
+:root[data-gallery-wait] .stage {
+  visibility: hidden;
+}
 
 .keys {
   display: flex;
@@ -298,6 +366,13 @@ const paint = computed(() => {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+/* On a phone the keys take their own row, under the view switch. */
+@media (max-width: 640px) {
+  .keys {
+    flex-basis: 100%;
+    order: 3;
+  }
 }
 .swatch {
   flex: none;

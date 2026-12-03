@@ -14,6 +14,13 @@
       themeColor.name = 'theme-color'
       document.head.appendChild(themeColor)
       themeColor.content = prefersDark ? '#1f1f23' : '#ffffff'
+      // A gallery link that names a theme: its window stays hidden until the app has shown that one.
+      if (
+        /\/theming\/gallery\/?$/.test(location.pathname) &&
+        /[?&](theme|scheme|dark)=/.test(location.search)
+      ) {
+        document.documentElement.setAttribute('data-gallery-wait', '')
+      }
       try {
         var storedTheme = localStorage.getItem('vael-ui-docs-theme')
         if (storedTheme === 'light' || storedTheme === 'dark') {
