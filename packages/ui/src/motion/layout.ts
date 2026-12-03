@@ -159,8 +159,8 @@ export function arriveLayout(
     const now = el.getBoundingClientRect()
     // Clipped on its way by an ancestor: a copy flies in the top layer, to wherever it ends up.
     const turned = !!before.turn || !!turnOf(el)
-    const run = needsFlight(el, before.box, now, turned)
-      ? flyOf(el, before.box, now, timing, before.turn)
+    const run = needsFlight(el, before.box, now, turned, before.near)
+      ? flyOf(el, before.box, now, timing, before.turn, before.near)
       : slide(el, before.box, now, timing)
     if (!run) return moved?.()
     if (!flightBox(el)) raiseWhile(el, run)
@@ -172,7 +172,14 @@ export function arriveLayout(
   })
 }
 
-function flyOf(el: HTMLElement, from: DOMRect, to: DOMRect, timing: MotionTiming, turn?: Turn) {
+function flyOf(
+  el: HTMLElement,
+  from: DOMRect,
+  to: DOMRect,
+  timing: MotionTiming,
+  turn?: Turn,
+  near?: Element | null,
+) {
   const far = Math.max(
     Math.abs(from.left - to.left),
     Math.abs(from.top - to.top),
@@ -189,6 +196,7 @@ function flyOf(el: HTMLElement, from: DOMRect, to: DOMRect, timing: MotionTiming
       resize: (timing as { layout?: unknown }).layout !== 'position',
     },
     turn,
+    near,
   )
   if (run) void track(run.finished.catch(() => {}))
   return run

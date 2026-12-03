@@ -71,6 +71,8 @@ export function needsFlight(
   a: DOMRect,
   b: DOMRect,
   turned = false,
+  /** Where it left from: an ancestor holding that too clips both ends, so it clips the trip. */
+  near?: Element | null,
 ): el is HTMLElement {
   if (!(el instanceof HTMLElement) || typeof el.showPopover !== 'function') return false
   if (el.matches(OPAQUE) || el.querySelector(OPAQUE)) return false
@@ -83,17 +85,48 @@ export function needsFlight(
   const right = Math.max(a.right, b.right) + 1
   const bottom = Math.max(a.bottom, b.bottom) + 1
   for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
-    const style = getComputedStyle(up)
-    const clips =
-      style.overflowX !== 'visible' ||
-      style.overflowY !== 'visible' ||
-      /paint|content|strict/.test(style.contain) ||
-      style.clipPath !== 'none'
-    if (!clips) continue
+    if (!clips(up) || holds(up, near)) continue
     const r = up.getBoundingClientRect()
     if (left < r.left || top < r.top || right > r.right || bottom > r.bottom) return true
   }
   return false
+}
+
+const clips = (el: Element) => {
+  const style = getComputedStyle(el)
+  return (
+    style.overflowX !== 'visible' ||
+    style.overflowY !== 'visible' ||
+    /paint|content|strict/.test(style.contain) ||
+    style.clipPath !== 'none'
+  )
+}
+const holds = (up: Element, near: Element | null | undefined) => !!near && up.contains(near)
+
+/** The ancestors that clip both ends: what they show is all the trip may show. */
+function sharedClips(el: Element, near: Element | null | undefined): Element[] {
+  const found: Element[] = []
+  for (let up = el.parentElement; up && up !== document.body; up = up.parentElement)
+    if (holds(up, near) && clips(up)) found.push(up)
+  return found
+}
+
+/** The part of the viewport every one of `boxes` shows: inside their borders. */
+function showing(boxes: Element[]) {
+  let top = -Infinity
+  let left = -Infinity
+  let right = Infinity
+  let bottom = Infinity
+  for (const box of boxes) {
+    const r = box.getBoundingClientRect()
+    const x = r.left + box.clientLeft
+    const y = r.top + box.clientTop
+    top = Math.max(top, y)
+    left = Math.max(left, x)
+    right = Math.min(right, x + (box.clientWidth || r.width))
+    bottom = Math.min(bottom, y + (box.clientHeight || r.height))
+  }
+  return { top, left, right, bottom }
 }
 
 export interface Flight {
@@ -114,8 +147,11 @@ export function fly(
   plan: Flight,
   /** How it was turned where it left from. */
   turn?: Turn,
+  /** Where it left from: the ancestors holding both ends still clip the copy. */
+  near?: Element | null,
 ): Animation | undefined {
   const style = getComputedStyle(el)
+  const within = sharedClips(el, near)
   const ghost = el.cloneNode(true) as HTMLElement
   ghost.removeAttribute('id')
   for (const each of ghost.querySelectorAll('[id]')) each.removeAttribute('id')
@@ -183,6 +219,13 @@ export function fly(
     ghost.style.height = `${height}px`
     ghost.style.translate = `${mix(start.x, end.x) - width / 2}px ${mix(start.y, end.y) - height / 2}px`
     ghost.style.rotate = `${mix(start.angle, end.angle)}deg`
+    if (within.length) {
+      const x = mix(start.x, end.x) - width / 2
+      const y = mix(start.y, end.y) - height / 2
+      const shown = showing(within)
+      const cut = (n: number) => `${Math.max(0, n)}px`
+      ghost.style.clipPath = `inset(${cut(shown.top - y)} ${cut(x + width - shown.right)} ${cut(y + height - shown.bottom)} ${cut(shown.left - x)})`
+    }
     if (run.playState === 'running' || run.playState === 'paused') requestAnimationFrame(frame)
   }
   frame()

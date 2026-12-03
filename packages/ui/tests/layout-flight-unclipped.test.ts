@@ -96,3 +96,62 @@ test('a target behind a modal (inert page) lands out of sight, with no copy over
   expect(document.querySelector('[popover]')).toBeNull()
   thumb.getAnimations().forEach((run) => run.cancel())
 })
+
+// A scroller holding both ends: the tile it left from and a panel taller than what it shows.
+function scroller() {
+  const box = document.createElement('div')
+  box.style.cssText =
+    'position: absolute; left: 40px; top: 40px; width: 400px; height: 200px; overflow: auto'
+  const grid = document.createElement('div')
+  grid.style.cssText = 'position: relative; height: 600px'
+  const tile = document.createElement('div')
+  tile.style.cssText = 'position: absolute; left: 0; top: 150px; width: 200px; height: 80px'
+  grid.append(tile)
+  box.append(grid)
+  document.body.append(box)
+  return { box, grid, tile }
+}
+
+test('an ancestor holding both ends clips the trip: no copy over the page', async () => {
+  const { grid, tile } = scroller()
+  rememberLayout(tile, 'news')
+  tile.remove()
+  const panel = document.createElement('div')
+  panel.style.cssText = 'position: absolute; inset: 0'
+  grid.append(panel)
+  arriveLayout(panel, 'news', { duration: 600 }, () => {})
+  await wait(60)
+  expect(document.querySelector('[popover]')).toBeNull()
+  expect(panel.getAnimations().length).toBeGreaterThan(0)
+  panel.getAnimations().forEach((run) => run.cancel())
+})
+
+test('a copy that must fly is still clipped to the ancestor holding both ends', async () => {
+  const { box, grid, tile } = scroller()
+  rememberLayout(tile, 'card')
+  tile.remove()
+  // The newcomer sits in a clipping card of its own inside the same scroller.
+  const card = document.createElement('div')
+  card.style.cssText =
+    'position: absolute; left: 250px; top: 20px; width: 60px; height: 40px; overflow: hidden'
+  const thumb = document.createElement('div')
+  thumb.style.cssText = 'width: 40px; height: 30px; background: tomato'
+  card.append(thumb)
+  grid.append(card)
+  arriveLayout(thumb, 'card', { duration: 600, easing: 'linear' }, () => {})
+  await wait(60)
+  const copy = document.querySelector<HTMLElement>('[popover]')!
+  expect(copy).toBeTruthy()
+  // Nothing of it shows past the scroller's edges.
+  const shown = box.getBoundingClientRect()
+  const r = copy.getBoundingClientRect()
+  // inset() as CSS shortens it: one to four sides.
+  const [top, right = top, bottom = top, left = right] = copy.style.clipPath
+    .match(/-?[\d.]+/g)!
+    .map(Number)
+  expect(r.top + top!).toBeGreaterThanOrEqual(shown.top - 0.5)
+  expect(r.bottom - bottom!).toBeLessThanOrEqual(shown.bottom + 0.5)
+  expect(r.left + left!).toBeGreaterThanOrEqual(shown.left - 0.5)
+  expect(r.right - right!).toBeLessThanOrEqual(shown.right + 0.5)
+  await wait(700)
+})
