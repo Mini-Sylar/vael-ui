@@ -1,5 +1,5 @@
 <template>
-  <component :is="'style'" v-if="themeCss" :innerHTML="safeThemeCss" />
+  <component :is="'style'" v-if="safeThemeCss" :data-ui-style="scopeId" :innerHTML="safeThemeCss" />
   <svg v-if="filters.length" width="0" height="0" aria-hidden="true" style="position: absolute">
     <filter
       v-for="f in filters"
@@ -39,8 +39,10 @@ import {
   shallowRef,
   toValue,
   useId,
+  watch,
   watchEffect,
 } from 'vue'
+import { ssrDocument } from '../../ssr'
 
 // Its class and attributes go on the wrapper around your content.
 defineOptions({ inheritAttrs: false })
@@ -286,8 +288,20 @@ watchEffect(
   },
   { flush: 'post' },
 )
+// Hydrating before the chunk has loaded: the server's text stays, so the first paint keeps its parts.
+const serverCss = shallowRef(
+  needsParts.value && !parts.value
+    ? ssrDocument()?.querySelector(`style[data-ui-style="${CSS.escape(scopeId)}"]`)?.textContent
+    : undefined,
+)
+watch(
+  () => props.theme,
+  () => (serverCss.value = undefined),
+)
 // `<` is the only character that can end a <style> early, and a theme value can be user input.
-const safeThemeCss = computed(() => themeCss.value.replace(/</g, '\\3c '))
+const safeThemeCss = computed(() =>
+  serverCss.value && !parts.value ? serverCss.value : themeCss.value.replace(/</g, '\\3c '),
+)
 provide(
   themeKey,
   computed(() => props.theme),
