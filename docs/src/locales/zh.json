@@ -862,6 +862,10 @@
           "title": "可以动画的属性",
           "body": "除了 <code>x</code>、<code>y</code>、<code>scale</code>、<code>rotate</code>、3D 旋转和 <code>opacity</code>，外观可以包含任何可动画的 CSS 属性：<code>color</code>、模糊之类的 <code>filter</code>、用于擦除效果的 <code>clipPath</code>，以及你自己的自定义属性。纯数字表示 px，<code>rotate</code> 中表示度。移动请用 transform 和不透明度；颜色、模糊和裁剪只用于细微点缀。"
         },
+        "pseudo": {
+          "title": "伪元素",
+          "body": "<code>'::before'</code> 和 <code>'::after'</code> 动画元素的 <code>::before</code> 和 <code>::after</code>：用在 <code>v-animate</code> 的 <code>animate</code>、<code>states</code> 和 <code>progress</code> 中，以及组件 <code>states</code> 的某个部件里。动效只负责移动伪元素，绘制在别处：用你的 CSS，通过元素或组件上的类名；或者用主题的 <code>'::after'</code>，作用于组件的每个实例。下面每次按下按钮，都会在它的类名绘制的 <code>::after</code> 上播放一次脉冲。实时值在这里同样可用，可以精确跟随，也可以借助弹簧，就像卡片的聚光灯跟随指针那样。对于不是独立属性的值，比如渐变的中心，在元素上设置一个 CSS 变量，并在伪元素的 CSS 中读取它。进入、离开和布局移动不会作用到伪元素。"
+        },
         "turn": {
           "title": "3D 翻转",
           "body": "<code>rotateX</code> 和 <code>rotateY</code> 让元素朝向你或远离你转动，<code>perspective</code> 决定看起来有多深：翻转卡片就是 <code>animate: {'{'} rotateY: flipped ? 180 : 0, perspective: 800 {'}'}</code>。<code>skewX</code> 和 <code>skewY</code> 让它倾斜，<code>scaleX</code> 和 <code>scaleY</code> 只缩放一个轴，比如从底部长出来的柱条。<code>scaleZ</code> 只缩放深度，在 <code>perspective</code> 下可见。"
@@ -876,7 +880,7 @@
         },
         "fromCode": {
           "title": "从代码中",
-          "body": "对于由事件触发的动效，比如输入了错误的代码或把商品加入购物车，<code>animate(el, values, options)</code> 会在代码中播放与 <code>v-animate</code> 相同的值和时序，并把终点留作元素自身的样式。可以用 await 等待它，或用 <code>pause()</code>、<code>reverse()</code>、<code>time</code> 和 <code>speed</code> 控制它。<code>useAnimate(useTemplateRef('row'))</code> 把选择器限定在一个元素内，并在组件卸载时停止它启动的动画。它遵循应用的弹簧、<code>motion: false</code> 和减弱动态效果设置。要按顺序播放多个，传入一个步骤列表（见编排）。"
+          "body": "对于由事件触发的动效，比如输入了错误的代码或把商品加入购物车，<code>animate(el, values, options)</code> 会在代码中播放与 <code>v-animate</code> 相同的值和时序，并把终点留作元素自身的样式。可以用 await 等待它，或用 <code>pause()</code>、<code>reverse()</code>、<code>time</code> 和 <code>speed</code> 控制它。<code>useAnimate(useTemplateRef('row'))</code> 把选择器限定在一个元素内，并在组件卸载时停止它启动的动画。它遵循应用的弹簧、<code>motion: false</code> 和减弱动态效果设置。要动画元素的 <code>::before</code> 或 <code>::after</code>，加上 <code>pseudoElement: '::after'</code>：它从伪元素在屏幕上的值开始，终点会保留，直到后一次调用替换它。要按顺序播放多个，传入一个步骤列表（见编排）。"
         },
         "tween": {
           "title": "补间一个数字",
@@ -904,7 +908,7 @@
         },
         "shake": {
           "title": "校验失败",
-          "body": "数组会在状态开启时播放一次：<code>invalid: {'{'} root: {'{'} x: [0, -8, 8, -4, 4, 0] {'}'} {'}'}</code> 会在字段每次变为无效时晃动它。"
+          "body": "数组会在状态开启时播放，并停留在最后一帧，直到状态关闭后再平滑回到原样。它总会播放到结尾，所以轻点一下也能看到完整效果。<code>invalid: {'{'} root: {'{'} x: [0, -8, 8, -4, 4, 0] {'}'} {'}'}</code> 会在字段每次变为无效时晃动它。"
         },
         "toggle": {
           "title": "展开、选中、按下",

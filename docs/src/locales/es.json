@@ -862,6 +862,10 @@
           "title": "Qué se puede animar",
           "body": "Además de <code>x</code>, <code>y</code>, <code>scale</code>, <code>rotate</code>, los giros 3D y <code>opacity</code>, un aspecto puede llevar cualquier propiedad CSS animable: un <code>color</code>, un <code>filter</code> como un desenfoque, un <code>clipPath</code> para un barrido y tus propias custom properties. Un número a secas son px, o grados para <code>rotate</code>. Mueve las cosas con transforms y opacidad; deja colores, desenfoques y recortes para detalles pequeños."
         },
+        "pseudo": {
+          "title": "Pseudoelementos",
+          "body": "<code>'::before'</code> y <code>'::after'</code> animan el <code>::before</code> y el <code>::after</code> de un elemento: en <code>animate</code>, <code>states</code> y <code>progress</code> de <code>v-animate</code>, y dentro de una parte en los <code>states</code> de un componente. El movimiento solo mueve el pseudoelemento; otra cosa lo dibuja: tu CSS, con una clase en el elemento o el componente, o el <code>'::after'</code> del tema para cada instancia de un componente. Abajo, cada pulsación del botón reproduce un pulso en el <code>::after</code> que dibuja su clase. Los valores en vivo también funcionan ahí, exactos o con un resorte, como el foco de la tarjeta que sigue al puntero. Para un valor que no es una propiedad propia, como el centro de un degradado, pon una variable CSS en el elemento y léela en el CSS del pseudoelemento. Las entradas, las salidas y los movimientos de layout no llegan a los pseudoelementos."
+        },
         "turn": {
           "title": "Girar en 3D",
           "body": "<code>rotateX</code> y <code>rotateY</code> giran un elemento hacia ti o en sentido contrario, y <code>perspective</code> fija la profundidad: voltear una tarjeta es <code>animate: {'{'} rotateY: flipped ? 180 : 0, perspective: 800 {'}'}</code>. <code>skewX</code> y <code>skewY</code> lo inclinan, y <code>scaleX</code> y <code>scaleY</code> escalan un solo eje, como una barra que crece desde su base. <code>scaleZ</code> escala solo la profundidad; se ve bajo <code>perspective</code>."
@@ -876,7 +880,7 @@
         },
         "fromCode": {
           "title": "Desde el código",
-          "body": "Para el movimiento que inicia un evento, como un código incorrecto o un artículo añadido al carrito, <code>animate(el, values, options)</code> reproduce los mismos valores y tiempos que <code>v-animate</code> desde tu código, y deja el final como estilo propio del elemento. Espéralo con await o contrólalo con <code>pause()</code>, <code>reverse()</code>, <code>time</code> y <code>speed</code>. <code>useAnimate(useTemplateRef('row'))</code> limita los selectores a un elemento y detiene lo que inició cuando el componente se desmonta. Sigue el resorte de la app, <code>motion: false</code> y el movimiento reducido. Para reproducir varios en orden, pásale una lista de pasos (ver Coreografía)."
+          "body": "Para el movimiento que inicia un evento, como un código incorrecto o un artículo añadido al carrito, <code>animate(el, values, options)</code> reproduce los mismos valores y tiempos que <code>v-animate</code> desde tu código, y deja el final como estilo propio del elemento. Espéralo con await o contrólalo con <code>pause()</code>, <code>reverse()</code>, <code>time</code> y <code>speed</code>. <code>useAnimate(useTemplateRef('row'))</code> limita los selectores a un elemento y detiene lo que inició cuando el componente se desmonta. Sigue el resorte de la app, <code>motion: false</code> y el movimiento reducido. Para animar el <code>::before</code> o el <code>::after</code> de un elemento, añade <code>pseudoElement: '::after'</code>: empieza desde el valor que el pseudoelemento muestra en pantalla, y su final se queda hasta que otra llamada lo reemplace. Para reproducir varios en orden, pásale una lista de pasos (ver Coreografía)."
         },
         "tween": {
           "title": "Animar un número",
@@ -904,7 +908,7 @@
         },
         "shake": {
           "title": "Una validación fallida",
-          "body": "Un array se reproduce una vez, cuando el estado se activa: <code>invalid: {'{'} root: {'{'} x: [0, -8, 8, -4, 4, 0] {'}'} {'}'}</code> sacude un campo cada vez que pasa a ser inválido."
+          "body": "Un array se reproduce cuando el estado se activa y se queda en su último fotograma hasta que el estado se desactiva; entonces vuelve suavemente. Siempre llega al final, así que un toque rápido lo muestra entero. <code>invalid: {'{'} root: {'{'} x: [0, -8, 8, -4, 4, 0] {'}'} {'}'}</code> sacude un campo cada vez que pasa a ser inválido."
         },
         "toggle": {
           "title": "Abierto, marcado, pulsado",

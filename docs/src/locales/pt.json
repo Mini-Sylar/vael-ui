@@ -862,6 +862,10 @@
           "title": "O que se pode animar",
           "body": "Além de <code>x</code>, <code>y</code>, <code>scale</code>, <code>rotate</code>, das rotações 3D e de <code>opacity</code>, um aspeto pode ter qualquer propriedade CSS animável: uma <code>color</code>, um <code>filter</code> como um desfoque, um <code>clipPath</code> para uma cortina e as tuas custom properties. Um número simples são px, ou graus em <code>rotate</code>. Move as coisas com transforms e opacidade; deixa cores, desfoques e recortes para pequenos toques."
         },
+        "pseudo": {
+          "title": "Pseudoelementos",
+          "body": "<code>'::before'</code> e <code>'::after'</code> animam o <code>::before</code> e o <code>::after</code> de um elemento: em <code>animate</code>, <code>states</code> e <code>progress</code> do <code>v-animate</code>, e dentro de uma parte nos <code>states</code> de um componente. O movimento só move o pseudoelemento; outra coisa o desenha: o seu CSS, com uma classe no elemento ou no componente, ou o <code>'::after'</code> do tema para cada instância de um componente. Abaixo, cada toque no botão toca um pulso no <code>::after</code> que a classe dele desenha. Valores ao vivo também funcionam ali, exatos ou com uma mola, como o foco de luz do cartão que segue o ponteiro. Para um valor que não é uma propriedade própria, como o centro de um gradiente, defina uma variável CSS no elemento e leia-a no CSS do pseudoelemento. Entradas, saídas e movimentos de layout não chegam aos pseudoelementos."
+        },
         "turn": {
           "title": "Girar em 3D",
           "body": "<code>rotateX</code> e <code>rotateY</code> rodam um elemento para ti ou para longe, e <code>perspective</code> define a profundidade: virar um cartão é <code>animate: {'{'} rotateY: flipped ? 180 : 0, perspective: 800 {'}'}</code>. <code>skewX</code> e <code>skewY</code> inclinam-no, e <code>scaleX</code> e <code>scaleY</code> escalam um só eixo, como uma barra que cresce a partir da base. <code>scaleZ</code> escala só a profundidade; aparece sob <code>perspective</code>."
@@ -876,7 +880,7 @@
         },
         "fromCode": {
           "title": "A partir do código",
-          "body": "Para movimento que um evento dispara, como um código errado ou um item adicionado ao carrinho, <code>animate(el, values, options)</code> toca os mesmos valores e tempos do <code>v-animate</code> a partir do seu código, e deixa o final como estilo próprio do elemento. Aguarde com await ou controle com <code>pause()</code>, <code>reverse()</code>, <code>time</code> e <code>speed</code>. <code>useAnimate(useTemplateRef('row'))</code> limita os seletores a um elemento e para o que começou quando o componente é desmontado. Ele segue a mola do app, <code>motion: false</code> e o movimento reduzido. Para tocar vários em ordem, passe uma lista de passos (veja Coreografia)."
+          "body": "Para movimento que um evento dispara, como um código errado ou um item adicionado ao carrinho, <code>animate(el, values, options)</code> toca os mesmos valores e tempos do <code>v-animate</code> a partir do seu código, e deixa o final como estilo próprio do elemento. Aguarde com await ou controle com <code>pause()</code>, <code>reverse()</code>, <code>time</code> e <code>speed</code>. <code>useAnimate(useTemplateRef('row'))</code> limita os seletores a um elemento e para o que começou quando o componente é desmontado. Ele segue a mola do app, <code>motion: false</code> e o movimento reduzido. Para animar o <code>::before</code> ou o <code>::after</code> de um elemento, adicione <code>pseudoElement: '::after'</code>: ele começa do valor que o pseudoelemento mostra na tela, e o final fica até que outra chamada o substitua. Para tocar vários em ordem, passe uma lista de passos (veja Coreografia)."
         },
         "tween": {
           "title": "Animar um número",
@@ -904,7 +908,7 @@
         },
         "shake": {
           "title": "Uma validação que falhou",
-          "body": "Um array toca uma vez, quando o estado é ativado: <code>invalid: {'{'} root: {'{'} x: [0, -8, 8, -4, 4, 0] {'}'} {'}'}</code> sacode um campo cada vez que ele fica inválido."
+          "body": "Um array toca quando o estado é ativado e fica no último quadro até o estado ser desativado; então volta suavemente. Ele sempre toca até o fim, então um toque rápido ainda mostra tudo. <code>invalid: {'{'} root: {'{'} x: [0, -8, 8, -4, 4, 0] {'}'} {'}'}</code> sacode um campo cada vez que ele fica inválido."
         },
         "toggle": {
           "title": "Aberto, marcado, pressionado",

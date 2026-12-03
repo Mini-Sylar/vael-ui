@@ -862,6 +862,10 @@
           "title": "Ce qu'on peut animer",
           "body": "En plus de <code>x</code>, <code>y</code>, <code>scale</code>, <code>rotate</code>, des rotations 3D et de <code>opacity</code>, un aspect peut contenir toute propriété CSS animable : une <code>color</code>, un <code>filter</code> comme un flou, un <code>clipPath</code> pour un balayage, et tes propres custom properties. Un nombre seul vaut des px, ou des degrés pour <code>rotate</code>. Déplace les choses avec les transforms et l'opacité ; garde couleurs, flous et découpes pour les petites touches."
         },
+        "pseudo": {
+          "title": "Pseudo-éléments",
+          "body": "<code>'::before'</code> et <code>'::after'</code> animent le <code>::before</code> et le <code>::after</code> d'un élément : dans <code>animate</code>, <code>states</code> et <code>progress</code> de <code>v-animate</code>, et dans une partie des <code>states</code> d'un composant. Le mouvement ne fait que déplacer un pseudo-élément ; autre chose le dessine : votre CSS, par une classe sur l'élément ou le composant, ou le <code>'::after'</code> du thème pour chaque instance d'un composant. Ci-dessous, chaque appui sur le bouton joue une impulsion sur le <code>::after</code> que dessine sa classe. Les valeurs en direct y marchent aussi, exactement ou avec un ressort, comme le halo de la carte qui suit le pointeur. Pour une valeur qui n'est pas une propriété à part entière, comme le centre d'un dégradé, posez une variable CSS sur l'élément et lisez-la dans le CSS du pseudo-élément. Les entrées, les sorties et les déplacements de mise en page n'atteignent pas les pseudo-éléments."
+        },
         "turn": {
           "title": "Tourner en 3D",
           "body": "<code>rotateX</code> et <code>rotateY</code> font pivoter un élément vers toi ou loin de toi, et <code>perspective</code> règle la profondeur : retourner une carte, c'est <code>animate: {'{'} rotateY: flipped ? 180 : 0, perspective: 800 {'}'}</code>. <code>skewX</code> et <code>skewY</code> l'inclinent, et <code>scaleX</code> et <code>scaleY</code> mettent un seul axe à l'échelle, comme une barre qui pousse depuis sa base. <code>scaleZ</code> met à l'échelle la profondeur seule ; visible sous <code>perspective</code>."
@@ -876,7 +880,7 @@
         },
         "fromCode": {
           "title": "Depuis le code",
-          "body": "Pour un mouvement déclenché par un événement, comme un code erroné ou un article ajouté au panier, <code>animate(el, values, options)</code> joue les mêmes valeurs et le même timing que <code>v-animate</code> depuis votre code, et laisse la fin comme style propre de l'élément. Attendez-le avec await, ou pilotez-le avec <code>pause()</code>, <code>reverse()</code>, <code>time</code> et <code>speed</code>. <code>useAnimate(useTemplateRef('row'))</code> limite les sélecteurs à un élément et arrête ce qu'il a lancé quand le composant est démonté. Il suit le ressort de l'app, <code>motion: false</code> et le mouvement réduit. Pour en jouer plusieurs dans l'ordre, donnez-lui une liste d'étapes (voir Chorégraphie)."
+          "body": "Pour un mouvement déclenché par un événement, comme un code erroné ou un article ajouté au panier, <code>animate(el, values, options)</code> joue les mêmes valeurs et le même timing que <code>v-animate</code> depuis votre code, et laisse la fin comme style propre de l'élément. Attendez-le avec await, ou pilotez-le avec <code>pause()</code>, <code>reverse()</code>, <code>time</code> et <code>speed</code>. <code>useAnimate(useTemplateRef('row'))</code> limite les sélecteurs à un élément et arrête ce qu'il a lancé quand le composant est démonté. Il suit le ressort de l'app, <code>motion: false</code> et le mouvement réduit. Pour animer le <code>::before</code> ou le <code>::after</code> d'un élément, ajoutez <code>pseudoElement: '::after'</code> : il part de la valeur du pseudo-élément à l'écran, et sa fin reste jusqu'à ce qu'un appel suivant la remplace. Pour en jouer plusieurs dans l'ordre, donnez-lui une liste d'étapes (voir Chorégraphie)."
         },
         "tween": {
           "title": "Animer un nombre",
@@ -904,7 +908,7 @@
         },
         "shake": {
           "title": "Une vérification ratée",
-          "body": "Un tableau joue une fois, quand l'état s'active : <code>invalid: {'{'} root: {'{'} x: [0, -8, 8, -4, 4, 0] {'}'} {'}'}</code> secoue un champ chaque fois qu'il devient invalide."
+          "body": "Un tableau joue quand l'état s'active et reste sur sa dernière image jusqu'à ce que l'état se désactive, puis revient en douceur. Il joue toujours jusqu'au bout : un appui bref le montre en entier. <code>invalid: {'{'} root: {'{'} x: [0, -8, 8, -4, 4, 0] {'}'} {'}'}</code> secoue un champ chaque fois qu'il devient invalide."
         },
         "toggle": {
           "title": "Ouvert, coché, appuyé",

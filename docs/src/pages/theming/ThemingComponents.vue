@@ -41,9 +41,23 @@
     <p v-html="t('theming.components.pseudoBody')" />
     <p>{{ t('theming.components.pseudoDemo') }}</p>
     <ThemeDemo name="pseudo" />
+    <p v-html="t('theming.components.pseudoAnimate')" />
+    <CodeBlock
+      lang="typescript"
+      code="const theme = {
+  keyframes: { shine: { from: { opacity: 0.4 }, to: { opacity: 1 } } },
+  badge: {
+    root: {
+      position: 'relative',
+      '::after': { position: 'absolute', inset: 0, animation: 'shine 1.6s ease-in-out infinite alternate' },
+      reducedMotion: { '::after': { animation: 'none' } },
+    },
+  },
+} satisfies UiTheme"
+    />
     <p>{{ t('theming.components.pseudoTakenIntro') }}</p>
     <ul>
-      <li v-for="n in 3" :key="n" v-html="t(`theming.components.pseudoTaken.p${n}`)" />
+      <li v-for="n in 2" :key="n" v-html="t(`theming.components.pseudoTaken.p${n}`)" />
     </ul>
 
     <h2 id="variants-and-sizes">{{ t('theming.components.variantsTitle') }}</h2>
@@ -66,6 +80,7 @@
 import { computed } from 'vue'
 import { useHead } from '@unhead/vue'
 import { useI18n } from 'vue-i18n'
+import CodeBlock from '../../components/CodeBlock.vue'
 import GuideLayout from '../../components/GuideLayout.vue'
 import '../../theming/tables.css'
 import { useBreadcrumbSchema } from '../../composables/useBreadcrumbSchema'

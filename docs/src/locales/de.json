@@ -862,6 +862,10 @@
           "title": "Was sich animieren lässt",
           "body": "Neben <code>x</code>, <code>y</code>, <code>scale</code>, <code>rotate</code>, den 3D-Drehungen und <code>opacity</code> kann ein Look jede animierbare CSS-Eigenschaft enthalten: eine <code>color</code>, einen <code>filter</code> wie eine Unschärfe, einen <code>clipPath</code> für ein Wischen und eigene Custom Properties. Eine einfache Zahl bedeutet px, bei <code>rotate</code> Grad. Bewege Dinge mit Transforms und Opacity; Farben, Unschärfe und Clips sind für kleine Akzente."
         },
+        "pseudo": {
+          "title": "Pseudo-Elemente",
+          "body": "<code>'::before'</code> und <code>'::after'</code> animieren das <code>::before</code> und <code>::after</code> eines Elements: in <code>animate</code>, <code>states</code> und <code>progress</code> von <code>v-animate</code> und innerhalb eines Teils in den <code>states</code> einer Komponente. Bewegung verschiebt ein Pseudo-Element nur, gezeichnet wird es woanders: von deinem CSS über eine Klasse am Element oder an der Komponente, oder vom <code>'::after'</code> des Themes für jede Instanz einer Komponente. Unten spielt jeder Druck auf den Button einen Impuls auf dem <code>::after</code>, das seine Klasse zeichnet. Live-Werte gehen dort auch, exakt oder mit einer Feder, so wie der Lichtkegel der Karte dem Zeiger folgt. Für einen Wert, der keine eigene Eigenschaft ist, etwa die Mitte eines Verlaufs, setze eine CSS-Variable auf das Element und lies sie im CSS des Pseudo-Elements. Eintritte, Austritte und Layout-Bewegungen erreichen Pseudo-Elemente nicht."
+        },
         "turn": {
           "title": "In 3D drehen",
           "body": "<code>rotateX</code> und <code>rotateY</code> drehen ein Element zu dir hin oder von dir weg, und <code>perspective</code> legt fest, wie tief das wirkt: Eine Kartenumdrehung ist <code>animate: {'{'} rotateY: flipped ? 180 : 0, perspective: 800 {'}'}</code>. <code>skewX</code> und <code>skewY</code> neigen es, und <code>scaleX</code> und <code>scaleY</code> skalieren eine Achse, etwa einen Balken, der aus seiner Basis wächst. <code>scaleZ</code> skaliert nur die Tiefe; sichtbar unter <code>perspective</code>."
@@ -876,7 +880,7 @@
         },
         "fromCode": {
           "title": "Aus dem Code",
-          "body": "Für Bewegung, die ein Ereignis auslöst, etwa ein falscher Code oder ein Artikel im Warenkorb, spielt <code>animate(el, values, options)</code> dieselben Werte und dasselbe Timing wie <code>v-animate</code> aus deinem Code und lässt das Ende als eigenen Stil des Elements stehen. Warte mit await darauf oder steuere es mit <code>pause()</code>, <code>reverse()</code>, <code>time</code> und <code>speed</code>. <code>useAnimate(useTemplateRef('row'))</code> begrenzt Selektoren auf ein Element und stoppt, was es gestartet hat, wenn die Komponente entfernt wird. Es folgt der Feder der App, <code>motion: false</code> und reduzierter Bewegung. Um mehrere nacheinander abzuspielen, gib eine Liste von Schritten an (siehe Choreografie)."
+          "body": "Für Bewegung, die ein Ereignis auslöst, etwa ein falscher Code oder ein Artikel im Warenkorb, spielt <code>animate(el, values, options)</code> dieselben Werte und dasselbe Timing wie <code>v-animate</code> aus deinem Code und lässt das Ende als eigenen Stil des Elements stehen. Warte mit await darauf oder steuere es mit <code>pause()</code>, <code>reverse()</code>, <code>time</code> und <code>speed</code>. <code>useAnimate(useTemplateRef('row'))</code> begrenzt Selektoren auf ein Element und stoppt, was es gestartet hat, wenn die Komponente entfernt wird. Es folgt der Feder der App, <code>motion: false</code> und reduzierter Bewegung. Um das <code>::before</code> oder <code>::after</code> eines Elements zu animieren, gib <code>pseudoElement: '::after'</code> an: Es startet beim Wert des Pseudo-Elements auf dem Bildschirm, und sein Ende bleibt, bis ein späterer Aufruf es ersetzt. Um mehrere nacheinander abzuspielen, gib eine Liste von Schritten an (siehe Choreografie)."
         },
         "tween": {
           "title": "Eine Zahl animieren",
@@ -904,7 +908,7 @@
         },
         "shake": {
           "title": "Eine fehlgeschlagene Prüfung",
-          "body": "Ein Array spielt einmal, wenn der Zustand angeht: <code>invalid: {'{'} root: {'{'} x: [0, -8, 8, -4, 4, 0] {'}'} {'}'}</code> schüttelt ein Feld jedes Mal, wenn es ungültig wird."
+          "body": "Ein Array spielt, wenn der Zustand angeht, und bleibt auf seinem letzten Frame, bis der Zustand ausgeht; dann gleitet es zurück. Es spielt immer bis zum Ende, sodass auch ein kurzes Tippen alles zeigt. <code>invalid: {'{'} root: {'{'} x: [0, -8, 8, -4, 4, 0] {'}'} {'}'}</code> schüttelt ein Feld jedes Mal, wenn es ungültig wird."
         },
         "toggle": {
           "title": "Offen, angehakt, gedrückt",

@@ -862,6 +862,10 @@
           "title": "アニメーションできるもの",
           "body": "<code>x</code>、<code>y</code>、<code>scale</code>、<code>rotate</code>、3D 回転、<code>opacity</code> のほか、アニメーション可能な CSS プロパティならどれでも使えます：<code>color</code>、ぼかしなどの <code>filter</code>、ワイプ用の <code>clipPath</code>、独自のカスタムプロパティ。単なる数値は px、<code>rotate</code> では度です。移動は transform と opacity で行い、色・ぼかし・クリップは小さな演出に留めます。"
         },
+        "pseudo": {
+          "title": "疑似要素",
+          "body": "<code>'::before'</code> と <code>'::after'</code> は要素の <code>::before</code> と <code>::after</code> を動かします。<code>v-animate</code> の <code>animate</code>・<code>states</code>・<code>progress</code> と、コンポーネントの <code>states</code> のパートの中で使えます。モーションは疑似要素を動かすだけなので、描くのは別の場所です。要素やコンポーネントに付けたクラスを使って自分の CSS で描くか、コンポーネントのすべてのインスタンスならテーマの <code>'::after'</code> で描きます。下の例では、ボタンを押すたびにそのクラスが描いた <code>::after</code> にパルスが再生されます。ライブの値もそのまま使え、正確に、またはスプリングで追従します。カードのスポットライトはポインターを追いかけます。グラデーションの中心のように独立したプロパティでない値は、要素に CSS 変数を置き、疑似要素の CSS でそれを読みます。登場・退場とレイアウトの移動は疑似要素には届きません。"
+        },
         "turn": {
           "title": "3D で回す",
           "body": "<code>rotateX</code> と <code>rotateY</code> は要素を手前や奥へ回転させ、<code>perspective</code> で奥行きの見え方を決めます。カードをめくるなら <code>animate: {'{'} rotateY: flipped ? 180 : 0, perspective: 800 {'}'}</code> です。<code>skewX</code> と <code>skewY</code> は傾け、<code>scaleX</code> と <code>scaleY</code> は片方の軸だけを拡大縮小します。根元から伸びるバーなどに使えます。<code>scaleZ</code> は奥行きだけを拡大縮小し、<code>perspective</code> の下で見えます。"
@@ -876,7 +880,7 @@
         },
         "fromCode": {
           "title": "コードから",
-          "body": "誤ったコードやカートへの追加のように、イベントがきっかけで動かすときは、<code>animate(el, values, options)</code> が <code>v-animate</code> と同じ値とタイミングをコードから再生し、終わりを要素自身のスタイルとして残します。await で待つことも、<code>pause()</code>、<code>reverse()</code>、<code>time</code>、<code>speed</code> で操作することもできます。<code>useAnimate(useTemplateRef('row'))</code> はセレクターを一つの要素の中に限定し、コンポーネントのアンマウント時に始めたものを止めます。アプリのスプリング、<code>motion: false</code>、視差効果を減らす設定に従います。複数を順番に再生するには、ステップのリストを渡します（コレオグラフィーを参照）。"
+          "body": "誤ったコードやカートへの追加のように、イベントがきっかけで動かすときは、<code>animate(el, values, options)</code> が <code>v-animate</code> と同じ値とタイミングをコードから再生し、終わりを要素自身のスタイルとして残します。await で待つことも、<code>pause()</code>、<code>reverse()</code>、<code>time</code>、<code>speed</code> で操作することもできます。<code>useAnimate(useTemplateRef('row'))</code> はセレクターを一つの要素の中に限定し、コンポーネントのアンマウント時に始めたものを止めます。アプリのスプリング、<code>motion: false</code>、視差効果を減らす設定に従います。要素の <code>::before</code> や <code>::after</code> を動かすには <code>pseudoElement: '::after'</code> を加えます。疑似要素の画面上の値から始まり、終わりの値は次の呼び出しで置き換えるまで残ります。複数を順番に再生するには、ステップのリストを渡します（コレオグラフィーを参照）。"
         },
         "tween": {
           "title": "数値をトゥイーンする",
@@ -904,7 +908,7 @@
         },
         "shake": {
           "title": "チェックの失敗",
-          "body": "配列は状態がオンになったときに一度だけ再生されます。<code>invalid: {'{'} root: {'{'} x: [0, -8, 8, -4, 4, 0] {'}'} {'}'}</code> は、フィールドが無効になるたびにそれを揺らします。"
+          "body": "配列は状態がオンになると再生され、状態がオフになるまで最後のフレームのまま止まり、その後なめらかに戻ります。必ず最後まで再生されるので、短いタップでも全体が見えます。<code>invalid: {'{'} root: {'{'} x: [0, -8, 8, -4, 4, 0] {'}'} {'}'}</code> は、フィールドが無効になるたびにそれを揺らします。"
         },
         "toggle": {
           "title": "開く、チェック、押下",

@@ -326,13 +326,13 @@
       },
       "statesEnvironment": "Four more keys work inside any part: <code>dark</code>, <code>reducedMotion</code>, <code>reducedTransparency</code> and <code>highContrast</code>. Each applies while that mode or system setting is on.",
       "pseudoTitle": "Style ::before and ::after",
-      "pseudoBody": "Inside a part, <code>before</code> and <code>after</code> style the part’s <code>::before</code> and <code>::after</code>. They take the same properties as the part, and they work inside a state and inside the four keys above. vael-ui sets <code>content: ''</code> for you, so the element shows as soon as you style it. Set <code>content</code> yourself to show text.",
+      "pseudoBody": "Inside a part, <code>'::before'</code> and <code>'::after'</code> style the part’s pseudo-elements, named as CSS names them. They take the same properties as the part, and they work inside a state and inside the four keys above. vael-ui sets <code>content: ''</code> for you, so the element shows as soon as you style it. Set <code>content</code> yourself to show text.",
       "pseudoDemo": "This theme draws a line below a field. The line grows from the middle while the field has focus:",
+      "pseudoAnimate": "To animate a pseudo-element, put a <code>transition</code> in it and change a value in a state, as the demo does. For a loop, name its steps in the theme’s <code>keyframes</code> and use the name in <code>animation</code>. Each provider’s keyframes are its own, so two themes can both have a <code>shine</code>. A component’s <code>motion</code> moves what the theme draws with the same <code>'::after'</code> key, and <code>animate()</code> takes <code>pseudoElement: '::after'</code>.",
       "pseudoTakenIntro": "A few parts already use their pseudo-elements. Your styles add to vael-ui’s, so check these before you use them:",
       "pseudoTaken": {
-        "p1": "<strong>Button’s <code>::before</code></strong> is the button’s visible box. A <code>background</code>, <code>border</code> or <code>boxShadow</code> on <code>button.root</code> is drawn there for you, and <code>before</code> styles the same box.",
-        "p2": "<strong>An icon Button’s <code>::after</code></strong> is its hit area, which keeps a small button at least 2.5rem wide to tap. To draw on an icon button, use <code>before</code>.",
-        "p3": "<strong>A clickable Card’s <code>::after</code></strong> covers the card while you press it, so a press still lands as the card shrinks. For a decoration that has to stay put, use <code>before</code>."
+        "p1": "<strong>Button’s <code>::before</code></strong> is the button’s visible box. A <code>background</code>, <code>border</code> or <code>boxShadow</code> on <code>button.root</code> is drawn there for you, and <code>'::before'</code> styles the same box. Its <code>::after</code> is yours, on icon buttons too.",
+        "p2": "<strong>A clickable Card’s <code>::after</code></strong> covers the card while you press it, so a press still lands as the card shrinks. For a decoration that has to stay put, use <code>'::before'</code>."
       },
       "variantsTitle": "Style a variant or a size",
       "variantsBody": "Under <code>variant</code> and <code>size</code>, use the values the component’s own props accept. Then style parts the same way.",
@@ -1066,6 +1066,10 @@
           "title": "What you can animate",
           "body": "Besides <code>x</code>, <code>y</code>, <code>scale</code>, <code>rotate</code>, the 3D turns and <code>opacity</code>, a look can hold any CSS property that animates: a <code>color</code>, a <code>filter</code> such as a blur, a <code>clipPath</code> for a wipe, and your own custom properties. A plain number means px, or degrees for <code>rotate</code>. Move things with transforms and opacity; keep colors, blur and clips for small touches."
         },
+        "pseudo": {
+          "title": "Pseudo-elements",
+          "body": "<code>'::before'</code> and <code>'::after'</code>, named as CSS names them, animate an element’s pseudo-elements: in <code>v-animate</code>’s <code>animate</code>, <code>states</code> and <code>progress</code>, and inside a part in a component’s <code>states</code>. Motion only moves a pseudo-element, so something else draws it: your CSS, through a class on the element or the component, or the theme’s <code>'::after'</code> for every instance of a component. Below, each press of the button plays a ping on the <code>::after</code> its class draws. Live values work there too, exactly or on a spring, as the card’s spotlight follows the pointer. For a value that isn’t a property of its own, such as a gradient’s centre, set a CSS variable on the element and read it in the pseudo-element’s CSS. Entrances, exits and layout moves don’t reach pseudo-elements."
+        },
         "turn": {
           "title": "Turn in 3D",
           "body": "<code>rotateX</code> and <code>rotateY</code> turn an element toward you or away, and <code>perspective</code> sets how deep that looks: a card flip is <code>animate: {'{'} rotateY: flipped ? 180 : 0, perspective: 800 {'}'}</code>. <code>skewX</code> and <code>skewY</code> slant it, and <code>scaleX</code>, <code>scaleY</code> and <code>scaleZ</code> scale one axis, such as a bar growing from its base."
@@ -1080,7 +1084,7 @@
         },
         "fromCode": {
           "title": "From code",
-          "body": "For motion an event starts, such as a wrong code or an item added to the cart, <code>animate(el, values, options)</code> plays the same values and timing as <code>v-animate</code> from your code, and leaves the end as the element's own style. Await it, or steer it with <code>pause()</code>, <code>reverse()</code>, <code>time</code> and <code>speed</code>. <code>useAnimate(useTemplateRef('row'))</code> scopes selectors to one element and stops what it started when the component unmounts. It follows the app's spring, <code>motion: false</code> and reduced motion. To play several in order, give it a list of steps (see Choreography)."
+          "body": "For motion an event starts, such as a wrong code or an item added to the cart, <code>animate(el, values, options)</code> plays the same values and timing as <code>v-animate</code> from your code, and leaves the end as the element's own style. Await it, or steer it with <code>pause()</code>, <code>reverse()</code>, <code>time</code> and <code>speed</code>. <code>useAnimate(useTemplateRef('row'))</code> scopes selectors to one element and stops what it started when the component unmounts. It follows the app's spring, <code>motion: false</code> and reduced motion. To animate an element’s <code>::before</code> or <code>::after</code>, add <code>pseudoElement: '::after'</code>: it starts from the pseudo-element’s value on screen, and its end stays until a later call replaces it. To play several in order, give it a list of steps (see Choreography)."
         },
         "tween": {
           "title": "Tween a number",
@@ -1108,7 +1112,7 @@
         },
         "shake": {
           "title": "A failed check",
-          "body": "An array plays once, as the state turns on: <code>invalid: {'{'} root: {'{'} x: [0, -8, 8, -4, 4, 0] {'}'} {'}'}</code> shakes a field each time it becomes invalid."
+          "body": "An array plays when the state turns on and stays on its last frame until the state turns off, then eases back. It always plays to the end, so a quick tap still shows all of it. <code>invalid: {'{'} root: {'{'} x: [0, -8, 8, -4, 4, 0] {'}'} {'}'}</code> shakes a field each time it becomes invalid."
         },
         "toggle": {
           "title": "Open, checked, pressed",

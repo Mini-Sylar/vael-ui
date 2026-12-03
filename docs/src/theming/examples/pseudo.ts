@@ -4,7 +4,7 @@ export default {
   input: {
     root: {
       // A line below the field, grown from the middle while it has focus.
-      after: {
+      '::after': {
         position: 'absolute',
         insetInline: '12px',
         insetBlockEnd: '-6px',
@@ -14,8 +14,8 @@ export default {
         scale: '0 1',
         transition: 'scale 200ms ease-out',
       },
-      focus: { after: { scale: '1 1' } },
-      reducedMotion: { after: { transition: 'none' } },
+      focus: { '::after': { scale: '1 1' } },
+      reducedMotion: { '::after': { transition: 'none' } },
     },
   },
 } satisfies UiTheme
