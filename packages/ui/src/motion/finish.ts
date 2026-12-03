@@ -37,6 +37,9 @@ export function entered(el: Element) {
   for (const then of tracked._uiThen?.splice(0) ?? []) then()
 }
 
+/** Its entrance is armed and hasn't played yet. */
+export const entranceArmed = (el: Element) => !!(el as Tracked)._uiEntered
+
 /** `run` once its entrance has played: at once when none is armed (it's in, or never comes in). */
 export function onceEntered(el: Element, run: () => void) {
   const tracked = el as Tracked

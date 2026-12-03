@@ -47,7 +47,7 @@ import { followLive, splitLive } from './live'
 import { SPRINGS, springOf } from './springNames'
 import type { SpringName } from './springNames'
 import { BUILTIN_PRESETS } from './presets'
-import { armEnter, entered, left, onceEntered } from './finish'
+import { armEnter, entered, entranceArmed, left, onceEntered } from './finish'
 import { loading, motionSettingsKey } from './styleKey'
 // `animate`'s player, loaded on first use, then kept so later elements start on it at once.
 let animateTarget: typeof import('./animateTarget') | undefined
@@ -202,23 +202,29 @@ function followTarget(el: Marked, value: AnimateDirectiveValue | undefined, gone
   const changed = el._uiTargetKey !== undefined || !!el._uiHeld
   el._uiTargetKey = key
   el._uiHeld = true
+  const play = (moving: boolean) =>
+    void loadAnimateTarget().then((module) => {
+      // Changed again before it loaded: the latest call puts the mount look back.
+      if (el._uiTargetKey !== key) return
+      el._uiTarget ??= module.holdTarget(el)
+      const off = motionOffAt(el)
+      el._uiTarget.update(
+        animate,
+        timingOf(value) ?? {},
+        motionSpringAt(el),
+        moving,
+        off,
+        call(el, 'onAfterMove'),
+      )
+      putBack(el)
+    })
+  if (changed) return play(true)
+  // Its own entrance first, as with `states`: the look moves on from where the entrance ends.
+  if (typeof value === 'object' && (value.initial || value.enter) && entranceArmed(el))
+    return onceEntered(el, () => void (el._uiTargetKey === key && play(true)))
   // Mounting: shown in that look at once, so nothing flashes while its player loads.
-  if (!changed) el._uiShown = showNow(el, animate)
-  void loadAnimateTarget().then((module) => {
-    // Changed again before it loaded: the latest call puts the mount look back.
-    if (el._uiTargetKey !== key) return
-    el._uiTarget ??= module.holdTarget(el)
-    const off = motionOffAt(el)
-    el._uiTarget.update(
-      animate,
-      timingOf(value) ?? {},
-      motionSpringAt(el),
-      changed,
-      off,
-      call(el, 'onAfterMove'),
-    )
-    putBack(el)
-  })
+  el._uiShown = showNow(el, animate)
+  play(false)
 }
 function putBack(el: Marked) {
   for (const [prop, before] of el._uiShown ?? []) put(el, prop, before)

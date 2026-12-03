@@ -589,6 +589,8 @@ export interface LeavingPlace {
   after?: { el: HTMLElement; was: DOMRect }[]
   /** How fast it was moving as it started leaving (a throw, a live value), per second, by key. */
   speed?: Partial<Record<string, number>>
+  /** It and what's inside it that was scrolled: put back, the browser resets them. */
+  scrolled?: { el: Element; left: number; top: number }[]
 }
 
 // An element that can be lifted out and placed: HTML, or an icon's outermost <svg>.
@@ -617,7 +619,29 @@ export function placeOnLeave(el: Element): LeavingPlace | undefined {
   const floats = /^(absolute|fixed)$/.test(style.position)
   const after = floats ? undefined : followersIn(el)
   const speed = speedOf(el)
-  return { parent: el.parentNode, next: el.nextSibling, box, at, look, floats, after, speed }
+  const scrolled = scrolledIn(el)
+  return {
+    parent: el.parentNode,
+    next: el.nextSibling,
+    box,
+    at,
+    look,
+    floats,
+    after,
+    speed,
+    scrolled,
+  }
+}
+
+/** It and its descendants that are scrolled away from the start. */
+function scrolledIn(el: Element) {
+  const scrolled: { el: Element; left: number; top: number }[] = []
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_ELEMENT)
+  for (let node: Node | null = el; node; node = walker.nextNode()) {
+    const { scrollLeft: left, scrollTop: top } = node as Element
+    if (left || top) scrolled.push({ el: node as Element, left, top })
+  }
+  return scrolled.length ? scrolled : undefined
 }
 
 /** Inside a box that follows its size, the siblings after it in the flow that close its gap. */
@@ -812,6 +836,8 @@ export function leaveInPlace(
       place.parent instanceof Element ? place.parent.closest<HTMLElement>('[data-ui-size]') : null
     const unclip = box ? clipWhileLeaving(box) : () => {}
     place.parent.insertBefore(el, next)
+    for (const s of place.scrolled ?? [])
+      s.el.scrollTo({ left: s.left, top: s.top, behavior: 'instant' })
     // Placed at 0,0 of whatever holds it, then moved by what that turned out to be.
     if (!place.floats) {
       const at = el.getBoundingClientRect()
