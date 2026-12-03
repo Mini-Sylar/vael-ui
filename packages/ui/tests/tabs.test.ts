@@ -195,6 +195,21 @@ test('Tabs: renders a tab per item with no default slot; #tab labels them; ui.it
   await screen.unmount()
 })
 
+test("Tabs: ui.indicator's style reaches the indicator, beside its placement", async () => {
+  const screen = await render(() =>
+    h(Tabs<'a' | 'b'>, {
+      active: 'a',
+      items: ['a', 'b'],
+      ui: { indicator: { class: 'mine', style: { opacity: '0.5' } } },
+    }),
+  )
+  const indicator = screen.container.querySelector<HTMLElement>('.ui-tabs-indicator')!
+  expect(indicator.classList.contains('mine')).toBe(true)
+  await vi.waitFor(() => expect(indicator.style.inlineSize).not.toBe(''))
+  expect(indicator.style.opacity).toBe('0.5')
+  await screen.unmount()
+})
+
 test('Tabs: with no #tab slot a tab shows its value; a default slot still renders your own', async () => {
   const screen = await render(() => [
     h(Tabs<'a' | 'b'>, { active: 'a', items: ['a', 'b'] }),

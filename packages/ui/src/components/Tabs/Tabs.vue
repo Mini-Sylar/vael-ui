@@ -53,7 +53,7 @@
 import './Tabs.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { computed, useAttrs, useId, useTemplateRef, watch } from 'vue'
+import { computed, normalizeStyle, useAttrs, useId, useTemplateRef, watch } from 'vue'
 import type { ShallowRef } from 'vue'
 import { useTabs } from '../../composables/useTabs'
 import { useTabIndicator } from '../../composables/useTabIndicator'
@@ -258,7 +258,11 @@ function itemProps(item: T) {
 function indicatorProps(variant: 'background' | 'underline' = 'background') {
   return {
     class: cx(indicatorPart.value.class, `ui-tabs-indicator--${variant}`),
-    style: indicator.style.value,
+    // Your `ui.indicator` style, then its placement on top.
+    style: normalizeStyle([indicatorPart.value.style, indicator.style.value]) as Record<
+      string,
+      string | undefined
+    >,
     // Decoration: nothing for a screen reader, and not content a scrolling row scrolls to.
     'aria-hidden': 'true' as const,
   }
