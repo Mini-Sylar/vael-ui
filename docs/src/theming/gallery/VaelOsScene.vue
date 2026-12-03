@@ -1133,11 +1133,15 @@ const weekday = computed(() =>
   inline-size: 100%;
 }
 .ask {
+  /* Concentric: the button sits the same inset from every side of the end cap, so its radius is the pill's minus that inset. */
+  --inset: 8px;
+  box-sizing: border-box;
   display: flex;
+  align-self: stretch;
   align-items: center;
   gap: 6px;
   margin-block-end: auto;
-  padding: 4px 4px 4px 10px;
+  padding: var(--inset) var(--inset) var(--inset) calc(var(--inset) + 6px);
   border-radius: 999px;
   background: var(--fill);
 }
@@ -1147,10 +1151,16 @@ const weekday = computed(() =>
   box-shadow: 0 0 0 1px var(--hairline);
 }
 .ask-field {
-  flex: 1;
+  flex: 1 1 0;
   min-inline-size: 0;
+  inline-size: 0;
+  /* The button sets the pill's height, not the field. */
+  block-size: auto;
+  min-block-size: 0;
 }
 .ask-field :deep(input) {
+  block-size: auto;
+  padding-block: 0;
   outline: none;
 }
 
