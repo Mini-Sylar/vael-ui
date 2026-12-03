@@ -107,9 +107,11 @@
   },
   "devDependencies": {
     "@nuxt/kit": "^4.7.1",
+    "@tanstack/oracles": "^0.0.1",
     "@tsdown/css": "^0.23.8",
     "@vitejs/plugin-vue": "^6.1.1",
     "@vitest/browser-playwright": "^5.1.2",
+    "fast-check": "^4.11.0",
     "motion-v": "^2.13.0",
     "playwright": "^1.65.2",
     "tsdown": "^0.23.8",
