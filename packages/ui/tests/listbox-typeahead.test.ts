@@ -38,7 +38,9 @@ test('the arrow keys skip disabled options and wrap at the ends', () => {
   expect(press('ArrowDown')).toBe(2)
   expect(press('ArrowDown')).toBe(0)
   expect(press('ArrowUp')).toBe(2)
-  // A disabled option set active counts as none.
+  // A disabled active option steps to its neighbour (APG), not to an end.
+  listbox.setActive(1)
+  expect(press('ArrowDown')).toBe(2)
   listbox.setActive(3)
   expect(press('ArrowUp')).toBe(2)
   listbox.setActive(-1)

@@ -170,6 +170,7 @@ import type { DialogExposed } from '../Dialog/Dialog.vue'
 import type { DialogPosition, DialogSize } from '../Dialog/Dialog.vue'
 import type { DialogOpenChangeDetails } from '../../composables/useDialog'
 import { scrollIntoContainer } from '../../composables/dom'
+import { normalizeText } from '../../composables/normalizeText'
 import type { DOMTarget } from '../../composables/dom'
 import Kbd from '../Kbd/Kbd.vue'
 import LoaderMark from '../internal/LoaderMark.vue'
@@ -332,9 +333,11 @@ defineSlots<{
 
 const messages = useMessages({ commandPalette: commandPaletteMessages })
 
+// Read as Select reads letters: É is an e, Ł an l, ß an ss.
 function defaultFilter(item: T, q: string): boolean {
-  if (item.label.toLowerCase().includes(q)) return true
-  return item.keywords?.some((k) => k.toLowerCase().includes(q)) ?? false
+  const query = normalizeText(q)
+  if (normalizeText(item.label).includes(query)) return true
+  return item.keywords?.some((k) => normalizeText(k).includes(query)) ?? false
 }
 
 // Matches, gathered by group in first-seen order: the order rows show in, so arrow keys and

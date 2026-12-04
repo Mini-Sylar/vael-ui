@@ -2,6 +2,7 @@ import { onScopeDispose } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import type { ElRef } from './dom'
 import { inlineKey } from './dom'
+import { normalizeText } from './normalizeText'
 
 export interface UseMenuOptions {
   listEl: ElRef<HTMLElement | null>
@@ -59,7 +60,10 @@ export function useMenu(options: UseMenuOptions): UseMenuReturn {
   }
 
   function focusFirst() {
-    focusItem(enabledItems()[0])
+    const first = enabledItems()[0]
+    // Nothing enabled still gets the same roving state as initRoving: no Tab stop.
+    if (!first) return setRoving(undefined)
+    focusItem(first)
   }
 
   function initRoving() {
@@ -139,7 +143,8 @@ export function useMenu(options: UseMenuOptions): UseMenuReturn {
 
     // Typeahead: jump to next item starting with character.
     if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      typeaheadBuffer += event.key.toLowerCase()
+      // Read as vael-ui's searches read letters: É is an e.
+      typeaheadBuffer += normalizeText(event.key)
       clearTimeout(typeaheadTimer)
       typeaheadTimer = setTimeout(() => {
         typeaheadBuffer = ''
@@ -150,9 +155,9 @@ export function useMenu(options: UseMenuOptions): UseMenuReturn {
         currentIndex === -1 ? 0 : typeaheadBuffer.length > 1 ? currentIndex : currentIndex + 1
       // An icon-only item has no text, so its aria-label stands in.
       const matches = (el: HTMLElement) =>
-        (el.textContent?.trim() || el.getAttribute('aria-label') || '')
-          .toLowerCase()
-          .startsWith(typeaheadBuffer)
+        normalizeText(el.textContent?.trim() || el.getAttribute('aria-label') || '').startsWith(
+          typeaheadBuffer,
+        )
       const match = list.slice(startIndex).find(matches) ?? list.slice(0, startIndex).find(matches)
       if (match) {
         event.preventDefault()

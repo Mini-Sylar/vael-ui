@@ -1,5 +1,6 @@
 import { computed, onScopeDispose, shallowRef, toValue } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
+import { normalizeText } from './normalizeText'
 
 export interface UseListboxOptions<T> {
   /** The VISIBLE list — Combobox passes its already-filtered array. */
@@ -60,8 +61,11 @@ export function useListbox<T>(options: UseListboxOptions<T>): UseListboxReturn {
     return `${options.listboxId}-opt-${index}`
   }
 
+  // An index the list has shrunk past names no option, so no id.
   const activeId = computed(() =>
-    activeIndex.value >= 0 ? optionId(activeIndex.value) : undefined,
+    activeIndex.value >= 0 && activeIndex.value < items().length
+      ? optionId(activeIndex.value)
+      : undefined,
   )
 
   function step(delta: 1 | -1) {
@@ -69,10 +73,14 @@ export function useListbox<T>(options: UseListboxOptions<T>): UseListboxReturn {
     const list = items()
     const count = list.length
     const from = activeIndex.value
-    let index = from >= 0 && from < count && !isDisabled(list[from]) ? from : delta > 0 ? -1 : count
+    // A disabled active option (Select opens on a disabled selection) still steps to its neighbour.
+    let index = from >= 0 && from < count ? from : delta > 0 ? -1 : count
     for (let tried = 0; tried < count; tried++) {
       index = (((index + delta) % count) + count) % count
-      if (!isDisabled(list[index])) return setActive(index)
+      if (!isDisabled(list[index])) {
+        setActive(index)
+        return
+      }
     }
   }
 
@@ -117,7 +125,8 @@ export function useListbox<T>(options: UseListboxOptions<T>): UseListboxReturn {
     }
 
     if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      typeaheadBuffer += event.key.toLowerCase()
+      // Read as the list's search reads letters: É is an e.
+      typeaheadBuffer += normalizeText(event.key)
       clearTimeout(typeaheadTimer)
       typeaheadTimer = setTimeout(() => {
         typeaheadBuffer = ''
@@ -130,7 +139,7 @@ export function useListbox<T>(options: UseListboxOptions<T>): UseListboxReturn {
       const startPos =
         currentPos === -1 ? 0 : typeaheadBuffer.length > 1 ? currentPos : currentPos + 1
       const matches = (i: number) =>
-        options.getLabel(list[i]).trim().toLowerCase().startsWith(typeaheadBuffer)
+        normalizeText(options.getLabel(list[i]).trim()).startsWith(typeaheadBuffer)
       const ordered = [...enabled.slice(startPos), ...enabled.slice(0, startPos)]
       const match = ordered.find(matches)
       if (match !== undefined) {

@@ -202,6 +202,7 @@
 
 <script lang="ts">
 import type { Component, InjectionKey } from 'vue'
+import { normalizeText } from '../../composables/normalizeText'
 import { panelWidthStyle } from '../../composables/panelWidth'
 import type { PanelWidth } from '../../composables/panelWidth'
 import type { Side } from '@floating-ui/dom'
@@ -1026,7 +1027,8 @@ function onVirtualKeydown(event: KeyboardEvent): boolean {
       return false
     default: {
       if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) return false
-      typeahead += event.key.toLowerCase()
+      // Read as Select reads letters: É is an e.
+      typeahead += normalizeText(event.key)
       clearTimeout(typeaheadTimer)
       typeaheadTimer = setTimeout(() => {
         typeahead = ''
@@ -1036,7 +1038,10 @@ function onVirtualKeydown(event: KeyboardEvent): boolean {
       for (let step = 0; step < count && target === undefined; step++) {
         const i = (start + step) % count
         const entry = props.items![i]!
-        if (isEnabledIndex(i) && (entry as MenuItemData).label.toLowerCase().startsWith(typeahead))
+        if (
+          isEnabledIndex(i) &&
+          normalizeText((entry as MenuItemData).label.trim()).startsWith(typeahead)
+        )
           target = i
       }
       if (target === undefined) return true
