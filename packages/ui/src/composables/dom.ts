@@ -96,42 +96,18 @@ export function useDOMTarget(target: MaybeRefOrGetter<DOMTarget>): UseDOMTargetR
   return { el, refresh }
 }
 
+// Plain strings: a top-level `.join()` would ship in every bundle that imports this file.
 /** A control inside a clickable row or cell, by tag or ARIA role: its click is its own. */
-export const INNER_CONTROL = [
-  'button',
-  'a[href]',
-  'input',
-  'select',
-  'textarea',
-  'label',
-  'summary',
-  '[contenteditable]:not([contenteditable="false"])',
-  ...[
-    'button',
-    'link',
-    'checkbox',
-    'radio',
-    'switch',
-    'combobox',
-    'menuitem',
-    'menuitemcheckbox',
-    'menuitemradio',
-    'tab',
-    'slider',
-    'spinbutton',
-    'textbox',
-    'searchbox',
-  ].map((role) => `[role="${role}"]`),
-].join(', ')
+export const INNER_CONTROL =
+  'button, a[href], input, select, textarea, label, summary, ' +
+  '[contenteditable]:not([contenteditable="false"]), [role="button"], [role="link"], ' +
+  '[role="checkbox"], [role="radio"], [role="switch"], [role="combobox"], [role="menuitem"], ' +
+  '[role="menuitemcheckbox"], [role="menuitemradio"], [role="tab"], [role="slider"], ' +
+  '[role="spinbutton"], [role="textbox"], [role="searchbox"]'
 
-const FOCUSABLE_SELECTOR = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(', ')
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), ' +
+  'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 /** Visible Tab stops inside `root`, in DOM order. A `tabindex="-1"` button (a roving menu item) isn't one. */
 export function getFocusable(root: ParentNode): HTMLElement[] {

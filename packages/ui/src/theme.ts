@@ -1,6 +1,6 @@
 import { inject, normalizeStyle } from 'vue'
 import type { ComputedRef, CSSProperties, InjectionKey, StyleValue } from 'vue'
-import { splitUiPart, useClassMerge } from './classes'
+import { resolveUiPart, splitUiPart, useClassMerge } from './classes'
 import type { ClassValue, UiPartValue } from './classes'
 import type { UiThemeParts } from './themeParts'
 
@@ -765,15 +765,14 @@ function mergePart(
   over: UiPartValue,
 ): UiPartValue {
   const a = splitUiPart(base)
-  const b = splitUiPart(over)
-  const cls = cx(a.class, b.class)
+  const b = resolveUiPart(cx, over, a.class)
   const style =
     a.style == null
       ? b.style
       : b.style == null
         ? a.style
         : (normalizeStyle([a.style, b.style]) as StyleValue)
-  return style == null ? cls : { class: cls, style }
+  return style == null ? b.class : { class: b.class, style }
 }
 
 /**
@@ -998,13 +997,14 @@ export function generateThemeCss(theme: UiTheme, scope: string = ':root'): strin
 
 // The seeds and the `ui` classes are the core path. Everything else a theme can say (colours, dark,
 // component parts) is its own chunk, fetched the first time a theme asks for it.
-const CORE_KEYS = new Set<string>([...SEEDS, 'radius', 'fontSize'])
 /** Whether a theme says more than seeds and `ui` classes. */
 export function needsExtras(theme: UiTheme | undefined): boolean {
   if (!theme) return false
+  // Built here: a module-level spread stays in every component's bundle.
+  const core: readonly string[] = [...SEEDS, 'radius', 'fontSize']
   return Object.entries(theme).some(
     ([key, value]) =>
-      !CORE_KEYS.has(key) &&
+      !core.includes(key) &&
       value !== undefined &&
       (typeof value !== 'object' ||
         (value !== null && Object.keys(value).some((part) => part !== 'ui'))),
