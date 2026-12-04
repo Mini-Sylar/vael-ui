@@ -448,7 +448,9 @@ watch(
   inset-block: 0;
   inset-inline-start: 100%;
   inline-size: 2rem;
-  background: radial-gradient(circle, var(--ui-primary) 0.6px, transparent 0.9px) 0 50% / 3px 3px;
+  /* Whole rows only, spread evenly, so neither edge cuts a dot in half. */
+  background: radial-gradient(circle, var(--ui-primary) 0.6px, transparent 0.9px) 0 0 / 3px 3px
+    repeat space;
   opacity: 0.35;
   mask-image: linear-gradient(to right, #000, transparent);
 }

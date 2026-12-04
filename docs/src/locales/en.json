@@ -324,7 +324,7 @@
         "highlighted": "The keyboard or pointer is on the option in a list.",
         "dragging": "You’re dragging the element."
       },
-      "statesEnvironment": "Four more keys work inside any part: <code>dark</code>, <code>reducedMotion</code>, <code>reducedTransparency</code> and <code>highContrast</code>. Each applies while that mode or system setting is on. The last three also work inside a state, as in <code>hover: { reducedMotion: { translate: 'none' } }</code>. States always apply in the same order, whatever order you write them in, so a selected tab stays selected while you hover it and a disabled control always looks disabled.",
+      "statesEnvironment": "Four more keys work inside any part: <code>dark</code>, <code>reducedMotion</code>, <code>reducedTransparency</code> and <code>highContrast</code>. Each applies while that mode or system setting is on. The last three also work inside a state, as in <code>hover: {'{'} reducedMotion: {'{'} translate: 'none' {'}'} {'}'}</code>. States always apply in the same order, whatever order you write them in, so a selected tab stays selected while you hover it and a disabled control always looks disabled.",
       "pseudoTitle": "Style ::before and ::after",
       "pseudoBody": "Inside a part, <code>'::before'</code> and <code>'::after'</code> style the part’s pseudo-elements, named as CSS names them. They take the same properties as the part, and they work inside a state and inside the four keys above. vael-ui sets <code>content: ''</code> for you, so the element shows as soon as you style it. Set <code>content</code> yourself to show text.",
       "pseudoDemo": "This theme draws a line below a field. The line grows from the middle while the field has focus:",

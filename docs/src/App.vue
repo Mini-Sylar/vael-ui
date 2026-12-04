@@ -86,15 +86,15 @@
                   <label class="theme-row">
                     <span>{{ t('header.fontSize') }}</span>
                     <span class="settings-slider">
-                      <span class="settings-value">{{ fontSize }}px</span>
+                      <span class="settings-value">{{ fontDraft }}px</span>
                       <Slider
-                        :model-value="fontSize"
+                        v-model="fontDraft"
                         :aria-label="t('header.fontSize')"
                         :min="12"
                         :max="18"
                         :step="1"
                         class="font-slider"
-                        @update:model-value="(v) => (fontSize = v as number)"
+                        @change="(v) => (fontSize = v as number)"
                       />
                     </span>
                   </label>
@@ -245,15 +245,15 @@
           <label class="theme-row">
             <span>{{ t('header.fontSize') }}</span>
             <span class="settings-slider">
-              <span class="settings-value">{{ fontSize }}px</span>
+              <span class="settings-value">{{ fontDraft }}px</span>
               <Slider
-                :model-value="fontSize"
+                v-model="fontDraft"
                 :aria-label="t('header.fontSize')"
                 :min="12"
                 :max="18"
                 :step="1"
                 class="font-slider"
-                @update:model-value="(v) => (fontSize = v as number)"
+                @change="(v) => (fontSize = v as number)"
               />
             </span>
           </label>
@@ -744,8 +744,11 @@ function storedFontSize(): number {
   }
 }
 const fontSize = shallowRef(14)
+// The page size applies on release: live, it resizes this panel and moves the track under the pointer.
+const fontDraft = shallowRef(14)
 onMounted(() => (fontSize.value = storedFontSize()))
 watch(fontSize, (f) => {
+  fontDraft.value = f
   try {
     localStorage.setItem('vael-ui-docs-font-size', String(f))
   } catch {}

@@ -180,7 +180,13 @@ const {
   setMode,
 } = useColorScheme({
   local: true,
-  persist: { get: () => route.query.scheme as string, set: (mode) => setQuery('scheme', mode) },
+  persist: {
+    // GitHub opens dark, as most people know it, unless the address picked a scheme.
+    get: () =>
+      (route.query.scheme as string) ??
+      ((route.query.theme ?? 'github') === 'github' ? 'dark' : null),
+    set: (mode) => setQuery('scheme', mode),
+  },
 })
 // A product first, then every component by its category in the sidebar.
 const screen = shallowRef<'app' | 'components'>('app')
