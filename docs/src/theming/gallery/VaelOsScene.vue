@@ -375,12 +375,11 @@
                 <Button
                   type="submit"
                   variant="primary"
-                  size="sm"
                   icon
                   :disabled="!query.trim()"
                   aria-label="Pin it"
                 >
-                  <PhArrowUp weight="bold" />
+                  <PhArrowUp weight="bold" :size="16" />
                 </Button>
               </form>
             </template>
@@ -483,12 +482,11 @@
                 <Button
                   type="submit"
                   variant="primary"
-                  size="sm"
                   icon
                   :disabled="!reply.trim()"
                   aria-label="Send"
                 >
-                  <PhArrowUp weight="bold" />
+                  <PhArrowUp weight="bold" :size="16" />
                 </Button>
               </form>
             </template>
@@ -991,7 +989,9 @@ const weekday = computed(() =>
   line-height: 1;
   letter-spacing: -0.03em;
 }
+/* Button centres an icon on the capitals; a lowercase word reads centred on its x-height, which `vertical-align: middle` already gives. */
 .door {
+  translate: 0 0;
   opacity: 0.4;
   transition:
     translate 160ms cubic-bezier(0.23, 1, 0.32, 1),
@@ -1145,6 +1145,9 @@ const weekday = computed(() =>
   border-radius: 999px;
   background: var(--fill);
 }
+.ask.wide .ask-field :deep(input) {
+  font-size: 15px;
+}
 .ask.wide {
   margin: 0;
   background: var(--ui-surface);
@@ -1161,6 +1164,7 @@ const weekday = computed(() =>
 .ask-field :deep(input) {
   block-size: auto;
   padding-block: 0;
+  font-size: 13px;
   outline: none;
 }
 
