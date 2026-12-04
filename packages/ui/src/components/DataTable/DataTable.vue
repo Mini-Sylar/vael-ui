@@ -132,6 +132,16 @@
 
 <!-- Columns register via provide/inject. Tests must disable VTU's transition-group stub. -->
 <script setup lang="ts" generic="T extends Record<string, any>">
+import { sortRows } from '../../composables/tableSort'
+import {
+  clampPage,
+  moveField,
+  orderColumns,
+  pageCount,
+  pageRows,
+  selectAllState as readSelectAll,
+  toggleAll,
+} from '../../composables/tableState'
 import './DataTable.css'
 import '../shared/indicator.css'
 import { useHoverIndicator } from '../../composables/useHoverIndicator'
@@ -327,15 +337,10 @@ function unregisterColumn(col: RegisteredColumn<T>) {
 /** Column `field`s in display order. When empty, columns follow their `<Column>` order in the template. @default [] */
 const columnOrder = defineModel<(keyof T)[]>('columnOrder', { default: () => [] })
 
-const orderedColumns = computed<RegisteredColumn<T>[]>(() => {
-  const order = columnOrder.value
-  if (order.length === 0) return columns.value
-  const byField = new Map(columns.value.map((column) => [column.field, column]))
-  const ordered = order.map((field) => byField.get(field)).filter(Boolean) as RegisteredColumn<T>[]
-  // Anything registered but not in the saved order keeps its DOM position.
-  for (const column of columns.value) if (!order.includes(column.field)) ordered.push(column)
-  return ordered
-})
+// Anything registered but not in the saved order keeps its DOM position.
+const orderedColumns = computed<RegisteredColumn<T>[]>(() =>
+  orderColumns(columns.value, columnOrder.value),
+)
 
 function resortColumnsByDom() {
   // A manual order is authoritative; re-deriving from the DOM would fight it.
@@ -398,40 +403,26 @@ function sortAriaValue(col: RegisteredColumn<T>): 'ascending' | 'descending' | u
   if (sort.value.field !== col.field || !sort.value.dir) return undefined
   return sort.value.dir === 'asc' ? 'ascending' : 'descending'
 }
-const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
-function compareValues(a: unknown, b: unknown): number {
-  if (a === b) return 0
-  if (a == null) return 1
-  if (b == null) return -1
-  if (typeof a === 'number' && typeof b === 'number') return a - b
-  if (typeof a === 'boolean' && typeof b === 'boolean') return a === b ? 0 : a ? 1 : -1
-  if (a instanceof Date && b instanceof Date) return a.getTime() - b.getTime()
-  return collator.compare(String(a), String(b))
-}
 const sortedData = computed(() => {
   if (props.manualSort) return props.data
   const { field, dir } = sort.value
   if (!field || !dir) return props.data
-  const direction = dir === 'asc' ? 1 : -1
-  return [...props.data].sort((a, b) => compareValues(a[field], b[field]) * direction)
+  return sortRows(props.data, field, dir)
 })
 
 // With `lazy`, `data` is already one page, so page math divides `total` instead.
 const resolvedTotal = computed(() =>
   props.lazy ? (props.total ?? sortedData.value.length) : sortedData.value.length,
 )
-const totalPages = computed(() =>
-  props.rows ? Math.max(1, Math.ceil(resolvedTotal.value / props.rows)) : 1,
-)
-const currentPage = computed(() => Math.min(Math.max(page.value, 1), totalPages.value))
+const totalPages = computed(() => pageCount(resolvedTotal.value, props.rows ?? 0))
+const currentPage = computed(() => clampPage(page.value, totalPages.value))
 
 watch(totalPages, (count) => {
   if (page.value > count) page.value = count
 })
 const pagedData = computed(() => {
-  if (props.lazy || !props.rows) return sortedData.value
-  const start = (currentPage.value - 1) * props.rows
-  return sortedData.value.slice(start, start + props.rows)
+  if (props.lazy) return sortedData.value
+  return pageRows(sortedData.value, props.rows ?? 0, currentPage.value)
 })
 
 function getRowKey(row: T): string | number {
@@ -468,25 +459,11 @@ function toggleSelect(row: T) {
 const sortedKeys = computed(() => new Set(sortedData.value.map(getRowKey)))
 // Keeps the previous object while nothing flips, so toggling one row doesn't re-render the header.
 const selectAllState = computed<{ all: boolean; some: boolean }>((previous) => {
-  const keys = sortedKeys.value
-  const chosen = selected.value
-  let count = 0
-  if (chosen.size <= keys.size) {
-    for (const key of chosen) if (keys.has(key)) count++
-  } else {
-    for (const key of keys) if (chosen.has(key)) count++
-  }
-  const all = keys.size > 0 && count === keys.size
-  const some = count > 0
-  return previous?.all === all && previous.some === some ? previous : { all, some }
+  const next = readSelectAll(sortedKeys.value, selected.value)
+  return previous?.all === next.all && previous.some === next.some ? previous : next
 })
 function toggleSelectAll() {
-  const shouldSelect = !selectAllState.value.all
-  const next = new Set(selected.value)
-  for (const key of sortedKeys.value) {
-    if (shouldSelect) next.add(key)
-    else next.delete(key)
-  }
+  const next = toggleAll(sortedKeys.value, selected.value)
   if (next.size !== selected.value.size) setSelection(next)
 }
 
@@ -913,12 +890,12 @@ async function onHeaderKeydown(col: RegisteredColumn<T>, event: KeyboardEvent) {
     focused.focus({ preventScroll: true })
 }
 function commitColumnMove(value: string | number, toIndex: number) {
-  const current = orderedColumns.value.map((column) => column.field)
-  const from = current.indexOf(value as keyof T)
-  if (from === -1) return
-  const next = [...current]
-  const [moved] = next.splice(from, 1)
-  next.splice(Math.min(Math.max(toIndex, 0), next.length), 0, moved!)
+  const next = moveField(
+    orderedColumns.value.map((column) => column.field),
+    value as keyof T,
+    toIndex,
+  )
+  if (!next) return
   columnOrder.value = next
   emit('column-reorder', next)
 }

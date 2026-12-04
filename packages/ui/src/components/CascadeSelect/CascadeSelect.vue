@@ -307,7 +307,14 @@ import Chip, { chipFocusFallbackKey } from '../Chip/Chip.vue'
 import LazyAnimatedText from '../internal/LazyAnimatedText.vue'
 import RequiredInput from '../internal/RequiredInput.vue'
 import Input from '../Input/Input.vue'
-import { normalizeText } from '../../composables/normalizeText'
+import {
+  cascadeLevels,
+  findLeaves,
+  pickValue,
+  searchLeaves,
+  textMatcher,
+} from '../../composables/cascadePaths'
+import type { CascadeEntry } from '../../composables/cascadePaths'
 import { useEasedHeight } from '../../composables/useEasedHeight'
 import type { MenuAlign, MenuItemData, MenuSide } from '../Menu/Menu.vue'
 import type { PopoverOpenChangeDetails } from '../../composables/usePopover'
@@ -511,25 +518,6 @@ interface LeafMatch {
   path: CascadeSelectPath
 }
 
-// First leaf per value, in tree order; stops once every value is found.
-function collectLeaves(
-  items: readonly CascadeSelectItem[],
-  pending: Set<string | number>,
-  path: CascadeSelectPath,
-  out: LeafMatch[],
-) {
-  for (const item of items) {
-    if (pending.size === 0) return
-    const nextPath = [...path, item.value]
-    if (item.children && item.children.length > 0) {
-      collectLeaves(item.children, pending, nextPath, out)
-    } else if (pending.has(item.value)) {
-      pending.delete(item.value)
-      out.push({ item, path: nextPath })
-    }
-  }
-}
-
 const selectedValues = computed<(string | number)[]>(() => {
   const value = model.value
   if (props.multiple) return Array.isArray(value) ? value : []
@@ -538,11 +526,7 @@ const selectedValues = computed<(string | number)[]>(() => {
 const selectedSet = computed(() => new Set(selectedValues.value))
 
 // Derive from model + tree at render time, not capture at selection; handles programmatic resets.
-const selectedMatches = computed<LeafMatch[]>(() => {
-  const out: LeafMatch[] = []
-  collectLeaves(props.items, new Set(selectedSet.value), [], out)
-  return out
-})
+const selectedMatches = computed<LeafMatch[]>(() => findLeaves(props.items, selectedSet.value))
 const selectedItem = computed(() =>
   props.multiple ? null : ((selectedMatches.value[0]?.item as T | undefined) ?? null),
 )
@@ -585,37 +569,20 @@ interface MenuNode extends LeafMatch {
 const nodeByKey = new Map<string, MenuNode>()
 let nodeSeq = 0
 
-// `paths`: the rest of each selected path through this level; those rows get `data-cascade-selected`.
-function buildEntries(
-  items: readonly CascadeSelectItem[],
-  paths: readonly CascadeSelectPath[],
-  parentPath: CascadeSelectPath,
-  ancestors: CascadeSelectItem[] = [],
-): MenuItemData[] {
-  const restByHead = new Map<string | number, CascadeSelectPath[]>()
-  for (const path of paths) {
-    if (path.length === 0) continue
-    const rest = restByHead.get(path[0]!)
-    if (rest) rest.push(path.slice(1))
-    else restByHead.set(path[0]!, [path.slice(1)])
-  }
-  return items.map((item) => {
+// Rows on a selected path get `data-cascade-selected`.
+function buildEntries(entries: CascadeEntry<CascadeSelectItem>[]): MenuItemData[] {
+  return entries.map(({ item, path, ancestors, onPath, children }) => {
     const key = String(nodeSeq++)
-    const path = [...parentPath, item.value]
     nodeByKey.set(key, { item, path, ancestors })
-    const hasChildren = !!item.children && item.children.length > 0
-    const rest = restByHead.get(item.value)
     return {
       label: item.label,
       value: key,
       disabled: item.disabled,
-      attrs: rest ? { 'data-cascade-selected': '' } : undefined,
-      ...(props.multiple && !hasChildren
+      attrs: onPath ? { 'data-cascade-selected': '' } : undefined,
+      ...(props.multiple && !children
         ? { checked: selectedSet.value.has(item.value), keepOpen: true }
         : {}),
-      items: hasChildren
-        ? buildEntries(item.children!, rest ?? [], path, [...ancestors, item])
-        : undefined,
+      items: children ? buildEntries(children) : undefined,
     }
   })
 }
@@ -631,31 +598,10 @@ function matcher(): (item: CascadeSelectItem, ancestors: CascadeSelectItem[]) =>
   if (typeof filter === 'function') {
     return (item, ancestors) => filter(item as T, q, ancestors as T[])
   }
-  const words = normalizeText(q).split(/\s+/).filter(Boolean)
-  return (item, ancestors) => {
-    const text = normalizeText([...ancestors, item].map((node) => node.label).join(' '))
-    return words.every((word) => text.includes(word))
-  }
+  return textMatcher(q)
 }
 function searchResults(): MenuNode[] {
-  const matches = matcher()
-  const out: MenuNode[] = []
-  const walk = (
-    items: readonly CascadeSelectItem[],
-    path: CascadeSelectPath,
-    ancestors: CascadeSelectItem[],
-  ) => {
-    for (const item of items) {
-      const nextPath = [...path, item.value]
-      if (item.children && item.children.length > 0) {
-        if (!item.disabled) walk(item.children, nextPath, [...ancestors, item])
-      } else if (matches(item, ancestors)) {
-        out.push({ item, path: nextPath, ancestors })
-      }
-    }
-  }
-  walk(props.items, [], [])
-  return out
+  return searchLeaves(props.items, matcher())
 }
 
 const mappedItems = computed(() => {
@@ -676,9 +622,10 @@ const mappedItems = computed(() => {
     })
   }
   return buildEntries(
-    props.items,
-    selectedMatches.value.map((match) => match.path),
-    [],
+    cascadeLevels(
+      props.items,
+      selectedMatches.value.map((match) => match.path),
+    ),
   )
 })
 
@@ -717,13 +664,7 @@ function onMenuSelect(entry: MenuItemData) {
   const node = entry.value !== undefined ? nodeByKey.get(entry.value) : undefined
   if (!node) return
   const { item, path } = node
-  let next: string | number | (string | number)[] = item.value
-  if (props.multiple) {
-    next = [...selectedValues.value]
-    const pos = next.indexOf(item.value)
-    if (pos === -1) next.push(item.value)
-    else next.splice(pos, 1)
-  }
+  const next = pickValue(selectedValues.value, item.value, !!props.multiple)
   model.value = next as V
   emit('select', item as T, path)
   emit('change', next as V)

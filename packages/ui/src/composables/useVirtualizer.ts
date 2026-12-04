@@ -287,7 +287,7 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
         ? EMPTY
         : { start: Math.max(0, start), end: Math.min(total - 1, end) }
     // Wholly below the view: only the rows within `overscan` of it, so a far list renders none.
-    if (viewEnd < 0) return clamp(0, Math.ceil(viewEnd / size) - 1 + over)
+    if (viewEnd <= 0) return clamp(0, Math.ceil(viewEnd / size) - 1 + over)
     if (dynamic) {
       const offsets = dynamicOffsets.value
       const totalPx = offsets[total]!
@@ -311,6 +311,16 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
 
   // keepFocused: the index of the row holding focus, or null.
   const focusedIndex = shallowRef<number | null>(null)
+  const focusedKey = shallowRef<string | number | null>(null)
+  // Rows added or removed above move the focused row: with `getKey` it's found again by its key.
+  function keptIndex(): number | null {
+    const index = focusedIndex.value
+    if (index === null || !options.getKey) return index
+    const key = focusedKey.value
+    if (index < count.value && keyOf(index) === key) return index
+    for (let i = 0; i < count.value; i++) if (keyOf(i) === key) return i
+    return null
+  }
 
   const items = computed<VirtualRow[]>(() => {
     const { start, end } = range.value
@@ -332,7 +342,7 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
       if (pinSize) style.blockSize = `${rowSize}px`
       rows.push({ index, start: rowStart, size: rowSize, style })
     }
-    const kept = keepFocused.value ? focusedIndex.value : null
+    const kept = keepFocused.value ? keptIndex() : null
     const keep = kept !== null && kept < count.value && (kept < start || kept > end)
     if (keep && kept < start) push(kept)
     for (let index = start; index <= end; index++) push(index)
@@ -417,6 +427,7 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
   function onFocusin(event: FocusEvent) {
     const row = rowOf(event.target)
     focusedIndex.value = row ? Number(row.dataset.virtualIndex) : null
+    focusedKey.value = focusedIndex.value === null ? null : keyOf(focusedIndex.value)
     const from = event.relatedTarget as Element | null
     if (!row || !tabbing || !from || rowOf(from)) return
     // Tabbed in from outside the rows: the edge row, as if every row were rendered.
@@ -428,7 +439,7 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
   function onFocusout() {
     // Checked once focus has landed: a window blur keeps the row, a move out of the list drops it.
     setTimeout(() => {
-      if (!scopeEl()?.contains(document.activeElement)) focusedIndex.value = null
+      if (!scopeEl()?.contains(document.activeElement)) focusedIndex.value = focusedKey.value = null
     })
   }
   watch(

@@ -1,5 +1,6 @@
 import { computed, effectScope, nextTick, shallowRef, toValue, watch } from 'vue'
 import type { ComponentPublicInstance, Ref } from 'vue'
+import { useEventListener } from '@vueuse/core'
 import type {
   ScrollAlign,
   UseVirtualizerOptions,
@@ -72,6 +73,16 @@ export function useLazyVirtualizer(
       ? (toValue(options.estimateSize) ?? FALLBACK_DYNAMIC_SIZE)
       : (toValue(options.itemSize) ?? FALLBACK_SIZE)
   const count = () => Math.max(0, toValue(options.count))
+  // The box can scroll while the module is on its way: each scroll re-reads the estimate.
+  const scrolled = shallowRef(0)
+  useEventListener(
+    () => (real.value ? null : options.containerEl.value),
+    'scroll',
+    () => scrolled.value++,
+    {
+      passive: true,
+    },
+  )
   // Rows over the box's current view at the estimated size; the box is read once it renders.
   const fallbackRows = computed<VirtualRow[]>(() => {
     const box = options.containerEl.value
@@ -79,6 +90,7 @@ export function useLazyVirtualizer(
     const rowSize = size()
     if (real.value || total === 0 || rowSize <= 0) return []
     const over = toValue(options.overscan) ?? 8
+    void scrolled.value
     const firstVisible = Math.floor((box?.scrollTop ?? 0) / rowSize)
     const visible = Math.max(1, Math.ceil((box?.clientHeight ?? 0) / rowSize))
     const last = Math.min(total - 1, firstVisible + visible + over)

@@ -324,6 +324,9 @@ import Checkbox from '../Checkbox/Checkbox.vue'
 import TreeNodeRow from './TreeNodeRow.vue'
 import { useMessages, sortableMessages } from '../../messages'
 import { normalizeText } from '../../composables/normalizeText'
+import { toggleTreeCheck, treeCheckStates } from '../../composables/treeCheck'
+import { flattenTree } from '../../composables/treeFlatten'
+import type { NodeCheckState } from '../../composables/treeCheck'
 import { useHoverIndicator } from '../../composables/useHoverIndicator'
 import '../shared/indicator.css'
 import { useEasedHeight } from '../../composables/useEasedHeight'
@@ -535,38 +538,12 @@ defineSlots<{
 }>()
 
 // Model holds only leaf values; parent checked/indeterminate is derived.
-interface NodeCheckState {
-  checked: boolean
-  indeterminate: boolean
-}
 const checkedValueSet = computed(() => new Set(Array.isArray(model.value) ? model.value : []))
-const stateByValue = computed(() => {
-  const map = new Map<string | number, NodeCheckState>()
-  function visit(node: TreeNode): NodeCheckState {
-    let state: NodeCheckState
-    if (!node.children || node.children.length === 0) {
-      state = { checked: checkedValueSet.value.has(node.value), indeterminate: false }
-    } else {
-      // Disabled children excluded from parent aggregate.
-      const participants = node.children.filter((child) => !child.disabled)
-      const relevant = participants.length > 0 ? participants : node.children
-      let checkedCount = 0
-      let touchedCount = 0
-      for (const child of relevant) {
-        const childState = visit(child)
-        if (childState.checked) checkedCount++
-        if (childState.checked || childState.indeterminate) touchedCount++
-      }
-      if (checkedCount === relevant.length) state = { checked: true, indeterminate: false }
-      else if (touchedCount > 0) state = { checked: false, indeterminate: true }
-      else state = { checked: false, indeterminate: false }
-    }
-    map.set(node.value, state)
-    return state
-  }
-  if (props.selectionMode === 'checkbox') for (const node of props.items) visit(node)
-  return map
-})
+const stateByValue = computed(() =>
+  props.selectionMode === 'checkbox'
+    ? treeCheckStates(props.items, checkedValueSet.value)
+    : new Map<string | number, NodeCheckState>(),
+)
 
 // Called once per row on every selection change, so lookups stay O(1).
 function isCheckedNode(node: TreeNode): boolean {
@@ -579,24 +556,9 @@ function isIndeterminateNode(node: TreeNode): boolean {
   return stateByValue.value.get(node.value)?.indeterminate ?? false
 }
 
-function collectLeaves(node: TreeNode, out: TreeNode[]) {
-  if (!node.children || node.children.length === 0) {
-    out.push(node)
-    return
-  }
-  for (const child of node.children) collectLeaves(child, out)
-}
 function toggleCheckbox(node: TreeNode) {
   const turningOn = !stateByValue.value.get(node.value)?.checked
-  const leaves: TreeNode[] = []
-  collectLeaves(node, leaves)
-  const next = new Set(checkedValueSet.value)
-  for (const leaf of leaves) {
-    if (leaf.disabled) continue
-    if (turningOn) next.add(leaf.value)
-    else next.delete(leaf.value)
-  }
-  const arr = Array.from(next)
+  const arr = Array.from(toggleTreeCheck(node, checkedValueSet.value, turningOn))
   model.value = arr
   emit('change', arr)
   emit('select', node as T)
@@ -1214,33 +1176,13 @@ interface DisplayRow extends FlatNode {
   setSize: number
   posInSet: number
 }
-function flattenDisplay(
-  nodes: readonly TreeNode[],
-  depth: number,
-  parentValue: string | number | null,
-  out: DisplayRow[],
-) {
-  const shown = nodes.filter(isVisible)
-  shown.forEach((node, index) => {
-    const hasChildren = !!node.children && node.children.length > 0
-    out.push({
-      node,
-      value: node.value,
-      depth,
-      parentValue,
-      hasChildren,
-      setSize: shown.length,
-      posInSet: index + 1,
-    })
-    if (hasChildren && (isExpanded(node) || closingKeys.value.has(node.value)))
-      flattenDisplay(node.children!, depth + 1, node.value, out)
-  })
-}
 const displayRows = computed<DisplayRow[]>(() => {
   if (!virtual.value) return []
-  const out: DisplayRow[] = []
-  flattenDisplay(props.items, 0, null, out)
-  return out
+  return flattenTree(
+    props.items,
+    isVisible,
+    (node) => isExpanded(node) || closingKeys.value.has(node.value),
+  )
 })
 // Folders follow the motion system's timing the way every component's own motion does: this tree's
 // `motion`, then the style's `tree` key, then the app's spring (a provider's `{ spring }` or its

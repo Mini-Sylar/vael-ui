@@ -342,7 +342,9 @@ export function useVirtualTree<R extends VirtualTreeRow>(options: UseVirtualTree
     const p = pitch.value
     const rowTop = index * p
     const rowBottom = rowTop + p - gap.value
-    const pins = options.sticky() ? (options.rows()[index]?.depth ?? 0) * p : 0
+    // Its ancestors pin above it, but no more than the stack holds.
+    const depth = Math.min(options.rows()[index]?.depth ?? 0, options.maxStickyDepth)
+    const pins = options.sticky() ? depth * p : 0
     const { top, bottom } = region.value
     const delta =
       rowTop < top + pins ? rowTop - top - pins : rowBottom > bottom ? rowBottom - bottom : 0
@@ -363,6 +365,8 @@ export function useVirtualTree<R extends VirtualTreeRow>(options: UseVirtualTree
       if (!block) return
       findClippers(block)
       readRegion()
+      // The first rows are in: measure them even if the region read rendered no new ones.
+      measure()
     },
     { immediate: true, flush: 'post' },
   )
