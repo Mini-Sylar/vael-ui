@@ -2,6 +2,7 @@
 // element's inline. Chrome drops a run on a pseudo-element whenever the pseudo-element is made
 // again (its element hidden and shown, moved, or animated before it was in the page), so a run's
 // fill can't hold it. Runs still play over the rule: animations beat every author rule.
+import { cssName } from './values'
 
 let sheet: CSSStyleSheet | undefined
 let count = 0
@@ -15,8 +16,7 @@ const gone =
         for (const pseudo of ['::before', '::after']) drop(id + pseudo)
       })
 
-const kebab = (key: string) =>
-  key.startsWith('--') ? key : key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
+const kebab = (key: string) => (key.startsWith('--') ? key : cssName(key))
 const META = new Set(['offset', 'easing', 'composite', 'computedOffset'])
 
 function drop(key: string) {

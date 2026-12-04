@@ -12,9 +12,8 @@ import type { ElementHookContext, MotionResult, MotionTiming, MotionValues } fro
 import { LAYOUT_ID } from './ids'
 import { layoutMoved } from './layoutMoved'
 import { runHook } from './hook'
-import { isTimed } from './playable'
 import { motionOffAt } from './styleHolder'
-import { groupValues, reducePresence, toKeyframe } from './values'
+import { groupValues, plain, reducePresence, toKeyframe } from './values'
 import { markNamed, markSliding } from './presence'
 import { fly, flightBox, needsFlight, turnOf } from './flight'
 import type { Turn } from './flight'
@@ -315,19 +314,22 @@ const ownOf = new WeakMap<Element, Point | undefined>()
  * reads its old value as the change lands, so a transitioned offset isn't counted twice. Unknown
  * (anything else animating its translate, a percentage) is undefined.
  */
-function ownShift(el: Element, shown: Point = shownOn(el)): Point | undefined {
+function ownShift(el: Element, shown: Point = shownBy(glides(el))): Point | undefined {
   const others = el
     .getAnimations()
     .some((run) => run.id !== LAYOUT_ID && !(run as CSSTransition).transitionProperty)
   if (others) return undefined
   const style = getComputedStyle(el)
   if (style.translate.includes('%')) return undefined
+  const [tx, ty, matrix] = shiftOf(style)
+  return { x: tx + (matrix?.m41 ?? 0) - shown.x, y: ty + (matrix?.m42 ?? 0) - shown.y }
+}
+
+/** Its own translate, in px, and its transform as a matrix. */
+function shiftOf(style: CSSStyleDeclaration) {
   const [tx = '0', ty = '0'] = style.translate === 'none' ? [] : style.translate.split(' ')
   const matrix = style.transform === 'none' ? undefined : new DOMMatrix(style.transform)
-  return {
-    x: (Number.parseFloat(tx) || 0) + (matrix?.m41 ?? 0) - shown.x,
-    y: (Number.parseFloat(ty) || 0) + (matrix?.m42 ?? 0) - shown.y,
-  }
+  return [Number.parseFloat(tx) || 0, Number.parseFloat(ty) || 0, matrix] as const
 }
 
 const sameBoxes = (a?: readonly Element[], b?: readonly Element[]) =>
@@ -367,17 +369,15 @@ function placeIn(el: Element, parent: Element): Place | undefined {
   }
   const box = el.getBoundingClientRect()
   const at = parent.getBoundingClientRect()
-  const style = getComputedStyle(el)
-  const [tx = '0', ty = '0'] = style.translate === 'none' ? [] : style.translate.split(' ')
-  const matrix = style.transform === 'none' ? undefined : new DOMMatrix(style.transform)
+  const [tx, ty, matrix] = shiftOf(getComputedStyle(el))
   // The parent scaled evenly (a panel opening from 0.97): so is the gap to its edge. A box resizing
   // on one axis (a panel easing to new content) isn't scaling what's in it.
   const sx = parent instanceof HTMLElement && parent.offsetWidth ? at.width / parent.offsetWidth : 1
   const sy =
     parent instanceof HTMLElement && parent.offsetHeight ? at.height / parent.offsetHeight : 1
   const scale = sx > 0 && Math.abs(sx - sy) < 0.005 ? sx : 1
-  let x = (box.left - at.left) / scale - (Number.parseFloat(tx) || 0) - (matrix?.m41 ?? 0)
-  let y = (box.top - at.top) / scale - (Number.parseFloat(ty) || 0) - (matrix?.m42 ?? 0)
+  let x = (box.left - at.left) / scale - tx - (matrix?.m41 ?? 0)
+  let y = (box.top - at.top) / scale - ty - (matrix?.m42 ?? 0)
   // Scrolled containers in between add back: scrolling isn't a move.
   for (let up = el.parentElement; up; up = up.parentElement) {
     x += up.scrollLeft
@@ -387,25 +387,23 @@ function placeIn(el: Element, parent: Element): Place | undefined {
   return { x, y }
 }
 
-/** What its own glides add to where it shows now. */
-function shownOn(el: Element): Point {
-  return el
-    .getAnimations()
-    .filter((run) => run.id === LAYOUT_ID && offsets.has(run))
-    .reduce(
-      (sum, run) => {
-        const o = shownOffset(run)
-        return { x: sum.x + o.x, y: sum.y + o.y }
-      },
-      { x: 0, y: 0 },
-    )
-}
+/** Its own glides (a `layoutId` travel is left alone). */
+const glides = (el: Element) =>
+  el.getAnimations().filter((run) => run.id === LAYOUT_ID && offsets.has(run))
 
-/** Where a slide shows it now, relative to its layout place: its start offset, eased away. */
-function shownOffset(run: Animation): Point {
-  const start = offsets.get(run)
-  const progress = run.effect?.getComputedTiming().progress ?? 1
-  return start ? { x: start.x * (1 - progress), y: start.y * (1 - progress) } : { x: 0, y: 0 }
+/** What glides add to where it shows now: each one's start offset, eased away. */
+function shownBy(runs: Animation[]): Point {
+  return runs.reduce(
+    (sum, run) => {
+      const start = offsets.get(run)
+      const progress = run.effect?.getComputedTiming().progress ?? 1
+      const o = start
+        ? { x: start.x * (1 - progress), y: start.y * (1 - progress) }
+        : { x: 0, y: 0 }
+      return { x: sum.x + o.x, y: sum.y + o.y }
+    },
+    { x: 0, y: 0 },
+  )
 }
 
 /** By `offset`, back to its place: added onto its own translate, so its own styles still apply. */
@@ -434,19 +432,9 @@ function relayout(parent: Element, members: Set<Element>) {
   for (const el of members) if (!el.isConnected) members.delete(el)
   const list = [...members]
   const reduced = prefersReducedMotion()
-  // Its own glides only (a `layoutId` travel is left alone), and where they show it now.
-  const runs = list.map((el) =>
-    el.getAnimations().filter((run) => run.id === LAYOUT_ID && offsets.has(run)),
-  )
-  const shown = runs.map((own) =>
-    own.reduce(
-      (sum, run) => {
-        const o = shownOffset(run)
-        return { x: sum.x + o.x, y: sum.y + o.y }
-      },
-      { x: 0, y: 0 },
-    ),
-  )
+  // Its own glides, and where they show it now.
+  const runs = list.map(glides)
+  const shown = runs.map(shownBy)
   // One layout read for all.
   const now = list.map((el) => placeIn(el, parent))
   const ownNow = list.map((el, i) => ownShift(el, shown[i]))
@@ -689,22 +677,13 @@ function untransformed(el: Element): DOMRect {
   const box = el.getBoundingClientRect()
   if (!(el instanceof HTMLElement)) return box
   const style = getComputedStyle(el)
-  const [tx = '0', ty = '0'] = style.translate === 'none' ? [] : style.translate.split(' ')
+  const [tx, ty, m] = shiftOf(style)
   const [sx = '1', sy = sx] = style.scale === 'none' ? [] : style.scale.split(' ')
-  const m = style.transform === 'none' ? undefined : new DOMMatrix(style.transform)
   const scaleX = Number(sx) * (m?.a ?? 1)
   const scaleY = Number(sy) * (m?.d ?? 1)
   const [ox = '0', oy = '0'] = style.transformOrigin.split(' ')
-  const left =
-    box.left -
-    (Number.parseFloat(tx) || 0) -
-    (m?.e ?? 0) -
-    (Number.parseFloat(ox) || 0) * (1 - scaleX)
-  const top =
-    box.top -
-    (Number.parseFloat(ty) || 0) -
-    (m?.f ?? 0) -
-    (Number.parseFloat(oy) || 0) * (1 - scaleY)
+  const left = box.left - tx - (m?.e ?? 0) - (Number.parseFloat(ox) || 0) * (1 - scaleX)
+  const top = box.top - ty - (m?.f ?? 0) - (Number.parseFloat(oy) || 0) * (1 - scaleY)
   // Untransformed, the box is exact; offsetWidth rounds to whole pixels.
   const flat = scaleX === 1 && scaleY === 1 && style.rotate === 'none' && (!m || (!m.b && !m.c))
   const width = flat ? box.width : el.offsetWidth || box.width
@@ -715,7 +694,6 @@ function untransformed(el: Element): DOMRect {
 // Removed in the flush it started leaving in. Later, a Transition held it and played its own leave.
 const HELD = 50
 
-const plain = (raw: unknown): unknown => (isTimed(raw) ? raw.value : raw)
 // Halfway to `rest`, in the value's own unit: `'50%'` is `'25%'`.
 const half = (raw: unknown, rest: number) => {
   const value = plain(raw)

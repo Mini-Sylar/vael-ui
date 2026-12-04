@@ -9,7 +9,7 @@ import type { ResolvedMotion } from './context'
 import { resolveTiming, track } from './timing'
 import type { LinkedMotion, MotionTiming, MotionValues, Spring } from './types'
 import type { LinkedGesture } from './useComponentMotion'
-import { isTimed, toKeyframe } from './values'
+import { cssName, isTimed, toKeyframe } from './values'
 
 const ID = 'ui-linked'
 // Reduced motion drops movement and keeps the rest.
@@ -44,8 +44,6 @@ function animate(el: Element, frames: Keyframe[], options: KeyframeAnimationOpti
   const has = (group: Keyframe[]) => group.some((f) => Object.keys(f).some((k) => k !== 'offset'))
   return groups.filter(has).map((group) => el.animate(group, { id: ID, ...options }))
 }
-
-const cssName = (key: string) => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
 
 function frameOf(el: Element, values: MotionValues | undefined): Keyframe {
   const kept: Record<string, unknown> = {}

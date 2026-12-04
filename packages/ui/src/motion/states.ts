@@ -22,9 +22,11 @@ import { repeating } from './repeatPlan'
 let held: typeof import('./pseudoHold') | undefined
 const loadHeld = () => import('./pseudoHold').then((kit) => (held = kit))
 import {
+  cssName,
   groupValues,
   isTimed,
   keptReduced,
+  plain,
   preparePath,
   repeatOf,
   splitFrame,
@@ -68,8 +70,6 @@ export interface StatesReport {
   left: Map<string, Animation[]>
 }
 
-const cssName = (key: string) => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
-
 // Two states' keyframes, alike but for their durations.
 const withoutDurations = (plays: string) => plays.replace(/"duration":[^,}\]]+/g, '')
 const sameButDuration = (a: string | undefined, b: string) =>
@@ -93,7 +93,7 @@ export function split(
       continue
     }
     if (reduced && !keptReduced(key)) continue
-    ;(Array.isArray(isTimed(value) ? value.value : value) ? once : held)[key] = value
+    ;(Array.isArray(plain(value)) ? once : held)[key] = value
   }
   return { once: once as MotionValues, held: held as MotionValues }
 }

@@ -6,6 +6,7 @@ import type { ResolvedTiming } from './timing'
 import type { MotionEngine, MotionValues } from './types'
 import { runHook } from './hook'
 import {
+  cssName,
   groupValues,
   plainValues,
   reducePresence,
@@ -28,8 +29,6 @@ const EXIT_CAP = 200
 const FADE_CAP = 250
 
 // ─── Playing a state ─────────────────────────────────────────────────────────
-
-const cssName = (key: string): string => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
 
 const canAnimate = (el: Element): el is HTMLElement =>
   typeof (el as HTMLElement).animate === 'function'

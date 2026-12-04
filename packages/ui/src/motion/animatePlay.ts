@@ -10,12 +10,19 @@ import { easingOf, resolveTiming, track } from './timing'
 import type { SequenceAt, SequenceStep } from './animate'
 import type { AnimateOptions, MotionTiming, MotionValues, Spring, TweenOptions } from './types'
 import { motionWarn as warn } from './warn'
-import { groupValues, plainValues, preparePath, repeatOf, toKeyframe, toKeyframes } from './values'
+import {
+  cssName,
+  groupValues,
+  plainValues,
+  preparePath,
+  repeatOf,
+  toKeyframe,
+  toKeyframes,
+} from './values'
 
 // What only fades under reduced motion; the rest goes straight to its end.
 const FADES = /^(opacity|.*[cC]olor|fill|stroke)$/
 const last = (raw: unknown) => (Array.isArray(raw) ? raw[raw.length - 1] : raw)
-const kebab = (prop: string) => prop.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
 const playing = new WeakMap<Element, Animation[]>()
 
 type Axis = 'x' | 'y'
@@ -158,7 +165,7 @@ function place(el: HTMLElement, values: MotionValues) {
     Object.entries(plainValues(values)).map(([k, raw]) => [k, last(raw)]),
   )
   for (const [prop, value] of Object.entries(toKeyframe(rest as MotionValues, rtl)))
-    el.style.setProperty(kebab(prop), String(value))
+    el.style.setProperty(cssName(prop), String(value))
   const moved = translateOf(String(toKeyframe({ x, y } as MotionValues, rtl).translate ?? ''))
   if (x != null) setAxis(el, 'x', moved[0]!)
   if (y != null) setAxis(el, 'y', moved[1]!)
@@ -227,7 +234,7 @@ export function playOn(
       // In a sequence it starts from whatever is under it then (an earlier step's end): no value.
       const from: Keyframe = {}
       if (!plan)
-        for (const prop of Object.keys(to)) from[prop] = style.getPropertyValue(kebab(prop))
+        for (const prop of Object.keys(to)) from[prop] = style.getPropertyValue(cssName(prop))
       const sequence = Object.keys(arrays).length
         ? toKeyframes(arrays as MotionValues, rtl, {
             easing: easingOf(el, own.easing),
@@ -377,7 +384,8 @@ function playPseudo(
     const to = frameOf(Object.fromEntries(entries.filter(([, v]) => !Array.isArray(v))))
     // From what's on screen now; in a sequence, from whatever the step before leaves.
     const from: Keyframe = {}
-    if (!plan) for (const prop of Object.keys(to)) from[prop] = style.getPropertyValue(kebab(prop))
+    if (!plan)
+      for (const prop of Object.keys(to)) from[prop] = style.getPropertyValue(cssName(prop))
     const sequence = Object.keys(arrays).length
       ? toKeyframes(arrays as MotionValues, rtl, {
           easing: easingOf(el, own.easing),

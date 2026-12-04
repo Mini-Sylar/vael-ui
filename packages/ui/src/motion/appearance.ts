@@ -154,9 +154,7 @@ function flush() {
  */
 async function playTimeline(groups: [string, { el: HTMLElement; value: TargetMotion }[]][]) {
   const all = groups.flatMap(([, items]) => items)
-  const hidden = all.map(({ el }) =>
-    el.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: 'forwards' }),
-  )
+  const hidden = all.map(({ el }) => holdUnseen(el))
   const { runTargets } = await loading(import('./schedule'))
   let alone = 0
   const targets = groups.flatMap(([name, items]) => {

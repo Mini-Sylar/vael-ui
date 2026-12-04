@@ -6,6 +6,11 @@ export function isTimed(raw: unknown): raw is TimedValue<unknown> {
   return typeof raw === 'object' && raw !== null && !Array.isArray(raw) && 'value' in raw
 }
 
+/** A value without its own timing. */
+export const plain = (raw: unknown): unknown => (isTimed(raw) ? raw.value : raw)
+/** A camelCase key as its CSS property name. */
+export const cssName = (key: string): string => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
+
 // What eases instead of springing: how it looks, not where or how big it is (as motion does).
 const FADES = /^(opacity|filter|boxShadow|fill|stroke|.*[cC]olor)$/
 
@@ -19,7 +24,7 @@ const camel = (key: string): string =>
 /** The values with any per-value timing stripped. */
 export function plainValues(values: MotionValues): MotionValues {
   const out: Record<string, unknown> = {}
-  for (const [key, raw] of Object.entries(values)) out[key] = isTimed(raw) ? raw.value : raw
+  for (const [key, raw] of Object.entries(values)) out[key] = plain(raw)
   return out as MotionValues
 }
 

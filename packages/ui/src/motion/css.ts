@@ -7,7 +7,17 @@ import { pageHidden, prefersReducedMotion } from '../composables/dom'
 import { settleFor, springArrival, springEasing, springOf } from './springEasing'
 import type { ResolvedMotion } from './context'
 import type { Runner, RunnerHost } from './host'
-import { cssCanPlay, partDelays, SHELL, staggerAt, targetCanPlay, valuesAt } from './playable'
+import {
+  cssCanPlay,
+  isTimed,
+  ownTiming,
+  partDelays,
+  plain,
+  SHELL,
+  staggerAt,
+  targetCanPlay,
+  valuesAt,
+} from './playable'
 import type * as Morph from './morph'
 import { collectEntries } from './presence'
 import { exitOf, targetsOf } from './targets'
@@ -15,7 +25,6 @@ import { holdUnseen } from './ids'
 import type { TargetGroup } from './targets'
 import { DEFAULT_SPRING } from './springNames'
 import type { MotionTiming, MotionValues, Spring } from './types'
-import { isTimed } from './playable'
 import { dev } from './warn'
 import { loading } from './styleKey'
 import { started } from './finish'
@@ -49,8 +58,6 @@ interface Timed {
 type Plan = Partial<Record<Prop, { value: string; timing?: MotionTiming; delay: number }>>
 
 const px = (v: unknown) => (typeof v === 'number' ? `${v}px` : String(v ?? 0))
-const ownTiming = (t: MotionTiming | undefined) =>
-  !!t && (t.spring !== undefined || t.duration !== undefined || t.easing !== undefined)
 
 /** A duration (`var(--ui-duration-enter)`, its fallback form, or `'200ms'`) in ms, read where it applies. */
 function tokenMs(el: Element, token: string): number {
@@ -77,42 +84,39 @@ function timing(el: Element, t: MotionTiming, fallback: Spring, distance = 0): T
 // How far its values move it, in px: a long move's spring settles to the pixel.
 const travel = (values: MotionValues) =>
   Math.max(
-    Math.abs(Number.parseFloat(String(plainOf(values.x))) || 0),
-    Math.abs(Number.parseFloat(String(plainOf(values.y))) || 0),
+    Math.abs(Number.parseFloat(String(plain(values.x))) || 0),
+    Math.abs(Number.parseFloat(String(plain(values.y))) || 0),
   )
-const plainOf = (raw: unknown) =>
-  raw && typeof raw === 'object' && 'value' in raw ? (raw as { value: unknown }).value : raw
 
 /** MotionValues → one CSS value per property this engine owns. */
 function plan(values: MotionValues, rtl: boolean): Plan {
   const out: Plan = {}
   const at = (key: string) => (values as Record<string, unknown>)[key]
-  const value = (raw: unknown) => (isTimed(raw) ? raw.value : raw)
   const extra = (raw: unknown) =>
     isTimed(raw)
       ? {
-          timing: ownTiming(raw as MotionTiming) ? (raw as MotionTiming) : undefined,
+          timing: ownTiming(raw) ? (raw as MotionTiming) : undefined,
           delay: raw.delay ?? 0,
         }
       : { delay: 0 }
-  const put = (prop: Prop, key: string, shown = String(value(at(key))), from = at(key)) => {
+  const put = (prop: Prop, key: string, shown = String(plain(at(key))), from = at(key)) => {
     out[prop] = { value: shown, ...extra(from) }
   }
   if ('x' in values || 'y' in values) {
-    const x = value(at('x')) ?? 0
+    const x = plain(at('x')) ?? 0
     const mirrored = rtl && typeof x === 'number' ? -x : x
     put(
       'translate',
       'x',
-      `${px(mirrored)} ${px(value(at('y')) ?? 0)}`,
+      `${px(mirrored)} ${px(plain(at('y')) ?? 0)}`,
       isTimed(at('x')) ? at('x') : at('y'),
     )
   } else if ('translate' in values) put('translate', 'translate')
-  if ('blur' in values) put('filter', 'blur', `blur(${px(value(at('blur')))})`)
+  if ('blur' in values) put('filter', 'blur', `blur(${px(plain(at('blur')))})`)
   else if ('filter' in values) put('filter', 'filter')
   for (const key of ['opacity', 'scale', 'rotate', 'clipPath', 'backgroundColor', 'color'])
     if (key in values) {
-      const v = value(at(key))
+      const v = plain(at(key))
       // `rotate: 45` is degrees, as in the runtime engine.
       put(
         key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`) as Prop,
@@ -358,10 +362,7 @@ async function appearOnce(
     shown.add(el)
     // Hidden while the runtime loads, so it never shows its end state first; a replay is on screen,
     // and once loaded it plays at once.
-    const wait =
-      again || runtimeLoaded
-        ? undefined
-        : el.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: 'forwards' })
+    const wait = again || runtimeLoaded ? undefined : holdUnseen(el)
     const runtime = runtimeLoaded ?? (runtimeLoaded = await loading(import('./engine')))
     const timed = runtime.resolveTiming(el, own, spring)
     started(el, delayMs)
@@ -499,10 +500,7 @@ export function createCssEngine(host: RunnerHost, fallback: () => Promise<Runner
     // Not fetched yet: hidden meanwhile, so nothing shows at rest before the morph starts.
     let kit: typeof Morph | undefined
     if (source && main) {
-      const wait = (el as HTMLElement).animate([{ opacity: 0 }, { opacity: 0 }], {
-        duration: 1,
-        fill: 'forwards',
-      })
+      const wait = holdUnseen(el)
       // Couldn't load: no morph this time, the regular look instead.
       kit = await loadMorph().catch(() => undefined)
       // Measured where it lands: a popover is placed a moment after it's inserted.

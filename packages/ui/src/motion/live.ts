@@ -8,7 +8,7 @@ import { motionSpringAt } from './styleHolder'
 import { createSpring } from './useSpringValue'
 import type { SpringHandle } from './useSpringValue'
 import type { MotionValues, Spring, SpringName } from './types'
-import { toKeyframe } from './values'
+import { cssName, toKeyframe } from './values'
 import { createVelocityTracker, publishSpeed } from './velocity'
 import type { VelocityTracker } from './velocity'
 
@@ -176,10 +176,7 @@ export function followLive(
     style: () => {
       const frame = toKeyframe(current as MotionValues, rtl) as Record<string, unknown>
       return Object.fromEntries(
-        Object.entries(frame).map(([prop, value]) => [
-          prop.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`),
-          String(value),
-        ]),
+        Object.entries(frame).map(([prop, value]) => [cssName(prop), String(value)]),
       )
     },
   }

@@ -4,10 +4,9 @@ import { springEasing } from './springEasing'
 import { DEFAULT_SPRING } from './springNames'
 import type { Spring, TargetMotion } from './types'
 import { cssDuration, cssEasing } from './ease'
+import { plain } from './playable'
 
 const px = (v: unknown) => (typeof v === 'number' ? `${v}px` : String(v))
-const plain = (raw: unknown): unknown =>
-  raw && typeof raw === 'object' && 'value' in raw ? (raw as { value: unknown }).value : raw
 // A value timed on its own: CSS has one timing for the whole first paint, so it can't say this.
 const timedOwn = (raw: unknown) =>
   !!raw &&

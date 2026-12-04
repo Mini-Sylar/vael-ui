@@ -5,7 +5,7 @@ import type { ComputedRef, ShallowRef } from 'vue'
 import { pageHidden, prefersReducedMotion } from '../composables/dom'
 import { springOf } from './springNames'
 import type { ResolvedMotion } from './context'
-import { isTimed, valuesAt } from './playable'
+import { isTimed, ownTiming, valuesAt } from './playable'
 import { presenceFor } from './presence'
 import { resolveTiming, track } from './timing'
 import type { MotionPhase, MotionTiming, MotionValues, Spring, TargetMotion } from './types'
@@ -28,9 +28,6 @@ export interface SwapHost {
   /** This swap's own mode (a label waits while its grid cross-fades). */
   swap?: 'sync' | 'wait'
 }
-
-const ownTiming = (t: MotionTiming | undefined) =>
-  !!t && (t.spring !== undefined || t.duration !== undefined || t.easing !== undefined)
 
 /** The look an element asked for under `v-animate`, or the quiet default. */
 function look(el: Element, host: SwapHost, field: 'initial' | 'exit') {

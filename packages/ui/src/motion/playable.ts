@@ -6,6 +6,12 @@ import type { MotionValues, MotionWhere, TargetMotion, TimedValue } from './type
 export function isTimed(raw: unknown): raw is TimedValue<unknown> {
   return typeof raw === 'object' && raw !== null && !Array.isArray(raw) && 'value' in raw
 }
+/** A value without its own timing. */
+export const plain = (raw: unknown): unknown => (isTimed(raw) ? raw.value : raw)
+/** It sets its own timing: a spring, a duration or an easing. */
+export const ownTiming = (
+  t: { spring?: unknown; duration?: unknown; easing?: unknown } | undefined,
+): boolean => !!t && (t.spring !== undefined || t.duration !== undefined || t.easing !== undefined)
 
 /** Values written as a function of where the element is (a swap's direction, its index). */
 export const valuesAt = (
@@ -121,7 +127,7 @@ const KEYS = new Set([
 export function cssCanPlay(values: MotionValues | undefined): boolean {
   for (const [key, raw] of Object.entries(values ?? {})) {
     if (!KEYS.has(key)) return false
-    if (Array.isArray(isTimed(raw) ? raw.value : raw)) return false
+    if (Array.isArray(plain(raw))) return false
   }
   return !(isTimed(values?.x) && isTimed(values?.y))
 }
