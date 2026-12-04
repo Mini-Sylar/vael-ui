@@ -6,7 +6,7 @@ import { useInert } from './useInert'
 import { getFocusable, opener, useDOMTarget, type DOMTarget, type ElRef } from './dom'
 import { ssrDocument } from '../ssr'
 import { useCloseGuard } from './useCloseGuard'
-import { useHistoryEntry } from './useHistoryEntry'
+import { useLazyHistoryEntry } from './lazyHistoryEntry'
 import type { BeforeClose } from '../motion/types'
 
 export type DialogCloseReason = 'trigger' | 'escape' | 'outside' | 'history' | 'programmatic'
@@ -100,7 +100,9 @@ export function useDialog(open: Ref<boolean>, options: UseDialogOptions) {
 
   // The close came from the panel itself (see requestClose), not from the app.
   let ownClose = false
-  const historyEntry = useHistoryEntry(options.closeOnHistoryBack, () => requestClose('history'))
+  const historyEntry = useLazyHistoryEntry(options.closeOnHistoryBack, () =>
+    requestClose('history'),
+  )
 
   const { el: container } = useDOMTarget(() => toValue(options.container) ?? null)
   const { el: scrollTarget } = useDOMTarget(() => toValue(options.scrollTarget) ?? null)

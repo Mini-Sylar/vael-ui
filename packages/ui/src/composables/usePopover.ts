@@ -7,7 +7,7 @@ import type { Align } from './useFloatingPosition'
 import { focusTargetIn, getFocusable } from './dom'
 import type { ElRef } from './dom'
 import { useCloseGuard } from './useCloseGuard'
-import { useHistoryEntry } from './useHistoryEntry'
+import { useLazyHistoryEntry } from './lazyHistoryEntry'
 import type { BeforeClose } from '../motion/types'
 
 export type PopoverCloseReason =
@@ -88,7 +88,9 @@ export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
   }
 
   let ownClose = false
-  const historyEntry = useHistoryEntry(options.closeOnHistoryBack, () => requestClose('history'))
+  const historyEntry = useLazyHistoryEntry(options.closeOnHistoryBack, () =>
+    requestClose('history'),
+  )
 
   function close() {
     requestClose('programmatic')
