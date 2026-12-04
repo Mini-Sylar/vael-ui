@@ -1,6 +1,5 @@
 import { DEFAULT_SPRING } from '../motion/springNames'
 import { stepSpring } from '../motion/springStep'
-import type { SortableAxis } from './useSortable'
 
 const EPSILON = 0.05
 const MAX_DT = 1 / 30
@@ -69,8 +68,6 @@ export interface Settler {
  * however many rows settle it is one layout per frame.
  */
 export function createSettler(options: {
-  // Kept for the group's row shifts, which run along the axis; the landing itself is two-axis.
-  axis: () => SortableAxis
   getElement: (value: string | number) => HTMLElement | null
   /** Called when rows start moving and once they have all come to rest. */
   onMoving?: (moving: boolean) => void

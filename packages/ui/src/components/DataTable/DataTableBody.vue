@@ -98,58 +98,30 @@
         :style="tdPart().style"
       ></td>
     </tr>
-    <!-- Cell markup here must stay identical to the non-virtualized tbody below. -->
+    <!-- Same markup as the non-virtualized rows below, so the two compress as one. -->
     <tr
       :role="roles.row"
-      v-for="virtualRow in virtualItems"
-      :key="tableRowEntries[virtualRow.index]!.key"
-      :ref="measureRow(virtualRow.index)"
-      :data-virtual-index="virtualRow.index"
+      v-for="(entry, i) in virtualEntries"
+      :key="entry.key"
+      :ref="measureRow(virtualItems[i]!.index)"
+      :data-virtual-index="virtualItems[i]!.index"
       :class="
         trPart(
-          tableRowEntries[virtualRow.index]!.kind === 'expansion' && 'ui-datatable-tr--expansion',
-          selectableRows &&
-            tableRowEntries[virtualRow.index]!.kind === 'row' &&
-            'ui-datatable-tr--clickable',
+          entry.kind === 'expansion' && 'ui-datatable-tr--expansion',
+          selectableRows && entry.kind === 'row' && 'ui-datatable-tr--clickable',
         ).class
       "
       :style="trPart().style"
-      :data-selected="
-        tableRowEntries[virtualRow.index]!.kind === 'row' &&
-        isSelected(tableRowEntries[virtualRow.index]!.row)
-          ? ''
-          : undefined
-      "
-      :data-row-key="tableRowEntries[virtualRow.index]!.key"
-      :id="
-        tableRowEntries[virtualRow.index]!.kind === 'expansion'
-          ? expansionId(tableRowEntries[virtualRow.index]!.row)
-          : undefined
-      "
-      :tabindex="
-        tableRowEntries[virtualRow.index]!.kind === 'row'
-          ? rowTabIndex(tableRowEntries[virtualRow.index]!.row)
-          : undefined
-      "
-      :aria-selected="
-        tableRowEntries[virtualRow.index]!.kind === 'row'
-          ? ariaSelected(tableRowEntries[virtualRow.index]!.row)
-          : undefined
-      "
-      @click="
-        tableRowEntries[virtualRow.index]!.kind === 'row' &&
-        onRowClick(tableRowEntries[virtualRow.index]!.row, $event)
-      "
-      @focus="
-        tableRowEntries[virtualRow.index]!.kind === 'row' &&
-        onRowFocus(tableRowEntries[virtualRow.index]!.row, $event)
-      "
-      @keydown="
-        tableRowEntries[virtualRow.index]!.kind === 'row' &&
-        onRowKeydown(tableRowEntries[virtualRow.index]!.row, $event)
-      "
+      :data-selected="entry.kind === 'row' && isSelected(entry.row) ? '' : undefined"
+      :data-row-key="entry.key"
+      :id="entry.kind === 'expansion' ? expansionId(entry.row) : undefined"
+      :tabindex="entry.kind === 'row' ? rowTabIndex(entry.row) : undefined"
+      :aria-selected="entry.kind === 'row' ? ariaSelected(entry.row) : undefined"
+      @click="entry.kind === 'row' && onRowClick(entry.row, $event)"
+      @focus="entry.kind === 'row' && onRowFocus(entry.row, $event)"
+      @keydown="entry.kind === 'row' && onRowKeydown(entry.row, $event)"
     >
-      <template v-if="tableRowEntries[virtualRow.index]!.kind === 'row'">
+      <template v-if="entry.kind === 'row'">
         <td
           :role="roles.cell"
           v-if="selectColumnRendered"
@@ -160,14 +132,14 @@
         >
           <Checkbox
             v-if="!single"
-            :model-value="isSelected(tableRowEntries[virtualRow.index]!.row)"
-            :aria-labelledby="`${selectLabelId} ${rowLabelId(tableRowEntries[virtualRow.index]!.row)}`"
-            @update:model-value="() => onToggleSelect(tableRowEntries[virtualRow.index]!.row)"
+            :model-value="isSelected(entry.row)"
+            :aria-labelledby="`${selectLabelId} ${rowLabelId(entry.row)}`"
+            @update:model-value="() => onToggleSelect(entry.row)"
           />
           <Radio
             v-else
-            :value="getRowKey(tableRowEntries[virtualRow.index]!.row)"
-            :aria-labelledby="`${selectLabelId} ${rowLabelId(tableRowEntries[virtualRow.index]!.row)}`"
+            :value="getRowKey(entry.row)"
+            :aria-labelledby="`${selectLabelId} ${rowLabelId(entry.row)}`"
           />
         </td>
         <td
@@ -179,12 +151,12 @@
           :style="[tdPart().style, utilityFrozenStyle('expand')]"
         >
           <DataTableExpandToggle
-            :expanded="isExpanded(tableRowEntries[virtualRow.index]!.row)"
-            :controls="expansionId(tableRowEntries[virtualRow.index]!.row)"
+            :expanded="isExpanded(entry.row)"
+            :controls="expansionId(entry.row)"
             :expand-label="messages.dataTable.expandRow"
             :collapse-label="messages.dataTable.collapseRow"
             :chevron="expandChevronPart"
-            @toggle="onToggleExpand(tableRowEntries[virtualRow.index]!.row)"
+            @toggle="onToggleExpand(entry.row)"
           />
         </td>
         <td
@@ -200,40 +172,35 @@
           :style="[tdPart().style, columnStyle(col), columnFrozenStyle(colIndex)]"
           :data-label="col.label ?? String(col.field)"
           :data-column-field="String(col.field)"
-          :id="
-            colIndex === 0 && selectColumnRendered
-              ? rowLabelId(tableRowEntries[virtualRow.index]!.row)
-              : undefined
-          "
+          :id="colIndex === 0 && selectColumnRendered ? rowLabelId(entry.row) : undefined"
         >
-          <!-- An `expander` column starts with the row's toggle, its content beside it. -->
           <span v-if="expandable && col.expander" class="ui-datatable-cell-expander">
             <DataTableExpandToggle
-              :expanded="isExpanded(tableRowEntries[virtualRow.index]!.row)"
-              :controls="expansionId(tableRowEntries[virtualRow.index]!.row)"
+              :expanded="isExpanded(entry.row)"
+              :controls="expansionId(entry.row)"
               :expand-label="messages.dataTable.expandRow"
               :collapse-label="messages.dataTable.collapseRow"
               :chevron="expandChevronPart"
-              @toggle="onToggleExpand(tableRowEntries[virtualRow.index]!.row)"
+              @toggle="onToggleExpand(entry.row)"
             />
             <span class="ui-datatable-cell-expander-content">
               <component
                 :is="col.cellRelay"
                 v-if="col.cellRelay"
-                :row="tableRowEntries[virtualRow.index]!.row"
-                :value="tableRowEntries[virtualRow.index]!.row[col.field]"
+                :row="entry.row"
+                :value="entry.row[col.field]"
               />
-              <template v-else>{{ tableRowEntries[virtualRow.index]!.row[col.field] }}</template>
+              <template v-else>{{ entry.row[col.field] }}</template>
             </span>
           </span>
           <template v-else>
             <component
               :is="col.cellRelay"
               v-if="col.cellRelay"
-              :row="tableRowEntries[virtualRow.index]!.row"
-              :value="tableRowEntries[virtualRow.index]!.row[col.field]"
+              :row="entry.row"
+              :value="entry.row[col.field]"
             />
-            <template v-else>{{ tableRowEntries[virtualRow.index]!.row[col.field] }}</template>
+            <template v-else>{{ entry.row[col.field] }}</template>
           </template>
         </td>
       </template>
@@ -246,7 +213,7 @@
       >
         <div :class="expansionRowPart.class" :style="expansionRowPart.style">
           <div :class="expansionContentPart.class" :style="expansionContentPart.style">
-            <slot name="expansion" :row="tableRowEntries[virtualRow.index]!.row" />
+            <slot name="expansion" :row="entry.row" />
           </div>
         </div>
       </td>
@@ -483,6 +450,11 @@ const props = defineProps<{
     expandChevron: UiPartValue
   }>
 }>()
+
+// The rendered window's entries, read like the full list's.
+const virtualEntries = computed(() =>
+  props.virtualItems.map((item) => props.tableRowEntries[item.index]!),
+)
 
 // In the split layout the tables are presentational and these roles rebuild one table.
 // The scroll strip is the rowgroup, since a table can't hold a focusable div. Selectable, it's a grid.

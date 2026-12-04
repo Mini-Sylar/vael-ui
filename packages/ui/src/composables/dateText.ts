@@ -392,6 +392,66 @@ export function splitDateRange(text: string): string[] {
   return text.split(/\s*[–—]\s*|\s+-\s+/)
 }
 
+/** @internal A range value as DatePicker holds it. */
+export interface DateTextRange {
+  start: Date | null
+  end: Date | null
+}
+type DateValue = Date | DateTextRange | null
+const isRange = (value: DateValue): value is DateTextRange =>
+  value != null && typeof value === 'object' && 'start' in value
+
+/** @internal What DatePicker reads a typed value with. */
+export interface TypedValueOptions {
+  locale?: string
+  view: DateTextView
+  range: boolean
+  time: boolean | 'only'
+  /** The current value: its time fills a date typed without one. */
+  model: DateValue
+  minDate?: Date
+  maxDate?: Date
+  disabledDates?: Date[] | ((date: Date) => boolean)
+}
+
+/** @internal The typed value: `null` for empty text, `undefined` when the picker wouldn't accept it. */
+export function readTypedValue(
+  text: string,
+  o: TypedValueOptions,
+): Date | DateTextRange | null | undefined {
+  const readOne = (part: string) => {
+    const date = parseDateText(part, {
+      locale: o.locale,
+      view: o.view,
+      time: o.time,
+      base: isRange(o.model) ? null : o.model,
+    })
+    if (!date || o.time === 'only') return date
+    return isDateUnavailable(date, o.view, o.minDate, o.maxDate, o.disabledDates) ? null : date
+  }
+  if (!text.trim()) return null
+  if (!o.range) return readOne(text) ?? undefined
+  const [startText = '', endText = '', ...extra] = splitDateRange(text.trim())
+  if (extra.length) return undefined
+  const start = readOne(startText)
+  // A missing end, or the "…" shown while it's unset, leaves the range open.
+  const openEnd = /^(…|\.\.\.)?$/.test(endText.trim())
+  const end = openEnd ? null : readOne(endText)
+  if (!start || (!openEnd && !end)) return undefined
+  return end && end < start ? { start: end, end: start } : { start, end }
+}
+
+/** @internal Whether two DatePicker values hold the same dates and times. */
+export function sameDateValue(a: DateValue, b: DateValue): boolean {
+  const time = (d: Date | null | undefined) => d?.getTime() ?? null
+  if (isRange(a) || isRange(b)) {
+    return (
+      isRange(a) && isRange(b) && time(a.start) === time(b.start) && time(a.end) === time(b.end)
+    )
+  }
+  return time(a) === time(b)
+}
+
 /**
  * @internal Whether Calendar would refuse `date`: a day outside `minDate`/`maxDate` or in
  * `disabledDates`, or a month or year wholly outside the bounds.

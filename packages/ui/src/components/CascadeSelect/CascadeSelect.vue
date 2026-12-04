@@ -607,20 +607,10 @@ function searchResults(): MenuNode[] {
 const mappedItems = computed(() => {
   nodeByKey.clear()
   nodeSeq = 0
-  if (searching.value) {
-    return searchResults().map((node): MenuItemData => {
-      const key = String(nodeSeq++)
-      nodeByKey.set(key, node)
-      const picked = selectedSet.value.has(node.item.value)
-      return {
-        label: node.item.label,
-        value: key,
-        disabled: node.item.disabled,
-        attrs: picked ? { 'data-cascade-selected': '' } : undefined,
-        ...(props.multiple ? { checked: picked, keepOpen: true } : {}),
-      }
-    })
-  }
+  if (searching.value)
+    return buildEntries(
+      searchResults().map((node) => ({ ...node, onPath: selectedSet.value.has(node.item.value) })),
+    )
   return buildEntries(
     cascadeLevels(
       props.items,
@@ -629,9 +619,10 @@ const mappedItems = computed(() => {
   )
 })
 
+const nodeOf = (entry: MenuItemData) =>
+  entry.value === undefined ? undefined : nodeByKey.get(entry.value)
 function pathOf(entry: MenuItemData): CascadeSelectItem[] {
-  const node = entry.value !== undefined ? nodeByKey.get(entry.value) : undefined
-  return node?.ancestors ?? []
+  return nodeOf(entry)?.ancestors ?? []
 }
 
 // Menu keys along the (first) selected path: reopening reveals it instead of the first row.
@@ -650,7 +641,7 @@ const openKeyPath = computed(() => {
 })
 
 function resolveItem(entry: MenuItemData): CascadeSelectItem {
-  const node = entry.value !== undefined ? nodeByKey.get(entry.value) : undefined
+  const node = nodeOf(entry)
   // Every rendered entry is from mappedItems, so this can't miss (fallback for type safety).
   return node?.item ?? { label: entry.label, value: entry.value ?? '' }
 }
@@ -661,7 +652,7 @@ function commit(value: string | number | (string | number)[] | null) {
 }
 
 function onMenuSelect(entry: MenuItemData) {
-  const node = entry.value !== undefined ? nodeByKey.get(entry.value) : undefined
+  const node = nodeOf(entry)
   if (!node) return
   const { item, path } = node
   const next = pickValue(selectedValues.value, item.value, !!props.multiple)

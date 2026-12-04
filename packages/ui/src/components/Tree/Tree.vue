@@ -119,7 +119,7 @@
               :remove-node="scope.removeNode"
             >
               <span
-                v-if="scope.node.children && scope.node.children.length > 0"
+                v-if="scope.node.children?.length"
                 :class="chevronPart.class"
                 :style="chevronPart.style"
                 aria-hidden="true"
@@ -326,6 +326,7 @@ import { useMessages, sortableMessages } from '../../messages'
 import { normalizeText } from '../../composables/normalizeText'
 import { toggleTreeCheck, treeCheckStates } from '../../composables/treeCheck'
 import { flattenTree } from '../../composables/treeFlatten'
+import type { FlatTreeRow } from '../../composables/treeFlatten'
 import type { NodeCheckState } from '../../composables/treeCheck'
 import { useHoverIndicator } from '../../composables/useHoverIndicator'
 import '../shared/indicator.css'
@@ -556,26 +557,21 @@ function isIndeterminateNode(node: TreeNode): boolean {
   return stateByValue.value.get(node.value)?.indeterminate ?? false
 }
 
+function commit(node: TreeNode, value: string | number | (string | number)[]) {
+  model.value = value
+  emit('change', value)
+  emit('select', node as T)
+}
 function toggleCheckbox(node: TreeNode) {
   const turningOn = !stateByValue.value.get(node.value)?.checked
-  const arr = Array.from(toggleTreeCheck(node, checkedValueSet.value, turningOn))
-  model.value = arr
-  emit('change', arr)
-  emit('select', node as T)
+  commit(node, Array.from(toggleTreeCheck(node, checkedValueSet.value, turningOn)))
 }
 function toggleMultiple(node: TreeNode) {
   const current = Array.isArray(model.value) ? [...model.value] : []
   const index = current.indexOf(node.value)
   if (index === -1) current.push(node.value)
   else current.splice(index, 1)
-  model.value = current
-  emit('change', current)
-  emit('select', node as T)
-}
-function selectSingle(node: TreeNode) {
-  model.value = node.value
-  emit('change', node.value)
-  emit('select', node as T)
+  commit(node, current)
 }
 function activateNode(node: TreeNode) {
   if (node.disabled) return
@@ -585,10 +581,9 @@ function activateNode(node: TreeNode) {
     toggleCheckbox(node)
     return
   }
-  const hasChildren = !!node.children && node.children.length > 0
-  if (!props.selectableFolders && hasChildren) return
+  if (!props.selectableFolders && node.children?.length) return
   if (props.selectionMode === 'multiple') toggleMultiple(node)
-  else selectSingle(node)
+  else commit(node, node.value)
 }
 
 // Replaced whole on every change, never mutated in place.
@@ -604,6 +599,7 @@ watch(
   () => {
     instantSwap.value = true
     nextTick(() => (instantSwap.value = false))
+    virtualTree.value?.finishAll()
   },
   { flush: 'pre' },
 )
@@ -633,13 +629,7 @@ function isExpanded(node: TreeNode): boolean {
   return expandedKeys.value.has(node.value)
 }
 function toggleExpand(node: TreeNode) {
-  if (!node.children || node.children.length === 0) return
-  const next = new Set(expandedKeys.value)
-  const nowExpanded = !next.has(node.value)
-  if (nowExpanded) next.add(node.value)
-  else next.delete(node.value)
-  expandedKeys.value = next
-  emit('expand-change', node.value, nowExpanded)
+  if (node.children?.length) setExpanded(node.value, !expandedKeys.value.has(node.value))
 }
 function toggleExpandInstantly(node: TreeNode) {
   instantSwap.value = true
@@ -667,7 +657,7 @@ function expandAll() {
   const next = new Set<string | number>()
   function visit(nodes: readonly TreeNode[]) {
     for (const node of nodes) {
-      if (node.children && node.children.length > 0) {
+      if (node.children?.length) {
         next.add(node.value)
         visit(node.children)
       }
@@ -778,35 +768,8 @@ function focusNode(value: string | number) {
   })
 }
 
-// Depth-first flatten of currently VISIBLE rows, used only for keyboard-nav
-// index math (ArrowUp/Down/Left/Right, Home/End) — rendering itself goes
-// through TreeNodeRow's own recursion, not this list.
-interface FlatNode {
-  node: TreeNode
-  depth: number
-  parentValue: string | number | null
-  hasChildren: boolean
-}
-function flatten(
-  nodes: readonly TreeNode[],
-  depth: number,
-  parentValue: string | number | null,
-  out: FlatNode[],
-) {
-  for (const node of nodes) {
-    if (!isVisible(node)) continue
-    const hasChildren = !!node.children && node.children.length > 0
-    out.push({ node, depth, parentValue, hasChildren })
-    if (hasChildren && isExpanded(node)) {
-      flatten(node.children!, depth + 1, node.value, out)
-    }
-  }
-}
-const flatRows = computed<FlatNode[]>(() => {
-  const out: FlatNode[] = []
-  flatten(props.items, 0, null, out)
-  return out
-})
+// Visible rows depth first, for keyboard index math; nested rendering recurses in TreeNodeRow.
+const flatRows = computed(() => flattenTree(props.items, isVisible, isExpanded))
 
 // --- reorder -----------------------------------------------------------------
 // Runs on the same engine as Sortable, so a Tree drop and a list drop resolve
@@ -1080,8 +1043,7 @@ function onRowClick(node: TreeNode, event: MouseEvent) {
   // A control inside the row (the chevron, a checkbox, your own button or link) keeps its click.
   const control = target.closest(`.ui-tree-chevron, .ui-checkbox, ${INNER_CONTROL}`)
   if (control && control !== event.currentTarget) return
-  const hasChildren = !!node.children && node.children.length > 0
-  if (props.expandOnRowClick && hasChildren) toggleExpand(node)
+  if (props.expandOnRowClick) toggleExpand(node)
   activateNode(node)
 }
 
@@ -1128,17 +1090,18 @@ const loadingStart = shallowRef(0)
 watch(loadingFlat, (on) => {
   if (on) loadingStart.value = Math.floor((listEl.value?.scrollTop ?? 0) / LOADING_PITCH)
 })
+const loadingFrom = () =>
+  Math.max(0, Math.min(loadingStart.value, flatRows.value.length - LOADING_ROWS))
 const loadingEntries = computed<RenderEntry[]>(() => {
-  const rows = flatRows.value
-  const start = Math.max(0, Math.min(loadingStart.value, rows.length - LOADING_ROWS))
-  return rows.slice(start, start + LOADING_ROWS).map((row) => ({
+  const start = loadingFrom()
+  return flatRows.value.slice(start, start + LOADING_ROWS).map((row) => ({
     key: String(row.node.value),
     node: row.node,
     depth: row.depth,
   }))
 })
 const loadingRoom = computed(() => {
-  const start = Math.max(0, Math.min(loadingStart.value, flatRows.value.length - LOADING_ROWS))
+  const start = loadingFrom()
   const after = Math.max(0, flatRows.value.length - start - LOADING_ROWS)
   return {
     paddingBlockStart: `${start * LOADING_PITCH}px`,
@@ -1171,11 +1134,7 @@ onMounted(() => {
 })
 // A folder folding shut in the flat list keeps its rows until it has.
 const closingKeys = shallowRef(new Set<string | number>())
-interface DisplayRow extends FlatNode {
-  value: string | number
-  setSize: number
-  posInSet: number
-}
+type DisplayRow = FlatTreeRow<TreeNode>
 const displayRows = computed<DisplayRow[]>(() => {
   if (!virtual.value) return []
   return flattenTree(
@@ -1270,7 +1229,6 @@ watch(
   },
   { flush: 'pre' },
 )
-watch(normalizedQuery, () => virtualTree.value?.finishAll())
 
 interface RenderEntry {
   key: string

@@ -538,8 +538,7 @@ function todayClick() {
 }
 // The field's × button: the value goes, and focus stays in the field.
 function onInputClear() {
-  draft.value = null
-  typedInvalid.value = false
+  resetDraft()
   model.value = null
   emit('change', null)
 }
@@ -628,47 +627,26 @@ let dateText: Awaited<ReturnType<typeof loadDateText>> | undefined
 const parser = () => loadDateText().then((module) => (dateText = module))
 // An entry that didn't read as an available date: the value stays, the field shows invalid.
 const typedInvalid = shallowRef(false)
+function resetDraft() {
+  draft.value = null
+  typedInvalid.value = false
+}
 const inputText = computed(() => draft.value ?? displayValue.value)
 // A date picked from the calendar crossfades in, as Select's label does, focused too; what you type
 // stays plain until it's committed.
 provide(inputPickedKey, () => draft.value === null)
-function readOne(text: string): Date | null {
-  const { parseDateText, isDateUnavailable } = dateText!
-  const date = parseDateText(text, {
-    locale: props.locale,
-    view: props.view,
-    time: timeOnlyEffective.value ? 'only' : props.showTime && props.selectionMode !== 'range',
-    base: isRangeModel(model.value) ? null : model.value,
-  })
-  if (!date || timeOnlyEffective.value) return date
-  return isDateUnavailable(date, props.view, props.minDate, props.maxDate, props.disabledDates)
-    ? null
-    : date
-}
 // `undefined` when the text isn't a date the picker would accept.
 function readTyped(text: string): Date | CalendarRange | null | undefined {
-  if (!text.trim()) return null
-  if (props.selectionMode !== 'range') return readOne(text) ?? undefined
-  const [startText = '', endText = '', ...extra] = dateText!.splitDateRange(text.trim())
-  if (extra.length) return undefined
-  const start = readOne(startText)
-  // A missing end, or the "…" shown while it's unset, leaves the range open.
-  const openEnd = /^(…|\.\.\.)?$/.test(endText.trim())
-  const end = openEnd ? null : readOne(endText)
-  if (!start || (!openEnd && !end)) return undefined
-  return end && end < start ? { start: end, end: start } : { start, end }
-}
-function sameValue(a: Date | CalendarRange | null, b: Date | CalendarRange | null): boolean {
-  const time = (d: Date | null | undefined) => d?.getTime() ?? null
-  if (isRangeModel(a) || isRangeModel(b)) {
-    return (
-      isRangeModel(a) &&
-      isRangeModel(b) &&
-      time(a.start) === time(b.start) &&
-      time(a.end) === time(b.end)
-    )
-  }
-  return time(a) === time(b)
+  return dateText!.readTypedValue(text, {
+    locale: props.locale,
+    view: props.view,
+    range: props.selectionMode === 'range',
+    time: timeOnlyEffective.value ? 'only' : props.showTime && props.selectionMode !== 'range',
+    model: model.value,
+    minDate: props.minDate,
+    maxDate: props.maxDate,
+    disabledDates: props.disabledDates,
+  }) as Date | CalendarRange | null | undefined
 }
 function onType(text: string) {
   draft.value = text
@@ -681,8 +659,7 @@ function commitDraft(): boolean {
   const text = draft.value
   if (text === null) return true
   if (text === displayValue.value) {
-    draft.value = null
-    typedInvalid.value = false
+    resetDraft()
     return true
   }
   // Committed before the parser arrived (a paste, then Enter): commit once it's here.
@@ -695,19 +672,15 @@ function commitDraft(): boolean {
     typedInvalid.value = true
     return false
   }
-  draft.value = null
-  typedInvalid.value = false
-  if (!sameValue(next, model.value)) {
+  resetDraft()
+  if (!dateText.sameDateValue(next, model.value)) {
     model.value = next
     emit('change', next)
   }
   return true
 }
 // A value set from anywhere else replaces what was typed.
-watch(model, () => {
-  draft.value = null
-  typedInvalid.value = false
-})
+watch(model, resetDraft)
 
 // Time state reads/writes straight off `model` — a JS Date already carries hour/minute, so
 // there's no separate time model to keep in sync, just this Date's own setHours.
@@ -776,8 +749,7 @@ useFormReset(
   model,
   () => inputEl.value,
   () => {
-    draft.value = null
-    typedInvalid.value = false
+    resetDraft()
   },
 )
 const positionerEl = useTemplateRef<HTMLElement>('positioner')
@@ -900,8 +872,7 @@ function onTriggerKeydown(event: KeyboardEvent) {
     // An open panel takes the first Escape; the next one drops what was typed.
     if (event.defaultPrevented || draft.value === null) return
     event.preventDefault()
-    draft.value = null
-    typedInvalid.value = false
+    resetDraft()
     return
   }
   if (event.key === 'Enter') {

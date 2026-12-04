@@ -166,11 +166,18 @@ export function resolveRowShifts(
 
 /** Tap-vs-drag hysteresis, shared with useSwipeReveal — lets a vertical scroll through untouched. */
 /** Apple's move/reposition spring. Bounce is deliberately absent: a reorder settles into a slot, it doesn't get thrown. */
+// A copy for show: no id, not dragging, hidden from assistive tech, `mark`ed.
+function quietClone(el: HTMLElement, mark?: string, ...drop: string[]): HTMLElement {
+  const copy = el.cloneNode(true) as HTMLElement
+  for (const name of ['id', 'data-dragging', ...drop]) copy.removeAttribute(name)
+  copy.setAttribute('aria-hidden', 'true')
+  if (mark) copy.setAttribute(mark, '')
+  return copy
+}
 /** A floating copy's placeholder, from takeCopy() to the landing (possibly in another list). */
 const copySources = new WeakMap<HTMLElement, HTMLElement>()
 
 export const SHIFT_SPRING = DEFAULT_SPRING
-export const DROP_SPRING = DEFAULT_SPRING
 
 export type SortableSource = 'pointer' | 'keyboard'
 /** `'y'` reorders a column of rows; `'x'` reorders a row of items (table columns, tabs). A list
@@ -239,7 +246,7 @@ export interface UseSortableOptions {
    * actually render with. Default `16`. */
   indentWidth?: MaybeRefOrGetter<number>
   /** Ms a touch pointer must hold still before a drag can start. Mouse/pen
-   * are unaffected — still an immediate distance-threshold commit. Default `150`. */
+   * are unaffected — still an immediate distance-threshold commit. Default `0`. */
   touchDragDelay?: MaybeRefOrGetter<number>
   /** Scrolls the list (and any scrollable ancestor, or the page) while a pointer drag nears its
    * edge, so off-screen drop targets stay reachable. Default `true`. */
@@ -477,7 +484,6 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
   const isSettling = shallowRef(false)
   // The landing after a drop: rows glide into their slots, and keep gliding if the list re-sorts.
   const settler = createSettler({
-    axis: () => axis(),
     spring: () => toValue(options.spring),
     getElement: options.getElement,
     onMoving: (moving) => {
@@ -729,14 +735,14 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
   }
 
   /**
-   * Drive the visuals from an already-resolved position. `insertionIndex` is
-   * null for an "inside" drop, where no row shifts — the folder highlights
-   * instead, so nothing pretends to open a slot that isn't there.
+   * Drives the visuals from a resolved position: rows shift to open slot `insertionIndex`. `follow`
+   * also moves the grabbed row there (a copy preview's placeholder); a keyboard drag always does.
    */
-  function applyResolved(at: DropPosition, insertionIndex: number | null, animate = true) {
+  function applyResolved(at: DropPosition, insertionIndex: number, animate = true, follow = false) {
     const value = activeValue.value
     if (value != null && options.canDrop && sourceFrom) {
       if (!options.canDrop({ value, from: sourceFrom, to: at })) {
+        // Don't preview a move that can't happen: the rows stay and the target shows rejected.
         isValidDrop.value = false
         return
       }
@@ -745,18 +751,15 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     dropPosition.value = at
 
     const instant = !animate || reducedMotion()
-    const shifts = resolveRowShifts(
-      bands,
-      insertionIndex ?? sourceSlot,
-      insertionIndex === null ? 0 : shiftUnit(),
-    )
+    const shifts = resolveRowShifts(bands, insertionIndex, shiftUnit())
     for (const [rowValue, shift] of shifts) {
       const spring = springFor(rowValue)
       if (instant) spring.jump(shift)
       else spring.set(shift)
     }
 
-    if (source !== 'keyboard') return
+    // Pointer drags move the block via the finger; keyboard must drive it.
+    if (source !== 'keyboard' && !follow) return
     const grabbed = activeValue.value
     if (grabbed == null) return
     const el = options.getElement(grabbed)
@@ -766,7 +769,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
         el.style.translate = shiftTranslate(grabbed, offset)
       })
     }
-    const offset = insertionIndex === null ? 0 : grabbedOffset(insertionIndex)
+    const offset = grabbedOffset(insertionIndex)
     if (instant) grabbedSpring.jump(offset)
     else grabbedSpring.set(offset)
   }
@@ -781,43 +784,9 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
       sourceDepth,
       nested: nested(),
     })
-    const value = activeValue.value
-    if (value != null && options.canDrop && sourceFrom) {
-      if (!options.canDrop({ value, from: sourceFrom, to: at })) {
-        // Don't preview a move that can't happen — leave the rows where they
-        // are and let the UI show the target as rejected.
-        isValidDrop.value = false
-        return
-      }
-    }
-    isValidDrop.value = true
-    dropPosition.value = at
-
-    const instant = !animate || reducedMotion()
-    const shifts = resolveRowShifts(bands, insertionIndex, shiftUnit())
-    for (const [value, shift] of shifts) {
-      const spring = springFor(value)
-      if (instant) spring.jump(shift)
-      else spring.set(shift)
-    }
-
-    // Pointer drags move the block via the finger; keyboard must drive it. With a floating copy
-    // the finger moves the copy, and the original is the placeholder: it moves to the slot the
-    // row will drop into, so the list already shows the result.
-    const placeholder = source === 'pointer' && previewIsCopy && !!previewEl
-    if (source !== 'keyboard' && !placeholder) return
-    const grabbed = activeValue.value
-    if (grabbed == null) return
-    const el = options.getElement(grabbed)
-    if (!el) return
-    if (!grabbedSpring) {
-      grabbedSpring = createSpring(0, toValue(options.spring) ?? SHIFT_SPRING, (offset) => {
-        el.style.translate = shiftTranslate(grabbed, offset)
-      })
-    }
-    const offset = grabbedOffset(insertionIndex)
-    if (instant) grabbedSpring.jump(offset)
-    else grabbedSpring.set(offset)
+    // With a floating copy the finger moves the copy, and the original is the placeholder: it
+    // moves to the slot the row will drop into, so the list already shows the result.
+    applyResolved(at, insertionIndex, animate, source === 'pointer' && previewIsCopy && !!previewEl)
   }
 
   /** Linear slot currently implied by `dropPosition`, for keyboard stepping. */
@@ -845,7 +814,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     const landsHome = !!copy
     if (copy && el && value != null) {
       reveal(el)
-      landCopy(copy, el, value, alongVelocity(velocity()))
+      landCopy(copy, el, value, alongOffset(velocity()))
     }
     const glidesHome = !landsHome && !!el && source === 'pointer'
     if (el && glidesHome) {
@@ -861,7 +830,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
         el,
         value!,
         { x: current.left - rest.left, y: current.top - rest.top },
-        alongVelocity(velocity()),
+        alongOffset(velocity()),
         true,
       )
     }
@@ -873,7 +842,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
           rowEl,
           rowValue,
           shiftPoint(rowValue, spring.value),
-          grid ? { x: 0, y: 0 } : alongVelocity(spring.velocity),
+          grid ? { x: 0, y: 0 } : alongOffset(spring.velocity),
         )
       spring.destroy()
     }
@@ -922,9 +891,6 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
   function alongOffset(offset: number): Point {
     return axis() === 'x' ? { x: offset, y: 0 } : { x: 0, y: offset }
   }
-  function alongVelocity(speed: number): Point {
-    return alongOffset(speed)
-  }
   function pointDelta(before: Point, after: Point): Point | null {
     const delta = { x: before.x - after.x, y: before.y - after.y }
     return Math.abs(delta.x) < 0.5 && Math.abs(delta.y) < 0.5 ? null : delta
@@ -944,7 +910,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     const copy = draggedEl ? takeCopy() : null
     if (copy && draggedEl) {
       reveal(draggedEl)
-      landCopy(copy, draggedEl, value, alongVelocity(releaseVelocity))
+      landCopy(copy, draggedEl, value, alongOffset(releaseVelocity))
       return
     }
     const draggedBefore = draggedEl ? before.get(draggedEl) : undefined
@@ -954,7 +920,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
       if (delta) {
         // Revealed first: that clears the drag's own lift, and the glide then applies its own.
         reveal(draggedEl)
-        settler.glide(draggedEl, value, delta, alongVelocity(releaseVelocity), true)
+        settler.glide(draggedEl, value, delta, alongOffset(releaseVelocity), true)
       } else {
         reveal(draggedEl)
       }
@@ -984,7 +950,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
       if (value == null || !afterTop) continue
       const delta = pointDelta(beforeTop, afterTop)
       if (!delta) settler.watch(el, value)
-      else settler.glide(el, value, delta, alongVelocity(shiftVelocities.get(el) ?? 0))
+      else settler.glide(el, value, delta, alongOffset(shiftVelocities.get(el) ?? 0))
     }
   }
 
@@ -1197,12 +1163,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     const root = container()
     if (!source || !root || !previewIsCopy || reducedMotion()) return
     const rect = source.getBoundingClientRect()
-    const ghost = source.cloneNode(true) as HTMLElement
-    for (const name of ['id', 'data-value', 'data-sortable-item', 'data-dragging']) {
-      ghost.removeAttribute(name)
-    }
-    ghost.setAttribute('aria-hidden', 'true')
-    ghost.setAttribute('data-sortable-fading', '')
+    const ghost = quietClone(source, 'data-sortable-fading', 'data-value', 'data-sortable-item')
     Object.assign(ghost.style, {
       position: 'fixed',
       margin: '0',
@@ -1262,13 +1223,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     // keeps the lifted look (a list that keeps it, or a transfer that changes nothing).
     if (previewEl && !previewIsCopy) dropFromTop(previewEl)
     if (!previewEl || previewIsCopy || toValue(options.dragPreview) || reducedMotion()) return null
-    const copy = previewEl.cloneNode(true) as HTMLElement
-    copy.removeAttribute('popover')
-    copy.removeAttribute('data-sortable-lifted')
-    copy.removeAttribute('data-dragging')
-    copy.removeAttribute('id')
-    copy.setAttribute('aria-hidden', 'true')
-    copy.setAttribute('data-sortable-preview', '')
+    const copy = quietClone(previewEl, 'data-sortable-preview', 'popover', 'data-sortable-lifted')
     appendToBody(copy, previewEl)
     liftToTop(copy)
     return copy
@@ -1419,12 +1374,8 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     // 'element': the real node lifts out of flow and keeps being the one
     // thing on screen. 'clone': a separate floating copy, and the real node
     // is hidden for as long as the clone stands in for it.
-    const target = mode === 'clone' ? (sourceEl.cloneNode(true) as HTMLElement) : sourceEl
+    const target = mode === 'clone' ? quietClone(sourceEl, 'data-sortable-preview') : sourceEl
     if (mode === 'clone') {
-      target.removeAttribute('data-dragging')
-      target.removeAttribute('id')
-      target.setAttribute('aria-hidden', 'true')
-      target.setAttribute('data-sortable-preview', '')
       appendToBody(target, sourceEl)
       // The original waits in its slot under `data-sortable-source`. Sortable hides it in CSS, so a
       // page can show it instead (dimmed, outlined); DataTable and Tree rows hide inline.
@@ -1443,10 +1394,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
           const rowEl = options.getElement(value)
           if (!rowEl) continue
           const rowRect = rowEl.getBoundingClientRect()
-          const rowClone = rowEl.cloneNode(true) as HTMLElement
-          rowClone.removeAttribute('id')
-          rowClone.removeAttribute('data-dragging')
-          rowClone.setAttribute('aria-hidden', 'true')
+          const rowClone = quietClone(rowEl)
           rowClone.style.position = 'absolute'
           rowClone.style.insetInlineStart = `${rowRect.left - rect.left}px`
           rowClone.style.insetBlockStart = `${rowRect.top - rect.top}px`
@@ -1463,11 +1411,13 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
         }
       }
     }
-    target.style.position = 'fixed'
-    target.style.margin = '0'
-    target.style.pointerEvents = 'none'
-    // Below --ui-z-dialog so a confirm dialog opened by beforeDrop wins.
-    target.style.zIndex = 'var(--ui-z-drag, 45)'
+    Object.assign(target.style, {
+      position: 'fixed',
+      margin: '0',
+      pointerEvents: 'none',
+      // Below --ui-z-dialog so a confirm dialog opened by beforeDrop wins.
+      zIndex: 'var(--ui-z-drag, 45)',
+    })
     // A cloned <th>/<td> lands outside its <table>, where `display: table-cell`
     // has no layout to resolve against and collapses to the wrong size and
     // place. Pin both axes and drop it to a plain block.
@@ -1483,12 +1433,14 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     ) {
       target.style.background = 'var(--ui-surface)'
     }
-    target.style.boxSizing = 'border-box'
-    target.style.inlineSize = `${rect.width}px`
-    target.style.blockSize = `${rect.height}px`
-    target.style.insetInlineStart = `${rect.left}px`
-    target.style.insetBlockStart = `${rect.top}px`
-    target.style.translate = ''
+    Object.assign(target.style, {
+      boxSizing: 'border-box',
+      inlineSize: `${rect.width}px`,
+      blockSize: `${rect.height}px`,
+      insetInlineStart: `${rect.left}px`,
+      insetBlockStart: `${rect.top}px`,
+      translate: '',
+    })
     // Into the top layer, the real row or its copy alike: a column with its own stacking (a
     // z-index, a transform, isolation) can't paint over it, a transformed one can't trap it, and a
     // list inside a drawer or dialog (above the drag's own z-index) can't hide it.
@@ -1563,16 +1515,19 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
       // 'element' mode: the real node, not a clone — put it back in flow
       // instead of removing it.
       dropFromTop(previewEl)
-      previewEl.style.position = ''
-      previewEl.style.margin = ''
-      previewEl.style.pointerEvents = ''
-      previewEl.style.zIndex = ''
-      previewEl.style.display = ''
-      previewEl.style.boxSizing = ''
-      previewEl.style.inlineSize = ''
-      previewEl.style.blockSize = ''
-      previewEl.style.insetInlineStart = ''
-      previewEl.style.insetBlockStart = ''
+      for (const name of [
+        'position',
+        'margin',
+        'pointerEvents',
+        'zIndex',
+        'display',
+        'boxSizing',
+        'inlineSize',
+        'blockSize',
+        'insetInlineStart',
+        'insetBlockStart',
+      ] as const)
+        previewEl.style[name] = ''
       // Back in the flow, it fills the room the list kept for it.
       makeRoom(0, true)
     } else {

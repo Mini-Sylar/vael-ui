@@ -240,7 +240,7 @@ import { useClassMerge, resolveUiPart, splitUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { themeScopeKey, useThemedUi } from '../../theme'
 import { useOwnerScope, useRootScope } from '../../composables/ownerScope'
-import Tree from '../Tree/Tree.vue'
+import Tree, { findTreeNode } from '../Tree/Tree.vue'
 import LazyAnimatedText from '../internal/LazyAnimatedText.vue'
 import RequiredInput from '../internal/RequiredInput.vue'
 
@@ -467,29 +467,12 @@ defineSlots<{
   footer(): unknown
 }>()
 
-function findNode(nodes: readonly TreeSelectNode[], value: string | number): TreeSelectNode | null {
-  for (const node of nodes) {
-    if (node.value === value) return node
-    if (node.children) {
-      const found = findNode(node.children, value)
-      if (found) return found
-    }
-  }
-  return null
-}
-
-const selectedSingleNode = computed(() =>
-  props.selectionMode === 'single' && model.value != null
-    ? findNode(props.items, model.value as string | number)
-    : null,
-)
 const selectedNodes = computed<TreeSelectNode[]>(() => {
-  if (props.selectionMode === 'single')
-    return selectedSingleNode.value ? [selectedSingleNode.value] : []
-  const values = Array.isArray(model.value) ? model.value : []
+  const value = model.value
+  const values = props.selectionMode === 'single' ? (value == null ? [] : [value]) : value
   const out: TreeSelectNode[] = []
-  for (const value of values) {
-    const node = findNode(props.items, value)
+  for (const item of Array.isArray(values) ? values : []) {
+    const node = findTreeNode(props.items, item as string | number)
     if (node) out.push(node)
   }
   return out
