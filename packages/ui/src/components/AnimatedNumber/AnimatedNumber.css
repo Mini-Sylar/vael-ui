@@ -31,6 +31,12 @@
   .ui-animated-number-placeholder {
     visibility: hidden;
   }
+  /* Drawn, not text: the element's text is only the value, for copying and for tools that read it. */
+  .ui-animated-number-symbol::before,
+  .ui-animated-number-placeholder::before,
+  .ui-animated-number-reel > ::before {
+    content: attr(data-glyph);
+  }
   .ui-animated-number-reel {
     position: absolute;
     inset-block-start: 0;

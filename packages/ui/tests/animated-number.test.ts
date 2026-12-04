@@ -23,6 +23,15 @@ test('each digit column rests on its digit', async () => {
   expect(digits.map((digit) => digit.style.getPropertyValue('--ui-digit'))).toEqual(['5', '0', '7'])
 })
 
+test('its text is the value alone, for copying and for tools that read the page', async () => {
+  const screen = await render(AnimatedNumber, {
+    props: { value: 48210.5, locale: 'en-US', format: { style: 'currency', currency: 'USD' } },
+  })
+  const root = screen.container.querySelector<HTMLElement>('.ui-animated-number')!
+  expect(root.textContent).toBe('$48,210.50')
+  expect(root.innerText).toBe('$48,210.50')
+})
+
 test('the reel lands with the column showing exactly its digit', async () => {
   const screen = await render(AnimatedNumber, {
     props: { value: 7, locale: 'en-US', motion: false },
@@ -55,7 +64,9 @@ test('locale follows ConfigProvider, including its numbering system', async () =
   })
   expect(screen.container.querySelector('.ui-animated-number-text')!.textContent).toBe('٤٢')
   const reel = screen.container.querySelector('.ui-animated-number-reel')!
-  expect(reel.textContent).toBe('٠١٢٣٤٥٦٧٨٩')
+  expect([...reel.children].map((cell) => cell.getAttribute('data-glyph')).join('')).toBe(
+    '٠١٢٣٤٥٦٧٨٩',
+  )
 })
 
 test('motion false marks the root so the reel snaps', async () => {
@@ -97,7 +108,8 @@ test('right-to-left numbers keep the order the browser gives their text', async 
   const screen = await render(AnimatedNumber, { props: { value, locale: 'ar-EG', format } })
   const shown = [...screen.container.querySelectorAll('.ui-animated-number-chars > span')].map(
     (char) =>
-      char.querySelector('.ui-animated-number-placeholder')?.textContent ?? char.textContent,
+      (char.querySelector('.ui-animated-number-placeholder') ?? char).getAttribute('data-glyph') ??
+      '',
   )
   expect(shown.filter((char) => char.trim() && char !== '؜')).toEqual(['٪', '٤'])
 })
@@ -109,7 +121,8 @@ test('a right-to-left page shows a negative number with its sign where the brows
   await nextTick()
   const shown = [...screen.container.querySelectorAll('.ui-animated-number-chars > span')].map(
     (char) =>
-      char.querySelector('.ui-animated-number-placeholder')?.textContent ?? char.textContent,
+      (char.querySelector('.ui-animated-number-placeholder') ?? char).getAttribute('data-glyph') ??
+      '',
   )
   expect(shown).toEqual(['5', '-'])
 })

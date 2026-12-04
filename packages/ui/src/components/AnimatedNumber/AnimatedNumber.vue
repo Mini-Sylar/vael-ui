@@ -20,14 +20,14 @@
         :key="part.key"
         :class="part.kind === 'digit' ? 'ui-animated-number-digit' : 'ui-animated-number-symbol'"
         :style="part.kind === 'digit' ? { '--ui-digit': seen ? part.digit : 0 } : undefined"
+        :data-glyph="part.kind === 'digit' ? undefined : part.text"
       >
         <template v-if="part.kind === 'digit'">
-          <span class="ui-animated-number-placeholder">{{ part.text }}</span>
+          <span class="ui-animated-number-placeholder" :data-glyph="part.text" />
           <span class="ui-animated-number-reel">
-            <span v-for="glyph in glyphs" :key="glyph">{{ glyph }}</span>
+            <span v-for="glyph in glyphs" :key="glyph" :data-glyph="glyph" />
           </span>
         </template>
-        <template v-else>{{ part.text }}</template>
       </span>
     </TransitionGroup>
   </span>
@@ -35,6 +35,8 @@
 
 <!--
   Each digit is a reel of 0–9 that rolls to its value; screen readers get the formatted text.
+  The glyphs you see are drawn by CSS from `data-glyph`, so the element's text, and a copy, is
+  just the value.
   Right to left follows the nearest `dir` attribute.
 -->
 <script setup lang="ts">
