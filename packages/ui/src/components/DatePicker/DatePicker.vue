@@ -582,24 +582,26 @@ const resolvedHour12 = computed(() => {
 // `dateStyle`/`timeStyle` can't be combined with individual `hour`/`minute`/`hour12` in one
 // Intl.DateTimeFormat (throws) — so date and time are two separate formatters, concatenated,
 // rather than one options object trying to do both.
+// Every date in the Gregorian calendar the grid shows (th, fa, ar-SA too), unless the options name one.
+const gregory = (options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat(props.locale, { calendar: 'gregory', ...options })
 const explicitFormatter = computed(() =>
-  props.formatOptions ? new Intl.DateTimeFormat(props.locale, props.formatOptions) : null,
+  props.formatOptions ? gregory(props.formatOptions) : null,
 )
 const dateFormatter = computed(() => {
   if (explicitFormatter.value) return explicitFormatter.value
-  if (props.view === 'year') return new Intl.DateTimeFormat(props.locale, { year: 'numeric' })
+  if (props.view === 'year') return gregory({ year: 'numeric' })
   if (props.view === 'month') {
-    return new Intl.DateTimeFormat(props.locale, { month: 'long', year: 'numeric' })
+    return gregory({ month: 'long', year: 'numeric' })
   }
-  return new Intl.DateTimeFormat(props.locale, { dateStyle: 'medium' })
+  return gregory({ dateStyle: 'medium' })
 })
-const timeFormatter = computed(
-  () =>
-    new Intl.DateTimeFormat(props.locale, {
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: resolvedHour12.value,
-    }),
+const timeFormatter = computed(() =>
+  gregory({
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: resolvedHour12.value,
+  }),
 )
 function formatOne(date: Date): string {
   if (explicitFormatter.value) return explicitFormatter.value.format(date)

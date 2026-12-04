@@ -312,3 +312,34 @@ test('the display follows a font that changes after it was measured', async () =
   expect(getComputedStyle(input).fontFamily).toContain('Courier New')
   expect(getComputedStyle(display()).fontFamily).toContain('Courier New')
 })
+
+test('typing a currency code letter by letter is let through, and a short dot group never commits', async () => {
+  const value = shallowRef<number | null>(null)
+  const deValue = shallowRef<number | null>(null)
+  const screen = await render(() =>
+    h('div', [
+      h(InputNumber, {
+        locale: 'en-US',
+        mode: 'currency',
+        currency: 'CHF',
+        modelValue: value.value,
+        'onUpdate:modelValue': (v: number | null) => (value.value = v),
+      }),
+      h(InputNumber, {
+        locale: 'de',
+        modelValue: deValue.value,
+        'onUpdate:modelValue': (v: number | null) => (deValue.value = v),
+      }),
+    ]),
+  )
+  const [chf, de] = [...screen.container.querySelectorAll('input')] as HTMLInputElement[]
+  chf!.focus()
+  await userEvent.keyboard('CHF 12')
+  expect(chf!.value).toBe('CHF 12')
+  expect(value.value).toBe(12)
+  de!.focus()
+  await userEvent.keyboard('1.000.0')
+  // On the way to 1.000.000 the text stays, but no value is read from it.
+  expect(de!.value).toBe('1.000.0')
+  expect(deValue.value).toBe(1000)
+})

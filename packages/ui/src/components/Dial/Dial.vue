@@ -128,6 +128,7 @@ import {
   showFocusVisible,
 } from '../../composables/useFocusVisible'
 import { useDial } from '../../composables/useDial'
+import { decimalsOf } from '../../composables/stepMath'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'
@@ -211,7 +212,8 @@ const describedBy = computed(() => fieldControl.describedBy())
 const isBounded = computed(() => props.min !== undefined && props.max !== undefined)
 
 const displayValue = computed(() => {
-  const decimals = (String(props.step).split('.')[1] ?? '').length
+  // The step's decimals, or the value's own when it holds more (0.25 on a 0.1 step).
+  const decimals = Math.max(decimalsOf(props.step), decimalsOf(modelValue.value))
   return decimals > 0 ? modelValue.value.toFixed(decimals) : String(modelValue.value)
 })
 

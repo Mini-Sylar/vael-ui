@@ -151,6 +151,7 @@ import Input from '../Input/Input.vue'
 import LazyAnimatedNumber from '../internal/LazyAnimatedNumber.vue'
 import { useFieldControl } from '../../composables/useFieldControl'
 import { useNumberFormat } from '../../composables/useNumberFormat'
+import { stepFrom } from '../../composables/stepMath'
 import { useMessages, inputNumberMessages } from '../../messages'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
@@ -326,16 +327,6 @@ function onBeforeInput(event: InputEvent) {
   }
 }
 
-function decimalPlacesOf(n: number): number {
-  if (!Number.isFinite(n)) return 0
-  const s = Math.abs(n).toString()
-  const i = s.indexOf('.')
-  return i === -1 ? 0 : s.length - i - 1
-}
-const decimalPlaces = computed(() =>
-  Math.max(decimalPlacesOf(props.step), props.maxFractionDigits ?? 0),
-)
-
 function clamp(value: number): number {
   let v = value
   if (props.min !== undefined) v = Math.max(props.min, v)
@@ -345,11 +336,8 @@ function clamp(value: number): number {
 
 function applyStep(delta: number) {
   if (isDisabled.value || props.readonly) return
-  const decimals = decimalPlaces.value
-  const scale = 10 ** decimals
   // From empty, as a native number input: 0 and a step, kept within min and max.
-  const base = modelValue.value ?? 0
-  const next = clamp(Math.round(base * scale + delta * scale) / scale)
+  const next = clamp(stepFrom(modelValue.value ?? 0, Math.round(delta / props.step), props.step))
   // A first value comes in rolling up from 0.
   rollIn.value = modelValue.value === null
   typing.value = false
@@ -390,9 +378,7 @@ function onScrubMove(event: PointerEvent) {
   drag.moved = true
   scrubbing.value = true
   const steps = Math.trunc(dx / scrubPx.value) * (event.shiftKey ? 10 : 1)
-  const decimals = decimalPlaces.value
-  const scale = 10 ** decimals
-  const next = clamp(Math.round(drag.base * scale + steps * props.step * scale) / scale)
+  const next = clamp(stepFrom(drag.base, steps, props.step))
   if (next === modelValue.value) return
   typing.value = false
   modelValue.value = next

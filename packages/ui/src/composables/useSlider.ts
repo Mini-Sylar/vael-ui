@@ -2,6 +2,7 @@ import { computed, onScopeDispose, shallowRef, toValue } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { ElRef } from './dom'
 import { inlineKey, isRtl } from './dom'
+import { snapToStep } from './stepMath'
 
 export type SliderOrientation = 'horizontal' | 'vertical'
 
@@ -66,12 +67,7 @@ export function useSlider(
   function clampToStep(raw: number): number {
     const lo = min()
     const hi = max()
-    const s = step()
-    const snapped = Math.round((raw - lo) / s) * s + lo
-    // Fix float drift (0.1 + 0.2).
-    const decimals = (s.toString().split('.')[1] ?? '').length
-    const clean = decimals > 0 ? Number(snapped.toFixed(decimals)) : snapped
-    return Math.min(hi, Math.max(lo, clean))
+    return Math.min(hi, Math.max(lo, snapToStep(raw, lo, step())))
   }
 
   // A drag follows the pointer at once; a jump (a key, a press on the track, a value from

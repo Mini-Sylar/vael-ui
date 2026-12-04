@@ -687,10 +687,15 @@ const yearStop = computed(() =>
 
 // One formatter per locale, not one per cell per render.
 const monthYearFormatter = computed(
-  () => new Intl.DateTimeFormat(props.locale, { month: 'long', year: 'numeric' }),
+  () =>
+    new Intl.DateTimeFormat(props.locale, { month: 'long', year: 'numeric', calendar: 'gregory' }),
 )
-const cellFormatter = computed(() => new Intl.DateTimeFormat(props.locale, { dateStyle: 'full' }))
-const monthFormatter = computed(() => new Intl.DateTimeFormat(props.locale, { month: 'short' }))
+const cellFormatter = computed(
+  () => new Intl.DateTimeFormat(props.locale, { dateStyle: 'full', calendar: 'gregory' }),
+)
+const monthFormatter = computed(
+  () => new Intl.DateTimeFormat(props.locale, { month: 'short', calendar: 'gregory' }),
+)
 function monthYearFormat(month: Date): string {
   return monthYearFormatter.value.format(month)
 }

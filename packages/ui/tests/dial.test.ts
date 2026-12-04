@@ -277,3 +277,18 @@ test('Dial: invalid sets aria-invalid on the slider', async () => {
     expect(document.querySelector('[role="slider"]')!.getAttribute('aria-invalid')).toBe('true'),
   )
 })
+
+test('the shown value keeps the decimals it holds, not just the step’s', async () => {
+  const screen = await render(Dial, {
+    props: { modelValue: 0.25, step: 0.1, min: 0.25, max: 0.97 },
+  })
+  const shown = () => screen.container.querySelector('.ui-dial-value')!.textContent
+  await vi.waitFor(() => expect(shown()).toBe('0.25'))
+  await screen.rerender({ modelValue: 0.35 })
+  await vi.waitFor(() => expect(shown()).toBe('0.35'))
+  // On the step's precision it stays padded to it.
+  await screen.rerender({ modelValue: 0.5 })
+  await vi.waitFor(() => expect(shown()).toBe('0.5'))
+  await screen.rerender({ step: 0.25, modelValue: 0.5 })
+  await vi.waitFor(() => expect(shown()).toBe('0.50'))
+})
