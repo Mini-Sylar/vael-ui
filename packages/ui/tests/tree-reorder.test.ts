@@ -558,3 +558,44 @@ test('a filtered tree drops a row where it was shown, past a hidden sibling', as
   await userEvent.keyboard(' {ArrowDown} ')
   await vi.waitFor(() => expect(items.map((n) => n.value).join()).toBe('beta,plan,report'))
 })
+
+// Dropped "after" an expanded folder, a row lands past its children; the gap opened under the
+// folder row, between it and its first child.
+test('a row dropped after an expanded folder opens its gap past the children, where it lands', async () => {
+  const screen = await render(TreeReorderFixture)
+  rowFor(screen, 'folder').focus()
+  await userEvent.keyboard('{ArrowRight}')
+  await vi.waitFor(() => expect(rowFor(screen, 'f1')).not.toBeNull())
+  const row = rowFor(screen, 'a')
+  const box = row.getBoundingClientRect()
+  const folder = rowFor(screen, 'folder').getBoundingClientRect()
+  const pitch = rowFor(screen, 'f1').getBoundingClientRect().top - folder.top
+  const top = (value: string) => rowFor(screen, value).getBoundingClientRect().top
+  const x = box.left + 10
+  // The folder row's bottom tenth reads as "after" it.
+  const target = folder.top + folder.height * 0.9
+  row.dispatchEvent(
+    new PointerEvent('pointerdown', {
+      bubbles: true,
+      pointerId: 9,
+      button: 0,
+      clientX: x,
+      clientY: box.top + box.height / 2,
+    }),
+  )
+  for (const y of [box.top + box.height / 2 + 10, target - 10, target]) {
+    window.dispatchEvent(
+      new PointerEvent('pointermove', { bubbles: true, pointerId: 9, clientX: x, clientY: y }),
+    )
+    await new Promise(requestAnimationFrame)
+  }
+  // The children stay under the folder; the gap opens between f2 and z.
+  await vi.waitFor(() => {
+    expect(Math.round(top('f1') - top('folder'))).toBe(Math.round(pitch))
+    expect(Math.round(top('z') - top('f2'))).toBe(Math.round(2 * pitch))
+  })
+  window.dispatchEvent(
+    new PointerEvent('pointerup', { bubbles: true, pointerId: 9, clientX: x, clientY: target }),
+  )
+  await vi.waitFor(() => expect(shape(screen)).toBe('folder(f1,f2),a,z'))
+})

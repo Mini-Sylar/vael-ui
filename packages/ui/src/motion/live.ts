@@ -28,7 +28,7 @@ const shares = (key: string) =>
 /** A value from `animate` that's live, and how to read it; undefined for a fixed one. */
 function liveOf(raw: unknown): LiveEntry | undefined {
   if (isLive(raw)) return { read: () => toValue(raw as () => unknown) }
-  if (raw && typeof raw === 'object' && !Array.isArray(raw) && 'value' in raw) {
+  if (raw && typeof raw === 'object' && 'value' in raw) {
     const { value, spring } = raw as { value: unknown; spring?: Spring | SpringName | true }
     if (isLive(value)) return { read: () => toValue(value as () => unknown), spring }
   }

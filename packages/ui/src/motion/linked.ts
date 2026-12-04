@@ -6,11 +6,10 @@ import { onScopeDispose, watch } from 'vue'
 import type { ComputedRef } from 'vue'
 import { prefersReducedMotion } from '../composables/dom'
 import type { ResolvedMotion } from './context'
-import { isTimed } from './playable'
 import { resolveTiming, track } from './timing'
 import type { LinkedMotion, MotionTiming, MotionValues, Spring } from './types'
 import type { LinkedGesture } from './useComponentMotion'
-import { toKeyframe } from './values'
+import { isTimed, toKeyframe } from './values'
 
 const ID = 'ui-linked'
 // Reduced motion drops movement and keeps the rest.
@@ -31,15 +30,17 @@ const COMPOSITED = new Set(['opacity', 'transform', 'translate', 'scale', 'rotat
 
 /** The same keyframes as two animations: what the compositor can run, and the rest. */
 function animate(el: Element, frames: Keyframe[], options: KeyframeAnimationOptions): Animation[] {
-  const groups: [Keyframe[], Keyframe[]] = [[], []]
-  for (const frame of frames) {
-    const split: [Keyframe, Keyframe] = [{}, {}]
-    for (const [key, value] of Object.entries(frame))
-      if (key === 'offset') split[0].offset = split[1].offset = value as number
-      else split[COMPOSITED.has(key) ? 0 : 1][key] = value
-    groups[0].push(split[0])
-    groups[1].push(split[1])
-  }
+  // Each frame split in two, its offset in both.
+  const groups = [true, false].map((composited) =>
+    frames.map(
+      (frame) =>
+        Object.fromEntries(
+          Object.entries(frame).filter(
+            ([key]) => key === 'offset' || COMPOSITED.has(key) === composited,
+          ),
+        ) as Keyframe,
+    ),
+  )
   const has = (group: Keyframe[]) => group.some((f) => Object.keys(f).some((k) => k !== 'offset'))
   return groups.filter(has).map((group) => el.animate(group, { id: ID, ...options }))
 }
@@ -142,9 +143,10 @@ export function attach(
     },
     { flush: 'sync' },
   )
+  // Gone for good (unmounted while open): its hold goes at once.
   onScopeDispose(() => {
     const linked = resolved.value.linked
-    if (linked && open()) drop(owner, linked)
+    if (linked && open()) follow(owner, linked, false, { duration: 0 })
   })
 }
 
@@ -202,9 +204,4 @@ function settle(
     const top = holds.get(el)?.at(-1)
     if (top?.owner === owner) play(el, top.target, own(entry) ?? timing, spring)
   })
-}
-
-/** Gone for good (unmounted while open): its hold goes at once. */
-function drop(owner: object, linked: Record<string, LinkedMotion>): void {
-  follow(owner, linked, false, { duration: 0 })
 }

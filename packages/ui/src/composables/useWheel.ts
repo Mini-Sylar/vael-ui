@@ -459,7 +459,10 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
         moving = true
         settleRow = null
         heading.value = l.rowAt(sign > 0 ? l.hi : l.lo)
-        spring.set(sign > 0 ? l.hi : l.lo, { ...settle, velocity: sign * w * Math.E * stretch })
+        // Only what's left of the stretch: from already out, a full kick peaks 1.8 times as far.
+        const out = Math.max(0, sign > 0 ? px - l.hi : l.lo - px)
+        const kick = Math.max(0, stretch - out)
+        spring.set(sign > 0 ? l.hi : l.lo, { ...settle, velocity: sign * w * Math.E * kick })
       }
       return
     }

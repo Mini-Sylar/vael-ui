@@ -140,6 +140,9 @@ const PROPERTIES = new Set([
 ])
 const EASING_TOKEN = /^var\(--ui-(theme-)?ease-[a-z-]+(, var\(--ui-ease-[a-z-]+\))?\)$/
 const DURATION_TOKEN = /^(var\(--ui-duration-[a-z-]+\)|[a-z]+(-[a-z]+)*)$/
+// What a timed value and a step may hold; any other key is reported.
+const TIMED_KEYS = new Set(['value', 'spring', 'duration', 'easing', 'delay'])
+const STEP_KEYS = new Set(['to', 'after', 'delay', 'spring', 'duration', 'easing'])
 const cssName = (key: string) => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
 
 function inRange(value: unknown, min: number, max: number): value is number {
@@ -223,8 +226,10 @@ function values(input: unknown, path: string, issues: Issues): Data | undefined 
         : cssValue(key, v)
     if (isData(raw)) {
       // { value, …timing, delay }: one value with its own timing.
+      for (const extra of Object.keys(raw))
+        if (!TIMED_KEYS.has(extra)) issues.push(`${path}.${key}.${extra}: unknown`)
       if (!check(raw.value)) {
-        issues.push(`${path}.${key}.value: not a valid ${key}`)
+        issues.push(`${path}.${key}: its value is not a valid ${key}, so all of it is dropped`)
         continue
       }
       const timed: Data = { value: raw.value }
@@ -289,8 +294,16 @@ function target(input: unknown, path: string, issues: Issues): Data | undefined 
           const to = values(step.to, `${at}.to`, issues)
           if (to) parsed.to = to
         }
-        if (step.after !== undefined && moment(step.after)) parsed.after = step.after
-        if (step.delay !== undefined && inRange(step.delay, -2, 2)) parsed.delay = step.delay
+        if (step.after !== undefined) {
+          if (moment(step.after)) parsed.after = step.after
+          else issues.push(`${at}.after: a name or a moment like 'rows:60%'`)
+        }
+        if (step.delay !== undefined) {
+          if (inRange(step.delay, -2, 2)) parsed.delay = step.delay
+          else issues.push(`${at}.delay: -2–2 seconds`)
+        }
+        for (const extra of Object.keys(step))
+          if (!STEP_KEYS.has(extra)) issues.push(`${at}.${extra}: unknown`)
         return [parsed]
       })
     } else issues.push(`${path}.${key}: unknown`)

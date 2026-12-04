@@ -47,7 +47,7 @@ function entrance() {
 }
 
 const EASE = 'cubic-bezier(0.23, 1, 0.32, 1)'
-const SPRING = 'linear(0 0%, 0.019 1.9230769230769231%, '
+const SPRING = 'linear(0 0%, 0.012 2%, 0.043 4%, 0.087 6'
 const dialogLook = [
   'ui-dialog-close | opacity | 0.6 → 1 | 160ms +0ms | ease',
   `ui-dialog-overlay | opacity | 0 → 1 | 200ms +0ms | ${EASE}`,
@@ -80,8 +80,8 @@ const cases: Record<string, { view: View; look: string[] }> = {
       ),
     look: [
       ...dialogLook,
-      `ui-dialog-title | opacity | 0 → 1 | 429ms +0ms | ${SPRING}`,
-      `ui-dialog-title | translate | 0px 6px → none | 429ms +0ms | ${SPRING}`,
+      `ui-dialog-title | opacity | 0 → 1 | 412ms +0ms | ${SPRING}`,
+      `ui-dialog-title | translate | 0px 6px → none | 412ms +0ms | ${SPRING}`,
     ],
   },
   Drawer: {

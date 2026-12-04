@@ -1,8 +1,10 @@
 // MotionValues → WAAPI keyframes. Pure, so both builds can share or bundle it.
-import { isTimed } from './playable'
-import type { MotionTiming, MotionValues } from './types'
+import type { MotionTiming, MotionValues, TimedValue } from './types'
 
-export { isTimed }
+/** `{ value, …timing }` rather than a plain value or keyframes. playable.ts's twin: the states player loads without it. */
+export function isTimed(raw: unknown): raw is TimedValue<unknown> {
+  return typeof raw === 'object' && raw !== null && !Array.isArray(raw) && 'value' in raw
+}
 
 // What eases instead of springing: how it looks, not where or how big it is (as motion does).
 const FADES = /^(opacity|filter|boxShadow|fill|stroke|.*[cC]olor)$/
@@ -50,7 +52,9 @@ export function groupValues(values: MotionValues): ValueGroup[] {
 /** One keyframe from a state. `x` mirrors in right-to-left layouts. `axis` names where x and y go. */
 // Plain numbers: these stay numbers (a custom property's, as its syntax says), `rotate` is degrees,
 // and any other property is px.
-const UNITLESS = /^(--|opacity|scale|zIndex|order|flex|fontWeight|lineHeight|(fill|stroke)Opacity)/
+// Properties whose CSS value is a plain number, by their whole name (`flexBasis` is a length).
+const UNITLESS =
+  /^(--|(opacity|scale|zIndex|order|flex(Grow|Shrink)?|fontWeight|lineHeight|zoom|(fill|stroke|flood|stop)Opacity|columnCount|strokeMiterlimit|aspectRatio)$)/
 /** A value for a keyframe: `width: 100` is `100px`, `rotate: 45` is `45deg`. */
 export const cssValue = (key: string, value: unknown): string =>
   typeof value !== 'number' || UNITLESS.test(key)
@@ -79,9 +83,11 @@ export function toKeyframe(
     // `null`: no keyframe of its own, so it plays from where it is.
     if (value == null) continue
     if (key === 'blur') frame.filter = `blur(${px(value)})`
-    else
-      frame[camel(key)] =
-        key === 'opacity' && typeof value === 'number' ? value : cssValue(key, value)
+    else {
+      // The unit follows the property, however it's spelled: `'line-height': 2` is `2`.
+      const name = camel(key)
+      frame[name] = name === 'opacity' && typeof value === 'number' ? value : cssValue(name, value)
+    }
   }
   for (const key of TURNS) {
     const value = first(values[key])
@@ -91,18 +97,18 @@ export function toKeyframe(
   const x = first(values.x)
   const y = first(values.y)
   if (x != null || y != null) {
-    const mirrored = rtl && typeof x === 'number' ? -x : x
-    const moved = `${px(mirrored)} ${px(y)}`
-    if (axis === 'translate') frame.translate = moved
-    else turns.unshift(`translate(${moved.replace(' ', ', ')})`)
+    const mirrored = px(rtl && typeof x === 'number' ? -x : x)
+    if (axis === 'translate') frame.translate = `${mirrored} ${px(y)}`
+    else turns.unshift(`translate(${mirrored}, ${px(y)})`)
   }
   if (turns.length) frame.transform = turns.join(' ')
   const length = first(values.pathLength)
   const offset = first(values.pathOffset)
-  if (length != null) frame.strokeDasharray = `${length} ${first(values.pathSpacing) ?? 1}`
-  // A dash of no length still paints its round or square cap, a dot: nothing drawn shows nothing.
-  if (length != null && values.visibility == null)
-    frame.visibility = Number(length) === 0 ? 'hidden' : 'visible'
+  if (length != null) {
+    frame.strokeDasharray = `${length} ${first(values.pathSpacing) ?? 1}`
+    // A dash of no length still paints its round or square cap, a dot: nothing drawn shows nothing.
+    if (values.visibility == null) frame.visibility = Number(length) === 0 ? 'hidden' : 'visible'
+  }
   // Its own: keyframes of `pathOffset` alone play apart from a plain `pathLength`.
   if (length != null || offset != null) frame.strokeDashoffset = `${-Number(offset ?? 0)}`
   return frame
@@ -144,12 +150,12 @@ export function toKeyframes(
   // Lists of different lengths each spread over the whole run, as in Motion: `rotate: [-25, 0, 25]`
   // next to five opacity keyframes still turns through 0 halfway.
   if (lengths.some((n) => n !== lengths[0])) return spreadKeyframes(values, rtl, sequence)
-  const count = Math.max(...lengths)
+  const count = lengths[0]!
   const times = sequence.times?.length === count ? sequence.times : undefined
   return Array.from({ length: count }, (_, i) => {
     const step: Record<string, unknown> = {}
     for (const [key, raw] of Object.entries(values)) {
-      step[key] = Array.isArray(raw) ? raw[Math.min(i, raw.length - 1)] : raw
+      step[key] = Array.isArray(raw) ? raw[i] : raw
     }
     const easing = Array.isArray(sequence.easing) ? sequence.easing[i] : sequence.easing
     const frame: Keyframe = {
@@ -171,11 +177,12 @@ function spreadKeyframes(values: Record<string, unknown>, rtl: boolean, sequence
   const counts: Record<string, number> = {}
   for (const [key, raw] of Object.entries(values))
     if (Array.isArray(raw)) counts[out(key)] = Math.max(counts[out(key)] ?? 0, raw.length)
-  const offsets = new Set<number>()
+  // Exact offsets, one per place (1/3 from three keyframes and from four the same).
+  const offsets = new Map<string, number>()
   for (const n of Object.values(counts))
-    for (let i = 0; i < n; i++) offsets.add(+(i / (n - 1 || 1)).toFixed(6))
+    for (let i = 0; i < n; i++) offsets.set((i / (n - 1 || 1)).toFixed(6), i / (n - 1 || 1))
   const easing = typeof sequence.easing === 'string' ? sequence.easing : 'ease-in-out'
-  return [...offsets]
+  return [...offsets.values()]
     .sort((a, b) => a - b)
     .map((offset) => {
       const step: Record<string, unknown> = {}
@@ -217,13 +224,21 @@ export function splitFrame(frame: Keyframe): { moves: Keyframe; fades: Keyframe 
   return { moves, fades }
 }
 
-/** Only opacity survives reduced motion; movement and scale drop. */
+// What reduced motion keeps: fades and colours, as the CSS engine, `animate()` and states do.
+const KEPT_REDUCED = /^(opacity|fill|stroke|.*[cC]olor)$/
+/** @internal Whether reduced motion keeps this value: opacity and colours only. */
+export const keptReduced = (key: string): boolean => KEPT_REDUCED.test(key)
+
+/** Only opacity and colours survive reduced motion; movement, scale and blur drop. */
 export function reduceValues(values: MotionValues): MotionValues {
-  return values.opacity === undefined ? {} : { opacity: values.opacity }
+  return Object.fromEntries(
+    Object.entries(values).filter(([key]) => KEPT_REDUCED.test(key)),
+  ) as MotionValues
 }
 
-/** Entering or leaving under reduced motion: movement drops, and with no fade left it fades. */
+/** Entering or leaving under reduced motion: movement drops, and with no opacity left it fades. */
 export function reducePresence(values: MotionValues): MotionValues {
   const reduced = reduceValues(values)
-  return Object.keys(values).length && reduced.opacity === undefined ? { opacity: 0 } : reduced
+  if (Object.keys(values).length && reduced.opacity === undefined) reduced.opacity = 0
+  return reduced
 }

@@ -7,7 +7,6 @@ import { effectScope, onScopeDispose, shallowReactive, shallowRef, watch } from 
 import { prefersReducedMotion } from '../composables/dom'
 import { easingOf, resolveTiming, track } from './timing'
 import { springEasing } from './springEasing'
-import { isTimed } from './playable'
 import type {
   AnimateState,
   AnimateStates,
@@ -22,15 +21,22 @@ import { repeating } from './repeatPlan'
 // The rule that holds a pseudo-element's look loads with the first state that names one.
 let held: typeof import('./pseudoHold') | undefined
 const loadHeld = () => import('./pseudoHold').then((kit) => (held = kit))
-import { groupValues, preparePath, repeatOf, splitFrame, toKeyframe, toKeyframes } from './values'
+import {
+  groupValues,
+  isTimed,
+  keptReduced,
+  preparePath,
+  repeatOf,
+  splitFrame,
+  toKeyframe,
+  toKeyframes,
+} from './values'
 
 const STATE_ID = 'ui-state'
 const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)'
 const FADE_CAP = 250
 const ONCE_CAP = 600
 const WHERE: MotionWhere = { direction: 0, index: 0, count: 1 }
-// Reduced motion drops movement and keeps colour and opacity.
-const MOVES = new Set(['x', 'y', 'translate', 'scale', 'rotate', 'transform'])
 
 export type StateSpec = Record<string, PartValues<string>>
 
@@ -69,7 +75,8 @@ const withoutDurations = (plays: string) => plays.replace(/"duration":[^,}\]]+/g
 const sameButDuration = (a: string | undefined, b: string) =>
   a !== undefined && withoutDurations(a) === withoutDurations(b)
 
-function split(
+/** @internal A state's values: played once (keyframes) or held. Reduced motion keeps colour and opacity only. */
+export function split(
   raw: unknown,
   reduced: boolean,
   where: MotionWhere = WHERE,
@@ -78,7 +85,6 @@ function split(
   const once: Record<string, unknown> = {}
   const held: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(values ?? {})) {
-    if (reduced && MOVES.has(key)) continue
     // A pseudo-element's own values, split the same way.
     if (key in PSEUDO && typeof value === 'object' && !isTimed(value) && !Array.isArray(value)) {
       const inner = split(value, reduced)
@@ -86,6 +92,7 @@ function split(
       if (Object.keys(inner.held).length) held[key] = inner.held
       continue
     }
+    if (reduced && !keptReduced(key)) continue
     ;(Array.isArray(isTimed(value) ? value.value : value) ? once : held)[key] = value
   }
   return { once: once as MotionValues, held: held as MotionValues }

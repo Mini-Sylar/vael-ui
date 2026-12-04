@@ -1823,7 +1823,8 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
         intent,
         (value) => options.childCountOf?.(value) ?? 0,
       )
-      if (intent === 'inside') {
+      // "After" an expanded folder lands past its subtree too, so the gap opens there.
+      if (intent === 'inside' || (row && intent === 'after')) {
         // Open the gap where the row will actually appear — just past the
         // folder's visible subtree. Without this the whole "inside" mode is
         // motionless, and since the middle of every folder row resolves to

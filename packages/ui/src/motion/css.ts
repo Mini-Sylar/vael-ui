@@ -15,7 +15,7 @@ import { holdUnseen } from './ids'
 import type { TargetGroup } from './targets'
 import { DEFAULT_SPRING } from './springNames'
 import type { MotionTiming, MotionValues, Spring } from './types'
-import { isTimed } from './values'
+import { isTimed } from './playable'
 import { dev } from './warn'
 import { loading } from './styleKey'
 import { started } from './finish'
@@ -95,39 +95,34 @@ function plan(values: MotionValues, rtl: boolean): Plan {
           delay: raw.delay ?? 0,
         }
       : { delay: 0 }
+  const put = (prop: Prop, key: string, shown = String(value(at(key))), from = at(key)) => {
+    out[prop] = { value: shown, ...extra(from) }
+  }
   if ('x' in values || 'y' in values) {
     const x = value(at('x')) ?? 0
     const mirrored = rtl && typeof x === 'number' ? -x : x
-    out.translate = {
-      value: `${px(mirrored)} ${px(value(at('y')) ?? 0)}`,
-      ...extra(isTimed(at('x')) ? at('x') : at('y')),
-    }
-  } else if ('translate' in values)
-    out.translate = { value: String(value(at('translate'))), ...extra(at('translate')) }
-  if ('blur' in values)
-    out.filter = { value: `blur(${px(value(at('blur')))})`, ...extra(at('blur')) }
-  else if ('filter' in values)
-    out.filter = { value: String(value(at('filter'))), ...extra(at('filter')) }
-  for (const prop of ['opacity', 'scale', 'rotate'] as const)
-    if (prop in values) {
-      const v = value(at(prop))
+    put(
+      'translate',
+      'x',
+      `${px(mirrored)} ${px(value(at('y')) ?? 0)}`,
+      isTimed(at('x')) ? at('x') : at('y'),
+    )
+  } else if ('translate' in values) put('translate', 'translate')
+  if ('blur' in values) put('filter', 'blur', `blur(${px(value(at('blur')))})`)
+  else if ('filter' in values) put('filter', 'filter')
+  for (const key of ['opacity', 'scale', 'rotate', 'clipPath', 'backgroundColor', 'color'])
+    if (key in values) {
+      const v = value(at(key))
       // `rotate: 45` is degrees, as in the runtime engine.
-      out[prop] = {
-        value: prop === 'rotate' && typeof v === 'number' ? `${v}deg` : String(v),
-        ...extra(at(prop)),
-      }
+      put(
+        key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`) as Prop,
+        key,
+        key === 'rotate' && typeof v === 'number' ? `${v}deg` : String(v),
+      )
     }
-  if ('clipPath' in values)
-    out['clip-path'] = { value: String(value(at('clipPath'))), ...extra(at('clipPath')) }
-  if ('backgroundColor' in values)
-    out['background-color'] = {
-      value: String(value(at('backgroundColor'))),
-      ...extra(at('backgroundColor')),
-    }
-  if ('color' in values) out.color = { value: String(value(at('color'))), ...extra(at('color')) }
   if (prefersReducedMotion()) {
     // Movement and blur drop; opacity and colour stay.
-    for (const prop of PROPS) if (MOVES.has(prop) || prop === 'filter') delete out[prop]
+    for (const prop of [...MOVES, 'filter'] as const) delete out[prop]
     // Movement dropped and no fade left: it fades instead of popping in or out.
     if (Object.keys(values).length && !out.opacity) out.opacity = { value: '0', delay: 0 }
   }
@@ -153,7 +148,7 @@ function stage(
   if (process.env.NODE_ENV !== 'production') dev?.warnOwnTransition(el, Object.keys(steps))
   const exitMs = leaving ? tokenMs(el, 'var(--ui-duration-exit)') : 0
   const held: Staged['values'] = {}
-  const moving = PROPS.some((prop) => MOVES.has(prop) && steps[prop])
+  const moving = [...MOVES].some((prop) => steps[prop])
   // Colours only when they're yours to move: otherwise the part's own transitions for them stand.
   const list = PROPS.filter(
     (prop) => (prop !== 'background-color' && prop !== 'color') || steps[prop],
@@ -288,14 +283,10 @@ const shown = new WeakSet<Element>()
 function lookOf(el: Element): MotionValues {
   const style = getComputedStyle(el)
   const look: Record<string, string> = { opacity: style.opacity }
-  for (const [key, value] of [
-    ['translate', style.translate],
-    ['scale', style.scale],
-    ['rotate', style.rotate],
-    ['filter', style.filter],
-    ['clipPath', style.clipPath],
-  ] as const)
+  for (const key of ['translate', 'scale', 'rotate', 'filter', 'clipPath'] as const) {
+    const value = style[key]
     if (value && value !== 'none') look[key] = value
+  }
   return look as MotionValues
 }
 

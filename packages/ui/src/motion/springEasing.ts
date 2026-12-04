@@ -18,6 +18,9 @@ export interface MotionOptions {
 /** The drawer's spring: critically damped, so a flick never bounces past where it rests. */
 export const FLING_SPRING: IndicatorSpring = { damping: 1, response: 0.4 }
 
+// A spring with no damping rings forever: its curve ends here.
+const MAX_SECONDS = 30
+
 const cache = new Map<string, { easing: string; duration: number; arrival: number }>()
 
 // Settled once it's within this share of the distance and has all but stopped.
@@ -77,12 +80,13 @@ function sampleSpring(
 } {
   const dt = 1 / 240
   const samples: number[] = [0]
-  let state = { value: 0, velocity }
   let t = 0
   let arrival = -1
-  while (t < 5) {
-    state = stepSpring(state, 1, dt, spring.damping, spring.response)
+  // Until it settles; the cap only stops a spring with no damping, which never does.
+  while (t < MAX_SECONDS) {
     t += dt
+    // Where it is t seconds in, from rest at 0: exact, so no error builds up.
+    const state = stepSpring({ value: 0, velocity }, 1, t, spring.damping, spring.response)
     samples.push(state.value)
     if (arrival < 0 && state.value >= 0.98) arrival = t
     if (Math.abs(1 - state.value) < settled && Math.abs(state.velocity) < settled * 10) break
@@ -90,11 +94,12 @@ function sampleSpring(
   samples[samples.length - 1] = 1
   // About 60 points keeps the curve smooth and the string short.
   const stride = Math.max(1, Math.round(samples.length / 60))
-  const points: string[] = []
-  for (let i = 0; i < samples.length; i += stride) points.push(samples[i]!.toFixed(3))
-  if ((samples.length - 1) % stride !== 0) points.push('1')
+  // Three places, written short: `0.500` is `0.5`.
+  const points: number[] = []
+  for (let i = 0; i < samples.length; i += stride) points.push(+samples[i]!.toFixed(3))
+  if ((samples.length - 1) % stride !== 0) points.push(1)
   return {
-    easing: `linear(${points.map((point) => String(Number(point))).join(', ')})`,
+    easing: `linear(${points.join(', ')})`,
     duration: Math.round(t * 1000),
     arrival: Math.round((arrival < 0 ? t : arrival) * 1000),
   }
@@ -103,16 +108,11 @@ function sampleSpring(
 /** @internal The motion tokens that put drawers, toasts and numbers on one spring. Crossfades keep their own timing. */
 export function springTokens(spring: IndicatorSpring): Record<`--ui-${string}`, string> {
   const { easing, duration } = springEasing(spring)
-  const ms = `${duration}ms`
-  return {
-    '--ui-ease-drawer': easing,
-    '--ui-duration-drawer': ms,
-    '--ui-ease-toast': easing,
-    '--ui-duration-toast': ms,
-    '--ui-ease-pop': easing,
-    '--ui-ease-number': easing,
-    '--ui-duration-number': ms,
-    '--ui-ease-spring': easing,
-    '--ui-duration-spring': ms,
+  const tokens: Record<`--ui-${string}`, string> = {}
+  // Each easing, then its duration; `pop` keeps its own duration.
+  for (const name of ['drawer', 'toast', 'pop', 'number', 'spring']) {
+    tokens[`--ui-ease-${name}`] = easing
+    if (name !== 'pop') tokens[`--ui-duration-${name}`] = `${duration}ms`
   }
+  return tokens
 }

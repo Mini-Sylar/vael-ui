@@ -47,11 +47,9 @@ export function wheelLayout(input: WheelLayoutInput): WheelLayout {
     input.align === 'center' ? sizeOf(i) / 2 : input.align === 'end' ? sizeOf(i) : 0
   const sizeOf = (i: number) => Math.max(0, input.sizes?.[i] ?? input.size)
 
-  const start: number[] = []
   const anchor: number[] = []
   let at = 0
   for (let i = 0; i < n; i++) {
-    start.push(at)
     anchor.push(at + into(i))
     at += sizeOf(i) + input.gap
   }
@@ -124,12 +122,14 @@ export function wheelLayout(input: WheelLayoutInput): WheelLayout {
   function snapNear(px: number): number {
     if (!n) return 0
     const every = Math.max(1, Math.floor(input.slidesToScroll))
-    const row = Math.round(rowAt(clamp(px)) / every) * every
-    if (input.loop) return pxOf(row)
-    const best = [pxOf(Math.min(n - 1, Math.max(0, row)))]
-    if (input.containScroll) best.push(lo, hi)
     const target = clamp(px)
-    return clamp(best.reduce((a, b) => (Math.abs(b - target) < Math.abs(a - target) ? b : a)))
+    const at = rowAt(target) / every
+    // The rests either side, nearest in px: rounding the row misjudges unequal sizes.
+    const rows = [Math.ceil(at) * every, Math.floor(at) * every]
+    const best = rows.map((row) => pxOf(input.loop ? row : Math.min(n - 1, Math.max(0, row))))
+    if (!input.loop && input.containScroll) best.push(lo, hi)
+    const near = best.reduce((a, b) => (Math.abs(b - target) < Math.abs(a - target) ? b : a))
+    return input.loop ? near : clamp(near)
   }
 
   return { count: n, anchor, period, lo, hi, pitch, rowAt, pxOf, clamp, snapNear }

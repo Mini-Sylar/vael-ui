@@ -23,6 +23,23 @@ export function warnOwnTransition(el: Element, animated: string[]): void {
     )
 }
 
+/** A hook that returned nothing while its parts still move: it isn't waited on, so say how. */
+export function warnUnreturned(name: string, phase: string, parts: Element[]): void {
+  const warn = () =>
+    motionWarn(
+      `${name} ${phase}: something was still animating when the hook returned. Return the animation so ${name} waits: \`${phase}: (parts) => gsap.to(...)\`.`,
+    )
+  if (parts.some((el) => el.getAnimations?.().some((a) => a.playState === 'running'))) warn()
+  // A library that writes styles each frame (GSAP) shows no animation: its parts' inline
+  // styles changing a frame later give it away.
+  else if (typeof requestAnimationFrame !== 'undefined') {
+    const before = parts.map((el) => (el as HTMLElement).style?.cssText)
+    requestAnimationFrame(() => {
+      if (parts.some((el, i) => (el as HTMLElement).style?.cssText !== before[i])) warn()
+    })
+  }
+}
+
 /**
  * What moved and why, readable in DevTools. The component carries `data-motion` (which layers set
  * its motion), and each open or close is a measure on the Performance panel's Timings track.

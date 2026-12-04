@@ -716,9 +716,15 @@ function untransformed(el: Element): DOMRect {
 const HELD = 50
 
 const plain = (raw: unknown): unknown => (isTimed(raw) ? raw.value : raw)
+// Halfway to `rest`, in the value's own unit: `'50%'` is `'25%'`.
 const half = (raw: unknown, rest: number) => {
-  const n = Number.parseFloat(String(plain(raw)))
-  return Number.isFinite(n) ? rest + (n - rest) / 2 : undefined
+  const value = plain(raw)
+  const [, number, unit = ''] =
+    /^\s*(-?[\d.]+(?:e[-+]?\d+)?)([a-z%]*)\s*$/i.exec(String(value)) ?? []
+  const n = Number(number)
+  if (!Number.isFinite(n)) return undefined
+  const back = rest + (n - rest) / 2
+  return typeof value === 'number' || !unit ? back : `${back}${unit}`
 }
 
 /**
