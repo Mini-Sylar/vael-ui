@@ -155,6 +155,7 @@
 - **Tree, Sortable:** a row dragged above the list's first row goes first. Before, the pointer above every row read as space past the end, and the row went last.
 - **useWheel:** a tap, or a touch the browser cancels, that stops it mid-flight rests it on the nearest item and reports `onSettle`. Before, it stayed between two items. One mouse-wheel notch settles once, after it has come to rest. A key press, `goTo` or a drag during a wheel scroll is no longer undone by the scroll's pending snap. An element that already exists when `useWheel` runs is measured before its rows are placed, and a tap leaves the element's own `user-select` alone.
 - **useDrag:** a tap that catches a thrown element reports `onRest` where it stopped, as a press off the `handle` does.
+- **usePanZoom:** content swapped for a new element (a `v-if` or `:key` on the photo) zooms around the right point. Before, the new element scaled from its centre and drifted to a corner. It also measures the content's layout box, so a zoom or reset while the content is still flying in, or while a dialog scales open, centres it.
 - **usePanZoom:** a tap that catches content coming back from past an edge, or a pinch giving back from past `maxScale`, still lets it return inside its limits.
 - **useDragSelect:** with `spring`, a click while the band is settling ends that band. Before, `isDragging` stayed `true` and the band stayed on screen.
 - **mapRange:** an input range that runs downward (`[100, 0]`) maps along the line. Before, it returned the first output for every value.

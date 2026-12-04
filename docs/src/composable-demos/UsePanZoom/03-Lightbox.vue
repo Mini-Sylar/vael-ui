@@ -43,13 +43,16 @@
       />
       <div ref="outer" class="lightbox-drag">
         <div ref="stage" class="lightbox-stage" aria-label="Zoomable photo">
-          <div
-            v-if="current"
-            :key="current.id"
-            v-animate="{ layoutId: current.id }"
-            class="photo lightbox-photo"
-            :style="{ background: current.bg }"
-          />
+          <!-- usePanZoom moves the frame and the flight moves the photo, so they never fight. -->
+          <div class="lightbox-frame">
+            <div
+              v-if="current"
+              :key="current.id"
+              v-animate="{ layoutId: current.id }"
+              class="photo lightbox-photo"
+              :style="{ background: current.bg }"
+            />
+          </div>
         </div>
       </div>
       <div class="lightbox-bar">
@@ -161,10 +164,11 @@ void drag
   overflow: hidden;
   cursor: grab;
 }
-.lightbox-photo {
+.lightbox-frame {
   inline-size: min(92vw, calc(78dvh * 4 / 3));
-  block-size: auto;
   aspect-ratio: 4 / 3;
+}
+.lightbox-photo {
   box-shadow: 0 20px 60px -20px rgb(0 0 0 / 0.6);
 }
 .lightbox-bar {

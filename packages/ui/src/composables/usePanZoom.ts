@@ -94,10 +94,24 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
   const springs = () => gestureSprings(toValue(options.el), toValue(options.spring))
   const contentEl = () => toValue(options.content) ?? toValue(options.el)?.firstElementChild ?? null
 
+  // The element we last wrote to: a v-if or :key swap brings a new one, which needs the origin too.
+  let styled: HTMLElement | null = null
+  const unstyle = () => {
+    if (!styled) return
+    styled.style.translate = ''
+    styled.style.scale = ''
+    styled.style.transformOrigin = ''
+    styled = null
+  }
   // Written straight to the content, so a frame renders nothing.
   const write = () => {
     const el = contentEl() as HTMLElement | null
     if (!el) return
+    if (el !== styled) {
+      unstyle()
+      el.style.transformOrigin = '0 0'
+      styled = el
+    }
     el.style.translate = x.value || y.value ? `${x.value}px ${y.value}px` : ''
     el.style.scale = scale.value === 1 ? '' : String(scale.value)
   }
@@ -126,6 +140,7 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
     const el = toValue(options.el)
     const content = contentEl() as HTMLElement | null
     if (!el || !content) return
+    if (content !== styled) write()
     box = { w: el.clientWidth, h: el.clientHeight }
     // Its own size and its place in the box, without the move and scale we put on it (scaled from
     // its top left, so they only shift where it is). Measured, so an SVG works as well as a div.
@@ -135,6 +150,16 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
     base = {
       x: c.left - e.left - el.clientLeft - x.value,
       y: c.top - e.top - el.clientTop - y.value,
+    }
+    // A layout flight or a scaling ancestor moves it on screen, not in layout: trust the layout.
+    if (content instanceof HTMLElement && content.offsetParent === el) {
+      const at = { x: content.offsetLeft, y: content.offsetTop }
+      const own = { w: content.offsetWidth, h: content.offsetHeight }
+      const off = (a: number, b: number) => Math.abs(a - b) > 1
+      if (off(at.x, base.x) || off(at.y, base.y) || off(own.w, size.w) || off(own.h, size.h)) {
+        base = at
+        size = own
+      }
     }
   }
   // The range the content's translate may take at scale `s`: inside the box when it is bigger,
@@ -582,8 +607,7 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
       if (!el) return
       const previous = el.style.touchAction
       el.style.touchAction = 'none'
-      const content = contentEl() as HTMLElement | null
-      if (content) content.style.transformOrigin = '0 0'
+      write()
       el.addEventListener('pointerdown', onPointerdown)
       el.addEventListener('wheel', onWheel, { passive: false })
       el.addEventListener('click', onClickCapture, true)
@@ -618,11 +642,7 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
         el.removeEventListener('gesturechange', onGesturechange)
         el.removeEventListener('gestureend', onGestureend)
         observer?.disconnect()
-        if (content) {
-          content.style.translate = ''
-          content.style.scale = ''
-          content.style.transformOrigin = ''
-        }
+        unstyle()
       })
     },
     { immediate: true, flush: 'post' },

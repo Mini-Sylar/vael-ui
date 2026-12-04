@@ -374,3 +374,37 @@ test('with wheelPan, a plain wheel pans the content instead of scrolling the pag
   el.dispatchEvent(zoom)
   expect(pz.scale.value).toBeGreaterThan(1)
 })
+
+test('a new content element (a :key swap) gets the origin, and the zoom stays centred', () => {
+  const { el, inner, pz } = setup({}, { w: 100, h: 50 })
+  inner.style.cssText += '; position: absolute; left: 50px; top: 25px'
+  pz.zoomTo(1.5, { animate: false })
+  const next = inner.cloneNode() as HTMLElement
+  next.style.translate = ''
+  next.style.scale = ''
+  next.style.transformOrigin = ''
+  inner.replaceWith(next)
+  pz.reset({ animate: false })
+  pz.zoomTo(2, { animate: false })
+  expect(next.style.transformOrigin).toBe('0px 0px')
+  const r = next.getBoundingClientRect()
+  const box = el.getBoundingClientRect()
+  expect(Math.round(r.left + r.width / 2 - box.left)).toBe(100)
+  expect(Math.round(r.top + r.height / 2 - box.top)).toBe(50)
+})
+
+test('it measures the layout box, not one a layout flight or a scaled ancestor has moved', () => {
+  const { el, inner, pz } = setup({}, { w: 100, h: 50 })
+  inner.style.cssText += '; position: absolute; left: 50px; top: 25px'
+  // A flight half-way, on the content's own transform, and a dialog scaling in around the box.
+  inner.style.transform = 'translate(30px, 10px) scale(0.5)'
+  const host = document.createElement('div')
+  host.style.scale = '0.8'
+  el.replaceWith(host)
+  host.append(el)
+  pz.zoomTo(2, { animate: false })
+  // 200 x 100 at scale 2 fills the box exactly: moved back by its own place, 50 and 25.
+  expect([pz.x.value, pz.y.value]).toEqual([-50, -25])
+  pz.reset({ animate: false })
+  expect([pz.x.value + 0, pz.y.value + 0]).toEqual([0, 0])
+})
