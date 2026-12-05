@@ -149,7 +149,8 @@
     "vaporLibrariesIntro": "Les composants d'une bibliothèque qui n'est pas conçue pour Vapor, comme un jeu d'icônes, n'affichent rien seuls dans une app Vapor. Installe aussi le <code>vaporInteropPlugin</code> de Vue : <code>createVaporApp(App).use(vaporInteropPlugin)</code>.",
     "vaporForceIntro": "Pour ne pas écrire l’attribut <code>vapor</code> dans chaque fichier, activez <code>features.vapor</code> dans <code>{'@'}vitejs/plugin-vue</code> 6.0.8 ou plus récent. Chaque composant <code>&lt;script setup&gt;</code> de votre app est alors compilé en Vapor :",
     "vaporMixTitle": "Combiner les deux versions",
-    "vaporMixIntro": "Une app VDOM peut aussi accueillir des composants Vapor, pour passer une app existante à Vapor quelques composants à la fois. Gardez <code>createApp</code>, installez le <code>vaporInteropPlugin</code> de Vue, et importez depuis <code>'vael-ui/vapor'</code> dans les composants marqués <code>vapor</code>. Pour une nouvelle app, choisissez une seule version. Un composant marqué <code>vapor</code> importe aussi les directives comme <code>vTooltip</code> depuis <code>'vael-ui/vapor'</code>, car <code>app.directive</code> ne les enregistre que pour les composants VDOM."
+    "vaporMixIntro": "Une app VDOM peut aussi accueillir des composants Vapor, pour passer une app existante à Vapor quelques composants à la fois. Gardez <code>createApp</code>, installez le <code>vaporInteropPlugin</code> de Vue, et importez depuis <code>'vael-ui/vapor'</code> dans les composants marqués <code>vapor</code>. Pour une nouvelle app, choisissez une seule version. Un composant marqué <code>vapor</code> importe aussi les directives comme <code>vTooltip</code> depuis <code>'vael-ui/vapor'</code>, car <code>app.directive</code> ne les enregistre que pour les composants VDOM.",
+    "darkModeSection": "Une section peut avoir son propre schéma : <code>useColorScheme({'{'} local: true {'}'})</code> le bascule de la même façon, transition et sauvegarde comprises, et son <code>mode</code> va au <code>&lt;ConfigProvider :color-scheme=\"mode\"&gt;</code> de cette section. Sur <code>'system'</code>, elle suit la page."
   },
   "animation": {
     "title": "Personnaliser le mouvement",
@@ -396,6 +397,210 @@
     "mergingNote": "Chaque classe de partie <code>ui.*</code> dans l'arborescence passe désormais par <code>twMerge</code>.",
     "mergingTitle": "Fusionner des classes avec tailwind-merge"
   },
+  "theming": {
+    "nav": {
+      "theming": "Thèmes",
+      "overview": "Vue d'ensemble",
+      "colours": "Couleurs",
+      "darkMode": "Mode sombre",
+      "components": "Composants",
+      "gallery": "Galerie",
+      "reference": "Référence"
+    },
+    "mode": "Couleurs, mode sombre et styles des composants",
+    "overview": {
+      "eyebrow": "Thème ConfigProvider",
+      "title": "Thématiser votre app",
+      "lede": "Passez un objet à <code>ConfigProvider</code> pour définir les couleurs de votre app, son mode sombre et l'apparence de n'importe quel composant. TypeScript vérifie chaque clé, et chaque valeur est du CSS simple.",
+      "startTitle": "Ajouter un thème",
+      "startBody": "Écrivez le thème comme un objet simple et passez-le au <code>ConfigProvider</code> à la racine de votre app. Avec <code>satisfies UiTheme</code>, TypeScript signale une clé mal orthographiée et votre éditeur suggère les clés valides.",
+      "startResult": "Chaque composant dans le provider utilise maintenant le thème. Cet aperçu est en direct :",
+      "configTitle": "Placer le thème sur ConfigProvider",
+      "configBody": "<code>ConfigProvider</code> est le composant qui transforme votre objet de thème en styles. Il les applique à chaque composant vael-ui qu'il contient, y compris les dialogues, menus et toasts rendus ailleurs dans la page. Un thème que vous ne passez pas à un <code>ConfigProvider</code> n'a aucun effet.",
+      "configRoot": "La plupart des apps ont besoin d'un seul provider, à la racine, autour de tout.",
+      "nestedTitle": "Donner un autre thème à une section",
+      "nestedBody": "Pour donner à une section sa propre apparence, entourez-la d'un second <code>ConfigProvider</code>. La section hérite du thème extérieur, et les clés que vous définissez sur le provider intérieur remplacent celles de l'extérieur.",
+      "nestedApp": "L'app, dans le thème extérieur",
+      "nestedSection": "Une section, avec deux clés remplacées",
+      "configMore": "{link} liste ce que le provider définit d'autre, comme la taille, le mouvement et la langue.",
+      "configMoreLink": "La page ConfigProvider",
+      "tourTitle": "Lire le guide",
+      "card": {
+        "colours": "Couleurs de marque, couleurs de page et de surface, rayon des coins et police.",
+        "darkMode": "Les couleurs que vael-ui inverse pour vous, et celles que vous définissez vous-même.",
+        "components": "Stylez n'importe quel composant par ses parties, états, variantes et tailles.",
+        "gallery": "Onze thèmes, chacun montré sur chaque composant.",
+        "reference": "Les parties, états, variantes et tailles de chaque composant."
+      },
+      "fitsTitle": "Choisir entre le thème, la prop ui et les variables CSS",
+      "fitsBody": "Un thème s'applique à chaque composant dans son provider. Pour un changement plus ciblé, utilisez l'outil de ce tableau :",
+      "want": "Pour changer",
+      "reach": "Utilisez",
+      "fits": {
+        "rebrand": {
+          "want": "Les couleurs, les coins et la police dans toute l'app",
+          "reach": "Les clés de couleur, <code>radius</code> et <code>fontFamily</code>."
+        },
+        "component": {
+          "want": "Chaque bouton, champ ou card",
+          "reach": "Les parties de ce composant dans le thème."
+        },
+        "section": {
+          "want": "Une section de l'app",
+          "reach": "Un second <code>ConfigProvider</code> autour de la section. Il hérite du thème extérieur, et ses propres clés sont prioritaires."
+        },
+        "instance": {
+          "want": "Une instance d'un composant",
+          "reach": "La prop <code>ui</code> de l'instance, ou une classe."
+        },
+        "classes": {
+          "want": "Les classes utilitaires de chaque instance",
+          "reach": "<code>theme.button.ui</code>, qui a la même forme que la prop <code>ui</code>."
+        },
+        "variable": {
+          "want": "Une variable, depuis du CSS simple",
+          "reach": "Les variables <code>--ui-*</code>."
+        }
+      },
+      "fitsVariablesLink": "Styles et couches de cascade",
+      "fitsVariablesNote": "{link} liste chaque variable."
+    },
+    "colours": {
+      "title": "Définir les couleurs, les coins et la police",
+      "intro": "La plupart des thèmes n'ont besoin que des clés de cette page. Commencez par votre couleur de marque, puis changez les couleurs de page, de surface et de texte si votre design le demande.",
+      "brandTitle": "Commencer par votre couleur de marque",
+      "brandBody": "Mettez votre couleur de marque dans <code>primary</code>. Les boutons, les anneaux de focus et les éléments sélectionnés l'utilisent. vael-ui en déduit aussi sa teinte au survol et une couleur de texte qui reste lisible dessus.",
+      "brandOthers": "<code>danger</code>, <code>success</code>, <code>warning</code> et <code>info</code> fonctionnent de la même façon pour les erreurs, les confirmations, les avertissements et les notices. <code>radius</code> définit l'arrondi des coins, et <code>fontSize</code> la taille de base du texte.",
+      "brandCost": "Un thème avec seulement ces sept clés n'ajoute aucun JavaScript. Toute autre clé charge un fichier supplémentaire de 5 Ko la première fois que vous l'utilisez. Avec le rendu serveur, les styles du thème sont dans le HTML, donc le premier rendu est déjà thématisé.",
+      "neutralTitle": "Changer les couleurs de page, de surface et de texte",
+      "neutralBody": "Chaque clé est le nom d'une variable CSS sans <code>--ui-</code>, en camelCase, donc <code>textMuted</code> définit <code>--ui-text-muted</code>. Vous pouvez utiliser n'importe quelle couleur CSS : une valeur hex, <code>oklch()</code> ou l'une de vos propres variables avec <code>var()</code>.",
+      "key": "Clé",
+      "used": "Où elle sert",
+      "keys": {
+        "background": "La page derrière votre contenu. Les composants vael-ui ne l'utilisent pas, vous l'appliquez donc vous-même.",
+        "primary": "Votre couleur de marque, utilisée par le bouton principal, les anneaux de focus et les éléments sélectionnés.",
+        "text": "Le texte courant.",
+        "textMuted": "Le texte secondaire, comme les légendes, les placeholders et les indications.",
+        "surface": "Le fond des cards, dialogues, popovers, menus et champs.",
+        "muted": "Un fond clair pour les boutons secondaires, les barres d'onglets, les lignes survolées et les badges.",
+        "border": "Bordures et séparateurs.",
+        "danger": "Boutons destructifs et messages d'erreur.",
+        "mutedHover": "Le fond muted au survol. Si vous l'omettez, vael-ui le déduit de muted.",
+        "borderStrong": "Une bordure plus foncée pour les contrôles et les cards. Si vous l'omettez, vael-ui la déduit de border.",
+        "panelShadow": "L'ombre sous les cards, dialogues et popovers.",
+        "fontFamily": "La police de tout ce qui se trouve dans le provider."
+      },
+      "varsTitle": "Ajouter vos propres couleurs",
+      "varsBody": "<code>vars</code> définit vos propres variables CSS dans le provider, pour que vos parties et le CSS de votre app partagent une même valeur. Chaque nom commence par <code>--</code> :",
+      "varsDark": "vael-ui n'inverse pas vos variables en mode sombre. Donnez à chacune une valeur sombre dans <code>dark.vars</code>, ou construisez-la à partir d'une clé qui change, comme <code>color-mix(in oklab, var(--ui-surface) 90%, black)</code>.",
+      "backgroundTitle": "Appliquer vous-même le fond de page",
+      "backgroundBody": "Les composants vael-ui n'utilisent pas <code>background</code>, donc votre page garde sa propre couleur tant que vous n'appliquez pas la clé. Mettez <code>background: var(--ui-background)</code> sur un élément dans le provider. La variable n'est pas définie hors du provider."
+    },
+    "dark": {
+      "title": "Prendre en charge le mode sombre",
+      "intro": "Écrivez votre thème pour le mode clair. En mode sombre, vael-ui inverse la luminosité de <code>background</code>, <code>surface</code>, <code>muted</code>, <code>text</code>, <code>textMuted</code> et <code>border</code>, et garde leur teinte.",
+      "brandTitle": "Définir vos couleurs de marque pour le mode sombre",
+      "brandBody": "vael-ui ne change pas <code>primary</code>, <code>danger</code>, <code>success</code>, <code>warning</code> ni <code>info</code> en mode sombre, car la bonne luminosité dépend de votre marque. Définissez leurs valeurs sombres dans <code>dark</code>. Il accepte les mêmes clés de couleur, et ses valeurs remplacent les valeurs inversées.",
+      "tryIt": "Pour voir l'aperçu changer, passez ce site en mode sombre avec le bouton de l'en-tête.",
+      "switchTitle": "Choisir quand le mode sombre est actif",
+      "switchBody": "Le mode sombre suit le réglage du système d'exploitation. Si votre app a son propre interrupteur, mettez <code>data-theme=\"dark\"</code> ou <code>data-theme=\"light\"</code> sur l'élément <code>html</code>.",
+      "fixedTitle": "Utiliser un seul schéma",
+      "fixedBody": "Si vous avez conçu un thème pour un seul schéma, mettez <code>colorScheme</code> à <code>'dark'</code> ou <code>'light'</code>. Il s'affiche alors dans ce schéma quel que soit celui de la page : vos couleurs telles qu'écrites, celles de vael-ui pour ce schéma là où vous n'en avez défini aucune, et les barres de défilement et inputs natifs assortis."
+    },
+    "components": {
+      "title": "Styler un composant",
+      "intro": "Quand une clé de couleur ne suffit pas, stylez directement un composant. Écrivez le nom du composant, puis l'une de ses parties, puis des propriétés CSS en camelCase.",
+      "partsTitle": "Styler une partie",
+      "partsBody": "Une partie est un élément d'un composant, comme le <code>root</code> d'un bouton ou l'<code>indicator</code> d'une barre d'onglets. Les parties portent les mêmes noms que dans la prop <code>ui</code> du composant.",
+      "partsReference": "{link} liste les parties de chaque composant. Quelques parties n'existent que dans un thème, comme <code>progress.ringTrack</code>, la piste d'une progression circulaire, que <code>progress.track</code> ne style pas.",
+      "partsReferenceLink": "La référence",
+      "typed": "TypeScript vérifie chaque nom. Un composant, une partie, un état, une variante ou une taille mal orthographié fait échouer <code>vue-tsc</code>, et votre éditeur suggère les noms valides.",
+      "variables": "Dans une partie, utilisez les variables, comme <code>var(--ui-primary)</code>, plutôt que de répéter une valeur hex. La partie change alors avec le mode sombre comme le reste du thème.",
+      "buttonFill": "Un bouton peint son fond et sa bordure sur son <code>::before</code>. Le <code>background</code> et le <code>borderColor</code> d'un thème sur <code>button.root</code> définissent <code>--ui-button-bg</code> et <code>--ui-button-border</code>, donc une classe à vous qui définit ces variables l'emporte toujours.",
+      "statesTitle": "Styler un état",
+      "statesBody": "Ajoutez un état dans une partie pour styler la partie quand elle est dans cet état. Les états portent leurs noms HTML et ARIA.",
+      "state": "État",
+      "when": "S'applique quand",
+      "states": {
+        "hover": "Le pointeur est sur la partie.",
+        "active": "Vous appuyez sur la partie.",
+        "focus": "La partie a le focus clavier.",
+        "disabled": "Le contrôle est désactivé.",
+        "checked": "Une case à cocher, un radio, un switch ou un segment est activé.",
+        "indeterminate": "Une case à cocher est partiellement cochée.",
+        "selected": "Un onglet, une option ou une ligne est sélectionné.",
+        "pressed": "Un bouton bascule est activé.",
+        "current": "L'élément est la page ou l'étape actuelle.",
+        "open": "Le panneau du déclencheur est ouvert.",
+        "invalid": "Le champ n'a pas passé la validation.",
+        "highlighted": "Le clavier ou le pointeur est sur l'option dans une liste.",
+        "dragging": "Vous faites glisser l'élément."
+      },
+      "statesEnvironment": "Quatre autres clés fonctionnent dans n'importe quelle partie : <code>dark</code>, <code>reducedMotion</code>, <code>reducedTransparency</code> et <code>highContrast</code>. Chacune s'applique tant que ce mode ou ce réglage système est actif. Les trois dernières fonctionnent aussi dans un état, comme dans <code>hover: {'{'} reducedMotion: {'{'} translate: 'none' {'}'} {'}'}</code>. Les états s'appliquent toujours dans le même ordre, quel que soit l'ordre dans lequel vous les écrivez, donc un onglet sélectionné reste sélectionné pendant que vous le survolez et un contrôle désactivé a toujours l'air désactivé.",
+      "pseudoTitle": "Styler ::before et ::after",
+      "pseudoBody": "Dans une partie, <code>'::before'</code> et <code>'::after'</code> stylent les pseudo-éléments de la partie, nommés comme en CSS. Ils acceptent les mêmes propriétés que la partie, et fonctionnent dans un état et dans les quatre clés ci-dessus. vael-ui définit <code>content: ''</code> pour vous, donc l'élément apparaît dès que vous le stylez. Définissez <code>content</code> vous-même pour afficher du texte.",
+      "pseudoDemo": "Ce thème dessine une ligne sous un champ. La ligne s'étend depuis le centre tant que le champ a le focus :",
+      "pseudoAnimate": "Pour animer un pseudo-élément, mettez-y une <code>transition</code> et changez une valeur dans un état, comme le fait la démo. Pour une boucle, nommez ses étapes dans les <code>keyframes</code> du thème et utilisez le nom dans <code>animation</code>. Les keyframes de chaque provider lui sont propres, donc deux thèmes peuvent chacun avoir un <code>shine</code>. Le <code>motion</code> d'un composant anime ce que le thème dessine avec la même clé <code>'::after'</code>, et <code>animate()</code> accepte <code>pseudoElement: '::after'</code>.",
+      "pseudoTakenIntro": "Quelques parties utilisent déjà leurs pseudo-éléments. Vos styles s'ajoutent à ceux de vael-ui, alors vérifiez ceux-ci avant de les utiliser :",
+      "pseudoTaken": {
+        "p1": "<strong>Le <code>::before</code> du bouton</strong> est la boîte visible du bouton. Un <code>background</code>, <code>border</code> ou <code>boxShadow</code> sur <code>button.root</code> y est dessiné pour vous, et <code>'::before'</code> style cette même boîte. Son <code>::after</code> est à vous, sur les boutons d'icône aussi.",
+        "p2": "<strong>Le <code>::after</code> d'une Card cliquable</strong> couvre la card pendant que vous appuyez dessus, pour qu'un appui l'atteigne encore pendant que la card rétrécit. Pour une décoration qui doit rester en place, utilisez <code>'::before'</code>."
+      },
+      "variantsTitle": "Styler une variante ou une taille",
+      "variantsBody": "Sous <code>variant</code> et <code>size</code>, utilisez les valeurs qu'acceptent les props du composant lui-même. Stylez ensuite les parties de la même façon.",
+      "useTitle": "Exécuter du code sur une partie",
+      "useBody": "Certains effets demandent du JavaScript, comme le ripple de cet aperçu. <code>use</code> accepte une fonction que vael-ui appelle avec l'élément de la partie quand l'élément apparaît. Si votre fonction renvoie une autre fonction, vael-ui appelle celle-ci quand l'élément est retiré. Mettez <code>use: false</code> dans une variante pour l'ignorer là.",
+      "useNote": "<code>use</code> est expérimental, et sa façon de trouver les éléments peut changer dans une version ultérieure.",
+      "limitsTitle": "Ce qu'un thème ne peut pas faire",
+      "limits": {
+        "l1": "Une valeur doit être une valeur CSS simple. vael-ui ignore toute valeur qui contient une accolade, une balise HTML ou <code>url()</code>, et affiche un avertissement en développement.",
+        "l2": "<code>radius</code> s'applique à chaque composant. Pour donner un autre rayon à un composant, définissez <code>borderRadius</code> sur sa partie."
+      }
+    },
+    "gallery": {
+      "title": "Galerie de thèmes",
+      "lede": "Onze thèmes, chacun montré dans le type d'app qui lui convient : paiements, mail, une boutique, un assistant, un tableau bien-être, un téléphone. Chacun est un seul objet passé à ConfigProvider. Choisissez-en un, essayez son app, puis vérifiez chaque composant avec.",
+      "ledeGuide": "Un thème est un objet passé à ConfigProvider. {link} explique chaque clé.",
+      "ledeLink": "Le guide des thèmes",
+      "theme": "Thème",
+      "scheme": "Changer le schéma de couleurs de la fenêtre",
+      "dark": "Couleurs sombres",
+      "auto": "Inversées",
+      "themeOwn": "Celles du thème",
+      "view": "Vue",
+      "names": {
+        "standard": "Par défaut",
+        "ledger": "Ledger",
+        "candy": "Candy",
+        "material": "Material",
+        "google": "Google",
+        "metro": "Metro",
+        "skeuomorphic": "Skeuomorphique",
+        "soft": "Soft",
+        "brutalist": "Brutaliste",
+        "github": "GitHub",
+        "android": "Android",
+        "classic": "Classique",
+        "vaelOs": "Vael OS"
+      },
+      "usedTitle": "Où va chaque couleur",
+      "usedHint": "Pointez une clé pour la peindre en rose partout où elle sert. Appuyez dessus pour la garder peinte.",
+      "sourceTitle": "Source du thème",
+      "sourceBody": "Voici le fichier complet du thème. Copiez-le dans votre app et changez ce dont vous avez besoin.",
+      "app": "L'app",
+      "components": "Chaque composant"
+    },
+    "reference": {
+      "title": "Référence des thèmes",
+      "intro": "Cette page liste ce qu'un thème peut styler dans chaque composant : ses parties, ses états, et ses valeurs de variante et de taille. La clé d'un composant est son nom en camelCase, comme <code>datePicker</code>.",
+      "filter": "Filtrer par composant ou partie",
+      "empty": "Aucun composant ni aucune partie ne correspond à « {query} ».",
+      "parts": "Parties",
+      "states": "États",
+      "variants": "Variantes",
+      "sizes": "Tailles"
+    }
+  },
   "taxonomy": {
     "actions": "Actes",
     "dataDisplay": "Affichage des données",
@@ -636,7 +841,8 @@
       "useScrollProgress": "Progression du défilement de 0 à 1, pour un mouvement lié au défilement.",
       "settled": "Attend la fin du mouvement, dans les tests.",
       "useHoverIndicator": "Le surlignage glissant au survol, pour vos propres listes.",
-      "useTabIndicator": "L'indicateur glissant derrière Tabs et SelectButton."
+      "useTabIndicator": "L'indicateur glissant derrière Tabs et SelectButton.",
+      "useScrollLength": "Jusqu'où il peut défiler, en px."
     },
     "nav": {
       "motion": "Animation",
@@ -1626,6 +1832,230 @@
         "useField": "<code>useField(() => props.name)</code> : un champ du formulaire parent, par son nom.",
         "msg": "<code>msg(key, params?, fallback?)</code> : un message de votre propre catalogue, pour un schéma ou une règle.",
         "validator": "Depuis <code>vael-form/validator</code> : une map <code>validate</code> sous forme de Standard Schema."
+      }
+    }
+  },
+  "agentDocs": {
+    "nav": {
+      "agent": "Agent UI",
+      "overview": "Vue d’ensemble"
+    },
+    "mode": "Des écrans que vos utilisateurs demandent",
+    "eyebrow": "vael-agent",
+    "title": "Agent UI",
+    "lede": "vael-agent permet à un assistant IA de votre app Vue de répondre avec des écrans que les gens peuvent utiliser : un tableau qu’ils peuvent trier, un calendrier qu’ils peuvent faire glisser, un formulaire de réglages qui enregistre. Le modèle écrit chaque écran en JSON. vael-agent l’affiche avec vael-ui et vos propres composants, charge ses données via votre API et exécute votre code quand quelqu’un clique.",
+    "stepsTitle": "Comment une demande devient un écran",
+    "steps": [
+      "Une personne demande quelque chose à votre assistant, par exemple « Montre les réservations en attente cette semaine ».",
+      "Le modèle appelle l’outil <code>render_a2ui</code> avec l’écran en JSON : les composants à afficher et les lignes dont chacun a besoin.",
+      "vael-agent vérifie le JSON. S’il y a une erreur, le modèle la corrige au cours du même tour.",
+      "<code>AgentScreen</code> affiche l’écran pendant que le JSON arrive en flux, et le remplit avec les lignes issues de vos propres appels d’API. Le modèle ne voit jamais les lignes.",
+      "Quand quelqu’un clique sur un bouton ou fait glisser une barre, votre code enregistre la modification, et l’écran se met à jour."
+    ],
+    "quickTitle": "Voir un écran écrit par un modèle",
+    "quickBody": "Un modèle a écrit cet écran pour un petit hôtel. Cette page envoie en flux le JSON du modèle à <code>AgentScreen</code> et lui passe des réservations d’exemple. Faites glisser une barre pour changer les dates d’un client : la page enregistre la modification, et le toast propose Undo.",
+    "setup": {
+      "title": "Mettre en place",
+      "intro": "Vous ajoutez un fichier partagé, un outil sur votre serveur et un composant sur votre page.",
+      "install": "Installez vael-agent. Il nécessite vael-ui 0.6 ou une version ultérieure.",
+      "shared": "Décrivez vos données et vos actions dans un fichier que votre serveur et votre page importent tous deux.",
+      "server": "Donnez au modèle l’outil et le prompt.",
+      "page": "Affichez chaque écran avec <code>AgentScreen</code>. Passez-lui les lignes que votre page charge déjà, et enregistrez les actions avec votre propre code."
+    },
+    "why": {
+      "title": "Ce que vael-agent vous apporte",
+      "items": [
+        "<strong>Vos propres composants</strong> : enregistrez un calendrier ou toute autre vue que vous avez déjà créée, et le modèle peut la placer sur un écran avec toutes ses fonctions et ses contrôles de permissions.",
+        "<strong>Les données restent dans votre app</strong> : le modèle demande les lignes par nom de source et par filtre. <code>AgentScreen</code> les remplit à partir de vos propres appels d’API, avec les contrôles de permissions que ces appels exécutent déjà.",
+        "<strong>Des écrans vérifiés</strong> : chaque écran est vérifié avant son affichage, y compris les règles de design, comme un seul titre, un seul bouton principal et aucune erreur avant la saisie. Le modèle corrige les échecs au cours du même tour.",
+        "<strong>Typé</strong> : un nom de source ou d’action mal orthographié fait échouer votre vérification de types.",
+        "<strong>Aucun code généré</strong> : un écran est du JSON que des composants connus affichent, donc seul votre code s’exécute dans le navigateur.",
+        "<strong>Des standards ouverts</strong> : les écrans sont des messages A2UI issus d’un outil <code>render_a2ui</code>, donc n’importe quel modèle et n’importe quelle bibliothèque d’agents peut les produire. Le moteur de rendu fonctionne dans les apps VDOM et Vapor."
+      ]
+    },
+    "tourTitle": "Chapitres du guide",
+    "card": {
+      "start": "Décrivez votre app, donnez l’outil au modèle et affichez les écrans qu’il écrit.",
+      "data": "Décrivez vos données et passez les lignes que votre page charge déjà.",
+      "actions": "Enregistrez ce que les gens modifient sur un écran, avec un toast qui propose Undo.",
+      "components": "Laissez le modèle placer vos propres composants sur les écrans.",
+      "chat": "Affichez des écrans dans un chat : les plus anciens repliés, chacun pouvant s’agrandir en plein écran.",
+      "api": "Chaque option de defineCatalog et de AgentScreen.",
+      "how": "Ce que vael-agent vérifie, comment il affiche un composant et ce qu’il exclut."
+    },
+    "chapters": {
+      "eyebrow": "Guide Agent UI · {n} sur {total}",
+      "start": {
+        "title": "Prise en main",
+        "intro": "La configuration comporte trois étapes : décrire votre app, donner l’outil au modèle et afficher les écrans qu’il écrit.",
+        "install": {
+          "title": "Installer le paquet",
+          "body": "Installez vael-agent dans une app qui utilise vael-ui 0.6 ou une version ultérieure."
+        },
+        "describe": {
+          "title": "Décrire votre app",
+          "body": "<code>defineCatalog</code> liste vos sources de données et les actions que les gens peuvent effectuer. Placez-le dans un fichier que votre serveur et votre page importent tous deux."
+        },
+        "server": {
+          "title": "Donner l’outil au modèle",
+          "body": "Ajoutez <code>catalog.tool</code> aux outils de votre agent, avec <code>catalog.check</code> comme gestionnaire. Ajoutez <code>catalog.prompt()</code> à ses prompts système : il apprend au modèle les composants, vos sources et vos actions."
+        },
+        "page": {
+          "title": "Afficher l’écran",
+          "body": "Affichez un <code>AgentScreen</code> pour chaque appel d’outil. Passez-lui les arguments de l’appel au fur et à mesure qu’ils arrivent en flux, les lignes de chaque source et un gestionnaire pour les actions."
+        },
+        "vapor": {
+          "title": "L’utiliser dans une app Vapor",
+          "body": "Dans une app Vapor, importez depuis <code>vael-agent/vapor</code>. Si votre app résout les paquets avec la condition <code>vapor</code>, comme le fait une configuration Vapor de vael-ui, <code>vael-agent</code> choisit le build Vapor de lui-même."
+        },
+        "lazy": {
+          "title": "Ce qu’il ajoute à votre app",
+          "body": "Importer vael-agent n’ajoute presque rien à votre app, et votre serveur peut importer le même fichier. Le moteur de rendu et la bibliothèque A2UI, environ 140 Ko compressés, se téléchargent la première fois qu’un écran apparaît. Chaque composant vael-ui qu’un écran utilise se télécharge quand il sert pour la première fois, et les composants que votre app charge déjà ne sont pas téléchargés à nouveau."
+        }
+      },
+      "data": {
+        "title": "Vos données",
+        "intro": "Le modèle ne voit jamais vos lignes. Il les demande par nom de source, avec des filtres, des regroupements et des tris, et <code>AgentScreen</code> répond à partir des lignes que vous lui passez.",
+        "sources": {
+          "title": "Décrire vos sources",
+          "body": "Donnez à chaque source une description d’une ligne et ses champs. Le type d’un champ est <code>text</code>, <code>number</code>, <code>boolean</code>, <code>date</code>, <code>money</code> ou <code>percent</code>. Pour un champ avec une courte liste de valeurs, listez plutôt les valeurs, pour que le modèle puisse filtrer avec elles."
+        },
+        "rows": {
+          "title": "Passer vos lignes",
+          "body": "Donnez à <code>AgentScreen</code> les lignes de chaque source : le tableau que votre page a déjà chargé, ou une fonction qui le charge. Votre API décide ce que la personne a le droit de voir. <code>AgentScreen</code> filtre, regroupe, compte et trie les lignes dans le navigateur, et met l’écran à jour quand elles changent."
+        },
+        "live": {
+          "title": "Des filtres qui relancent la requête",
+          "body": "Quand un contrôle écrit dans un chemin que lit le <code>where</code> d’une requête, l’écran relance cette requête. Choisissez une chambre pour filtrer le tableau."
+        },
+        "large": {
+          "title": "Grands tableaux",
+          "body": "Une fonction reçoit les filtres de la requête sous la forme <code>where</code>. Envoyez-les à votre API pour ne charger que les lignes correspondantes."
+        }
+      },
+      "actions": {
+        "title": "Enregistrement",
+        "intro": "Les boutons, les glissements et les interrupteurs d’un écran envoient des actions. Votre code enregistre la modification, et l’écran se met à jour.",
+        "define": {
+          "title": "Lister vos actions",
+          "body": "Nommez chaque action dans <code>defineCatalog</code> et indiquez les valeurs qu’elle prend. Le modèle utilise uniquement les actions que vous listez."
+        },
+        "handler": {
+          "title": "Gérer les actions",
+          "body": "<code>AgentScreen</code> appelle votre gestionnaire <code>&#64;action</code> avec le nom et les valeurs de l’action. Enregistrez la modification avec votre code existant. Quand le gestionnaire se termine, l’écran recharge ses lignes."
+        },
+        "undo": {
+          "title": "Proposer Undo pour les modifications réversibles",
+          "body": "Confirmez une réservation : la modification s’enregistre immédiatement, et le toast propose Undo. Un bouton de danger exige toujours un dialogue de confirmation, que les vérifications de vael-agent imposent."
+        },
+        "settings": {
+          "title": "Enregistrer les réglages au fil des modifications",
+          "body": "Switch, SelectButton et Rating envoient leur action après le changement de valeur, avec la nouvelle valeur."
+        }
+      },
+      "components": {
+        "title": "Vos composants",
+        "intro": "Les écrans que vous avez déjà créés sont souvent la meilleure réponse à une demande. Enregistrez vos composants, et le modèle peut les placer sur un écran avec leur chargement de données, leur édition et leurs contrôles de permissions inchangés.",
+        "define": {
+          "title": "Décrire vos composants",
+          "body": "Listez chaque composant dans <code>defineCatalog</code>. Indiquez quand le modèle doit l’utiliser, et donnez ses props avec les mêmes types que les champs."
+        },
+        "pass": {
+          "title": "Passer les composants Vue",
+          "body": "Donnez les composants à <code>AgentScreen</code> sous les mêmes noms."
+        },
+        "live": {
+          "title": "Un composant enregistré sur un écran",
+          "body": "<code>RoomCard</code> est un simple composant Vue de cette page. L’écran choisit le composant et la chambre, et le composant charge et affiche le reste."
+        },
+        "props": {
+          "title": "Garder des props petites",
+          "body": "Le modèle écrit les props en JSON, donc limitez-les aux identifiants et aux options. Votre composant charge ses propres données, comme ailleurs dans votre app."
+        }
+      },
+      "chat": {
+        "title": "Dans un chat",
+        "intro": "Les écrans apparaissent généralement dans une conversation. Affichez chaque écran sous le message qui l’a demandé, et laissez les gens l’agrandir en pleine fenêtre.",
+        "inline": {
+          "title": "Dernier écran ouvert, les précédents repliés",
+          "body": "Le dernier écran s’affiche en ligne. Les écrans précédents se replient sur leur titre et se démontent, et en ouvrir un l’affiche de nouveau avec des données à jour. Expand ouvre la carte dans un dialogue plein écran."
+        },
+        "expand": {
+          "title": "Agrandir un écran en pleine fenêtre",
+          "body": "La vue agrandie est un <code>Dialog</code> maximisé. La carte porte un <code>layoutId</code> de <code>v-animate</code>, donc elle s’anime entre sa place dans le chat et le dialogue. La route reste la même, et le chat reste ouvert derrière le dialogue."
+        },
+        "fold": {
+          "title": "Pourquoi les écrans précédents se démontent",
+          "body": "Chaque écran est une page complète de composants. Ne garder que le dernier monté maintient la réactivité des longues conversations."
+        }
+      },
+      "api": {
+        "title": "Référence de l’API",
+        "intro": "vael-agent comporte une fonction et un composant, tous deux importés depuis <code>vael-agent</code>, ou depuis <code>vael-agent/vapor</code> dans une app Vapor. Votre serveur peut aussi les importer : <code>AgentScreen</code> ne charge son moteur de rendu qu’à l’apparition du premier écran.",
+        "defineCatalog": {
+          "title": "defineCatalog()",
+          "body": "Décrit votre app : ses sources de données, ses actions, vos propres composants et toute instruction supplémentaire pour le modèle. Elle renvoie <code>catalog</code>, que votre serveur et votre page utilisent."
+        },
+        "tool": {
+          "title": "catalog.tool",
+          "body": "La définition de l’outil <code>render_a2ui</code> : un nom, une description pour le modèle et un schéma JSON. Enregistrez-la dans votre bibliothèque d’agents. TanStack AI, le SDK OpenAI et le SDK Anthropic acceptent tous le schéma JSON."
+        },
+        "check": {
+          "title": "catalog.check()",
+          "body": "Vérifie un appel d’outil par rapport aux composants et aux règles de design. Utilisez-la comme gestionnaire de l’outil, pour que le modèle lise les erreurs et corrige l’écran."
+        },
+        "prompt": {
+          "title": "catalog.prompt()",
+          "body": "Renvoie le prompt système : les règles des écrans, les composants, vos sources et vos actions. <code>locale</code> définit la langue des libellés sur les écrans."
+        },
+        "AgentScreen": {
+          "title": "AgentScreen",
+          "body": "Affiche un écran. <code>args</code> accepte les arguments de l’appel d’outil, sous forme de texte pendant le flux ou d’objet. <code>data</code> accepte les lignes de chaque source, ou une fonction qui les charge. <code>components</code> accepte vos composants Vue, et <code>&#64;action</code> reçoit le nom et les valeurs de chaque action."
+        }
+      },
+      "how": {
+        "title": "Comment ça marche",
+        "intro": "Ce chapitre présente ce sur quoi vael-agent repose, ce qu’il vérifie et ce qu’il laisse à votre app.",
+        "standards": {
+          "title": "Fondé sur A2UI et AG-UI",
+          "body": "Les écrans sont des messages <a href=\"https://a2ui.org\">A2UI</a> 1.0, traités par la bibliothèque de référence A2UI, et l’outil suit le <code>render_a2ui</code> d’AG-UI. vael-agent ajoute ce dont une app a besoin par-dessus :",
+          "items": [
+            "Un moteur de rendu Vue pour les apps VDOM et Vapor, avec un seul pont pour chaque composant",
+            "Un catalogue généré à partir de vael-ui, pour que chaque prop, slot et événement reste à jour",
+            "Des requêtes, pour que les lignes viennent de votre app",
+            "Vos propres composants à côté de ceux de vael-ui",
+            "Des vérifications de design que chaque écran doit passer"
+          ]
+        },
+        "catalog": {
+          "title": "Le catalogue de composants",
+          "body": "Le catalogue liste chaque composant vael-ui, avec des props sous forme de valeurs ou de chemins de données, des v-model sous forme de liaisons bidirectionnelles et des événements sous forme d’actions. vael-agent ajoute des éléments de page : Page, Panes, Stat, et Canvas avec Bar, Label et Line pour les chronologies et les cartes de chaleur."
+        },
+        "checks": {
+          "title": "Vérifications de design",
+          "body": "vael-agent vérifie la structure de chaque écran par rapport au catalogue, puis applique les règles de design, et chaque échec indique sa correction. Les règles incluent :",
+          "items": [
+            "Un seul titre et un seul bouton principal par écran",
+            "Une largeur étroite pour les formulaires et les réglages",
+            "Aucune erreur avant que la personne ait saisi quoi que ce soit",
+            "Des boutons de danger uniquement dans un dialogue de confirmation",
+            "Aucune carte dans une autre carte",
+            "Les actions qui exigent une sélection restent désactivées tant qu’il n’y en a pas"
+          ]
+        },
+        "render": {
+          "title": "Comment un composant est affiché",
+          "body": "<code>AgentScreen</code> lit chaque composant, résout ses valeurs par rapport aux données de l’écran, lie les valeurs bidirectionnelles avec v-model et les actions comme écouteurs, puis affiche le composant vael-ui avec ses enfants dans ses slots. Le même pont affiche chaque composant."
+        },
+        "limits": {
+          "title": "Ce que vael-agent exclut",
+          "body": "Ces éléments restent hors des écrans, volontairement :",
+          "items": [
+            "Exécuter du code : un écran est une donnée affichée par des composants connus",
+            "Collecter des mots de passe, des codes ou des fichiers : gardez-les dans vos propres formulaires",
+            "Afficher des chiffres inventés par le modèle : chaque chiffre vient d’une requête"
+          ]
+        }
       }
     }
   },

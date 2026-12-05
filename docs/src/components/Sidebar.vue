@@ -131,6 +131,7 @@ import { NEW_COMPOSABLES, composableCategories } from '../composablesTaxonomy'
 import {
   composableValue,
   GUIDE_ROUTES,
+  AGENT_LINK,
   FORMS_LINK,
   MOTION_LINK,
   THEMING_LINK,
@@ -165,7 +166,7 @@ const sidebarMode = shallowRef<DocsMode>(modeFor(route.name, 'components') ?? 'c
 // A mode switch moves the way the switcher reads: a mode further along comes in from the right,
 // one before it from the left. The old list goes first (`swap: 'wait'`), so two never overlap.
 // Never on the first render: no page loads moving.
-const ORDER: DocsMode[] = ['components', 'composables', 'motion', 'forms', 'theming']
+const ORDER: DocsMode[] = ['components', 'composables', 'motion', 'forms', 'theming', 'agent']
 const switched = shallowRef(false)
 let step = 1
 watch(sidebarMode, (now, before) => {
@@ -186,7 +187,7 @@ const swap = () => ({
 // In the components' sidebar, the Motion row is marked like a link: it opens its own section.
 const leavesSection = (value: unknown) =>
   sidebarMode.value === 'components' &&
-  (value === MOTION_LINK || value === FORMS_LINK || value === THEMING_LINK)
+  (value === MOTION_LINK || value === FORMS_LINK || value === THEMING_LINK || value === AGENT_LINK)
 
 // Switching modes takes you there: back to the last component or composable you read, or to
 // the section's first page. A reload then lands where the switch took you.
@@ -212,6 +213,7 @@ function goToMode(mode: DocsMode) {
   if (mode === 'motion') return router.push({ name: 'motion-overview' })
   if (mode === 'forms') return router.push({ name: 'forms-overview' })
   if (mode === 'theming') return router.push({ name: 'theming-overview' })
+  if (mode === 'agent') return router.push({ name: 'agent-overview' })
   if (mode === 'composables') {
     const name = remembered('composable') ?? composableCategories[0]!.items[0]!
     return router.push({ name: 'composable', params: { name } })

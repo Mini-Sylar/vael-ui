@@ -4,6 +4,7 @@ import { allComposables } from './composablesTaxonomy'
 import { DIRECTIVES } from './directivesTaxonomy'
 import { MOTION_CHAPTERS } from './motionChapters'
 import { FORMS_CHAPTERS } from './formsChapters'
+import { AGENT_CHAPTERS } from './agentChapters'
 
 // Pages live at their folder (/forms/), the address the server answers without a redirect.
 const withSlash = (path: string) => (path.endsWith('/') || path.includes('(') ? path : `${path}/`)
@@ -115,6 +116,17 @@ const pages: RouteRecordRaw[] = [
     name: 'forms-api',
     component: () => import('./pages/forms/FormsApi.vue'),
   },
+  {
+    path: '/agent',
+    name: 'agent-overview',
+    component: () => import('./pages/agent/AgentOverview.vue'),
+  },
+  // The Agent UI guide's chapters share one page, driven by agentChapters.ts.
+  ...AGENT_CHAPTERS.map((chapter) => ({
+    path: chapter.path,
+    name: chapter.routeName,
+    component: () => import('./pages/agent/AgentChapter.vue'),
+  })),
   {
     path: '/theming',
     name: 'theming-overview',

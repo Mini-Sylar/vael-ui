@@ -34,6 +34,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   PhCaretUpDown,
+  PhMagicWand,
   PhCheck,
   PhFunction,
   PhPalette,
@@ -84,6 +85,12 @@ const items = computed(() => [
     value: 'theming',
     icon: PhPalette,
     description: t('theming.mode'),
+  },
+  {
+    label: t('agentDocs.nav.agent'),
+    value: 'agent',
+    icon: PhMagicWand,
+    description: t('agentDocs.mode'),
   },
 ])
 const current = computed(() => items.value.find((item) => item.value === mode.value)!)

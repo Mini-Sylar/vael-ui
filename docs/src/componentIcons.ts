@@ -1,6 +1,7 @@
 import { defineComponent, h } from 'vue'
 import type { Component } from 'vue'
 import PhPaletteSvg from '@phosphor-icons/core/assets/regular/palette.svg?raw'
+import PhMagicWandSvg from '@phosphor-icons/core/assets/regular/magic-wand.svg?raw'
 import PhTextboxSvg from '@phosphor-icons/core/assets/regular/textbox.svg?raw'
 import PhArrowsClockwiseSvg from '@phosphor-icons/core/assets/regular/arrows-clockwise.svg?raw'
 import PhArrowsOutLineHorizontalSvg from '@phosphor-icons/core/assets/regular/arrows-out-line-horizontal.svg?raw'
@@ -88,6 +89,7 @@ function regular(svg: string): Component {
 }
 
 const PhPalette = regular(PhPaletteSvg)
+const PhMagicWand = regular(PhMagicWandSvg)
 const PhTextbox = regular(PhTextboxSvg)
 const PhArrowsClockwise = regular(PhArrowsClockwiseSvg)
 const PhArrowsOutLineHorizontal = regular(PhArrowsOutLineHorizontalSvg)
@@ -228,9 +230,10 @@ export const componentIcons: Record<string, Component> = {
   PullToRefresh: PhArrowsClockwise,
   Dock: PhLayout,
   Sortable: PhDotsSixVertical,
-  // Guides with an icon: the AI agent skill is unlike the rest, and Motion, Forms and Theming, as in the mode switcher.
+  // Guides with an icon: the AI agent skill is unlike the rest, and Motion, Forms, Theming and Agent UI, as in the mode switcher.
   'guide:guide-skill': PhSparkle,
   'guide:motion-overview': PhWaveSine,
   'guide:forms-overview': PhTextbox,
   'guide:theming-overview': PhPalette,
+  'guide:agent-overview': PhMagicWand,
 }

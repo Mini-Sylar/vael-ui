@@ -20,6 +20,7 @@
     "gsap": "^3.15.1",
     "motion-v": "^2.13.0",
     "shiki": "^4.6.0",
+    "vael-agent": "link:../../vael-agent",
     "vael-form": "0.0.6",
     "vael-ui": "workspace:*",
     "vee-validate": "^4.15.1",

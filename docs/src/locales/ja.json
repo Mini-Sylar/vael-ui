@@ -186,7 +186,8 @@
     "vaporForceIntro": "すべてのファイルに <code>vapor</code> 属性を書かずに済ませるには、<code>{'@'}vitejs/plugin-vue</code> 6.0.8 以降で <code>features.vapor</code> を有効にします。アプリ内のすべての <code>&lt;script setup&gt;</code> コンポーネントが Vapor としてコンパイルされます:",
     "vaporMixTitle": "両方のビルドを併用する",
     "vaporMixIntro": "VDOM アプリの中で Vapor コンポーネントを使うこともできるので、既存のアプリを少しずつ Vapor に移せます。<code>createApp</code> はそのままにして Vue の <code>vaporInteropPlugin</code> を登録し、<code>vapor</code> を付けたコンポーネントでは <code>'vael-ui/vapor'</code> からインポートします。新しいアプリでは、どちらか一方のビルドを選んでください。<code>vapor</code> を付けたコンポーネントでは、<code>vTooltip</code> などのディレクティブも <code>'vael-ui/vapor'</code> からインポートします。<code>app.directive</code> で登録したディレクティブは VDOM コンポーネントにしか届かないためです。",
-    "vaporTitle": "Vue Vapor のサポート"
+    "vaporTitle": "Vue Vapor のサポート",
+    "darkModeSection": "1 つのセクションだけ独自の配色にもできます。<code>useColorScheme({'{'} local: true {'}'})</code> は同じように切り替え、リビールと保存も含みます。その <code>mode</code> は、そのセクションの <code>&lt;ConfigProvider :color-scheme=\"mode\"&gt;</code> に渡します。<code>'system'</code> のときはページに従います。"
   },
   "globalSetup": {
     "allTogetherIntro": "4 つすべてを、アプリのルートテンプレートに一度だけマウントします。<code>ConfigProvider</code> を使わない場合:",
@@ -402,6 +403,210 @@
     "mergingIntro": "すべてのコンポーネントは、パーツごとのクラスを指定する <code>ui</code> prop を受け取ります（例：<code>:ui=\"{'{'} root: 'my-class' {'}'}\"</code>）。そこで競合する Tailwind ユーティリティを <code>tailwind-merge</code> と同じ方法（プロパティごとに最後の指定が優先）で解決するには、一度だけ設定します:",
     "mergingNote": "これで、ツリー内のすべての <code>ui.*</code> パーツクラスが <code>twMerge</code> を通るようになります。",
     "mergingTitle": "tailwind-merge を使用したクラスのマージ"
+  },
+  "theming": {
+    "nav": {
+      "theming": "テーマ",
+      "overview": "概要",
+      "colours": "色",
+      "darkMode": "ダークモード",
+      "components": "コンポーネント",
+      "gallery": "ギャラリー",
+      "reference": "リファレンス"
+    },
+    "mode": "色、ダークモード、コンポーネントのスタイル",
+    "overview": {
+      "eyebrow": "ConfigProvider のテーマ",
+      "title": "アプリにテーマを付ける",
+      "lede": "<code>ConfigProvider</code> にオブジェクトを 1 つ渡すと、アプリの色、ダークモード、どのコンポーネントの見た目も設定できます。TypeScript がすべてのキーをチェックし、値はすべて素の CSS です。",
+      "startTitle": "テーマを追加する",
+      "startBody": "テーマを素のオブジェクトとして書き、アプリのルートにある <code>ConfigProvider</code> に渡します。<code>satisfies UiTheme</code> を付けると、TypeScript がキーのスペルミスを報告し、エディターが有効なキーを候補に出します。",
+      "startResult": "これで、プロバイダー内のすべてのコンポーネントがテーマを使います。このプレビューは実際に動いています。",
+      "configTitle": "テーマを ConfigProvider に渡す",
+      "configBody": "<code>ConfigProvider</code> は、テーマのオブジェクトをスタイルに変えるコンポーネントです。その内側にあるすべての vael-ui コンポーネントに適用され、ページの別の場所に描画されるダイアログ、メニュー、トーストにも適用されます。<code>ConfigProvider</code> に渡していないテーマは効果がありません。",
+      "configRoot": "ほとんどのアプリでは、ルートですべてを囲むプロバイダーが 1 つあれば十分です。",
+      "nestedTitle": "一部のセクションだけテーマを変える",
+      "nestedBody": "あるセクションだけ見た目を変えるには、そのセクションを 2 つ目の <code>ConfigProvider</code> で囲みます。セクションは外側のテーマを引き継ぎ、内側のプロバイダーで設定したキーが外側のキーを置き換えます。",
+      "nestedApp": "外側のテーマのアプリ",
+      "nestedSection": "キーを 2 つ置き換えたセクション",
+      "configMore": "サイズ、モーション、ロケールなど、プロバイダーが設定するほかの項目は{link}にあります。",
+      "configMoreLink": "ConfigProvider のページ",
+      "tourTitle": "ガイド",
+      "card": {
+        "colours": "ブランドカラー、ページと面の色、角丸、フォント。",
+        "darkMode": "vael-ui が反転してくれる色と、自分で設定する色。",
+        "components": "どのコンポーネントも、パーツ、状態、バリアント、サイズごとにスタイルを付けます。",
+        "gallery": "11 個のテーマを、それぞれすべてのコンポーネントで表示します。",
+        "reference": "すべてのコンポーネントのパーツ、状態、バリアント、サイズ。"
+      },
+      "fitsTitle": "テーマ、ui プロップ、CSS 変数の使い分け",
+      "fitsBody": "テーマはプロバイダー内のすべてのコンポーネントに適用されます。もっと狭い範囲を変えるときは、この表の方法を使います。",
+      "want": "変えたいもの",
+      "reach": "使うもの",
+      "fits": {
+        "rebrand": {
+          "want": "アプリ全体の色、角丸、フォント",
+          "reach": "色のキー、<code>radius</code>、<code>fontFamily</code>。"
+        },
+        "component": {
+          "want": "すべてのボタン、フィールド、カード",
+          "reach": "テーマでのそのコンポーネントのパーツ。"
+        },
+        "section": {
+          "want": "アプリの 1 つのセクション",
+          "reach": "セクションを囲む 2 つ目の <code>ConfigProvider</code>。外側のテーマを引き継ぎ、自身のキーが優先されます。"
+        },
+        "instance": {
+          "want": "コンポーネントの 1 つのインスタンス",
+          "reach": "そのインスタンスの <code>ui</code> プロップ、またはクラス。"
+        },
+        "classes": {
+          "want": "すべてのインスタンスのユーティリティクラス",
+          "reach": "<code>theme.button.ui</code>。<code>ui</code> プロップと同じ形です。"
+        },
+        "variable": {
+          "want": "素の CSS から 1 つの変数",
+          "reach": "<code>--ui-*</code> 変数。"
+        }
+      },
+      "fitsVariablesLink": "スタイルとカスケードレイヤー",
+      "fitsVariablesNote": "すべての変数は{link}にあります。"
+    },
+    "colours": {
+      "title": "色、角丸、フォントを設定する",
+      "intro": "ほとんどのテーマは、このページのキーだけで足ります。まずブランドカラーを設定し、デザインに必要ならページ、面、テキストの色を変えます。",
+      "brandTitle": "ブランドカラーから始める",
+      "brandBody": "<code>primary</code> にブランドカラーを設定します。ボタン、フォーカスリング、選択中の項目がこれを使います。vael-ui はホバー時の色と、その上で読みやすいテキスト色も自動で求めます。",
+      "brandOthers": "<code>danger</code>、<code>success</code>、<code>warning</code>、<code>info</code> も同じように、エラー、確認、警告、お知らせに使われます。<code>radius</code> は角の丸さ、<code>fontSize</code> は基本の文字サイズを設定します。",
+      "brandCost": "この 7 つのキーだけのテーマは JavaScript を増やしません。それ以外のキーは、最初に使ったときに 5 KB のファイルを 1 つ追加で読み込みます。サーバーレンダリングでは、テーマのスタイルが HTML に含まれるので、最初の描画からテーマが適用されています。",
+      "neutralTitle": "ページ、面、テキストの色を変える",
+      "neutralBody": "各キーは CSS 変数名から <code>--ui-</code> を除いて camelCase にしたものです。たとえば <code>textMuted</code> は <code>--ui-text-muted</code> を設定します。値には CSS の色なら何でも使えます。16 進数の値、<code>oklch()</code>、<code>var()</code> で参照する自分の変数などです。",
+      "key": "キー",
+      "used": "使われる場所",
+      "keys": {
+        "background": "コンテンツの背後にあるページ。vael-ui のコンポーネントは使わないので、自分で適用します。",
+        "primary": "ブランドカラー。メインのボタン、フォーカスリング、選択中の項目で使われます。",
+        "text": "本文のテキスト。",
+        "textMuted": "キャプション、プレースホルダー、ヒントなどの補助テキスト。",
+        "surface": "カード、ダイアログ、ポップオーバー、メニュー、フィールドの塗り。",
+        "muted": "セカンダリボタン、タブのストリップ、ホバー中の行、バッジに使う淡い塗り。",
+        "border": "枠線と区切り線。",
+        "danger": "破壊的な操作のボタンとエラーメッセージ。",
+        "mutedHover": "ホバー中の muted の塗り。省略すると vael-ui が muted から求めます。",
+        "borderStrong": "コントロールとカードに使う濃い枠線。省略すると vael-ui が border から求めます。",
+        "panelShadow": "カード、ダイアログ、ポップオーバーの下の影。",
+        "fontFamily": "プロバイダー内のすべてに使うフォント。"
+      },
+      "varsTitle": "自分の色を追加する",
+      "varsBody": "<code>vars</code> はプロバイダー内に自分の CSS 変数を設定するので、パーツとアプリの CSS で 1 つの値を共有できます。名前はそれぞれ <code>--</code> で始めます。",
+      "varsDark": "vael-ui はダークモードで自分の変数を反転しません。それぞれに <code>dark.vars</code> でダーク用の値を設定するか、<code>color-mix(in oklab, var(--ui-surface) 90%, black)</code> のように、変化するキーから作ります。",
+      "backgroundTitle": "ページの背景は自分で適用する",
+      "backgroundBody": "vael-ui のコンポーネントは <code>background</code> を使わないので、キーを適用するまでページは元の色のままです。プロバイダー内の要素に <code>background: var(--ui-background)</code> を設定してください。この変数はプロバイダーの外では定義されていません。"
+    },
+    "dark": {
+      "title": "ダークモードに対応する",
+      "intro": "テーマはライトモード用に書きます。ダークモードでは、vael-ui が <code>background</code>、<code>surface</code>、<code>muted</code>、<code>text</code>、<code>textMuted</code>、<code>border</code> の明度を反転し、色相はそのまま保ちます。",
+      "brandTitle": "ダークモードのブランドカラーを設定する",
+      "brandBody": "適切な明度はブランドによって違うので、vael-ui はダークモードで <code>primary</code>、<code>danger</code>、<code>success</code>、<code>warning</code>、<code>info</code> を変えません。ダーク用の値は <code>dark</code> に設定します。同じ色のキーを受け取り、その値が反転した値を置き換えます。",
+      "tryIt": "プレビューの変化を見るには、ヘッダーのボタンでこのサイトをダークモードに切り替えてください。",
+      "switchTitle": "ダークモードにするタイミングを選ぶ",
+      "switchBody": "ダークモードは OS の設定に従います。アプリに独自の切り替えがある場合は、<code>html</code> 要素に <code>data-theme=\"dark\"</code> または <code>data-theme=\"light\"</code> を設定します。",
+      "fixedTitle": "1 つの配色だけを使う",
+      "fixedBody": "1 つの配色向けにデザインしたテーマなら、<code>colorScheme</code> を <code>'dark'</code> か <code>'light'</code> に設定します。するとページの配色に関係なく、その配色で表示されます。自分の色は書いたとおりに、設定していない色はその配色の vael-ui 標準の色になり、ネイティブのスクロールバーや入力欄もそれに合わせます。"
+    },
+    "components": {
+      "title": "コンポーネントにスタイルを付ける",
+      "intro": "色のキーで足りないときは、コンポーネントに直接スタイルを付けます。コンポーネント名、そのパーツの 1 つ、そして camelCase の CSS プロパティの順に書きます。",
+      "partsTitle": "パーツにスタイルを付ける",
+      "partsBody": "パーツはコンポーネントを構成する要素の 1 つで、ボタンの <code>root</code> やタブのストリップの <code>indicator</code> などです。パーツの名前は、そのコンポーネントの <code>ui</code> プロップと同じです。",
+      "partsReference": "すべてのコンポーネントのパーツは{link}にあります。円形のプログレスのトラックである <code>progress.ringTrack</code> のように、テーマにしかないパーツもいくつかあります。これは <code>progress.track</code> ではスタイルが付きません。",
+      "partsReferenceLink": "リファレンス",
+      "typed": "TypeScript がすべての名前をチェックします。コンポーネント、パーツ、状態、バリアント、サイズのスペルミスは <code>vue-tsc</code> でエラーになり、エディターが有効な名前を候補に出します。",
+      "variables": "パーツの中では、16 進数の値を繰り返さずに <code>var(--ui-primary)</code> のような変数を使います。そうすると、パーツもテーマのほかの部分と同じようにダークモードで変わります。",
+      "buttonFill": "ボタンは塗りと枠線を <code>::before</code> に描きます。テーマで <code>button.root</code> に指定した <code>background</code> と <code>borderColor</code> は <code>--ui-button-bg</code> と <code>--ui-button-border</code> を設定するので、これらの変数を設定する自分のクラスがあれば、そちらが優先されます。",
+      "statesTitle": "状態にスタイルを付ける",
+      "statesBody": "パーツの中に状態を追加すると、パーツがその状態のときのスタイルを付けられます。状態は HTML と ARIA の名前を使います。",
+      "state": "状態",
+      "when": "適用されるとき",
+      "states": {
+        "hover": "ポインターがパーツの上にある。",
+        "active": "パーツを押している。",
+        "focus": "パーツにキーボードフォーカスがある。",
+        "disabled": "コントロールが無効になっている。",
+        "checked": "チェックボックス、ラジオ、スイッチ、セグメントがオン。",
+        "indeterminate": "チェックボックスが一部だけチェックされている。",
+        "selected": "タブ、オプション、行が選択されている。",
+        "pressed": "トグルボタンがオン。",
+        "current": "その項目が現在のページまたはステップ。",
+        "open": "トリガーのパネルが開いている。",
+        "invalid": "フィールドがバリデーションに失敗した。",
+        "highlighted": "リスト内のオプションにキーボードまたはポインターがある。",
+        "dragging": "要素をドラッグしている。"
+      },
+      "statesEnvironment": "どのパーツの中でも使えるキーがあと 4 つあります。<code>dark</code>、<code>reducedMotion</code>、<code>reducedTransparency</code>、<code>highContrast</code> です。それぞれ、そのモードやシステム設定がオンの間に適用されます。後ろの 3 つは <code>hover: {'{'} reducedMotion: {'{'} translate: 'none' {'}'} {'}'}</code> のように状態の中でも使えます。状態は書いた順序に関係なく、常に同じ順序で適用されます。そのため、選択中のタブはホバーしても選択中のままで、無効なコントロールは常に無効に見えます。",
+      "pseudoTitle": "::before と ::after にスタイルを付ける",
+      "pseudoBody": "パーツの中では、<code>'::before'</code> と <code>'::after'</code> でパーツの疑似要素にスタイルを付けます。名前は CSS と同じです。パーツと同じプロパティを受け取り、状態の中でも、上の 4 つのキーの中でも使えます。vael-ui が <code>content: ''</code> を設定するので、スタイルを付けるとすぐに要素が表示されます。テキストを表示するには <code>content</code> を自分で設定します。",
+      "pseudoDemo": "このテーマはフィールドの下に線を引きます。フィールドにフォーカスがある間、線は中央から伸びます。",
+      "pseudoAnimate": "疑似要素をアニメーションさせるには、そこに <code>transition</code> を書き、デモのように状態で値を変えます。ループさせるには、テーマの <code>keyframes</code> でステップに名前を付け、その名前を <code>animation</code> で使います。キーフレームはプロバイダーごとに独立しているので、2 つのテーマがどちらも <code>shine</code> を持てます。コンポーネントの <code>motion</code> は、同じ <code>'::after'</code> キーでテーマが描いたものを動かし、<code>animate()</code> は <code>pseudoElement: '::after'</code> を受け取ります。",
+      "pseudoTakenIntro": "いくつかのパーツはすでに疑似要素を使っています。自分のスタイルは vael-ui のスタイルに追加されるので、使う前に確認してください。",
+      "pseudoTaken": {
+        "p1": "<strong>Button の <code>::before</code></strong> は、ボタンの見た目の箱です。<code>button.root</code> の <code>background</code>、<code>border</code>、<code>boxShadow</code> は自動でそこに描かれ、<code>'::before'</code> も同じ箱にスタイルを付けます。<code>::after</code> は自由に使えます。アイコンボタンでも同じです。",
+        "p2": "<strong>クリックできる Card の <code>::after</code></strong> は、押している間カードを覆います。そのため、カードが縮んでも押した操作が届きます。位置を固定したい装飾には <code>'::before'</code> を使ってください。"
+      },
+      "variantsTitle": "バリアントやサイズにスタイルを付ける",
+      "variantsBody": "<code>variant</code> と <code>size</code> の下には、そのコンポーネントのプロップが受け取る値を使います。その中は同じようにパーツにスタイルを付けます。",
+      "useTitle": "パーツでコードを実行する",
+      "useBody": "このプレビューのリップルのように、JavaScript が必要な効果もあります。<code>use</code> は関数を受け取り、要素が現れたときに vael-ui がパーツの要素を渡して呼び出します。関数が別の関数を返すと、要素が削除されたときに vael-ui がそれを呼び出します。あるバリアントで使わないときは、そこで <code>use: false</code> を設定します。",
+      "useNote": "<code>use</code> は実験的な機能で、要素を見つける方法は今後のリリースで変わる可能性があります。",
+      "limitsTitle": "テーマでできないこと",
+      "limits": {
+        "l1": "値は素の CSS の値である必要があります。vael-ui は波かっこ、HTML タグ、<code>url()</code> を含む値をスキップし、開発時に警告を出します。",
+        "l2": "<code>radius</code> はすべてのコンポーネントに適用されます。1 つのコンポーネントだけ角丸を変えるには、そのパーツに <code>borderRadius</code> を設定します。"
+      }
+    },
+    "gallery": {
+      "title": "テーマギャラリー",
+      "lede": "11 個のテーマを、それぞれが合うアプリの形で紹介します。決済、メール、ショップ、アシスタント、ウェルネスボード、スマートフォン。どれも ConfigProvider に渡すオブジェクト 1 つです。1 つ選んでアプリを試し、すべてのコンポーネントを確認してください。",
+      "ledeGuide": "テーマは ConfigProvider に渡すオブジェクト 1 つです。すべてのキーの説明は{link}にあります。",
+      "ledeLink": "テーマのガイド",
+      "theme": "テーマ",
+      "scheme": "ウィンドウの配色を切り替える",
+      "dark": "ダーク用の色",
+      "auto": "反転",
+      "themeOwn": "テーマ独自",
+      "view": "表示",
+      "names": {
+        "standard": "デフォルト",
+        "ledger": "Ledger",
+        "candy": "Candy",
+        "material": "Material",
+        "google": "Google",
+        "metro": "Metro",
+        "skeuomorphic": "Skeuomorphic",
+        "soft": "Soft",
+        "brutalist": "Brutalist",
+        "github": "GitHub",
+        "android": "Android",
+        "classic": "Classic",
+        "vaelOs": "Vael OS"
+      },
+      "usedTitle": "各色が使われる場所",
+      "usedHint": "キーにポインターを合わせると、それが使われている場所がすべてピンクになります。押すとピンクのままになります。",
+      "sourceTitle": "テーマのソース",
+      "sourceBody": "これがテーマのファイル全体です。アプリにコピーして、必要なところを変えてください。",
+      "app": "アプリ",
+      "components": "すべてのコンポーネント"
+    },
+    "reference": {
+      "title": "テーマリファレンス",
+      "intro": "このページには、テーマで各コンポーネントのどこにスタイルを付けられるかを載せています。パーツ、状態、バリアントとサイズの値です。コンポーネントのキーは、<code>datePicker</code> のように名前を camelCase にしたものです。",
+      "filter": "コンポーネントやパーツで絞り込む",
+      "empty": "「{query}」に一致するコンポーネントやパーツはありません。",
+      "parts": "パーツ",
+      "states": "状態",
+      "variants": "バリアント",
+      "sizes": "サイズ"
+    }
   },
   "taxonomy": {
     "actions": "アクション",
@@ -636,7 +841,8 @@
       "useScrollProgress": "スクロール連動のための 0〜1 の進み具合。",
       "settled": "テストで、動きが終わるまで待ちます。",
       "useHoverIndicator": "スライドするホバーハイライトを独自のリストに。",
-      "useTabIndicator": "Tabs と SelectButton の裏にあるスライドするインジケーター。"
+      "useTabIndicator": "Tabs と SelectButton の裏にあるスライドするインジケーター。",
+      "useScrollLength": "スクロールできる距離（px）。"
     },
     "nav": {
       "motion": "モーション",
@@ -1626,6 +1832,230 @@
         "useField": "<code>useField(() => props.name)</code>：親のフォームのひとつのフィールドを名前で。",
         "msg": "<code>msg(key, params?, fallback?)</code>：スキーマやルールのための、自分のカタログからのメッセージ。",
         "validator": "<code>vael-form/validator</code> から：<code>validate</code> の対応表を Standard Schema として。"
+      }
+    }
+  },
+  "agentDocs": {
+    "nav": {
+      "agent": "Agent UI",
+      "overview": "概要"
+    },
+    "mode": "ユーザーが頼んだ画面を表示する",
+    "eyebrow": "vael-agent",
+    "title": "Agent UI",
+    "lede": "vael-agent を使うと、Vue アプリの AI アシスタントが、ユーザーが操作できる画面で応えます。並べ替えられるテーブル、ドラッグできるカレンダー、保存できる設定フォームなどです。モデルは各画面を JSON として書きます。vael-agent は vael-ui と自分のコンポーネントでそれを描画し、自分の API を通じてデータを読み込み、クリックされたら自分のコードを実行します。",
+    "stepsTitle": "リクエストが画面になるまで",
+    "steps": [
+      "ユーザーがアシスタントに「今週の保留中の予約を表示して」などと頼みます。",
+      "モデルが <code>render_a2ui</code> ツールを呼び出し、画面を JSON で渡します。JSON には、表示するコンポーネントと、各コンポーネントが必要とする行データが含まれます。",
+      "vael-agent が JSON を検証します。問題があれば、モデルは同じターンで修正します。",
+      "<code>AgentScreen</code> は、JSON がストリームで届く間に画面を描画し、自分の API 呼び出しで取得した行データを画面に入れます。モデルは行データを見ません。",
+      "ボタンがクリックされたりバーがドラッグされたりすると、自分のコードが変更を保存し、画面が更新されます。"
+    ],
+    "quickTitle": "モデルが書いた画面を見る",
+    "quickBody": "この画面は、モデルが小さなホテル向けに書いたものです。このページは、モデルの JSON を <code>AgentScreen</code> にストリームで渡し、サンプルの予約データを渡しています。バーをドラッグすると、宿泊者の日付が変わります。ページが変更を保存し、トーストに Undo が表示されます。",
+    "setup": {
+      "title": "セットアップする",
+      "intro": "追加するのは、共有ファイル 1 つ、サーバー側のツール 1 つ、ページ上のコンポーネント 1 つです。",
+      "install": "vael-agent をインストールします。vael-ui 0.6 以降が必要です。",
+      "shared": "データとアクションを 1 つのファイルに記述し、サーバーとページの両方からインポートします。",
+      "server": "モデルにツールとプロンプトを渡します。",
+      "page": "各画面を <code>AgentScreen</code> で描画します。ページがすでに読み込んでいる行データを渡し、アクションは自分のコードで保存します。"
+    },
+    "why": {
+      "title": "vael-agent でできること",
+      "items": [
+        "<strong>自分のコンポーネント</strong>: カレンダーなど、すでに作ったビューを登録すると、モデルは機能も権限チェックもそのままに、画面へ配置できます。",
+        "<strong>データはアプリに残る</strong>: モデルは、ソース名とフィルターで行データを要求します。<code>AgentScreen</code> は、自分の API 呼び出しで行データを取得します。その API 呼び出しが実行する権限チェックもそのまま使われます。",
+        "<strong>検証済みの画面</strong>: すべての画面は、表示前に検証されます。タイトルは 1 つ、プライマリボタンは 1 つ、入力前にエラーを出さないといったデザインルールも確認します。失敗した場合、モデルは同じターンで修正します。",
+        "<strong>型付き</strong>: ソース名やアクション名を間違えると、型チェックが失敗します。",
+        "<strong>生成コードなし</strong>: 画面は、既知のコンポーネントが描画する JSON です。ブラウザーで実行されるのは自分のコードだけです。",
+        "<strong>オープンな標準</strong>: 画面は <code>render_a2ui</code> ツールが返す A2UI メッセージです。どのモデルやエージェントライブラリでも生成できます。レンダラーは VDOM アプリでも Vapor アプリでも動作します。"
+      ]
+    },
+    "tourTitle": "ガイドの章",
+    "card": {
+      "start": "アプリを記述し、モデルにツールを渡して、モデルが書いた画面を描画します。",
+      "data": "データを記述し、ページがすでに読み込んでいる行データを渡します。",
+      "actions": "画面上で行われた変更を保存し、Undo を表示するトーストを出します。",
+      "components": "自分のコンポーネントを、モデルが画面に配置できるようにします。",
+      "chat": "チャットに画面を表示します。古い画面は折りたたまれ、どの画面もフルスクリーンに展開できます。",
+      "api": "defineCatalog と AgentScreen のすべてのオプション。",
+      "how": "vael-agent が何を検証し、コンポーネントをどう描画し、何を対象外にしているかを説明します。"
+    },
+    "chapters": {
+      "eyebrow": "Agent UI ガイド · {n} / {total}",
+      "start": {
+        "title": "はじめに",
+        "intro": "セットアップは 3 つの手順です。アプリを記述し、モデルにツールを渡し、モデルが書いた画面を描画します。",
+        "install": {
+          "title": "パッケージをインストールする",
+          "body": "vael-ui 0.6 以降を使うアプリに vael-agent をインストールします。"
+        },
+        "describe": {
+          "title": "アプリを記述する",
+          "body": "<code>defineCatalog</code> に、データソースと、ユーザーが実行できるアクションを列挙します。このファイルは、サーバーとページの両方でインポートします。"
+        },
+        "server": {
+          "title": "モデルにツールを渡す",
+          "body": "<code>catalog.tool</code> をエージェントのツールに追加し、そのハンドラーに <code>catalog.check</code> を指定します。<code>catalog.prompt()</code> をシステムプロンプトに追加します。これにより、モデルはコンポーネント、ソース、アクションを理解します。"
+        },
+        "page": {
+          "title": "画面を描画する",
+          "body": "ツール呼び出しごとに 1 つの <code>AgentScreen</code> を描画します。ストリームで届く呼び出しの引数、各ソースの行データ、アクションのハンドラーを渡します。"
+        },
+        "vapor": {
+          "title": "Vapor アプリで使う",
+          "body": "Vapor アプリでは <code>vael-agent/vapor</code> からインポートします。vael-ui の Vapor セットアップのように <code>vapor</code> 条件でパッケージを解決するアプリなら、<code>vael-agent</code> が自動で Vapor ビルドを選びます。"
+        },
+        "lazy": {
+          "title": "アプリに加わるもの",
+          "body": "vael-agent をインポートしても、アプリにはほとんど何も加わりません。サーバーも同じファイルをインポートできます。レンダラーと A2UI ライブラリ（gzip で約 140 KB）は、最初に画面が表示されたときにダウンロードされます。画面が使う vael-ui の各コンポーネントは初めて必要になったときにダウンロードされ、アプリがすでに読み込んでいるコンポーネントは再ダウンロードされません。"
+        }
+      },
+      "data": {
+        "title": "データ",
+        "intro": "モデルは行データを見ません。ソース名で、フィルター、グループ化、並べ替えを指定して要求し、<code>AgentScreen</code> は、渡された行データから答えます。",
+        "sources": {
+          "title": "ソースを記述する",
+          "body": "各ソースに 1 行の説明とフィールドを付けます。フィールドの kind は <code>text</code>、<code>number</code>、<code>boolean</code>、<code>date</code>、<code>money</code>、<code>percent</code> のいずれかです。値が少数のリストに限られるフィールドは、kind の代わりに値を列挙します。モデルはその値でフィルターできます。"
+        },
+        "rows": {
+          "title": "行データを渡す",
+          "body": "<code>AgentScreen</code> に、各ソースの行データを渡します。ページがすでに読み込んだ配列でも、読み込む関数でも構いません。ユーザーが何を見られるかは、自分の API が決めます。<code>AgentScreen</code> は、行データのフィルター、グループ化、集計、並べ替えをブラウザーで行い、行データが変わると画面を更新します。"
+        },
+        "live": {
+          "title": "クエリを再実行するフィルター",
+          "body": "コントロールがクエリの <code>where</code> が読むパスに書き込むと、画面はそのクエリを再実行します。部屋を選ぶと、テーブルがフィルターされます。"
+        },
+        "large": {
+          "title": "大きなテーブル",
+          "body": "関数は、クエリのフィルターを <code>where</code> として受け取ります。それを自分の API に送ると、一致する行データだけを読み込めます。"
+        }
+      },
+      "actions": {
+        "title": "保存",
+        "intro": "画面上のボタン、ドラッグ、スイッチはアクションを送ります。自分のコードが変更を保存し、画面が更新されます。",
+        "define": {
+          "title": "アクションを列挙する",
+          "body": "<code>defineCatalog</code> に各アクションの名前と、受け取る値を記述します。モデルは、列挙されたアクションだけを使います。"
+        },
+        "handler": {
+          "title": "アクションを処理する",
+          "body": "<code>AgentScreen</code> は、アクションの名前と値を付けて、自分の <code>&#64;action</code> ハンドラーを呼び出します。既存のコードで変更を保存します。ハンドラーが完了すると、画面は行データを再読み込みします。"
+        },
+        "undo": {
+          "title": "元に戻せる変更に Undo を付ける",
+          "body": "予約を確定すると、変更はすぐに保存され、トーストに Undo が表示されます。danger ボタンには引き続き確認ダイアログが必要で、vael-agent の検証もそれを要求します。"
+        },
+        "settings": {
+          "title": "設定を変更のたびに保存する",
+          "body": "Switch、SelectButton、Rating は、値が変わった後に、新しい値を付けてアクションを送ります。"
+        }
+      },
+      "components": {
+        "title": "自分のコンポーネント",
+        "intro": "すでに作った画面は、リクエストへの最良の答えになることが多くあります。コンポーネントを登録すると、モデルはそれを画面に配置できます。データの読み込み、編集、権限チェックは変わりません。",
+        "define": {
+          "title": "コンポーネントを記述する",
+          "body": "<code>defineCatalog</code> に、各コンポーネントを列挙します。モデルがそれを使う場面を書き、props は、フィールドと同じ kind で記述します。"
+        },
+        "pass": {
+          "title": "Vue コンポーネントを渡す",
+          "body": "<code>AgentScreen</code> に、同じ名前でコンポーネントを渡します。"
+        },
+        "live": {
+          "title": "画面上の登録済みコンポーネント",
+          "body": "<code>RoomCard</code> は、このページにある通常の Vue コンポーネントです。画面がコンポーネントと部屋を選び、残りはコンポーネントが読み込んで表示します。"
+        },
+        "props": {
+          "title": "props を小さく保つ",
+          "body": "モデルは props を JSON として書くので、ID とオプションだけにしてください。コンポーネントは、アプリのほかの場所と同じように、自分でデータを読み込みます。"
+        }
+      },
+      "chat": {
+        "title": "チャットで使う",
+        "intro": "画面は、たいてい会話の中に表示されます。各画面を、それを頼んだメッセージの下に表示し、ウィンドウ全体に展開できるようにします。",
+        "inline": {
+          "title": "最新の画面は開き、古い画面は折りたたむ",
+          "body": "最新の画面はインラインで表示されます。古い画面はタイトルだけに折りたたまれてアンマウントされ、開くと最新のデータで再び描画されます。Expand を押すと、カードがフルスクリーンのダイアログで開きます。"
+        },
+        "expand": {
+          "title": "画面をウィンドウ全体に展開する",
+          "body": "展開した表示は、最大化した <code>Dialog</code> です。カードには <code>v-animate</code> の <code>layoutId</code> があり、チャット内の位置とダイアログの間でアニメーションします。ルートは変わらず、チャットはダイアログの背後で開いたままです。"
+        },
+        "fold": {
+          "title": "古い画面をアンマウントする理由",
+          "body": "各画面は、コンポーネントで構成された 1 ページ分です。最新の 1 つだけをマウントしておくと、長い会話でも応答性を保てます。"
+        }
+      },
+      "api": {
+        "title": "API リファレンス",
+        "intro": "vael-agent には関数が 1 つとコンポーネントが 1 つあり、どちらも <code>vael-agent</code>（Vapor アプリでは <code>vael-agent/vapor</code>）からインポートします。サーバーからもインポートできます。<code>AgentScreen</code> がレンダラーを読み込むのは、最初に画面が表示されたときだけです。",
+        "defineCatalog": {
+          "title": "defineCatalog()",
+          "body": "アプリを記述します。データソース、アクション、自分のコンポーネント、モデル向けの追加の指示を含みます。<code>catalog</code> を返し、サーバーとページがそれを使います。"
+        },
+        "tool": {
+          "title": "catalog.tool",
+          "body": "<code>render_a2ui</code> ツールの定義です。名前、モデル向けの説明、JSON Schema を持ちます。使っているエージェントライブラリに登録します。TanStack AI、OpenAI SDK、Anthropic SDK はいずれも JSON Schema を受け付けます。"
+        },
+        "check": {
+          "title": "catalog.check()",
+          "body": "ツール呼び出しを、コンポーネントとデザインルールに照らして検証します。ツールのハンドラーとして使うと、モデルがエラーを読んで画面を修正します。"
+        },
+        "prompt": {
+          "title": "catalog.prompt()",
+          "body": "システムプロンプトを返します。画面のルール、コンポーネント、ソース、アクションを含みます。<code>locale</code> は、画面上のラベルの言語を指定します。"
+        },
+        "AgentScreen": {
+          "title": "AgentScreen",
+          "body": "1 つの画面を描画します。<code>args</code> は、ツール呼び出しの引数を、ストリーム中はテキストで、完了後はオブジェクトで受け取ります。<code>data</code> は、各ソースの行データか、それを読み込む関数を受け取ります。<code>components</code> は自分の Vue コンポーネントを受け取り、<code>&#64;action</code> は各アクションの名前と値を受け取ります。"
+        }
+      },
+      "how": {
+        "title": "しくみ",
+        "intro": "この章では、vael-agent が何を基盤にしているか、何を検証するか、何をアプリに任せるかを説明します。",
+        "standards": {
+          "title": "A2UI と AG-UI が基盤",
+          "body": "画面は <a href=\"https://a2ui.org\">A2UI</a> 1.0 のメッセージで、A2UI のリファレンスライブラリが処理します。ツールは AG-UI の <code>render_a2ui</code> に従います。vael-agent は、アプリに必要な次の機能を加えます。",
+          "items": [
+            "VDOM アプリと Vapor アプリ向けの Vue レンダラー。すべてのコンポーネントを 1 つのブリッジで扱います",
+            "vael-ui から生成されるカタログ。すべての props、スロット、イベントが最新に保たれます",
+            "クエリ。行データは自分のアプリから取得します",
+            "vael-ui のコンポーネントと並べて使える、自分のコンポーネント",
+            "すべての画面が通過する必要があるデザインチェック"
+          ]
+        },
+        "catalog": {
+          "title": "コンポーネントカタログ",
+          "body": "カタログには、すべての vael-ui コンポーネントが載っています。props は値またはデータパス、v-model は双方向バインディング、イベントはアクションとして扱われます。vael-agent は、ページ用のパーツとして Page、Panes、Stat を加え、タイムラインやヒートマップ用に Canvas と、Bar、Label、Line を加えます。"
+        },
+        "checks": {
+          "title": "デザインチェック",
+          "body": "vael-agent は、まずカタログに照らして各画面の構造を検証し、次にデザインルールを適用します。失敗にはすべて、修正方法が示されます。ルールには次のものがあります。",
+          "items": [
+            "画面ごとにタイトルは 1 つ、プライマリボタンは 1 つ",
+            "フォームと設定は幅を狭くする",
+            "ユーザーが入力する前にエラーを出さない",
+            "danger ボタンは確認ダイアログの中だけに置く",
+            "カードの中にカードを置かない",
+            "選択が必要なアクションは、選択があるまで無効のままにする"
+          ]
+        },
+        "render": {
+          "title": "コンポーネントが描画されるしくみ",
+          "body": "<code>AgentScreen</code> は各コンポーネントを読み取り、その値を画面のデータに照らして解決します。双方向の値は v-model で、アクションはリスナーとしてバインドします。その後、子要素をスロットに入れて vael-ui コンポーネントを描画します。すべてのコンポーネントを同じブリッジで描画します。"
+        },
+        "limits": {
+          "title": "vael-agent が対象外にするもの",
+          "body": "次のものは、意図的に画面の外に置いています。",
+          "items": [
+            "コードの実行: 画面は、既知のコンポーネントが描画するデータです",
+            "パスワード、コード、ファイルの収集: これらは自分のフォームで扱ってください",
+            "モデルが作った数値の表示: すべての数値はクエリから取得します"
+          ]
+        }
       }
     }
   },

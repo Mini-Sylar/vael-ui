@@ -303,6 +303,8 @@ onMounted(settle)
 // teal) they sit on the surface instead.
 let pixel: CanvasRenderingContext2D | null = null
 function channels(colour: string): number[] {
+  // No canvas while prerendering: the client measures it.
+  if (typeof document === 'undefined') return [0, 0, 0, 0]
   pixel ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true })
   if (!pixel || !colour) return [0, 0, 0, 0]
   pixel.clearRect(0, 0, 1, 1)

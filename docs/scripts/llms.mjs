@@ -163,6 +163,11 @@ function proseMarkdown(html, origin) {
       .replace(/\n{3,}/g, '\n\n')
       .trim()
       .split('\n\n')
+      // A page starts at its title: an eyebrow or a hero's art above it isn't content.
+      .filter((block, i, blocks) => {
+        const title = blocks.findIndex((b) => b.startsWith('# '))
+        return title < 0 || i >= title
+      })
       // A heading whose section was only a live widget: nothing under it before the next one.
       .filter((block, i, blocks) => {
         const level = block.match(/^(#{2,6}) /)?.[1].length
@@ -183,7 +188,8 @@ function routesUnder(dist, dir, first) {
     const next = readFileSync(html(route), 'utf8').match(
       /<a href="([^"]+)" class="docs-pager-link docs-pager-link--next/,
     )?.[1]
-    route = next?.startsWith(`/${dir}`) ? next : undefined
+    // Without its trailing slash, as the folder walk below names it.
+    route = next?.startsWith(`/${dir}`) ? next.replace(/\/$/, '') : undefined
   }
   const rest = []
   const walk = (path, route) => {
@@ -215,11 +221,14 @@ export function writeLlms(site) {
   const add = (section, title, route, markdown, summary = summaryOf(markdown)) =>
     pages.push({ section, title, route, summary: cell(summary), markdown })
 
-  // Prose first, in reading order: getting started, the guides, then the motion and theming guides.
+  // Prose first, in reading order: getting started, the guides, then motion, theming, forms
+  // (vael-form) and Agent UI (vael-agent).
   for (const [section, dir, first] of [
     ['Docs', 'docs', '/docs/getting-started'],
     ['Motion', 'motion', '/motion'],
     ['Theming', 'theming', '/theming'],
+    ['Forms', 'forms', '/forms'],
+    ['Agent UI', 'agent', '/agent'],
   ])
     for (const route of routesUnder(dist, dir, first)) {
       if (SKIP.has(route)) continue

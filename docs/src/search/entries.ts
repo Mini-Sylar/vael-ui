@@ -27,6 +27,7 @@ import {
   PhSwatches,
   PhTable,
   PhTextbox,
+  PhChatCircleDots,
 } from '@phosphor-icons/vue'
 import type { CommandPaletteItem } from 'vael-ui'
 import { importCode } from '../importCode'
@@ -40,6 +41,7 @@ import {
   MOTION_ROUTES,
   FORMS_ROUTES,
   THEMING_ROUTES,
+  AGENT_ROUTES,
   composableValue,
   directiveValue,
   guideValue,
@@ -47,6 +49,7 @@ import {
 } from '../docsNav'
 import { MOTION_CHAPTERS, SECTION_OPTIONS } from '../motionChapters'
 import { FORMS_API, FORMS_CHAPTERS, SECTION_APIS } from '../formsChapters'
+import { AGENT_CHAPTERS } from '../agentChapters'
 import { BLOCKS } from '../motionBlocks'
 
 export type ApiKind = 'props' | 'events' | 'slots' | 'exposed' | 'parameters' | 'returns'
@@ -133,6 +136,14 @@ const FORMS_INTRO: Record<string, string> = {
   ),
 }
 
+// What each Agent UI page opens with, so "permissions" or "toast" finds its chapter.
+const AGENT_INTRO: Record<string, string> = {
+  'agent-overview': 'agentDocs.lede',
+  ...Object.fromEntries(
+    AGENT_CHAPTERS.map((chapter) => [chapter.routeName, `agentDocs.chapters.${chapter.id}.intro`]),
+  ),
+}
+
 const THEMING_INTRO: Record<string, string> = {
   'theming-overview': 'theming.overview.lede',
   'theming-colours': 'theming.colours.intro',
@@ -172,6 +183,26 @@ export function pageEntries(t: Translate, te: Has): PaletteEntry[] {
       icon: PhBookOpen,
       boost: 6,
       group: t('nav.guides'),
+    })),
+    // The Agent UI section's pages (vael-agent).
+    ...AGENT_ROUTES.map((page) => ({
+      id: guideValue(page.routeName),
+      kind: 'page' as const,
+      label: t(page.labelKey),
+      to: routeFor(guideValue(page.routeName)),
+      text: plain(htmlText(t(AGENT_INTRO[page.routeName] ?? ''))),
+      icon: PhChatCircleDots,
+      keywords: [
+        t('agentDocs.nav.agent'),
+        'vael-agent',
+        'agent',
+        'ai',
+        'a2ui',
+        'generative ui',
+        'llm',
+      ],
+      boost: 6,
+      group: t('agentDocs.nav.agent'),
     })),
     // The Forms section's pages (vael-form), and `useForm`, which Tab opens into its options.
     ...FORMS_ROUTES.map((page) => ({

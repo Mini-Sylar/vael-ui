@@ -186,7 +186,8 @@
     "vaporForceIntro": "如果不想在每个文件里写 <code>vapor</code> 属性，可以在 <code>{'@'}vitejs/plugin-vue</code> 6.0.8 或更高版本中开启 <code>features.vapor</code>。这样应用里所有 <code>&lt;script setup&gt;</code> 组件都会编译为 Vapor：",
     "vaporMixTitle": "混用两种构建",
     "vaporMixIntro": "VDOM 应用也可以包含 Vapor 组件，因此你可以一次迁移几个组件，逐步把现有应用迁移到 Vapor。保留 <code>createApp</code>，安装 Vue 的 <code>vaporInteropPlugin</code>，并在标记了 <code>vapor</code> 的组件中从 <code>'vael-ui/vapor'</code> 导入。新应用请只选一种构建。标记了 <code>vapor</code> 的组件也要从 <code>'vael-ui/vapor'</code> 导入 <code>vTooltip</code> 等指令，因为 <code>app.directive</code> 只会为 VDOM 组件注册它们。",
-    "vaporTitle": "Vue 蒸气支持"
+    "vaporTitle": "Vue 蒸气支持",
+    "darkModeSection": "某个区域可以有自己的配色：<code>useColorScheme({'{'} local: true {'}'})</code> 以同样的方式切换它，包括揭示动画和保存，它的 <code>mode</code> 传给该区域的 <code>&lt;ConfigProvider :color-scheme=\"mode\"&gt;</code>。设为 <code>'system'</code> 时，它跟随页面。"
   },
   "globalSetup": {
     "allTogetherIntro": "在应用的根模板中挂载这四个组件,只需一次。不使用 <code>ConfigProvider</code> 时:",
@@ -402,6 +403,210 @@
     "mergingIntro": "每个组件都接受用于部件类名的 <code>ui</code> prop，例如 <code>:ui=\"{'{'} root: 'my-class' {'}'}\"</code>。若要像 <code>tailwind-merge</code> 那样解决其中冲突的 Tailwind 工具类（每个属性以最后一个为准），只需设置一次：",
     "mergingNote": "现在，树中所有 <code>ui.*</code> 部件类名都会经过 <code>twMerge</code> 处理。",
     "mergingTitle": "使用 tailwind-merge 合并类"
+  },
+  "theming": {
+    "nav": {
+      "theming": "主题",
+      "overview": "概览",
+      "colours": "颜色",
+      "darkMode": "深色模式",
+      "components": "组件",
+      "gallery": "主题库",
+      "reference": "参考"
+    },
+    "mode": "颜色、深色模式和组件样式",
+    "overview": {
+      "eyebrow": "ConfigProvider 主题",
+      "title": "为你的应用设置主题",
+      "lede": "给 <code>ConfigProvider</code> 传入一个对象，就能设置应用的颜色、深色模式和任何组件的外观。TypeScript 会检查每个键，每个值都是普通 CSS。",
+      "startTitle": "添加主题",
+      "startBody": "把主题写成一个普通对象，传给应用根部的 <code>ConfigProvider</code>。加上 <code>satisfies UiTheme</code>，TypeScript 会报告拼错的键，编辑器会提示有效的键。",
+      "startResult": "现在 provider 内的每个组件都使用这个主题。这个预览是实时的：",
+      "configTitle": "把主题放到 ConfigProvider 上",
+      "configBody": "<code>ConfigProvider</code> 是把主题对象变成样式的组件。它把样式应用到其中的每个 vael-ui 组件，包括渲染在页面其他位置的对话框、菜单和 toast。没有传给 <code>ConfigProvider</code> 的主题不会生效。",
+      "configRoot": "大多数应用只需要一个 provider，放在根部，包住所有内容。",
+      "nestedTitle": "为某个区域设置不同的主题",
+      "nestedBody": "要让某个区域有自己的外观，用第二个 <code>ConfigProvider</code> 包住它。这个区域继承外层主题，你在内层 provider 上设置的键会替换外层的键。",
+      "nestedApp": "应用，使用外层主题",
+      "nestedSection": "一个区域，替换了两个键",
+      "configMore": "{link}列出了 provider 还能设置的内容，比如尺寸、动效和语言。",
+      "configMoreLink": "ConfigProvider 页面",
+      "tourTitle": "指南",
+      "card": {
+        "colours": "品牌色、页面和表面颜色、圆角和字体。",
+        "darkMode": "vael-ui 替你反转的颜色，以及你自己设置的颜色。",
+        "components": "按部件、状态、变体和尺寸为任何组件设置样式。",
+        "gallery": "十一个主题，每个都展示在所有组件上。",
+        "reference": "每个组件的部件、状态、变体和尺寸。"
+      },
+      "fitsTitle": "在主题、ui prop 和 CSS 变量之间选择",
+      "fitsBody": "主题会应用到其 provider 内的每个组件。要做范围更小的改动，用这张表里的方法：",
+      "want": "要修改",
+      "reach": "使用",
+      "fits": {
+        "rebrand": {
+          "want": "整个应用的颜色、圆角和字体",
+          "reach": "颜色键、<code>radius</code> 和 <code>fontFamily</code>。"
+        },
+        "component": {
+          "want": "每个按钮、字段或卡片",
+          "reach": "主题中该组件的部件。"
+        },
+        "section": {
+          "want": "应用的某个区域",
+          "reach": "包住该区域的第二个 <code>ConfigProvider</code>。它继承外层主题，自己的键优先。"
+        },
+        "instance": {
+          "want": "组件的某一个实例",
+          "reach": "该实例的 <code>ui</code> prop，或一个 class。"
+        },
+        "classes": {
+          "want": "每个实例上的工具类",
+          "reach": "<code>theme.button.ui</code>，形状和 <code>ui</code> prop 相同。"
+        },
+        "variable": {
+          "want": "单个变量，在普通 CSS 中",
+          "reach": "<code>--ui-*</code> 变量。"
+        }
+      },
+      "fitsVariablesLink": "样式与级联层",
+      "fitsVariablesNote": "{link}列出了所有变量。"
+    },
+    "colours": {
+      "title": "设置颜色、圆角和字体",
+      "intro": "大多数主题只需要本页的键。先设置品牌色，如果设计需要，再修改页面、表面和文字颜色。",
+      "brandTitle": "从品牌色开始",
+      "brandBody": "把 <code>primary</code> 设为你的品牌色。按钮、焦点环和选中项都使用它。vael-ui 还会算出它的悬停色，以及在它上面保持清晰可读的文字颜色。",
+      "brandOthers": "<code>danger</code>、<code>success</code>、<code>warning</code> 和 <code>info</code> 用法相同，分别用于错误、确认、警告和提示。<code>radius</code> 设置圆角大小，<code>fontSize</code> 设置基础字号。",
+      "brandCost": "只用这七个键的主题不会增加 JavaScript。其他任何键在第一次使用时会多加载一个 5 KB 的文件。使用服务端渲染时，主题样式在 HTML 中，所以首次绘制就已带上主题。",
+      "neutralTitle": "修改页面、表面和文字颜色",
+      "neutralBody": "每个键是去掉 <code>--ui-</code> 后的 CSS 变量名，写成 camelCase，所以 <code>textMuted</code> 设置的是 <code>--ui-text-muted</code>。可以使用任何 CSS 颜色：十六进制值、<code>oklch()</code>，或用 <code>var()</code> 引用你自己的变量。",
+      "key": "键",
+      "used": "用在哪里",
+      "keys": {
+        "background": "内容背后的页面。vael-ui 组件不使用它，所以需要你自己应用。",
+        "primary": "你的品牌色，用于主按钮、焦点环和选中项。",
+        "text": "正文文字。",
+        "textMuted": "次要文字，比如说明、占位符和提示。",
+        "surface": "卡片、对话框、弹出框、菜单和字段的填充色。",
+        "muted": "浅色填充，用于次要按钮、标签栏、悬停的行和徽章。",
+        "border": "边框和分隔线。",
+        "danger": "破坏性按钮和错误消息。",
+        "mutedHover": "悬停时的 muted 填充色。省略时，vael-ui 会从 muted 推导。",
+        "borderStrong": "控件和卡片使用的较深边框。省略时，vael-ui 会从 border 推导。",
+        "panelShadow": "卡片、对话框和弹出框下方的阴影。",
+        "fontFamily": "provider 内所有内容使用的字体。"
+      },
+      "varsTitle": "添加你自己的颜色",
+      "varsBody": "<code>vars</code> 在 provider 内设置你自己的 CSS 变量，让你的部件和应用的 CSS 共用一个值。每个名称都以 <code>--</code> 开头：",
+      "varsDark": "vael-ui 不会在深色模式下反转你的变量。在 <code>dark.vars</code> 中为每个变量设置深色值，或者从会变化的键构建它，比如 <code>color-mix(in oklab, var(--ui-surface) 90%, black)</code>。",
+      "backgroundTitle": "自己应用页面背景",
+      "backgroundBody": "vael-ui 组件不使用 <code>background</code>，所以在你应用这个键之前，页面保持原来的颜色。在 provider 内的某个元素上设置 <code>background: var(--ui-background)</code>。这个变量在 provider 之外没有定义。"
+    },
+    "dark": {
+      "title": "支持深色模式",
+      "intro": "按浅色模式编写主题。在深色模式下，vael-ui 会反转 <code>background</code>、<code>surface</code>、<code>muted</code>、<code>text</code>、<code>textMuted</code> 和 <code>border</code> 的亮度，并保留色相。",
+      "brandTitle": "设置深色模式下的品牌色",
+      "brandBody": "vael-ui 在深色模式下不会改变 <code>primary</code>、<code>danger</code>、<code>success</code>、<code>warning</code> 或 <code>info</code>，因为合适的亮度取决于你的品牌。在 <code>dark</code> 中设置它们的深色值。它接受相同的颜色键，其值会替换反转后的值。",
+      "tryIt": "要看到预览变化，请用页头的按钮把本站切换到深色模式。",
+      "switchTitle": "选择何时开启深色模式",
+      "switchBody": "深色模式跟随操作系统设置。如果你的应用有自己的切换开关，在 <code>html</code> 元素上设置 <code>data-theme=\"dark\"</code> 或 <code>data-theme=\"light\"</code>。",
+      "fixedTitle": "只用一种配色",
+      "fixedBody": "如果主题只为一种配色设计，把 <code>colorScheme</code> 设为 <code>'dark'</code> 或 <code>'light'</code>。这样无论页面是哪种配色，它都以该配色显示：你的颜色按原样使用，你没设置的地方使用 vael-ui 在该配色下的颜色，原生滚动条和输入框也随之匹配。"
+    },
+    "components": {
+      "title": "为组件设置样式",
+      "intro": "颜色键不够用时，直接为组件设置样式。先写组件名，再写它的一个部件，然后写 camelCase 的 CSS 属性。",
+      "partsTitle": "为部件设置样式",
+      "partsBody": "部件是组件的一个元素，比如按钮的 <code>root</code> 或标签栏的 <code>indicator</code>。部件名称与组件 <code>ui</code> prop 中的相同。",
+      "partsReference": "{link}列出了每个组件的部件。有少数部件只存在于主题中，比如 <code>progress.ringTrack</code>，即环形进度的轨道，<code>progress.track</code> 不会为它设置样式。",
+      "partsReferenceLink": "参考页",
+      "typed": "TypeScript 会检查每个名称。拼错的组件、部件、状态、变体或尺寸会让 <code>vue-tsc</code> 报错，编辑器也会提示有效的名称。",
+      "variables": "在部件中使用变量，比如 <code>var(--ui-primary)</code>，而不是重复写十六进制值。这样部件会像主题的其他部分一样随深色模式变化。",
+      "buttonFill": "按钮在它的 <code>::before</code> 上绘制填充和边框。主题在 <code>button.root</code> 上的 <code>background</code> 和 <code>borderColor</code> 会设置 <code>--ui-button-bg</code> 和 <code>--ui-button-border</code>，所以你自己设置这些变量的 class 仍然优先。",
+      "statesTitle": "为状态设置样式",
+      "statesBody": "在部件中加入一个状态，就能为处于该状态的部件设置样式。状态使用 HTML 和 ARIA 中的名称。",
+      "state": "状态",
+      "when": "何时生效",
+      "states": {
+        "hover": "指针在部件上方。",
+        "active": "你正在按下部件。",
+        "focus": "部件拥有键盘焦点。",
+        "disabled": "控件已禁用。",
+        "checked": "复选框、单选框、开关或分段处于开启状态。",
+        "indeterminate": "复选框处于部分选中状态。",
+        "selected": "标签、选项或行被选中。",
+        "pressed": "切换按钮处于开启状态。",
+        "current": "该项是当前页面或步骤。",
+        "open": "触发器的面板已打开。",
+        "invalid": "字段校验失败。",
+        "highlighted": "键盘或指针位于列表中的选项上。",
+        "dragging": "你正在拖动该元素。"
+      },
+      "statesEnvironment": "还有四个键可以用在任何部件中：<code>dark</code>、<code>reducedMotion</code>、<code>reducedTransparency</code> 和 <code>highContrast</code>。每个键在对应模式或系统设置开启时生效。后三个也可以用在状态中，比如 <code>hover: {'{'} reducedMotion: {'{'} translate: 'none' {'}'} {'}'}</code>。无论你按什么顺序书写，状态总是按相同的顺序生效，所以选中的标签在悬停时仍保持选中，禁用的控件也总是显示为禁用。",
+      "pseudoTitle": "为 ::before 和 ::after 设置样式",
+      "pseudoBody": "在部件中，<code>'::before'</code> 和 <code>'::after'</code> 为部件的伪元素设置样式，名称与 CSS 中相同。它们接受与部件相同的属性，可以用在状态中，也可以用在上面四个键中。vael-ui 会替你设置 <code>content: ''</code>，所以一设置样式元素就会显示。要显示文字，请自己设置 <code>content</code>。",
+      "pseudoDemo": "这个主题在字段下方画一条线。字段获得焦点时，线从中间向两边展开：",
+      "pseudoAnimate": "要为伪元素添加动画，在其中写一个 <code>transition</code>，并像演示那样在某个状态中改变一个值。要做循环动画，在主题的 <code>keyframes</code> 中为步骤命名，再在 <code>animation</code> 中使用这个名称。每个 provider 的 keyframes 互相独立，所以两个主题可以各有一个 <code>shine</code>。组件的 <code>motion</code> 用同样的 <code>'::after'</code> 键移动主题绘制的内容，<code>animate()</code> 接受 <code>pseudoElement: '::after'</code>。",
+      "pseudoTakenIntro": "有少数部件已经使用了自己的伪元素。你的样式会叠加在 vael-ui 的样式上，所以使用前请先查看这些：",
+      "pseudoTaken": {
+        "p1": "<strong>Button 的 <code>::before</code></strong> 是按钮可见的外框。<code>button.root</code> 上的 <code>background</code>、<code>border</code> 或 <code>boxShadow</code> 会自动画在那里，<code>'::before'</code> 设置的也是同一个外框。它的 <code>::after</code> 归你使用，图标按钮也一样。",
+        "p2": "<strong>可点击 Card 的 <code>::after</code></strong> 会在你按下时覆盖卡片，这样卡片缩小时点按仍然有效。需要保持不动的装饰，请使用 <code>'::before'</code>。"
+      },
+      "variantsTitle": "为变体或尺寸设置样式",
+      "variantsBody": "在 <code>variant</code> 和 <code>size</code> 下，使用组件自身 prop 接受的值。然后用同样的方式为部件设置样式。",
+      "useTitle": "在部件上运行代码",
+      "useBody": "有些效果需要 JavaScript，比如这个预览中的涟漪。<code>use</code> 接受一个函数，元素出现时 vael-ui 会把部件的元素传给它并调用。如果你的函数返回另一个函数，vael-ui 会在元素移除时调用它。在某个变体中设置 <code>use: false</code> 即可在那里跳过它。",
+      "useNote": "<code>use</code> 是实验性功能，它查找元素的方式可能会在以后的版本中改变。",
+      "limitsTitle": "主题做不到的事",
+      "limits": {
+        "l1": "值必须是普通的 CSS 值。vael-ui 会跳过包含花括号、HTML 标签或 <code>url()</code> 的值，并在开发环境中输出警告。",
+        "l2": "<code>radius</code> 应用于所有组件。要让某个组件使用不同的圆角，在它的部件上设置 <code>borderRadius</code>。"
+      }
+    },
+    "gallery": {
+      "title": "主题库",
+      "lede": "十一个主题，每个都以适合它的应用类型展示：支付、邮件、商店、助手、健康面板、手机。每个都只是传给 ConfigProvider 的一个对象。选一个，试试它的应用，再看看它下的每个组件。",
+      "ledeGuide": "主题是传给 ConfigProvider 的一个对象。{link}解释了每个键。",
+      "ledeLink": "主题指南",
+      "theme": "主题",
+      "scheme": "切换窗口的配色",
+      "dark": "深色颜色",
+      "auto": "反转",
+      "themeOwn": "主题自带",
+      "view": "视图",
+      "names": {
+        "standard": "默认",
+        "ledger": "Ledger",
+        "candy": "Candy",
+        "material": "Material",
+        "google": "Google",
+        "metro": "Metro",
+        "skeuomorphic": "Skeuomorphic",
+        "soft": "Soft",
+        "brutalist": "Brutalist",
+        "github": "GitHub",
+        "android": "Android",
+        "classic": "Classic",
+        "vaelOs": "Vael OS"
+      },
+      "usedTitle": "每种颜色用在哪里",
+      "usedHint": "指向一个键，它用到的每个地方都会变成粉色。按下即可保持粉色。",
+      "sourceTitle": "主题源码",
+      "sourceBody": "这是主题的完整文件。复制到你的应用中，改你需要的部分。",
+      "app": "应用",
+      "components": "所有组件"
+    },
+    "reference": {
+      "title": "主题参考",
+      "intro": "本页列出主题能为每个组件设置样式的内容：部件、状态，以及变体和尺寸的取值。组件的键是它的 camelCase 名称，比如 <code>datePicker</code>。",
+      "filter": "按组件或部件筛选",
+      "empty": "没有匹配“{query}”的组件或部件。",
+      "parts": "部件",
+      "states": "状态",
+      "variants": "变体",
+      "sizes": "尺寸"
+    }
   },
   "taxonomy": {
     "actions": "行动",
@@ -636,7 +841,8 @@
       "useScrollProgress": "0 到 1 的滚动进度，用于跟随滚动的动效。",
       "settled": "在测试中等待动画结束。",
       "useHoverIndicator": "滑动的悬停高亮，用于你自己的列表。",
-      "useTabIndicator": "Tabs 和 SelectButton 背后的滑动指示器。"
+      "useTabIndicator": "Tabs 和 SelectButton 背后的滑动指示器。",
+      "useScrollLength": "能滚动的距离，单位为 px。"
     },
     "nav": {
       "motion": "动效",
@@ -1626,6 +1832,230 @@
         "useField": "<code>useField(() => props.name)</code>：按名称获取父组件表单中的一个字段。",
         "msg": "<code>msg(key, params?, fallback?)</code>：来自你自己目录的消息，用于 schema 或规则。",
         "validator": "来自 <code>vael-form/validator</code>：把 <code>validate</code> 映射作为 Standard Schema 使用。"
+      }
+    }
+  },
+  "agentDocs": {
+    "nav": {
+      "agent": "Agent UI",
+      "overview": "概览"
+    },
+    "mode": "由用户的请求生成的界面",
+    "eyebrow": "vael-agent",
+    "title": "Agent UI",
+    "lede": "vael-agent 让你的 Vue 应用中的 AI 助手用可操作的界面来回复：可排序的表格、可拖动的日历、能保存的设置表单。模型以 JSON 编写每个界面。vael-agent 用 vael-ui 和你自己的组件渲染它，通过你的 API 加载数据，并在用户点击时运行你的代码。",
+    "stepsTitle": "请求如何变成界面",
+    "steps": [
+      "用户向你的助手提出请求，例如“显示本周待处理的预订”。",
+      "模型调用 <code>render_a2ui</code> 工具，以 JSON 描述界面：要显示的组件，以及每个组件需要的数据行。",
+      "vael-agent 检查 JSON。如果有错误，模型会在同一轮中修正。",
+      "<code>AgentScreen</code> 在 JSON 流式到达时渲染界面，并用你自己的 API 调用返回的数据行填充它。模型从未看到这些数据行。",
+      "用户点击按钮或拖动条形时，你的代码保存修改，界面随之更新。"
+    ],
+    "quickTitle": "查看模型编写的界面",
+    "quickBody": "模型为一家小型酒店编写了这个界面。本页把模型的 JSON 流式传给 <code>AgentScreen</code>，并传入示例预订。拖动条形可以修改客人的日期：页面会保存修改，toast 提供 Undo。",
+    "setup": {
+      "title": "设置",
+      "intro": "你需要添加一个共享文件、服务器上的一个工具，以及页面上的一个组件。",
+      "install": "安装 vael-agent。它需要 vael-ui 0.6 或更高版本。",
+      "shared": "在服务器和页面都导入的文件中描述你的数据和 action。",
+      "server": "把工具和提示词提供给模型。",
+      "page": "用 <code>AgentScreen</code> 渲染每个界面。传入页面已加载的数据行，并用你自己的代码保存 action。"
+    },
+    "why": {
+      "title": "vael-agent 提供什么",
+      "items": [
+        "<strong>你自己的组件</strong>：注册日历或你已经做好的任何其他视图，模型就能把它放到界面上，其全部功能和权限检查保持不变。",
+        "<strong>数据留在你的应用中</strong>：模型按数据源名称和筛选条件请求数据行。<code>AgentScreen</code> 通过你自己的 API 调用填充它们，并沿用这些调用已有的权限检查。",
+        "<strong>经过检查的界面</strong>：每个界面在出现前都会被检查，包括设计规则，例如一个标题、一个主按钮、输入前不显示错误。模型会在同一轮中修复未通过的项。",
+        "<strong>类型安全</strong>：数据源或 action 名称拼写错误会导致类型检查失败。",
+        "<strong>没有生成的代码</strong>：界面是由已知组件渲染的 JSON，因此浏览器中只运行你自己的代码。",
+        "<strong>开放标准</strong>：界面是来自 <code>render_a2ui</code> 工具的 A2UI 消息，因此任何模型和任何 agent 库都能生成。渲染器可用于 VDOM 和 Vapor 应用。"
+      ]
+    },
+    "tourTitle": "指南章节",
+    "card": {
+      "start": "描述你的应用，把工具提供给模型，并渲染它编写的界面。",
+      "data": "描述你的数据，并传入页面已加载的数据行。",
+      "actions": "保存用户在界面上做出的修改，并用 toast 提供 Undo。",
+      "components": "让模型把你自己的组件放到界面上。",
+      "chat": "在聊天中显示界面：较早的界面折叠，任何一个都可以展开为全屏。",
+      "api": "defineCatalog 和 AgentScreen 的每个选项。",
+      "how": "vael-agent 检查什么、如何渲染组件，以及不包含什么。"
+    },
+    "chapters": {
+      "eyebrow": "Agent UI 指南 · 第 {n} 章，共 {total} 章",
+      "start": {
+        "title": "开始使用",
+        "intro": "设置分三步：描述你的应用，把工具提供给模型，并渲染它编写的界面。",
+        "install": {
+          "title": "安装包",
+          "body": "在使用 vael-ui 0.6 或更高版本的应用中安装 vael-agent。"
+        },
+        "describe": {
+          "title": "描述你的应用",
+          "body": "<code>defineCatalog</code> 列出你的数据源和用户可以执行的 action。把它放在服务器和页面都导入的文件中。"
+        },
+        "server": {
+          "title": "把工具提供给模型",
+          "body": "把 <code>catalog.tool</code> 添加到 agent 的工具中，并以 <code>catalog.check</code> 作为它的处理函数。把 <code>catalog.prompt()</code> 添加到它的系统提示词中：它会向模型介绍组件、你的数据源和你的 action。"
+        },
+        "page": {
+          "title": "渲染界面",
+          "body": "为每次工具调用渲染一个 <code>AgentScreen</code>。向它传入流式到达的调用参数、每个数据源的数据行，以及 action 的处理函数。"
+        },
+        "vapor": {
+          "title": "在 Vapor 应用中使用",
+          "body": "在 Vapor 应用中，从 <code>vael-agent/vapor</code> 导入。如果你的应用用 <code>vapor</code> 条件解析包（vael-ui 的 Vapor 配置就是这样），<code>vael-agent</code> 会自动选用 Vapor 构建。"
+        },
+        "lazy": {
+          "title": "它给应用增加了什么",
+          "body": "导入 vael-agent 几乎不会给应用增加任何体积，服务器也可以导入同一个文件。渲染器和 A2UI 库（gzip 后约 140 KB）会在第一次出现界面时下载。界面用到的每个 vael-ui 组件在第一次需要时下载，应用已经加载的组件不会重复下载。"
+        }
+      },
+      "data": {
+        "title": "你的数据",
+        "intro": "模型从不查看你的数据行。它按数据源名称请求数据，并附带筛选、分组和排序，<code>AgentScreen</code> 用你传入的数据行回答。",
+        "sources": {
+          "title": "描述你的数据源",
+          "body": "为每个数据源提供一行描述和它的字段。字段的类型是 <code>text</code>、<code>number</code>、<code>boolean</code>、<code>date</code>、<code>money</code> 或 <code>percent</code>。对于只有少数取值的字段，改为列出这些值，模型就能按它们筛选。"
+        },
+        "rows": {
+          "title": "传入你的数据行",
+          "body": "向 <code>AgentScreen</code> 提供每个数据源的数据行：页面已经加载的数组，或加载数据的函数。你的 API 决定用户可以看到什么。<code>AgentScreen</code> 在浏览器中筛选、分组、计数和排序数据行，并在数据行变化时更新界面。"
+        },
+        "live": {
+          "title": "会重新运行查询的筛选",
+          "body": "当控件写入某个查询的 <code>where</code> 所读取的路径时，界面会重新运行该查询。选择一个房间即可筛选表格。"
+        },
+        "large": {
+          "title": "大型表格",
+          "body": "函数会收到查询的筛选条件 <code>where</code>。把它们发送给你的 API，只加载匹配的数据行。"
+        }
+      },
+      "actions": {
+        "title": "保存",
+        "intro": "界面上的按钮、拖动和开关会发送 action。你的代码保存修改，界面随之更新。",
+        "define": {
+          "title": "列出你的 action",
+          "body": "在 <code>defineCatalog</code> 中为每个 action 命名，并说明它接收哪些值。模型只会使用你列出的 action。"
+        },
+        "handler": {
+          "title": "处理 action",
+          "body": "<code>AgentScreen</code> 会用 action 的名称和值调用你的 <code>&#64;action</code> 处理函数。用你现有的代码保存修改。处理函数完成后，界面会重新加载它的数据行。"
+        },
+        "undo": {
+          "title": "为可撤销的修改提供 Undo",
+          "body": "确认一个预订：修改会立即保存，toast 提供 Undo。危险按钮仍然需要确认对话框，vael-agent 的检查对此有要求。"
+        },
+        "settings": {
+          "title": "在设置变化时保存",
+          "body": "Switch、SelectButton 和 Rating 会在值变化后发送它们的 action，并附带新值。"
+        }
+      },
+      "components": {
+        "title": "你的组件",
+        "intro": "你已经做好的界面通常是对请求的最佳回答。注册你的组件，模型就能把它们放到界面上，其数据加载、编辑和权限检查保持不变。",
+        "define": {
+          "title": "描述你的组件",
+          "body": "在 <code>defineCatalog</code> 中列出每个组件。说明模型何时使用它，并用与字段相同的类型给出它的 props。"
+        },
+        "pass": {
+          "title": "传入 Vue 组件",
+          "body": "用相同的名称把组件提供给 <code>AgentScreen</code>。"
+        },
+        "live": {
+          "title": "界面上的已注册组件",
+          "body": "<code>RoomCard</code> 是本页上的普通 Vue 组件。界面选择组件和房间，组件自己加载并显示其余内容。"
+        },
+        "props": {
+          "title": "保持 props 精简",
+          "body": "模型以 JSON 编写 props，因此只放 ID 和选项。你的组件像在应用的其他位置一样加载自己的数据。"
+        }
+      },
+      "chat": {
+        "title": "在聊天中",
+        "intro": "界面通常出现在对话中。把每个界面显示在请求它的消息下方，并让用户把它展开到整个窗口。",
+        "inline": {
+          "title": "最新的界面展开，较早的折叠",
+          "body": "最新的界面以内联方式显示。较早的界面折叠为标题并卸载，打开其中一个会用最新数据重新渲染它。展开会在全屏对话框中打开卡片。"
+        },
+        "expand": {
+          "title": "把界面展开到整个窗口",
+          "body": "展开后的视图是最大化的 <code>Dialog</code>。卡片带有 <code>v-animate</code> 的 <code>layoutId</code>，因此它会在聊天中的位置和对话框之间过渡。路由保持不变，聊天在对话框后面保持打开。"
+        },
+        "fold": {
+          "title": "为什么较早的界面会卸载",
+          "body": "每个界面都是由组件组成的完整页面。只保留最新的一个挂载，可以让长对话保持流畅。"
+        }
+      },
+      "api": {
+        "title": "API 参考",
+        "intro": "vael-agent 有一个函数和一个组件，都从 <code>vael-agent</code> 导入，Vapor 应用中则从 <code>vael-agent/vapor</code> 导入。服务器也可以导入它们：<code>AgentScreen</code> 只在第一次出现界面时才加载渲染器。",
+        "defineCatalog": {
+          "title": "defineCatalog()",
+          "body": "描述你的应用：它的数据源、action、你自己的组件，以及给模型的额外说明。它返回 <code>catalog</code>，供你的服务器和页面使用。"
+        },
+        "tool": {
+          "title": "catalog.tool",
+          "body": "<code>render_a2ui</code> 工具的定义：名称、给模型的描述和 JSON Schema。把它注册到你的 agent 库中。TanStack AI、OpenAI SDK 和 Anthropic SDK 都接受 JSON Schema。"
+        },
+        "check": {
+          "title": "catalog.check()",
+          "body": "按组件和设计规则检查一次工具调用。把它用作工具的处理函数，这样模型会读取错误并修正界面。"
+        },
+        "prompt": {
+          "title": "catalog.prompt()",
+          "body": "返回系统提示词：界面规则、组件、你的数据源和你的 action。<code>locale</code> 设置界面上标签的语言。"
+        },
+        "AgentScreen": {
+          "title": "AgentScreen",
+          "body": "渲染一个界面。<code>args</code> 接收工具调用的参数，可以是流式到达时的文本，也可以是对象。<code>data</code> 接收每个数据源的数据行，或加载它们的函数。<code>components</code> 接收你的 Vue 组件，<code>&#64;action</code> 接收每个 action 的名称和值。"
+        }
+      },
+      "how": {
+        "title": "工作原理",
+        "intro": "本章介绍 vael-agent 基于什么构建、检查什么，以及哪些内容留给你的应用。",
+        "standards": {
+          "title": "基于 A2UI 和 AG-UI",
+          "body": "界面是 <a href=\"https://a2ui.org\">A2UI</a> 1.0 消息，由 A2UI 参考库处理，工具遵循 AG-UI 的 <code>render_a2ui</code>。vael-agent 在此基础上补充了应用所需的部分：",
+          "items": [
+            "适用于 VDOM 和 Vapor 应用的 Vue 渲染器，所有组件共用一个桥接层",
+            "由 vael-ui 生成的目录，因此每个 prop、插槽和事件始终保持最新",
+            "查询，让数据行来自你的应用",
+            "你自己的组件与 vael-ui 的组件并列使用",
+            "每个界面都必须通过的设计检查"
+          ]
+        },
+        "catalog": {
+          "title": "组件目录",
+          "body": "目录列出每个 vael-ui 组件，其中 props 为值或数据路径，v-model 为双向绑定，事件为 action。vael-agent 增加了页面部件：Page、Panes、Stat，以及带有 Bar、Label 和 Line 的 Canvas，用于时间线和热力图。"
+        },
+        "checks": {
+          "title": "设计检查",
+          "body": "vael-agent 先按目录检查每个界面的结构，再应用设计规则，每个失败项都会指出修复方法。规则包括：",
+          "items": [
+            "每个界面一个标题和一个主按钮",
+            "表单和设置使用较窄的宽度",
+            "用户输入前不显示错误",
+            "危险按钮只出现在确认对话框内",
+            "卡片内不再嵌套卡片",
+            "需要选择项的 action 在有选择项之前保持禁用"
+          ]
+        },
+        "render": {
+          "title": "组件如何渲染",
+          "body": "<code>AgentScreen</code> 读取每个组件，根据界面的数据解析它的值，用 v-model 绑定双向值，把 action 绑定为监听器，然后渲染 vael-ui 组件，并把它的子项放入插槽。同一个桥接层渲染每个组件。"
+        },
+        "limits": {
+          "title": "vael-agent 不包含什么",
+          "body": "这些内容有意留在界面之外：",
+          "items": [
+            "运行代码：界面是由已知组件渲染的数据",
+            "收集密码、验证码或文件：把它们放在你自己的表单中",
+            "显示模型编造的数字：每个数字都来自查询"
+          ]
+        }
       }
     }
   },

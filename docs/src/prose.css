@@ -18,7 +18,8 @@
   margin-bottom: 0.75rem;
 }
 
-.prose p {
+/* Not inside a live demo: its components style their own text and tables. */
+.prose p:where(:not(.demo-card *)) {
   margin-bottom: 0.75rem;
   color: var(--ui-text-muted);
 }
@@ -26,7 +27,7 @@
 /* Variable names don't wrap, so a table can outgrow a phone. It scrolls on
    its own instead of widening the whole page. */
 @media (max-width: 700px) {
-  .prose table {
+  .prose table:where(:not(.demo-card *)) {
     display: block;
     overflow-x: auto;
   }

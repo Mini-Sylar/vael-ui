@@ -109,8 +109,10 @@ function bootAfterFirstPaint(html: string): string {
 
 export default defineConfig({
   plugins: [vue(), batchLibraryReloads(), registerLibraryModules()],
-  resolve: { dedupe: ['vue'] },
-  optimizeDeps: { exclude: ['motion-v'] },
+  // vael-agent is linked from its own repo: it must use the docs' vael-ui, not a copy of its own.
+  resolve: { dedupe: ['vue', 'vael-ui'] },
+  // A linked package isn't pre-bundled, but web_core under it has a CommonJS dependency that must be.
+  optimizeDeps: { exclude: ['motion-v'], include: ['vael-agent > @a2ui/web_core/v0_9'] },
   // Public maps: the code is open source, and they let Lighthouse and visitors debug it.
   build: { sourcemap: true },
   define: {
