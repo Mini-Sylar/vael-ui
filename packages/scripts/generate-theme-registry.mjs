@@ -390,10 +390,11 @@ const selectorOf = (name, c, cls) => {
   if (!sharers.length || !renders(c, cls)) return cls.slice(3)
   if (ownerOf(cls) !== name) {
     const mine = anchors(c)
-    return mine.length ? [cls.slice(3), mine.map((a) => `.${a}`).join(',')] : cls.slice(3)
+    return mine.length ? [cls.slice(3), mine.map((a) => a.slice(3)).join(' ')] : cls.slice(3)
   }
-  const list = [...new Set(sharers.flatMap(([, o]) => anchors(o)))].map((a) => `.${a}`).join(',')
-  return list ? [cls.slice(3), '', `:is(${list}), :is(${list}) *`] : cls.slice(3)
+  // Class names without `ui-`; the runtime writes the `:is()` chain once per use.
+  const list = [...new Set(sharers.flatMap(([, o]) => anchors(o)))].map((a) => a.slice(3)).join(' ')
+  return list ? [cls.slice(3), '', list] : cls.slice(3)
 }
 // A class found only in a component's CSS that another component renders as one of its parts
 // (Breadcrumb's `ui-breadcrumb-item`) is that one's part, not this one's.
@@ -419,11 +420,11 @@ const SKIP = { progress: { track: '.ui-progress--ring > *' } }
 const skipping = (name, part, sel) => {
   const not = SKIP[name]?.[part]
   if (!not) return sel
-  const [cls, within = '', other] = [].concat(sel)
-  return [cls, within, other ? `${other}, ${not}` : not]
+  const [cls, within = '', other = ''] = [].concat(sel)
+  return [cls, within, other, not]
 }
 
-// Compact at runtime: [root, { part: class or [class, inside, not] } where the class isn't the
+// Compact at runtime: [root, { part: class or [class, inside, not inside, not] } where the class isn't the
 // root's name plus the part's, "state=part,part …", flags].
 const rows = Object.entries(components)
   .map(([name, c]) => {

@@ -85,6 +85,14 @@ const kebab = (key: string) =>
 const pairs = (text: string) =>
   Object.fromEntries(text ? text.split(' ').map((pair) => pair.split('=') as [string, string]) : [])
 
+// `select-panel chip` → `.ui-select-panel,.ui-chip`.
+const classList = (names: string | undefined) =>
+  names &&
+  names
+    .split(' ')
+    .map((name) => `.ui-${name}`)
+    .join(',')
+
 const defs = new Map<string, Def>()
 function defOf(name: string): Def | undefined {
   const row = REGISTRY[name]
@@ -93,12 +101,14 @@ function defOf(name: string): Def | undefined {
   if (!def) {
     const odd = row[1]
     const flags = pairs(row[3] ?? '')
-    // A class, or [class, inside one of these, not inside these] where other components share it.
+    // A class, or [class, inside these, not inside these, not this] where other components share it.
     const part = (name: string, modifier = '') => {
-      const [cls, within, not] = ([] as string[]).concat(
+      const [cls, within, outside, raw] = ([] as string[]).concat(
         odd[name] ?? (name === 'root' ? row[0] : `${row[0]}-${kebab(name)}`),
       )
-      return `${within ? `:is(${within}) ` : ''}.ui-${cls}${modifier}${not ? `:not(${not})` : ''}`
+      const away = classList(outside)
+      const not = [away && `:is(${away}), :is(${away}) *`, raw].filter(Boolean).join(', ')
+      return `${within ? `:is(${classList(within)}) ` : ''}.ui-${cls}${modifier}${not ? `:not(${not})` : ''}`
     }
     def = {
       root: part('root'),
