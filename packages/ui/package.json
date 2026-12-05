@@ -57,6 +57,58 @@
       "bun": "./dist/vapor-server/index.js",
       "default": "./dist/vapor/index.js"
     },
+    "./components/Column": {
+      "vapor": {
+        "types": "./dist/components/Column.d.ts",
+        "browser": "./dist/vapor/Column.js",
+        "node": "./dist/vapor-server/Column.js",
+        "workerd": "./dist/vapor-server/Column.js",
+        "worker": "./dist/vapor-server/Column.js",
+        "edge-light": "./dist/vapor-server/Column.js",
+        "deno": "./dist/vapor-server/Column.js",
+        "bun": "./dist/vapor-server/Column.js",
+        "default": "./dist/vapor/Column.js"
+      },
+      "types": "./dist/components/Column.d.ts",
+      "default": "./dist/components/Column.js"
+    },
+    "./components/*": {
+      "vapor": {
+        "types": "./dist/components/*/*.d.ts",
+        "browser": "./dist/vapor/*/*.js",
+        "node": "./dist/vapor-server/*/*.js",
+        "workerd": "./dist/vapor-server/*/*.js",
+        "worker": "./dist/vapor-server/*/*.js",
+        "edge-light": "./dist/vapor-server/*/*.js",
+        "deno": "./dist/vapor-server/*/*.js",
+        "bun": "./dist/vapor-server/*/*.js",
+        "default": "./dist/vapor/*/*.js"
+      },
+      "types": "./dist/components/*/*.d.ts",
+      "default": "./dist/components/*/*.js"
+    },
+    "./vapor/components/Column": {
+      "types": "./dist/components/Column.d.ts",
+      "browser": "./dist/vapor/Column.js",
+      "node": "./dist/vapor-server/Column.js",
+      "workerd": "./dist/vapor-server/Column.js",
+      "worker": "./dist/vapor-server/Column.js",
+      "edge-light": "./dist/vapor-server/Column.js",
+      "deno": "./dist/vapor-server/Column.js",
+      "bun": "./dist/vapor-server/Column.js",
+      "default": "./dist/vapor/Column.js"
+    },
+    "./vapor/components/*": {
+      "types": "./dist/components/*/*.d.ts",
+      "browser": "./dist/vapor/*/*.js",
+      "node": "./dist/vapor-server/*/*.js",
+      "workerd": "./dist/vapor-server/*/*.js",
+      "worker": "./dist/vapor-server/*/*.js",
+      "edge-light": "./dist/vapor-server/*/*.js",
+      "deno": "./dist/vapor-server/*/*.js",
+      "bun": "./dist/vapor-server/*/*.js",
+      "default": "./dist/vapor/*/*.js"
+    },
     "./motion": {
       "vapor": {
         "types": "./dist/vapor/motion.d.ts",

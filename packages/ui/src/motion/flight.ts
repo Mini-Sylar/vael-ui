@@ -3,6 +3,8 @@
 // flies in the top layer instead, over everything, and homes in on the real one's box every frame,
 // so a target that is still moving (a drawer sliding in) is landed on, not where it was.
 const ghosts = new WeakMap<Element, HTMLElement>()
+// What an element's own opacity and pointer-events were before a flight hid it.
+const hidden = new WeakMap<HTMLElement, (readonly [string, string, string])[]>()
 
 /** Where it shows now, if a copy is flying for it. */
 export const flightBox = (el: Element): DOMRect | undefined =>
@@ -154,15 +156,26 @@ export function fly(
   const within = sharedClips(el, near)
   const ghost = el.cloneNode(true) as HTMLElement
   ghost.removeAttribute('id')
-  for (const each of ghost.querySelectorAll('[id]')) each.removeAttribute('id')
+  const unique = (root: Element) => {
+    for (const each of root.querySelectorAll('[id]')) each.removeAttribute('id')
+  }
+  unique(ghost)
   ghost.setAttribute('aria-hidden', 'true')
   ghost.inert = true
   ghost.setAttribute('popover', 'manual')
   for (const prop of KEEP) ghost.style.setProperty(prop, style.getPropertyValue(prop))
+  // A flight already under way left the real one faded: the copy shows what it had before.
+  const own = hidden.get(el)?.find(([prop]) => prop === 'opacity')
+  if (own) ghost.style.setProperty('opacity', own[1], own[2])
   Object.assign(ghost.style, {
     position: 'fixed',
     inset: '0 auto auto 0',
     margin: '0',
+    // Sized by the flight: the element's own min and max (a card capped at 26rem) can't clamp it.
+    minWidth: '0',
+    minHeight: '0',
+    maxWidth: 'none',
+    maxHeight: 'none',
     transition: 'none',
     animation: 'none',
     pointerEvents: 'none',
@@ -180,8 +193,17 @@ export function fly(
     ghost.remove()
     return undefined
   }
-  const held = el.style.visibility
-  el.style.visibility = 'hidden'
+  // Faded, not visibility: hidden, so focus can land in it mid-flight (a lightbox closing).
+  // Important, so its own animations can't show it under the ghost.
+  const held =
+    hidden.get(el) ??
+    ['opacity', 'pointer-events'].map(
+      (prop) =>
+        [prop, el.style.getPropertyValue(prop), el.style.getPropertyPriority(prop)] as const,
+    )
+  hidden.set(el, held)
+  el.style.setProperty('opacity', '0', 'important')
+  el.style.setProperty('pointer-events', 'none', 'important')
 
   const run = ghost.animate([{ opacity: 1 }, { opacity: 1 }], {
     duration: plan.duration,
@@ -229,11 +251,24 @@ export function fly(
     if (run.playState === 'running' || run.playState === 'paused') requestAnimationFrame(frame)
   }
   frame()
+  // Content that renders a tick after mount (an async part, its data) joins the copy.
+  requestAnimationFrame(() => {
+    if (!ghost.isConnected || !el.isConnected) return
+    const fresh = el.cloneNode(true) as HTMLElement
+    unique(fresh)
+    ghost.replaceChildren(...fresh.childNodes)
+  })
 
   const land = () => {
-    ghosts.delete(el)
     ghost.remove()
-    if (el.isConnected) el.style.visibility = held
+    // A later flight of the same element shows it when that one lands.
+    if (ghosts.get(el) !== ghost) return
+    ghosts.delete(el)
+    hidden.delete(el)
+    if (!el.isConnected) return
+    for (const [prop, value, priority] of held)
+      if (value) el.style.setProperty(prop, value, priority)
+      else el.style.removeProperty(prop)
   }
   run.finished.then(land, land)
   return run

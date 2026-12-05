@@ -31,12 +31,18 @@ test('inside a clipping card it flies in the top layer, and lands on the real el
   // Hidden from assistive tech and the pointer, and the real one waits unseen.
   expect(copy.getAttribute('aria-hidden')).toBe('true')
   expect(copy.hasAttribute('id')).toBe(false)
-  expect(thumb.style.visibility).toBe('hidden')
+  expect(thumb.style.getPropertyValue('opacity')).toBe('0')
+  expect(thumb.style.getPropertyPriority('opacity')).toBe('important')
+  // Faded, not hidden: focus can land in it mid-flight (a lightbox handing focus back).
+  thumb.tabIndex = 0
+  thumb.focus()
+  expect(document.activeElement).toBe(thumb)
   // It is bigger than the card holding the thumb: nothing clips it.
   expect(copy.getBoundingClientRect().width).toBeGreaterThan(200)
   await wait(700)
   expect(document.querySelector('[popover]')).toBeNull()
-  expect(thumb.style.visibility).toBe('')
+  expect(thumb.style.opacity).toBe('')
+  expect(thumb.style.pointerEvents).toBe('')
 })
 
 test('with nothing to clip it flies in place, with no copy', async () => {
@@ -153,5 +159,41 @@ test('a copy that must fly is still clipped to the ancestor holding both ends', 
   expect(r.bottom - bottom!).toBeLessThanOrEqual(shown.bottom + 0.5)
   expect(r.left + left!).toBeGreaterThanOrEqual(shown.left - 0.5)
   expect(r.right - right!).toBeLessThanOrEqual(shown.right + 0.5)
+  await wait(700)
+})
+
+test('a second flight before the first lands keeps the copy visible and restores the element once', async () => {
+  const { big, thumb } = scene('overflow: hidden')
+  thumb.style.opacity = '0.8'
+  rememberLayout(big, 'twice')
+  arriveLayout(thumb, 'twice', { duration: 300, easing: 'linear' }, () => {})
+  await wait(30)
+  rememberLayout(big, 'twice')
+  arriveLayout(thumb, 'twice', { duration: 600, easing: 'linear' }, () => {})
+  await wait(30)
+  const copies = [...document.querySelectorAll<HTMLElement>('[popover]')]
+  expect(copies.at(-1)!.style.opacity).not.toBe('0')
+  // The first landing leaves it to the second.
+  await wait(350)
+  expect(thumb.style.getPropertyValue('opacity')).toBe('0')
+  await wait(400)
+  expect(thumb.style.opacity).toBe('0.8')
+})
+
+test("the copy grows past the element's own max size, and shows content that renders after mount", async () => {
+  const { big, thumb } = scene('overflow: hidden')
+  // A card capped in CSS, flying back from a full-screen view.
+  const style = document.createElement('style')
+  style.textContent = '#thumb { max-height: 50px }'
+  document.head.append(style)
+  rememberLayout(big, 'capped')
+  arriveLayout(thumb, 'capped', { duration: 600, easing: 'linear' }, () => {})
+  // Its content arrives a tick later (an async part, its rows).
+  thumb.textContent = 'rows'
+  await wait(40)
+  const copy = document.querySelector<HTMLElement>('[popover]')!
+  expect(copy.getBoundingClientRect().height).toBeGreaterThan(150)
+  expect(copy.textContent).toBe('rows')
+  style.remove()
   await wait(700)
 })
