@@ -23,7 +23,7 @@
     :ref="holdStyle"
     :data-ui-theme="scoped ? ownScope : undefined"
     :data-ui-motion-style="motionStyle || motion === false || defaults.spring ? '' : undefined"
-    style="display: contents"
+    :style="unthemed ? 'display: contents; visibility: hidden' : 'display: contents'"
     v-bind="$attrs"
   >
     <slot />
@@ -51,7 +51,7 @@ import type { I18nInstance, PartialUiMessages } from '../../messages'
 import { classMergerKey } from '../../classes'
 import type { ClassMerger } from '../../classes'
 import { generateThemeCss, needsExtras, themeKey, themeScopeKey } from '../../theme'
-import { loadThemeExtras } from '../../themeExtrasLazy'
+import { loadedThemeExtras, loadThemeExtras } from '../../themeExtrasLazy'
 import type { UiTheme } from '../../theme'
 import { defaultsKey, validLocale } from '../../config'
 import type { UiDefaults } from '../../config'
@@ -233,7 +233,7 @@ const springCss = computed(() => {
 })
 // Colours, dark mode and component parts are their own chunk, fetched when a theme first asks.
 const needsParts = computed(() => needsExtras(props.theme))
-const parts = shallowRef<typeof import('../../themeExtras')>()
+const parts = shallowRef(loadedThemeExtras())
 const loadParts = () => loadThemeExtras().then((module) => (parts.value = module))
 watchEffect(() => {
   if (needsParts.value && !parts.value) void loadParts()
@@ -298,10 +298,19 @@ watch(
   () => props.theme,
   () => (serverCss.value = undefined),
 )
+// The theme needs its extras and they're still on the way, with no server CSS standing in.
+const waiting = computed(() => needsParts.value && !parts.value && !serverCss.value)
 // `<` is the only character that can end a <style> early, and a theme value can be user input.
-const safeThemeCss = computed(() =>
-  serverCss.value && !parts.value ? serverCss.value : themeCss.value.replace(/</g, '\\3c '),
+// While waiting, the last whole theme stays, so a switch shows the old theme, not a partial one.
+const safeThemeCss = computed((previous?: string) =>
+  serverCss.value && !parts.value
+    ? serverCss.value
+    : waiting.value
+      ? (previous ?? '')
+      : themeCss.value.replace(/</g, '\\3c '),
 )
+// With nothing whole to show yet, the content waits rather than paint the default look first.
+const unthemed = computed(() => waiting.value && !safeThemeCss.value)
 provide(
   themeKey,
   computed(() => props.theme),
