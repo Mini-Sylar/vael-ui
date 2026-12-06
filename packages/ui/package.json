@@ -131,6 +131,32 @@
       "bun": "./dist/vapor-server/motion.js",
       "default": "./dist/motion/index.js"
     },
+    "./chart": {
+      "vapor": {
+        "types": "./dist/vapor/chart.d.ts",
+        "browser": "./dist/vapor/chart.js",
+        "node": "./dist/vapor-server/chart.js",
+        "workerd": "./dist/vapor-server/chart.js",
+        "worker": "./dist/vapor-server/chart.js",
+        "edge-light": "./dist/vapor-server/chart.js",
+        "deno": "./dist/vapor-server/chart.js",
+        "bun": "./dist/vapor-server/chart.js",
+        "default": "./dist/vapor/chart.js"
+      },
+      "types": "./dist/chart.d.ts",
+      "default": "./dist/chart.js"
+    },
+    "./vapor/chart": {
+      "types": "./dist/vapor/chart.d.ts",
+      "browser": "./dist/vapor/chart.js",
+      "node": "./dist/vapor-server/chart.js",
+      "workerd": "./dist/vapor-server/chart.js",
+      "worker": "./dist/vapor-server/chart.js",
+      "edge-light": "./dist/vapor-server/chart.js",
+      "deno": "./dist/vapor-server/chart.js",
+      "bun": "./dist/vapor-server/chart.js",
+      "default": "./dist/vapor/chart.js"
+    },
     "./resolver": {
       "types": "./dist/resolver/index.d.ts",
       "default": "./dist/resolver/index.js"
@@ -159,6 +185,7 @@
   },
   "devDependencies": {
     "@nuxt/kit": "^4.7.1",
+    "@tanstack/charts": "^1.5.0",
     "@tanstack/oracles": "^0.0.1",
     "@tsdown/css": "^0.23.8",
     "@vitejs/plugin-vue": "^6.1.1",
@@ -178,10 +205,14 @@
   },
   "peerDependencies": {
     "@nuxt/kit": "^3.0.0 || ^4.0.0",
+    "@tanstack/charts": "^1.5.0",
     "vue": "^3.5.0 || ^3.6.0-0"
   },
   "peerDependenciesMeta": {
     "@nuxt/kit": {
+      "optional": true
+    },
+    "@tanstack/charts": {
       "optional": true
     }
   }

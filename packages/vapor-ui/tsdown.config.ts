@@ -5,6 +5,7 @@ import { defineConfig } from 'tsdown'
 import type { Plugin } from 'rolldown'
 import Vue from 'unplugin-vue/rolldown'
 import { collectBarrelEntries } from '../scripts/collect-barrel-entries.mjs'
+import { OWN_ENTRY } from '../scripts/component-names.mjs'
 
 const UI_DIR = resolve(process.cwd(), '../ui')
 
@@ -102,6 +103,8 @@ function useVdomCss(outDir: string): Plugin {
 const entry = {
   index: './src/generated/index.ts',
   motion: './src/generated/motion.ts',
+  // vael-ui/vapor/chart and the like.
+  ...Object.fromEntries(Object.values(OWN_ENTRY).map((e) => [e, `./src/generated/${e}.ts`])),
   ...Object.fromEntries(
     Object.entries(collectBarrelEntries('./src/generated/index.ts', process.cwd())).filter(
       ([, path]) => !vdomFiles.has(resolve(path)),

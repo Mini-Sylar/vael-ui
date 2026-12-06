@@ -1,0 +1,189 @@
+@layer ui-components {
+  .ui-chart {
+    /* The categorical order, stepped for each scheme and checked for colour-blind pairs. The first
+       follows the brand when it has a hue. */
+    --ui-chart-1: var(--ui-chart-accent, light-dark(#257de0, #338ced));
+    --ui-chart-2: light-dark(#f47230, #e76624);
+    --ui-chart-3: light-dark(#00b894, #00a888);
+    --ui-chart-4: light-dark(#f2a600, #d28e05);
+    --ui-chart-5: light-dark(#ee7fac, #e24d8b);
+    --ui-chart-6: light-dark(#008a17, #0aac23);
+    --ui-chart-7: light-dark(#6a4ce2, #9887ef);
+    --ui-chart-8: light-dark(#ec4647, #eb6263);
+    --ui-chart-bar-radius: 4px;
+    position: relative;
+    inline-size: 100%;
+    color: var(--ui-text);
+    font-size: calc(var(--ui-font-size) * 0.75);
+  }
+  .ui-chart-plot {
+    display: block;
+    inline-size: 100%;
+    overflow: visible;
+    outline: none;
+    border-radius: calc(var(--ui-radius) - 2px);
+  }
+  /* Waiting to scroll into view, so its entrance plays where it's seen. */
+  .ui-chart-plot.is-waiting {
+    visibility: hidden;
+  }
+  .ui-chart-plot:focus-visible {
+    box-shadow: 0 0 0 2px var(--ui-ring, var(--ui-primary));
+  }
+  .ui-chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    margin-block-end: 0.75rem;
+    color: var(--ui-text-muted);
+  }
+  .ui-chart-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+  .ui-chart-grid {
+    stroke: color-mix(in oklab, var(--ui-border) 75%, transparent);
+    stroke-width: 1;
+    shape-rendering: crispEdges;
+  }
+  .ui-chart-rule {
+    stroke-width: 1;
+  }
+  /* A reference line: dashed, muted unless given a colour, named at its end. */
+  .ui-chart-reference {
+    stroke: var(--ui-chart-reference, var(--ui-text-muted));
+    stroke-width: 1.5;
+    stroke-dasharray: 4 4;
+    shape-rendering: crispEdges;
+  }
+  .ui-chart-label.ui-chart-reference-label {
+    fill: var(--ui-chart-reference, var(--ui-text-muted));
+    font-weight: 500;
+    /* A halo in the surface colour keeps it legible where it crosses a bar. */
+    paint-order: stroke;
+    stroke: var(--ui-surface);
+    stroke-width: 3px;
+    stroke-linejoin: round;
+  }
+  .ui-chart-tick {
+    fill: var(--ui-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .ui-chart-label {
+    fill: var(--ui-text);
+    font-variant-numeric: tabular-nums;
+  }
+  .ui-chart-line {
+    fill: none;
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .ui-chart-area {
+    fill-opacity: 0.12;
+  }
+  /* Stacked layers carry the values themselves, so they're nearly solid. */
+  /* Slices: solid, a surface gap between them, the rest dimmed while one is focused. */
+  .ui-chart.is-polar .ui-chart-area {
+    fill-opacity: 1;
+    stroke: var(--ui-surface);
+    stroke-width: 2px;
+    stroke-linejoin: round;
+    transition: opacity 150ms ease;
+  }
+  /* Everything but the focused slice or tile fades back. */
+  .ui-chart .is-dim {
+    opacity: 0.45;
+  }
+  /* Dithered: the dot pattern does the lightening, so the area itself is opaque. */
+  .ui-chart.is-dither .ui-chart-area {
+    fill-opacity: 0.9;
+  }
+  .ui-chart.is-stacked .ui-chart-area {
+    fill-opacity: 0.85;
+  }
+  /* A surface-coloured edge keeps the gap between bars that touch: a group or a stack. */
+  .ui-chart-bar {
+    stroke: var(--ui-surface);
+    stroke-width: 1px;
+    transition: opacity 150ms ease;
+  }
+  .ui-chart-dot {
+    stroke: var(--ui-surface);
+    stroke-width: 2;
+  }
+  /* The column under the pointer: a faint wash that glides from column to column. */
+  .ui-chart-band {
+    fill: var(--ui-text);
+    fill-opacity: 0;
+    rx: calc(var(--ui-radius) - 4px);
+    transition: fill-opacity 150ms ease;
+  }
+  .ui-chart-band.is-on {
+    fill-opacity: 0.05;
+  }
+  /* Lines get a crosshair rule instead of a column. */
+  .ui-chart-band.is-rule.is-on {
+    fill-opacity: 0.24;
+  }
+  .ui-chart-tooltip {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    z-index: 1;
+    padding: 0.375rem 0.625rem;
+    border-radius: calc(var(--ui-radius) - 2px);
+    /* A neutral panel, never the brand: the first series is the brand colour. */
+    border: 1px solid var(--ui-border);
+    background: var(--ui-surface);
+    color: var(--ui-text);
+    box-shadow: var(--ui-panel-shadow);
+    font-size: calc(var(--ui-font-size) * 0.8125);
+    line-height: 1.4;
+    pointer-events: none;
+    white-space: nowrap;
+    transform-origin: bottom center;
+    opacity: 0;
+    scale: 0.97;
+    transition:
+      opacity 150ms ease,
+      scale 150ms ease;
+  }
+  .ui-chart-tooltip.is-on {
+    opacity: 1;
+    scale: 1;
+  }
+  .ui-chart-tooltip-title {
+    font-weight: 600;
+  }
+  .ui-chart-tooltip-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .ui-chart-tooltip-title + .ui-chart-tooltip-row {
+    margin-block-start: 0.125rem;
+  }
+  .ui-chart-tooltip-swatch {
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    border-radius: 2px;
+    flex: none;
+  }
+  .ui-chart-tooltip-name {
+    flex: 1;
+    opacity: 0.72;
+    white-space: nowrap;
+  }
+  .ui-chart-tooltip-value {
+    margin-inline-start: auto;
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ui-chart-tooltip {
+      scale: 1;
+    }
+  }
+}

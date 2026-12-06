@@ -2,6 +2,7 @@
 import { h } from 'vue'
 import type { VNode } from 'vue'
 import * as ui from '../../src/index'
+import { Chart } from '../../src/chart'
 
 const StarIcon = { render: () => h('svg', { viewBox: '0 0 1 1', width: 12, height: 12 }) }
 const fruit = [
@@ -51,7 +52,65 @@ const type = async (selector: string, value: string) => {
   await new Promise((r) => setTimeout(r, 50))
 }
 
+// Chart: drawn once TanStack has measured it, in a box of its own width.
+const week = [
+  { day: 'Mon', suites: 4, doubles: 7 },
+  { day: 'Tue', suites: 3, doubles: 6 },
+  { day: 'Wed', suites: 5, doubles: 8 },
+]
+const chart = (config: object, open?: () => Promise<void>): Spec => ({
+  render: () =>
+    h('div', { style: 'width: 480px' }, [
+      h(Chart as never, { chart: config, motion: false, 'aria-label': 'Nights' }),
+    ]),
+  async open() {
+    for (let i = 0; i < 60 && !document.querySelector('.ui-chart-layer--marks > *'); i++)
+      await new Promise((r) => setTimeout(r, 50))
+    await open?.()
+  },
+})
+// Arrow keys focus a column: its band, dots and tooltip.
+const focusFirst = async () => {
+  document.querySelector<SVGElement>('.ui-chart-plot')?.focus()
+  document.activeElement?.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+  )
+  await new Promise((r) => setTimeout(r, 120))
+}
+
 export const SPECS: Record<string, Spec | Spec[]> = {
+  chart: [
+    chart(
+      {
+        type: 'area',
+        data: week,
+        x: 'day',
+        y: ['suites', 'doubles'],
+        referenceLines: [{ y: 5, label: 'Average' }],
+      },
+      focusFirst,
+    ),
+    chart({ type: 'bar', data: week, x: 'day', y: 'suites' }),
+    chart({
+      type: 'box',
+      data: Array.from({ length: 30 }, (_, i) => ({
+        room: i % 2 ? 'Suite' : 'Double',
+        rate: 80 + ((i * 37) % 90),
+      })),
+      value: 'rate',
+      by: 'room',
+    }),
+    chart({
+      type: 'treemap',
+      data: [
+        { region: 'Europe', country: 'Portugal', guests: 40 },
+        { region: 'Europe', country: 'Spain', guests: 30 },
+        { region: 'Asia', country: 'Japan', guests: 50 },
+      ],
+      path: ['region', 'country'],
+      value: 'guests',
+    }),
+  ],
   accordion: {
     render: () =>
       n('Accordion', { value: 'a' }, () => [

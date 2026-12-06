@@ -23,6 +23,7 @@ export const COMPONENTS = [
   'Calendar',
   'Card',
   'CascadeSelect',
+  'Chart',
   'Checkbox',
   'Chip',
   'Collapsible',
@@ -85,3 +86,7 @@ export const COMPONENTS = [
   'Tree',
   'TreeSelect',
 ]
+
+// Built on an optional peer (the app installs it), so each has its own entry, not the barrel:
+// `import { Chart } from 'vael-ui/chart'`. Auto-import resolves the same entry.
+export const OWN_ENTRY = { Chart: 'chart' }

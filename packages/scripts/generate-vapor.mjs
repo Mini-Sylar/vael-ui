@@ -12,7 +12,7 @@ import {
 } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, relative, resolve } from 'node:path'
-import { COMPONENTS } from './component-names.mjs'
+import { COMPONENTS, OWN_ENTRY } from './component-names.mjs'
 import { collectBarrelEntries } from './collect-barrel-entries.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -31,6 +31,7 @@ const SHARED_MODULES = new Set([
 ])
 // Stateless helpers each build may bundle on its own.
 const PER_BUILD_MODULES = new Set([
+  'motion/ids',
   'themeParts',
   'themeExtras',
   'themeExtrasLazy',
@@ -75,6 +76,8 @@ const PER_BUILD_MODULES = new Set([
   'composables/watchResize',
   'motion/styleHolder',
   'motion/hook',
+  'components/Chart/chartData',
+  'components/Chart/types/index',
 ])
 const OUT_DIR = join(__dirname, '../vapor-ui/src/generated')
 
@@ -333,7 +336,10 @@ function relativeImportPath(specifier, fromDir = '') {
 function rewriteImports(source, moduleId) {
   const importLineRe = /^import\s+(type\s+)?\{([^}]+)\}\s+from\s+'([^']+)'\s*$/gm
   return source.replace(importLineRe, (full, typeOnly, namedClause, specifier) => {
-    if (!isRewritable(specifier)) return full // 'vue', third-party, and sibling ./ imports: untouched
+    // 'vue', third-party and sibling .vue/.css imports: untouched. A sibling module (Chart's
+    // chartData) points at the source, like the folders above.
+    const sibling = /^\.\.?\//.test(specifier) && !/\.(vue|css)$/.test(specifier)
+    if (!isRewritable(specifier) && !sibling) return full
 
     const names = namedClause
       .split(',')
@@ -468,7 +474,8 @@ function main() {
   }
 
   const extraComponentExports = collectComponentExtraExports(indexSource)
-  const barrelLines = COMPONENTS.flatMap((name) => {
+  // Components on an optional peer get their own entry (below), not the barrel.
+  const barrelLines = COMPONENTS.filter((name) => !OWN_ENTRY[name]).flatMap((name) => {
     const moduleId = resolveModuleId(name)
     const lines = [
       `export { default as ${name} } from './${moduleId}.vue'`,
@@ -519,6 +526,12 @@ function main() {
       motionLines.push(`export ${typeOnly ?? ''}{ ${names.join(', ')} } from '${path}'`)
   }
   writeIfChanged(join(OUT_DIR, 'motion.ts'), motionLines.join('\n') + '\n')
+  // vael-ui/vapor/chart and the like: the component on its own.
+  for (const [name, entry] of Object.entries(OWN_ENTRY))
+    writeIfChanged(
+      join(OUT_DIR, `${entry}.ts`),
+      `export { default as ${name} } from './${resolveModuleId(name)}.vue'\n`,
+    )
   removeStale(OUT_DIR)
   console.log(
     `\ngenerated src/generated/index.ts (${COMPONENTS.length} public component(s), ${toGenerate.size} file(s) total, ${composableCount} composable(s)/utilit(y/ies))`,

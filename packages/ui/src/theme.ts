@@ -148,6 +148,22 @@ interface UiThemeBase {
     }>
   }
   separator?: { ui?: Partial<{ root: UiPartValue; line: UiPartValue; text: UiPartValue }> }
+  chart?: {
+    ui?: Partial<{
+      root: UiPartValue
+      plot: UiPartValue
+      grid: UiPartValue
+      bar: UiPartValue
+      line: UiPartValue
+      area: UiPartValue
+      dot: UiPartValue
+      tick: UiPartValue
+      label: UiPartValue
+      band: UiPartValue
+      tooltip: UiPartValue
+      legend: UiPartValue
+    }>
+  }
   progress?: {
     ui?: Partial<{
       root: UiPartValue

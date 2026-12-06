@@ -1034,6 +1034,14 @@ export type RatingMotion = WithStagger<
   ComponentMotion<{ parts: RatingPart; states: 'disabled' | 'focus' }>
 >
 
+/** Chart's parts, by their `ui` names: the marks and frame its `motion` can bring in. */
+export type ChartPart = 'bar' | 'line' | 'area' | 'dot' | 'label' | 'tick' | 'grid'
+/**
+ * Chart: each part's appearance in place of its own rise or fade, mark by mark (`stagger`), once
+ * it's seen; `spring` also moves every mark to new data.
+ */
+export type ChartMotion = ComponentMotion<{ parts: ChartPart; value: true }>
+
 /** Resizable's parts, by their `ui` names: the elements its `motion` can animate. */
 export type ResizablePart = 'root' | 'handle'
 /** Resizable: its appearance and states. */
@@ -1237,6 +1245,7 @@ export interface MotionStyle {
   buttonGroup?: Exclude<ButtonGroupMotion, boolean>
   card?: Exclude<CardMotion, boolean>
   checkbox?: Exclude<CheckboxMotion, boolean>
+  chart?: Exclude<ChartMotion, boolean>
   chip?: Exclude<ChipMotion, boolean>
   collapsible?: Exclude<CollapsibleMotion, boolean>
   dial?: Exclude<DialMotion, boolean>

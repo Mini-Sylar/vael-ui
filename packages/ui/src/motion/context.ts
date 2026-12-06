@@ -14,7 +14,13 @@ import type {
 import { springOf } from './springNames'
 import { BUILTIN_PRESETS } from './presets'
 
-export { motionSettingsKey, motionStyleKey, overStyleKey, useMotionStyle } from './styleKey'
+export {
+  loading,
+  motionSettingsKey,
+  motionStyleKey,
+  overStyleKey,
+  useMotionStyle,
+} from './styleKey'
 
 /** @internal A full style, as opposed to `false`, `true` or the older `{ spring }`. */
 export function isMotionStyle(value: unknown): value is MotionStyle {

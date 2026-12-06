@@ -41,6 +41,24 @@ test('the exported COMPONENT_NAMES manifest is non-empty and matches what resolv
   expect(COMPONENT_NAMES.size).toBeGreaterThan(60)
   const resolver = VaelUiResolver()
   for (const name of COMPONENT_NAMES) {
+    if (name === 'Chart') continue
     expect(resolver.resolve(name)).toEqual({ name, from: 'vael-ui' })
   }
+})
+
+test('Chart resolves from its own entry, so an app without TanStack Charts never loads it', () => {
+  expect(VaelUiResolver().resolve('Chart')).toEqual({ name: 'Chart', from: 'vael-ui/chart' })
+  expect(VaelUiResolver({ variant: 'vapor' }).resolve('Chart')).toEqual({
+    name: 'Chart',
+    from: 'vael-ui/vapor/chart',
+  })
+})
+
+test('neither main entry exports Chart: it would make every app resolve TanStack Charts', async () => {
+  const main = (await import('../src/index.ts?raw')).default
+  const vapor = (await import('../../vapor-ui/src/generated/index.ts?raw')).default
+  const own = (await import('../src/chart.ts?raw')).default
+  expect(main).not.toMatch(/components\/Chart\//)
+  expect(vapor).not.toMatch(/\bChart\b/)
+  expect(own).toMatch(/default as Chart/)
 })

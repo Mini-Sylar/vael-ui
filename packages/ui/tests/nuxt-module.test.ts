@@ -60,7 +60,8 @@ test('by default every registration resolves name/export from "vael-ui"', async 
 
   for (const call of addComponent.mock.calls) {
     const options = call[0]
-    expect(options.filePath).toBe('vael-ui')
+    // Chart has its own entry: TanStack Charts is an optional peer.
+    expect(options.filePath).toBe(options.name === 'Chart' ? 'vael-ui/chart' : 'vael-ui')
     expect(options.export).toBe(options.name)
   }
 })
@@ -72,7 +73,10 @@ test("variant 'vapor' registers from vael-ui/vapor and turns on Nuxt's vue.vapor
 
   expect(nuxt.options.vue.vapor).toBe(true)
   expect(addComponent).toHaveBeenCalled()
-  for (const call of addComponent.mock.calls) expect(call[0].filePath).toBe('vael-ui/vapor')
+  for (const call of addComponent.mock.calls)
+    expect(call[0].filePath).toBe(
+      call[0].name === 'Chart' ? 'vael-ui/vapor/chart' : 'vael-ui/vapor',
+    )
 })
 
 test('exclude skips those component names and no others', async () => {

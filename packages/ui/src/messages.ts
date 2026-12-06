@@ -212,6 +212,41 @@ export interface UiMessages {
     minimum: string
     maximum: string
   }
+  /** Words inside charts: tooltip rows, legend items and labels a chart type draws. */
+  chart: {
+    value: string
+    count: string
+    total: string
+    share: string
+    shareOfParent: string
+    ofPrevious: string
+    ofFirst: string
+    median: string
+    q1: string
+    q3: string
+    min: string
+    max: string
+    /** How many values a box, violin or ridge describes. */
+    n: string
+    change: string
+    runningTotal: string
+    increase: string
+    decrease: string
+    open: string
+    high: string
+    low: string
+    close: string
+    start: string
+    end: string
+    duration: string
+    /** `{n}` is replaced with the number of days. */
+    days: string
+    difference: string
+    in: string
+    out: string
+    connections: string
+    noData: string
+  }
   /** Calendar header arrows. In the month grid they step a year, in the year grid 12 years. */
   calendar: {
     /** Names a week's row header with `showWeekNumbers`; `{week}` is its ISO week number. */
@@ -373,6 +408,39 @@ export const calendarMessages: UiMessages['calendar'] = {
   nextYears: 'Next years',
 }
 
+export const chartMessages: UiMessages['chart'] = {
+  value: 'Value',
+  count: 'Count',
+  total: 'Total',
+  share: 'Share',
+  shareOfParent: 'Share of parent',
+  ofPrevious: 'Of previous',
+  ofFirst: 'Of first',
+  median: 'Median',
+  q1: 'Q1',
+  q3: 'Q3',
+  min: 'Min',
+  max: 'Max',
+  n: 'n',
+  change: 'Change',
+  runningTotal: 'Running total',
+  increase: 'Increase',
+  decrease: 'Decrease',
+  open: 'Open',
+  high: 'High',
+  low: 'Low',
+  close: 'Close',
+  start: 'Start',
+  end: 'End',
+  duration: 'Duration',
+  days: '{n} days',
+  difference: 'Difference',
+  in: 'In',
+  out: 'Out',
+  connections: 'Connections',
+  noData: 'No data',
+}
+
 export const defaultMessages: UiMessages = {
   button: buttonMessages,
   dialog: dialogMessages,
@@ -406,6 +474,7 @@ export const defaultMessages: UiMessages = {
   rating: ratingMessages,
   slider: sliderMessages,
   calendar: calendarMessages,
+  chart: chartMessages,
 }
 
 /** What a `ConfigProvider` hands down: its own strings, and an i18n to look the rest up in. */

@@ -92,6 +92,7 @@ const COMPONENTS = [
   'toolbar',
   'colorPicker',
   'separator',
+  'chart',
   'drawer',
   'bottomSheet',
   'contextMenu',
