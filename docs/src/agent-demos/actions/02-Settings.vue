@@ -5,14 +5,14 @@
       Each Switch runs the <code>setNotifications</code> action from its <code>onChange</code>, with
       the new value. The page saves the value, and the toast offers Undo.
     </p>
-    <AgentScreen :catalog="catalog" :args="call" :data="{ bookings, settings }" @action="save" />
+    <AgentScreen :catalog="catalog" :args="call" :data="sources" @action="save" />
   </section>
 </template>
 
 <script setup lang="ts">
 import { toast } from 'vael-ui'
 import { AgentScreen } from 'vael-agent'
-import { bookings, settings } from '../data'
+import { bookings, settings, sources } from '../data'
 import { catalog } from '../catalog'
 
 function save(name: string, values: Record<string, any>) {

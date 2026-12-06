@@ -166,7 +166,15 @@ const sidebarMode = shallowRef<DocsMode>(modeFor(route.name, 'components') ?? 'c
 // A mode switch moves the way the switcher reads: a mode further along comes in from the right,
 // one before it from the left. The old list goes first (`swap: 'wait'`), so two never overlap.
 // Never on the first render: no page loads moving.
-const ORDER: DocsMode[] = ['components', 'composables', 'motion', 'forms', 'theming', 'agent']
+const ORDER: DocsMode[] = [
+  'components',
+  'composables',
+  'motion',
+  'charts',
+  'forms',
+  'theming',
+  'agent',
+]
 const switched = shallowRef(false)
 let step = 1
 watch(sidebarMode, (now, before) => {
@@ -211,6 +219,7 @@ watch(
 )
 function goToMode(mode: DocsMode) {
   if (mode === 'motion') return router.push({ name: 'motion-overview' })
+  if (mode === 'charts') return router.push({ name: 'charts-overview' })
   if (mode === 'forms') return router.push({ name: 'forms-overview' })
   if (mode === 'theming') return router.push({ name: 'theming-overview' })
   if (mode === 'agent') return router.push({ name: 'agent-overview' })

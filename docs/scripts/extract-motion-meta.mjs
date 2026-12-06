@@ -31,7 +31,7 @@ function partsOf(ref) {
   const d = decls.get(name)
   return d ? strings(d.body.split('\n\n')[0]) : []
 }
-const KINDS = ['overlay', 'list', 'indicator', 'swap', 'value']
+const KINDS = ['overlay', 'presence', 'list', 'indicator', 'swap', 'value']
 
 // Keys of its own beside the parts: CommandPalette's `items`, a select's `chips`.
 function extrasOf(body) {

@@ -70,3 +70,29 @@ export const bookings = reactive([
 ])
 
 export const settings = reactive([{ bookings: true, cancellations: true, weekly: false }])
+
+const RATES: Record<string, number> = {
+  'Garden 1': 140,
+  'Garden 2': 140,
+  'Sea view': 220,
+  Loft: 180,
+}
+
+// Twelve weeks of past stays, the same on every load: what a report or chart reads.
+// A small mixing hash (mulberry32's step): a different, steady number per input.
+const noise = (n: number) => {
+  let t = (n + 0x6d2b79f5) | 0
+  t = Math.imul(t ^ (t >>> 15), t | 1)
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+}
+export const stays = Array.from({ length: 140 }, (_, i) => {
+  const room = ROOMS[Math.floor(noise(i * 3) * ROOMS.length)]!
+  const nights = 1 + Math.floor(noise(i * 3 + 1) * 5)
+  // Busier towards now, like a season starting.
+  const daysAgo = Math.floor(84 * (1 - Math.sqrt(noise(i * 3 + 2))))
+  return { id: `s${i + 1}`, room, checkIn: day(-daysAgo - 1), nights, total: nights * RATES[room]! }
+})
+
+/** Every source the demo catalog lists: a screen gets them all, and its queries pick what they read. */
+export const sources = { bookings, stays, settings }

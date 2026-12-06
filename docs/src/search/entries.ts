@@ -27,6 +27,7 @@ import {
   PhSwatches,
   PhTable,
   PhTextbox,
+  PhChartBar,
   PhChatCircleDots,
 } from '@phosphor-icons/vue'
 import type { CommandPaletteItem } from 'vael-ui'
@@ -42,6 +43,7 @@ import {
   FORMS_ROUTES,
   THEMING_ROUTES,
   AGENT_ROUTES,
+  CHART_ROUTES,
   composableValue,
   directiveValue,
   guideValue,
@@ -50,6 +52,7 @@ import {
 import { MOTION_CHAPTERS, SECTION_OPTIONS } from '../motionChapters'
 import { FORMS_API, FORMS_CHAPTERS, SECTION_APIS } from '../formsChapters'
 import { AGENT_CHAPTERS } from '../agentChapters'
+import { CHART_CHAPTERS } from '../chartChapters'
 import { BLOCKS } from '../motionBlocks'
 
 export type ApiKind = 'props' | 'events' | 'slots' | 'exposed' | 'parameters' | 'returns'
@@ -136,6 +139,14 @@ const FORMS_INTRO: Record<string, string> = {
   ),
 }
 
+// What each Charts page opens with, so "tooltip" or "stacked" finds its chapter.
+const CHART_INTRO: Record<string, string> = {
+  'charts-overview': 'chartDocs.lede',
+  ...Object.fromEntries(
+    CHART_CHAPTERS.map((chapter) => [chapter.routeName, `chartDocs.chapters.${chapter.id}.intro`]),
+  ),
+}
+
 // What each Agent UI page opens with, so "permissions" or "toast" finds its chapter.
 const AGENT_INTRO: Record<string, string> = {
   'agent-overview': 'agentDocs.lede',
@@ -171,7 +182,7 @@ export function pageEntries(t: Translate, te: Has): PaletteEntry[] {
         boost: 8,
         group,
         scope: name,
-        copy: `import { ${name} } from 'vael-ui'`,
+        copy: importCode([name]),
         copyKind: 'import' as const,
       }))
     }),
@@ -183,6 +194,29 @@ export function pageEntries(t: Translate, te: Has): PaletteEntry[] {
       icon: PhBookOpen,
       boost: 6,
       group: t('nav.guides'),
+    })),
+    // The Charts section's pages.
+    ...CHART_ROUTES.map((page) => ({
+      id: guideValue(page.routeName),
+      kind: 'page' as const,
+      label: t(page.labelKey),
+      to: routeFor(guideValue(page.routeName)),
+      text: plain(htmlText(t(CHART_INTRO[page.routeName] ?? ''))),
+      icon: PhChartBar,
+      keywords: [
+        t('chartDocs.nav.charts'),
+        'chart',
+        'graph',
+        'bar',
+        'line',
+        'area',
+        'pie',
+        'donut',
+        'dither',
+        'tanstack',
+      ],
+      boost: 6,
+      group: t('chartDocs.nav.charts'),
     })),
     // The Agent UI section's pages (vael-agent).
     ...AGENT_ROUTES.map((page) => ({
@@ -656,6 +690,31 @@ export async function loadDeepEntries(t: Translate): Promise<PaletteEntry[]> {
           icon: API_ICONS[kind],
           boost: API_BOOST[kind],
           group: t(`composable.${kind}`),
+        })
+      }
+    }
+  }
+  // Each section of the Charts and Agent UI guides: a chart type ("sankey") finds its section.
+  for (const [ns, chapters, nav] of [
+    ['chartDocs', CHART_CHAPTERS, 'chartDocs.nav.charts'],
+    ['agentDocs', AGENT_CHAPTERS, 'agentDocs.nav.agent'],
+  ] as const) {
+    for (const chapter of chapters) {
+      const chapterTitle = t(`${ns}.chapters.${chapter.id}.title`)
+      for (const section of chapter.sections) {
+        const key = `${ns}.chapters.${chapter.id}.${section.id}`
+        entries.push({
+          id: `section:${chapter.routeName}:${section.id}`,
+          kind: 'section',
+          label: plain(t(`${key}.title`))!,
+          parent: chapterTitle,
+          to: { name: chapter.routeName, hash: `#${section.id}` },
+          text: plain(htmlText(t(`${key}.body`))),
+          keywords: [section.id.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(), section.id],
+          icon: PhHash,
+          boost: 4,
+          group: t(nav),
+          copyKind: 'link',
         })
       }
     }

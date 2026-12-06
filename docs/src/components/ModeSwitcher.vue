@@ -34,6 +34,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   PhCaretUpDown,
+  PhChartBar,
   PhMagicWand,
   PhCheck,
   PhFunction,
@@ -73,6 +74,12 @@ const items = computed(() => [
     value: 'motion',
     icon: PhWaveSine,
     description: t('motionDocs.mode.motion'),
+  },
+  {
+    label: t('chartDocs.nav.charts'),
+    value: 'charts',
+    icon: PhChartBar,
+    description: t('chartDocs.mode'),
   },
   {
     label: t('formsDocs.nav.forms'),

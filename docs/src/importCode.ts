@@ -23,12 +23,17 @@ const unlisted: Record<Exclude<keyof typeof Motion, (typeof MOTION)[number]>, ne
 void unlisted
 const fromMotion = new Set<string>(MOTION)
 
-/** The import lines for these names: `vael-ui`, and `vael-ui/motion` for motion's. */
-export function importCode(names: readonly string[]): string {
+// Components on an optional peer have their own entry (packages/scripts/component-names.mjs).
+const OWN_ENTRY: Record<string, string> = { Chart: 'chart' }
+
+/** The import lines for these names: `vael-ui`, `vael-ui/motion` for motion's, `vael-ui/chart` for Chart. */
+export function importCode(names: readonly string[], pkg = 'vael-ui'): string {
   const motionNames = names.filter((name) => fromMotion.has(name))
-  const rest = names.filter((name) => !fromMotion.has(name))
+  const own = names.filter((name) => OWN_ENTRY[name])
+  const rest = names.filter((name) => !fromMotion.has(name) && !OWN_ENTRY[name])
   return [
-    rest.length ? `import { ${rest.join(', ')} } from 'vael-ui'` : '',
+    rest.length ? `import { ${rest.join(', ')} } from '${pkg}'` : '',
+    ...own.map((name) => `import { ${name} } from '${pkg}/${OWN_ENTRY[name]}'`),
     motionNames.length ? `import { ${motionNames.join(', ')} } from 'vael-ui/motion'` : '',
   ]
     .filter(Boolean)

@@ -62,7 +62,11 @@ for (const file of readdirSync(REFS_DIR)) {
       .map((h) => source.indexOf(h))
       .filter((i) => i !== -1),
   )
-  const header = headerEnd === Infinity ? `# ${name}\n` : source.slice(0, headerEnd + 1)
+  // A new page has no generated sections yet: all of it is the hand-written header.
+  const header =
+    headerEnd === Infinity
+      ? `${source.trimEnd() || `# ${name}`}\n\n`
+      : source.slice(0, headerEnd + 1)
   const styling = [partsSection(name, 2), cssVarsSection(name, 2)].filter(Boolean)
   let out = `${header}${styling.map((s) => `${s}\n`).join('')}${sections(entry, 2)}${motionSection(name, 2)}`
   for (const child of RELATED[name] ?? []) {

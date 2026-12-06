@@ -35,6 +35,12 @@
       <p v-if="description" class="description">{{ description }}</p>
       <p v-if="note" class="page-note">{{ note }}</p>
       <!-- A form control: one quiet line toward vael-form, which wires it to a schema. -->
+      <!-- Chart: the page shows a few types; the guide has all 28, events and styling. -->
+      <RouterLink v-if="name === 'Chart'" :to="{ name: 'charts-overview' }" class="form-hint">
+        <PhChartBar :size="14" class="form-hint-icon" aria-hidden="true" />
+        <span>{{ t('chartDocs.playgroundHint') }}</span>
+        <PhArrowRight :size="12" aria-hidden="true" class="form-hint-arrow" />
+      </RouterLink>
       <RouterLink v-if="formHint" :to="{ name: 'forms-overview' }" class="form-hint">
         <PhTextbox :size="14" class="form-hint-icon" aria-hidden="true" />
         <span>{{ t('formsDocs.hint') }}</span>
@@ -51,6 +57,7 @@
         <ConfigProviderPlayground v-if="name === 'ConfigProvider'" />
         <ToasterPlayground v-else-if="name === 'Toaster'" />
         <TimelinePlayground v-else-if="name === 'Timeline'" />
+        <ChartPlayground v-else-if="name === 'Chart'" />
         <PropsPlayground v-else :name="name" />
       </section>
 
@@ -189,7 +196,7 @@ import { useHead } from '@unhead/vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { SelectButton } from 'vael-ui'
-import { PhArrowRight, PhTextbox } from '@phosphor-icons/vue'
+import { PhArrowRight, PhChartBar, PhTextbox } from '@phosphor-icons/vue'
 import { layoutNext } from '../layoutNext'
 import componentMeta from '../generated/component-meta.json'
 import demoManifest from '../generated/demo-manifest.json'
@@ -208,8 +215,10 @@ import PropsPlayground from '../playground/PropsPlayground.vue'
 import ConfigProviderPlayground from '../playground/ConfigProviderPlayground.vue'
 import ToasterPlayground from '../playground/ToasterPlayground.vue'
 import TimelinePlayground from '../playground/TimelinePlayground.vue'
+import ChartPlayground from '../playground/ChartPlayground.vue'
 import type { ComponentMetaEntry, DemoManifestEntry } from '../types'
 import { categoryOf } from '../taxonomy'
+import { importCode } from '../importCode'
 import { pairedComposables } from '../pairedComposables'
 import { pairedComponentOf } from '../composablesTaxonomy'
 import { defaultVariant } from '../preferences'
@@ -341,7 +350,7 @@ const manifestEntry = computed(
 )
 const installCode = computed(() => {
   const pkg = defaultVariant.value === 'vapor' ? 'vael-ui/vapor' : 'vael-ui'
-  return `import { ${name.value} } from '${pkg}'`
+  return importCode([name.value], pkg)
 })
 
 // Cached per example id (already a unique path, e.g. "Sortable/DragToReorder"

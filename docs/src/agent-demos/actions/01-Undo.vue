@@ -5,14 +5,14 @@
       Confirm saves the change immediately, and the table’s query runs again without the row. Select
       Undo in the toast to restore it.
     </p>
-    <AgentScreen :catalog="catalog" :args="call" :data="{ bookings, settings }" @action="confirm" />
+    <AgentScreen :catalog="catalog" :args="call" :data="sources" @action="confirm" />
   </section>
 </template>
 
 <script setup lang="ts">
 import { toast } from 'vael-ui'
 import { AgentScreen } from 'vael-agent'
-import { bookings, settings } from '../data'
+import { bookings, sources } from '../data'
 import { catalog } from '../catalog'
 
 // Your app's own save. The screen shows the change because the rows changed.

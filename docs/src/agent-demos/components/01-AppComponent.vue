@@ -6,19 +6,14 @@
       <code>defineCatalog</code> describes it to the model, and the page passes the Vue component to
       <code>AgentScreen</code>.
     </p>
-    <AgentScreen
-      :catalog="catalog"
-      :args="call"
-      :data="{ bookings, settings }"
-      :components="{ RoomCard }"
-    />
+    <AgentScreen :catalog="catalog" :args="call" :data="sources" :components="{ RoomCard }" />
   </section>
 </template>
 
 <script setup lang="ts">
 import { AgentScreen } from 'vael-agent'
 import RoomCard from '../parts/RoomCard.vue'
-import { bookings, settings } from '../data'
+import { sources } from '../data'
 import { catalog } from '../catalog'
 
 const call = {

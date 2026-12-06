@@ -97,6 +97,7 @@
     "ContextMenu": "右クリック、またはタッチ画面での長押しでポインターの位置に開くメニュー。ポインターの下にある項目へのアクションに使います。",
     "Tour": "要素を 1 つずつハイライトし、その横にコールアウトを表示するガイド付きウォークスルー。オンボーディングや製品ツアーに使います。",
     "DataTable": "並べ替え、選択、列のリサイズ、仮想化に対応したデータグリッド。Column コンポーネントで構成します。並べ替え、選択、比較するレコードに使います。",
+    "Chart": "棒、折れ線、面、円グラフに加え、散布図からサンキー、地図まで 24 種類を、ひとつの chart オブジェクトから、アプリの色とフォントで描画します。ツールチップ、クリック、モーション付き。傾向、比較、分布、流れ、全体に占める割合に使えます。",
     "DatePicker": "日付、範囲、時刻を選ぶカレンダーポップオーバー付きのテキストフィールド。日付を入力したり選んだりするフォームで使います。",
     "Dial": "回して数値を変えるホイール。min や max を設定しない限り終端はありません。上限のない値や細かい調整に使います。",
     "Dialog": "応答するか閉じるまで待つ、ページの上のモーダルウィンドウ。先に答えが必要なタスクや判断に使います。",
@@ -1973,6 +1974,34 @@
           "body": "モデルは props を JSON として書くので、ID とオプションだけにしてください。コンポーネントは、アプリのほかの場所と同じように、自分でデータを読み込みます。"
         }
       },
+      "charts": {
+        "title": "チャートとタイムライン",
+        "intro": "グラフを頼むと、モデルは vael-ui の <code>Chart</code> で描きます。縦棒、折れ線、面、横棒、ドーナツに対応し、ホバー、矢印キー、ツールチップ付きで、テーマの色を使います。タイムラインやスケジュールは <code>Canvas</code> に描きます。必要なのは記述済みのソースだけですが、グラフにはアプリへの <code>{'@'}tanstack/charts</code> のインストールも必要です。",
+        "setup": {
+          "title": "モデルに必要なもの",
+          "body": "チャートは <code>date</code>、<code>number</code>、<code>money</code> 型のフィールドから作られます。モデルは行をフィールドごと、または日付の週や月ごとにまとめ、件数や合計を出して描きます。行のデータがモデルに渡ることはありません。"
+        },
+        "columns": {
+          "title": "縦棒",
+          "body": "週・月・カテゴリーごとの量：グループ化したクエリ 1 つと、type が <code>bar</code> の <code>Chart</code> 1 つ。列にホバーするか矢印キーで値を読めます。"
+        },
+        "lines": {
+          "title": "折れ線",
+          "body": "推移、または同じ週にわたる複数の指標：type は <code>line</code>。<code>y</code> にフィールドを並べ、<code>names</code> で名前を付けます。2 本以上で凡例が付きます。"
+        },
+        "ranking": {
+          "title": "横棒",
+          "body": "大きい順のランキング：type <code>bar</code> に <code>horizontal</code> を付け、クエリの並び順で表示します。"
+        },
+        "timeline": {
+          "title": "タイムライン",
+          "body": "日付が上部に並び、項目ごとまたは名前ごとに 1 行です。日付はその日全体を占め、期日だけのタスクはマイルストーンになり、<code>onChange</code> を持つ棒はドラッグして日付を変えられます。"
+        },
+        "colours": {
+          "title": "色",
+          "body": "系列が 1 つなら、テーマの主色に色相があればその色、グレーなら青を使います。複数の系列は固定順の 8 色を使い、ライトとダークの両方で色覚多様性に配慮して確認済みです。独自の色にするには <code>--ui-chart-1</code> から <code>--ui-chart-8</code> を設定します。タイムラインのバーは <code>--a2-accent</code> を使います。"
+        }
+      },
       "chat": {
         "title": "チャットで使う",
         "intro": "画面は、たいてい会話の中に表示されます。各画面を、それを頼んだメッセージの下に表示し、ウィンドウ全体に展開できるようにします。",
@@ -2058,6 +2087,419 @@
         }
       }
     }
+  },
+  "chartDocs": {
+    "nav": {
+      "charts": "チャート",
+      "overview": "概要"
+    },
+    "mode": "棒、折れ線、面、円グラフ",
+    "eyebrow": "Chart",
+    "title": "チャート",
+    "lede": "<code>Chart</code> は、手元にある行データから棒グラフ、折れ線グラフ、面グラフ、円グラフ、ドーナツグラフを描画します。何を描くかは 1 つの chart オブジェクトで指定し、そのキーはデータから補完されます。色、フォント、モーションはテーマから取得され、ツールチップはホバーとフォーカスに追従し、データが変わるとすべてのマークが新しい位置へ移動します。",
+    "howTitle": "仕組み",
+    "steps": [
+      "行データを <code>data</code> として渡します。x の値ごとに 1 つのオブジェクトです。例: &#123; day: 'Mon', nights: 14 &#125;。",
+      "<code>type</code> を選び、描画するキーを指定します。棒、折れ線、面には <code>x</code> と <code>y</code>、円グラフには <code>name</code> と <code>value</code> を使います。エディターは行データからキーを候補として表示し、入力ミスを指摘します。",
+      "TanStack Charts がスケール、軸、マークを配置します。Chart はそれを vael-ui の色とスプリングで描画し、凡例、ツールチップ、キーボードフォーカスを加えます。"
+    ],
+    "setup": {
+      "title": "セットアップする",
+      "install": "vael-ui と、各チャートをレイアウトする TanStack Charts をインストールします。チャートを使わないアプリは vael-ui だけで足ります。",
+      "first": "<code>Chart</code> をインポートし、chart オブジェクトを 1 つ渡します。指定するのは、タイプ、行データ、描画するキーです。<code>aria-label</code> は、スクリーンリーダー向けにチャートの名前を付けます。"
+    },
+    "exampleTitle": "ダッシュボード",
+    "exampleBody": "同じ行データを使った 2 つのチャートと 2 つの合計です。期間を変えると、棒と線が新しい位置へ移動し、数値が新しい合計までカウントします。",
+    "why": {
+      "title": "Chart でできること",
+      "items": [
+        "<strong>オブジェクト 1 つ</strong>: 棒、折れ線、面、円、ドーナツを、グループ化でも積み上げでも、型付きの chart オブジェクト 1 つで描きます。フィールドはタイプに応じて変わります。",
+        "<strong>自分のテーマ</strong>: 系列は順に <code>--ui-chart-1</code> から <code>--ui-chart-8</code> を使います。<code>--ui-chart-1</code> はブランドカラーに従い、ダークモードはアプリに従います。",
+        "<strong>データに沿ったモーション</strong>: チャートが画面に入ると棒が伸び上がります。新しいデータが来ると、各マークが現在の位置から移動先へスプリングで動きます。",
+        "<strong>標準でアクセシブル</strong>: プロット領域はラベル付きの画像で、矢印キーでポイント間を移動でき、ツールチップは変わるたびに読み上げられます。",
+        "<strong>拡張の余地</strong>: props で表現できないチャートは、TanStack Charts の <code>definition</code> を渡せば、同じ見た目とモーションのまま描けます。"
+      ]
+    },
+    "tourTitle": "ガイド",
+    "card": {
+      "types": "縦棒、グループ、積み上げ、横棒、折れ線、面、円、ドーナツ。",
+      "data": "行データ、系列の名前と色、値の書式。",
+      "tooltip": "デフォルトのツールチップ、独自のコンテンツ、キーボード。",
+      "style": "ブランドカラー、系列の色、パーツ、テーマ。",
+      "motion": "登場、新しいデータ、静止した描画。",
+      "extreme": "ライブフィード、レース、1 年分のデータ、最悪のデータ。",
+      "definition": "TanStack Charts で記述できるあらゆるチャート。",
+      "api": "props、スロット、モーションオプション、パーツ、CSS 変数。"
+    },
+    "chapters": {
+      "eyebrow": "チャートガイド · {n} / {total}",
+      "types": {
+        "title": "チャートの種類",
+        "intro": "<code>type</code> フィールドでチャートを選び、ほかのフィールドはそれに従います。棒、折れ線、面は <code>x</code> と <code>y</code>、円とドーナツは <code>name</code> と <code>value</code> を使います。",
+        "columns": {
+          "title": "縦棒",
+          "body": "<code>type: 'bar'</code> で <code>y</code> にキーを 1 つ指定すると、行ごとに 1 本の縦棒を描きます。"
+        },
+        "grouped": {
+          "title": "グループ化した縦棒",
+          "body": "<code>y</code> に複数のキーを指定すると、各グループに横並びで表示され、プロットの上に凡例が付きます。"
+        },
+        "stacked": {
+          "title": "積み上げ縦棒",
+          "body": "<code>stacked: true</code> は系列を積み重ねるため、各縦棒の上端が合計になります。"
+        },
+        "across": {
+          "title": "横棒",
+          "body": "<code>horizontal: true</code> は棒を左から伸ばします。名前の長いランキングに向いています。"
+        },
+        "lines": {
+          "title": "折れ線",
+          "body": "<code>type: 'line'</code> は <code>y</code> のキーごとに 1 本の線を描きます。<code>x</code> に <code>Date</code> を使うと時間軸に、数値を使うと線形軸になります。"
+        },
+        "area": {
+          "title": "面",
+          "body": "<code>type: 'area'</code> は線の下を塗りつぶします。1 つの指標の時間推移に使います。"
+        },
+        "stackedArea": {
+          "title": "積み上げ面",
+          "body": "<code>stacked: true</code> を指定すると、各面が前の面の上に重なり、上端が合計になります。"
+        },
+        "donut": {
+          "title": "円とドーナツ",
+          "body": "<code>type: 'pie'</code> または <code>'donut'</code> は行ごとに 1 つのスライスを描きます。<code>name</code> がラベル、<code>value</code> が大きさです。0 以下の行は除外されます。スライスは行の順に <code>--ui-chart-1</code> から <code>--ui-chart-8</code> を使います。スライスにホバーまたはフォーカスすると、ほかのスライスが暗くなります。"
+        }
+      },
+      "points": {
+        "title": "ポイント",
+        "intro": "各値を位置に置くチャートです。行ごとの点、カテゴリの組ごとのセル、まとまりごとの六角形で表します。",
+        "scatter": {
+          "title": "散布図",
+          "body": "<code>type: 'scatter'</code> を指定し、<code>x</code> に数値または日付、<code>y</code> に数値を渡します。<code>by</code> は各グループに独自の色と凡例項目を与え、<code>trend</code> は各グループに最小二乗法の直線を引きます。"
+        },
+        "bubble": {
+          "title": "バブル",
+          "body": "<code>size</code> を加えると、各点を 3 つ目の値で拡大縮小します。点の面積が値に従うため、2 倍の大きさのバブルは 2 倍の量を表します。"
+        },
+        "heatmap": {
+          "title": "ヒートマップ",
+          "body": "<code>type: 'heatmap'</code> を指定し、<code>x</code> と <code>y</code> にカテゴリ、<code>value</code> に数値を渡します。各セルはチャートの 1 番目の色の濃淡をとり、低い値は淡く、高い値は濃くなります。凡例は各濃淡がどこから始まるかを示します。"
+        },
+        "hexbin": {
+          "title": "ヘックスビン",
+          "body": "点が多すぎて 1 つずつ描けないときは、<code>type: 'hexbin'</code> を指定し、<code>x</code> と <code>y</code> に数値を渡します。各六角形が内側の点を数え、その濃淡で数を示します。"
+        }
+      },
+      "distributions": {
+        "title": "分布",
+        "intro": "値の散らばり方を示すチャートです。大半がどこに集まるか、どこまで広がるか、グループ同士がどう違うかを表します。",
+        "histogram": {
+          "title": "ヒストグラム",
+          "body": "<code>type: 'histogram'</code> を指定し、<code>value</code> に数値を渡します。Chart は値を等しい幅の区間に分けてそれぞれを数えます。<code>bins</code> はおおよその区間数を指定し、<code>by</code> は各区間にグループごとの色を積み上げます。"
+        },
+        "box": {
+          "title": "箱ひげ図",
+          "body": "<code>type: 'box'</code> を指定し、<code>value</code> に数値、<code>by</code> にグループを渡します。各箱は値の中央の半分にまたがり、中央値に線が引かれます。ひげはその幅の 1.5 倍まで伸び、それを超える値は点で示されます。<code>horizontal</code> は箱を横向きに並べます。"
+        },
+        "violin": {
+          "title": "バイオリン図",
+          "body": "<code>type: 'violin'</code> に <code>value</code> と <code>by</code> を指定すると、2 つの山のように箱では隠れる形が見えます。各高さでの幅はそこにある値の数に従い、目盛りが中央値を示します。"
+        },
+        "ridgeline": {
+          "title": "リッジライン",
+          "body": "<code>type: 'ridgeline'</code> に <code>value</code> と <code>by</code> を指定すると、多くのグループを 1 つの軸で比較できます。各グループは <code>data</code> に最初に現れた順に 1 行を持ち、その曲線は上の行へ少しはみ出します。"
+        },
+        "density": {
+          "title": "密度",
+          "body": "<code>type: 'density'</code> を指定し、<code>x</code> と <code>y</code> に数値を渡します。点の上に重ねた濃淡の輪が、点が密集する場所を示し、各まとまりの中心ほど濃くなります。<code>format</code> は <code>y</code> の値を、<code>xFormat</code> は <code>x</code> の値を書式化します。"
+        }
+      },
+      "ranges": {
+        "title": "範囲と変化",
+        "intro": "値がどこで始まりどこで終わるか、合計がどう積み上がるか、2 つの系列の差を示すチャートです。",
+        "waterfall": {
+          "title": "ウォーターフォール",
+          "body": "<code>x</code> ごとに 1 本の棒が、前の棒の終わりから始まり、その <code>value</code> の分だけ動きます。増加は緑、減少は赤です。最後の棒は合計を示します。<code>total</code> で名前を変え、<code>false</code> で省きます。"
+        },
+        "candlestick": {
+          "title": "ローソク足",
+          "body": "<code>x</code> ごとに 1 本のローソク足を描きます。実体は <code>open</code> から <code>close</code> まで、ひげは <code>low</code> から <code>high</code> までです。期間が上昇して終われば緑、下落して終われば赤になります。"
+        },
+        "range": {
+          "title": "範囲",
+          "body": "<code>y</code> で名付けた行に、<code>start</code> から <code>end</code> までの範囲を数値または日付で描きます。1 つの行に複数の範囲を置けます。<code>by</code> はそれらを色分けし、凡例を加えます。"
+        },
+        "difference": {
+          "title": "差分",
+          "body": "<code>y</code> の 2 つのキーを <code>x</code> に沿った線として描き、その間をそのとき高い方の色で塗ります。ツールチップは両方の値と差を表示します。"
+        }
+      },
+      "radial": {
+        "title": "放射状チャート",
+        "intro": "中心の周りに描くチャートです。プロファイル、目標への進捗、方向ごとの割合、単一の測定値を表します。",
+        "radar": {
+          "title": "レーダー",
+          "body": "行ごとに <code>name</code> で名付けた 1 本の軸、<code>y</code> の系列ごとに 1 つの閉じた形を描きます。<code>max</code> で外側の輪を固定します。評価なら <code>100</code> などです。"
+        },
+        "radialBar": {
+          "title": "放射状の棒",
+          "body": "行ごとに 1 つの輪を描きます。<code>name</code> が始点にラベルを付け、<code>value</code> が弧の長さを決めます。<code>max</code> はトラック全体で、すべての輪に共通の数値か、行ごとの目標を表すキーを指定します。"
+        },
+        "rose": {
+          "title": "ローズ",
+          "body": "<code>name</code> ごとに 1 つ、円の周りに等しい角度のくさびを描き、それぞれ <code>value</code> で大きさを決めて縁に名前を付けます。半径は値の平方根に従うため各くさびの面積は比例を保ち、大きなくさびほど 1 つの色の濃い色合いになります。"
+        },
+        "gauge": {
+          "title": "ゲージ",
+          "body": "<code>max</code> を上限として <code>min</code> から <code>value</code> まで塗った目盛り盤で、中央に測定値を表示します。複数の行はそれぞれ 1 つの目盛り盤を、内側に重ねて描きます。"
+        }
+      },
+      "hierarchies": {
+        "title": "全体の内訳",
+        "intro": "1 つの合計を部分に分けるチャートです。グループごとに入れ子にするか、段階ごとに絞り込みます。",
+        "treemap": {
+          "title": "ツリーマップ",
+          "body": "<code>value</code> で大きさを決めたタイルを、外側のグループから末端まで <code>path</code> のキーでまとめます。各グループが 1 つの色をとり、そのタイルは大きい順にその色の明るい段階になります。"
+        },
+        "sunburst": {
+          "title": "サンバースト",
+          "body": "同じ <code>path</code> と <code>value</code> を輪で描きます。最初のキーが内側、次のキーごとに 1 つ外側の輪になります。"
+        },
+        "waffle": {
+          "title": "ワッフル",
+          "body": "10 × 10 のグリッドを <code>value</code> で分け、<code>name</code> ごとに 1 色を割り当てます。各マスは合計の 1% です。<code>per</code> を使うと 1 マスが表す量を指定できます。"
+        },
+        "funnel": {
+          "title": "ファネル",
+          "body": "<code>name</code> ごとに中央揃えの棒を行の順に並べ、<code>value</code> で大きさを決めます。各段階の横にはその数と前の段階に対する割合が表示され、ツールチップには最初の段階に対する割合が加わります。"
+        }
+      },
+      "flows": {
+        "title": "フローと地図",
+        "intro": "もの同士の間を移動する量、つながり方、地図上で値がどこにあるかを示すチャートです。",
+        "sankey": {
+          "title": "サンキー",
+          "body": "各行が 1 つのフローです。<code>source</code> と <code>target</code> が両端を名付け、<code>value</code> が帯の幅を決めます。両端が同じ行は合算され、各帯はソースの色をとります。前の段階へ戻る行はループになるため省かれます。"
+        },
+        "network": {
+          "title": "ネットワーク",
+          "body": "各行が <code>source</code> と <code>target</code> を結び、<code>value</code> が線の太さを決めます。<code>nodes</code> を渡すと、各ノードに <code>label</code> と <code>group</code> を付けられます。グループは点を色分けし、凡例に並びます。"
+        },
+        "map": {
+          "title": "地図",
+          "body": "GeoJSON を <code>shapes</code> として渡します。各行の <code>id</code> がフィーチャーの id、または <code>match</code> で指定したプロパティと照合され、<code>value</code> が 1 つのカラーランプで塗ります。行のない形は「データなし」と表示されます。実際の地図には d3-geo の <code>projection</code> を渡します。 地域にフォーカスすると輪郭が付き、ほかの地域は色を保つため、スケールが読み取りやすいままです。"
+        }
+      },
+      "data": {
+        "title": "データと系列",
+        "intro": "Chart は手元にある行データをそのまま読み取ります。各行が 1 つの x の値で、<code>y</code> の各キーが 1 つの系列です。",
+        "shape": {
+          "title": "データの形",
+          "body": "<code>x</code> はカテゴリ軸のキーで、テキスト、数値、<code>Date</code> のいずれかです。<code>y</code> は計測するキー、またはキーのリストで、キーごとに 1 つの系列になります。行にはほかのキーがあってもよく、Chart はそれを無視します。すべてのキーは行データの型に照らしてチェックされます。欠けている値は描かれないため、線はゼロに落ちずにその点を飛ばします。"
+        },
+        "series": {
+          "title": "名前と色",
+          "body": "<code>y</code> の要素には、凡例とツールチップ用の <code>label</code> と <code>color</code> を持つオブジェクトも使えます。テーマに従うには名前付きの色 (<code>primary</code>、<code>success</code>、<code>warning</code>、<code>danger</code>、<code>info</code>) を、それ以外には任意の CSS カラーを指定します。"
+        },
+        "byValue": {
+          "title": "値による色分け",
+          "body": "<code>color</code> には、各値とその行を受け取る関数も指定できます。この例では、0 を下回る月を danger の色で、それ以外を success の色で描きます。ツールチップの色見本は、ホバーしている棒に合わせて変わります。線と面は系列ごとに 1 色のままです。"
+        },
+        "format": {
+          "title": "値の書式",
+          "body": "<code>format</code> は値軸とツールチップの各値を書式化します。<code>xFormat</code> は軸上の各 x の値とツールチップのタイトルを書式化します。<code>xFormat</code> は行の元の値を受け取るため、日付は <code>Date</code> のままです。"
+        },
+        "reference": {
+          "title": "参照線",
+          "body": "<code>referenceLines</code> は大事な値ごとに破線を引き、その端に名前を添えます。<code>{'{'} y: 50, label: '目標' {'}'}</code> はある値で図を横切り、<code>{'{'} x: 'Thu', label: '今日' {'}'}</code> はカテゴリ、数値、<code>Date</code> の位置に立ちます。系列と同じように <code>color</code> を指定できます。ホバーや矢印キーの対象にはなりません。系列全体を破線にするなら、そのキーで選びます：<code>.ui-chart-line[data-series='forecast']</code>。"
+        },
+        "chrome": {
+          "title": "凡例とグリッド",
+          "body": "系列が 2 つ以上になると凡例が表示され、グリッド線が値の目盛りごとに引かれます。どちらも <code>legend: false</code> または <code>grid: false</code> で非表示にできます。"
+        }
+      },
+      "tooltip": {
+        "title": "ツールチップ",
+        "intro": "ポイントにホバーまたはフォーカスすると、ツールチップがその名前とそこにある各系列を表示します。列や最も高いポイントの上に表示され、ポイント間をなめらかに移動します。箱ひげやローソク足のような形では、形が隠れないよう横に表示されます。円グラフ、ドーナツ、地図ではポインターに追従し、キーボード操作ではマークの上に表示されます。形の横に出すときは、ほかのマークをいちばん隠さない側と高さを選びます。",
+        "default": {
+          "title": "デフォルトのツールチップ",
+          "body": "系列が 1 つなら、名前と値を 1 行で表示します。系列が複数なら、x の値をタイトルにして、凡例の順に系列ごとの行を色見本付きで表示します。0 を下回る棒では、ツールチップは棒の先端の下に表示されます。ツールチップはニュートラルな面の上に表示されるため、ブランドカラーを含めてどの色見本も読み取れます。"
+        },
+        "slot": {
+          "title": "独自のコンテンツ",
+          "body": "<code>#tooltip</code> スロットは、配置とモーションはそのままにコンテンツを置き換えます。受け取るのは <code>title</code>、<code>rows</code> (それぞれ <code>label</code>、<code>value</code>、<code>formatted</code>、<code>color</code> を持つ)、生の <code>points</code> です。中では <code>AnimatedNumber</code> や <code>Badge</code> など、どのコンポーネントも使えます。"
+        },
+        "keyboard": {
+          "title": "キーボード",
+          "body": "プロット領域は Tab でフォーカスを受け取り、フォーカスすると最初のポイントが表示されます。",
+          "items": [
+            "矢印キーで前後の x の値に移動します。横棒では上下の矢印キーも同じ動作をします。",
+            "Home と End で最初と最後に移動します。",
+            "円グラフ、ドーナツ、ローズ、レーダーでは、矢印キーが 12 時の位置から時計回りに進みます。",
+            "Enter または Space で、クリックと同じようにフォーカス中のマークを選択します。",
+            "Escape でツールチップを閉じます。"
+          ]
+        },
+        "words": {
+          "title": "ツールチップの文言",
+          "body": "中央値、合計、割合などの文言は既定で英語です。ほかの組み込みテキストと同じく、ConfigProvider の <code>messages</code> の <code>chart</code>、または i18n インスタンスの <code>uiKit.chart</code> で翻訳できます。"
+        },
+        "label": {
+          "title": "チャートの名前",
+          "body": "すべてのチャートに、何を表しているかを示す <code>aria-label</code> を付けます。スクリーンリーダーはそれをプロット領域の名前として読み上げ、フォーカスの移動に合わせてツールチップも読み上げます。"
+        }
+      },
+      "interaction": {
+        "title": "インタラクション",
+        "intro": "チャートはクリックとキーボードに応え、ページのほかの部分が指しているものに合わせることもできます。",
+        "select": {
+          "title": "マークをクリックする",
+          "body": "<code>select</code> イベントは、マークをクリックしたとき、またはフォーカス中のマークで Enter か Space を押したときに発生します。ツールチップの内容（<code>title</code>、<code>rows</code>、<code>points</code>）と、<code>data</code> から型付けされたあなた自身の行 <code>row</code> を渡します。ヒストグラムのビンやツリーマップのグループのように複数の行をまとめたマークには単一の行がないため、<code>row</code> は undefined になります。"
+        },
+        "active": {
+          "title": "リストと連動させる",
+          "body": "<code>v-model:active</code> は、マークがフォーカスされている行です。ホバーと矢印キーで変わり、自分で設定するとその行のマークが強調されてツールチップが表示されます。これにより、チャートの横のリストや表からチャートを指し、チャートからリストを指し返せます。<code>undefined</code> にすると解除されます。"
+        }
+      },
+      "style": {
+        "title": "スタイル",
+        "intro": "Chart はテーマの色、フォント、角丸を使います。CSS 変数、<code>ui</code> prop、<code>ConfigProvider</code> のテーマでスタイルを変えられます。",
+        "palette": {
+          "title": "ブランドカラー",
+          "body": "ブランドカラーに色相があれば、最初の系列はその色を使います。黒いボタンのようなニュートラルなブランドでは、データが読みやすいように青で描きます。ブランドを変えると、チャートもすぐに追従します。"
+        },
+        "dither": {
+          "title": "ディザ",
+          "body": "<code>fill: 'dither'</code> は、棒、面、スライスを規則的なディザで描きます。上部は密で、ベースラインに向かって薄くなります。線はその上にソリッドのまま描かれます。面が重なる部分でも各系列は自分のドットを保つため、両方の色を読み取れます。 <code>fill</code> の既定値は <code>'solid'</code> です。<code>'dither'</code> は TanStack Charts ではなく Chart 独自の機能で、各マークの色のドットをマスクとして重ねます。そのため系列の <code>color</code> や <code>--ui-chart-1</code>〜<code>--ui-chart-8</code> が、塗りつぶしと同じように色を決めます。"
+        },
+        "ownFill": {
+          "title": "独自の塗り",
+          "body": "マークの色は SVG の <code>fill</code> 属性なので、どの CSS でも上書きできます。<code>fill: url(#stripes)</code> は独自のパターンで塗り、<code>mask: url(#striped)</code> は系列の色を残したままパターンで切り抜きます。<code>&lt;pattern&gt;</code>、グラデーション、<code>&lt;mask&gt;</code> は自分の非表示の <code>&lt;svg&gt;</code> に置き、<code>ui.bar</code> のクラスや <code>[data-series]</code> セレクターで対象のマークを選びます。"
+        },
+        "series": {
+          "title": "系列の色",
+          "body": "系列は順に <code>--ui-chart-1</code> から <code>--ui-chart-8</code> を使います。チャートにクラスを付けて設定し、カラースキームごとに <code>light-dark()</code> を使います。<code>--ui-chart-bar-radius</code> は各棒の角を設定します。"
+        },
+        "parts": {
+          "title": "パーツ",
+          "body": "<code>ui</code> prop は、各パーツにクラスやスタイルを追加します。対象は <code>root</code>、<code>plot</code>、<code>grid</code>、<code>bar</code>、<code>line</code>、<code>area</code> (面と円グラフのスライス)、<code>dot</code>、<code>tick</code>、<code>label</code>、<code>band</code>、<code>tooltip</code>、<code>legend</code> です。"
+        },
+        "oneMark": {
+          "title": "ひとつのマークにスタイルを付ける",
+          "body": "すべてのマークには <code>data-series</code>（系列のキー。どの言語でも同じ）と <code>data-x</code>（円グラフではスライスの名前）が付き、フォーカス中は <code>data-active</code> も付きます。パーツに Tailwind の <code>data-[x=Fri]:</code> クラスを付けるか、通常の CSS 属性セレクターでひとつを狙えます。"
+        },
+        "theme": {
+          "title": "すべてのチャートをまとめて",
+          "body": "テーマの chart の下に同じパーツを指定すると、アプリ内のすべてのチャートのスタイルが変わります。"
+        }
+      },
+      "motion": {
+        "title": "モーション",
+        "intro": "棒が順に伸び上がり、線が描かれ、新しいデータが来ると各マークが現在の位置から移動先へ動きます。すべての動きはスプリングなので、途中で向きを変えられます。",
+        "entrance": {
+          "title": "登場",
+          "body": "登場アニメーションは、チャートが画面に入ったときに再生されます。<code>spring</code> で動きの感触を、<code>stagger</code> で棒と棒の間の秒数を設定し (線とスライスはその倍数の間隔で表示されます)、<code>replay</code> を変えるともう一度再生されます。"
+        },
+        "update": {
+          "title": "新しいデータ",
+          "body": "新しい行データを渡すと、各棒やポイントが新しい位置へ移動します。行は x の値で対応付けられるため、ある日の棒はその日のまま保たれます。消える棒はベースラインへ沈んでフェードアウトし、軸の目盛りも一緒に動きます。"
+        },
+        "parts": {
+          "title": "パーツごとの登場",
+          "body": "<code>initial</code> は、<code>ui</code> の名前でパーツに独自の登場を与えます：<code>bar</code>、<code>line</code>、<code>area</code>、<code>dot</code>、<code>label</code>、<code>tick</code>、<code>grid</code>。そのパーツ標準の伸びやフェードの代わりに、マークごとに再生されます。<code>stagger</code> は他のコンポーネントと同じです（数値、または <code>'center'</code>、<code>'end'</code>、<code>'random'</code>）。関数を渡すと各マークの <code>index</code> と <code>count</code> を受け取ります。テーマの <code>motion.chart</code> はすべてのチャートに適用されます。"
+        },
+        "oneMark": {
+          "title": "ひとつのマークを動かす",
+          "body": "登場のあとは、Chart のスプリングが各マークの形を担います。不透明度とフィルターは自由に使えます。<code>[data-active]</code> への CSS トランジションでフォーカスに応え、チャートに付けた <code>v-animate</code> は他の要素と同じくチャート全体を動かします。"
+        },
+        "still": {
+          "title": "静止した描画",
+          "body": "<code>:motion=\"false\"</code> はチャートをその場で描き、新しいデータを動きなしで切り替えます。システムが視差効果を減らす設定を求めている場合も、Chart は同じように動作します。"
+        }
+      },
+      "extreme": {
+        "title": "極端な例",
+        "intro": "負荷をかけた同じコンポーネントです。止まらないデータ、入れ替わる順位、1 年分のポイント、空、負、極端に大きいデータを扱います。",
+        "live": {
+          "title": "ライブフィード",
+          "body": "900 ms ごとに新しい 1 分が届き、最も古いものが左から消えます。軸ラベルが収まるように間引かれる間、各棒は 1 つずつ横へ移動します。"
+        },
+        "race": {
+          "title": "レース",
+          "body": "行は毎月並べ替えられます。ある部屋タイプが別のタイプを追い抜くと、軸のスケールが変わる間にその横を滑らかに追い越します。"
+        },
+        "year": {
+          "title": "1 年分",
+          "body": "同じ年の 365 日分の日次データと週平均です。切り替えると、面がある形から別の形へ変形します。"
+        },
+        "worst": {
+          "title": "最悪のデータ",
+          "body": "0 を下回る損失、すべて 0、10 億倍離れた値、1 行だけ、長い名前、行がまったくないデータ。どの場合も読み取れるチャートを描きます。"
+        }
+      },
+      "definition": {
+        "title": "完全な制御",
+        "intro": "chart オブジェクトで表現できないチャートは、代わりに TanStack Charts の <code>definition</code> を渡します。Chart はそれを同じ色、ツールチップ、モーションで描画します。凡例と <code>fill</code> は <code>chart</code> オブジェクトに属するため、凡例が必要な場合は定義側で描画します。",
+        "dots": {
+          "title": "ほかのマーク",
+          "body": "散布図用の <code>dot</code> など、TanStack Charts が提供するマークはすべて使えます。"
+        },
+        "scales": {
+          "title": "スケールと軸",
+          "body": "定義では、目盛りの書式を含め、各スケールと軸を自分で設定します。"
+        },
+        "domain": {
+          "title": "固定範囲と非表示の軸",
+          "body": "スケールに固定の <code>domain</code> を指定するか、<code>axis: false</code> を設定してスケールを保ったまま軸を非表示にします。"
+        }
+      },
+      "api": {
+        "title": "API",
+        "intro": "chart オブジェクト、そのほかの props、イベント、スロット、モーションのオプション、パーツ、CSS 変数です。",
+        "props": {
+          "title": "Props",
+          "body": "必須なのは chart (または <code>definition</code>) だけで、ほかはデフォルト値があります。",
+          "items": [
+            "chart: タイプ、行データ、描画するキー。下の chart オブジェクトを参照してください。",
+            "<code>definition</code>: TanStack Charts の定義。chart の代わりに使います。",
+            "<code>height</code>: ピクセル単位、デフォルトは 260。幅はコンテナに従います。",
+            "<code>motion</code>: <code>true</code>、<code>false</code>、または下のオプション。",
+            "<code>v-model:active</code>：マークがフォーカスされている行。下のイベントを参照してください。",
+            "<code>ui</code>: 各パーツのクラスとスタイル。"
+          ]
+        },
+        "config": {
+          "title": "chart オブジェクト",
+          "body": "<code>type</code> によってほかに使えるフィールドが決まり、各キーは行データに対して型チェックされます。棒、折れ線、面、円以外の種類は、チャートが初めて使ったときに読み込まれます。"
+        },
+        "slot": {
+          "title": "スロット",
+          "body": "<code>#tooltip</code> はツールチップのコンテンツを置き換えます。"
+        },
+        "events": {
+          "title": "イベント",
+          "body": "<code>select</code> はクリック時、またはフォーカス中のマークで Enter か Space を押したときに発生し、ツールチップの内容とあなたの <code>row</code> を渡します。<code>update:active</code> は <code>v-model:active</code> をフォーカスと同期させます。"
+        },
+        "motionOptions": {
+          "title": "モーションオプション",
+          "body": "タイミングを変えるには、<code>motion</code> にオブジェクトを渡します。"
+        },
+        "parts": {
+          "title": "パーツ",
+          "body": "<code>root</code>、<code>plot</code>、<code>grid</code>、<code>bar</code>、<code>line</code>、<code>area</code> (面と円グラフのスライス)、<code>dot</code>、<code>tick</code>、<code>label</code>、<code>band</code> (ホバー時のハイライト)、<code>tooltip</code>、<code>legend</code>。"
+        },
+        "vars": {
+          "title": "CSS 変数",
+          "body": "チャートにクラスを付けて設定します。",
+          "items": [
+            "<code>--ui-chart-1</code> から <code>--ui-chart-8</code>: 系列の色 (順番どおり)。",
+            "<code>--ui-chart-accent</code>: 読み取り専用。Chart がここにブランドカラーを書き込み、<code>--ui-chart-1</code> がそれを使います。最初の系列を変えるには <code>--ui-chart-1</code> を設定します。",
+            "<code>--ui-chart-bar-radius</code>: 各棒の角。"
+          ]
+        }
+      }
+    },
+    "playgroundHint": "Chart は 28 種類を描画します。チャートガイドで、クリック、スタイル、モーションとともにすべて紹介しています",
+    "moreTypes": "ほかに 23 種類"
   },
   "formKit": {
     "required": "{field}は必須です",

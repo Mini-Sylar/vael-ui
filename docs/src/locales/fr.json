@@ -216,6 +216,7 @@
     "ContextMenu": "Un menu qui s'ouvre au pointeur lors d'un clic droit, ou d'un appui long sur écran tactile. Utilisez-le pour les actions sur l'élément sous le pointeur.",
     "Tour": "Une visite guidée qui met en évidence un élément à la fois à côté d'une bulle. Utilisez-la pour l'onboarding et la découverte d'un produit.",
     "DataTable": "Une grille de données avec tri, sélection, redimensionnement des colonnes et virtualisation, construite à partir de composants Column. Utilisez-la pour des enregistrements que l'on trie, sélectionne et compare.",
+    "Chart": "Graphiques en barres, lignes, aires et camemberts, et 24 autres types, du nuage de points au sankey et aux cartes, à partir d’un seul objet chart, aux couleurs et à la police de votre app, avec infobulle, clics et mouvement. Pour les tendances, les comparaisons, les distributions, les flux et les parts d’un tout.",
     "DatePicker": "Un champ de texte avec un popover de calendrier pour choisir une date, une plage ou une heure. Utilisez-le dans les formulaires où l'on saisit ou choisit une date.",
     "Dial": "Une molette que l'on tourne pour changer un nombre, sans butée sauf si vous définissez min ou max. Utilisez-la pour les valeurs ouvertes et les réglages fins.",
     "Dialog": "Une fenêtre modale au-dessus de la page, qui attend une réponse ou une fermeture. Utilisez-la pour une tâche ou une décision qui demande d'abord une réponse.",
@@ -1973,6 +1974,34 @@
           "body": "Le modèle écrit les props en JSON, donc limitez-les aux identifiants et aux options. Votre composant charge ses propres données, comme ailleurs dans votre app."
         }
       },
+      "charts": {
+        "title": "Graphiques et chronologies",
+        "intro": "Demandez un graphique et le modèle le dessine avec le <code>Chart</code> de vael-ui : colonnes, lignes, aires, barres horizontales et anneaux, avec survol, flèches du clavier et infobulle, aux couleurs de votre thème. Les frises et les plannings, il les dessine sur un <code>Canvas</code>. Les sources déjà décrites suffisent ; les graphiques demandent aussi <code>{'@'}tanstack/charts</code> dans votre application.",
+        "setup": {
+          "title": "Ce dont le modèle a besoin",
+          "body": "Les graphiques sont faits de champs de type <code>date</code>, <code>number</code> et <code>money</code>. Le modèle regroupe les lignes par champ ou par semaine ou mois d’une date, les compte ou les additionne, puis dessine le résultat. Vos lignes n’atteignent jamais le modèle."
+        },
+        "columns": {
+          "title": "Colonnes",
+          "body": "Un montant par semaine, mois ou catégorie : une requête groupée et un <code>Chart</code> de type <code>bar</code>. Survolez une colonne, ou utilisez les flèches, pour lire sa valeur."
+        },
+        "lines": {
+          "title": "Courbes",
+          "body": "Une tendance, ou quelques mesures sur les mêmes semaines : type <code>line</code>, avec <code>y</code> qui liste les champs et <code>names</code> qui les nomme. À partir de deux, une légende apparaît."
+        },
+        "ranking": {
+          "title": "Barres horizontales",
+          "body": "Un classement, le plus grand d’abord : type <code>bar</code> avec <code>horizontal</code>, dans l’ordre de la requête."
+        },
+        "timeline": {
+          "title": "Chronologies",
+          "body": "Les dates défilent en haut, avec une ligne par élément ou par nom. Une date occupe toute sa journée, une tâche qui n’a qu’une échéance devient un jalon, et une barre avec <code>onChange</code> se fait glisser vers de nouvelles dates."
+        },
+        "colours": {
+          "title": "Couleurs",
+          "body": "Une série seule prend la couleur primaire de votre thème si elle a une teinte, et le bleu si elle est grise. Plusieurs séries prennent huit couleurs dans un ordre fixe, vérifiées pour le daltonisme en modes clair et sombre. Définissez <code>--ui-chart-1</code> à <code>--ui-chart-8</code> pour les vôtres ; les barres d’une frise prennent <code>--a2-accent</code>."
+        }
+      },
       "chat": {
         "title": "Dans un chat",
         "intro": "Les écrans apparaissent généralement dans une conversation. Affichez chaque écran sous le message qui l’a demandé, et laissez les gens l’agrandir en pleine fenêtre.",
@@ -2058,6 +2087,419 @@
         }
       }
     }
+  },
+  "chartDocs": {
+    "nav": {
+      "charts": "Graphiques",
+      "overview": "Vue d’ensemble"
+    },
+    "mode": "Graphiques en barres, en lignes, en aires et circulaires",
+    "eyebrow": "Chart",
+    "title": "Graphiques",
+    "lede": "<code>Chart</code> dessine des graphiques en barres, en lignes, en aires, circulaires et en anneau à partir des lignes de données que vous avez déjà. Un objet chart indique quoi dessiner, et ses clés se complètent automatiquement à partir de vos données. Les couleurs, la police et le mouvement viennent de votre thème, l’infobulle suit le survol et le focus, et chaque marque rejoint sa nouvelle place quand les données changent.",
+    "howTitle": "Comment ça marche",
+    "steps": [
+      "Passez vos lignes dans <code>data</code> : un objet par valeur de x, comme &#123; day: 'Mon', nights: 14 &#125;.",
+      "Choisissez un <code>type</code> et nommez les clés à dessiner : <code>x</code> et <code>y</code> pour les barres, les lignes et les aires, ou <code>name</code> et <code>value</code> pour un graphique circulaire. Votre éditeur propose les clés à partir des lignes et signale les fautes de frappe.",
+      "TanStack Charts calcule les échelles, les axes et les marques. Chart les dessine avec les couleurs et les ressorts de vael-ui, et ajoute la légende, l’infobulle et le focus clavier."
+    ],
+    "setup": {
+      "title": "Mettre en place",
+      "install": "Installez vael-ui et TanStack Charts, qui met en page chaque graphique. Une app sans graphiques n’a besoin que de vael-ui.",
+      "first": "Importez <code>Chart</code> et passez un objet chart : le type, les lignes et les clés à dessiner. <code>aria-label</code> nomme le graphique pour les lecteurs d’écran."
+    },
+    "exampleTitle": "Un tableau de bord",
+    "exampleBody": "Deux graphiques et deux totaux sur les mêmes lignes. Changez la période : les barres et les lignes rejoignent leurs nouvelles places, et les nombres défilent jusqu’à leurs nouveaux totaux.",
+    "why": {
+      "title": "Pourquoi Chart",
+      "items": [
+        "<strong>Un seul objet.</strong> Barres, lignes, aires, secteurs et anneaux, groupés ou empilés, viennent tous d’un objet chart typé dont les champs dépendent du type.",
+        "<strong>Votre thème.</strong> Les séries prennent <code>--ui-chart-1</code> à <code>--ui-chart-8</code> dans l’ordre, <code>--ui-chart-1</code> suit votre marque, et le mode sombre suit l’app.",
+        "<strong>Un mouvement qui suit les données.</strong> Les barres montent quand le graphique entre dans la vue. Avec de nouvelles données, chaque marque passe avec un ressort de sa position actuelle à sa destination.",
+        "<strong>Accessible par défaut.</strong> La zone de tracé est une image étiquetée, les flèches du clavier passent d’un point à l’autre, et l’infobulle est annoncée à chaque changement.",
+        "<strong>De la marge pour évoluer.</strong> Quand les props ne peuvent pas exprimer un graphique, passez une <code>definition</code> TanStack Charts et gardez le même aspect et le même mouvement."
+      ]
+    },
+    "tourTitle": "Le guide",
+    "card": {
+      "types": "Colonnes, groupes, piles, barres horizontales, lignes, aires, secteurs et anneaux.",
+      "data": "Lignes, noms et couleurs des séries, et mise en forme des valeurs.",
+      "tooltip": "L’infobulle par défaut, votre propre contenu et le clavier.",
+      "style": "Couleur de marque, couleurs des séries, parties et thème.",
+      "motion": "L’entrée, les nouvelles données et le dessin sans mouvement.",
+      "extreme": "Un flux en direct, une course, une année entière et les pires données.",
+      "definition": "Tout graphique que TanStack Charts peut décrire.",
+      "api": "Props, slot, options de mouvement, parties et variables CSS."
+    },
+    "chapters": {
+      "eyebrow": "Guide des graphiques · {n} sur {total}",
+      "types": {
+        "title": "Types de graphiques",
+        "intro": "Le champ <code>type</code> choisit le graphique, et les autres champs en dépendent. Les barres, les lignes et les aires prennent <code>x</code> et <code>y</code> ; un graphique circulaire ou en anneau prend <code>name</code> et <code>value</code>.",
+        "columns": {
+          "title": "Colonnes",
+          "body": "<code>type: 'bar'</code> avec une clé dans <code>y</code> dessine une colonne par ligne."
+        },
+        "grouped": {
+          "title": "Colonnes groupées",
+          "body": "Plusieurs clés dans <code>y</code> se placent côte à côte dans chaque groupe, avec une légende au-dessus du tracé."
+        },
+        "stacked": {
+          "title": "Colonnes empilées",
+          "body": "<code>stacked: true</code> empile les séries les unes sur les autres, si bien que le haut de chaque colonne est le total."
+        },
+        "across": {
+          "title": "Barres horizontales",
+          "body": "<code>horizontal: true</code> fait partir les barres de la gauche. Cela convient à un classement avec des noms longs."
+        },
+        "lines": {
+          "title": "Lignes",
+          "body": "<code>type: 'line'</code> dessine une ligne par clé dans <code>y</code>. Un <code>Date</code> dans <code>x</code> donne un axe temporel, et un nombre un axe linéaire."
+        },
+        "area": {
+          "title": "Aire",
+          "body": "<code>type: 'area'</code> remplit l’espace sous la ligne, pour une seule mesure dans le temps."
+        },
+        "stackedArea": {
+          "title": "Aires empilées",
+          "body": "Avec <code>stacked: true</code>, chaque aire repose sur la précédente et le bord supérieur est le total."
+        },
+        "donut": {
+          "title": "Secteurs et anneau",
+          "body": "<code>type: 'pie'</code> ou <code>'donut'</code> dessine un secteur par ligne : <code>name</code> l’étiquette et <code>value</code> fixe sa taille. Les lignes à zéro ou moins sont ignorées. Les secteurs prennent <code>--ui-chart-1</code> à <code>--ui-chart-8</code> dans l’ordre des lignes. Survolez un secteur ou donnez-lui le focus, et les autres s’atténuent."
+        }
+      },
+      "points": {
+        "title": "Points",
+        "intro": "Des graphiques qui placent chaque valeur à une position : un point par ligne, une case par paire de catégories ou un hexagone par amas.",
+        "scatter": {
+          "title": "Nuage de points",
+          "body": "Définissez <code>type: 'scatter'</code> avec un nombre ou une date pour <code>x</code> et un nombre pour <code>y</code>. <code>by</code> donne à chaque groupe sa propre couleur et son entrée de légende, et <code>trend</code> trace une droite des moindres carrés à travers chaque groupe."
+        },
+        "bubble": {
+          "title": "Bulles",
+          "body": "Ajoutez <code>size</code> pour dimensionner chaque point selon une troisième valeur. L’aire du point suit la valeur : une bulle deux fois plus grande vaut deux fois plus."
+        },
+        "heatmap": {
+          "title": "Carte de chaleur",
+          "body": "Définissez <code>type: 'heatmap'</code> avec des catégories pour <code>x</code> et <code>y</code> et un nombre pour <code>value</code>. Chaque cellule prend une nuance de la première couleur du graphique, claire pour les valeurs basses et intense pour les hautes, et la légende indique où commence chaque nuance."
+        },
+        "hexbin": {
+          "title": "Hexbin",
+          "body": "Définissez <code>type: 'hexbin'</code> avec des nombres pour <code>x</code> et <code>y</code> quand il y a trop de points pour les dessiner un par un. Chaque hexagone compte les points qu’il contient, et sa nuance en indique le nombre."
+        }
+      },
+      "distributions": {
+        "title": "Distributions",
+        "intro": "Des graphiques qui montrent comment les valeurs se répartissent : où tombent la plupart, jusqu’où elles vont et comment les groupes se comparent.",
+        "histogram": {
+          "title": "Histogramme",
+          "body": "Définissez <code>type: 'histogram'</code> avec un nombre pour <code>value</code>. Chart découpe les valeurs en intervalles égaux et compte chacun ; <code>bins</code> demande à peu près ce nombre d’intervalles, et <code>by</code> empile une couleur par groupe dans chaque intervalle."
+        },
+        "box": {
+          "title": "Boîte à moustaches",
+          "body": "Définissez <code>type: 'box'</code> avec un nombre pour <code>value</code> et un groupe pour <code>by</code>. Chaque boîte couvre la moitié centrale des valeurs avec un trait à la médiane, les moustaches s’étendent à 1,5 fois cet écart, et des points marquent les valeurs au-delà. <code>horizontal</code> couche les boîtes à l’horizontale."
+        },
+        "violin": {
+          "title": "Violon",
+          "body": "Définissez <code>type: 'violin'</code> avec <code>value</code> et <code>by</code> pour voir la forme qu’une boîte cache, comme deux pics. La largeur à chaque hauteur suit le nombre de valeurs qui s’y trouvent, et un trait marque la médiane."
+        },
+        "ridgeline": {
+          "title": "Ridgeline",
+          "body": "Définissez <code>type: 'ridgeline'</code> avec <code>value</code> et <code>by</code> pour comparer de nombreux groupes sur un même axe. Chaque groupe reçoit une rangée, dans l’ordre de sa première apparition dans <code>data</code>, et sa courbe déborde un peu sur la rangée du dessus."
+        },
+        "density": {
+          "title": "Densité",
+          "body": "Définissez <code>type: 'density'</code> avec des nombres pour <code>x</code> et <code>y</code>. Des anneaux ombrés, par-dessus les points, montrent où ils se regroupent, plus intenses vers le centre de chaque amas. <code>format</code> écrit les valeurs de <code>y</code> et <code>xFormat</code> celles de <code>x</code>."
+        }
+      },
+      "ranges": {
+        "title": "Plages et variations",
+        "intro": "Des graphiques qui montrent où une valeur commence et finit, comment un total se construit et l’écart entre deux séries.",
+        "waterfall": {
+          "title": "Cascade",
+          "body": "Une barre pour chaque <code>x</code>, qui part là où la précédente s’est arrêtée et se déplace de sa <code>value</code> : les hausses en vert, les baisses en rouge. Une dernière barre montre le total ; <code>total</code> la renomme, ou <code>false</code> l’omet."
+        },
+        "candlestick": {
+          "title": "Chandeliers",
+          "body": "Un chandelier pour chaque <code>x</code> : le corps va de <code>open</code> à <code>close</code> et la mèche de <code>low</code> à <code>high</code>. Il est vert quand la période a clôturé plus haut et rouge quand elle a clôturé plus bas."
+        },
+        "range": {
+          "title": "Plage",
+          "body": "Des plages de <code>start</code> à <code>end</code> sur les rangées nommées par <code>y</code>, avec des nombres ou des dates. Plusieurs plages peuvent partager une rangée ; <code>by</code> les colore et ajoute une légende."
+        },
+        "difference": {
+          "title": "Écart",
+          "body": "Les deux clés de <code>y</code> en lignes le long de <code>x</code>, l’espace entre elles rempli de la couleur de celle qui est au-dessus. L’infobulle affiche les deux valeurs et l’écart."
+        }
+      },
+      "radial": {
+        "title": "Graphiques radiaux",
+        "intro": "Des graphiques tracés autour d’un centre : profils, progression vers un objectif, parts par direction et mesures uniques.",
+        "radar": {
+          "title": "Radar",
+          "body": "Un rayon par ligne, nommé par <code>name</code>, et une forme fermée par série de <code>y</code>. Définissez <code>max</code> pour fixer l’anneau extérieur, par exemple <code>100</code> pour des notes."
+        },
+        "radialBar": {
+          "title": "Barres radiales",
+          "body": "Un anneau par ligne : <code>name</code> l’étiquette à son début et <code>value</code> fixe la longueur de son arc. <code>max</code> est la piste complète, un nombre pour tous les anneaux ou une clé pour un objectif par ligne."
+        },
+        "rose": {
+          "title": "Rose",
+          "body": "Des secteurs égaux autour du cercle, un par <code>name</code>, chacun dimensionné par <code>value</code> et nommé sur le bord. Le rayon suit la racine carrée de la valeur, pour que l’aire de chaque secteur reste proportionnelle, et les plus grands prennent une nuance plus intense d’une même couleur."
+        },
+        "gauge": {
+          "title": "Jauge",
+          "body": "Un cadran rempli de <code>min</code> à <code>value</code>, sur <code>max</code>, avec la mesure au centre. Plusieurs lignes dessinent chacune un cadran, imbriqués les uns dans les autres."
+        }
+      },
+      "hierarchies": {
+        "title": "Parties d’un tout",
+        "intro": "Des graphiques qui divisent un total en ses parties, imbriquées par groupe ou se resserrant étape par étape.",
+        "treemap": {
+          "title": "Treemap",
+          "body": "Des tuiles dimensionnées par <code>value</code>, regroupées selon les clés de <code>path</code>, du groupe extérieur jusqu’à la feuille. Chaque groupe prend une couleur, et ses tuiles en sont des nuances plus claires, la plus grande d’abord."
+        },
+        "sunburst": {
+          "title": "Sunburst",
+          "body": "Les mêmes <code>path</code> et <code>value</code> en anneaux : la première clé à l’intérieur, chaque clé suivante un anneau plus loin."
+        },
+        "waffle": {
+          "title": "Gaufre",
+          "body": "Une grille de 10 sur 10 répartie selon <code>value</code>, une couleur par <code>name</code>. Chaque carré vaut 1 % du total ; <code>per</code> fixe plutôt ce que représente un carré."
+        },
+        "funnel": {
+          "title": "Entonnoir",
+          "body": "Une barre centrée pour chaque <code>name</code>, dans l’ordre des lignes, dimensionnée par <code>value</code>. À côté de chaque étape figurent son effectif et sa part de l’étape précédente ; l’infobulle ajoute sa part de la première."
+        }
+      },
+      "flows": {
+        "title": "Flux et cartes",
+        "intro": "Des graphiques pour ce qui circule entre des éléments, la façon dont ils sont reliés et l’endroit où tombent les valeurs sur une carte.",
+        "sankey": {
+          "title": "Sankey",
+          "body": "Chaque ligne est un flux : <code>source</code> et <code>target</code> nomment ses extrémités, et <code>value</code> fixe la largeur de la bande. Les lignes aux mêmes extrémités s’additionnent, et chaque bande prend la couleur de sa source. Une ligne qui revient vers une étape antérieure fermerait une boucle, elle est donc ignorée."
+        },
+        "network": {
+          "title": "Réseau",
+          "body": "Chaque ligne relie <code>source</code> à <code>target</code>, et <code>value</code> fixe l’épaisseur du trait. Passez <code>nodes</code> pour donner à chaque nœud un <code>label</code> et un <code>group</code> ; les groupes colorent les points et remplissent la légende."
+        },
+        "map": {
+          "title": "Carte",
+          "body": "Passez votre GeoJSON dans <code>shapes</code>. L’<code>id</code> de chaque ligne correspond à l’id d’une entité, ou à la propriété nommée dans <code>match</code>, et <code>value</code> la remplit sur une rampe de couleur. Les formes sans ligne s’affichent comme Aucune donnée ; passez une <code>projection</code> d3-geo pour une vraie carte. Une région ciblée reçoit un contour et les autres gardent leur couleur, pour que l’échelle reste lisible."
+        }
+      },
+      "data": {
+        "title": "Données et séries",
+        "intro": "Chart lit les lignes que vous avez déjà. Chaque ligne est une valeur de x, et chaque clé dans <code>y</code> est une série.",
+        "shape": {
+          "title": "La forme des données",
+          "body": "<code>x</code> est la clé de l’axe des catégories : du texte, un nombre ou un <code>Date</code>. <code>y</code> est la clé à mesurer, ou une liste de clés, une série chacune. Les lignes peuvent contenir d’autres clés ; Chart les ignore. Chaque clé est vérifiée par rapport au type de vos lignes. Une valeur manquante ne dessine rien : une ligne la saute au lieu de tomber à zéro."
+        },
+        "series": {
+          "title": "Noms et couleurs",
+          "body": "Une entrée de <code>y</code> peut être un objet avec un <code>label</code> pour la légende et l’infobulle, et une <code>color</code>. Utilisez une couleur nommée (<code>primary</code>, <code>success</code>, <code>warning</code>, <code>danger</code>, <code>info</code>) pour suivre le thème, ou n’importe quelle couleur CSS."
+        },
+        "byValue": {
+          "title": "Couleur selon la valeur",
+          "body": "<code>color</code> peut aussi être une fonction de chaque valeur et de sa ligne. Ici, les mois sous zéro sont dessinés dans la couleur de danger et les autres dans celle de succès. La pastille de l’infobulle suit la barre survolée. Les lignes et les aires gardent une couleur par série."
+        },
+        "format": {
+          "title": "Mettre en forme les valeurs",
+          "body": "<code>format</code> écrit chaque valeur sur l’axe des valeurs et dans l’infobulle. <code>xFormat</code> écrit chaque valeur de x sur son axe et comme titre de l’infobulle. <code>xFormat</code> reçoit la valeur d’origine de la ligne, donc une date reste un <code>Date</code>."
+        },
+        "reference": {
+          "title": "Lignes de référence",
+          "body": "<code>referenceLines</code> trace une ligne pointillée à chaque valeur qui compte, nommée à son extrémité : <code>{'{'} y: 50, label: 'Objectif' {'}'}</code> traverse le graphique à une valeur, et <code>{'{'} x: 'Thu', label: 'Aujourd’hui' {'}'}</code> se dresse sur une catégorie, un nombre ou une <code>Date</code>. Donnez-lui une <code>color</code> comme à une série. Le survol et les flèches l’ignorent. Pour mettre toute une série en pointillés, ciblez sa clé : <code>.ui-chart-line[data-series='forecast']</code>."
+        },
+        "chrome": {
+          "title": "Légende et grille",
+          "body": "La légende s’affiche dès qu’il y a plus d’une série, et les lignes de grille marquent chaque graduation de valeur. Désactivez l’une ou l’autre avec <code>legend: false</code> ou <code>grid: false</code>."
+        }
+      },
+      "tooltip": {
+        "title": "Infobulle",
+        "intro": "Survolez ou ciblez un point et une infobulle le nomme, avec chaque série à cet endroit. Elle se place au-dessus d’une colonne ou du point le plus haut et glisse de l’un à l’autre. À côté d’une forme, comme une boîte ou une bougie, elle se place à côté pour que la forme reste visible. Sur un camembert, un anneau ou une carte, elle suit le pointeur, et le clavier la place au-dessus de la marque. À côté d’une forme, il prend le côté, et la hauteur, qui masquent le moins les autres marques.",
+        "default": {
+          "title": "L’infobulle par défaut",
+          "body": "Une seule série affiche son nom et sa valeur sur une ligne. Plusieurs séries affichent la valeur de x en titre et une ligne par série, dans l’ordre de la légende, chacune avec sa pastille de couleur. Pour une barre sous zéro, l’infobulle reste sous son extrémité. L’infobulle repose sur une surface neutre pour que chaque pastille reste lisible, couleur de marque comprise."
+        },
+        "slot": {
+          "title": "Votre propre contenu",
+          "body": "Le slot <code>#tooltip</code> remplace le contenu et conserve le placement et le mouvement. Il reçoit <code>title</code>, <code>rows</code> (chacune avec <code>label</code>, <code>value</code>, <code>formatted</code> et <code>color</code>) et les <code>points</code> bruts. N’importe quel composant fonctionne à l’intérieur, comme <code>AnimatedNumber</code> ou <code>Badge</code>."
+        },
+        "keyboard": {
+          "title": "Clavier",
+          "body": "La zone de tracé reçoit le focus avec Tab, et le focus affiche le premier point.",
+          "items": [
+            "Les flèches passent à la valeur de x précédente ou suivante. Haut et Bas font de même, pour les barres horizontales.",
+            "Début et Fin vont au premier et au dernier.",
+            "Sur un camembert, un anneau, une rose ou un radar, les flèches tournent dans le sens des aiguilles d’une montre, à partir de midi.",
+            "Entrée ou Espace sélectionne la marque active, comme un clic.",
+            "Échap masque l’infobulle."
+          ]
+        },
+        "words": {
+          "title": "Les mots de l’infobulle",
+          "body": "Les mots comme Médiane, Total et Part sont en anglais par défaut. Traduisez-les via <code>messages</code> de ConfigProvider sous <code>chart</code>, ou avec votre instance i18n sous <code>uiKit.chart</code>, comme tout autre texte intégré."
+        },
+        "label": {
+          "title": "Un nom pour le graphique",
+          "body": "Donnez à chaque graphique un <code>aria-label</code> qui dit ce qu’il montre. Les lecteurs d’écran l’annoncent comme nom de la zone de tracé, et l’infobulle est annoncée à mesure que le focus se déplace."
+        }
+      },
+      "interaction": {
+        "title": "Interaction",
+        "intro": "Un graphique répond aux clics et au clavier, et peut suivre ce que le reste de la page désigne.",
+        "select": {
+          "title": "Cliquer sur une marque",
+          "body": "L’événement <code>select</code> se déclenche quand vous cliquez sur une marque, ou appuyez sur Entrée ou Espace sur celle qui a le focus. Il transmet ce qu’affiche l’infobulle (<code>title</code>, <code>rows</code> et <code>points</code>) et <code>row</code>, votre propre ligne, typée d’après <code>data</code>. Une marque qui additionne plusieurs lignes, comme une classe d’histogramme ou un groupe de treemap, n’a pas de ligne unique : <code>row</code> y vaut undefined."
+        },
+        "active": {
+          "title": "Le relier à une liste",
+          "body": "<code>v-model:active</code> est la ligne dont les marques ont le focus. Le survol et les flèches le modifient, et si vous le définissez vous-même, les marques de cette ligne s’allument et leur infobulle s’affiche : une liste ou un tableau à côté du graphique peut ainsi pointer dedans, et le graphique vers la liste. Mettez <code>undefined</code> pour l’effacer."
+        }
+      },
+      "style": {
+        "title": "Style",
+        "intro": "Chart utilise les couleurs, la police et le rayon de votre thème. Modifiez son style avec des variables CSS, la prop <code>ui</code> ou le thème de <code>ConfigProvider</code>.",
+        "palette": {
+          "title": "Couleur de marque",
+          "body": "La première série prend la couleur de marque quand celle-ci a une teinte. Une marque neutre, comme des boutons noirs, dessine en bleu pour que les données restent lisibles. Changez la marque, et le graphique suit immédiatement."
+        },
+        "dither": {
+          "title": "Tramage",
+          "body": "<code>fill: 'dither'</code> dessine les barres, les aires et les secteurs avec un tramage ordonné, dense en haut et de plus en plus clair vers la ligne de base. Les lignes restent pleines par-dessus. Là où les aires se chevauchent, chaque série garde ses propres points, si bien que les deux couleurs restent lisibles. <code>fill</code> vaut <code>'solid'</code> par défaut. <code>'dither'</code> vient de Chart, pas de TanStack Charts : un masque de points sur chaque marque, dans sa couleur, donc le <code>color</code> d’une série et <code>--ui-chart-1</code> à <code>--ui-chart-8</code> le colorent comme un remplissage plein."
+        },
+        "ownFill": {
+          "title": "Votre propre remplissage",
+          "body": "La couleur d’une marque est son attribut SVG <code>fill</code>, donc tout CSS l’emporte. <code>fill: url(#stripes)</code> peint votre motif, et <code>mask: url(#striped)</code> garde la couleur de chaque série et y découpe votre motif. Placez le <code>&lt;pattern&gt;</code>, le dégradé ou le <code>&lt;mask&gt;</code> dans votre propre <code>&lt;svg&gt;</code> masqué ; une classe <code>ui.bar</code> ou un sélecteur <code>[data-series]</code> choisit les marques."
+        },
+        "series": {
+          "title": "Couleurs des séries",
+          "body": "Les séries prennent <code>--ui-chart-1</code> à <code>--ui-chart-8</code> dans l’ordre. Définissez-les avec une classe sur le graphique, avec <code>light-dark()</code> pour chaque schéma de couleurs. <code>--ui-chart-bar-radius</code> définit le coin de chaque barre."
+        },
+        "parts": {
+          "title": "Parties",
+          "body": "La prop <code>ui</code> ajoute des classes ou des styles à chaque partie : <code>root</code>, <code>plot</code>, <code>grid</code>, <code>bar</code>, <code>line</code>, <code>area</code> (aires et secteurs), <code>dot</code>, <code>tick</code>, <code>label</code>, <code>band</code>, <code>tooltip</code> et <code>legend</code>."
+        },
+        "oneMark": {
+          "title": "Styliser une marque",
+          "body": "Chaque marque porte <code>data-series</code> (la clé de sa série, identique dans toutes les langues) et <code>data-x</code> (le nom de la part sur un camembert), et <code>data-active</code> tant qu’elle a le focus. Ciblez-en une avec une classe Tailwind <code>data-[x=Fri]:</code> sur sa partie, ou avec un simple sélecteur d’attribut CSS."
+        },
+        "theme": {
+          "title": "Tous les graphiques d’un coup",
+          "body": "Les mêmes parties sous chart dans le thème modifient le style de chaque graphique de l’app."
+        }
+      },
+      "motion": {
+        "title": "Mouvement",
+        "intro": "Les barres montent l’une après l’autre, les lignes se dessinent, et les nouvelles données déplacent chaque marque de sa position actuelle à sa destination. Chaque mouvement est un ressort, il peut donc changer de direction en cours de route.",
+        "entrance": {
+          "title": "L’entrée",
+          "body": "L’entrée se joue quand le graphique entre dans la vue. <code>spring</code> règle son ressenti, <code>stagger</code> les secondes entre les barres (les lignes et les secteurs s’espacent d’un multiple de cette valeur), et modifier <code>replay</code> la rejoue."
+        },
+        "update": {
+          "title": "Nouvelles données",
+          "body": "Passez de nouvelles lignes, et chaque barre ou point rejoint sa nouvelle place. Les lignes sont associées par leur valeur de x, donc un jour garde sa barre. Les barres qui partent descendent vers la ligne de base et s’estompent, et les graduations de l’axe se déplacent avec elles."
+        },
+        "parts": {
+          "title": "L’entrée de chaque partie",
+          "body": "<code>initial</code> donne à une partie sa propre entrée, par son nom <code>ui</code> : <code>bar</code>, <code>line</code>, <code>area</code>, <code>dot</code>, <code>label</code>, <code>tick</code> ou <code>grid</code>. Elle remplace la montée ou le fondu intégrés de cette partie, marque après marque, avec <code>stagger</code> comme sur tout composant (un nombre, ou <code>'center'</code>, <code>'end'</code>, <code>'random'</code>). Une fonction reçoit l’<code>index</code> et le <code>count</code> de chaque marque. <code>motion.chart</code> dans un thème s’applique à tous les graphiques."
+        },
+        "oneMark": {
+          "title": "Animer une marque",
+          "body": "Après l’entrée, les ressorts de Chart gèrent la forme de chaque marque. L’opacité et le filtre sont à vous : une transition CSS sur <code>[data-active]</code> répond au focus, et <code>v-animate</code> sur le graphique déplace tout le graphique, comme sur n’importe quel élément."
+        },
+        "still": {
+          "title": "Sans mouvement",
+          "body": "<code>:motion=\"false\"</code> dessine le graphique sur place et remplace les données sans mouvement. Chart fait de même quand le système demande un mouvement réduit."
+        }
+      },
+      "extreme": {
+        "title": "Exemples extrêmes",
+        "intro": "Le même composant sous pression : des données qui ne s’arrêtent jamais, des classements qui changent, une année entière de points et des données vides, négatives ou énormes.",
+        "live": {
+          "title": "Un flux en direct",
+          "body": "Une nouvelle minute arrive toutes les 900 ms et la plus ancienne sort par la gauche. Chaque barre glisse d’une place pendant que les étiquettes de l’axe s’espacent pour tenir."
+        },
+        "race": {
+          "title": "Une course",
+          "body": "Les lignes sont triées de nouveau chaque mois : un type de chambre qui en dépasse un autre glisse devant lui pendant que l’axe change d’échelle."
+        },
+        "year": {
+          "title": "Une année entière",
+          "body": "365 points quotidiens et une moyenne hebdomadaire de la même année. Passez de l’un à l’autre, et l’aire se transforme d’une forme à l’autre."
+        },
+        "worst": {
+          "title": "Les pires données",
+          "body": "Des pertes sous zéro, que des zéros, des valeurs séparées par un facteur d’un milliard, une seule ligne, des noms longs et aucune ligne. Chaque cas donne quand même un graphique lisible."
+        }
+      },
+      "definition": {
+        "title": "Contrôle total",
+        "intro": "Quand l’objet chart ne peut pas exprimer un graphique, passez plutôt une <code>definition</code> TanStack Charts. Chart la dessine avec les mêmes couleurs, la même infobulle et le même mouvement. La légende et <code>fill</code> appartiennent à l’objet <code>chart</code>, donc une définition dessine sa propre légende si elle en a besoin.",
+        "dots": {
+          "title": "Autres marques",
+          "body": "Toute marque fournie par TanStack Charts fonctionne, comme <code>dot</code> pour un nuage de points."
+        },
+        "scales": {
+          "title": "Échelles et axes",
+          "body": "Une définition règle elle-même chaque échelle et chaque axe, y compris les formats des graduations."
+        },
+        "domain": {
+          "title": "Plages fixes et axes masqués",
+          "body": "Donnez à une échelle un <code>domain</code> fixe, ou définissez <code>axis: false</code> pour garder l’échelle et masquer son axe."
+        }
+      },
+      "api": {
+        "title": "API",
+        "intro": "L’objet chart, les autres props, les événements, le slot, les options de mouvement, les parties et les variables CSS.",
+        "props": {
+          "title": "Props",
+          "body": "Seul chart (ou <code>definition</code>) est requis ; les autres ont des valeurs par défaut.",
+          "items": [
+            "chart : le type, les lignes et les clés à dessiner. Voir l’objet chart ci-dessous.",
+            "<code>definition</code> : une définition TanStack Charts, utilisée à la place de chart.",
+            "<code>height</code> : en pixels, 260 par défaut. La largeur suit le conteneur.",
+            "<code>motion</code> : <code>true</code>, <code>false</code> ou les options ci-dessous.",
+            "<code>v-model:active</code> : la ligne dont les marques ont le focus. Voir Événements plus bas.",
+            "<code>ui</code> : classes et styles pour chaque partie."
+          ]
+        },
+        "config": {
+          "title": "L’objet chart",
+          "body": "<code>type</code> décide des autres champs applicables, et chaque clé est vérifiée d’après vos lignes. Un type autre que les barres, lignes, aires et camemberts se charge la première fois qu’un graphique l’utilise."
+        },
+        "slot": {
+          "title": "Slot",
+          "body": "<code>#tooltip</code> remplace le contenu de l’infobulle."
+        },
+        "events": {
+          "title": "Événements",
+          "body": "<code>select</code> se déclenche au clic, ou sur Entrée ou Espace sur la marque ciblée, avec le contenu de l’infobulle et votre <code>row</code>. <code>update:active</code> tient <code>v-model:active</code> à jour avec le focus."
+        },
+        "motionOptions": {
+          "title": "Options de mouvement",
+          "body": "Passez un objet à <code>motion</code> pour modifier son rythme."
+        },
+        "parts": {
+          "title": "Parties",
+          "body": "<code>root</code>, <code>plot</code>, <code>grid</code>, <code>bar</code>, <code>line</code>, <code>area</code> (aires et secteurs), <code>dot</code>, <code>tick</code>, <code>label</code>, <code>band</code> (la mise en évidence au survol), <code>tooltip</code> et <code>legend</code>."
+        },
+        "vars": {
+          "title": "Variables CSS",
+          "body": "Définissez-les avec une classe sur le graphique.",
+          "items": [
+            "<code>--ui-chart-1</code> à <code>--ui-chart-8</code> : les couleurs des séries, dans l’ordre.",
+            "<code>--ui-chart-accent</code> : en lecture seule. Chart y écrit la couleur de votre marque et <code>--ui-chart-1</code> l’utilise ; définissez <code>--ui-chart-1</code> pour changer la première série.",
+            "<code>--ui-chart-bar-radius</code> : le coin de chaque barre."
+          ]
+        }
+      }
+    },
+    "playgroundHint": "Chart dessine 28 types. Le guide des graphiques les présente tous, avec les clics, le style et le mouvement",
+    "moreTypes": "23 autres types"
   },
   "formKit": {
     "required": "{field} est requis",

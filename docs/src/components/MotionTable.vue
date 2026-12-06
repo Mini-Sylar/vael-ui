@@ -101,21 +101,25 @@ const KINDS: Record<string, Omit<Row, 'id'>> = {
     does: "Content that changes while it's open crossfades (`'sync'`) or waits for the old view to leave (`'wait'`), and the box eases to its new size unless `resize: false`.",
   },
   value: {
-    keys: ['spring'],
-    takes: '{ damping, response }',
-    does: 'Times how its value moves when it changes, from the steppers, the keyboard or your code.',
+    keys: ['when'],
+    takes: "'mount' | 'visible'",
+    does: "`'visible'` starts it once it scrolls into view instead of on mount.",
   },
 }
 
 const rows = computed<Row[]>(() => {
   const { parts, states, kinds, extras } = props.info
+  // Only what comes and goes has an exit and hooks; what stays on the page replays its appearance.
+  const goes = kinds.some((k) => k === 'overlay' || k === 'presence' || k === 'list')
   const out: Row[] = [
     {
       id: 'initial',
-      keys: ['initial', 'exit'],
+      keys: goes ? ['initial', 'exit'] : ['initial'],
       takes: '',
       chips: parts,
-      does: 'Sets where each part comes in from and leaves to: any CSS property, plus `x`, `y` and `blur`. A plain number is px, or degrees for `rotate`.',
+      does: goes
+        ? 'Sets where each part comes in from and leaves to: any CSS property, plus `x`, `y` and `blur`. A plain number is px, or degrees for `rotate`.'
+        : 'Sets where each part comes in from: any CSS property, plus `x`, `y` and `blur`. A plain number is px, or degrees for `rotate`.',
     },
   ]
   if (states.length)
@@ -126,12 +130,20 @@ const rows = computed<Row[]>(() => {
       chips: states,
       does: 'Sets values per part that hold while a state is on. An array is a set of keyframes that plays once as the state turns on, such as a shake on `invalid`.',
     })
-  out.push({
-    id: 'hooks',
-    keys: ['enter', 'leave'],
-    takes: '(parts, context) => animation',
-    does: 'Animates the parts with GSAP, motion or `element.animate()`. Return the animation and the component waits for it, and stops it if interrupted.',
-  })
+  if (goes)
+    out.push({
+      id: 'hooks',
+      keys: ['enter', 'leave'],
+      takes: '(parts, context) => animation',
+      does: 'Animates the parts with GSAP, motion or `element.animate()`. Return the animation and the component waits for it, and stops it if interrupted.',
+    })
+  else
+    out.push({
+      id: 'replay',
+      keys: ['stagger', 'replay', 'appear', 'onAfterEnter'],
+      takes: 'number | unknown | boolean | () => void',
+      does: 'A repeated part comes in one after another, `stagger` seconds apart. A change to `replay` plays `initial` again, `appear: false` waits for it, and `onAfterEnter` runs once it has played.',
+    })
   for (const kind of kinds) if (KINDS[kind]) out.push({ id: kind, ...KINDS[kind]! })
   for (const extra of extras)
     out.push({ id: extra.key, keys: [extra.key], takes: extra.type, does: extra.doc })

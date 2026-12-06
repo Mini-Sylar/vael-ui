@@ -97,6 +97,7 @@
     "ContextMenu": "右键单击时在指针处打开的菜单，在触屏上则通过长按打开。用于对指针下的项目执行操作。",
     "Tour": "引导式演示，每次高亮一个元素并在旁边显示提示框。用于新手引导和产品导览。",
     "DataTable": "支持排序、选择、调整列宽和虚拟化的数据表格，由 Column 组件构成。用于需要排序、选择和比较的记录。",
+    "Chart": "柱状图、折线图、面积图和饼图，以及从散点图到桑基图和地图的另外 24 种类型，全部来自一个 chart 对象，使用应用的配色和字体，并带有提示框、点击和动效。适用于趋势、对比、分布、流向和整体占比。",
     "DatePicker": "带日历弹出框的文本字段，用于选择日期、日期范围或时间。用于需要输入或选择日期的表单。",
     "Dial": "转动以改变数值的转轮，除非设置 min 或 max，否则没有尽头。用于无界数值和精细调整。",
     "Dialog": "覆盖在页面上的模态窗口，会一直等待用户响应或关闭它。用于需要先得到回答的任务或决定。",
@@ -1973,6 +1974,34 @@
           "body": "模型以 JSON 编写 props，因此只放 ID 和选项。你的组件像在应用的其他位置一样加载自己的数据。"
         }
       },
+      "charts": {
+        "title": "图表与时间线",
+        "intro": "请求一张图表，模型就会用 vael-ui 的 <code>Chart</code> 绘制：柱状、折线、面积、横向条形和环形图，支持悬停、方向键和提示框，并使用你主题的颜色。时间线和日程则画在 <code>Canvas</code> 上。只需要你已经描述过的数据源；图表还需要在应用中安装 <code>{'@'}tanstack/charts</code>。",
+        "setup": {
+          "title": "模型需要什么",
+          "body": "图表由 <code>date</code>、<code>number</code> 和 <code>money</code> 类型的字段组成。模型按字段或按日期的周、月对行分组，计数或求和，再绘制结果。你的数据行不会发送给模型。"
+        },
+        "columns": {
+          "title": "柱状图",
+          "body": "每周、每月或每个类别的数量：一次分组查询加一个 <code>bar</code> 类型的 <code>Chart</code>。悬停在柱子上或使用方向键即可读取数值。"
+        },
+        "lines": {
+          "title": "折线图",
+          "body": "一个趋势，或同几周的几个度量：<code>line</code> 类型，<code>y</code> 列出字段，<code>names</code> 为它们命名。两条及以上会显示图例。"
+        },
+        "ranking": {
+          "title": "横向条形图",
+          "body": "排名，从大到小：<code>bar</code> 类型加 <code>horizontal</code>，按查询的排序显示。"
+        },
+        "timeline": {
+          "title": "时间线",
+          "body": "日期沿顶部排列，每个条目或每个名称占一行。一个日期占满整天，只有截止日期的任务显示为里程碑，带 <code>onChange</code> 的条形可以拖动到新日期。"
+        },
+        "colours": {
+          "title": "颜色",
+          "body": "单个系列在主题主色有色相时使用主色，为灰色时使用蓝色。多个系列按固定顺序使用八种颜色，并在浅色和深色模式下检查过色盲可辨性。设置 <code>--ui-chart-1</code> 到 <code>--ui-chart-8</code> 即可使用你自己的颜色；时间线的条形使用 <code>--a2-accent</code>。"
+        }
+      },
       "chat": {
         "title": "在聊天中",
         "intro": "界面通常出现在对话中。把每个界面显示在请求它的消息下方，并让用户把它展开到整个窗口。",
@@ -2058,6 +2087,419 @@
         }
       }
     }
+  },
+  "chartDocs": {
+    "nav": {
+      "charts": "图表",
+      "overview": "概览"
+    },
+    "mode": "柱状图、折线图、面积图和饼图",
+    "eyebrow": "Chart",
+    "title": "图表",
+    "lede": "<code>Chart</code> 用你已有的数据行绘制柱状图、折线图、面积图、饼图和环形图。一个 chart 对象说明要画什么，它的键会根据你的数据自动补全。颜色、字体和动效来自你的主题，提示框跟随悬停和焦点，数据变化时每个图形都会移动到新位置。",
+    "howTitle": "工作原理",
+    "steps": [
+      "把数据行作为 <code>data</code> 传入：每个 x 值一个对象，例如 &#123; day: 'Mon', nights: 14 &#125;。",
+      "选择一个 <code>type</code>，并指定要绘制的键：柱状图、折线图和面积图用 <code>x</code> 和 <code>y</code>，饼图用 <code>name</code> 和 <code>value</code>。编辑器会根据数据行提示可用的键，并标出拼写错误。",
+      "TanStack Charts 计算比例尺、坐标轴和图形。Chart 用 vael-ui 的颜色和弹簧动画绘制它们，并加上图例、提示框和键盘焦点。"
+    ],
+    "setup": {
+      "title": "设置",
+      "install": "安装 vael-ui 和负责排布每张图表的 TanStack Charts。不使用图表的应用只需要 vael-ui。",
+      "first": "导入 <code>Chart</code>，并传入一个 chart 对象：类型、数据行和要绘制的键。<code>aria-label</code> 为屏幕阅读器提供图表名称。"
+    },
+    "exampleTitle": "仪表盘",
+    "exampleBody": "基于同一组数据行的两个图表和两个总数。切换时间范围：柱和线会移动到新位置，数字会计数到新的总数。",
+    "why": {
+      "title": "为什么选择 Chart",
+      "items": [
+        "<strong>一个对象</strong>：柱状、折线、面积、饼图和环形图，无论分组还是堆叠，都由一个带类型的 chart 对象描述，其字段随类型变化。",
+        "<strong>你的主题</strong>：系列依次使用 <code>--ui-chart-1</code> 到 <code>--ui-chart-8</code>，<code>--ui-chart-1</code> 跟随你的品牌色，深色模式跟随应用。",
+        "<strong>随数据而动</strong>：图表滚动进入视图时，柱子依次升起。新数据到来时，每个图形以弹簧动画从当前位置移动到目标位置。",
+        "<strong>默认无障碍</strong>：绘图区是带标签的图像，方向键可在数据点之间移动，提示框变化时会被朗读。",
+        "<strong>可扩展</strong>：当 props 无法表达某个图表时，传入 TanStack Charts 的 <code>definition</code>，保持相同的外观和动效。"
+      ]
+    },
+    "tourTitle": "指南",
+    "card": {
+      "types": "柱状、分组、堆叠、横向条形、折线、面积、饼图和环形图。",
+      "data": "数据行、系列名称和颜色，以及数值格式化。",
+      "tooltip": "默认提示框、自定义内容和键盘操作。",
+      "style": "品牌色、系列颜色、部件和主题。",
+      "motion": "入场动画、新数据和静态绘制。",
+      "extreme": "实时数据流、排名赛跑、整年数据和最糟糕的数据。",
+      "definition": "TanStack Charts 能描述的任何图表。",
+      "api": "Props、插槽、动效选项、部件和 CSS 变量。"
+    },
+    "chapters": {
+      "eyebrow": "图表指南 · 第 {n} 章，共 {total} 章",
+      "types": {
+        "title": "图表类型",
+        "intro": "<code>type</code> 字段决定图表类型，其他字段随之变化。柱状图、折线图和面积图使用 <code>x</code> 和 <code>y</code>；饼图或环形图使用 <code>name</code> 和 <code>value</code>。",
+        "columns": {
+          "title": "柱状图",
+          "body": "<code>type: 'bar'</code> 搭配 <code>y</code> 中的一个键，为每一行绘制一根柱子。"
+        },
+        "grouped": {
+          "title": "分组柱状图",
+          "body": "<code>y</code> 中有多个键时，它们在每组中并排显示，绘图区上方显示图例。"
+        },
+        "stacked": {
+          "title": "堆叠柱状图",
+          "body": "<code>stacked: true</code> 将各系列叠放在一起，因此每根柱子的顶部就是总数。"
+        },
+        "across": {
+          "title": "横向条形图",
+          "body": "<code>horizontal: true</code> 让条形从左侧伸出，适合名称较长的排名。"
+        },
+        "lines": {
+          "title": "折线图",
+          "body": "<code>type: 'line'</code> 为 <code>y</code> 中的每个键绘制一条线。<code>x</code> 中使用 <code>Date</code> 会得到时间轴，使用数字则得到线性轴。"
+        },
+        "area": {
+          "title": "面积图",
+          "body": "<code>type: 'area'</code> 填充线下方的区域，适合展示单个指标随时间的变化。"
+        },
+        "stackedArea": {
+          "title": "堆叠面积图",
+          "body": "设置 <code>stacked: true</code> 后，每个面积叠在前一个之上，顶部边缘就是总数。"
+        },
+        "donut": {
+          "title": "饼图和环形图",
+          "body": "<code>type: 'pie'</code> 或 <code>'donut'</code> 为每一行绘制一个扇区：<code>name</code> 是它的标签，<code>value</code> 决定它的大小。值为零或负数的行会被忽略。扇区按行的顺序使用 <code>--ui-chart-1</code> 到 <code>--ui-chart-8</code>。悬停或聚焦某个扇区时，其他扇区会变暗。"
+        }
+      },
+      "points": {
+        "title": "点",
+        "intro": "把每个值放到一个位置上的图表：每行一个点、每对分类一个格子，或每个聚集区一个六边形。",
+        "scatter": {
+          "title": "散点图",
+          "body": "设置 <code>type: 'scatter'</code>，<code>x</code> 用数字或日期，<code>y</code> 用数字。<code>by</code> 为每个分组赋予各自的颜色和图例项，<code>trend</code> 为每个分组绘制一条最小二乘拟合线。"
+        },
+        "bubble": {
+          "title": "气泡图",
+          "body": "添加 <code>size</code>，按第三个值缩放每个点。点的面积与值成正比，所以大一倍的气泡代表多一倍的量。"
+        },
+        "heatmap": {
+          "title": "热力图",
+          "body": "设置 <code>type: 'heatmap'</code>，<code>x</code> 和 <code>y</code> 用分类，<code>value</code> 用数字。每个单元格取第一种图表颜色的一个深浅，值低时浅、值高时深，图例显示每种深浅从哪里开始。"
+        },
+        "hexbin": {
+          "title": "六边形分箱图",
+          "body": "点太多、无法逐个绘制时，设置 <code>type: 'hexbin'</code>，<code>x</code> 和 <code>y</code> 用数字。每个六边形统计其中的点数，颜色深浅表示数量。"
+        }
+      },
+      "distributions": {
+        "title": "分布",
+        "intro": "展示数值如何分布的图表：大多数值落在哪里、范围有多广，以及各分组之间的比较。",
+        "histogram": {
+          "title": "直方图",
+          "body": "设置 <code>type: 'histogram'</code>，<code>value</code> 用数字。Chart 把数值分成等宽的区间并分别计数；<code>bins</code> 指定大约多少个区间，<code>by</code> 在每个区间内按分组堆叠颜色。"
+        },
+        "box": {
+          "title": "箱线图",
+          "body": "设置 <code>type: 'box'</code>，<code>value</code> 用数字，<code>by</code> 用分组。每个箱子覆盖中间一半的数值，并在中位数处画一条线；须线延伸到该跨度的 1.5 倍，超出的值用点标出。<code>horizontal</code> 让箱子横向排列。"
+        },
+        "violin": {
+          "title": "小提琴图",
+          "body": "设置 <code>type: 'violin'</code> 并提供 <code>value</code> 和 <code>by</code>，可以看到箱线图隐藏的形状，比如两个峰。每个高度上的宽度对应该处值的数量，短线标出中位数。"
+        },
+        "ridgeline": {
+          "title": "山脊图",
+          "body": "设置 <code>type: 'ridgeline'</code> 并提供 <code>value</code> 和 <code>by</code>，在同一个轴上比较多个分组。每个分组占一行，按其在 <code>data</code> 中首次出现的顺序排列，曲线会稍微伸入上一行。"
+        },
+        "density": {
+          "title": "密度图",
+          "body": "设置 <code>type: 'density'</code>，<code>x</code> 和 <code>y</code> 用数字。叠在点上方的阴影环显示点密集的位置，越靠近每个聚集区中心颜色越深。<code>format</code> 决定 <code>y</code> 值的写法，<code>xFormat</code> 决定 <code>x</code> 值的写法。"
+        }
+      },
+      "ranges": {
+        "title": "范围与变化",
+        "intro": "展示一个值从哪里开始、到哪里结束，总数如何累积，以及两个系列之间差距的图表。",
+        "waterfall": {
+          "title": "瀑布图",
+          "body": "每个 <code>x</code> 一根柱子，从上一根结束的位置开始，按其 <code>value</code> 移动：上升为绿色，下降为红色。最后一根柱子显示总计；<code>total</code> 可为它改名，<code>false</code> 则不显示它。"
+        },
+        "candlestick": {
+          "title": "K 线图",
+          "body": "每个 <code>x</code> 一根 K 线：实体从 <code>open</code> 到 <code>close</code>，影线从 <code>low</code> 到 <code>high</code>。周期收盘走高时为绿色，收盘走低时为红色。"
+        },
+        "range": {
+          "title": "范围图",
+          "body": "在 <code>y</code> 指定的行上绘制从 <code>start</code> 到 <code>end</code> 的跨度，可以是数字或日期。多个跨度可以共用一行；<code>by</code> 为它们着色并添加图例。"
+        },
+        "difference": {
+          "title": "差异图",
+          "body": "把 <code>y</code> 中的两个键画成沿 <code>x</code> 的折线，两者之间的区域填充为当前较高一方的颜色。提示框显示两个值以及差值。"
+        }
+      },
+      "radial": {
+        "title": "径向图表",
+        "intro": "围绕中心绘制的图表：画像、目标进度、按方向的占比以及单个读数。",
+        "radar": {
+          "title": "雷达图",
+          "body": "每行一根辐条，由 <code>name</code> 命名；<code>y</code> 中每个系列一个闭合形状。设置 <code>max</code> 固定外圈，例如评分用 <code>100</code>。"
+        },
+        "radialBar": {
+          "title": "径向柱图",
+          "body": "每行一个圆环：<code>name</code> 在起点处标注它，<code>value</code> 决定弧的长度。<code>max</code> 是完整轨道，可以是所有圆环共用的一个数字，也可以是一个键，为每行设定目标。"
+        },
+        "rose": {
+          "title": "玫瑰图",
+          "body": "围绕圆周的等角扇形，每个 <code>name</code> 一个，大小由 <code>value</code> 决定，名称标在边缘。半径按值的平方根计算，使每个扇形的面积保持成比例，较大的扇形使用同一颜色的更深色调。"
+        },
+        "gauge": {
+          "title": "仪表盘",
+          "body": "一个从 <code>min</code> 填充到 <code>value</code>、满值为 <code>max</code> 的表盘，读数显示在中心。多行数据各绘制一个表盘，层层嵌套。"
+        }
+      },
+      "hierarchies": {
+        "title": "整体的组成",
+        "intro": "把一个总数拆分为各部分的图表，按分组嵌套，或逐步收窄。",
+        "treemap": {
+          "title": "矩形树图",
+          "body": "按 <code>value</code> 确定大小的方块，按 <code>path</code> 中的键从最外层分组到叶节点进行分组。每个分组取一种颜色，其方块是该颜色逐级变浅的色调，最大的排在最前。"
+        },
+        "sunburst": {
+          "title": "旭日图",
+          "body": "同样的 <code>path</code> 和 <code>value</code> 以圆环呈现：第一个键在最内层，之后每个键向外一圈。"
+        },
+        "waffle": {
+          "title": "华夫图",
+          "body": "一个 10 × 10 的网格，按 <code>value</code> 分配，每个 <code>name</code> 一种颜色。每个方格代表总数的 1%；<code>per</code> 可改为指定一个方格代表多少。"
+        },
+        "funnel": {
+          "title": "漏斗图",
+          "body": "每个 <code>name</code> 一根居中的柱子，按行的顺序排列，大小由 <code>value</code> 决定。每个阶段旁显示其数量以及占上一阶段的比例；提示框还会显示其占第一阶段的比例。"
+        }
+      },
+      "flows": {
+        "title": "流向与地图",
+        "intro": "展示事物之间流动的内容、事物如何相互连接，以及数值在地图上分布位置的图表。",
+        "sankey": {
+          "title": "桑基图",
+          "body": "每一行是一条流：<code>source</code> 和 <code>target</code> 指定两端，<code>value</code> 决定流带的宽度。两端相同的行会合并相加，每条流带取其来源的颜色。流回更早阶段的行会形成环路，因此会被忽略。"
+        },
+        "network": {
+          "title": "网络图",
+          "body": "每一行把 <code>source</code> 连接到 <code>target</code>，<code>value</code> 决定连线的粗细。传入 <code>nodes</code> 可为每个节点设置 <code>label</code> 和 <code>group</code>；分组决定圆点的颜色并填充图例。"
+        },
+        "map": {
+          "title": "地图",
+          "body": "把你的 GeoJSON 作为 <code>shapes</code> 传入。每行的 <code>id</code> 匹配要素的 id，或 <code>match</code> 指定的属性，<code>value</code> 按一条色阶为其填色。没有对应行的形状显示为“无数据”；传入 d3-geo 的 <code>projection</code> 可绘制真实地图。 聚焦某个区域时会为它描边，其他区域保持原色，因此色阶依然清晰可读。"
+        }
+      },
+      "data": {
+        "title": "数据和系列",
+        "intro": "Chart 直接读取你已有的数据行。每一行是一个 x 值，<code>y</code> 中的每个键是一个系列。",
+        "shape": {
+          "title": "数据的结构",
+          "body": "<code>x</code> 是分类轴上的键：文本、数字或 <code>Date</code>。<code>y</code> 是要度量的键，或一组键，每个键一个系列。数据行可以包含其他键，Chart 会忽略它们。每个键都会根据数据行的类型进行检查。缺失的值不会绘制，因此折线会跳过它，而不是降到零。"
+        },
+        "series": {
+          "title": "名称和颜色",
+          "body": "<code>y</code> 中的条目可以是一个对象，带有用于图例和提示框的 <code>label</code>，以及 <code>color</code>。使用命名颜色（<code>primary</code>、<code>success</code>、<code>warning</code>、<code>danger</code>、<code>info</code>）跟随主题，或使用任意 CSS 颜色。"
+        },
+        "byValue": {
+          "title": "按数值着色",
+          "body": "<code>color</code> 也可以是一个接收每个值及其所在行的函数。这里低于零的月份使用 danger 颜色，其余使用 success 颜色。提示框中的色块会跟随你悬停的柱子。线条和面积每个系列保持一种颜色。"
+        },
+        "format": {
+          "title": "格式化数值",
+          "body": "<code>format</code> 决定数值轴和提示框中每个值的写法。<code>xFormat</code> 决定轴上每个 x 值以及提示框标题的写法。<code>xFormat</code> 接收行中的原始值，因此日期仍然是 <code>Date</code>。"
+        },
+        "reference": {
+          "title": "参考线",
+          "body": "<code>referenceLines</code> 在每个重要的值处画一条虚线，并在线的末端标出名称：<code>{'{'} y: 50, label: '目标' {'}'}</code> 在某个值处横穿图表，<code>{'{'} x: 'Thu', label: '今天' {'}'}</code> 则立在某个类别、数字或 <code>Date</code> 上。可以像系列一样给它一个 <code>color</code>。悬停和方向键都会跳过它。若要把整个系列画成虚线，请按它的键选择：<code>.ui-chart-line[data-series='forecast']</code>。"
+        },
+        "chrome": {
+          "title": "图例和网格",
+          "body": "系列多于一个时显示图例，网格线标出每个数值刻度。用 <code>legend: false</code> 或 <code>grid: false</code> 可关闭其中任意一个。"
+        }
+      },
+      "tooltip": {
+        "title": "提示框",
+        "intro": "悬停或聚焦某个点时，提示框会显示它及该处的每个系列。它位于柱子或最高点上方，并在它们之间平滑移动。对于箱线、蜡烛等形状，它会显示在旁边，让形状保持可见。在饼图、环形图和地图上，它跟随指针，键盘操作时则显示在标记上方。在形状旁边时，它会选择遮挡其他标记最少的一侧和高度。",
+        "default": {
+          "title": "默认提示框",
+          "body": "单个系列在一行中显示名称和数值。多个系列以 x 值为标题，按图例顺序每个系列一行，各带色块。低于零的柱子，提示框保持在其末端下方。提示框位于中性底色上，因此包括品牌色在内的每个色块都清晰可辨。"
+        },
+        "slot": {
+          "title": "自定义内容",
+          "body": "<code>#tooltip</code> 插槽替换内容，同时保留位置和动效。它接收 <code>title</code>、<code>rows</code>（每项包含 <code>label</code>、<code>value</code>、<code>formatted</code> 和 <code>color</code>）以及原始的 <code>points</code>。其中可以使用任何组件，例如 <code>AnimatedNumber</code> 或 <code>Badge</code>。"
+        },
+        "keyboard": {
+          "title": "键盘",
+          "body": "按 Tab 可聚焦绘图区，聚焦时显示第一个数据点。",
+          "items": [
+            "方向键移动到上一个或下一个 x 值。对于横向条形图，上下方向键的作用相同。",
+            "Home 和 End 跳到第一个和最后一个。",
+            "在饼图、环形图、玫瑰图或雷达图中，方向键从 12 点钟方向开始按顺时针移动。",
+            "按 Enter 或空格键会像点击一样选中当前聚焦的标记。",
+            "Escape 隐藏提示框。"
+          ]
+        },
+        "words": {
+          "title": "提示框中的文字",
+          "body": "中位数、总计、占比等文字默认是英文。与其他内置文本一样，可以通过 ConfigProvider 的 <code>messages</code> 中的 <code>chart</code>，或在 i18n 实例的 <code>uiKit.chart</code> 下翻译。"
+        },
+        "label": {
+          "title": "图表名称",
+          "body": "为每个图表提供一个说明其内容的 <code>aria-label</code>。屏幕阅读器会把它作为绘图区的名称朗读，并在焦点移动时朗读提示框。"
+        }
+      },
+      "interaction": {
+        "title": "交互",
+        "intro": "图表响应点击和键盘，也能跟随页面其他部分所指向的内容。",
+        "select": {
+          "title": "点击标记",
+          "body": "点击标记，或在获得焦点的标记上按 Enter 或空格时，会触发 <code>select</code> 事件。它传出提示框显示的内容（<code>title</code>、<code>rows</code> 和 <code>points</code>），以及 <code>row</code>：你自己的那一行，类型来自 <code>data</code>。汇总多行的标记（例如直方图的分箱或树图的分组）没有单独的一行，此时 <code>row</code> 为 undefined。"
+        },
+        "active": {
+          "title": "与列表联动",
+          "body": "<code>v-model:active</code> 是其标记获得焦点的那一行。悬停和方向键会设置它；你自己设置时，该行的标记会高亮并显示提示框。这样图表旁的列表或表格可以指向图表，图表也能反过来指向列表。设为 <code>undefined</code> 即可清除。"
+        }
+      },
+      "style": {
+        "title": "样式",
+        "intro": "Chart 使用主题中的颜色、字体和圆角。可以通过 CSS 变量、<code>ui</code> prop 或 <code>ConfigProvider</code> 上的主题修改样式。",
+        "palette": {
+          "title": "品牌色",
+          "body": "品牌色有色相时，第一个系列使用品牌色。中性的品牌色（例如黑色按钮）会改用蓝色绘制，以保证数据清晰可读。更改品牌色后，图表会立即跟随。"
+        },
+        "dither": {
+          "title": "抖动填充",
+          "body": "<code>fill: 'dither'</code> 以有序抖动绘制柱子、面积和扇区，顶部密集，向基线逐渐稀疏。线条仍以实线绘制在上方。面积重叠处，每个系列保留自己的点，因此两种颜色都清晰可辨。 <code>fill</code> 默认为 <code>'solid'</code>。<code>'dither'</code> 是 Chart 自带的，不来自 TanStack Charts：它在每个标记上叠一层该标记颜色的点阵遮罩，所以系列的 <code>color</code> 和 <code>--ui-chart-1</code> 到 <code>--ui-chart-8</code> 会像设置实心填充一样为它着色。"
+        },
+        "ownFill": {
+          "title": "自定义填充",
+          "body": "标记的颜色是它的 SVG <code>fill</code> 属性，因此任何 CSS 都能覆盖它。<code>fill: url(#stripes)</code> 用你自己的图案填充，<code>mask: url(#striped)</code> 则保留每个系列的颜色，并用你的图案进行裁切。把 <code>&lt;pattern&gt;</code>、渐变或 <code>&lt;mask&gt;</code> 放进你自己的隐藏 <code>&lt;svg&gt;</code>，再用 <code>ui.bar</code> 的类名或 <code>[data-series]</code> 选择器选中标记。"
+        },
+        "series": {
+          "title": "系列颜色",
+          "body": "系列依次使用 <code>--ui-chart-1</code> 到 <code>--ui-chart-8</code>。通过图表上的类名设置它们，并用 <code>light-dark()</code> 为每种配色方案指定颜色。<code>--ui-chart-bar-radius</code> 设置每根柱子的圆角。"
+        },
+        "parts": {
+          "title": "部件",
+          "body": "<code>ui</code> prop 为每个部件添加类名或样式：<code>root</code>、<code>plot</code>、<code>grid</code>、<code>bar</code>、<code>line</code>、<code>area</code>（面积和饼图扇区）、<code>dot</code>、<code>tick</code>、<code>label</code>、<code>band</code>、<code>tooltip</code> 和 <code>legend</code>。"
+        },
+        "oneMark": {
+          "title": "为单个标记设置样式",
+          "body": "每个标记都带有 <code>data-series</code>（系列的键，在任何语言中都相同）和 <code>data-x</code>（饼图中为扇区名称），获得焦点时还带有 <code>data-active</code>。在部件上用 Tailwind 的 <code>data-[x=Fri]:</code> 类，或用普通的 CSS 属性选择器选中其中一个。"
+        },
+        "theme": {
+          "title": "一次设置所有图表",
+          "body": "在主题的 chart 下设置相同的部件，即可修改应用中所有图表的样式。"
+        }
+      },
+      "motion": {
+        "title": "动效",
+        "intro": "柱子依次升起，线条逐步绘出，新数据让每个图形从当前位置移动到目标位置。每次移动都是弹簧动画，因此可以在途中改变方向。",
+        "entrance": {
+          "title": "入场动画",
+          "body": "图表滚动进入视图时播放入场动画。<code>spring</code> 设置动画手感，<code>stagger</code> 设置柱子之间的间隔秒数（线条和扇区按它的倍数间隔），更改 <code>replay</code> 会重新播放。"
+        },
+        "update": {
+          "title": "新数据",
+          "body": "传入新的数据行，每根柱子或每个点都会移动到新位置。行按 x 值对应，因此同一天保留自己的柱子。离开的柱子会沉到基线并淡出，坐标轴刻度也随之移动。"
+        },
+        "parts": {
+          "title": "每个部件的入场",
+          "body": "<code>initial</code> 按 <code>ui</code> 名称为部件设置自己的入场：<code>bar</code>、<code>line</code>、<code>area</code>、<code>dot</code>、<code>label</code>、<code>tick</code> 或 <code>grid</code>。它取代该部件内置的升起或淡入，逐个标记播放，<code>stagger</code> 与其他组件相同（数字，或 <code>'center'</code>、<code>'end'</code>、<code>'random'</code>）。传入函数时，会收到每个标记的 <code>index</code> 和 <code>count</code>。在主题中设置 <code>motion.chart</code> 即对所有图表生效。"
+        },
+        "oneMark": {
+          "title": "让单个标记动起来",
+          "body": "入场之后，Chart 的弹簧负责每个标记的形状。不透明度和滤镜由你掌控：在 <code>[data-active]</code> 上加 CSS 过渡来响应焦点，在图表上使用 <code>v-animate</code> 会像其他元素一样移动整个图表。"
+        },
+        "still": {
+          "title": "静态绘制",
+          "body": "<code>:motion=\"false\"</code> 直接在原位绘制图表，并在没有动画的情况下切换新数据。系统要求减少动态效果时，Chart 也会这样做。"
+        }
+      },
+      "extreme": {
+        "title": "极端示例",
+        "intro": "同一个组件在压力下的表现：从不停止的数据、不断变化的排名、一整年的数据点，以及空的、负的或极大的数据。",
+        "live": {
+          "title": "实时数据流",
+          "body": "每 900 ms 到来新的一分钟数据，最旧的一条从左侧移出。每根柱子向旁边滑动一格，坐标轴标签会适当减少以便放下。"
+        },
+        "race": {
+          "title": "排名赛跑",
+          "body": "数据行每月重新排序，因此一种房型超过另一种时，会在坐标轴重新缩放的同时从它旁边滑过。"
+        },
+        "year": {
+          "title": "一整年",
+          "body": "同一年的 365 个每日数据点和每周平均值。在两者之间切换，面积会从一种形状变形为另一种。"
+        },
+        "worst": {
+          "title": "最糟糕的数据",
+          "body": "低于零的亏损、全部为零、相差十亿倍的数值、只有一行、很长的名称，以及完全没有数据行。每种情况都仍能绘制出可读的图表。"
+        }
+      },
+      "definition": {
+        "title": "完全控制",
+        "intro": "当 chart 对象无法表达某个图表时，改为传入 TanStack Charts 的 <code>definition</code>。Chart 会用相同的颜色、提示框和动效绘制它。图例和 <code>fill</code> 属于 <code>chart</code> 对象，因此 definition 如需图例，需自行绘制。",
+        "dots": {
+          "title": "其他图形",
+          "body": "TanStack Charts 提供的任何图形都可以使用，例如用于散点图的 <code>dot</code>。"
+        },
+        "scales": {
+          "title": "比例尺和坐标轴",
+          "body": "definition 自行设置每个比例尺和坐标轴，包括刻度格式。"
+        },
+        "domain": {
+          "title": "固定范围和隐藏坐标轴",
+          "body": "为比例尺指定固定的 <code>domain</code>，或设置 <code>axis: false</code> 以保留比例尺并隐藏其坐标轴。"
+        }
+      },
+      "api": {
+        "title": "API",
+        "intro": "chart 对象、其他 props、事件、插槽、动效选项、部件和 CSS 变量。",
+        "props": {
+          "title": "Props",
+          "body": "只需要 chart（或 <code>definition</code>），其余都有默认值。",
+          "items": [
+            "chart：类型、数据行和要绘制的键。参见下方的 chart 对象。",
+            "<code>definition</code>：TanStack Charts 定义，用来代替 chart。",
+            "<code>height</code>：以像素为单位，默认 260。宽度跟随容器。",
+            "<code>motion</code>：<code>true</code>、<code>false</code> 或下方的选项。",
+            "<code>v-model:active</code>：其标记获得焦点的那一行。参见下方的事件。",
+            "<code>ui</code>：每个部件的类名和样式。"
+          ]
+        },
+        "config": {
+          "title": "chart 对象",
+          "body": "<code>type</code> 决定还能使用哪些字段，每个键都会根据你的数据行进行类型检查。柱状、折线、面积和饼图以外的类型会在图表首次使用时加载。"
+        },
+        "slot": {
+          "title": "插槽",
+          "body": "<code>#tooltip</code> 替换提示框的内容。"
+        },
+        "events": {
+          "title": "事件",
+          "body": "点击标记，或在获得焦点的标记上按 Enter 或空格时触发 <code>select</code>，传出提示框的内容和你的 <code>row</code>。<code>update:active</code> 让 <code>v-model:active</code> 与焦点保持同步。"
+        },
+        "motionOptions": {
+          "title": "动效选项",
+          "body": "向 <code>motion</code> 传入一个对象即可调整时间。"
+        },
+        "parts": {
+          "title": "部件",
+          "body": "<code>root</code>、<code>plot</code>、<code>grid</code>、<code>bar</code>、<code>line</code>、<code>area</code>（面积和饼图扇区）、<code>dot</code>、<code>tick</code>、<code>label</code>、<code>band</code>（悬停高亮）、<code>tooltip</code> 和 <code>legend</code>。"
+        },
+        "vars": {
+          "title": "CSS 变量",
+          "body": "通过图表上的类名设置。",
+          "items": [
+            "<code>--ui-chart-1</code> 到 <code>--ui-chart-8</code>：系列颜色，按顺序使用。",
+            "<code>--ui-chart-accent</code>：只读。Chart 把你的品牌色写入这里，<code>--ui-chart-1</code> 使用它；要更改第一个系列，请设置 <code>--ui-chart-1</code>。",
+            "<code>--ui-chart-bar-radius</code>：每根柱子的圆角。"
+          ]
+        }
+      }
+    },
+    "playgroundHint": "Chart 可绘制 28 种类型。图表指南逐一展示，并介绍点击、样式和动效",
+    "moreTypes": "另有 23 种类型"
   },
   "formKit": {
     "required": "{field}为必填项",

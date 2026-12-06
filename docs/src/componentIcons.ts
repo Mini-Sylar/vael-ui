@@ -5,6 +5,7 @@ import PhMagicWandSvg from '@phosphor-icons/core/assets/regular/magic-wand.svg?r
 import PhTextboxSvg from '@phosphor-icons/core/assets/regular/textbox.svg?raw'
 import PhArrowsClockwiseSvg from '@phosphor-icons/core/assets/regular/arrows-clockwise.svg?raw'
 import PhArrowsOutLineHorizontalSvg from '@phosphor-icons/core/assets/regular/arrows-out-line-horizontal.svg?raw'
+import PhChartBarSvg from '@phosphor-icons/core/assets/regular/chart-bar.svg?raw'
 import PhBellSvg from '@phosphor-icons/core/assets/regular/bell.svg?raw'
 import PhBrowsersSvg from '@phosphor-icons/core/assets/regular/browsers.svg?raw'
 import PhCalendarBlankSvg from '@phosphor-icons/core/assets/regular/calendar-blank.svg?raw'
@@ -147,6 +148,7 @@ const PhStar = regular(PhStarSvg)
 const PhTable = regular(PhTableSvg)
 const PhTabs = regular(PhTabsSvg)
 const PhTag = regular(PhTagSvg)
+const PhChartBar = regular(PhChartBarSvg)
 const PhTagSimple = regular(PhTagSimpleSvg)
 const PhTextAa = regular(PhTextAaSvg)
 const PhTextT = regular(PhTextTSvg)
@@ -216,6 +218,7 @@ export const componentIcons: Record<string, Component> = {
   AvatarGroup: PhUsersThree,
   Badge: PhPushPin,
   Tag: PhTag,
+  Chart: PhChartBar,
   Chip: PhTagSimple,
   Kbd: PhCommand,
   AnimatedNumber: PhHash,
@@ -233,6 +236,7 @@ export const componentIcons: Record<string, Component> = {
   // Guides with an icon: the AI agent skill is unlike the rest, and Motion, Forms, Theming and Agent UI, as in the mode switcher.
   'guide:guide-skill': PhSparkle,
   'guide:motion-overview': PhWaveSine,
+  'guide:charts-overview': PhChartBar,
   'guide:forms-overview': PhTextbox,
   'guide:theming-overview': PhPalette,
   'guide:agent-overview': PhMagicWand,

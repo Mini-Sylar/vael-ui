@@ -97,6 +97,7 @@
     "ContextMenu": "Un menu che si apre sul puntatore con il clic destro, o con una pressione prolungata sugli schermi touch. Usalo per le azioni sull'elemento sotto il puntatore.",
     "Tour": "Un percorso guidato che evidenzia un elemento alla volta accanto a un fumetto. Usalo per onboarding e tour del prodotto.",
     "DataTable": "Una griglia di dati con ordinamento, selezione, ridimensionamento delle colonne e virtualizzazione, costruita con componenti Column. Usalo per record da ordinare, selezionare e confrontare.",
+    "Chart": "Grafici a barre, linee, aree e torta, e altri 24 tipi, dal grafico a dispersione al sankey e alle mappe, da un unico oggetto chart, con i colori e il font della tua app, con tooltip, clic e movimento. Per tendenze, confronti, distribuzioni, flussi e parti di un intero.",
     "DatePicker": "Un campo di testo con un popover del calendario per scegliere una data, un intervallo o un orario. Usalo nei moduli in cui si digita o si sceglie una data.",
     "Dial": "Una rotella che giri per cambiare un numero, senza fine corsa a meno che tu non imposti min o max. Usala per valori senza limiti e regolazioni fini.",
     "Dialog": "Una finestra modale sopra la pagina che attende finché qualcuno non risponde o la chiude. Usala per un'attività o una decisione che richiede prima una risposta.",
@@ -1973,6 +1974,34 @@
           "body": "Il modello scrive le prop come JSON, quindi limitale a ID e opzioni. Il tuo componente carica i propri dati, come fa nel resto della tua app."
         }
       },
+      "charts": {
+        "title": "Grafici e timeline",
+        "intro": "Chiedi un grafico e il modello lo disegna con il <code>Chart</code> di vael-ui: colonne, linee, aree, barre orizzontali e ciambelle, con hover, frecce della tastiera e tooltip, nei colori del tuo tema. Timeline e pianificazioni le disegna su un <code>Canvas</code>. Bastano le sorgenti che hai già descritto; i grafici richiedono anche <code>{'@'}tanstack/charts</code> nella tua app.",
+        "setup": {
+          "title": "Cosa serve al modello",
+          "body": "I grafici nascono dai campi di tipo <code>date</code>, <code>number</code> e <code>money</code>. Il modello raggruppa le righe per campo o per settimana o mese di una data, le conta o le somma e disegna il risultato. Le tue righe non arrivano mai al modello."
+        },
+        "columns": {
+          "title": "Colonne",
+          "body": "Una quantità per settimana, mese o categoria: una query raggruppata e un <code>Chart</code> di tipo <code>bar</code>. Passa sopra una colonna, o usa le frecce, per leggerne il valore."
+        },
+        "lines": {
+          "title": "Linee",
+          "body": "Un andamento, o alcune misure sulle stesse settimane: tipo <code>line</code>, con <code>y</code> che elenca i campi e <code>names</code> che li nomina. Da due in su compare una legenda."
+        },
+        "ranking": {
+          "title": "Barre orizzontali",
+          "body": "Una classifica, dal più grande: tipo <code>bar</code> con <code>horizontal</code>, nell’ordine della query."
+        },
+        "timeline": {
+          "title": "Timeline",
+          "body": "Le date scorrono in alto, con una riga per elemento o per nome. Una data occupa l’intera giornata, un’attività con la sola scadenza diventa una milestone e una barra con <code>onChange</code> si trascina su nuove date."
+        },
+        "colours": {
+          "title": "Colori",
+          "body": "Una serie singola prende il colore primario del tema se ha una tinta, e il blu se è grigio. Più serie prendono otto colori in ordine fisso, verificati per il daltonismo in modalità chiara e scura. Imposta da <code>--ui-chart-1</code> a <code>--ui-chart-8</code> per usare i tuoi; le barre di una timeline prendono <code>--a2-accent</code>."
+        }
+      },
       "chat": {
         "title": "In una chat",
         "intro": "Le schermate di solito appaiono in una conversazione. Mostra ogni schermata sotto il messaggio che l'ha richiesta, e lascia che le persone la espandano a finestra intera.",
@@ -2058,6 +2087,419 @@
         }
       }
     }
+  },
+  "chartDocs": {
+    "nav": {
+      "charts": "Grafici",
+      "overview": "Panoramica"
+    },
+    "mode": "Grafici a barre, a linee, ad area e a torta",
+    "eyebrow": "Chart",
+    "title": "Grafici",
+    "lede": "<code>Chart</code> disegna grafici a barre, a linee, ad area, a torta e ad anello a partire dalle righe che hai già. Un oggetto chart dice cosa disegnare, e le sue chiavi si completano automaticamente dai tuoi dati. Colori, font e movimento vengono dal tuo tema, il tooltip segue hover e focus, e ogni elemento si sposta nella nuova posizione quando i dati cambiano.",
+    "howTitle": "Come funziona",
+    "steps": [
+      "Passa le tue righe come <code>data</code>: un oggetto per ogni valore di x, ad esempio &#123; day: 'Mon', nights: 14 &#125;.",
+      "Scegli un <code>type</code> e indica le chiavi da disegnare: <code>x</code> e <code>y</code> per barre, linee e aree, oppure <code>name</code> e <code>value</code> per una torta. L'editor suggerisce le chiavi dalle righe e segnala gli errori di battitura.",
+      "TanStack Charts calcola scale, assi ed elementi. Chart li disegna con i colori e le molle di vael-ui, e aggiunge legenda, tooltip e focus da tastiera."
+    ],
+    "setup": {
+      "title": "Configurazione",
+      "install": "Installa vael-ui e TanStack Charts, che dispone ogni grafico. Un’app senza grafici ha bisogno solo di vael-ui.",
+      "first": "Importa <code>Chart</code> e passa un oggetto chart: il tipo, le righe e le chiavi da disegnare. <code>aria-label</code> dà un nome al grafico per gli screen reader."
+    },
+    "exampleTitle": "Una dashboard",
+    "exampleBody": "Due grafici e due totali sulle stesse righe. Cambia il periodo: barre e linee si spostano nelle nuove posizioni e i numeri contano fino ai nuovi totali.",
+    "why": {
+      "title": "Perché Chart",
+      "items": [
+        "<strong>Un solo oggetto.</strong> Barre, linee, aree, torte e anelli, raggruppati o impilati, nascono tutti da un oggetto chart tipizzato i cui campi dipendono dal tipo.",
+        "<strong>Il tuo tema.</strong> Le serie prendono <code>--ui-chart-1</code> a <code>--ui-chart-8</code> in ordine, <code>--ui-chart-1</code> segue il tuo brand, e la modalità scura segue l'app.",
+        "<strong>Movimento che segue i dati.</strong> Le barre crescono quando il grafico entra nella vista. Con nuovi dati, ogni elemento si sposta con una molla da dove si trova a dove deve andare.",
+        "<strong>Accessibile di default.</strong> L'area del grafico è un'immagine con etichetta, i tasti freccia passano da un punto all'altro e il tooltip viene annunciato quando cambia.",
+        "<strong>Spazio per crescere.</strong> Quando le props non bastano a esprimere un grafico, passa una <code>definition</code> di TanStack Charts e mantieni lo stesso aspetto e movimento."
+      ]
+    },
+    "tourTitle": "La guida",
+    "card": {
+      "types": "Colonne, gruppi, pile, barre orizzontali, linee, aree, torte e anelli.",
+      "data": "Righe, nomi e colori delle serie, e formattazione dei valori.",
+      "tooltip": "Il tooltip predefinito, i tuoi contenuti e la tastiera.",
+      "style": "Colore del brand, colori delle serie, parti e tema.",
+      "motion": "L'entrata, i nuovi dati e il disegno senza movimento.",
+      "extreme": "Un feed dal vivo, una gara, un anno intero e i dati peggiori.",
+      "definition": "Qualsiasi grafico che TanStack Charts può descrivere.",
+      "api": "Props, slot, opzioni di movimento, parti e variabili CSS."
+    },
+    "chapters": {
+      "eyebrow": "Guida ai grafici · {n} di {total}",
+      "types": {
+        "title": "Tipi di grafico",
+        "intro": "Il campo <code>type</code> sceglie il grafico, e gli altri campi dipendono da esso. Barre, linee e aree usano <code>x</code> e <code>y</code>; una torta o un anello usa <code>name</code> e <code>value</code>.",
+        "columns": {
+          "title": "Colonne",
+          "body": "<code>type: 'bar'</code> con una chiave in <code>y</code> disegna una colonna per riga."
+        },
+        "grouped": {
+          "title": "Colonne raggruppate",
+          "body": "Più chiavi in <code>y</code> stanno affiancate in ogni gruppo, con una legenda sopra il grafico."
+        },
+        "stacked": {
+          "title": "Colonne impilate",
+          "body": "<code>stacked: true</code> impila le serie una sull'altra, così la cima di ogni colonna è il totale."
+        },
+        "across": {
+          "title": "Barre orizzontali",
+          "body": "<code>horizontal: true</code> fa crescere le barre da sinistra. È adatto a una classifica con nomi lunghi."
+        },
+        "lines": {
+          "title": "Linee",
+          "body": "<code>type: 'line'</code> disegna una linea per ogni chiave in <code>y</code>. Un <code>Date</code> in <code>x</code> produce un asse temporale, un numero un asse lineare."
+        },
+        "area": {
+          "title": "Area",
+          "body": "<code>type: 'area'</code> riempie lo spazio sotto la linea, per una singola misura nel tempo."
+        },
+        "stackedArea": {
+          "title": "Aree impilate",
+          "body": "Con <code>stacked: true</code>, ogni area poggia sulla precedente e il bordo superiore è il totale."
+        },
+        "donut": {
+          "title": "Torta e anello",
+          "body": "<code>type: 'pie'</code> o <code>'donut'</code> disegna una fetta per riga: <code>name</code> la etichetta e <code>value</code> ne determina la dimensione. Le righe a zero o meno vengono escluse. Le fette prendono <code>--ui-chart-1</code> a <code>--ui-chart-8</code> nell'ordine delle righe. Passa il puntatore su una fetta o dalle il focus e le altre si attenuano."
+        }
+      },
+      "points": {
+        "title": "Punti",
+        "intro": "Grafici che collocano ogni valore in una posizione: un punto per riga, una cella per coppia di categorie o un esagono per gruppo di punti.",
+        "scatter": {
+          "title": "Dispersione",
+          "body": "Imposta <code>type: 'scatter'</code> con un numero o una data per <code>x</code> e un numero per <code>y</code>. <code>by</code> dà a ogni gruppo il proprio colore e la propria voce di legenda, e <code>trend</code> traccia una retta dei minimi quadrati attraverso ogni gruppo."
+        },
+        "bubble": {
+          "title": "Bolle",
+          "body": "Aggiungi <code>size</code> per scalare ogni punto in base a un terzo valore. L'area del punto segue il valore, quindi una bolla grande il doppio vale il doppio."
+        },
+        "heatmap": {
+          "title": "Mappa di calore",
+          "body": "Imposta <code>type: 'heatmap'</code> con categorie per <code>x</code> e <code>y</code> e un numero per <code>value</code>. Ogni cella prende una tonalità del primo colore del grafico, chiara per i valori bassi e intensa per quelli alti, e la legenda mostra dove inizia ogni tonalità."
+        },
+        "hexbin": {
+          "title": "Hexbin",
+          "body": "Imposta <code>type: 'hexbin'</code> con numeri per <code>x</code> e <code>y</code> quando i punti sono troppi da disegnare uno per uno. Ogni esagono conta i punti al suo interno, e la sua tonalità mostra quanti sono."
+        }
+      },
+      "distributions": {
+        "title": "Distribuzioni",
+        "intro": "Grafici che mostrano come si distribuiscono i valori: dove cade la maggior parte, fin dove arrivano e come si confrontano i gruppi.",
+        "histogram": {
+          "title": "Istogramma",
+          "body": "Imposta <code>type: 'histogram'</code> con un numero per <code>value</code>. Chart divide i valori in intervalli uguali e li conta uno per uno; <code>bins</code> chiede all'incirca quel numero di intervalli, e <code>by</code> impila un colore per gruppo in ogni intervallo."
+        },
+        "box": {
+          "title": "Box plot",
+          "body": "Imposta <code>type: 'box'</code> con un numero per <code>value</code> e un gruppo per <code>by</code>. Ogni scatola copre la metà centrale dei valori con una linea alla mediana, i baffi arrivano a 1,5 volte quell'ampiezza e dei punti segnano i valori oltre. <code>horizontal</code> dispone le scatole in orizzontale."
+        },
+        "violin": {
+          "title": "Violino",
+          "body": "Imposta <code>type: 'violin'</code> con <code>value</code> e <code>by</code> per vedere la forma che una scatola nasconde, come due picchi. La larghezza a ogni altezza segue quanti valori si trovano lì, e un trattino segna la mediana."
+        },
+        "ridgeline": {
+          "title": "Ridgeline",
+          "body": "Imposta <code>type: 'ridgeline'</code> con <code>value</code> e <code>by</code> per confrontare molti gruppi su un unico asse. Ogni gruppo ha una fila, nell'ordine in cui compare per la prima volta in <code>data</code>, e la sua curva sale un po' nella fila sopra."
+        },
+        "density": {
+          "title": "Densità",
+          "body": "Imposta <code>type: 'density'</code> con numeri per <code>x</code> e <code>y</code>. Anelli sfumati sopra i punti mostrano dove si addensano, più intensi verso il centro di ogni gruppo. <code>format</code> scrive i valori di <code>y</code> e <code>xFormat</code> quelli di <code>x</code>."
+        }
+      },
+      "ranges": {
+        "title": "Intervalli e variazioni",
+        "intro": "Grafici che mostrano dove un valore inizia e finisce, come si forma un totale e il divario tra due serie.",
+        "waterfall": {
+          "title": "Cascata",
+          "body": "Una barra per ogni <code>x</code>, che parte dove è finita la precedente e si sposta del suo <code>value</code>: aumenti in verde, cali in rosso. Un'ultima barra mostra il totale; <code>total</code> la rinomina, oppure <code>false</code> la omette."
+        },
+        "candlestick": {
+          "title": "Candele",
+          "body": "Una candela per ogni <code>x</code>: il corpo va da <code>open</code> a <code>close</code> e lo stoppino da <code>low</code> a <code>high</code>. È verde quando il periodo ha chiuso più in alto e rossa quando ha chiuso più in basso."
+        },
+        "range": {
+          "title": "Intervallo",
+          "body": "Intervalli da <code>start</code> a <code>end</code> sulle file indicate da <code>y</code>, con numeri o date. Più intervalli possono condividere una fila; <code>by</code> li colora e aggiunge una legenda."
+        },
+        "difference": {
+          "title": "Differenza",
+          "body": "Le due chiavi in <code>y</code> come linee lungo <code>x</code>, con lo spazio tra loro riempito del colore di quella più alta. Il tooltip mostra entrambi i valori e la differenza."
+        }
+      },
+      "radial": {
+        "title": "Grafici radiali",
+        "intro": "Grafici disegnati attorno a un centro: profili, avanzamento verso un obiettivo, quote per direzione e singole letture.",
+        "radar": {
+          "title": "Radar",
+          "body": "Un raggio per riga, nominato da <code>name</code>, e una forma chiusa per ogni serie in <code>y</code>. Imposta <code>max</code> per fissare l'anello esterno, ad esempio <code>100</code> per le valutazioni."
+        },
+        "radialBar": {
+          "title": "Barre radiali",
+          "body": "Un anello per riga: <code>name</code> lo etichetta all'inizio e <code>value</code> imposta la lunghezza del suo arco. <code>max</code> è la traccia completa, un numero per tutti gli anelli o una chiave per un obiettivo per riga."
+        },
+        "rose": {
+          "title": "Rosa",
+          "body": "Spicchi uguali attorno al cerchio, uno per ogni <code>name</code>, ciascuno dimensionato da <code>value</code> e nominato lungo il bordo. Il raggio segue la radice quadrata del valore, così l'area di ogni spicchio resta proporzionale, e gli spicchi più grandi prendono una tonalità più intensa di un unico colore."
+        },
+        "gauge": {
+          "title": "Indicatore",
+          "body": "Un quadrante riempito da <code>min</code> a <code>value</code>, su <code>max</code>, con la lettura al centro. Più righe disegnano un quadrante ciascuna, uno dentro l'altro."
+        }
+      },
+      "hierarchies": {
+        "title": "Parti di un tutto",
+        "intro": "Grafici che dividono un totale nelle sue parti, annidate per gruppo o che si restringono passo dopo passo.",
+        "treemap": {
+          "title": "Treemap",
+          "body": "Riquadri dimensionati da <code>value</code>, raggruppati secondo le chiavi in <code>path</code>, dal gruppo esterno alla foglia. Ogni gruppo prende un colore, e i suoi riquadri ne sono tonalità più chiare, il più grande per primo."
+        },
+        "sunburst": {
+          "title": "Sunburst",
+          "body": "Gli stessi <code>path</code> e <code>value</code> come anelli: la prima chiave all'interno, ogni chiave successiva un anello più in fuori."
+        },
+        "waffle": {
+          "title": "Waffle",
+          "body": "Una griglia 10 per 10 suddivisa in base a <code>value</code>, un colore per ogni <code>name</code>. Ogni quadrato è l'1% del totale; <code>per</code> imposta invece cosa rappresenta un quadrato."
+        },
+        "funnel": {
+          "title": "Imbuto",
+          "body": "Una barra centrata per ogni <code>name</code>, nell'ordine delle righe, dimensionata da <code>value</code>. Accanto a ogni fase ci sono il suo conteggio e la sua quota rispetto alla fase precedente; il tooltip aggiunge la sua quota rispetto alla prima."
+        }
+      },
+      "flows": {
+        "title": "Flussi e mappe",
+        "intro": "Grafici per ciò che si sposta tra le cose, per come le cose sono collegate e per dove cadono i valori su una mappa.",
+        "sankey": {
+          "title": "Sankey",
+          "body": "Ogni riga è un flusso: <code>source</code> e <code>target</code> ne indicano gli estremi, e <code>value</code> imposta la larghezza della banda. Le righe con gli stessi estremi si sommano, e ogni banda prende il colore della sua origine. Una riga che torna a una fase precedente chiuderebbe un ciclo, quindi viene omessa."
+        },
+        "network": {
+          "title": "Rete",
+          "body": "Ogni riga collega <code>source</code> a <code>target</code>, e <code>value</code> imposta lo spessore della linea. Passa <code>nodes</code> per dare a ogni nodo un <code>label</code> e un <code>group</code>; i gruppi colorano i punti e riempiono la legenda."
+        },
+        "map": {
+          "title": "Mappa",
+          "body": "Passa il tuo GeoJSON come <code>shapes</code>. L'<code>id</code> di ogni riga corrisponde all'id di una feature, o alla proprietà indicata in <code>match</code>, e <code>value</code> la riempie su una scala di colore. Le forme senza riga appaiono come Nessun dato; passa una <code>projection</code> di d3-geo per una mappa reale. Una regione a fuoco riceve un contorno e le altre mantengono il loro colore, così la scala resta leggibile."
+        }
+      },
+      "data": {
+        "title": "Dati e serie",
+        "intro": "Chart legge le righe che hai già. Ogni riga è un valore di x, e ogni chiave in <code>y</code> è una serie.",
+        "shape": {
+          "title": "La forma dei dati",
+          "body": "<code>x</code> è la chiave sull'asse delle categorie: testo, un numero o un <code>Date</code>. <code>y</code> è la chiave da misurare, oppure un elenco di chiavi, una serie ciascuna. Le righe possono contenere altre chiavi; Chart le ignora. Ogni chiave viene verificata rispetto al tipo delle tue righe. Un valore mancante non disegna nulla, quindi una linea lo salta invece di scendere a zero."
+        },
+        "series": {
+          "title": "Nomi e colori",
+          "body": "Una voce in <code>y</code> può essere un oggetto con un <code>label</code> per legenda e tooltip, e un <code>color</code>. Usa un colore con nome (<code>primary</code>, <code>success</code>, <code>warning</code>, <code>danger</code>, <code>info</code>) per seguire il tema, oppure qualsiasi colore CSS."
+        },
+        "byValue": {
+          "title": "Colore in base al valore",
+          "body": "<code>color</code> può anche essere una funzione di ogni valore e della sua riga. Qui i mesi sotto lo zero usano il colore di pericolo e gli altri quello di successo. Il campione di colore del tooltip segue la barra sotto il puntatore. Linee e aree mantengono un colore per serie."
+        },
+        "format": {
+          "title": "Formattare i valori",
+          "body": "<code>format</code> scrive ogni valore sull'asse dei valori e nel tooltip. <code>xFormat</code> scrive ogni valore di x sul suo asse e come titolo del tooltip. <code>xFormat</code> riceve il valore originale della riga, quindi una data resta un <code>Date</code>."
+        },
+        "reference": {
+          "title": "Linee di riferimento",
+          "body": "<code>referenceLines</code> traccia una linea tratteggiata a ogni valore che conta, con il nome alla fine: <code>{'{'} y: 50, label: 'Obiettivo' {'}'}</code> attraversa il grafico a un valore, e <code>{'{'} x: 'Thu', label: 'Oggi' {'}'}</code> sta su una categoria, un numero o una <code>Date</code>. Dalle un <code>color</code> come a una serie. Hover e frecce la ignorano. Per tratteggiare un’intera serie, seleziona la sua chiave: <code>.ui-chart-line[data-series='forecast']</code>."
+        },
+        "chrome": {
+          "title": "Legenda e griglia",
+          "body": "La legenda compare quando c'è più di una serie, e le linee della griglia segnano ogni tacca di valore. Disattivale con <code>legend: false</code> o <code>grid: false</code>."
+        }
+      },
+      "tooltip": {
+        "title": "Tooltip",
+        "intro": "Passa il puntatore su un punto o mettilo a fuoco e un tooltip lo indica, con ogni serie in quel punto. Si posiziona sopra una colonna o il punto più alto e scorre tra l’uno e l’altro. Accanto a una forma, come un box o una candela, si mette di lato perché la forma resti visibile. Su torta, ciambella o mappa segue il puntatore, e la tastiera lo mette sopra l’elemento. Accanto a una forma sceglie il lato, e l’altezza, che coprono meno gli altri segni.",
+        "default": {
+          "title": "Il tooltip predefinito",
+          "body": "Una sola serie mostra nome e valore su una riga. Più serie mostrano il valore di x come titolo e una riga per serie, nell'ordine della legenda, ognuna con il suo campione di colore. Per una barra sotto lo zero il tooltip resta sotto la sua estremità. Il tooltip sta su una superficie neutra, così ogni campione resta leggibile, compreso il colore del brand."
+        },
+        "slot": {
+          "title": "I tuoi contenuti",
+          "body": "Lo slot <code>#tooltip</code> sostituisce il contenuto e mantiene posizione e movimento. Riceve <code>title</code>, <code>rows</code> (ognuna con <code>label</code>, <code>value</code>, <code>formatted</code> e <code>color</code>) e i <code>points</code> grezzi. Al suo interno funziona qualsiasi componente, come <code>AnimatedNumber</code> o <code>Badge</code>."
+        },
+        "keyboard": {
+          "title": "Tastiera",
+          "body": "L'area del grafico riceve il focus con Tab, e il focus mostra il primo punto.",
+          "items": [
+            "I tasti freccia passano al valore di x precedente o successivo. Su e Giù fanno lo stesso, per le barre orizzontali.",
+            "Home e Fine saltano al primo e all'ultimo.",
+            "Su torta, ciambella, rosa o radar le frecce girano in senso orario, partendo dalle 12.",
+            "Invio o Spazio seleziona il segno a fuoco, come un clic.",
+            "Esc nasconde il tooltip."
+          ]
+        },
+        "words": {
+          "title": "Le parole del tooltip",
+          "body": "Parole come Mediana, Totale e Quota sono in inglese per impostazione predefinita. Traducile con <code>messages</code> di ConfigProvider sotto <code>chart</code>, o con la tua istanza i18n sotto <code>uiKit.chart</code>, come ogni altro testo integrato."
+        },
+        "label": {
+          "title": "Un nome per il grafico",
+          "body": "Dai a ogni grafico un <code>aria-label</code> che dica cosa mostra. Gli screen reader lo annunciano come nome dell'area del grafico, e il tooltip viene annunciato mentre il focus si sposta."
+        }
+      },
+      "interaction": {
+        "title": "Interazione",
+        "intro": "Un grafico risponde ai clic e alla tastiera, e può seguire ciò che indica il resto della pagina.",
+        "select": {
+          "title": "Fare clic su un elemento",
+          "body": "L’evento <code>select</code> scatta quando fai clic su un elemento, o premi Invio o Spazio su quello a fuoco. Passa ciò che mostra il tooltip (<code>title</code>, <code>rows</code> e <code>points</code>) e <code>row</code>, la tua riga, tipizzata da <code>data</code>. Un elemento che somma più righe, come una classe di istogramma o un gruppo di treemap, non ha una riga sola, quindi lì <code>row</code> è undefined."
+        },
+        "active": {
+          "title": "Collegarlo a un elenco",
+          "body": "<code>v-model:active</code> è la riga i cui elementi sono a fuoco. Il passaggio del puntatore e le frecce lo impostano, e se lo imposti tu gli elementi di quella riga si illuminano e compare il loro tooltip: così un elenco o una tabella accanto al grafico può indicarvi dentro, e il grafico di rimando l’elenco. Impostalo su <code>undefined</code> per azzerarlo."
+        }
+      },
+      "style": {
+        "title": "Stile",
+        "intro": "Chart usa i colori, il font e il raggio del tuo tema. Cambia il suo stile con le variabili CSS, la prop <code>ui</code> o il tema su <code>ConfigProvider</code>.",
+        "palette": {
+          "title": "Colore del brand",
+          "body": "La prima serie prende il colore del brand quando questo ha una tonalità. Un brand neutro, come i pulsanti neri, disegna in blu perché i dati restino leggibili. Cambia il brand e il grafico lo segue subito."
+        },
+        "dither": {
+          "title": "Dithering",
+          "body": "<code>fill: 'dither'</code> disegna barre, aree e fette con un dithering ordinato, fitto in alto e sempre più rado verso la linea di base. Le linee restano piene sopra. Dove le aree si sovrappongono, ogni serie mantiene i propri punti, così entrambi i colori restano leggibili. <code>fill</code> è <code>'solid'</code> di default. <code>'dither'</code> è di Chart, non di TanStack Charts: una maschera di punti su ogni segno, nel suo colore, quindi il <code>color</code> di una serie e <code>--ui-chart-1</code>–<code>--ui-chart-8</code> lo colorano come un riempimento pieno."
+        },
+        "ownFill": {
+          "title": "Il tuo riempimento",
+          "body": "Il colore di un segno è il suo attributo SVG <code>fill</code>, quindi qualsiasi CSS lo supera. <code>fill: url(#stripes)</code> dipinge il tuo motivo, e <code>mask: url(#striped)</code> mantiene il colore di ogni serie e vi ritaglia il tuo motivo. Metti <code>&lt;pattern&gt;</code>, gradiente o <code>&lt;mask&gt;</code> in un tuo <code>&lt;svg&gt;</code> nascosto; una classe in <code>ui.bar</code> o un selettore <code>[data-series]</code> sceglie i segni."
+        },
+        "series": {
+          "title": "Colori delle serie",
+          "body": "Le serie prendono <code>--ui-chart-1</code> a <code>--ui-chart-8</code> in ordine. Impostali con una classe sul grafico, con <code>light-dark()</code> per ogni schema di colori. <code>--ui-chart-bar-radius</code> imposta l'angolo di ogni barra."
+        },
+        "parts": {
+          "title": "Parti",
+          "body": "La prop <code>ui</code> aggiunge classi o stili a ogni parte: <code>root</code>, <code>plot</code>, <code>grid</code>, <code>bar</code>, <code>line</code>, <code>area</code> (aree e fette della torta), <code>dot</code>, <code>tick</code>, <code>label</code>, <code>band</code>, <code>tooltip</code> e <code>legend</code>."
+        },
+        "oneMark": {
+          "title": "Dare stile a un elemento",
+          "body": "Ogni elemento porta <code>data-series</code> (la chiave della sua serie, uguale in ogni lingua) e <code>data-x</code> (il nome della fetta in una torta), e <code>data-active</code> mentre è a fuoco. Selezionane uno con una classe Tailwind <code>data-[x=Fri]:</code> sulla sua parte, o con un normale selettore di attributo CSS."
+        },
+        "theme": {
+          "title": "Tutti i grafici insieme",
+          "body": "Le stesse parti sotto chart nel tema cambiano lo stile di ogni grafico dell'app."
+        }
+      },
+      "motion": {
+        "title": "Movimento",
+        "intro": "Le barre crescono una dopo l'altra, le linee si disegnano, e i nuovi dati spostano ogni elemento da dove si trova a dove deve andare. Ogni movimento è una molla, quindi può cambiare direzione a metà strada.",
+        "entrance": {
+          "title": "L'entrata",
+          "body": "L'entrata parte quando il grafico entra nella vista. <code>spring</code> ne regola la sensazione, <code>stagger</code> i secondi tra una barra e l'altra (linee e fette si distanziano di un suo multiplo), e cambiare <code>replay</code> la riproduce di nuovo."
+        },
+        "update": {
+          "title": "Nuovi dati",
+          "body": "Passa nuove righe e ogni barra o punto si sposta nella nuova posizione. Le righe vengono abbinate per valore di x, quindi un giorno mantiene la sua barra. Le barre che escono scendono alla linea di base e svaniscono, e le tacche dell'asse si spostano con loro."
+        },
+        "parts": {
+          "title": "L’ingresso di ogni parte",
+          "body": "<code>initial</code> dà a una parte il suo ingresso, col suo nome <code>ui</code>: <code>bar</code>, <code>line</code>, <code>area</code>, <code>dot</code>, <code>label</code>, <code>tick</code> o <code>grid</code>. Sostituisce la crescita o la dissolvenza predefinite di quella parte, segno dopo segno, con <code>stagger</code> come in ogni componente (un numero, oppure <code>'center'</code>, <code>'end'</code>, <code>'random'</code>). Una funzione riceve <code>index</code> e <code>count</code> di ogni segno. <code>motion.chart</code> in un tema vale per ogni grafico."
+        },
+        "oneMark": {
+          "title": "Animare un elemento",
+          "body": "Dopo l’ingresso, le molle di Chart gestiscono la forma di ogni segno. Opacità e filtro sono tuoi: una transizione CSS su <code>[data-active]</code> risponde al focus, e <code>v-animate</code> sul grafico muove l’intero grafico, come su qualsiasi elemento."
+        },
+        "still": {
+          "title": "Senza movimento",
+          "body": "<code>:motion=\"false\"</code> disegna il grafico sul posto e sostituisce i nuovi dati senza movimento. Chart fa lo stesso quando il sistema richiede movimento ridotto."
+        }
+      },
+      "extreme": {
+        "title": "Esempi estremi",
+        "intro": "Lo stesso componente sotto pressione: dati che non si fermano mai, classifiche che cambiano, un anno intero di punti e dati vuoti, negativi o enormi.",
+        "live": {
+          "title": "Un feed dal vivo",
+          "body": "Ogni 900 ms arriva un nuovo minuto e il più vecchio esce a sinistra. Ogni barra scorre di un posto mentre le etichette dell'asse si diradano per starci."
+        },
+        "race": {
+          "title": "Una gara",
+          "body": "Le righe vengono riordinate ogni mese, così un tipo di camera che ne supera un altro gli scivola davanti mentre l'asse cambia scala."
+        },
+        "year": {
+          "title": "Un anno intero",
+          "body": "365 punti giornalieri e una media settimanale dello stesso anno. Passa dall'uno all'altra e l'area si trasforma da una forma all'altra."
+        },
+        "worst": {
+          "title": "I dati peggiori",
+          "body": "Perdite sotto lo zero, solo zeri, valori distanti un miliardo di volte, una sola riga, nomi lunghi e nessuna riga. Ogni caso produce comunque un grafico leggibile."
+        }
+      },
+      "definition": {
+        "title": "Controllo completo",
+        "intro": "Quando l'oggetto chart non basta a esprimere un grafico, passa invece una <code>definition</code> di TanStack Charts. Chart la disegna con gli stessi colori, lo stesso tooltip e lo stesso movimento. La legenda e <code>fill</code> appartengono all'oggetto <code>chart</code>, quindi una definizione disegna la propria legenda se ne ha bisogno.",
+        "dots": {
+          "title": "Altri elementi",
+          "body": "Funziona qualsiasi elemento fornito da TanStack Charts, come <code>dot</code> per un grafico a dispersione."
+        },
+        "scales": {
+          "title": "Scale e assi",
+          "body": "Una definizione imposta da sé ogni scala e ogni asse, compresi i formati delle tacche."
+        },
+        "domain": {
+          "title": "Intervalli fissi e assi nascosti",
+          "body": "Dai a una scala un <code>domain</code> fisso, oppure imposta <code>axis: false</code> per mantenere la scala e nasconderne l'asse."
+        }
+      },
+      "api": {
+        "title": "API",
+        "intro": "L’oggetto chart, le altre props, gli eventi, lo slot, le opzioni di movimento, le parti e le variabili CSS.",
+        "props": {
+          "title": "Props",
+          "body": "Serve solo chart (o <code>definition</code>); le altre hanno valori predefiniti.",
+          "items": [
+            "chart: il tipo, le righe e le chiavi da disegnare. Vedi l'oggetto chart più sotto.",
+            "<code>definition</code>: una definizione di TanStack Charts, usata al posto di chart.",
+            "<code>height</code>: in pixel, predefinito 260. La larghezza segue il contenitore.",
+            "<code>motion</code>: <code>true</code>, <code>false</code> o le opzioni qui sotto.",
+            "<code>v-model:active</code>: la riga i cui elementi sono a fuoco. Vedi Eventi più sotto.",
+            "<code>ui</code>: classi e stili per ogni parte."
+          ]
+        },
+        "config": {
+          "title": "L'oggetto chart",
+          "body": "<code>type</code> decide quali altri campi valgono, e ogni chiave viene verificata sulle tue righe. Un tipo diverso da barre, linee, aree e torte si carica la prima volta che un grafico lo usa."
+        },
+        "slot": {
+          "title": "Slot",
+          "body": "<code>#tooltip</code> sostituisce il contenuto del tooltip."
+        },
+        "events": {
+          "title": "Eventi",
+          "body": "<code>select</code> scatta con un clic, o con Invio o Spazio sull’elemento a fuoco, con il contenuto del tooltip e la tua <code>row</code>. <code>update:active</code> tiene <code>v-model:active</code> allineato al fuoco."
+        },
+        "motionOptions": {
+          "title": "Opzioni di movimento",
+          "body": "Passa un oggetto a <code>motion</code> per cambiarne i tempi."
+        },
+        "parts": {
+          "title": "Parti",
+          "body": "<code>root</code>, <code>plot</code>, <code>grid</code>, <code>bar</code>, <code>line</code>, <code>area</code> (aree e fette della torta), <code>dot</code>, <code>tick</code>, <code>label</code>, <code>band</code> (l'evidenziazione al passaggio del puntatore), <code>tooltip</code> e <code>legend</code>."
+        },
+        "vars": {
+          "title": "Variabili CSS",
+          "body": "Impostale con una classe sul grafico.",
+          "items": [
+            "<code>--ui-chart-1</code> a <code>--ui-chart-8</code>: i colori delle serie, in ordine.",
+            "<code>--ui-chart-accent</code>: sola lettura. Chart vi scrive il colore del tuo brand e <code>--ui-chart-1</code> lo usa; imposta <code>--ui-chart-1</code> per cambiare la prima serie.",
+            "<code>--ui-chart-bar-radius</code>: l'angolo di ogni barra."
+          ]
+        }
+      }
+    },
+    "playgroundHint": "Chart disegna 28 tipi. La guida ai grafici li mostra tutti, con clic, stile e movimento",
+    "moreTypes": "Altri 23 tipi"
   },
   "formKit": {
     "required": "{field} è obbligatorio",

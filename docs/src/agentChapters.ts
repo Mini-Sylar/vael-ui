@@ -176,6 +176,38 @@ import { AgentScreen } from 'vael-agent/vapor'`,
     ],
   },
   {
+    id: 'charts',
+    routeName: 'agent-charts',
+    path: '/agent/charts/',
+    sections: [
+      {
+        id: 'setup',
+        code: `sources: {
+  stays: {
+    description: 'Past stays, one row each, for reports.',
+    fields: { room: ['Garden 1', 'Sea view', 'Loft'], checkIn: 'date', nights: 'number', total: 'money' },
+  },
+},`,
+      },
+      { id: 'columns', demo: 'charts/01-Columns' },
+      { id: 'lines', demo: 'charts/02-Lines' },
+      { id: 'ranking', demo: 'charts/03-Ranking' },
+      { id: 'timeline', demo: 'charts/04-Timeline' },
+      {
+        id: 'colours',
+        code: `/* Your stylesheet: a single series, then the order for several */
+.ui-chart {
+  --ui-chart-1: var(--ui-primary);
+  --ui-chart-2: #f47230;
+}
+/* A timeline's bars */
+.a2-canvas {
+  --a2-accent: var(--ui-primary);
+}`,
+      },
+    ],
+  },
+  {
     id: 'chat',
     routeName: 'agent-chat',
     path: '/agent/chat/',

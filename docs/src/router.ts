@@ -5,6 +5,7 @@ import { DIRECTIVES } from './directivesTaxonomy'
 import { MOTION_CHAPTERS } from './motionChapters'
 import { FORMS_CHAPTERS } from './formsChapters'
 import { AGENT_CHAPTERS } from './agentChapters'
+import { CHART_CHAPTERS } from './chartChapters'
 
 // Pages live at their folder (/forms/), the address the server answers without a redirect.
 const withSlash = (path: string) => (path.endsWith('/') || path.includes('(') ? path : `${path}/`)
@@ -116,6 +117,17 @@ const pages: RouteRecordRaw[] = [
     name: 'forms-api',
     component: () => import('./pages/forms/FormsApi.vue'),
   },
+  {
+    path: '/charts',
+    name: 'charts-overview',
+    component: () => import('./pages/charts/ChartsOverview.vue'),
+  },
+  // The Charts guide's chapters share one page, driven by chartChapters.ts.
+  ...CHART_CHAPTERS.map((chapter) => ({
+    path: chapter.path,
+    name: chapter.routeName,
+    component: () => import('./pages/charts/ChartsChapter.vue'),
+  })),
   {
     path: '/agent',
     name: 'agent-overview',

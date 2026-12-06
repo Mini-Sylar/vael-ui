@@ -28,6 +28,7 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
 import { PhArrowLeft, PhArrowRight } from '@phosphor-icons/vue'
 import {
+  CHARTS_LINK,
   FORMS_LINK,
   MOTION_LINK,
   THEMING_LINK,
@@ -40,7 +41,7 @@ import {
 const { t } = useI18n()
 const route = useRoute()
 
-// A Motion, Forms or Theming page pages through its own list, in its order.
+// A Motion, Charts, Forms or Theming page pages through its own list, in its order.
 const mode = computed(() =>
   route.name === 'composable' ? 'composables' : (sectionOf(route.name) ?? 'components'),
 )
@@ -51,6 +52,7 @@ const pages = computed(() =>
     .filter(
       (page) =>
         (mode.value === 'motion' || page.value !== MOTION_LINK) &&
+        (mode.value === 'charts' || page.value !== CHARTS_LINK) &&
         (mode.value === 'forms' || page.value !== FORMS_LINK) &&
         (mode.value === 'theming' || page.value !== THEMING_LINK),
     ),

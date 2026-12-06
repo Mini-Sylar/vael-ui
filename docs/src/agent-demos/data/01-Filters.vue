@@ -6,13 +6,13 @@
       <code>where</code>. Pick a room to run the query again, or clear the Select to show every
       room.
     </p>
-    <AgentScreen :catalog="catalog" :args="call" :data="{ bookings, settings }" />
+    <AgentScreen :catalog="catalog" :args="call" :data="sources" />
   </section>
 </template>
 
 <script setup lang="ts">
 import { AgentScreen } from 'vael-agent'
-import { bookings, ROOMS, settings } from '../data'
+import { ROOMS, bookings, sources } from '../data'
 import { catalog } from '../catalog'
 
 // What the model sent. In an app, it's the tool call's arguments as they stream in.

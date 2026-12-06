@@ -570,6 +570,7 @@
     "Loader": "A small spinner in five styles that sizes to the text around it. Use it to show that something is in progress.",
     "Skeleton": "A placeholder shape that stands in for content while it loads. Use it when you know the layout before the data arrives.",
     "DataTable": "A data grid with sorting, selection, column resizing and virtualization, built from Column components. Use it for records people sort, select and compare.",
+    "Chart": "Bar, line, area and pie charts, and 24 more types from scatter to sankey and maps, from one chart object, in your app’s colours and font, with a tooltip, clicks and motion. Use it for trends, comparisons, distributions, flows and parts of a whole.",
     "Column": "One column of a DataTable. Use it only inside a DataTable.",
     "Pagination": "Page-number controls that split a long list or table across pages. Use it when people need to reach a specific page.",
     "Card": "A bordered container that groups related content, with an optional title and actions. Use it for a summary, a setting or a link to more.",
@@ -1973,6 +1974,34 @@
           "body": "The model writes props as JSON, so keep them to IDs and options. Your component loads its own data, as it does elsewhere in your app."
         }
       },
+      "charts": {
+        "title": "Charts and timelines",
+        "intro": "Ask for a chart and the model draws it with vael-ui’s <code>Chart</code>: columns, lines, areas, bars across and donuts, with hover, the arrow keys and a tooltip, in your theme’s colours. Timelines and schedules it draws on a <code>Canvas</code>. The sources you already described are all it needs; charts also need <code>{'@'}tanstack/charts</code> installed in your app.",
+        "setup": {
+          "title": "What the model needs",
+          "body": "Charts are made from fields of kind <code>date</code>, <code>number</code> and <code>money</code>. The model groups rows by a field or by a date’s week or month, counts or sums them, and draws the result. Your rows never reach the model."
+        },
+        "columns": {
+          "title": "Columns",
+          "body": "An amount per week, month or category: one grouped query and one <code>Chart</code> of type <code>bar</code>. Hover a column, or use the arrow keys, to read its figure."
+        },
+        "lines": {
+          "title": "Lines",
+          "body": "A trend, or a few measures over the same weeks: type <code>line</code>, with <code>y</code> listing the fields and <code>names</code> labelling them. Two or more get a legend."
+        },
+        "ranking": {
+          "title": "Bars across",
+          "body": "A ranking, largest first: type <code>bar</code> with <code>horizontal</code>, in the order the query sorts."
+        },
+        "timeline": {
+          "title": "Timelines",
+          "body": "Dates run across the top, with one row per item or per name. A date fills its whole day, a task with only a due date becomes a milestone, and a bar with <code>onChange</code> can be dragged to new dates."
+        },
+        "colours": {
+          "title": "Colours",
+          "body": "A single series takes your theme’s primary colour when it has a hue, and blue when it is grey. Several series take eight colours in a fixed order, checked for colour blindness in light and dark mode. Set <code>--ui-chart-1</code> to <code>--ui-chart-8</code> to use your own; a timeline’s bars take <code>--a2-accent</code>."
+        }
+      },
       "chat": {
         "title": "In a chat",
         "intro": "Screens usually appear in a conversation. Show each screen under the message that asked for it, and let people expand it to the full window.",
@@ -2105,5 +2134,418 @@
     "email": "Email",
     "age": "Age",
     "submit": "Check"
+  },
+  "chartDocs": {
+    "nav": {
+      "charts": "Charts",
+      "overview": "Overview"
+    },
+    "mode": "Bar, line, area and pie charts",
+    "eyebrow": "Chart",
+    "title": "Charts",
+    "lede": "<code>Chart</code> draws bar, line, area, pie and donut charts from the rows you already have. One chart object says what to draw, and its keys autocomplete from your data. Colours, font and motion come from your theme, the tooltip follows hover and focus, and every mark moves to its new place when the data changes.",
+    "howTitle": "How it works",
+    "steps": [
+      "Pass your rows as <code>data</code>: one object per x value, such as &#123; day: 'Mon', nights: 14 &#125;.",
+      "Pick a <code>type</code> and name the keys to draw: <code>x</code> and <code>y</code> for bars, lines and areas, or <code>name</code> and <code>value</code> for a pie. Your editor suggests the keys from the rows and flags a typo.",
+      "TanStack Charts lays out the scales, axes and marks. Chart draws them with vael-ui's colours and springs, and adds the legend, tooltip and keyboard focus."
+    ],
+    "setup": {
+      "title": "Set up",
+      "install": "Install vael-ui and TanStack Charts, which lays out every chart. An app without charts needs only vael-ui.",
+      "first": "Import <code>Chart</code> and pass one chart object: the type, the rows and the keys to draw. <code>aria-label</code> names the chart for screen readers."
+    },
+    "exampleTitle": "A dashboard",
+    "exampleBody": "Two charts and two totals over the same rows. Change the range: the bars and lines move to their new places and the numbers count to their new totals.",
+    "why": {
+      "title": "Why Chart",
+      "items": [
+        "<strong>One object.</strong> Bars, lines, areas, pies and donuts, grouped or stacked, all come from one typed chart object whose fields follow the type.",
+        "<strong>Your theme.</strong> Series take <code>--ui-chart-1</code> to <code>--ui-chart-8</code> in order, <code>--ui-chart-1</code> follows your brand, and dark mode follows the app.",
+        "<strong>Motion that follows the data.</strong> Bars rise in when the chart scrolls into view. New data springs each mark from where it is to where it goes.",
+        "<strong>Accessible by default.</strong> The plot is a labelled image, arrow keys move between points, and the tooltip is announced as it changes.",
+        "<strong>Room to grow.</strong> When the props can't express a chart, pass a TanStack Charts <code>definition</code> and keep the same look and motion."
+      ]
+    },
+    "tourTitle": "The guide",
+    "card": {
+      "types": "Columns, groups, stacks, bars across, lines, areas, pies and donuts.",
+      "data": "Rows, series names and colours, and formatting values.",
+      "tooltip": "The default tooltip, your own content, and the keyboard.",
+      "style": "Brand colour, series colours, parts and the theme.",
+      "motion": "The entrance, new data, and drawing still.",
+      "extreme": "A live feed, a race, a whole year and the worst data.",
+      "definition": "Any chart TanStack Charts can describe.",
+      "api": "Props, slot, motion options, parts and CSS variables."
+    },
+    "chapters": {
+      "eyebrow": "Charts guide · {n} of {total}",
+      "types": {
+        "title": "Chart types",
+        "intro": "The <code>type</code> field picks the chart, and the other fields follow it. Bars, lines and areas take <code>x</code> and <code>y</code>; a pie or donut takes <code>name</code> and <code>value</code>.",
+        "columns": {
+          "title": "Columns",
+          "body": "<code>type: 'bar'</code> with one key in <code>y</code> draws one column per row."
+        },
+        "grouped": {
+          "title": "Grouped columns",
+          "body": "Several keys in <code>y</code> stand side by side in each group, with a legend above the plot."
+        },
+        "stacked": {
+          "title": "Stacked columns",
+          "body": "<code>stacked: true</code> piles the series on each other, so the top of each column is the total."
+        },
+        "across": {
+          "title": "Bars across",
+          "body": "<code>horizontal: true</code> grows bars from the left. It suits a ranking with long names."
+        },
+        "lines": {
+          "title": "Lines",
+          "body": "<code>type: 'line'</code> draws a line per key in <code>y</code>. A <code>Date</code> in <code>x</code> gives a time axis, and a number a linear one."
+        },
+        "area": {
+          "title": "Area",
+          "body": "<code>type: 'area'</code> fills the space under the line, for a single measure over time."
+        },
+        "stackedArea": {
+          "title": "Stacked areas",
+          "body": "With <code>stacked: true</code>, each area sits on the one before it and the top edge is the total."
+        },
+        "donut": {
+          "title": "Pie and donut",
+          "body": "<code>type: 'pie'</code> or <code>'donut'</code> draws a slice per row: <code>name</code> labels it and <code>value</code> sizes it. Rows at zero or below are left out. Slices take <code>--ui-chart-1</code> to <code>--ui-chart-8</code> in row order. Hover or focus a slice and the others dim."
+        }
+      },
+      "points": {
+        "title": "Points",
+        "intro": "Charts that place each value at a position: a dot per row, a tile per pair of categories, or a hexagon per cluster.",
+        "scatter": {
+          "title": "Scatter",
+          "body": "Set <code>type: 'scatter'</code> with a number or date for <code>x</code> and a number for <code>y</code>. <code>by</code> gives each group its own colour and legend item, and <code>trend</code> draws a least-squares line through each group."
+        },
+        "bubble": {
+          "title": "Bubble",
+          "body": "Add <code>size</code> to scale each dot by a third value. The dot's area follows the value, so a bubble twice as large holds twice as much."
+        },
+        "heatmap": {
+          "title": "Heatmap",
+          "body": "Set <code>type: 'heatmap'</code> with categories for <code>x</code> and <code>y</code> and a number for <code>value</code>. Each cell takes one shade of the first chart colour, from light for low values to strong for high ones, and the legend shows where each shade starts."
+        },
+        "hexbin": {
+          "title": "Hexbin",
+          "body": "Set <code>type: 'hexbin'</code> with numbers for <code>x</code> and <code>y</code> when there are too many points to draw one by one. Each hexagon counts the points inside it, and its shade shows how many."
+        }
+      },
+      "distributions": {
+        "title": "Distributions",
+        "intro": "Charts that show how values spread: where most of them fall, how far they reach, and how groups compare.",
+        "histogram": {
+          "title": "Histogram",
+          "body": "Set <code>type: 'histogram'</code> with a number for <code>value</code>. Chart splits the values into even ranges and counts each one; <code>bins</code> asks for about that many ranges, and <code>by</code> stacks a colour per group in every range."
+        },
+        "box": {
+          "title": "Box plot",
+          "body": "Set <code>type: 'box'</code> with a number for <code>value</code> and a group for <code>by</code>. Each box spans the middle half of the values with a line at the median, the whiskers reach 1.5 times that span, and dots mark the values beyond. <code>horizontal</code> lays the boxes across."
+        },
+        "violin": {
+          "title": "Violin",
+          "body": "Set <code>type: 'violin'</code> with <code>value</code> and <code>by</code> to see the shape a box hides, such as two peaks. The width at each height follows how many values sit there, and a tick marks the median."
+        },
+        "ridgeline": {
+          "title": "Ridgeline",
+          "body": "Set <code>type: 'ridgeline'</code> with <code>value</code> and <code>by</code> to compare many groups on one axis. Each group gets a row, in the order it first appears in <code>data</code>, and its curve rises a little into the row above."
+        },
+        "density": {
+          "title": "Density",
+          "body": "Set <code>type: 'density'</code> with numbers for <code>x</code> and <code>y</code>. Shaded rings show where points crowd together, stronger toward the centre of each cluster, over the points themselves. <code>format</code> writes the <code>y</code> values and <code>xFormat</code> the <code>x</code> values."
+        }
+      },
+      "ranges": {
+        "title": "Ranges and changes",
+        "intro": "Charts that show where a value starts and ends, how a total builds up, and the gap between two series.",
+        "waterfall": {
+          "title": "Waterfall",
+          "body": "One bar for each <code>x</code>, starting where the last one ended and moving by its <code>value</code>: rises in green, falls in red. A last bar shows the total; <code>total</code> renames it, or <code>false</code> leaves it out."
+        },
+        "candlestick": {
+          "title": "Candlestick",
+          "body": "One candle for each <code>x</code>: the body runs from <code>open</code> to <code>close</code> and the wick from <code>low</code> to <code>high</code>. It is green when the period closed higher and red when it closed lower."
+        },
+        "range": {
+          "title": "Range",
+          "body": "Spans from <code>start</code> to <code>end</code> on the rows named by <code>y</code>, with numbers or dates. Several spans can share a row; <code>by</code> colours them and adds a legend."
+        },
+        "difference": {
+          "title": "Difference",
+          "body": "The two keys in <code>y</code> as lines along <code>x</code>, with the gap between them filled in the colour of whichever is higher. The tooltip shows both values and the difference."
+        }
+      },
+      "radial": {
+        "title": "Radial charts",
+        "intro": "Charts drawn round a centre: profiles, progress towards a goal, shares by direction and single readings.",
+        "radar": {
+          "title": "Radar",
+          "body": "One spoke per row, named by <code>name</code>, and one closed shape per series in <code>y</code>. Set <code>max</code> to fix the outer ring, such as <code>100</code> for ratings."
+        },
+        "radialBar": {
+          "title": "Radial bars",
+          "body": "One ring per row: <code>name</code> labels it at its start and <code>value</code> sets the length of its arc. <code>max</code> is the full track, one number for every ring or a key for a goal per row."
+        },
+        "rose": {
+          "title": "Rose",
+          "body": "Equal wedges round the circle, one per <code>name</code>, each sized by <code>value</code> and named round the edge. The radius follows the square root of the value, so each wedge's area stays in proportion, and larger wedges take a deeper shade of one colour."
+        },
+        "gauge": {
+          "title": "Gauge",
+          "body": "A dial filled from <code>min</code> to <code>value</code>, out of <code>max</code>, with the reading in the centre. Several rows draw one dial each, inside one another."
+        }
+      },
+      "hierarchies": {
+        "title": "Parts of a whole",
+        "intro": "Charts that split one total into its parts, nested by group or narrowing step by step.",
+        "treemap": {
+          "title": "Treemap",
+          "body": "Tiles sized by <code>value</code>, grouped by the keys in <code>path</code> from the outer group to the leaf. Each group takes a colour, and its tiles are lighter steps of it, largest first."
+        },
+        "sunburst": {
+          "title": "Sunburst",
+          "body": "The same <code>path</code> and <code>value</code> as rings: the first key on the inside, each next key one ring out."
+        },
+        "waffle": {
+          "title": "Waffle",
+          "body": "A 10 by 10 grid shared out by <code>value</code>, one colour for each <code>name</code>. Each square is 1% of the total; <code>per</code> sets what one square stands for instead."
+        },
+        "funnel": {
+          "title": "Funnel",
+          "body": "One centred bar for each <code>name</code>, in the order of the rows, sized by <code>value</code>. Beside each stage is its count and its share of the stage before; the tooltip adds its share of the first."
+        }
+      },
+      "flows": {
+        "title": "Flows and maps",
+        "intro": "Charts for what moves between things, how things connect, and where values fall on a map.",
+        "sankey": {
+          "title": "Sankey",
+          "body": "Each row is one flow: <code>source</code> and <code>target</code> name its ends, and <code>value</code> sets the band's width. Rows with the same ends add up, and each band takes its source's colour. A row that flows back to an earlier stage would close a loop, so it is left out."
+        },
+        "network": {
+          "title": "Network",
+          "body": "Each row joins <code>source</code> to <code>target</code>, and <code>value</code> sets the line's width. Pass <code>nodes</code> to give each node a <code>label</code> and a <code>group</code>; groups colour the dots and fill the legend."
+        },
+        "map": {
+          "title": "Map",
+          "body": "Pass your GeoJSON as <code>shapes</code>. Each row's <code>id</code> matches a feature's id, or the property named in <code>match</code>, and <code>value</code> fills it on one colour ramp. Shapes without a row show as No data; pass a d3-geo <code>projection</code> for a real map. Focusing a region outlines it and the others keep their colour, so the scale stays readable."
+        }
+      },
+      "data": {
+        "title": "Data and series",
+        "intro": "Chart reads the rows you already have. Each row is one x value, and each key in <code>y</code> is one series.",
+        "shape": {
+          "title": "The shape of the data",
+          "body": "<code>x</code> is the key on the category axis: text, a number or a <code>Date</code>. <code>y</code> is the key to measure, or a list of keys, one series each. Rows can hold other keys; Chart ignores them. Every key is checked against your rows' type. A missing value draws nothing, so a line skips it instead of dropping to zero."
+        },
+        "series": {
+          "title": "Names and colours",
+          "body": "An entry in <code>y</code> can be an object with a <code>label</code> for the legend and tooltip, and a <code>color</code>. Use a named colour (<code>primary</code>, <code>success</code>, <code>warning</code>, <code>danger</code>, <code>info</code>) to follow the theme, or any CSS colour."
+        },
+        "byValue": {
+          "title": "Colour by value",
+          "body": "<code>color</code> can also be a function of each value and its row. Here months below zero draw in the danger colour and the rest in success. The tooltip's swatch follows the bar you hover. Lines and areas keep one colour per series."
+        },
+        "format": {
+          "title": "Formatting values",
+          "body": "<code>format</code> writes each value on the value axis and in the tooltip. <code>xFormat</code> writes each x value on its axis and as the tooltip's title. <code>xFormat</code> receives the row's own value, so a date stays a <code>Date</code>."
+        },
+        "reference": {
+          "title": "Reference lines",
+          "body": "<code>referenceLines</code> draws a dashed line at each value that matters, named at its end: <code>{'{'} y: 50, label: 'Target' {'}'}</code> crosses the plot at a value, and <code>{'{'} x: 'Thu', label: 'Today' {'}'}</code> stands at a category, a number or a <code>Date</code>. Give one a <code>color</code> like a series. They never take hover or the arrow keys. To dash a whole series instead, select its key: <code>.ui-chart-line[data-series='forecast']</code>."
+        },
+        "chrome": {
+          "title": "Legend and grid",
+          "body": "The legend shows once there is more than one series, and grid lines mark each value tick. Turn either off with <code>legend: false</code> or <code>grid: false</code>."
+        }
+      },
+      "tooltip": {
+        "title": "Tooltip",
+        "intro": "Hover or focus a point and a tooltip names it and every series there. It sits above a column or the highest point and glides between them. Beside a shape, such as a box or a candle, it sits next to it so the shape stays in view. On a pie, a donut or a map it follows the pointer, and the keyboard puts it above the mark. Beside a shape it takes the side, and the height along it, that covers least of the other marks.",
+        "default": {
+          "title": "The default tooltip",
+          "body": "One series shows its name and value on one line. Several series show the x value as a title and a row per series, in legend order, each with its colour swatch. A bar below zero keeps its tooltip under its end. The tooltip stays on a neutral surface, so every swatch reads, the brand colour included."
+        },
+        "slot": {
+          "title": "Your own content",
+          "body": "The <code>#tooltip</code> slot replaces the content and keeps the placement and motion. It receives <code>title</code>, <code>rows</code> (each with <code>label</code>, <code>value</code>, <code>formatted</code> and <code>color</code>) and the raw <code>points</code>. Any component works inside, such as <code>AnimatedNumber</code> or <code>Badge</code>."
+        },
+        "keyboard": {
+          "title": "Keyboard",
+          "body": "The plot takes focus with Tab, and focusing it shows the first point.",
+          "items": [
+            "The arrow keys move to the previous or next x value. Up and Down do the same, for bars across.",
+            "Home and End jump to the first and last.",
+            "On a pie, a donut, a rose or a radar the arrow keys go round clockwise, starting at 12 o’clock.",
+            "Enter or Space selects the focused mark, as a click does.",
+            "Escape hides the tooltip."
+          ]
+        },
+        "words": {
+          "title": "The tooltip’s words",
+          "body": "Words such as Median, Total and Share are English by default. Translate them through ConfigProvider’s <code>messages</code> under <code>chart</code>, or with your i18n instance under <code>uiKit.chart</code>, like every other built-in text."
+        },
+        "label": {
+          "title": "A name for the chart",
+          "body": "Give every chart an <code>aria-label</code> that says what it shows. Screen readers announce it as the name of the plot, and the tooltip is announced as focus moves."
+        }
+      },
+      "interaction": {
+        "title": "Interaction",
+        "intro": "A chart answers clicks and the keyboard, and it can follow what the rest of the page points at.",
+        "select": {
+          "title": "Click a mark",
+          "body": "The <code>select</code> event fires when a mark is clicked, or when Enter or Space is pressed on the focused one. It hands over what the tooltip shows (<code>title</code>, <code>rows</code> and <code>points</code>) and <code>row</code>, your own row, typed from <code>data</code>. A mark that sums several rows, such as a histogram bin or a treemap group, has no single row, so <code>row</code> is undefined there."
+        },
+        "active": {
+          "title": "Link it to a list",
+          "body": "<code>v-model:active</code> is the row whose marks are focused. Hover and the arrow keys set it, and setting it yourself lights that row’s marks and shows their tooltip, so a list or table beside the chart can point into it, and the chart back at the list. Set it to <code>undefined</code> to clear it."
+        }
+      },
+      "style": {
+        "title": "Style",
+        "intro": "Chart uses your theme's colours, font and radius. Restyle it with CSS variables, the <code>ui</code> prop, or the theme on <code>ConfigProvider</code>.",
+        "palette": {
+          "title": "Brand colour",
+          "body": "The first series takes the brand colour when it has a hue. A neutral brand, such as black buttons, draws in blue so the data stays readable. Change the brand and the chart follows straight away."
+        },
+        "dither": {
+          "title": "Dither",
+          "body": "<code>fill: 'dither'</code> draws bars, areas and slices as an ordered dither, dense at the top and thinning toward the baseline. Lines stay solid on top. Where areas overlap, each series keeps its own dots, so both colours stay readable. <code>fill</code> is <code>'solid'</code> by default. <code>'dither'</code> is Chart’s own, not part of TanStack Charts: a mask of dots over each mark, in the mark’s colour, so a series’ <code>color</code> and <code>--ui-chart-1</code> to <code>--ui-chart-8</code> colour it as they colour a solid fill."
+        },
+        "ownFill": {
+          "title": "Your own fill",
+          "body": "A mark’s colour is its SVG <code>fill</code> attribute, so any CSS beats it. <code>fill: url(#stripes)</code> paints your own pattern, and <code>mask: url(#striped)</code> keeps each series’ colour and cuts your pattern into it. Put the <code>&lt;pattern&gt;</code>, gradient or <code>&lt;mask&gt;</code> in a hidden <code>&lt;svg&gt;</code> of your own; a <code>ui.bar</code> class or a <code>[data-series]</code> selector picks the marks."
+        },
+        "series": {
+          "title": "Series colours",
+          "body": "Series take <code>--ui-chart-1</code> to <code>--ui-chart-8</code> in order. Set them with a class on the chart, with <code>light-dark()</code> for each colour scheme. <code>--ui-chart-bar-radius</code> sets the corner of every bar."
+        },
+        "parts": {
+          "title": "Parts",
+          "body": "The <code>ui</code> prop adds classes or styles to each part: <code>root</code>, <code>plot</code>, <code>grid</code>, <code>bar</code>, <code>line</code>, <code>area</code> (areas and pie slices), <code>dot</code>, <code>tick</code>, <code>label</code>, <code>band</code>, <code>tooltip</code> and <code>legend</code>."
+        },
+        "oneMark": {
+          "title": "Style one mark",
+          "body": "Every mark carries <code>data-series</code> (its series’ key, the same in every language) and <code>data-x</code> (a slice’s name on a pie), and <code>data-active</code> while it’s focused. Target one with a Tailwind <code>data-[x=Fri]:</code> class on its part, or with a plain CSS attribute selector."
+        },
+        "theme": {
+          "title": "Every chart at once",
+          "body": "The same parts under chart in the theme restyle every chart in the app."
+        }
+      },
+      "motion": {
+        "title": "Motion",
+        "intro": "Bars rise in one after another, lines draw in, and new data moves every mark from where it is to where it goes. Every move is a spring, so it can change direction mid-flight.",
+        "entrance": {
+          "title": "The entrance",
+          "body": "The entrance plays once the chart scrolls into view. <code>spring</code> sets its feel, <code>stagger</code> the seconds between bars (lines and slices space out by a multiple of it), and changing <code>replay</code> plays it again."
+        },
+        "update": {
+          "title": "New data",
+          "body": "Pass new rows and each bar or point moves to its new place. Rows are matched by their x value, so a day keeps its bar. Bars that leave sink to the baseline and fade, and the axis ticks move with them."
+        },
+        "parts": {
+          "title": "Each part’s entrance",
+          "body": "<code>initial</code> gives a part its own entrance, by its <code>ui</code> name: <code>bar</code>, <code>line</code>, <code>area</code>, <code>dot</code>, <code>label</code>, <code>tick</code> or <code>grid</code>. It plays instead of that part’s built-in rise or fade, mark by mark, with <code>stagger</code> as on any component (a number, or <code>'center'</code>, <code>'end'</code>, <code>'random'</code>). A function gets each mark’s <code>index</code> and <code>count</code>. Set <code>motion.chart</code> in a theme for every chart."
+        },
+        "oneMark": {
+          "title": "Move one mark",
+          "body": "Past its entrance, Chart’s springs own each mark’s shape. Opacity and filter are yours: a CSS transition on <code>[data-active]</code> answers focus, and <code>v-animate</code> on the chart moves the whole chart, as on any element."
+        },
+        "still": {
+          "title": "Drawn still",
+          "body": "<code>:motion=\"false\"</code> draws the chart in place and swaps new data without moving. Chart does the same when the system asks for reduced motion."
+        }
+      },
+      "extreme": {
+        "title": "Extreme examples",
+        "intro": "The same component under pressure: data that never stops, ranks that change, a whole year of points and data that is empty, negative or enormous.",
+        "live": {
+          "title": "A live feed",
+          "body": "A new minute arrives every 900 ms and the oldest leaves on the left. Each bar slides over by one place as the axis labels thin out to fit."
+        },
+        "race": {
+          "title": "A race",
+          "body": "Rows are sorted again each month, so a room type that overtakes another glides past it while the axis rescales."
+        },
+        "year": {
+          "title": "A whole year",
+          "body": "365 daily points and a weekly average of the same year. Switch between them and the area morphs from one shape to the other."
+        },
+        "worst": {
+          "title": "The worst data",
+          "body": "Losses below zero, all zeros, values a billion times apart, a single row, long names and no rows at all. Each one still draws a readable chart."
+        }
+      },
+      "definition": {
+        "title": "Full control",
+        "intro": "When the chart object can't express a chart, pass a TanStack Charts <code>definition</code> instead. Chart draws it with the same colours, tooltip and motion. The legend and <code>fill</code> belong to the <code>chart</code> object, so a definition draws its own legend if it needs one.",
+        "dots": {
+          "title": "Other marks",
+          "body": "Any mark TanStack Charts provides works, such as <code>dot</code> for a scatter plot."
+        },
+        "scales": {
+          "title": "Scales and axes",
+          "body": "A definition sets each scale and axis itself, including tick formats."
+        },
+        "domain": {
+          "title": "Fixed ranges and hidden axes",
+          "body": "Give a scale a fixed <code>domain</code>, or set <code>axis: false</code> to keep the scale and hide its axis."
+        }
+      },
+      "api": {
+        "title": "API",
+        "intro": "The chart object, the other props, the events, the slot, the motion options, the parts and the CSS variables.",
+        "props": {
+          "title": "Props",
+          "body": "Only chart (or <code>definition</code>) is needed; the rest have defaults.",
+          "items": [
+            "chart: the type, the rows and the keys to draw. See the chart object below.",
+            "<code>definition</code>: a TanStack Charts definition, used instead of chart.",
+            "<code>height</code>: in pixels, default 260. The width follows the container.",
+            "<code>motion</code>: <code>true</code>, <code>false</code> or the options below.",
+            "<code>v-model:active</code>: the row whose marks are focused. See Events below.",
+            "<code>ui</code>: classes and styles for each part."
+          ]
+        },
+        "config": {
+          "title": "The chart object",
+          "body": "<code>type</code> decides which other fields apply, and each key is checked against your rows. A type beyond bars, lines, areas and pies loads the first time a chart uses it."
+        },
+        "slot": {
+          "title": "Slot",
+          "body": "<code>#tooltip</code> replaces the tooltip's content."
+        },
+        "events": {
+          "title": "Events",
+          "body": "<code>select</code> fires on a click, or Enter or Space on the focused mark, with what the tooltip shows and your <code>row</code>. <code>update:active</code> keeps <code>v-model:active</code> in step with focus."
+        },
+        "motionOptions": {
+          "title": "Motion options",
+          "body": "Pass an object to <code>motion</code> to retime it."
+        },
+        "parts": {
+          "title": "Parts",
+          "body": "<code>root</code>, <code>plot</code>, <code>grid</code>, <code>bar</code>, <code>line</code>, <code>area</code> (areas and pie slices), <code>dot</code>, <code>tick</code>, <code>label</code>, <code>band</code> (the hover highlight), <code>tooltip</code> and <code>legend</code>."
+        },
+        "vars": {
+          "title": "CSS variables",
+          "body": "Set these with a class on the chart.",
+          "items": [
+            "<code>--ui-chart-1</code> to <code>--ui-chart-8</code>: the series colours, in order.",
+            "<code>--ui-chart-accent</code>: read only. Chart writes your brand colour here and <code>--ui-chart-1</code> uses it; set <code>--ui-chart-1</code> to change the first series.",
+            "<code>--ui-chart-bar-radius</code>: the corner of each bar."
+          ]
+        }
+      }
+    },
+    "playgroundHint": "Chart draws 28 types. The Charts guide shows every one, with clicks, styling and motion",
+    "moreTypes": "23 more types"
   }
 }

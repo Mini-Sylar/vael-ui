@@ -64,7 +64,7 @@ import { PhCaretRight, PhCornersIn, PhCornersOut } from '@phosphor-icons/vue'
 import { Button, Collapsible, Dialog, vScrollMask } from 'vael-ui'
 import { vAnimate } from 'vael-ui/motion'
 import { AgentScreen } from 'vael-agent'
-import { bookings, settings } from '../data'
+import { sources } from '../data'
 import { catalog } from '../catalog'
 
 const props = defineProps<{
@@ -75,7 +75,7 @@ const props = defineProps<{
 }>()
 
 // The card and the full-screen view each render the screen while they're shown.
-const screen = computed(() => ({ catalog, args: props.input, data: { bookings, settings } }))
+const screen = computed(() => ({ catalog, args: props.input, data: sources }))
 const card = useTemplateRef<HTMLElement>('card')
 const open = shallowRef(false)
 const held = shallowRef(0)

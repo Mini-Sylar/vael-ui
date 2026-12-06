@@ -8,6 +8,7 @@ import ts from 'typescript'
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+import { OWN_ENTRY } from '../../packages/scripts/component-names.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const TSCONFIG_PATH = join(__dirname, '../../packages/ui/tsconfig.json')
@@ -193,7 +194,11 @@ function modelEventDescription(eventName) {
 
 function main() {
   const indexSource = readFileSync(UI_INDEX_PATH, 'utf8')
-  const components = collectPublicComponents(indexSource)
+  // Chart and the like have their own entry (vael-ui/chart), not the barrel.
+  const ownEntries = Object.values(OWN_ENTRY).map((e) =>
+    readFileSync(join(dirname(UI_INDEX_PATH), `${e}.ts`), 'utf8'),
+  )
+  const components = [indexSource, ...ownEntries].flatMap(collectPublicComponents)
 
   const checker = createChecker(TSCONFIG_PATH, { schema: true })
   const meta = {}

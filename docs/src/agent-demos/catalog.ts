@@ -16,6 +16,10 @@ export const catalog = defineCatalog({
         checkOut: 'date',
       },
     },
+    stays: {
+      description: 'Past stays, one row each, for reports.',
+      fields: { id: 'text', room: ROOMS, checkIn: 'date', nights: 'number', total: 'money' },
+    },
     settings: {
       description: 'One row: which emails this person gets.',
       fields: { bookings: 'boolean', cancellations: 'boolean', weekly: 'boolean' },

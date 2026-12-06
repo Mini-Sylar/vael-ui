@@ -14,12 +14,7 @@
         <Button size="sm" variant="outline" :disabled="playing" @click="play">Replay</Button>
       </div>
       <div class="replay-screen">
-        <AgentScreen
-          :catalog="catalog"
-          :args="streamed"
-          :data="{ bookings, settings }"
-          @action="changeStay"
-        />
+        <AgentScreen :catalog="catalog" :args="streamed" :data="sources" @action="changeStay" />
       </div>
     </div>
   </section>
@@ -29,7 +24,7 @@
 import { onMounted, shallowRef } from 'vue'
 import { Button, toast } from 'vael-ui'
 import { AgentScreen } from 'vael-agent'
-import { bookings, settings } from '../data'
+import { bookings, sources } from '../data'
 import { catalog } from '../catalog'
 
 const active = { status: ['confirmed', 'pending', 'checked-in'] }

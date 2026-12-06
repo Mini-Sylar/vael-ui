@@ -1042,6 +1042,24 @@ export const a11yContent: Record<string, A11yInfo> = {
       'The ellipsis, the indicator and the hover highlight are `aria-hidden`. The page size Select is named “Rows per page”.',
     ],
   },
+  Chart: {
+    keyboard: [
+      { keys: 'Tab', action: 'Focuses the chart and shows the first point.' },
+      {
+        keys: 'Arrow keys',
+        action:
+          'Right and Down move to the next point, Left and Up to the previous. Points that share an x are read together.',
+      },
+      { keys: 'Home / End', action: 'Moves to the first or last point.' },
+      { keys: 'Escape', action: 'Hides the tooltip.' },
+    ],
+    notes: [
+      'The plot is an `<svg>` with `role="img"`, named by `aria-label`. Say what it shows, such as “Nights booked by day”.',
+      'The tooltip is a polite `role="status"` region, so the point that has focus is read aloud: its x value, then each series and its value.',
+      'Colour is never the only cue. With more than one series, the legend and the tooltip name each one, and the tooltip sits on a neutral surface so every swatch keeps its contrast.',
+      'With `prefers-reduced-motion`, or `:motion="false"`, the chart draws without moving.',
+    ],
+  },
   Card: {
     keyboard: [],
     notes: [

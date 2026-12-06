@@ -165,6 +165,11 @@ function rewriteToVapor(source, vaporExportNames) {
     (full, clause) =>
       full.replace(clause, clause.replace(/\bvAnimate\b(?!\s+as)/, 'vAnimateVapor as vAnimate')),
   )
+  // Chart's own entry has its Vapor twin at vael-ui/vapor/chart.
+  source = source.replace(
+    /^(import\s+\{[^}]+\}\s+from\s+['"])vael-ui\/chart(['"])/gm,
+    '$1vael-ui/vapor/chart$2',
+  )
   return source.replace(importRe, (full, namedClause) => {
     const names = namedClause
       .split(',')

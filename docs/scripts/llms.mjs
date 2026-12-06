@@ -42,6 +42,7 @@ const importLine = (names) =>
   fence(
     importCode(names)
       .replace(/'vael-ui'$/gm, "'vael-ui' // or 'vael-ui/vapor'")
+      .replace(/'vael-ui\/chart'$/gm, "'vael-ui/chart' // or 'vael-ui/vapor/chart'")
       .replace(/(\{ vAnimate \} from 'vael-ui\/motion')$/m, '$1 // Vapor: vAnimateVapor'),
     'ts',
   )
@@ -226,6 +227,7 @@ export function writeLlms(site) {
   for (const [section, dir, first] of [
     ['Docs', 'docs', '/docs/getting-started'],
     ['Motion', 'motion', '/motion'],
+    ['Charts', 'charts', '/charts'],
     ['Theming', 'theming', '/theming'],
     ['Forms', 'forms', '/forms'],
     ['Agent UI', 'agent', '/agent'],
@@ -282,7 +284,7 @@ export function writeLlms(site) {
   const intro = [
     '# vael-ui',
     `> ${messages.home.tagline}`,
-    "Import from `'vael-ui'` (VDOM) or `'vael-ui/vapor'` (Vapor); the props are the same. Motion imports from `'vael-ui/motion'` in both, with `vAnimateVapor` as the Vapor form of `v-animate`. Every page below is Markdown.",
+    "Import from `'vael-ui'` (VDOM) or `'vael-ui/vapor'` (Vapor); the props are the same. Motion imports from `'vael-ui/motion'` in both, with `vAnimateVapor` as the Vapor form of `v-animate`. Chart imports from `'vael-ui/chart'` (`'vael-ui/vapor/chart'`) and needs `@tanstack/charts` installed. Every page below is Markdown.",
   ].join('\n\n')
   const index = [intro]
   for (const section of new Set(pages.map((page) => page.section))) {
