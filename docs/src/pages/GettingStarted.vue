@@ -69,6 +69,14 @@ export default {
   ],
 }"
     />
+    <p v-html="t('gettingStarted.vaporForceTypes')" />
+    <CodeBlock
+      lang="json"
+      code='// tsconfig.json
+{
+  "vueCompilerOptions": { "vapor": true }
+}'
+    />
 
     <h3 id="mixing">{{ t('gettingStarted.vaporMixTitle') }}</h3>
     <p v-html="t('gettingStarted.vaporMixIntro')" />

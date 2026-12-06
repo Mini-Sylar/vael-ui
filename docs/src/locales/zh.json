@@ -185,6 +185,7 @@
     "vaporAppIntro": "Vapor 应用以 <code>createVaporApp</code> 启动，并从 <code>'vael-ui/vapor'</code> 导入组件、组合式函数和指令。你自己的组件用 <code>&lt;script setup vapor&gt;</code> 启用 Vapor：",
     "vaporLibrariesIntro": "不是为 Vapor 构建的库中的组件（例如图标库）在 Vapor 应用中单独使用时不会渲染任何内容。请同时安装 Vue 的 <code>vaporInteropPlugin</code>：<code>createVaporApp(App).use(vaporInteropPlugin)</code>。",
     "vaporForceIntro": "如果不想在每个文件里写 <code>vapor</code> 属性，可以在 <code>{'@'}vitejs/plugin-vue</code> 6.0.8 或更高版本中开启 <code>features.vapor</code>。这样应用里所有 <code>&lt;script setup&gt;</code> 组件都会编译为 Vapor：",
+    "vaporForceTypes": "同时在 <code>tsconfig.json</code> 中告诉 vue-tsc 3.4 或更高版本，让它按 Vapor 检查你的组件：",
     "vaporMixTitle": "混用两种构建",
     "vaporMixIntro": "VDOM 应用也可以包含 Vapor 组件，因此你可以一次迁移几个组件，逐步把现有应用迁移到 Vapor。保留 <code>createApp</code>，安装 Vue 的 <code>vaporInteropPlugin</code>，并在标记了 <code>vapor</code> 的组件中从 <code>'vael-ui/vapor'</code> 导入。新应用请只选一种构建。标记了 <code>vapor</code> 的组件也要从 <code>'vael-ui/vapor'</code> 导入 <code>vTooltip</code> 等指令，因为 <code>app.directive</code> 只会为 VDOM 组件注册它们。",
     "vaporTitle": "Vue 蒸气支持",

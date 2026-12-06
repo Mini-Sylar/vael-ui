@@ -185,6 +185,7 @@
     "vaporAppIntro": "Vapor アプリは <code>createVaporApp</code> で始め、コンポーネント・コンポーザブル・ディレクティブを <code>'vael-ui/vapor'</code> からインポートします。自分のコンポーネントは <code>&lt;script setup vapor&gt;</code> で Vapor にします:",
     "vaporLibrariesIntro": "アイコンセットなど、Vapor 向けに作られていないライブラリのコンポーネントは、そのままでは Vapor アプリに何も描画されません。Vue の <code>vaporInteropPlugin</code> もインストールしてください：<code>createVaporApp(App).use(vaporInteropPlugin)</code>。",
     "vaporForceIntro": "すべてのファイルに <code>vapor</code> 属性を書かずに済ませるには、<code>{'@'}vitejs/plugin-vue</code> 6.0.8 以降で <code>features.vapor</code> を有効にします。アプリ内のすべての <code>&lt;script setup&gt;</code> コンポーネントが Vapor としてコンパイルされます:",
+    "vaporForceTypes": "vue-tsc 3.4 以降にも <code>tsconfig.json</code> で伝えると、コンポーネントを Vapor として型チェックします：",
     "vaporMixTitle": "両方のビルドを併用する",
     "vaporMixIntro": "VDOM アプリの中で Vapor コンポーネントを使うこともできるので、既存のアプリを少しずつ Vapor に移せます。<code>createApp</code> はそのままにして Vue の <code>vaporInteropPlugin</code> を登録し、<code>vapor</code> を付けたコンポーネントでは <code>'vael-ui/vapor'</code> からインポートします。新しいアプリでは、どちらか一方のビルドを選んでください。<code>vapor</code> を付けたコンポーネントでは、<code>vTooltip</code> などのディレクティブも <code>'vael-ui/vapor'</code> からインポートします。<code>app.directive</code> で登録したディレクティブは VDOM コンポーネントにしか届かないためです。",
     "vaporTitle": "Vue Vapor のサポート",

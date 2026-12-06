@@ -133,6 +133,7 @@
     "vaporAppIntro": "A Vapor app starts with <code>createVaporApp</code> and imports components, composables and directives from <code>'vael-ui/vapor'</code>. Your own components opt in with <code>&lt;script setup vapor&gt;</code>:",
     "vaporLibrariesIntro": "Components from a library that isn't built for Vapor, such as an icon set, render nothing in a Vapor app on their own. Install Vue’s <code>vaporInteropPlugin</code> as well: <code>createVaporApp(App).use(vaporInteropPlugin)</code>.",
     "vaporForceIntro": "To skip the <code>vapor</code> attribute in every file, turn on <code>features.vapor</code> in <code>{'@'}vitejs/plugin-vue</code> 6.0.8 or later. Every <code>&lt;script setup&gt;</code> component in your app then compiles as Vapor:",
+    "vaporForceTypes": "Tell vue-tsc 3.4 or later in <code>tsconfig.json</code> too, so it checks your components as Vapor:",
     "vaporMixTitle": "Mixing both builds",
     "vaporMixIntro": "A VDOM app can also host Vapor components, so you can move an existing app to Vapor a few components at a time. Keep <code>createApp</code>, install Vue’s <code>vaporInteropPlugin</code>, and import from <code>'vael-ui/vapor'</code> in the components you mark <code>vapor</code>. For a new app, pick one build instead. A component marked <code>vapor</code> imports directives such as <code>vTooltip</code> from <code>'vael-ui/vapor'</code> too, because <code>app.directive</code> only registers them for VDOM components.",
     "installTitle": "Install",
