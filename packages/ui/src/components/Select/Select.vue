@@ -295,6 +295,10 @@ import type {
   SelectItemData,
   SelectChoice,
 } from '../internal/SelectListBody.vue'
+// Shared by every Select in the app, so loaded from module scope: made inside one instance's setup,
+// they'd keep that instance (and its page) alive for good.
+const loadListBody = () => import('../internal/SelectListBody.vue')
+const loadFilterInput = () => import('../Input/Input.vue')
 
 export type SelectSide = Side
 export type SelectAlign = Align
@@ -811,12 +815,8 @@ const {
 const highlight = { current: activeIndex }
 // The list and the filter field load apart, from mount, or as the pointer or focus
 // reaches the field; opened before they have, the panel waits and comes in with them.
-const selectListBody = lazyComponent('SelectListBody', () =>
-  defineAsyncComponent(() => import('../internal/SelectListBody.vue')),
-)
-const filterInput = lazyComponent('FilterInput', () =>
-  defineAsyncComponent(() => import('../Input/Input.vue')),
-)
+const selectListBody = lazyComponent('SelectListBody', () => defineAsyncComponent(loadListBody))
+const filterInput = lazyComponent('FilterInput', () => defineAsyncComponent(loadFilterInput))
 const SelectListBody = selectListBody.component
 const FilterInput = filterInput.component
 const hasFilter = () => props.filter !== undefined

@@ -267,6 +267,9 @@ import type {
   SelectListSection,
 } from '../internal/SelectListBody.vue'
 import type { SelectVirtualizeConfig } from '../Select/Select.vue'
+// Shared by every Combobox in the app, so loaded from module scope: made inside one instance's setup,
+// it'd keep that instance (and its page) alive for good.
+const loadListBody = () => import('../internal/SelectListBody.vue')
 
 export type ComboboxSide = Side
 export type ComboboxAlign = Align
@@ -863,9 +866,7 @@ const highlight = { current: activeIndex }
 // The panel's Teleport and Transition wait for the first open; closed, it skips them.
 // The list loads apart, from mount, or as the pointer or focus reaches the field;
 // opened before it has, the panel waits and comes in with it.
-const selectListBody = lazyComponent('SelectListBody', () =>
-  defineAsyncComponent(() => import('../internal/SelectListBody.vue')),
-)
+const selectListBody = lazyComponent('SelectListBody', () => defineAsyncComponent(loadListBody))
 const SelectListBody = selectListBody.component
 const loadPanel = () => void selectListBody.load()
 watch(open, (isOpen) => isOpen && loadPanel(), { immediate: true })
