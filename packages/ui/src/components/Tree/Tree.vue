@@ -328,7 +328,7 @@ import { toggleTreeCheck, treeCheckStates } from '../../composables/treeCheck'
 import { flattenTree } from '../../composables/treeFlatten'
 import type { FlatTreeRow } from '../../composables/treeFlatten'
 import type { NodeCheckState } from '../../composables/treeCheck'
-import { useHoverIndicator } from '../../composables/useHoverIndicator'
+import { useHoverIndicator, usePageHandoff } from '../../composables/useHoverIndicator'
 import '../shared/indicator.css'
 import { useEasedHeight } from '../../composables/useEasedHeight'
 import { createFoldScheduler } from '../../composables/useFold'
@@ -344,6 +344,7 @@ import { timingOf } from '../../composables/tourGlide'
 import type { Spring } from '../../motion/types'
 import { moveTreeNode, positionAmongShown } from '../../composables/sortableTree'
 import { useLazySortable } from '../../composables/useLazySortable'
+import { onFreshFrame } from '../../motion/freshFrame'
 import type {
   DropPosition,
   FlatSortableRow,
@@ -394,6 +395,10 @@ const rawProps = withDefaults(
      * @default true
      */
     motion?: TreeMotion
+    /** Lists with the same name share one highlight: hover and the selected row glide from one list into the next. By default Trees share one with each other; give MenuLists the same name to join a sidebar's lists, or `false` to keep the highlight in this tree.
+     * @default 'tree'
+     */
+    indicatorGroup?: string | false
     /** Keeps collapsed folders' children mounted (`v-show` plus `data-state`) so you can animate
      * expand/collapse yourself instead of using the built-in transition.
      * @default false
@@ -469,6 +474,7 @@ const rawProps = withDefaults(
     filterPlaceholder: 'Search...',
     emptyText: 'No results found',
     motion: undefined,
+    indicatorGroup: 'tree',
     forceMount: false,
     reorderable: false,
     canNestInto: undefined,
@@ -678,16 +684,22 @@ const visibleRootNodes = computed(() => props.items.filter(isVisible))
 // Roving tabindex + keyboard nav (own copy due to tree semantics).
 const treeRoot = useTemplateRef<HTMLElement>('treeRoot')
 const listEl = useTemplateRef<HTMLElement>('listEl')
-// Single selection: the new row's highlight slides in from where the last one was, or fades in
-// when that's more than a few rows away. CSS owns the motion; this only measures the distance.
-let highlightFrom: number | null = null
+// Single selection: the new row's highlight slides in from where the last one was, at any distance.
+// CSS owns the motion; this only measures the distance.
+let highlightFrom: DOMRect | null = null
 const highlightEl = () =>
   listEl.value?.querySelector<HTMLElement>('[role="treeitem"] > .ui-tree-row-highlight') ?? null
+const pageHandoff = usePageHandoff(
+  () => props.indicatorGroup,
+  () => props.motion,
+  listEl,
+  highlightEl,
+)
 watch(
   model,
   () => {
     if (props.selectionMode === 'single')
-      highlightFrom = highlightEl()?.getBoundingClientRect().top ?? null
+      highlightFrom = highlightEl()?.getBoundingClientRect() ?? null
   },
   { flush: 'pre' },
 )
@@ -697,11 +709,24 @@ watch(
     const from = highlightFrom
     highlightFrom = null
     const el = highlightEl()
-    if (from === null || !el) return
-    const { top, height } = el.getBoundingClientRect()
-    if (Math.abs(from - top) < 0.5) return
-    el.style.setProperty('--ui-tree-highlight-from', `${from - top}px`)
-    el.dataset.from = Math.abs(from - top) > height * 4 ? 'far' : 'near'
+    // To or from a neighbouring list in its group (a MenuList, another Tree): it glides across.
+    if (from && !el) pageHandoff.leave(from)
+    else if (el && !from) pageHandoff.arrive()
+    if (from === null || !el || props.motion === false || prefersReducedMotion()) return
+    const to = el.getBoundingClientRect()
+    const dy = from.top - to.top
+    const left = from.left - to.left
+    const right = to.right - from.right
+    if (Math.abs(dy) < 0.5 && Math.abs(left) < 0.5 && Math.abs(right) < 0.5) return
+    el.style.setProperty('--ui-tree-highlight-from', `${dy}px`)
+    el.style.setProperty('--ui-tree-highlight-left', `${left}px`)
+    el.style.setProperty('--ui-tree-highlight-right', `${right}px`)
+    // Held in place until a fresh frame: a page mounting in this task would use up its time.
+    Object.assign(el.style, { translate: `0 ${dy}px`, left: `${left}px`, right: `${right}px` })
+    onFreshFrame(() => {
+      Object.assign(el.style, { translate: '', left: '', right: '' })
+      el.dataset.from = ''
+    })
   },
   { flush: 'post' },
 )
@@ -860,8 +885,7 @@ const { style: hoverStyle } = useHoverIndicator(listEl, {
   enabled: () => !isReordering.value,
   motion: () => props.motion !== false,
   indicatorEl: hoverEl,
-  // Trees stacked as sections (an explorer's) share one highlight.
-  group: 'tree',
+  group: () => props.indicatorGroup,
 })
 
 const parts = useStateMotion({
@@ -1169,6 +1193,38 @@ useEventListener(listEl, 'focusin', (event: FocusEvent) => {
 useEventListener(listEl, 'focusout', (event: FocusEvent) => {
   if (!listEl.value?.contains(event.relatedTarget as Node | null)) focusedValue.value = null
 })
+// Sticky rows: only one that's stuck, with rows passing under it, needs a fill. The rest stay
+// clear, so the hover and selected highlights slide under them like any row.
+let stuckFrame = 0
+function markStuck() {
+  stuckFrame = 0
+  for (const row of listEl.value?.querySelectorAll<HTMLElement>(
+    '.ui-tree-row--sticky:not([data-tree-pinned])',
+  ) ?? []) {
+    const natural = row.parentElement?.getBoundingClientRect().top ?? 0
+    row.toggleAttribute('data-stuck', row.getBoundingClientRect().top - natural > 0.5)
+  }
+}
+const queueStuck = () => {
+  if (!props.stickyScroll || stuckFrame || typeof requestAnimationFrame === 'undefined') return
+  stuckFrame = requestAnimationFrame(markStuck)
+}
+useEventListener(() => (props.stickyScroll ? document : null), 'scroll', queueStuck, {
+  capture: true,
+  passive: true,
+})
+// A fold or a new row moves rows without a scroll.
+watch(
+  () => (props.stickyScroll ? rowsEl.value : null),
+  (el, _, onCleanup) => {
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(queueStuck)
+    observer.observe(el)
+    onCleanup(() => observer.disconnect())
+  },
+  { flush: 'post' },
+)
+onBeforeUnmount(() => cancelAnimationFrame(stuckFrame))
 // Its effects live in their own scope, stopped with the tree.
 const virtualScope = effectScope()
 function startVirtualTree(module: { useVirtualTree: typeof useVirtualTree }) {

@@ -124,13 +124,21 @@
   .ui-tree[data-reorderable] .ui-tree-row {
     touch-action: none;
   }
-  /* Hover and focus backgrounds are the sliding .ui-indicator; a sticky row covers it, so it paints its own. */
+  /* Hover and focus backgrounds are the sliding .ui-indicator; a stuck row covers it, so it paints its own. */
   .ui-tree-list {
     position: relative;
     isolation: isolate;
     --ui-duration-indicator: var(--ui-duration-indicator-wide);
   }
-  .ui-tree-row--sticky[data-indicated] {
+  /* Also eases its width, so a highlight that hugs indented rows keeps its shape between depths. */
+  .ui-tree-indicator {
+    transition:
+      translate var(--ui-duration-indicator) var(--ui-ease-indicator),
+      block-size var(--ui-duration-indicator) var(--ui-ease-indicator),
+      opacity var(--ui-duration-press) ease,
+      inline-size var(--ui-duration-indicator) var(--ui-ease-indicator);
+  }
+  .ui-tree-row--sticky:is([data-stuck], [data-tree-pinned])[data-indicated] {
     background: var(--ui-indicator-bg, var(--ui-muted));
   }
   /* Inset, so the ring fits inside the row and is never clipped by a scroll box around the tree. */
@@ -140,26 +148,35 @@
   }
   /* After .ui-tree-row so padding-block-end wins (equal specificity, later
      source). 1px overscan (negative margin keeps layout height unchanged)
-     covers a measured sub-pixel gap at the sticky boundary. z-index is
-     depth-based so a shallower ancestor (e.g. src) always stays above a
-     deeper one (e.g. components) during the scroll handoff. */
+     covers a measured sub-pixel gap at the sticky boundary. */
   .ui-tree-row--sticky {
-    z-index: calc(6 - var(--ui-tree-depth, 0));
-    background: var(--ui-surface);
     padding-block-end: calc(0.375rem + 1px);
     margin-block-end: -1px;
+  }
+  /* Filled and raised only while rows pass under it (stuck, or a large tree's pinned copy). Raised
+     by depth, so a shallower ancestor (src) stays above a deeper one during the scroll handoff. */
+  .ui-tree-row--sticky:is([data-stuck], [data-tree-pinned]) {
+    z-index: calc(6 - var(--ui-tree-depth, 0));
+    background: var(--ui-surface);
   }
   /* Quiet permanent tint for current value. */
   .ui-tree-row--selected {
     background: var(--ui-tree-selected-bg, color-mix(in srgb, var(--ui-primary) 8%, transparent));
   }
-  /* Single selection paints the tint on its own layer, so it can slide between rows. */
+  /* Single selection paints the tint on its own element, so it can slide between rows. */
+  /* Not isolated: the highlight sits in the list's layer, under every row's content, so sliding
+     down it doesn't cover the row it left. */
   .ui-tree-row--selected:has(> .ui-tree-row-highlight) {
-    isolation: isolate;
     background: none;
   }
   .ui-tree-row--selected:not(.ui-tree-row--sticky):has(> .ui-tree-row-highlight) {
     position: relative;
+  }
+  /* A stuck selected row keeps its fill; the highlight layer paints over it. */
+  .ui-tree-row--selected.ui-tree-row--sticky:is([data-stuck], [data-tree-pinned]):has(
+      > .ui-tree-row-highlight
+    ) {
+    background: var(--ui-surface);
   }
   .ui-tree-row-highlight {
     position: absolute;
@@ -169,20 +186,15 @@
     background: var(--ui-tree-selected-bg, color-mix(in srgb, var(--ui-primary) 8%, transparent));
     pointer-events: none;
   }
-  .ui-tree-row-highlight[data-from='near'] {
+  .ui-tree-row-highlight[data-from] {
     animation: ui-tree-highlight-slide var(--ui-duration-enter) var(--ui-ease-out);
   }
-  .ui-tree-row-highlight[data-from='far'] {
-    animation: ui-tree-highlight-fade var(--ui-duration-enter) ease-out;
-  }
+  /* From the last row's box: its offset, and its edges when rows are indented by margin. */
   @keyframes ui-tree-highlight-slide {
     from {
       translate: 0 var(--ui-tree-highlight-from, 0px);
-    }
-  }
-  @keyframes ui-tree-highlight-fade {
-    from {
-      opacity: 0;
+      left: var(--ui-tree-highlight-left, 0px);
+      right: var(--ui-tree-highlight-right, 0px);
     }
   }
   .ui-tree-root[data-motion='off'] .ui-tree-row-highlight {

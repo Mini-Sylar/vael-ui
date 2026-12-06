@@ -54,6 +54,7 @@ const PER_BUILD_MODULES = new Set([
   'composables/cascadePaths',
   'composables/useFormReset',
   'motion/springNames',
+  'motion/freshFrame',
   'composables/useEasedHeight',
   'composables/useFold',
   'composables/tourGlide',

@@ -106,6 +106,10 @@ export interface MenuListProps<T extends MenuItemData = MenuItemData> {
   }>
   /** How it moves: its appearance, row by row (`{ initial: { item: { opacity: 0, x: -4 } }, stagger: 0.03 }`), over `root`, `item` and the current page's `indicator`. `spring` retimes the indicator; `move` hands its moves to your own animation. `false` turns its own animation off. */
   motion?: MenuListMotion
+  /** Lists with the same name share one highlight: hover and the current page glide from one list into the next. By default MenuLists share one with each other; give Trees the same name to join a sidebar's lists, or `false` to keep the highlight in this list.
+   * @default 'menu-list'
+   */
+  indicatorGroup?: string | false
 }
 </script>
 
@@ -119,11 +123,11 @@ import './MenuList.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
 import { nativeTag } from '../../composables/dom'
-import { computed, useAttrs, useTemplateRef } from 'vue'
+import { computed, useAttrs, useTemplateRef, watch } from 'vue'
 import type { Component } from 'vue'
 import { useMenu } from '../../composables/useMenu'
 import { useTabIndicator } from '../../composables/useTabIndicator'
-import { useHoverIndicator } from '../../composables/useHoverIndicator'
+import { useHoverIndicator, usePageHandoff } from '../../composables/useHoverIndicator'
 import '../shared/indicator.css'
 import { useClassMerge, resolveUiPart, splitUiPart } from '../../classes'
 import { useThemedUi } from '../../theme'
@@ -137,6 +141,7 @@ const props = withDefaults(defineProps<MenuListProps<T>>(), {
   as: 'nav',
   // Absent must read as unset, not `false` (Vue's boolean casting would turn motion off).
   motion: undefined,
+  indicatorGroup: 'menu-list',
 })
 
 const emit = defineEmits<{
@@ -252,13 +257,30 @@ const { style: indicatorStyle, placed: indicatorPlaced } = useTabIndicator(
   },
 )
 
+// The current page moving to a neighbouring list in its group: the highlight glides across.
+// Not while your own animation moves the indicator (`motion.move`).
+const pageHandoff = usePageHandoff(
+  () => props.indicatorGroup,
+  () => (indicatorMotion.handsOff() ? false : props.motion),
+  list,
+  () => (hasActiveMatch.value ? pageIndicatorEl.value : null),
+)
+watch(
+  hasActiveMatch,
+  (now, was) => {
+    const el = pageIndicatorEl.value
+    if (was && !now && el) pageHandoff.leave(el.getBoundingClientRect())
+  },
+  { flush: 'pre' },
+)
+watch(hasActiveMatch, (now, was) => now && !was && pageHandoff.arrive(), { flush: 'post' })
+
 // The hover and keyboard highlight slides between rows, under the current page's own indicator.
 const hoverEl = useTemplateRef<HTMLElement>('hoverEl')
 const { style: hoverStyle } = useHoverIndicator(list, {
   itemSelector: '.ui-menu-list-item:not(.ui-menu-list-item--group)',
   indicatorEl: hoverEl,
-  // Two nav lists one above the other share one highlight.
-  group: 'menu-list',
+  group: () => props.indicatorGroup,
 })
 
 const cx = useClassMerge()

@@ -7,8 +7,11 @@
     opacity: 0.5;
   }
   .ui-collapsible-panel {
-    contain: layout;
     transition: block-size var(--ui-duration-enter) var(--ui-ease-out);
+  }
+  /* Contained only while its height animates: at rest it would trap its content's stacking. */
+  .ui-collapsible-panel:is([data-state='opening'], [data-state='closing']) {
+    contain: layout;
   }
   .ui-collapsible-body {
     opacity: 0;

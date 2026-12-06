@@ -51,9 +51,12 @@
     transition-timing-function: var(--ui-accordion-ease, var(--ui-ease-out));
   }
   .ui-accordion-panel {
-    contain: layout;
     transition: block-size var(--ui-accordion-duration, var(--ui-duration-enter))
       var(--ui-accordion-ease, var(--ui-ease-out));
+  }
+  /* Contained only while its height animates: at rest it would trap its content's stacking. */
+  .ui-accordion-panel:is([data-state='opening'], [data-state='closing']) {
+    contain: layout;
   }
   .ui-accordion-panel[data-state='closing'] {
     transition-duration: var(--ui-accordion-duration-close, var(--ui-duration-enter));

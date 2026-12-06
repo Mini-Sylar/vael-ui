@@ -4,6 +4,7 @@ import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { defineComponent, h, nextTick, shallowRef, useTemplateRef } from 'vue'
 import { useHoverIndicator } from '../src/composables/useHoverIndicator'
+import Collapsible from '../src/components/Collapsible/Collapsible.vue'
 
 const List = defineComponent({
   setup() {
@@ -20,6 +21,47 @@ const List = defineComponent({
 })
 
 const marked = () => document.querySelector('[data-indicated]')?.textContent
+
+const flight = () => document.querySelector<HTMLElement>('.ui-indicator-flight')
+const frames = async (n: number) => {
+  for (let i = 0; i < n; i++) await new Promise(requestAnimationFrame)
+}
+// A highlight that can be seen: a list's own, or the copy.
+const shows = (el: HTMLElement) => {
+  const style = getComputedStyle(el)
+  return Number(style.opacity) > 0.02 && style.visibility !== 'hidden'
+}
+const highlights = () =>
+  [...document.querySelectorAll<HTMLElement>('.ui-indicator, .ui-indicator-flight')].filter(shows)
+// Records each copy of the highlight as it's added: where it starts, and which lists' own show then.
+function watchFlights(...indicators: HTMLElement[]) {
+  const seen: { top: number; shown: boolean[] }[] = []
+  const observer = new MutationObserver(() => {
+    const el = flight()
+    if (el && !seen.length)
+      seen.push({ top: el.getBoundingClientRect().top, shown: indicators.map(shows) })
+  })
+  observer.observe(document.body, { childList: true, subtree: true })
+  return { seen, stop: () => observer.disconnect() }
+}
+// The copy is drawn under `heading` as it crosses it.
+async function underHeading(heading: HTMLElement) {
+  const h = heading.getBoundingClientRect()
+  const mid = h.top + h.height / 2
+  for (let i = 0; i < 30; i++) {
+    const el = flight()
+    const box = el?.getBoundingClientRect()
+    if (el && box && box.top <= mid && box.bottom >= mid) {
+      el.style.pointerEvents = 'auto'
+      const stack = document.elementsFromPoint(h.left + 4, mid)
+      el.style.pointerEvents = 'none'
+      expect(stack.indexOf(el)).toBeGreaterThan(stack.indexOf(heading))
+      return
+    }
+    await new Promise(requestAnimationFrame)
+  }
+  throw new Error('the copy never crossed the heading')
+}
 
 test('the indicator follows the pointer and leaves with it', async () => {
   const screen = await render(List)
@@ -171,27 +213,25 @@ test('lists in a group hand the highlight over: it glides into a neighbour, not 
       },
     })
     const screen = await render(Pair)
+    const aEl = document.querySelector<HTMLElement>('.aEl')!
     await userEvent.hover(screen.getByText('In A'))
-    await vi.waitFor(() =>
-      expect(getComputedStyle(document.querySelector('.aEl')!).opacity).toBe('1'),
-    )
+    await vi.waitFor(() => expect(getComputedStyle(aEl).opacity).toBe('1'))
+    const top = aEl.getBoundingClientRect().top
+    const flights = watchFlights(aEl)
     await userEvent.hover(screen.getByText('In B'))
     await vi.waitFor(() =>
       expect(document.querySelector('[data-indicated]')?.textContent).toBe('In B'),
     )
-    for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
-    const glide = document
-      .querySelector<HTMLElement>('.bEl')!
-      .getAnimations()
-      .filter((a) => a.id === 'ui-indicator-handoff')
-    expect(glide.length > 0).toBe(hands)
-    // One highlight: A's is gone at once while B's travels.
-    if (hands) expect(getComputedStyle(document.querySelector('.aEl')!).opacity).toBe('0')
-    // It starts at B's own top edge, nearest where A's was (B's one row is right there).
-    if (hands)
-      expect(String((glide[0]!.effect as KeyframeEffect).getKeyframes()[0]!.transform)).toMatch(
-        /translate\(0px, 0px\)/,
-      )
+    await vi.waitFor(() => expect(flight()).toBe(null))
+    flights.stop()
+    expect(flights.seen.length > 0).toBe(hands)
+    // It starts where A's was, and A's is gone at once: one highlight.
+    if (hands) expect(Math.abs(flights.seen[0]!.top - top)).toBeLessThan(1)
+    if (hands) expect(flights.seen[0]!.shown).toEqual([false])
+    // Landed: B's own shows.
+    await vi.waitFor(() =>
+      expect(getComputedStyle(document.querySelector('.bEl')!).opacity).toBe('1'),
+    )
     screen.unmount()
   }
 })
@@ -230,10 +270,95 @@ test('a hovered row that slides into place (a delete above it) is highlighted wh
   ).toBeLessThan(1)
 })
 
-// A sidebar: two lists with a heading between. The highlight gliding into the lower list starts
-// over the upper one and would paint over the heading and the rows between (a positioned list draws
-// after them): on a light theme, their text blinked out under the solid fill.
-test('a highlight handed to a neighbour never paints over what lies between the lists', async () => {
+// A sidebar: two lists with a heading between. The highlight crossing into the lower list starts
+// over the upper one and would paint over the heading (a positioned list draws after it): on a
+// light theme, its text blinked out under the solid fill.
+test('a highlight crossing to a neighbour passes under what lies between the lists', async () => {
+  const Pair = defineComponent({
+    setup() {
+      const a = useTemplateRef<HTMLElement>('a')
+      const b = useTemplateRef<HTMLElement>('b')
+      const aEl = useTemplateRef<HTMLElement>('aEl')
+      const bEl = useTemplateRef<HTMLElement>('bEl')
+      useHoverIndicator(a, { itemSelector: '.row', indicatorEl: aEl, group: 'side' })
+      useHoverIndicator(b, { itemSelector: '.row', indicatorEl: bEl, group: 'side' })
+      const list = (ref: string, indicator: string, labels: string[]) =>
+        h('div', { ref, style: 'position: relative; isolation: isolate; width: 200px' }, [
+          h('div', { ref: indicator, class: `ui-indicator ${indicator}` }),
+          ...labels.map((label) =>
+            h('button', { class: 'row', style: 'display: block; height: 30px' }, label),
+          ),
+        ])
+      return () =>
+        h('div', { class: 'pair' }, [
+          list('a', 'aEl', ['In A']),
+          h('p', { class: 'heading', style: 'margin: 0; height: 24px' }, 'Heading'),
+          list('b', 'bEl', ['B first', 'In B']),
+        ])
+    },
+  })
+  const screen = await render(Pair)
+  const aEl = document.querySelector<HTMLElement>('.aEl')!
+  const bEl = document.querySelector<HTMLElement>('.bEl')!
+  await userEvent.hover(screen.getByText('In A'))
+  await vi.waitFor(() => expect(getComputedStyle(aEl).opacity).toBe('1'))
+  // Past the middle: the copy glides to B, under the heading.
+  await userEvent.hover(screen.getByText('Heading'), { position: { x: 20, y: 21 } })
+  await underHeading(document.querySelector<HTMLElement>('.heading')!)
+  // One highlight: the lists' own are hidden while the copy shows.
+  expect([shows(aEl), shows(bEl)]).toEqual([false, false])
+  await userEvent.hover(screen.getByText('In B'))
+  await vi.waitFor(() => expect(flight()).toBe(null))
+  expect(getComputedStyle(bEl).opacity).toBe('1')
+  expect(document.querySelector('[data-indicated]')?.textContent).toBe('In B')
+  // Landed, both lists isolate their highlights again.
+  expect(document.querySelector<HTMLElement>('.pair')!.style.isolation).toBe('')
+  expect(getComputedStyle(bEl.parentElement!).isolation).toBe('isolate')
+  screen.unmount()
+})
+
+test('a list left as the copy lands lets its highlight fade, and a list inside a Collapsible still passes under the heading', async () => {
+  const Pair = defineComponent({
+    setup() {
+      const a = useTemplateRef<HTMLElement>('a')
+      const b = useTemplateRef<HTMLElement>('b')
+      const aEl = useTemplateRef<HTMLElement>('aEl')
+      const bEl = useTemplateRef<HTMLElement>('bEl')
+      useHoverIndicator(a, { itemSelector: '.row', indicatorEl: aEl, group: 'side' })
+      useHoverIndicator(b, { itemSelector: '.row', indicatorEl: bEl, group: 'side' })
+      const list = (ref: string, indicator: string, labels: string[]) =>
+        h('div', { ref, style: 'position: relative; isolation: isolate; width: 200px' }, [
+          h('div', { ref: indicator, class: `ui-indicator ${indicator}` }),
+          ...labels.map((label) =>
+            h('button', { class: 'row', style: 'display: block; height: 30px' }, label),
+          ),
+        ])
+      return () =>
+        h('div', { class: 'pair' }, [
+          list('a', 'aEl', ['In A']),
+          h('p', { class: 'heading', style: 'margin: 0; height: 24px' }, 'Heading'),
+          h(Collapsible, { open: true }, { default: () => list('b', 'bEl', ['In B']) }),
+          h('p', { class: 'away', style: 'margin: 0; height: 30px' }, 'Away'),
+        ])
+    },
+  })
+  const screen = await render(Pair)
+  const bEl = document.querySelector<HTMLElement>('.bEl')!
+  await userEvent.hover(screen.getByText('In A'))
+  await vi.waitFor(() =>
+    expect(getComputedStyle(document.querySelector('.aEl')!).opacity).toBe('1'),
+  )
+  await userEvent.hover(screen.getByText('Heading'), { position: { x: 20, y: 21 } })
+  await underHeading(document.querySelector<HTMLElement>('.heading')!)
+  // Into B and out again before the copy lands: nothing holds it visible, so it fades.
+  await userEvent.hover(screen.getByText('In B'))
+  await userEvent.hover(screen.getByText('Away'))
+  await vi.waitFor(() => expect(flight()).toBe(null))
+  await vi.waitFor(() => expect(getComputedStyle(bEl).opacity).toBe('0'))
+  screen.unmount()
+})
+
+test('lists in a group move the highlight as one list: it changes list past the gap middle, and drift there cannot flip it', async () => {
   const Pair = defineComponent({
     setup() {
       const a = useTemplateRef<HTMLElement>('a')
@@ -252,38 +377,221 @@ test('a highlight handed to a neighbour never paints over what lies between the 
       return () =>
         h('div', [
           list('a', 'aEl', ['In A']),
-          h('p', { class: 'heading', style: 'margin: 0; height: 24px' }, 'Heading'),
-          list('b', 'bEl', ['B first', 'In B']),
+          h('p', { style: 'margin: 0; height: 24px' }, 'Heading'),
+          h('div', { style: 'display: flex' }, [
+            list('b', 'bEl', ['B first', 'B last']),
+            h('p', { style: 'margin: 0; padding: 8px' }, 'Beside'),
+          ]),
         ])
     },
   })
   const screen = await render(Pair)
+  const aEl = document.querySelector<HTMLElement>('.aEl')!
+  const bEl = document.querySelector<HTMLElement>('.bEl')!
+  const opacity = (el: HTMLElement) => Number(getComputedStyle(el).opacity)
+  const aTop = screen.getByText('In A').element().getBoundingClientRect().top
+  const bTop = screen.getByText('B first').element().getBoundingClientRect().top
   await userEvent.hover(screen.getByText('In A'))
+  await vi.waitFor(() => expect(opacity(aEl)).toBe(1))
+  // The one highlight that shows, wherever it is drawn.
+  const top = () => {
+    const all = highlights()
+    expect(all.length).toBe(1)
+    return all[0]!.getBoundingClientRect().top
+  }
+  // Into the gap, short of the middle: it stays on A's row.
+  await userEvent.hover(screen.getByText('Heading'), { position: { x: 20, y: 6 } })
+  await frames(10)
+  expect(Math.abs(top() - aTop)).toBeLessThan(1)
+  expect(document.querySelector('[data-indicated]')?.textContent).toBe('In A')
+  // Resting at the middle with a hand's drift: it stays put, never bouncing.
+  for (const y of [11.5, 12.5, 11.5, 12.5, 12, 13, 11]) {
+    await userEvent.hover(screen.getByText('Heading'), { position: { x: 20, y } })
+    await frames(3)
+    expect(Math.abs(top() - aTop)).toBeLessThan(1)
+  }
+  // Past the middle: on B's facing row, never faster than a row-to-row glide.
+  // Fastest step per frame, measured on every frame while it glides.
+  let fastest = 0
+  let recording = true
+  let was = top()
+  const record = () => {
+    const now = top()
+    fastest = Math.max(fastest, Math.abs(now - was))
+    was = now
+    if (recording) requestAnimationFrame(record)
+  }
+  requestAnimationFrame(record)
+  await userEvent.hover(screen.getByText('Heading'), { position: { x: 20, y: 18 } })
+  await frames(30)
+  recording = false
+  await vi.waitFor(() => expect(Math.abs(top() - bTop)).toBeLessThan(1))
+  expect(fastest).toBeLessThan(20)
+  expect(document.querySelector('[data-indicated]')?.textContent).toBe('B first')
+  // The pointer arrives and moves on: B's own takes over, never two.
+  await userEvent.hover(screen.getByText('B last'))
+  await vi.waitFor(() => expect(flight()).toBe(null))
+  expect(document.querySelector('[data-indicated]')?.textContent).toBe('B last')
+  expect([shows(aEl), shows(bEl)]).toEqual([false, true])
+  // Out sideways, towards no neighbour: it stays a moment, then fades.
+  await userEvent.hover(screen.getByText('Beside'))
+  await new Promise((r) => setTimeout(r, 60))
+  expect(opacity(bEl)).toBeGreaterThan(0.9)
+  await vi.waitFor(() => expect(opacity(bEl)).toBe(0))
+  screen.unmount()
+})
+
+test('turning back mid-crossing, the list left takes the highlight back from where it is', async () => {
+  const Pair = defineComponent({
+    setup() {
+      const a = useTemplateRef<HTMLElement>('a')
+      const b = useTemplateRef<HTMLElement>('b')
+      const aEl = useTemplateRef<HTMLElement>('aEl')
+      const bEl = useTemplateRef<HTMLElement>('bEl')
+      useHoverIndicator(a, { itemSelector: '.row', indicatorEl: aEl, group: 'side' })
+      useHoverIndicator(b, { itemSelector: '.row', indicatorEl: bEl, group: 'side' })
+      const list = (ref: string, indicator: string, label: string) =>
+        h('div', { ref, style: 'position: relative; isolation: isolate; width: 200px' }, [
+          h('div', { ref: indicator, class: `ui-indicator ${indicator}` }),
+          h('button', { class: 'row', style: 'display: block; height: 30px' }, label),
+        ])
+      return () =>
+        h('div', [
+          list('a', 'aEl', 'In A'),
+          h('p', { style: 'margin: 0; height: 24px' }, 'Heading'),
+          list('b', 'bEl', 'In B'),
+        ])
+    },
+  })
+  const screen = await render(Pair)
+  const aEl = document.querySelector<HTMLElement>('.aEl')!
+  const bEl = document.querySelector<HTMLElement>('.bEl')!
+  const opacity = (el: HTMLElement) => Number(getComputedStyle(el).opacity)
+  await userEvent.hover(screen.getByText('In A'))
+  await vi.waitFor(() => expect(opacity(aEl)).toBe(1))
+  await userEvent.hover(screen.getByText('Heading'), { position: { x: 20, y: 21 } })
   await vi.waitFor(() =>
-    expect(getComputedStyle(document.querySelector('.aEl')!).opacity).toBe('1'),
+    expect(document.querySelector('[data-indicated]')?.textContent).toBe('In B'),
   )
-  await userEvent.hover(screen.getByText('In B'))
-  const b = screen.getByText('In B').element().parentElement!
-  await vi.waitFor(() =>
-    expect(
-      document
-        .querySelector('.bEl')!
-        .getAnimations()
-        .some((a) => a.id === 'ui-indicator-handoff'),
-    ).toBe(true),
-  )
-  // It starts at the top edge of the lower list, a row above where it lands, never over the
-  // heading or the list above.
-  const glide = document
-    .querySelector<HTMLElement>('.bEl')!
-    .getAnimations()
-    .find((a) => a.id === 'ui-indicator-handoff')!
-  const start = String((glide.effect as KeyframeEffect).getKeyframes()[0]!.transform)
-  const dy = Number(/translate\([^,]+, (-?[\d.]+)px\)/.exec(start)![1])
-  const landed = document.querySelector<HTMLElement>('.bEl')!
-  glide.finish()
-  const top = landed.getBoundingClientRect().top + dy
-  expect(top).toBeGreaterThanOrEqual(b.getBoundingClientRect().top - 0.5)
-  expect(dy).toBeCloseTo(-30, 0)
+  // Back into A before reaching B: the copy comes back and A's own takes over.
+  await userEvent.hover(screen.getByText('In A'))
+  await vi.waitFor(() => expect(flight()).toBe(null))
+  expect(document.querySelector('[data-indicated]')?.textContent).toBe('In A')
+  expect(document.querySelectorAll('[data-indicated]').length).toBe(1)
+  expect([opacity(aEl), opacity(bEl)]).toEqual([1, 0])
+  screen.unmount()
+})
+
+test('a list in a scroll area hands over by what it shows: up from a pinned list, the last row in view takes it', async () => {
+  const Pair = defineComponent({
+    setup() {
+      const a = useTemplateRef<HTMLElement>('a')
+      const b = useTemplateRef<HTMLElement>('b')
+      const aEl = useTemplateRef<HTMLElement>('aEl')
+      const bEl = useTemplateRef<HTMLElement>('bEl')
+      useHoverIndicator(a, { itemSelector: '.row', indicatorEl: aEl, group: 'side' })
+      useHoverIndicator(b, { itemSelector: '.row', indicatorEl: bEl, group: 'side' })
+      const list = (ref: string, indicator: string, labels: string[]) =>
+        h('div', { ref, style: 'position: relative; isolation: isolate; width: 200px' }, [
+          h('div', { ref: indicator, class: `ui-indicator ${indicator}` }),
+          ...labels.map((label) =>
+            h('button', { class: 'row', style: 'display: block; height: 30px' }, label),
+          ),
+        ])
+      const rows = Array.from({ length: 12 }, (_, i) => `A${i + 1}`)
+      return () =>
+        h('div', [
+          h('div', { style: 'height: 120px; overflow: auto' }, [list('a', 'aEl', rows)]),
+          h('p', { style: 'margin: 0; height: 16px' }, 'Gap'),
+          list('b', 'bEl', ['Pinned']),
+        ])
+    },
+  })
+  const screen = await render(Pair)
+  const bEl = document.querySelector<HTMLElement>('.bEl')!
+  await userEvent.hover(screen.getByText('Pinned'))
+  await vi.waitFor(() => expect(getComputedStyle(bEl).opacity).toBe('1'))
+  // Past the gap's midpoint upwards: A4 is the last row the scroll area shows, not A12.
+  await userEvent.hover(screen.getByText('Gap'), { position: { x: 20, y: 3 } })
+  await vi.waitFor(() => expect(document.querySelector('[data-indicated]')?.textContent).toBe('A4'))
+  expect(document.querySelectorAll('[data-indicated]').length).toBe(1)
+  screen.unmount()
+})
+
+// A sidebar of three sections. The old handoff worked a pair of lists at a time: a quick pointer
+// left the second list before the highlight had reached it, and the highlight jumped.
+test('a pointer sweeping through several lists moves one highlight, never cut short', async () => {
+  const names = ['a', 'b', 'c']
+  const Side = defineComponent({
+    setup() {
+      for (const n of names)
+        useHoverIndicator(useTemplateRef<HTMLElement>(n), {
+          itemSelector: '.row',
+          indicatorEl: useTemplateRef<HTMLElement>(`${n}El`),
+          group: 'side',
+        })
+      const list = (n: string, count: number) =>
+        h('div', { ref: n, style: 'position: relative; isolation: isolate; width: 200px' }, [
+          h('div', { ref: `${n}El`, class: `ui-indicator ${n}El` }),
+          ...Array.from({ length: count }, (_, i) =>
+            h('button', { class: 'row', style: 'display: block; height: 32px' }, `${n}${i + 1}`),
+          ),
+        ])
+      return () =>
+        h('div', [
+          list('a', 4),
+          h('p', { style: 'margin: 0; height: 44px' }, 'Teams'),
+          list('b', 2),
+          h('p', { style: 'margin: 0; height: 44px' }, 'Projects'),
+          list('c', 6),
+        ])
+    },
+  })
+  const screen = await render(Side)
+  const at = (y: number) =>
+    userEvent.hover(screen.getByText('a1'), { position: { x: 20, y }, force: true } as never)
+  // Every frame: how many highlights show, and how far the one that shows moved.
+  let recording = false
+  let two = 0
+  let none = 0
+  let jump = 0
+  let was: number | undefined
+  const record = () => {
+    if (recording) {
+      const all = highlights()
+      if (all.length > 1) two++
+      if (!all.length) none++
+      const top = all[0]?.getBoundingClientRect().top
+      if (top !== undefined && was !== undefined) jump = Math.max(jump, Math.abs(top - was))
+      was = top
+    }
+    requestAnimationFrame(record)
+  }
+  requestAnimationFrame(record)
+  // Lists at 0-128, 172-236 and 280-472: down through all three and back, 30 px a move.
+  for (const [from, to] of [
+    [48, 400],
+    [400, 48],
+  ] as const) {
+    await at(from)
+    await vi.waitFor(() => expect(highlights().length).toBe(1))
+    await frames(20)
+    was = undefined
+    recording = true
+    const steps = Math.abs(to - from) / 32
+    for (let i = 1; i <= steps; i++) await at(from + ((to - from) * i) / steps)
+    await vi.waitFor(() => expect(flight()).toBe(null))
+    recording = false
+    expect([two, none]).toEqual([0, 0])
+    // It travels the whole way: a cut-short glide showed as a jump of a section or more.
+    expect(jump).toBeLessThan(80)
+    // Landed on the row under the pointer, the list's own showing.
+    const row = Math.floor((to - 280 >= 0 ? to - 280 : to) / 32) + 1
+    expect(document.querySelector('[data-indicated]')?.textContent).toBe(
+      `${to >= 280 ? 'c' : 'a'}${row}`,
+    )
+    const on = document.querySelector('[data-indicated]')!.getBoundingClientRect().top
+    expect(Math.abs(highlights()[0]!.getBoundingClientRect().top - on)).toBeLessThan(1)
+  }
   screen.unmount()
 })

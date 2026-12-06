@@ -92,7 +92,7 @@ test('single selection slides the highlight from the last selected row to the ne
   const second = document.querySelectorAll<HTMLElement>('[role="treeitem"]')[1]!
   await userEvent.click(second)
   const highlight = second.querySelector<HTMLElement>('.ui-tree-row-highlight')!
-  await vi.waitFor(() => expect(highlight.dataset.from).toBe('near'))
+  await vi.waitFor(() => expect(highlight.dataset.from).toBe(''))
   expect(parseFloat(highlight.style.getPropertyValue('--ui-tree-highlight-from'))).toBeLessThan(0)
   expect(rowByLabel('Fruits')!.querySelector('.ui-tree-row-highlight')).toBeNull()
 })

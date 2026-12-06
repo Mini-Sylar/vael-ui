@@ -28,13 +28,16 @@ export interface UseHoverIndicatorOptions {
   indicator?: MaybeRefOrGetter<IndicatorMode | undefined>
   /** The indicator element. A spring writes to it directly each frame; without it, a spring falls back to the glide. */
   indicatorEl?: ElRef<HTMLElement | null>
-  /** Lists sharing a group hand the highlight over: moving straight from one into a neighbour, it glides across instead of fading out and in. MenuList and Tree use `'menu-list'` and `'tree'`. */
-  group?: string
+  /** Lists sharing a group hand the highlight over: moving straight from one into a neighbour, it glides across instead of fading out and in. `false` or unset keeps it in this list. */
+  group?: MaybeRefOrGetter<string | false | undefined>
 }
 
 const MARK = 'data-indicated'
 let instances = 0
 const DISABLED = ':disabled, [aria-disabled="true"], [data-disabled]'
+// A row a scroll area shows: its middle is inside `box`.
+const inside = (r: DOMRect, box: DOMRect) =>
+  r.top + r.height / 2 >= box.top && r.top + r.height / 2 <= box.bottom
 
 /**
  * A hover highlight that slides between rows: the row under a mouse or pen, or else the row with
@@ -122,8 +125,51 @@ export function useHoverIndicator(
   // Lists in a group hand the highlight over; that code loads only for them, and only in a browser
   // (a server render would start an import that outlives it).
   let handoff: typeof import('./hoverHandoff') | undefined
-  if (options.group && typeof window !== 'undefined')
-    void loadHoverHandoff().then((kit) => (handoff = kit))
+  let unjoin: (() => void) | undefined
+  let entry: import('./hoverHandoff').HoverList | undefined
+  const letGo = () => pointerInside || mark(null)
+  // A pointer on its way in from a neighbour: the edge row nearest it, highlighted ahead of it.
+  function edge(edge: 'first' | 'last', within: DOMRect) {
+    const list = listEl.value
+    if (!list || toValue(options.enabled) === false || dragging()) return null
+    const rows = [...list.querySelectorAll<HTMLElement>(options.itemSelector)].filter(
+      (row) =>
+        !row.matches(DISABLED) &&
+        (!options.scope || row.closest(options.scope) === list) &&
+        row.getClientRects().length > 0 &&
+        inside(row.getBoundingClientRect(), within),
+    )
+    return (edge === 'first' ? rows[0] : rows.at(-1)) ?? null
+  }
+  function take(at: 'first' | 'last', within: DOMRect) {
+    const row = edge(at, within)
+    if (row) mark(row)
+    return !!row
+  }
+  if (typeof window !== 'undefined')
+    watch(
+      () => !!toValue(options.group),
+      (grouped) =>
+        grouped &&
+        !handoff &&
+        void loadHoverHandoff().then((kit) => {
+          if (gone) return
+          handoff = kit
+          entry = {
+            group: () => toValue(options.group),
+            list: () => listEl.value,
+            indicator: indicatorOf,
+            edge,
+            take,
+            marked: () => current,
+            inside: () => pointerInside,
+            moves: () => kit.moves(options, provided?.value),
+            letGo,
+          }
+          unjoin = kit.hoverJoin(entry)
+        }),
+      { immediate: true },
+    )
 
   // Rows a drag is moving (a Sortable inside the list) aren't hovered: the highlight stands down.
   const dragging = () =>
@@ -136,10 +182,9 @@ export function useHoverIndicator(
       if (dragging()) return mark(null)
       const row = rowOf(event.target)
       if (row) {
-        const arriving = !current
         mark(row)
-        if (arriving && listEl.value)
-          handoff?.receive(options, provided?.value, listEl.value, row, indicatorOf)
+        // In a group, the highlight comes over from the list that shows it.
+        if (entry && toValue(options.group)) handoff?.enter(entry)
         return
       }
       // Between rows (a gap, a group label, a separator) it keeps the last one and glides on from
@@ -149,9 +194,11 @@ export function useHoverIndicator(
     pointerleave(event: PointerEvent) {
       if (event.pointerType === 'touch') return
       pointerInside = false
-      const shown = current && indicatorOf()
-      if (shown && listEl.value) handoff?.release(options.group!, listEl.value, shown)
-      mark(focusedRow())
+      const focused = focusedRow()
+      // In a group it stays a moment, as between rows, and can go on to a neighbour.
+      if (current && indicatorOf() && toValue(options.group) && handoff && entry && !focused)
+        return handoff.leave(entry, event)
+      mark(focused)
     },
     // Keyboard focus always wins, even with the pointer resting in the list: arrow keys move the
     // highlight with them. Pointer focus isn't :focus-visible, so a click leaves the hover alone.
@@ -182,6 +229,7 @@ export function useHoverIndicator(
     current = null
     gone = true
     later.stop()
+    unjoin?.()
   })
   watch(
     () => toValue(options.enabled),
@@ -189,4 +237,53 @@ export function useHoverIndicator(
   )
 
   return indicator
+}
+
+/**
+ * @internal The current page's highlight handed between lists in a group (MenuList, Tree): `leave`
+ * with where it showed, read before the DOM changes; `arrive` once the new one is in place.
+ */
+export function usePageHandoff(
+  group: MaybeRefOrGetter<string | false | undefined>,
+  motion: () => unknown,
+  list: ElRef<HTMLElement | null>,
+  highlight: () => HTMLElement | null,
+) {
+  const provided = injectDefaults()
+  // Off with the component's or the provider's motion, or with instant indicators.
+  const live = () =>
+    (motion() ?? provided?.value.motion) === false || provided?.value.indicator === 'instant'
+      ? undefined
+      : toValue(group) || undefined
+  let kit: typeof import('./hoverHandoff') | undefined
+  let leaveGroup: (() => void) | undefined
+  if (typeof window !== 'undefined')
+    watch(
+      () => !!toValue(group),
+      (grouped) =>
+        grouped &&
+        !kit &&
+        void loadHoverHandoff().then((k) => {
+          if (disposed) return
+          kit = k
+          leaveGroup = k.pageJoin({ group: live, list: () => list.value, highlight })
+        }),
+      { immediate: true },
+    )
+  // Unmounted before the handoff code loaded: it never joins.
+  let disposed = false
+  onScopeDispose(() => {
+    disposed = true
+    leaveGroup?.()
+  })
+  return {
+    leave(rect: DOMRect) {
+      const name = live()
+      if (name && list.value) kit?.pageLeave(name, list.value, rect)
+    },
+    arrive() {
+      const name = live()
+      if (name && list.value) kit?.pageArrive(name, list.value, highlight)
+    },
+  }
 }
