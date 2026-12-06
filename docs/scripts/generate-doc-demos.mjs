@@ -138,22 +138,6 @@ function injectVaporMarker(source) {
   return source.replace(scriptSetupRe, (full, attrs) => `<script setup${attrs} vapor>`)
 }
 
-// Volar's vapor-mode template checker always validates a v-x binding against
-// the classic (el, DirectiveBinding<T>) overload, never v-draggable's actual
-// getter-based Vapor overload — so a non-primitive value errors there even
-// though it's correct at runtime. See skill.md's "Known toolchain gaps".
-function suppressKnownVaporDirectiveGaps(source) {
-  // Matches a whole opening tag, however its attributes wrap across lines —
-  // a formatter is free to rewrap `v-draggable=` onto its own line at any
-  // point, so this can't assume it shares a line with the tag start. The
-  // comment always precedes the TAG START, never sits between attributes
-  // (an HTML comment mid-attribute-list is invalid markup).
-  return source.replace(/^(\s*)(<[a-zA-Z][a-zA-Z0-9]*\b[\s\S]*?>)/gm, (full, indent, tag) => {
-    if (!/\sv-draggable=/.test(tag)) return full
-    return `${indent}<!-- @vue-expect-error known Volar vapor-directive typecheck gap, see generate-doc-demos.mjs -->\n${full}`
-  })
-}
-
 // Every name the Vapor build exports moves to 'vael-ui/vapor', as the guide
 // tells users to do. Shared composables resolve to the same files either way,
 // and `import type` lines are untouched: vapor's .d.ts re-exports the same types.
@@ -220,9 +204,7 @@ function emitExample(id, allIds, sourceFor, vaporExportNames, state) {
       state.copiedVdom.add(partId)
     }
     if (eligible && !state.copiedVapor.has(partId)) {
-      const vaporSource = suppressKnownVaporDirectiveGaps(
-        rewriteToVapor(injectVaporMarker(source), vaporExportNames),
-      )
+      const vaporSource = rewriteToVapor(injectVaporMarker(source), vaporExportNames)
       writeIfChanged(join(OUT_VAPOR_DIR, partDir, `${partFile}.vue`), vaporSource)
       state.copiedVapor.add(partId)
     }

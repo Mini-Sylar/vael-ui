@@ -31,7 +31,7 @@
     "stress": "node packages/scripts/motion-stress/run.mjs"
   },
   "devDependencies": {
-    "@changesets/changelog-github": "^2.0.0",
+    "@changesets/changelog-github": "^2.0.1",
     "@changesets/cli": "^3.1.0",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
@@ -55,5 +55,5 @@
       "oxfmt"
     ]
   },
-  "packageManager": "pnpm@12.25.1"
+  "packageManager": "pnpm@12.26.0"
 }

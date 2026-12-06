@@ -200,8 +200,8 @@
     "vitest": "^5.1.2",
     "vitest-browser-vue": "^3.1.0",
     "vue": "3.6.0-rc.18",
-    "vue-component-type-helpers": "3.3.14",
-    "vue-tsc": "3.3.14"
+    "vue-component-type-helpers": "3.4.0",
+    "vue-tsc": "3.4.0"
   },
   "peerDependencies": {
     "@nuxt/kit": "^3.0.0 || ^4.0.0",

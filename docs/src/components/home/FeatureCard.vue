@@ -1,7 +1,7 @@
 <template>
   <component
     :is="to ? RouterLink : 'article'"
-    :to="to"
+    :to="to!"
     class="feature-card"
     :class="{ 'feature-card--link': to }"
   >
