@@ -1,6 +1,7 @@
 import { computed, reactive, shallowRef } from 'vue'
 import type { WritableComputedRef } from 'vue'
-import { tryOnMounted, tryOnScopeDispose, useEventListener } from '@vueuse/core'
+import { tryOnMounted, tryOnScopeDispose } from '@vueuse/core'
+import { useListeners } from './listen'
 import type { ElRef } from './dom'
 
 type Edges = { left: boolean; right: boolean; top: boolean; bottom: boolean }
@@ -67,19 +68,19 @@ export function useScrollState(
     top.value = y
   }
 
-  useEventListener(
-    el,
-    'scroll',
-    (event: Event) => {
-      measure()
-      isScrolling.value = true
-      clearTimeout(idle)
-      idle = setTimeout(stop, 200)
-      onScroll?.(event)
-    },
-    { passive: true },
-  )
-  useEventListener(el, 'scrollend', stop, { passive: true })
+  useListeners(el, {
+    scroll: [
+      (event: Event) => {
+        measure()
+        isScrolling.value = true
+        clearTimeout(idle)
+        idle = setTimeout(stop, 200)
+        onScroll?.(event)
+      },
+      { passive: true },
+    ],
+    scrollend: [stop, { passive: true }],
+  })
   tryOnMounted(measure)
   tryOnScopeDispose(() => clearTimeout(idle))
 

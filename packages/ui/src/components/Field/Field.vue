@@ -1,22 +1,29 @@
 <template>
-  <div ref="root" :class="rootPart.class" :style="[labelVars, rootPart.style]" v-bind="dataAttrs">
-    <div :class="controlPart.class" :style="[controlPart.style, controlVars]">
+  <div ref="root" :class="part.root.class" :style="[labelVars, part.root.style]" v-bind="dataAttrs">
+    <div :class="part.control.class" :style="[part.control.style, controlVars]">
       <label
         v-if="label || $slots.label"
         :for="controlId"
         :id="labelId"
-        :class="labelPart.class"
-        :style="labelPart.style"
+        :class="part.label.class"
+        :style="part.label.style"
       >
-        <slot name="label"><span class="ui-field-label-text">{{ label }}</span></slot>
+        <slot v-if="$slots.label" name="label"
+          ><span class="ui-field-label-text">{{ label }}</span></slot
+        >
+        <span v-else class="ui-field-label-text">{{ label }}</span>
         <span v-if="required" class="ui-field-required" aria-hidden="true"></span>
       </label>
-      <div v-if="$slots.prepend || $slots.append" :class="groupPart.class" :style="groupPart.style">
+      <div
+        v-if="$slots.prepend || $slots.append"
+        :class="part.group.class"
+        :style="part.group.style"
+      >
         <span
           v-if="$slots.prepend"
           :ref="prependCell.setEl"
-          :class="prependPart.class"
-          :style="prependPart.style"
+          :class="part.prepend.class"
+          :style="part.prepend.style"
           :data-mixed="prependCell.mixed.value || undefined"
           @mousedown="onCellMousedown"
           ><FieldCellScope><slot name="prepend" /></FieldCellScope
@@ -25,9 +32,9 @@
         <span
           v-if="$slots.append"
           :ref="appendCell.setEl"
-          :class="appendPart.class"
+          :class="part.append.class"
           :data-mixed="appendCell.mixed.value || undefined"
-          :style="appendPart.style"
+          :style="part.append.style"
           @mousedown="onCellMousedown"
           ><FieldCellScope><slot name="append" /></FieldCellScope
         ></span>
@@ -37,25 +44,30 @@
     <p
       v-if="description || $slots.description"
       :id="descriptionId"
-      :class="descriptionPart.class"
-      :style="descriptionPart.style"
+      :class="part.description.class"
+      :style="part.description.style"
     >
       <slot name="description">{{ description }}</slot>
     </p>
-    <Transition name="ui-field-error">
-      <p v-if="error" :id="errorId" :class="errorPart.class" :style="errorPart.style">
+    <BaseTransition
+      v-if="everErrored()"
+      v-bind="transitionProps({ name: 'ui-field-error', appear: errorLater })"
+    >
+      <p v-if="error" :id="errorId" :class="part.error.class" :style="part.error.style">
         <slot name="error" :error="error">{{ error }}</slot>
       </p>
-    </Transition>
+    </BaseTransition>
   </div>
 </template>
 
 <!-- Owns presentation + ARIA wiring; label inside control for overlap on float/inset placements; #prepend/#append wrap the control in a joined row -->
 <script setup lang="ts">
+import type { ElementAttrs } from '../../attrs'
 import './Field.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
 import {
+  BaseTransition,
   computed,
   onBeforeUnmount,
   provide,
@@ -65,6 +77,7 @@ import {
   useTemplateRef,
   watchEffect,
 } from 'vue'
+import { transitionProps } from '../../motion/transitionProps'
 import { useSlotPresence } from '../../composables/dom'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { ShallowRef } from 'vue'
@@ -77,46 +90,48 @@ import { useStateMotion } from '../../motion/useStateMotion'
 import type { FieldMotion } from '../../motion/types'
 
 const props = withDefaults(
-  defineProps<{
-    /** Label text, linked to the wrapped control. */
-    label?: string
-    /** Help text below the control, linked via `aria-describedby`. */
-    description?: string
-    /** Error message, linked to the control with `aria-describedby`. */
-    error?: string
-    /** Shows a required marker and sets `aria-required` on the wrapped control. */
-    required?: boolean
-    /** Disables the wrapped control. */
-    disabled?: boolean
-    /**
-     * `'top'` stacks above the control; `'float'` overlays its edge, moving up on focus or fill; `'inset'` sits inside it; `'start'`/`'end'` sit before/after it on the same line. With `'start'`/`'end'`, add `attached` to join the label to the control as one box, and `labelWidth` to line up a column of fields.
-     * @default 'top'
-     */
-    labelPlacement?: 'top' | 'float' | 'inset' | 'start' | 'end'
-    /** Draws a `start`/`end` label as a muted cell that shares the control's border. It stays the real `<label>`. Controls without a bordered frame (Switch, Slider…) keep a plain side label. Has no effect with `top`, `float` or `inset`. @default false */
-    attached?: boolean
-    /** Width of a `start`/`end` label: a number is pixels, a string any CSS length (`'8rem'`). Give fields the same width to line up their controls, or set `--ui-field-label-width` once on a parent. An `attached` label truncates with an ellipsis when its text is wider. @default 'max-content' */
-    labelWidth?: number | string
-    /** Aligns a `start`/`end` label's text. Use `'end'` for right-aligned form labels that sit next to the control. @default 'start' */
-    labelAlign?: 'start' | 'end'
-    /**
-     * How it moves: its parts' appearance (`{ initial: { label: { opacity: 0, y: 4 } } }`) and its
-     * states (`{ states: { invalid: { control: { x: [0, -6, 6, 0] } } } }`). `false` turns its own
-     * animation off.
-     */
-    motion?: FieldMotion
-    /** Class and style overrides for each part. Joined cells (an `attached` label, `#prepend`, `#append`) take their colors from `--ui-field-cell-bg` and `--ui-field-cell-color`. */
-    ui?: Partial<{
-      root: UiPartValue
-      label: UiPartValue
-      control: UiPartValue
-      group: UiPartValue
-      prepend: UiPartValue
-      append: UiPartValue
-      description: UiPartValue
-      error: UiPartValue
-    }>
-  }>(),
+  defineProps<
+    {
+      /** Label text, linked to the wrapped control. */
+      label?: string
+      /** Help text below the control, linked via `aria-describedby`. */
+      description?: string
+      /** Error message, linked to the control with `aria-describedby`. */
+      error?: string
+      /** Shows a required marker and sets `aria-required` on the wrapped control. */
+      required?: boolean
+      /** Disables the wrapped control. */
+      disabled?: boolean
+      /**
+       * `'top'` stacks above the control; `'float'` overlays its edge, moving up on focus or fill; `'inset'` sits inside it; `'start'`/`'end'` sit before/after it on the same line. With `'start'`/`'end'`, add `attached` to join the label to the control as one box, and `labelWidth` to line up a column of fields.
+       * @default 'top'
+       */
+      labelPlacement?: 'top' | 'float' | 'inset' | 'start' | 'end'
+      /** Draws a `start`/`end` label as a muted cell that shares the control's border. It stays the real `<label>`. Controls without a bordered frame (Switch, Slider…) keep a plain side label. Has no effect with `top`, `float` or `inset`. @default false */
+      attached?: boolean
+      /** Width of a `start`/`end` label: a number is pixels, a string any CSS length (`'8rem'`). Give fields the same width to line up their controls, or set `--ui-field-label-width` once on a parent. An `attached` label truncates with an ellipsis when its text is wider. @default 'max-content' */
+      labelWidth?: number | string
+      /** Aligns a `start`/`end` label's text. Use `'end'` for right-aligned form labels that sit next to the control. @default 'start' */
+      labelAlign?: 'start' | 'end'
+      /**
+       * How it moves: its parts' appearance (`{ initial: { label: { opacity: 0, y: 4 } } }`) and its
+       * states (`{ states: { invalid: { control: { x: [0, -6, 6, 0] } } } }`). `false` turns its own
+       * animation off.
+       */
+      motion?: FieldMotion
+      /** Class and style overrides for each part. Joined cells (an `attached` label, `#prepend`, `#append`) take their colors from `--ui-field-cell-bg` and `--ui-field-cell-color`. */
+      ui?: Partial<{
+        root: UiPartValue
+        label: UiPartValue
+        control: UiPartValue
+        group: UiPartValue
+        prepend: UiPartValue
+        append: UiPartValue
+        description: UiPartValue
+        error: UiPartValue
+      }>
+    } & /* @vue-ignore */ ElementAttrs<'disabled' | 'required'>
+  >(),
   // Absent must read as unset, not `false` (Vue's boolean casting would turn motion off).
   { labelPlacement: 'top', attached: false, labelAlign: 'start', motion: undefined },
 )
@@ -155,14 +170,18 @@ const describedBy = computed(() => {
   if (props.error) ids.push(errorId)
   return ids.length ? ids.join(' ') : undefined
 })
-const isInvalid = computed(() => !!props.error)
+const isInvalid = () => !!props.error
+// The error's Transition mounts with the first error; one that comes later enters as before.
+const errorLater = !props.error
+let erroredOnce = false
+const everErrored = () => (erroredOnce ||= !!props.error)
 
 provide<FieldContext>(fieldKey, {
   controlId,
   labelId,
   hasLabel: () => !!(props.label || slots.label),
   describedBy: () => describedBy.value,
-  invalid: () => isInvalid.value,
+  invalid: () => isInvalid(),
   required: () => !!props.required,
   disabled: () => !!props.disabled,
   reportFocus: (value) => {
@@ -268,9 +287,9 @@ const controlVars = computed(() => ({
   '--ui-field-prepend-width': `${prependWidth.value}px`,
 }))
 
-const isSide = computed(() => props.labelPlacement === 'start' || props.labelPlacement === 'end')
+const isSide = () => props.labelPlacement === 'start' || props.labelPlacement === 'end'
 const labelVars = computed(() =>
-  isSide.value && props.labelWidth != null
+  isSide() && props.labelWidth != null
     ? {
         '--ui-field-label-width':
           typeof props.labelWidth === 'number' ? `${props.labelWidth}px` : props.labelWidth,
@@ -278,43 +297,49 @@ const labelVars = computed(() =>
     : undefined,
 )
 
-const isAttached = computed(() => isSide.value && props.attached)
-const joinStart = computed(
-  () => hasSlot('prepend') || (isAttached.value && props.labelPlacement === 'start'),
-)
-const joinEnd = computed(
-  () => hasSlot('append') || (isAttached.value && props.labelPlacement === 'end'),
-)
+const isAttached = () => isSide() && props.attached
+const joinStart = () => hasSlot('prepend') || (isAttached() && props.labelPlacement === 'start')
+const joinEnd = () => hasSlot('append') || (isAttached() && props.labelPlacement === 'end')
 
 const dataAttrs = computed(() => ({
   'data-placement': props.labelPlacement,
-  'data-attached': isAttached.value || undefined,
-  'data-joined': joinStart.value || joinEnd.value || undefined,
-  'data-join-start': joinStart.value || undefined,
-  'data-join-end': joinEnd.value || undefined,
-  'data-label-align': isSide.value ? props.labelAlign : undefined,
-  'data-invalid': isInvalid.value || undefined,
+  'data-attached': isAttached() || undefined,
+  'data-joined': joinStart() || joinEnd() || undefined,
+  'data-join-start': joinStart() || undefined,
+  'data-join-end': joinEnd() || undefined,
+  'data-label-align': isSide() ? props.labelAlign : undefined,
+  'data-invalid': isInvalid() || undefined,
   'data-disabled': props.disabled || undefined,
 }))
 
 const root = useTemplateRef<HTMLElement>('root')
 // What the control reports once it's set up, written on the element: no re-render for it.
+// Only what changed is written, so a fresh field with nothing to report touches no attribute.
+let writtenTo: HTMLElement | undefined
+const written: Record<string, string | undefined> = {}
 watchEffect(
   () => {
     const el = root.value
     if (!el) return
-    const reported = {
-      'data-frameless': (joinStart.value || joinEnd.value) && !frames.value.length,
-      'data-frame-size': frames.value[0]?.(),
-      'data-focused': focused.value,
-      'data-filled': filled.value,
+    if (el !== writtenTo) {
+      writtenTo = el
+      for (const name in written) delete written[name]
     }
-    for (const [name, value] of Object.entries(reported))
-      if (value) el.setAttribute(name, String(value))
-      else el.removeAttribute(name)
+    const frameless = (joinStart() || joinEnd()) && !frames.value.length
+    const size = frames.value[0]?.()
+    write(el, 'data-frameless', frameless ? 'true' : undefined)
+    write(el, 'data-frame-size', size ? String(size) : undefined)
+    write(el, 'data-focused', focused.value ? 'true' : undefined)
+    write(el, 'data-filled', filled.value ? 'true' : undefined)
   },
   { flush: 'post' },
 )
+function write(el: HTMLElement, name: string, value: string | undefined) {
+  if (written[name] === value) return
+  written[name] = value
+  if (value === undefined) el.removeAttribute(name)
+  else el.setAttribute(name, value)
+}
 const parts = useStateMotion({
   key: 'field',
   mainPart: 'root',
@@ -328,7 +353,7 @@ const parts = useStateMotion({
     error: '.ui-field-error',
   },
   states: () => ({
-    invalid: isInvalid.value,
+    invalid: isInvalid(),
     disabled: !!props.disabled,
     focus: focused.value,
   }),
@@ -338,16 +363,20 @@ const themedUi = useThemedUi(
   (theme) => theme.field,
   () => props.ui,
 )
-const rootPart = computed(() => resolveUiPart(cx, themedUi()?.root, 'ui-field'))
-const controlPart = computed(() => resolveUiPart(cx, themedUi()?.control, 'ui-field-control'))
-const labelPart = computed(() => resolveUiPart(cx, themedUi()?.label, 'ui-field-label'))
-const groupPart = computed(() => resolveUiPart(cx, themedUi()?.group, 'ui-field-group'))
-const prependPart = computed(() => resolveUiPart(cx, themedUi()?.prepend, 'ui-field-prepend'))
-const appendPart = computed(() => resolveUiPart(cx, themedUi()?.append, 'ui-field-append'))
-const descriptionPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.description, 'ui-field-description'),
-)
-const errorPart = computed(() => resolveUiPart(cx, themedUi()?.error, 'ui-field-error'))
+// Every part's class and style in one pass: they all follow the same theme and `ui`.
+const part = computed(() => {
+  const ui = themedUi()
+  return {
+    root: resolveUiPart(cx, ui?.root, 'ui-field'),
+    control: resolveUiPart(cx, ui?.control, 'ui-field-control'),
+    label: resolveUiPart(cx, ui?.label, 'ui-field-label'),
+    group: resolveUiPart(cx, ui?.group, 'ui-field-group'),
+    prepend: resolveUiPart(cx, ui?.prepend, 'ui-field-prepend'),
+    append: resolveUiPart(cx, ui?.append, 'ui-field-append'),
+    description: resolveUiPart(cx, ui?.description, 'ui-field-description'),
+    error: resolveUiPart(cx, ui?.error, 'ui-field-error'),
+  }
+})
 
 defineExpose({
   /** Root element. */

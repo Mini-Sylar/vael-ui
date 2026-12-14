@@ -201,3 +201,145 @@ test('a narrow column never clips its options', async () => {
   const root = document.querySelector<HTMLElement>('.ui-select-button')!
   expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth + 1)
 })
+
+// A pointer drag on the single SelectButton, in viewport px.
+function pointer(target: Element, type: string, x: number, init: PointerEventInit = {}) {
+  const y = target.getBoundingClientRect().top + 4
+  target.dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      composed: true,
+      pointerId: 7,
+      isPrimary: true,
+      pointerType: 'mouse',
+      button: 0,
+      clientX: x,
+      clientY: y,
+      ...init,
+    }),
+  )
+}
+const centerOf = (el: Element) => {
+  const r = el.getBoundingClientRect()
+  return r.left + r.width / 2
+}
+const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+
+test('dragging the selected option to another selects it once, on release', async () => {
+  const changes: unknown[] = []
+  const screen = await render(SelectButton, {
+    props: {
+      items: [
+        { label: 'Day', value: 'day' },
+        { label: 'Week', value: 'week' },
+        { label: 'Month', value: 'month' },
+      ],
+      modelValue: 'day',
+      onChange: (value: unknown) => changes.push(value),
+    },
+  })
+  await frame()
+  const root = screen.container.querySelector<HTMLElement>('.ui-select-button')!
+  const [day, week, month] = [...root.querySelectorAll<HTMLElement>('.ui-select-button-option')]
+  const input = day!.querySelector('input')!
+  const indicator = root.querySelector<HTMLElement>('.ui-select-button-indicator')!
+  pointer(input, 'pointerdown', centerOf(day!))
+  expect(root.hasAttribute('data-pressed')).toBe(true)
+  pointer(window.document.body, 'pointermove', centerOf(week!))
+  expect(root.hasAttribute('data-dragging')).toBe(true)
+  // It follows the pointer, less the 3px that started the drag, as wide as the option under it.
+  const box = indicator.getBoundingClientRect()
+  expect(Math.abs(box.left + box.width / 2 + 3 - centerOf(week!))).toBeLessThan(1)
+  expect(week!.hasAttribute('data-over')).toBe(true)
+  pointer(window.document.body, 'pointermove', centerOf(month!))
+  expect(changes).toEqual([])
+  pointer(window.document.body, 'pointerup', centerOf(month!) + 6)
+  expect(changes).toEqual(['month'])
+  expect(root.hasAttribute('data-dragging')).toBe(false)
+  expect(root.hasAttribute('data-pressed')).toBe(false)
+  expect(month!.hasAttribute('data-over')).toBe(false)
+  // The click a real release fires is not a click on the option under it.
+  input.click()
+  expect(changes).toEqual(['month'])
+})
+
+test('a drag let go over where it started changes nothing, and never clears', async () => {
+  const changes: unknown[] = []
+  const screen = await render(SelectButton, {
+    props: {
+      items: [
+        { label: 'Day', value: 'day' },
+        { label: 'Week', value: 'week' },
+      ],
+      modelValue: 'day',
+      onChange: (value: unknown) => changes.push(value),
+    },
+  })
+  await frame()
+  const root = screen.container.querySelector<HTMLElement>('.ui-select-button')!
+  const [day, week] = [...root.querySelectorAll<HTMLElement>('.ui-select-button-option')]
+  const input = day!.querySelector('input')!
+  pointer(input, 'pointerdown', centerOf(day!))
+  pointer(window.document.body, 'pointermove', centerOf(week!))
+  pointer(window.document.body, 'pointermove', centerOf(day!) + 2)
+  pointer(window.document.body, 'pointerup', centerOf(day!) + 2)
+  input.click()
+  expect(changes).toEqual([])
+  // It goes back to the selection.
+  await frame()
+  await frame()
+  const indicator = root.querySelector<HTMLElement>('.ui-select-button-indicator')!
+  expect(indicator.style.transitionDuration).toBe('')
+})
+
+test('a drag lands on the nearest option that is not disabled, and only starts on the selected one', async () => {
+  const screen = await render(SelectButtonFixture, {})
+  const root = screen.container.querySelector<HTMLElement>('[data-testid="single"]')!
+  const [list, grid, board] = [...root.querySelectorAll<HTMLElement>('.ui-select-button-option')]
+  // From an option that isn't selected nothing slides.
+  pointer(grid!.querySelector('input')!, 'pointerdown', centerOf(grid!))
+  expect(root.hasAttribute('data-pressed')).toBe(false)
+  pointer(window.document.body, 'pointerup', centerOf(grid!))
+
+  pointer(list!.querySelector('input')!, 'pointerdown', centerOf(list!))
+  pointer(window.document.body, 'pointermove', centerOf(board!) + 40)
+  expect(board!.hasAttribute('data-over')).toBe(false)
+  expect(grid!.hasAttribute('data-over')).toBe(true)
+  pointer(window.document.body, 'pointerup', centerOf(board!) + 40)
+  await expect.element(screen.getByTestId('single-value')).toHaveTextContent('grid')
+})
+
+test('Escape mid-drag puts it back and changes nothing', async () => {
+  const screen = await render(SelectButtonFixture, {})
+  const root = screen.container.querySelector<HTMLElement>('[data-testid="single"]')!
+  const [list, grid] = [...root.querySelectorAll<HTMLElement>('.ui-select-button-option')]
+  pointer(list!.querySelector('input')!, 'pointerdown', centerOf(list!))
+  pointer(window.document.body, 'pointermove', centerOf(grid!))
+  const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+  window.document.body.dispatchEvent(escape)
+  expect(escape.defaultPrevented).toBe(true)
+  expect(root.hasAttribute('data-dragging')).toBe(false)
+  pointer(window.document.body, 'pointerup', centerOf(grid!))
+  await expect.element(screen.getByTestId('single-value')).toHaveTextContent('list')
+})
+
+test('a cancelled drag changes nothing', async () => {
+  const screen = await render(SelectButtonFixture, {})
+  const root = screen.container.querySelector<HTMLElement>('[data-testid="single"]')!
+  const [list, grid] = [...root.querySelectorAll<HTMLElement>('.ui-select-button-option')]
+  pointer(list!.querySelector('input')!, 'pointerdown', centerOf(list!))
+  pointer(window.document.body, 'pointermove', centerOf(grid!))
+  pointer(window.document.body, 'pointercancel', centerOf(grid!))
+  expect(root.hasAttribute('data-dragging')).toBe(false)
+  await expect.element(screen.getByTestId('single-value')).toHaveTextContent('list')
+})
+
+test('multiple mode does not drag', async () => {
+  const screen = await render(SelectButtonFixture, {})
+  const root = screen.container.querySelector<HTMLElement>('[data-testid="multi"]')!
+  const [list] = [...root.querySelectorAll<HTMLElement>('.ui-select-button-option')]
+  await userEvent.click(list!.querySelector('input')!)
+  pointer(list!.querySelector('input')!, 'pointerdown', centerOf(list!))
+  expect(root.hasAttribute('data-pressed')).toBe(false)
+  pointer(window.document.body, 'pointerup', centerOf(list!))
+})

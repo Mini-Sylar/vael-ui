@@ -1,10 +1,13 @@
 // Feature code components load only when it's used: a Button with `hold`, a Toaster's swipe, a
 // Tooltip's glide. The `import()`s live here, beside the code, so both builds resolve them alike.
 export const loadButtonHold = () => import('./buttonHold')
+export const loadButtonLoading = () => import('./buttonLoading')
 export const loadToastSwipe = () => import('./toastSwipe')
 export const loadSurface = () => import('../motion/surface')
 export const loadHoverHandoff = () => import('./hoverHandoff')
 export const loadTabIndicator = () => import('./useTabIndicator')
+export const loadPopoverHover = () => import('./popoverHover')
 export const loadSubmenuGrace = () => import('./submenuGrace')
 export const loadToastStates = () => import('../motion/toastStates')
 export const loadDateText = () => import('./dateText')
+export const loadAppearance = () => import('../motion/appearance')

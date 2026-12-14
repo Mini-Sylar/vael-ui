@@ -9,27 +9,32 @@
     <div
       v-if="title || description || $slots.header"
       ref="headerEl"
-      :class="headerPart.class"
-      :style="headerPart.style"
+      :class="uiParts.header.class"
+      :style="uiParts.header.style"
     >
       <slot name="header">
-        <h3 v-if="title" ref="titleEl" :class="titlePart.class" :style="titlePart.style">
+        <h3 v-if="title" ref="titleEl" :class="uiParts.title.class" :style="uiParts.title.style">
           {{ title }}
         </h3>
         <p
           v-if="description"
           ref="descriptionEl"
-          :class="descriptionPart.class"
-          :style="descriptionPart.style"
+          :class="uiParts.description.class"
+          :style="uiParts.description.style"
         >
           {{ description }}
         </p>
       </slot>
     </div>
-    <div ref="bodyEl" :class="bodyPart.class" :style="bodyPart.style">
+    <div ref="bodyEl" :class="uiParts.body.class" :style="uiParts.body.style">
       <slot />
     </div>
-    <div v-if="$slots.footer" ref="footerEl" :class="footerPart.class" :style="footerPart.style">
+    <div
+      v-if="$slots.footer"
+      ref="footerEl"
+      :class="uiParts.footer.class"
+      :style="uiParts.footer.style"
+    >
       <slot name="footer" />
     </div>
   </component>
@@ -37,11 +42,13 @@
 
 <!-- Part naming mirrors Dialog for muscle memory. Header and footer are divs: outside a sectioning element, <header> and <footer> are page landmarks. -->
 <script setup lang="ts">
+import type { LinkAttrs } from '../../attrs'
 import './Card.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { nativeTag } from '../../composables/dom'
+import { elementOf, nativeTag } from '../../composables/dom'
 import { computed, useAttrs, useTemplateRef } from 'vue'
+import type { Component } from 'vue'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'
@@ -52,27 +59,29 @@ defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
 const props = withDefaults(
-  defineProps<{
-    /** Default header title; the `#header` slot replaces it. */
-    title?: string
-    /** Default header description; the `#header` slot replaces it. */
-    description?: string
-    /** Root tag; use `'a'` or `'button'` for a fully interactive card. @default 'div' */
-    as?: string
-    /** Adds a hover and press affordance. Always on when `as` is `'a'` or `'button'`. @default false */
-    interactive?: boolean
-    /** How it moves: its parts' appearance (`{ initial: { root: { opacity: 0, y: 8 } } }`) and, on an interactive card, its press states (`{ states: { active: { root: { scale: '0.98' } } } }`). `false` turns its own animation off. */
-    motion?: CardMotion
-    /** Class and style overrides for each part. */
-    ui?: Partial<{
-      root: UiPartValue
-      header: UiPartValue
-      title: UiPartValue
-      description: UiPartValue
-      body: UiPartValue
-      footer: UiPartValue
-    }>
-  }>(),
+  defineProps<
+    {
+      /** Default header title; the `#header` slot replaces it. */
+      title?: string
+      /** Default header description; the `#header` slot replaces it. */
+      description?: string
+      /** Root tag or component; use `'a'`, `'button'` or your router's link component for a fully interactive card. @default 'div' */
+      as?: string | Component
+      /** Adds a hover and press affordance. Always on when the card renders as a link or button. @default false */
+      interactive?: boolean
+      /** How it moves: its parts' appearance (`{ initial: { root: { opacity: 0, y: 8 } } }`) and, on an interactive card, its press states (`{ states: { active: { root: { scale: '0.98' } } } }`). `false` turns its own animation off. */
+      motion?: CardMotion
+      /** Class and style overrides for each part. */
+      ui?: Partial<{
+        root: UiPartValue
+        header: UiPartValue
+        title: UiPartValue
+        description: UiPartValue
+        body: UiPartValue
+        footer: UiPartValue
+      }>
+    } & /* @vue-ignore */ LinkAttrs<'title'>
+  >(),
   {
     as: 'div',
     interactive: false,
@@ -90,13 +99,23 @@ defineSlots<{
   footer(): unknown
 }>()
 
-const isInteractive = computed(() => props.interactive || props.as === 'a' || props.as === 'button')
-
-const root = useTemplateRef<HTMLElement>('root')
+const rootRef = useTemplateRef<unknown>('root')
 const headerEl = useTemplateRef<HTMLElement>('headerEl')
 const titleEl = useTemplateRef<HTMLElement>('titleEl')
 const descriptionEl = useTemplateRef<HTMLElement>('descriptionEl')
 const bodyEl = useTemplateRef<HTMLElement>('bodyEl')
+// A component `as` (a Vapor one exposes no element) resolves through its rendered root.
+const root = computed(
+  () => elementOf(rootRef.value) ?? bodyEl.value?.closest<HTMLElement>('.ui-card') ?? null,
+)
+// A component `as` (a router link) counts once it renders a link or button.
+const isInteractive = computed(
+  () =>
+    props.interactive ||
+    props.as === 'a' ||
+    props.as === 'button' ||
+    /^(A|BUTTON)$/.test(root.value?.tagName ?? ''),
+)
 const footerEl = useTemplateRef<HTMLElement>('footerEl')
 // By ref, not class: a card nested in its body must not lend its parts.
 const parts = useStateMotion({
@@ -125,13 +144,17 @@ const themedUi = useThemedUi(
 const rootPart = computed(() =>
   resolveUiPart(cx, themedUi()?.root, 'ui-card', isInteractive.value && 'ui-card--interactive'),
 )
-const headerPart = computed(() => resolveUiPart(cx, themedUi()?.header, 'ui-card-header'))
-const titlePart = computed(() => resolveUiPart(cx, themedUi()?.title, 'ui-card-title'))
-const descriptionPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.description, 'ui-card-description'),
-)
-const bodyPart = computed(() => resolveUiPart(cx, themedUi()?.body, 'ui-card-body'))
-const footerPart = computed(() => resolveUiPart(cx, themedUi()?.footer, 'ui-card-footer'))
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    header: resolveUiPart(cx, ui?.header, 'ui-card-header'),
+    title: resolveUiPart(cx, ui?.title, 'ui-card-title'),
+    description: resolveUiPart(cx, ui?.description, 'ui-card-description'),
+    body: resolveUiPart(cx, ui?.body, 'ui-card-body'),
+    footer: resolveUiPart(cx, ui?.footer, 'ui-card-footer'),
+  }
+})
 
 defineExpose({
   /** Root element. */

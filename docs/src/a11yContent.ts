@@ -135,6 +135,7 @@ export const a11yContent: Record<string, A11yInfo> = {
         keys: 'Escape',
         action: 'Closes the dial, and focuses the trigger if focus was inside it.',
       },
+      { keys: 'Tab', action: 'Closes the dial and moves focus on.' },
     ],
     notes: [
       'The trigger is a native `<button>` with `aria-haspopup="menu"`, `aria-expanded`, `aria-controls` while open, and `aria-label` (a translated “Actions” by default). While open, the actions sit in `role="menu"` as `menuitem` buttons named by each item’s `label`.',
@@ -166,8 +167,10 @@ export const a11yContent: Record<string, A11yInfo> = {
         action: 'Moves to and selects the next or previous option (single choice).',
       },
       { keys: 'Space', action: 'Selects the focused option, or toggles it with `multiple`.' },
+      { keys: 'Escape', action: 'During a drag, puts the indicator back and keeps the selection.' },
     ],
     notes: [
+      'Pressing the selected option and sliding picks another, with a mouse or a finger. The arrow keys do the same from the keyboard, so the drag is a shortcut, never the only way.',
       'Built on native inputs: radios inside `role="radiogroup"`, or checkboxes inside `role="group"` with `multiple`. The browser handles the keys.',
       'Give the group a name: wrap it in a Field, or pass `aria-label`. A Field also sets `aria-invalid` and `aria-required` on it.',
       'Each option’s `label` is its accessible name. The sliding highlight is `aria-hidden`.',
@@ -770,7 +773,7 @@ export const a11yContent: Record<string, A11yInfo> = {
       },
     ],
     notes: [
-      'The panel has no role and isn’t a focus trap. For interactive content, pass `role="dialog"` and an `aria-label`; attributes go on the panel.',
+      'The panel is a non-modal dialog: `role="dialog"` with `aria-modal="false"`, named by the button in the `#trigger` slot through `aria-labelledby`. It isn’t a focus trap. Attributes go on the panel, so your own `role`, `aria-label` or `aria-labelledby` replace these.',
       'A button in the `#trigger` slot gets `aria-expanded`, and `aria-controls` while open. A trigger passed with `triggerEl` gets neither.',
       'Opening doesn’t move focus. If focus is in the panel when it closes, it returns to the trigger.',
       'Moving focus outside the panel closes it, unless `closeOnOutside` is `false`.',
@@ -950,7 +953,7 @@ export const a11yContent: Record<string, A11yInfo> = {
     ],
     notes: [
       'The root has `role="tablist"`, with `aria-orientation="vertical"` when vertical. Attributes such as `aria-label` go on it.',
-      '`itemProps(item)` gives each tab `role="tab"`, `type="button"`, `aria-selected`, an `id` and a roving `tabindex`. In `automatic` mode, arrow keys select as they move. In `manual` mode, Tab back into the list lands on the selected tab.',
+      'Each built-in tab is a `<button type="button">` with `role="tab"`, `aria-selected`, an `id` and a roving `tabindex`; `itemProps(item)` gives a tab of your own the same. In `automatic` mode, arrow keys select as they move. In `manual` mode, Tab back into the list lands on the selected tab.',
       'Set `idBase` so tabs get `aria-controls`, and spread the exposed `panelProps(value)` on each panel for `role="tabpanel"`, `aria-labelledby`, and `tabindex="0"` on the selected one.',
       'Right to left, ArrowLeft and ArrowRight swap.',
     ],
@@ -1039,6 +1042,24 @@ export const a11yContent: Record<string, A11yInfo> = {
       'The current page button has `aria-current="page"`, and each page button is named “Page 3”, “Page 4” and so on.',
       'The first, previous, next and last buttons have their own names. At either end they set `aria-disabled`, so they keep focus.',
       'The ellipsis, the indicator and the hover highlight are `aria-hidden`. The page size Select is named “Rows per page”.',
+    ],
+  },
+  Chart: {
+    keyboard: [
+      { keys: 'Tab', action: 'Focuses the chart and shows the first point.' },
+      {
+        keys: 'Arrow keys',
+        action:
+          'Right and Down move to the next point, Left and Up to the previous. Points that share an x are read together.',
+      },
+      { keys: 'Home / End', action: 'Moves to the first or last point.' },
+      { keys: 'Escape', action: 'Hides the tooltip.' },
+    ],
+    notes: [
+      'The plot is an `<svg>` with `role="img"`, named by `aria-label`. Say what it shows, such as “Nights booked by day”.',
+      'The tooltip is a polite `role="status"` region, so the point that has focus is read aloud: its x value, then each series and its value.',
+      'Colour is never the only cue. With more than one series, the legend and the tooltip name each one, and the tooltip sits on a neutral surface so every swatch keeps its contrast.',
+      'With `prefers-reduced-motion`, or `:motion="false"`, the chart draws without moving.',
     ],
   },
   Card: {

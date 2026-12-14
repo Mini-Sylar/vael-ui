@@ -6,7 +6,7 @@
     min-inline-size: 1.25rem;
     block-size: 1.25rem;
     padding-inline: 0.375rem;
-    border-radius: 9999px;
+    border-radius: calc(var(--ui-radius) * 1000);
     background: var(--ui-muted);
     color: var(--ui-text);
     font-size: calc(var(--ui-font-size) * 0.6875);

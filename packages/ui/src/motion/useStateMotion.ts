@@ -1,7 +1,16 @@
 // Motion while a component lives (`states`). The built-in state looks are the component's own CSS;
 // this stays asleep until states are customised, then loads the player and its listeners (states.ts).
-import { getCurrentInstance, getCurrentScope, inject, onBeforeMount, onMounted, watch } from 'vue'
+import {
+  getCurrentInstance,
+  getCurrentScope,
+  inject,
+  onBeforeMount,
+  onBeforeUpdate,
+  onMounted,
+  watch,
+} from 'vue'
 import { useMotionStyle, motionSettingsKey } from './styleKey'
+import { followShared } from './followShared'
 import type { MotionStyle, MotionTiming } from './types'
 import { loading } from './styleKey'
 import { holdUnseen } from './ids'
@@ -81,41 +90,44 @@ export function useStateMotion(options: StateMotionOptions): ExposedParts {
     if (isObject(own) && typeof own.onAfterEnter === 'function') own.onAfterEnter()
   }
   // Customised (your motion object, or a shared style for it): its timing, states and replay load
-  // and wire up in its scope. Until then one cheap watcher is all it costs.
+  // and wire up in its scope. Until then it costs no watcher of its own in a vdom component.
   const custom = () =>
     isObject(options.motion()) ||
     !!style?.value?.[options.key] ||
     (options.role === 'press' && !!style?.value?.press)
   const scope = getCurrentScope()
   let initial: Record<string, boolean | undefined> | undefined
-  watch(
-    custom,
-    (on) => {
-      if (!on || initial) return
-      // What it knows now: a state that turns on while the player loads still plays once it's here.
-      initial = { ...options.states() }
-      const wire = (module: typeof import('./stateWiring')) =>
-        scope?.active &&
-        scope.run(() =>
-          module.wireStates(
-            {
-              options,
-              style,
-              provider,
-              els,
-              parts,
-              timing,
-              afterEnter,
-            },
-            initial,
-          ),
-        )
-      // Loaded already: in the same flush, so nothing starts on the default timing in between.
-      if (wiring) wire(wiring)
-      else loadWiring().then(wire, () => {})
-    },
-    { immediate: true },
-  )
+  const start = () => {
+    if (initial || !custom()) return
+    // What it knows now: a state that turns on while the player loads still plays once it's here.
+    initial = { ...options.states() }
+    const wire = (module: typeof import('./stateWiring')) =>
+      scope?.active &&
+      scope.run(() =>
+        module.wireStates(
+          {
+            options,
+            style,
+            provider,
+            els,
+            parts,
+            timing,
+            afterEnter,
+          },
+          initial,
+        ),
+      )
+    // Loaded already: in the same flush, so nothing starts on the default timing in between.
+    if (wiring) wire(wiring)
+    else loadWiring().then(wire, () => {})
+  }
+  // A vdom component re-renders on any prop change, so its `motion` is checked before each update,
+  // and the shared style by one watcher per provider. Vapor and directives keep a watcher.
+  if (getCurrentInstance()) {
+    start()
+    onBeforeUpdate(start)
+    if (style) followShared(style, start)
+  } else watch(custom, start, { immediate: true })
   // Its appearance needs a motion object or a shared style when it mounts.
   if (!custom()) return exposed
 

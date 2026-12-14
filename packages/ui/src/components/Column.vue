@@ -34,6 +34,9 @@ const props = withDefaults(
     resizable?: boolean
     /** Unset, inherits DataTable's `reorderableColumns`; `false` pins this column in place. */
     reorderable?: boolean
+    /** Puts the row's expand toggle at the start of this column's cells, under this column's
+     * header, in place of a column of its own. Needs DataTable's `#expansion` slot. */
+    expander?: boolean
     /** Type-inference anchor only. Bind it (`<Column :data="items">`) so other props infer against `T`. */
     data?: T[]
   }>(),
@@ -89,6 +92,9 @@ const columnDef: RegisteredColumn<T> = {
   },
   get reorderable() {
     return props.reorderable
+  },
+  get expander() {
+    return props.expander
   },
   get resizable() {
     return props.resizable

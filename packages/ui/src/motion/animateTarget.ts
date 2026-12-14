@@ -2,11 +2,12 @@
 // it changes (a spring by default). Keyframe arrays play once per change; `repeat` loops them; with
 // `progress` they're held at that point instead (scrubbed by a swipe or a scroll).
 import { createStatePlayer } from './states'
+import { scrubPseudo } from './pseudoHold'
 import { createSpring } from './useSpringValue'
 import { prefersReducedMotion } from '../composables/dom'
 import { motionOffAt } from './styleHolder'
 import { easingOf } from './timing'
-import type { MotionTiming, MotionValues, Spring } from './types'
+import type { MotionTiming, MotionValues, PseudoValues, Spring } from './types'
 import { groupValues, toKeyframes } from './values'
 
 const ON = 'animate'
@@ -18,12 +19,22 @@ const MOVES = /^([xyz]|translate.*|scale.*|rotate.*|skew.*|perspective|transform
 const still = (values: MotionValues) =>
   Object.fromEntries(Object.entries(values).filter(([key]) => !MOVES.test(key))) as MotionValues
 
+// `'::before'` and `'::after'` hold a pseudo-element's own values.
+function byPseudo(values: MotionValues): [string | undefined, MotionValues][] {
+  const { '::before': before, '::after': after, ...own } = values as MotionValues & PseudoValues
+  const out: [string | undefined, MotionValues][] = [[undefined, own]]
+  if (before) out.push(['::before', before])
+  if (after) out.push(['::after', after])
+  return out
+}
+
 export function holdTarget(el: HTMLElement) {
   let player = createStatePlayer()
   let first = true
   // Holding a look (`update`) since the last scrub: a scrub lets it go first.
   let holding = false
   let scrubbed: Animation[] | undefined
+  let stands: ReturnType<typeof scrubPseudo>[] = []
   let chase: ReturnType<typeof createSpring> | undefined
   let chaseKey = ''
   let changes = 0
@@ -61,6 +72,8 @@ export function holdTarget(el: HTMLElement) {
       if (scrubbed) {
         for (const run of scrubbed) run.cancel()
         scrubbed = undefined
+        for (const stand of stands) stand.stop()
+        stands = []
         chase?.destroy()
         chase = undefined
       }
@@ -88,22 +101,31 @@ export function holdTarget(el: HTMLElement) {
       calm = quiet
       if (rebuild || !scrubbed) {
         for (const run of scrubbed ?? []) run.cancel()
+        for (const stand of stands) stand.stop()
+        stands = []
         const rtl = getComputedStyle(el).direction === 'rtl'
-        scrubbed = groupValues(quiet ? still(values) : values).flatMap((group) => {
-          const own = (group.timing ?? timing) as MotionTiming & { times?: number[] }
-          const frames = toKeyframes(group.values, rtl, {
-            easing: easingOf(el, own.easing) ?? 'linear',
-            times: own.times,
+        // The element's keyframes, then each pseudo-element's on a stand-in (pseudoHold.ts).
+        scrubbed = byPseudo(values).flatMap(([pseudo, mine]) => {
+          const stand = pseudo ? scrubPseudo(el, pseudo) : undefined
+          if (stand) stands.push(stand)
+          return groupValues(quiet ? still(mine) : mine).flatMap((group) => {
+            const own = (group.timing ?? timing) as MotionTiming & { times?: number[] }
+            const frames = toKeyframes(group.values, rtl, {
+              easing: easingOf(el, own.easing) ?? 'linear',
+              times: own.times,
+            })
+            if (!frames) return []
+            if (stand) return [stand.add(frames)]
+            const run = el.animate(frames, { duration: SCRUB_MS, fill: 'both', easing: 'linear' })
+            run.pause()
+            return [run]
           })
-          if (!frames) return []
-          const run = el.animate(frames, { duration: SCRUB_MS, fill: 'both', easing: 'linear' })
-          run.pause()
-          return [run]
         })
       }
       const target = Math.min(1, Math.max(0, progress))
       const seek = (at: number) => {
         for (const run of scrubbed ?? []) run.currentTime = at * SCRUB_MS
+        for (const stand of stands) stand.seek(at)
       }
       // With a spring, the keyframes follow `progress` on it (a beat behind a swipe); else at once.
       const spring = (timing as { spring?: Spring }).spring
@@ -127,6 +149,7 @@ export function holdTarget(el: HTMLElement) {
       player.dispose()
       chase?.destroy()
       for (const run of scrubbed ?? []) run.cancel()
+      for (const stand of stands) stand.stop()
     },
   }
 }

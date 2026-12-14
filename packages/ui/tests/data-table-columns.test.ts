@@ -1,6 +1,6 @@
 import '../src/style.css'
 import { beforeAll, expect, test, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { nextTick, h } from 'vue'
 import { render } from 'vitest-browser-vue'
 import { loadSortableEngine } from '../src/composables/useLazySortable'
 import type { RenderResult } from 'vitest-browser-vue'
@@ -290,4 +290,35 @@ test('a #cell or #header slot added or removed later shows straight away', async
   expect(text()).toContain('Custom header')
   await screen.rerender({ custom: false })
   await vi.waitFor(() => expect(text()).not.toContain('Custom'))
+})
+
+test('DataTable: a fill column takes what is left and ends a long value in an ellipsis', async () => {
+  const DataTable = (await import('../src/components/DataTable/DataTable.vue')).default
+  const rows = [
+    { id: 1, name: 'a-very-long-unbreakable-email-address-for-testing@example.com', role: 'Admin' },
+  ]
+  const screen = await render(
+    () =>
+      h('div', { class: 'box', style: 'inline-size: 320px' }, [
+        h(
+          DataTable as never,
+          { data: rows, rowKey: 'id' },
+          {
+            columns: ({ Column }: { Column: unknown }) => [
+              h(Column as never, { field: 'name', label: 'Name', fill: true }),
+              h(Column as never, { field: 'role', label: 'Role', width: 90 }),
+            ],
+          },
+        ),
+      ]),
+    { global: { stubs: { 'transition-group': false } } },
+  )
+  const table = await vi.waitFor(() => {
+    const t = screen.container.querySelector<HTMLElement>('table')!
+    expect(t?.querySelector('td')).toBeTruthy()
+    return t
+  })
+  expect(table.getBoundingClientRect().width).toBeLessThanOrEqual(321)
+  const cell = table.querySelector<HTMLElement>('td')!
+  expect(getComputedStyle(cell).textOverflow).toBe('ellipsis')
 })

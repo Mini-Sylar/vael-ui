@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>vael-ui social card</title>
+    <!-- Rendered to public/og-image.png by render-og.mjs at 1200 × 630. -->
+    <style>
+      :root {
+        --bg: #0b0b0d;
+        --ink: #f5f5f7;
+        --muted: #9a9aa3;
+        --accent: #7c6cff;
+      }
+      html,
+      body {
+        margin: 0;
+        background: var(--bg);
+      }
+      .card {
+        position: relative;
+        inline-size: 1200px;
+        block-size: 630px;
+        overflow: hidden;
+        font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        color: var(--ink);
+      }
+      canvas {
+        position: absolute;
+        inset: 0;
+      }
+      .copy {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 88px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 22px;
+        max-inline-size: 600px;
+      }
+      .eyebrow {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 500;
+        color: var(--muted);
+      }
+      .mark {
+        margin: 0;
+        font-size: 128px;
+        font-weight: 700;
+        letter-spacing: -0.055em;
+        line-height: 0.9;
+      }
+      .mark span {
+        color: var(--accent);
+      }
+      .line {
+        margin: 0;
+        font-size: 34px;
+        font-weight: 500;
+        letter-spacing: -0.02em;
+        line-height: 1.2;
+        color: #d4d4da;
+      }
+      .pills {
+        display: flex;
+        gap: 12px;
+        margin-block-start: 10px;
+      }
+      .pills span {
+        padding: 10px 18px;
+        border: 1px solid #2c2c33;
+        border-radius: 999px;
+        background: #141417;
+        font-size: 20px;
+        font-weight: 500;
+        color: #e4e4e9;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <canvas id="dither" width="1200" height="630"></canvas>
+      <div class="copy">
+        <p class="eyebrow">Vue 3 component library</p>
+        <h1 class="mark">vael<span>-ui</span></h1>
+        <p class="line">Components that compile straight to Vapor, not around it.</p>
+        <div class="pills">
+          <span>VDOM + Vapor</span>
+          <span>Charts &amp; themes</span>
+          <span>Benchmarked</span>
+        </div>
+      </div>
+    </div>
+    <script>
+      // A plume of vapor rising from the right edge, lit from the upper left, then ordered-dithered:
+      // the dots are one size, and how many show is the tone. No uniform grid of circles.
+      const canvas = document.getElementById('dither')
+      const ctx = canvas.getContext('2d')
+      const W = 1200
+      const H = 630
+      const CELL = 5
+      const B8 = [
+        0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26, 12, 44, 4, 36, 14, 46, 6, 38,
+        60, 28, 52, 20, 62, 30, 54, 22, 3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25,
+        15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21,
+      ].map((v) => (v + 0.5) / 64)
+
+      // Smooth value noise for the billows.
+      const hash = (x, y) => {
+        const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453
+        return s - Math.floor(s)
+      }
+      function noise(x, y) {
+        const ix = Math.floor(x)
+        const iy = Math.floor(y)
+        const fx = x - ix
+        const fy = y - iy
+        const ux = fx * fx * (3 - 2 * fx)
+        const uy = fy * fy * (3 - 2 * fy)
+        const a = hash(ix, iy)
+        const b = hash(ix + 1, iy)
+        const c = hash(ix, iy + 1)
+        const d = hash(ix + 1, iy + 1)
+        return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy
+      }
+      const fbm = (x, y) =>
+        noise(x, y) * 0.5 + noise(x * 2.1, y * 2.1) * 0.27 + noise(x * 4.3, y * 4.3) * 0.15
+
+      // A cloud of overlapping spheres, rising from the bottom right. Each pixel takes the nearest
+      // surface (largest z), so the lumps occlude each other like real billows.
+      const balls = [
+        [1040, 640, 150], [900, 600, 120], [1150, 520, 130], [990, 470, 125], [860, 430, 95],
+        [1090, 360, 110], [960, 300, 100], [1180, 240, 95], [1040, 190, 85], [910, 160, 70],
+        [1130, 90, 80], [1000, 60, 60], [820, 560, 70], [790, 330, 55],
+      ]
+      const L = (() => {
+        const v = [-0.55, -0.6, 0.58]
+        const n = Math.hypot(...v)
+        return v.map((c) => c / n)
+      })()
+      function shadeAt(x, y) {
+        let best = -1
+        let normal = null
+        for (const [cx, cy, r] of balls) {
+          const dx = x - cx
+          const dy = y - cy
+          const h = r * r - dx * dx - dy * dy
+          if (h <= 0) continue
+          const z = Math.sqrt(h)
+          if (z > best) {
+            best = z
+            normal = [dx / r, dy / r, z / r]
+          }
+        }
+        if (!normal) return -1
+        const diffuse = Math.max(0, normal[0] * L[0] + normal[1] * L[1] + normal[2] * L[2])
+        // Soft wrap so the shadow side keeps a little light, and a faint rim against the dark.
+        const rim = Math.pow(1 - normal[2], 3) * 0.25
+        return Math.min(1, 0.05 + diffuse * 0.66 + rim)
+      }
+
+      const cols = Math.ceil(W / CELL)
+      const rows = Math.ceil(H / CELL)
+      ctx.fillStyle = '#0b0b0d'
+      ctx.fillRect(0, 0, W, H)
+      for (let cy = 0; cy < rows; cy++) {
+        for (let cx = 0; cx < cols; cx++) {
+          const x = cx * CELL + CELL / 2
+          const y = cy * CELL + CELL / 2
+          const tone = shadeAt(x, y)
+          if (tone < 0) continue
+          const threshold = B8[(cy % 8) * 8 + (cx % 8)]
+          if (tone > threshold) {
+            // Lit dots are white; the shadow side's dots take the accent.
+            ctx.fillStyle = tone > 0.45 ? '#ededf2' : '#8a7cff'
+            ctx.fillRect(cx * CELL + 0.5, cy * CELL + 0.5, CELL - 1.5, CELL - 1.5)
+          }
+        }
+      }
+      document.body.dataset.ready = '1'
+    </script>
+  </body>

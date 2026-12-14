@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { defineComponent, h, shallowRef } from 'vue'
 import DatePicker from '../src/components/DatePicker/DatePicker.vue'
+import CalendarFixture from './fixtures/CalendarFixture.vue'
 import type { CalendarRange } from '../src/components/Calendar/Calendar.vue'
 import { isDateUnavailable, parseDateText, splitDateRange } from '../src/composables/dateText'
 
@@ -394,5 +395,33 @@ describe('DatePicker typed entry', () => {
     // Picking returns focus to the input, not the button.
     await userEvent.keyboard('{Enter}')
     await vi.waitFor(() => expect(document.activeElement).toBe(input))
+  })
+})
+
+describe('Gregorian text in every locale', () => {
+  test('th and fa show the Gregorian year the grid shows, and the text reads back', async () => {
+    for (const locale of ['th-TH', 'fa']) {
+      const { input, model, screen } = await renderPicker({ locale }, new Date(2024, 5, 15))
+      const shown = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', calendar: 'gregory' })
+      await vi.waitFor(() => expect(input.value).toBe(shown.format(new Date(2024, 5, 15))))
+      await typeOver(input, input.value)
+      await userEvent.keyboard('{Enter}')
+      expect(single(model.value)).toBe('2024-06-15')
+      screen.unmount()
+    }
+  })
+
+  test('Calendar headings in th name the Gregorian year', async () => {
+    const screen = await render(CalendarFixture, {
+      props: { initialValue: new Date(2024, 5, 15), locale: 'th-TH' },
+    })
+    const heading = new Intl.DateTimeFormat('th-TH', {
+      month: 'long',
+      year: 'numeric',
+      calendar: 'gregory',
+    })
+    await expect
+      .element(screen.container.querySelector<HTMLElement>('.ui-calendar-label')!)
+      .toHaveTextContent(heading.format(new Date(2024, 5, 1)))
   })
 })

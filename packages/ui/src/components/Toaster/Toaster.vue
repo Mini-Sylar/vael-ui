@@ -54,15 +54,23 @@
             :depth="depthOf(entry.id)"
             :expanded="expanded"
           >
-            <span :class="iconPart.class" :style="iconPart.style" aria-hidden="true">
-              <StatusIcon :variant="entry.variant" />
+            <span :class="uiParts.icon.class" :style="uiParts.icon.style" aria-hidden="true">
+              <LoaderMark v-if="entry.variant === 'loading'" />
+              <svg
+                v-else-if="STATUS_ICONS[entry.variant]"
+                viewBox="0 0 16 16"
+                width="15"
+                height="15"
+                fill="none"
+                v-html="STATUS_ICONS[entry.variant]"
+              />
             </span>
-            <div :class="contentPart.class" :style="contentPart.style">
-              <p :class="titlePart.class" :style="titlePart.style">{{ entry.title }}</p>
+            <div :class="uiParts.content.class" :style="uiParts.content.style">
+              <p :class="uiParts.title.class" :style="uiParts.title.style">{{ entry.title }}</p>
               <p
                 v-if="entry.description"
-                :class="descriptionPart.class"
-                :style="descriptionPart.style"
+                :class="uiParts.description.class"
+                :style="uiParts.description.style"
               >
                 {{ entry.description }}
               </p>
@@ -70,16 +78,16 @@
             <button
               v-if="entry.action"
               type="button"
-              :class="actionPart.class"
-              :style="actionPart.style"
+              :class="uiParts.action.class"
+              :style="uiParts.action.style"
               @click="onActionClick(entry)"
             >
               {{ entry.action.label }}
             </button>
             <button
               type="button"
-              :class="closePart.class"
-              :style="closePart.style"
+              :class="uiParts.close.class"
+              :style="uiParts.close.style"
               :aria-label="messages.toast.dismiss"
               @click="dismissCard(entry.id)"
             >
@@ -110,6 +118,7 @@ export type ToasterPosition =
 </script>
 
 <script setup lang="ts">
+import type { ElementAttrs } from '../../attrs'
 import './Toaster.css'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
@@ -131,15 +140,17 @@ import { omitAttrs } from '../../composables/forwardedListeners'
 import type { ToastEntry, ToastId } from '../../composables/useToast'
 import { useMessages, toastMessages, toasterMessages } from '../../messages'
 import { themeScopeKey, useThemedUi } from '../../theme'
+import { useOwnerScope } from '../../composables/ownerScope'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
-import StatusIcon from '../internal/StatusIcon.vue'
+import LoaderMark from '../internal/LoaderMark.vue'
+import { STATUS_ICONS } from '../internal/statusIcons'
 import { getFocusable, transitionGroupRef, useDOMTarget } from '../../composables/dom'
 import type { DOMTarget } from '../../composables/dom'
 import { focusIsFromKeyboard } from '../../composables/useFocusVisible'
 import { useComponentList } from '../../motion/useMotion'
-import { useMotionStyle } from '../../motion/context'
-import type { ToasterMotion } from '../../motion/types'
+import { motionSettingsKey, useMotionStyle } from '../../motion/context'
+import type { Spring, ToasterMotion } from '../../motion/types'
 import { loadToastStates, loadToastSwipe } from '../../composables/lazyParts'
 import { springOf } from '../../motion/springNames'
 
@@ -150,52 +161,54 @@ const attrs = useAttrs()
 const listAttrs = computed(() => omitAttrs(attrs, ['aria-label']))
 
 const rawProps = withDefaults(
-  defineProps<{
-    /**
-     * Shows only toasts sent to this name. Without one, it shows toasts that have no `toaster`.
-     * @example
-     * ```vue
-     * <Toaster name="editor" />
-     * <!-- toast('Copied', { toaster: 'editor' }) -->
-     * ```
-     */
-    name?: string
-    /** Screen corner or edge the toasts stack from. @default 'bottom-right' */
-    position?: ToasterPosition
-    /** Max toasts shown at once. Extra toasts wait off-screen, timers paused, until a slot opens.
-     * @default 4 */
-    maxVisible?: number
-    /** Keeps the stack open as a list, so every toast stays readable. Timers keep running, and
-     * hover or focus still pauses them. @default false */
-    expand?: boolean
-    /** Spacing between stacked cards, in pixels. @default 10 */
-    gap?: number
-    /** Teleport target: a CSS selector or element. Wins over `container` either way.
-     * @default 'body' */
-    teleportTo?: string | HTMLElement
-    /** Scopes the stack to an element instead of the viewport: it teleports there and sits in that
-     * element's corner, so give the element `position: relative`. Pair with `name` to send only
-     * some toasts there. Omit it for a page-level toaster. */
-    container?: DOMTarget
-    /**
-     * How toasts come and go. `false` shows and removes them at once. An object animates them
-     * your way: values for the `toast` part, or `enter` / `leave` hooks for your own library.
-     * The stack places them either way.
-     * @default true
-     */
-    motion?: ToasterMotion
-    /** Class and style overrides for each part. */
-    ui?: Partial<{
-      root: UiPartValue
-      toast: UiPartValue
-      icon: UiPartValue
-      content: UiPartValue
-      title: UiPartValue
-      description: UiPartValue
-      action: UiPartValue
-      close: UiPartValue
-    }>
-  }>(),
+  defineProps<
+    {
+      /**
+       * Shows only toasts sent to this name. Without one, it shows toasts that have no `toaster`.
+       * @example
+       * ```vue
+       * <Toaster name="editor" />
+       * <!-- toast('Copied', { toaster: 'editor' }) -->
+       * ```
+       */
+      name?: string
+      /** Screen corner or edge the toasts stack from. @default 'bottom-right' */
+      position?: ToasterPosition
+      /** Max toasts shown at once. Extra toasts wait off-screen, timers paused, until a slot opens.
+       * @default 4 */
+      maxVisible?: number
+      /** Keeps the stack open as a list, so every toast stays readable. Timers keep running, and
+       * hover or focus still pauses them. @default false */
+      expand?: boolean
+      /** Spacing between stacked cards, in pixels. @default 10 */
+      gap?: number
+      /** Teleport target: a CSS selector or element. Wins over `container` either way.
+       * @default 'body' */
+      teleportTo?: string | HTMLElement
+      /** Scopes the stack to an element instead of the viewport: it teleports there and sits in that
+       * element's corner, so give the element `position: relative`. Pair with `name` to send only
+       * some toasts there. Omit it for a page-level toaster. */
+      container?: DOMTarget
+      /**
+       * How toasts come and go. `false` shows and removes them at once. An object animates them
+       * your way: values for the `toast` part, or `enter` / `leave` hooks for your own library.
+       * The stack places them either way.
+       * @default true
+       */
+      motion?: ToasterMotion
+      /** Class and style overrides for each part. */
+      ui?: Partial<{
+        root: UiPartValue
+        toast: UiPartValue
+        icon: UiPartValue
+        content: UiPartValue
+        title: UiPartValue
+        description: UiPartValue
+        action: UiPartValue
+        close: UiPartValue
+      }>
+    } & /* @vue-ignore */ ElementAttrs<'name'>
+  >(),
   {
     position: 'bottom-right',
     maxVisible: 4,
@@ -257,6 +270,11 @@ const visibility = useDocumentVisibility()
 const toasterEl = shallowRef<HTMLElement | null>(null)
 const groupKey = useId()
 const registerToaster = transitionGroupRef(toasterEl, groupKey)
+// A consumer's scoped CSS reaches the teleported list, its cards and their parts.
+useOwnerScope(
+  () => toasterEl.value,
+  '.ui-toaster,.ui-toast,.ui-toast-icon,.ui-toast-content,.ui-toast-title,.ui-toast-description,.ui-toast-action,.ui-toast-close',
+)
 
 // Pinned toasts sit in their own section past the stack; only the stack collapses and queues.
 const stack = computed(() => toasts.value.filter((t) => !t.pinned))
@@ -267,6 +285,7 @@ const rendered = computed(() => [...visible.value, ...pinned.value])
 
 // `states`: a toast moving into a variant (a promise toast landing on success or error) plays
 // that state on its parts. The player loads only when states are set.
+const motionSettings = inject(motionSettingsKey, undefined)
 const ownMotion = () =>
   (typeof rawProps.motion === 'object' ? rawProps.motion : style?.value?.toaster) as
     | Exclude<ToasterMotion, boolean>
@@ -280,7 +299,17 @@ watch(
   async (key) => {
     if (!key) return
     toastStates ??= (await loadToastStates()).createToastStates()
-    toastStates.sync(rendered.value, cardEls, ownMotion()!, springOf(style?.value?.spring))
+    // Under its own: the style's `toaster`, the style's, then the app's (ConfigProvider `{ spring }`).
+    const fallback =
+      (style?.value?.toaster?.spring as Spring | undefined) ??
+      style?.value?.spring ??
+      motionSettings?.value.spring
+    toastStates.sync(
+      rendered.value,
+      cardEls,
+      ownMotion()!,
+      springOf(fallback) as Spring | undefined,
+    )
   },
   { flush: 'post' },
 )
@@ -361,7 +390,7 @@ const toasterHeight = computed(() => {
   )
 })
 
-const { el: containerEl } = useDOMTarget(() => props.container ?? null)
+const { el: containerEl } = useDOMTarget(() => props.container ?? null, false, true)
 const contained = computed(() => containerEl.value !== null)
 // teleportTo has no default of its own, so an explicit teleportTo="body" is still
 // distinguishable from never setting it, and can win over container either way.
@@ -412,14 +441,18 @@ const rootPart = computed(() =>
 function toastPart(variant: string) {
   return resolveUiPart(cx, themedUi()?.toast, 'ui-toast', `ui-toast--${variant}`)
 }
-const iconPart = computed(() => resolveUiPart(cx, themedUi()?.icon, 'ui-toast-icon'))
-const contentPart = computed(() => resolveUiPart(cx, themedUi()?.content, 'ui-toast-content'))
-const titlePart = computed(() => resolveUiPart(cx, themedUi()?.title, 'ui-toast-title'))
-const descriptionPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.description, 'ui-toast-description'),
-)
-const actionPart = computed(() => resolveUiPart(cx, themedUi()?.action, 'ui-toast-action'))
-const closePart = computed(() => resolveUiPart(cx, themedUi()?.close, 'ui-toast-close'))
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    icon: resolveUiPart(cx, ui?.icon, 'ui-toast-icon'),
+    content: resolveUiPart(cx, ui?.content, 'ui-toast-content'),
+    title: resolveUiPart(cx, ui?.title, 'ui-toast-title'),
+    description: resolveUiPart(cx, ui?.description, 'ui-toast-description'),
+    action: resolveUiPart(cx, ui?.action, 'ui-toast-action'),
+    close: resolveUiPart(cx, ui?.close, 'ui-toast-close'),
+  }
+})
 
 // Oldest pinned toast sits nearest the stack, so a new one never moves the ones already shown.
 function pinnedOffsetOf(id: ToastId) {

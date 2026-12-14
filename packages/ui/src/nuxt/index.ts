@@ -1,5 +1,5 @@
 import { addComponent, addPluginTemplate, defineNuxtModule } from '@nuxt/kit'
-import { COMPONENT_NAMES } from '../resolver/generated/component-names'
+import { COMPONENT_NAMES, OWN_ENTRY } from '../resolver/generated/component-names'
 
 export interface ModuleOptions {
   /** Component names to skip auto-registering — e.g. to register your own
@@ -75,7 +75,8 @@ const vaelUiNuxtModule = defineNuxtModule<ModuleOptions>({
     const excluded = new Set(options.exclude ?? [])
     for (const name of COMPONENT_NAMES) {
       if (excluded.has(name)) continue
-      addComponent({ name, export: name, filePath })
+      const entry = OWN_ENTRY[name]
+      addComponent({ name, export: name, filePath: entry ? `${filePath}/${entry}` : filePath })
     }
   },
 }) as unknown as VaelUiNuxtModule

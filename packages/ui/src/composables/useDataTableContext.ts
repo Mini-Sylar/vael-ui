@@ -14,6 +14,8 @@ export interface RegisteredColumn<T> {
   /** Per-column override for DataTable's `reorderableColumns` — `undefined`
    * inherits the table-level setting. Set `false` to pin a column in place. */
   reorderable?: boolean
+  /** The row's expand toggle starts this column's cells, in place of its own column. */
+  expander?: boolean
   cellSlot?: (p: { row: T; value: T[keyof T] }) => unknown
   headerSlot?: (p: { column: RegisteredColumn<T> }) => unknown
   /** Internal: what the table renders for `cellSlot`, safe under vaporInteropPlugin. */

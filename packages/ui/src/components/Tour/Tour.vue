@@ -3,8 +3,8 @@
     ref="spotlight"
     :target-el="targetEl"
     :active="open"
-    :padding="step?.spotlightPadding ?? spotlightPadding"
-    :radius="step?.spotlightRadius ?? spotlightRadius"
+    :padding="currentStep?.spotlightPadding ?? spotlightPadding"
+    :radius="currentStep?.spotlightRadius ?? spotlightRadius"
     :instant="isScrolling"
     :glide="!!props.motion"
     :glide-timing="glideTiming"
@@ -20,13 +20,13 @@
     tabindex="-1"
     :aria-modal="modal && !targetReachable ? 'true' : undefined"
     :aria-labelledby="labelledBy"
-    :aria-describedby="!$slots.default && step?.description ? descriptionId : undefined"
-    :aria-label="labelledBy ? undefined : step?.title || stepOfLabel"
+    :aria-describedby="!$slots.default && currentStep?.description ? descriptionId : undefined"
+    :aria-label="labelledBy ? undefined : currentStep?.title || stepOfLabel"
     :trigger-el="targetEl"
-    :side="step?.side"
-    :align="step?.align"
-    :side-offset="step?.sideOffset"
-    :align-offset="step?.alignOffset"
+    :side="currentStep?.side"
+    :align="currentStep?.align"
+    :side-offset="currentStep?.sideOffset"
+    :align-offset="currentStep?.alignOffset"
     :close-on-esc="closeOnEsc"
     :close-on-outside="closeOnOverlay"
     :force-mount="forceMount"
@@ -34,14 +34,14 @@
     :motion="props.motion"
     :teleport-to="teleportTarget"
     :container="container"
-    :ui="{ positioner: positionerUi, panel: ui?.panel }"
+    :ui="{ positioner: positionerUi, panel: panelUi }"
     v-bind="$attrs"
     @open-change="(value, details) => emit('open-change', value, details)"
   >
     <template #default="{ close, panelEl }">
       <slot
         :id="id"
-        :step="step"
+        :step="currentStep"
         :index="currentIndex"
         :total="total"
         :group="currentGroup"
@@ -56,7 +56,7 @@
         :panel-el="panelEl"
       >
         <div class="ui-tour-default-content">
-          <div v-if="groups.length > 1 || step?.title" class="ui-tour-header">
+          <div v-if="groups.length > 1 || currentStep?.title" class="ui-tour-header">
             <p v-if="groups.length > 1" class="ui-tour-progress">
               {{
                 messages.tour.stepOf
@@ -64,10 +64,12 @@
                   .replace('{total}', String(total))
               }}
             </p>
-            <h2 v-if="step?.title" :id="titleId" class="ui-tour-title">{{ step.title }}</h2>
+            <h2 v-if="currentStep?.title" :id="titleId" class="ui-tour-title">
+              {{ currentStep.title }}
+            </h2>
           </div>
-          <p v-if="step?.description" :id="descriptionId" class="ui-tour-description">
-            {{ step.description }}
+          <p v-if="currentStep?.description" :id="descriptionId" class="ui-tour-description">
+            {{ currentStep.description }}
           </p>
           <div class="ui-tour-actions">
             <button
@@ -101,6 +103,7 @@ import type {
 } from '../../composables/useTour'
 import type { PopoverOpenChangeDetails } from '../../composables/usePopover'
 import type { DOMTarget } from '../../composables/dom'
+import { resolveUiPart, useClassMerge } from '../../classes'
 import type { UiPartValue } from '../../classes'
 export type { TourStep, TourGroup, TourStepChangeDetails, TourEndDetails }
 
@@ -137,7 +140,7 @@ export interface TourProps<T extends TourStep = TourStep> {
   container?: DOMTarget
   /** Element to scroll-lock while open. Defaults to `container`, then `document.body`. */
   scrollTarget?: DOMTarget
-  /** Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. vael-ui then leaves its motion to you. @default false */
+  /** Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. It opens and closes with its own motion, as without it. @default false */
   forceMount?: boolean
   /** Runs before the tour closes. Return `true` to close it, `false` to keep it open, or a promise of either, like `() => confirmAction(…).result`. The tour stays open while the promise is pending. */
   beforeClose?: BeforeClose<PopoverCloseReason>
@@ -161,6 +164,8 @@ export interface TourProps<T extends TourStep = TourStep> {
   scroll-lock/inert since Popover doesn't dim the page.
 -->
 <script setup lang="ts" generic="T extends TourStep = TourStep">
+import type { ElementAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
 import type { PopoverCloseReason } from '../../composables/usePopover'
 import type { BeforeClose, TourMotion } from '../../motion/types'
 import './Tour.css'
@@ -198,27 +203,53 @@ import { useThemedUi } from '../../theme'
 import { ssrDocument } from '../../ssr'
 import { useMessages, tourMessages } from '../../messages'
 import { withProviderDefaults } from '../../config'
+import { useOwnerScope } from '../../composables/ownerScope'
 
 // Two roots: attrs go to the popover panel, like Popover's own.
 defineOptions({ inheritAttrs: false })
 
-/** Whether the tour is open. @default false */
-const open = defineModel<boolean>('open', { default: false })
-/** Current step index; resets to the first step whenever the tour opens. @default 0 */
-const stepIndex = defineModel<number>('step', { default: 0 })
-
-const rawProps = withDefaults(defineProps<TourProps<T>>(), {
-  modal: true,
-  closeOnEsc: true,
-  closeOnOverlay: false,
-  keyboardNav: true,
-  spotlightPadding: 4,
-  spotlightRadius: 8,
-  scrollIntoView: true,
-  forceMount: false,
-  motion: undefined,
-})
+const rawProps = withDefaults(
+  defineProps<
+    TourProps<T> & {
+      /** Whether the tour is open. @default false */
+      open?: boolean
+      /** Read to tell a `v-model:open` from a starting value. */
+      'onUpdate:open'?: (value: boolean) => void
+      /** Current step index; resets to the first step whenever the tour opens. @default 0 */
+      step?: number
+      /** Read to tell a `v-model:step` from a starting value. */
+      'onUpdate:step'?: (value: number) => void
+    } & /* @vue-ignore */ ElementAttrs<'id' | 'step'>
+  >(),
+  {
+    open: undefined,
+    modal: true,
+    closeOnEsc: true,
+    closeOnOverlay: false,
+    keyboardNav: true,
+    spotlightPadding: 4,
+    spotlightRadius: 8,
+    scrollIntoView: true,
+    forceMount: false,
+    motion: undefined,
+  },
+)
+const open = useModelProp<boolean>(
+  rawProps,
+  'open',
+  (value) => emit('update:open', value),
+  () => false,
+)
+const stepIndex = useModelProp<number>(
+  rawProps,
+  'step',
+  (value) => emit('update:step', value),
+  () => 0,
+)
 // Own or provider `false`: both turn the glide off. There are no events to hand over.
+// Hands a consumer's scoped CSS on to the teleported panel inside.
+useOwnerScope()
+
 const props = withProviderDefaults(rawProps, { motion: true })
 
 const emit = defineEmits<{
@@ -230,6 +261,10 @@ const emit = defineEmits<{
   finish: [details: TourEndDetails<T>]
   /** Fires when a close is requested; call `details.cancel()` to keep the tour open. */
   'open-change': [value: boolean, details: PopoverOpenChangeDetails]
+  /** Fires when `open` changes (`v-model:open`). */
+  'update:open': [value: boolean]
+  /** Fires when `step` changes (`v-model:step`). */
+  'update:step': [value: number]
 }>()
 
 defineSlots<{
@@ -260,7 +295,7 @@ const glideTiming = computed(() => timingOf(props.motion) ?? timingOf(motionStyl
 
 const {
   currentIndex,
-  currentStep: step,
+  currentStep,
   currentGroup,
   groups,
   total,
@@ -289,24 +324,17 @@ watch(stepIndex, (value) => {
   if (value !== currentIndex.value) goTo(value)
 })
 
-const { el: targetEl, refresh: refreshTargetEl } = useDOMTarget(() => step.value?.target ?? null)
+const { el: targetEl, refresh: refreshTargetEl } = useDOMTarget(
+  () => currentStep.value?.target ?? null,
+)
 
-const { el: container } = useDOMTarget(() => props.container ?? null)
-const { el: scrollTarget } = useDOMTarget(() => props.scrollTarget ?? null)
+// A positioning context, or the spotlight's and positioner's coordinates resolve against another ancestor.
+const { el: container } = useDOMTarget(() => props.container ?? null, true, true)
+const { el: scrollTarget } = useDOMTarget(() => props.scrollTarget ?? null, false, true)
 // No default on teleportTo, so an explicit teleportTo="body" stays distinguishable
 // from unset and can still win over container.
 const teleportTarget = computed<string | HTMLElement>(
   () => props.teleportTo || container.value || 'body',
-)
-
-// container must be a positioning context or the spotlight/positioner's absolute
-// coordinates resolve against whatever ancestor is positioned instead.
-watch(
-  container,
-  (el) => {
-    if (el && getComputedStyle(el).position === 'static') el.style.position = 'relative'
-  },
-  { immediate: true },
 )
 
 // useDOMTarget only re-resolves when the selector STRING changes, so a target revealed by
@@ -332,10 +360,12 @@ const stepOfLabel = computed(() =>
 const slots = useSlots()
 const titleId = useId()
 const descriptionId = useId()
-const labelledBy = computed(() => (!slots.default && step.value?.title ? titleId : undefined))
+const labelledBy = computed(() =>
+  !slots.default && currentStep.value?.title ? titleId : undefined,
+)
 
 // Modal with a live target: the target is part of the dialog, so no aria-modal (inert isolates the rest).
-const targetReachable = computed(() => !!targetEl.value && !step.value?.disableInteraction)
+const targetReachable = computed(() => !!targetEl.value && !currentStep.value?.disableInteraction)
 function targetStops(): HTMLElement[] {
   const el = targetEl.value
   if (!el || !targetReachable.value) return []
@@ -400,7 +430,7 @@ const scrollLocked = useScrollLock({
 const inerted = useInert({
   root: () => container.value ?? ssrDocument()?.body ?? null,
   content: () => [
-    step.value?.disableInteraction ? null : targetEl.value,
+    currentStep.value?.disableInteraction ? null : targetEl.value,
     popoverPanelEl.value,
     spotlightEl.value,
   ],
@@ -417,7 +447,12 @@ watch(
 )
 
 // One shared-stack layer for the spotlight+panel pair (panel = index + 1, always above its own spotlight), reclaimed to the top after every onBeforeEnter (which often opens another overlay to reveal its target) - keyed off isTransitioning, not currentIndex, since goTo(0, 'open') never actually changes currentIndex from its default.
-const layer = useLayer({ scope: container, content: () => popoverPanelEl.value })
+const layer = useLayer({
+  scope: container,
+  content: () => popoverPanelEl.value,
+  overlay: true,
+  modal: () => props.modal && !container.value,
+})
 function reclaimTop() {
   layer.pop()
   layer.push()
@@ -620,8 +655,10 @@ const themedUi = useThemedUi(
   (theme) => theme.tour,
   () => props.ui,
 )
-const ui = computed(() => themedUi())
-const spotlightUi = computed(() => withZIndex(ui.value?.spotlight, spotlightZIndex.value))
+const cx = useClassMerge()
+const spotlightUi = computed(() => withZIndex(themedUi()?.spotlight, spotlightZIndex.value))
+// Its own classes on Popover's parts, so a theme's `tour` reaches them and `popover` doesn't.
+const panelUi = computed(() => resolveUiPart(cx, themedUi()?.panel, 'ui-tour-panel'))
 // Between steps the callout travels with the spotlight. A FLIP, not a top/left transition: above
 // its target the callout pins its bottom edge instead, and `top: auto` doesn't animate.
 const GLIDE_ID = 'ui-tour-glide'
@@ -675,19 +712,18 @@ watch(targetEl, (next, previous) => {
   // starts there.
   const start = el.getBoundingClientRect()
   const origin = { x: start.x, y: start.y }
-  let first = true
+  // When this step's glide began: its clock, kept apart from any animation that may have ended.
+  let startedAt: number | null = null
   // Runs before the paint that would show the new spot. Placement writes the style again while the
   // panel settles to the new content: each time, the same glide re-aims at the new spot from the
-  // same origin and carries on at the same moment, instead of starting over.
+  // same origin and carries on at the same moment, instead of starting over. A write after the
+  // glide's time is up (the page moving under a callout at rest) leaves it where it is.
   glideObserver = new MutationObserver(() => {
+    const elapsed = startedAt === null ? 0 : performance.now() - startedAt
+    if (elapsed >= ms) return stopGlide()
     // The last step's glide, if still going, hands over; this step's own keeps its clock.
-    let elapsed = 0
-    for (const running of el.getAnimations())
-      if (running.id === GLIDE_ID) {
-        if (!first) elapsed = Number(running.currentTime ?? 0)
-        running.cancel()
-      }
-    first = false
+    for (const running of el.getAnimations()) if (running.id === GLIDE_ID) running.cancel()
+    startedAt ??= performance.now()
     const layout = el.getBoundingClientRect()
     const dx = origin.x - layout.x
     const dy = origin.y - layout.y
@@ -707,7 +743,7 @@ onScopeDispose(() => {
   if (placeFrame !== undefined) cancelAnimationFrame(placeFrame)
 })
 const positionerUi = computed<UiPartValue>(() =>
-  withZIndex(ui.value?.positioner, panelZIndex.value),
+  withZIndex(resolveUiPart(cx, themedUi()?.positioner, 'ui-tour-positioner'), panelZIndex.value),
 )
 
 defineExpose({

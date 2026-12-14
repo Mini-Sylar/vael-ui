@@ -11,8 +11,10 @@
           class="sheet-plan"
           @click="chosenPlan = plan.id"
         >
-          <span>{{ plan.name }}</span>
-          <span class="sheet-plan-price">{{ plan.price }}</span>
+          {{ plan.name }}
+          <template #trailing>
+            <span class="sheet-plan-price">{{ plan.price }}</span>
+          </template>
         </Button>
       </div>
       <p v-if="chosenPlanName" class="sheet-lede">Selected: {{ chosenPlanName }}</p>

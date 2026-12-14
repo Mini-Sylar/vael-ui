@@ -138,12 +138,25 @@ const dist = join(dirname(fileURLToPath(import.meta.url)), '../ui/dist')
 // states 8.4 → 8.45 KB (2026-11-25): the spring lookup moves out of every component's up-front
 // code into the wiring that loads only once a component's motion is customised, so Button, Switch,
 // Input and the rest each ship about 115 B less; the states chunk is counted with it.
+// upFront +8 B (2026-11-29): an overlay mounted closed with forceMount skips its hidden enter, so
+// its first open plays.
+// states 8.45 → 8.9 KB (2026-12-03): `'::before'` and `'::after'` in states and held looks play on
+// the element's pseudo-elements; the rule that holds their end loads on its own when one is named.
+// Only components and elements given custom states load this chunk. Measured 9086 B.
+// states 8.9 → 9.3 KB (2026-12-03): keyframes in a state hold their last frame while it's on and
+// ease back when it ends, after playing to their end. Measured 9462 B.
+// runtime 8.05 → 8.35 KB (2026-12-07): x and y timed apart add onto one `translate` instead of
+// moving through `transform`, where a scale or rotate of the element bent the path. Its helpers
+// sit in their own module, so linked and states don't load them. Measured 8540 B.
+// upFront +32 B (2026-12-12): a closed Select or Combobox holds its panel motion's watchers until
+// the first touch or open (`later` in useComponentMotion): fewer effects per closed field.
+// Measured 10019 B.
 const BUDGET = {
-  upFront: 9.75 * 1024,
-  runtime: 8.05 * 1024,
+  upFront: 9.75 * 1024 + 40,
+  runtime: 8.35 * 1024,
   morph: 1.55 * 1024,
   button: 1.4 * 1024,
-  states: 8.45 * 1024,
+  states: 9.3 * 1024,
   linked: 3.4 * 1024,
 }
 

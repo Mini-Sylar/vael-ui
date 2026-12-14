@@ -61,3 +61,15 @@ test('badge slot renders inside the positioned wrapper with data-placement', asy
   expect(badge.getAttribute('data-placement')).toBe('top-start')
   expect(badge.querySelector('.my-badge')).not.toBeNull()
 })
+
+test('a new src shows the fallback until it loads, and an error there keeps it', async () => {
+  const screen = await render(AvatarFixture, { props: { src: VALID_SRC, name: 'Ada Lovelace' } })
+  await vi.waitFor(() => expect(getComputedStyle(image()!).opacity).toBe('1'))
+  await screen.rerender({ src: BROKEN_SRC })
+  expect(image()!.style.opacity).toBe('0')
+  await vi.waitFor(() => expect(getComputedStyle(image()!).opacity).toBe('0'))
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  expect(image()!.style.opacity).toBe('0')
+  await screen.rerender({ src: `${VALID_SRC}#2` })
+  await vi.waitFor(() => expect(getComputedStyle(image()!).opacity).toBe('1'))
+})

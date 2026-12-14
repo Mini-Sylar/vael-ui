@@ -12,7 +12,7 @@ export const FORMS_CHAPTERS: FormsChapter[] = [
   {
     id: 'start',
     routeName: 'forms-start',
-    path: '/forms/start',
+    path: '/forms/start/',
     sections: [
       { id: 'install', code: 'pnpm add vael-form zod' },
       { id: 'first', demo: 'start/01-SignUp' },
@@ -29,7 +29,7 @@ export const FORMS_CHAPTERS: FormsChapter[] = [
   {
     id: 'errors',
     routeName: 'forms-errors',
-    path: '/forms/errors',
+    path: '/forms/errors/',
     sections: [
       { id: 'modes', demo: 'errors/01-Modes' },
       {
@@ -63,7 +63,7 @@ app.use(formPlugin, { showErrors: 'blur' })`,
   {
     id: 'submitting',
     routeName: 'forms-submitting',
-    path: '/forms/submitting',
+    path: '/forms/submitting/',
     sections: [
       { id: 'onSubmit', demo: 'submitting/01-Submit' },
       { id: 'server', demo: 'submitting/02-ServerErrors' },
@@ -110,7 +110,7 @@ const { handleSubmit } = useForm({
   {
     id: 'validation',
     routeName: 'forms-validation',
-    path: '/forms/validation',
+    path: '/forms/validation/',
     sections: [
       {
         id: 'libraries',
@@ -149,7 +149,7 @@ export const signup = validator<Values>({ email: [required, email], age: min(18)
   {
     id: 'lists',
     routeName: 'forms-lists',
-    path: '/forms/lists',
+    path: '/forms/lists/',
     sections: [
       { id: 'list', demo: 'lists/01-Members' },
       { id: 'steps', demo: 'lists/02-Steps' },
@@ -167,7 +167,7 @@ form.model.kind.watch(({ value }) => (schema.value = schemas[value]))`,
   {
     id: 'data',
     routeName: 'forms-data',
-    path: '/forms/data',
+    path: '/forms/data/',
     sections: [
       { id: 'loading', demo: 'data/01-LoadLater' },
       { id: 'watch', demo: 'data/02-Dependent' },
@@ -261,7 +261,7 @@ declare module 'vael-form' {
   {
     id: 'nuxt',
     routeName: 'forms-nuxt',
-    path: '/forms/nuxt',
+    path: '/forms/nuxt/',
     sections: [
       {
         id: 'module',

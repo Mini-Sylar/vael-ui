@@ -52,10 +52,10 @@
     background: transparent;
   }
   .ui-scroll-area-viewport::-webkit-scrollbar-thumb {
-    border-radius: 9999px;
+    border-radius: calc(var(--ui-radius) * 1000);
     background: var(--ui-scroll-thumb);
     background-clip: padding-box;
-    transition: background-color var(--ui-duration-press) ease;
+    transition: background-color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   @media (hover: hover) and (pointer: fine) {
     .ui-scroll-area-viewport::-webkit-scrollbar-thumb:hover {
@@ -68,7 +68,7 @@
      scrollbar-color is set, so the thumb has to fade via scrollbar-color itself. */
   .ui-scroll-area-viewport--auto-hide {
     scrollbar-color: transparent transparent;
-    transition: scrollbar-color var(--ui-duration-press) ease;
+    transition: scrollbar-color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   .ui-scroll-area-viewport--auto-hide[data-scrolling],
   .ui-scroll-area-viewport--auto-hide:focus-within {

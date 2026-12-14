@@ -12,6 +12,7 @@ import DataTableVirtualizeFixture from './fixtures/DataTableVirtualizeFixture.vu
 import DataTableDateSortFixture from './fixtures/DataTableDateSortFixture.vue'
 import type { UiPartValue } from '../src/classes'
 import DataTable from '../src/components/DataTable/DataTable.vue'
+import Column from '../src/components/Column.vue'
 
 // DataTable loads the drag engine on demand. Loading it up front means a test can drag as soon as
 // the table renders.
@@ -235,10 +236,56 @@ test('empty state renders the #empty slot when data sorts to zero rows', async (
   expect(bodyRows(screen.container).length).toBe(0)
 })
 
-test('loading renders the #loading slot instead of rows, even with data present', async () => {
+test('loading with rows already shown keeps them, the table marked busy', async () => {
   const screen = await renderTable({ rowCount: 3, loading: true })
-  await expect.element(screen.getByTestId('loading-slot')).toBeInTheDocument()
-  expect(bodyRows(screen.container).length).toBe(0)
+  expect(bodyRows(screen.container).length).toBe(3)
+  expect(screen.container.querySelector('[data-testid="loading-slot"]')).toBeNull()
+  expect(screen.container.querySelector('[aria-busy="true"]')).not.toBeNull()
+  // Dimmed and still, so a refresh shows it's on its way.
+  const body = screen.container.querySelector<HTMLElement>('.ui-datatable-tbody')!
+  await vi.waitFor(() => expect(getComputedStyle(body).opacity).toBe('0.5'))
+  expect(getComputedStyle(body).pointerEvents).toBe('none')
+})
+
+test('loading with no rows yet and no #loading: placeholder rows, a bar in each column', async () => {
+  const screen = await render(() =>
+    h(
+      DataTable as never,
+      { data: [], rowKey: 'id', loading: true, rows: 7 },
+      {
+        columns: ({ Column }: { Column: never }) => [
+          h(Column, { field: 'name', label: 'Name' }),
+          h(Column, { field: 'role', label: 'Role' }),
+          h(Column, { field: 'age', label: 'Age' }),
+        ],
+      },
+    ),
+  )
+  await nextTick()
+  const rows = screen.container.querySelectorAll('.ui-datatable-tr--placeholder')
+  // As many as a page holds, one bar per declared column.
+  expect(rows).toHaveLength(7)
+  for (const row of rows) expect(row.querySelectorAll('.ui-datatable-placeholder')).toHaveLength(3)
+  // Lengths vary by row and column, so it reads as text, not a grid of blocks.
+  const lengths = [...rows].map(
+    (row) => row.querySelector<HTMLElement>('.ui-datatable-placeholder')!.style.inlineSize,
+  )
+  expect(new Set(lengths).size).toBeGreaterThan(1)
+})
+
+test('loading placeholders fill a scrolling body without making it scroll', async () => {
+  const screen = await render(() =>
+    h(
+      DataTable as never,
+      { data: [], rowKey: 'id', loading: true, scrollHeight: '10rem' },
+      { columns: ({ Column }: { Column: never }) => h(Column, { field: 'name', label: 'Name' }) },
+    ),
+  )
+  await nextTick()
+  const scroller = screen.container.querySelector<HTMLElement>('.ui-datatable-scroll-y')!
+  expect(getComputedStyle(scroller).overflowY).toBe('hidden')
+  // Full: rows reach past its height, so the box is its final size while it waits.
+  expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight)
 })
 
 test('loading takes priority over the empty state when there is no data yet', async () => {
@@ -469,6 +516,31 @@ test('stackedBreakpoint wider than the viewport activates the stacked layout wit
   const td = screen.container.querySelector<HTMLElement>('.ui-datatable-td')!
   expect(td.getAttribute('data-label')).toBe('Name')
   expect(getComputedStyle(root.querySelector('.ui-datatable-thead')!).display).toBe('none')
+})
+
+test('stacked rows in a scrolling table stay as wide as the box, so no value is cut off', async () => {
+  // Six width-less columns want 48rem in a table layout: far wider than this box.
+  const fields = ['id', 'customer', 'email', 'amount', 'status', 'date']
+  const data = [Object.fromEntries(fields.map((field) => [field, `${field} value`]))]
+  const screen = await render({
+    render: () =>
+      h('div', { style: 'inline-size: 600px' }, [
+        h(
+          DataTable as never,
+          { data, selectable: true, scrollHeight: '26rem', stackedBreakpoint: '99999px' },
+          {
+            columns: ({ columnData }: { columnData: unknown }) =>
+              fields.map((field) => h(Column as never, { data: columnData, field, label: field })),
+          },
+        ),
+      ]),
+  })
+  await nextTick()
+  const root = screen.container.querySelector<HTMLElement>('.ui-datatable')!
+  await vi.waitFor(() => expect(root.hasAttribute('data-stacked')).toBe(true))
+  const right = root.getBoundingClientRect().right
+  for (const td of screen.container.querySelectorAll('.ui-datatable-tbody .ui-datatable-td'))
+    expect(td.getBoundingClientRect().right).toBeLessThanOrEqual(right)
 })
 
 test('stackedBreakpoint narrower than the viewport leaves the normal table layout active', async () => {
@@ -762,6 +834,34 @@ test('frozenColumns freezes the first N columns (sticky-left) and leaves the res
   expect(ageHeader.classList.contains('ui-datatable-th--frozen')).toBe(false)
 })
 
+test('in a scrolling table the expand button sits whole in its column, with no ellipsis', async () => {
+  const screen = await render(DataTableExpansionFixture, { props: { scrollHeight: '200px' } })
+  const cell = await vi.waitFor(() => {
+    const td = screen.container.querySelector<HTMLElement>('.ui-datatable-td--expand')
+    expect(td).not.toBeNull()
+    return td!
+  })
+  const button = cell.querySelector('button')!.getBoundingClientRect()
+  const box = cell.getBoundingClientRect()
+  expect(getComputedStyle(cell).textOverflow).toBe('clip')
+  expect(button.left).toBeGreaterThanOrEqual(box.left)
+  expect(button.right).toBeLessThanOrEqual(box.right)
+})
+
+test('a pinned header cell matches its header: the surface in a table, grey in a split one', async () => {
+  const bg = (el: Element) => getComputedStyle(el).backgroundColor
+  const plain = await renderTable({ rowCount: 2, showStatusColumn: false, frozenColumns: 1 })
+  const pinned = headerCells(plain.container).find((th) => th.textContent?.includes('Name'))!
+  await vi.waitFor(() => expect(getComputedStyle(pinned).position).toBe('sticky'))
+  expect(bg(pinned)).toBe(bg(plain.container.querySelector('.ui-datatable')!))
+  plain.unmount()
+
+  const split = await renderTable({ rowCount: 20, frozenColumns: 1, scrollHeight: '160px' })
+  const [first, second] = headerCells(split.container)
+  await vi.waitFor(() => expect(getComputedStyle(first!).position).toBe('sticky'))
+  expect(bg(first!)).toBe(bg(second!))
+})
+
 test('scrollFade fades an overflowing table by default, and can be turned off', async () => {
   const narrow = { root: { style: 'width: 120px' } }
   const off = await renderTable({ rowCount: 2, scrollFade: false, ui: narrow })
@@ -785,9 +885,7 @@ test('scrollFade with frozen columns fades only the right edge', async () => {
   const scroller = screen.container.querySelector<HTMLElement>('.ui-datatable-scroll-x')!
   await vi.waitFor(() => expect(scroller.classList.contains('scroll-fade-x')).toBe(true))
   expect(getComputedStyle(scroller).maskImage).not.toContain('transparent 0%')
-  expect(
-    getComputedStyle(scroller).maskImage.startsWith('linear-gradient(to right, rgb(0, 0, 0)'),
-  ).toBe(true)
+  expect(getComputedStyle(scroller).maskImage).toContain('linear-gradient(to right, rgb(0, 0, 0)')
 })
 
 // ------------------------------------------------- scrollHeight + overflowing columns
@@ -889,9 +987,7 @@ test('scrollHeight fades the body both ways and the head strip sideways', async 
   expect(bodyMask).toContain('linear-gradient(rgba(0, 0, 0, 0) 0%')
   // Frozen columns: the sideways fade is right-edge only, in the body and the head.
   expect(bodyMask).toContain('linear-gradient(to right, rgb(0, 0, 0)')
-  expect(
-    getComputedStyle(head).maskImage.startsWith('linear-gradient(to right, rgb(0, 0, 0)'),
-  ).toBe(true)
+  expect(getComputedStyle(head).maskImage).toContain('linear-gradient(to right, rgb(0, 0, 0)')
   expect(screen.container.querySelector('.ui-datatable-scroll-x')!.classList).not.toContain(
     'scroll-fade-x',
   )
@@ -1429,4 +1525,35 @@ test('with your row motion, a page change drops the old rows at once and brings 
       'Person 7',
     ]),
   )
+})
+
+test('an expander column holds the toggle at the start of its cells, with no toggle column', async () => {
+  const screen = await render(DataTableExpansionFixture, { props: { expander: true } })
+  const c = screen.container
+  await vi.waitFor(() => expect(c.querySelector('.ui-datatable-cell-expander')).not.toBeNull())
+  expect(c.querySelector('.ui-datatable-th--expand')).toBeNull()
+  expect(c.querySelector('.ui-datatable-td--expand')).toBeNull()
+  const nameHeader = c.querySelector<HTMLElement>('.ui-datatable-thead th')!
+  expect(nameHeader.textContent).toContain('Name')
+  const firstCell = c.querySelector<HTMLElement>('.ui-datatable-tbody td')!
+  expect(
+    Math.abs(nameHeader.getBoundingClientRect().left - firstCell.getBoundingClientRect().left),
+  ).toBeLessThan(1)
+  const toggle = firstCell.querySelector<HTMLButtonElement>('button[aria-expanded]')!
+  expect(firstCell.textContent).toContain('Alice')
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  await userEvent.click(toggle)
+  await expect.element(screen.getByTestId('expansion-p0')).toBeInTheDocument()
+  expect(toggle.getAttribute('aria-expanded')).toBe('true')
+  expect(toggle.getAttribute('aria-controls')).toBeTruthy()
+  await userEvent.click(toggle)
+  await vi.waitFor(() => expect(toggle.getAttribute('aria-expanded')).toBe('false'))
+})
+
+test('without an expander column the toggle keeps a column of its own', async () => {
+  const screen = await render(DataTableExpansionFixture)
+  await vi.waitFor(() =>
+    expect(screen.container.querySelector('.ui-datatable-td--expand')).not.toBeNull(),
+  )
+  expect(screen.container.querySelector('.ui-datatable-cell-expander')).toBeNull()
 })

@@ -274,6 +274,93 @@ export const directivesContent: Record<string, DirectiveContent> = {
       },
     ],
   },
+  vTruncate: {
+    label: 'v-truncate',
+    description:
+      "Keeps one line of text on one line and says what happens to the part that doesn't fit. On its own it ends the text with an ellipsis. `.middle` cuts the middle instead, so the end stays: `quarterly-report-…v2.pdf`. `.marquee` slides the text to its end when someone points at it, focuses it or selects it, and back when they leave. Text that fits is left alone. The text itself never changes, so screen readers read all of it and copying copies all of it. On a Button it truncates the label and leaves the icons where they are. The Vapor build exports its own version under the same name from `vael-ui/vapor`.",
+    installNames: ['vTruncate'],
+    value: [
+      {
+        name: 'number',
+        type: 'number',
+        description: 'Short for `tail`: `v-truncate.middle="12"` keeps the last 12 characters.',
+      },
+      {
+        name: 'tail',
+        type: 'number',
+        description:
+          "`.middle`: how many characters stay after the ellipsis. Default: a file's extension and the 4 characters before it (`l-v2.pdf`), or the last 8.",
+      },
+      {
+        name: 'speed',
+        type: 'number',
+        description:
+          '`.marquee`: how fast it slides, in pixels per second. Default `60`. A long text slides faster, so reaching the end never takes more than 4 seconds.',
+      },
+      {
+        name: 'delay',
+        type: 'number',
+        description:
+          "`.marquee`: seconds before it starts, so a pointer passing over doesn't set it off. Default `0.8`.",
+      },
+      {
+        name: 'fade',
+        type: 'string',
+        description:
+          "`.marquee`: how far an edge fades where text is cut off, while it slides or rests at the end. Default `'1em'`.",
+      },
+      {
+        name: 'false',
+        type: 'boolean',
+        description: 'Turns it off and removes everything it added.',
+      },
+    ],
+    modifiers: [
+      {
+        name: '.middle',
+        type: '—',
+        description:
+          'Cuts the middle and keeps the end: for file names, paths and IDs, where the end tells one from another.',
+      },
+      {
+        name: '.marquee',
+        type: '—',
+        description:
+          'Slides the text until its end shows, holds it there while it is pointed at or focused, then slides back the way it came. Combine it with `.middle` to rest on a middle ellipsis.',
+      },
+    ],
+    sections: [
+      {
+        id: 'defaults',
+        title: 'Defaults for an area',
+        body: 'Every option but `tail` has a CSS variable, so one rule sets them for a sidebar, a page or the whole app. A value on the element wins over the variable.',
+        code: `.sidebar {
+  --ui-truncate-speed: 80;
+  --ui-truncate-delay: 0.5;
+  --ui-truncate-fade: 0.75em;
+}`,
+      },
+      {
+        id: 'when',
+        title: 'When the marquee plays',
+        body: "The text slides when a mouse rests on it or on the control around it, and when that control gets keyboard focus. As it starts, the ellipsis fades into the text behind it, and the text slides on until its end is in view. It stays there until the pointer or the focus leaves, then slides back the same way, from wherever it is, and the ellipsis fades back in. A pointer that leaves before the delay starts nothing. It also slides when the control becomes selected, current or pressed (`aria-selected`, `aria-current`, `aria-pressed`): a phone has no hover, so tapping a tab is what shows its label. Nothing holds it then, so it rests for the length of the delay and goes back. It never loops. It doesn't slide with reduced motion on, under a ConfigProvider with `motion: false`, or when the text fits.",
+      },
+      {
+        id: 'no-room',
+        title: "When it doesn't truncate",
+        body: "Text only truncates in a box narrower than the text. A grid track or a flex item grows to fit what's inside it unless told not to, and then nothing overflows. Give the grid column `minmax(0, 1fr)`, or the flex item around the text `min-width: 0`. The element with `v-truncate` gets that much already.",
+        code: `.files {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}`,
+      },
+      {
+        id: 'which',
+        title: 'Which one to use',
+        body: 'End the text when its start says what it is: a title, a name, a label. Cut the middle when the end does: `invoice-2026-03-final.pdf` and `invoice-2026-03-draft.pdf` look the same with their ends cut off. Add the marquee where a label must stay on one line and people may need all of it, such as a tab or a toolbar button. If there is room for a second line, wrapping the text is better than any of these.',
+      },
+    ],
+  },
   vHoverIndicator: {
     label: 'v-hover-indicator',
     description:

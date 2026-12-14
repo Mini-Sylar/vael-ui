@@ -3,6 +3,7 @@
     ref="wrapper"
     class="ui-context-menu-trigger"
     @contextmenu="onContextMenu"
+    @keydown="onKeydown"
     @pointerdown="onPointerDown"
     @pointermove="onPointerMove"
     @pointerup="clearPress"
@@ -24,15 +25,10 @@
     :close-on-outside="closeOnOutside"
     :before-close="beforeClose"
     :force-mount="forceMount"
-    :motion="motion"
+    :motion="menuMotion"
     :teleport-to="teleportTo"
     :scroll-fade="scrollFade"
-    :ui="{
-      positioner: themedUi()?.positioner,
-      panel: themedUi()?.panel,
-      header: themedUi()?.header,
-      footer: themedUi()?.footer,
-    }"
+    :ui="menuUi"
     v-bind="$attrs"
     @select="(item) => emit('select', item)"
     @open-change="(value, details) => emit('open-change', value, details)"
@@ -46,6 +42,9 @@
     <template v-if="$slots.label" #label="{ item }">
       <slot name="label" :item="item" />
     </template>
+    <template v-if="$slots['group-label']" #group-label="{ group }">
+      <slot name="group-label" :group="group" />
+    </template>
     <template v-if="$slots.footer" #footer>
       <slot name="footer" />
     </template>
@@ -53,7 +52,8 @@
 </template>
 
 <script lang="ts">
-import type { MenuAlign, MenuEntry, MenuItemData, MenuSide } from '../Menu/Menu.vue'
+import type { MenuAlign, MenuEntry, MenuGroup, MenuItemData, MenuSide } from '../Menu/Menu.vue'
+import { resolveUiPart, useClassMerge } from '../../classes'
 import type { UiPartValue } from '../../classes'
 
 export type ContextMenuSide = MenuSide
@@ -82,7 +82,7 @@ export interface ContextMenuProps<T extends MenuItemData = MenuItemData> {
   closeOnOutside?: boolean
   /** Runs before the menu closes. Return `true` to close it, `false` to keep it open, or a promise of either, like `() => confirmAction(…).result`. The menu stays open while the promise is pending. */
   beforeClose?: BeforeClose<PopoverCloseReason>
-  /** Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. vael-ui then leaves its motion to you. @default false */
+  /** Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. It opens and closes with its own motion, as without it. @default false */
   forceMount?: boolean
   /**
    * How the menu moves, like Menu's. `false` opens and closes it at once. An object moves it your
@@ -113,8 +113,11 @@ export interface ContextMenuProps<T extends MenuItemData = MenuItemData> {
   Reopening moves anchor, then closes/reopens to recompute position.
 -->
 <script setup lang="ts" generic="T extends MenuItemData = MenuItemData">
+import type { ElementAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
 import type { PopoverCloseReason } from '../../composables/usePopover'
 import type { BeforeClose, MenuMotion } from '../../motion/types'
+import { overStyleKey, useMotionStyle } from '../../motion/context'
 import './ContextMenu.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
@@ -124,38 +127,63 @@ import Menu from '../Menu/Menu.vue'
 import { focusTargetIn } from '../../composables/dom'
 import type { PopoverOpenChangeDetails } from '../../composables/usePopover'
 import { useThemedUi } from '../../theme'
+import { useOwnerScope, useRootScope } from '../../composables/ownerScope'
 
 defineOptions({ inheritAttrs: false })
 
-/** Whether the menu is open. @default false */
-const open = defineModel<boolean>('open', { default: false })
+// Hands a consumer's scoped CSS on to the teleported panel inside.
+useOwnerScope()
 
-const props = withDefaults(defineProps<ContextMenuProps<T>>(), {
-  disabled: false,
-  longPress: true,
-  longPressDelay: 500,
-  // Same defaults as Menu's own bottom/start — but here that reads as "the
-  // panel's top-left corner is pinned to the cursor, expanding down-right,"
-  // the universal native context-menu layout. sideOffset is much smaller
-  // than Menu's own 8px default: the anchor IS the cursor, not a button with
-  // its own footprint to clear.
-  side: 'bottom',
-  align: 'start',
-  sideOffset: 2,
-  alignOffset: 0,
-  closeOnEsc: true,
-  closeOnOutside: true,
-  forceMount: false,
-  motion: undefined,
-  teleportTo: 'body',
-  scrollFade: true,
-})
+const props = withDefaults(
+  defineProps<
+    ContextMenuProps<T> & {
+      /** Whether the menu is open. @default false */
+      open?: boolean
+      /** Read to tell a `v-model:open` from a starting value. */
+      'onUpdate:open'?: (value: boolean) => void
+    } & /* @vue-ignore */ ElementAttrs<'disabled' | 'onSelect'>
+  >(),
+  {
+    open: undefined,
+    disabled: false,
+    longPress: true,
+    longPressDelay: 500,
+    // Same defaults as Menu's own bottom/start — but here that reads as "the
+    // panel's top-left corner is pinned to the cursor, expanding down-right,"
+    // the universal native context-menu layout. sideOffset is much smaller
+    // than Menu's own 8px default: the anchor IS the cursor, not a button with
+    // its own footprint to clear.
+    side: 'bottom',
+    align: 'start',
+    sideOffset: 2,
+    alignOffset: 0,
+    closeOnEsc: true,
+    closeOnOutside: true,
+    forceMount: false,
+    motion: undefined,
+    teleportTo: 'body',
+    scrollFade: true,
+  },
+)
+const open = useModelProp<boolean>(
+  props,
+  'open',
+  (value) => emit('update:open', value),
+  () => false,
+)
+// A style's `contextMenu` key, under your own `motion`: context menus styled apart from the `menu` key.
+const motionStyle = useMotionStyle()
+const menuMotion = computed(() =>
+  overStyleKey<MenuMotion>(motionStyle?.value?.contextMenu, props.motion),
+)
 
 const emit = defineEmits<{
   /** Fires before the menu closes, with the reason; `details.cancel()` keeps it open. */
   'open-change': [value: boolean, details: PopoverOpenChangeDetails]
   /** Fires when a data-driven row is activated, including rows in submenus. */
   select: [item: T]
+  /** Fires when `open` changes (`v-model:open`). */
+  'update:open': [value: boolean]
 }>()
 
 defineSlots<{
@@ -167,11 +195,14 @@ defineSlots<{
   item(props: { item: T }): unknown
   /** Override a row's text only; its icon and shortcut stay. Forwarded to Menu's own `#label`. */
   label(props: { item: T }): unknown
+  /** A group's label content. Forwarded to Menu's own `#group-label`. */
+  'group-label'(props: { group: MenuGroup<T> }): unknown
   /** Forwarded to Menu's own `#footer`. */
   footer(): unknown
 }>()
 
 const wrapperEl = useTemplateRef<HTMLElement>('wrapper')
+useRootScope(() => wrapperEl.value)
 const anchorEl = useTemplateRef<HTMLElement>('anchor')
 // One object for the menu to read the anchor through: the anchor landing re-renders neither.
 // On a server there's no anchor, as before (and no HTMLElement to check it against).
@@ -273,6 +304,19 @@ function onContextMenu(event: MouseEvent) {
   show(event.clientX, event.clientY)
 }
 
+// Shift+F10 or the ContextMenu key, which macOS never turns into a contextmenu event: opens below
+// the focused element. Handled here on every OS, so the native event never fires.
+function onKeydown(event: KeyboardEvent) {
+  if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return
+  if (props.disabled) return
+  event.preventDefault()
+  const target = event.target as Element
+  const rect = target.getBoundingClientRect()
+  const rtl = getComputedStyle(target).direction === 'rtl'
+  rememberFocus(target)
+  show(rtl ? rect.right : rect.left, rect.bottom)
+}
+
 // Long-press (touch only): pointerdown + timer, cancelled by movement (scroll/drag detection).
 const LONG_PRESS_MOVE_TOLERANCE = 10
 let pressTimer: ReturnType<typeof setTimeout> | undefined
@@ -309,6 +353,14 @@ const themedUi = useThemedUi(
   (theme) => theme.contextMenu,
   () => props.ui,
 )
+const cx = useClassMerge()
+// Its own classes on Menu's parts, so a theme's `contextMenu` reaches them and `menu` doesn't.
+const menuUi = computed(() => ({
+  positioner: resolveUiPart(cx, themedUi()?.positioner, 'ui-context-menu-positioner'),
+  panel: resolveUiPart(cx, themedUi()?.panel, 'ui-context-menu-panel'),
+  header: resolveUiPart(cx, themedUi()?.header, 'ui-context-menu-header'),
+  footer: resolveUiPart(cx, themedUi()?.footer, 'ui-context-menu-footer'),
+}))
 
 defineExpose({
   /** Element wrapping the default slot; listens for right-click and long-press. */

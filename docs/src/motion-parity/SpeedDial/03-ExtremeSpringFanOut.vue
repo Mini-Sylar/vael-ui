@@ -37,11 +37,11 @@ const open = shallowRef(false)
 // Snappy, a touch of bounce; one spring for place, size and fade alike.
 const spring = { damping: 0.8, response: 0.156 }
 const back = { duration: 130, easing: 'cubic-bezier(0, 0, 0.58, 1)' }
-// `-50% -50%` is the trigger's centre, where the arc starts.
+// `--ui-speed-dial-home` is the move from an action's spot back onto the trigger's centre.
 const actions: SpeedDialMotion = {
   initial: {
     action: {
-      translate: { value: '-50% -50%', spring },
+      translate: { value: 'var(--ui-speed-dial-home)', spring },
       scale: { value: 0.6, spring },
       opacity: { value: 0, spring },
     },
@@ -51,7 +51,7 @@ const actions: SpeedDialMotion = {
     action: ({ index, count = 1 }) => {
       const leave = { ...back, delay: (count - 1 - index) * 0.01 }
       return {
-        translate: { value: '-50% -50%', ...leave },
+        translate: { value: 'var(--ui-speed-dial-home)', ...leave },
         scale: { value: 0.6, ...leave },
         opacity: { value: 0, ...leave },
       }

@@ -1,7 +1,15 @@
 import '../src/style.css'
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { TransitionGroup, defineComponent, h, nextTick, shallowRef, withDirectives } from 'vue'
+import {
+  TransitionGroup,
+  defineComponent,
+  h,
+  nextTick,
+  shallowRef,
+  withDirectives,
+  vShow,
+} from 'vue'
 import Badge from '../src/components/Badge/Badge.vue'
 import Calendar from '../src/components/Calendar/Calendar.vue'
 import ConfigProvider from '../src/components/ConfigProvider/ConfigProvider.vue'
@@ -405,4 +413,60 @@ test('a marked name nothing gives motion to is reported in development', async (
     expect(warn.mock.calls.flat().join(' ')).toContain("'hnit' isn't in this component's"),
   )
   warn.mockRestore()
+})
+
+test('onStart runs as the entrance starts, after its delay, then onAfterEnter', async () => {
+  const order: string[] = []
+  const shown = shallowRef(false)
+  render(() =>
+    shown.value
+      ? withDirectives(h('span', 'Hi'), [
+          [
+            vAnimate,
+            {
+              initial: { opacity: 0 },
+              duration: MS,
+              delay: 0.2,
+              onStart: () => order.push(`start ${Math.round(performance.now() - t0)}`),
+              onAfterEnter: () => order.push('end'),
+            },
+          ],
+        ])
+      : null,
+  )
+  const t0 = performance.now()
+  shown.value = true
+  await vi.waitFor(() => expect(order).toHaveLength(2), { timeout: 2000 })
+  expect(order[1]).toBe('end')
+  // Not at mount: after its 200 ms delay.
+  expect(Number(order[0]!.split(' ')[1])).toBeGreaterThanOrEqual(160)
+})
+
+test('v-show: hiding plays its exit on a copy, showing plays its entrance', async () => {
+  const onAfterLeave = vi.fn()
+  const onAfterEnter = vi.fn()
+  const visible = shallowRef(true)
+  render(() =>
+    h('div', [
+      withDirectives(h('p', { class: 'note' }, 'Saved'), [
+        [vShow, visible.value],
+        [vAnimate, { initial: { opacity: 0 }, duration: MS, onAfterLeave, onAfterEnter }],
+      ]),
+    ]),
+  )
+  await wait(MS + 100)
+  onAfterEnter.mockClear()
+  visible.value = false
+  await nextTick()
+  await wait(MS / 3)
+  // The element is hidden; a copy fades where it was.
+  const copies = [...document.querySelectorAll('p.note')].filter(
+    (p) => (p as HTMLElement).style.display !== 'none',
+  )
+  expect(copies).toHaveLength(1)
+  expect(Number(getComputedStyle(copies[0]!).opacity)).toBeLessThan(1)
+  await vi.waitFor(() => expect(onAfterLeave).toHaveBeenCalledTimes(1), { timeout: 2000 })
+  expect(document.querySelectorAll('p.note')).toHaveLength(1)
+  visible.value = true
+  await vi.waitFor(() => expect(onAfterEnter).toHaveBeenCalledTimes(1), { timeout: 2000 })
 })

@@ -3,7 +3,9 @@
     <section class="hero">
       <div class="hero-copy">
         <a class="news-pill" :href="CHANGELOG_URL" target="_blank" rel="noreferrer">
-          <span class="news-pill-tag">{{ t('home.newTag') }}</span>
+          <span class="news-pill-tag"
+            ><PhConfetti :size="13" weight="fill" aria-hidden="true"
+          /></span>
           <span class="news-pill-text">{{ t('home.newText', { version }) }}</span>
           <PhArrowRight :size="12" aria-hidden="true" />
         </a>
@@ -16,11 +18,20 @@
         </h1>
         <p class="tagline">{{ t('home.tagline') }}</p>
         <div class="hero-actions">
-          <RouterLink to="/docs/getting-started" class="cta-link">
-            <Button size="lg">{{ t('nav.gettingStarted') }}</Button>
-          </RouterLink>
-          <SplitButton size="lg" variant="outline" :items="githubMenuItems" @click="openGithub">
-            {{ t('nav.github') }}
+          <Button size="lg" @click="copyPrompt">
+            <template #leading>
+              <PhCheck v-if="copied" aria-hidden="true" />
+              <PhCopy v-else aria-hidden="true" />
+            </template>
+            <AnimatedText :value="copied ? t('home.copied') : t('home.copyPrompt')" />
+          </Button>
+          <SplitButton
+            size="lg"
+            variant="outline"
+            :items="startMenuItems"
+            @click="router.push(START)"
+          >
+            {{ t('nav.gettingStarted') }}
           </SplitButton>
         </div>
         <div class="hero-theme">
@@ -35,75 +46,7 @@
       </div>
     </section>
 
-    <section ref="features" class="features" :data-reveal="reveal === 'none' ? undefined : reveal">
-      <FeatureCard
-        class="feature--wide"
-        :icon="PhLightning"
-        :title="t('home.featureVaporTitle')"
-        :body="t('home.featureVaporBody')"
-      >
-        <template #visual><VaporVisual /></template>
-      </FeatureCard>
-      <FeatureCard
-        :icon="PhSparkle"
-        :title="t('home.featureAnimationTitle')"
-        :body="t('home.featureAnimationBody')"
-      >
-        <template #visual><AnimationVisual /></template>
-      </FeatureCard>
-      <FeatureCard
-        :icon="PhGlobe"
-        :title="t('home.featureI18nTitle')"
-        :body="t('home.featureI18nBody')"
-      >
-        <template #visual><I18nVisual /></template>
-      </FeatureCard>
-      <FeatureCard
-        class="feature--wide"
-        :icon="PhPuzzlePiece"
-        :title="t('home.featurePrimitivesTitle')"
-        :body="t('home.featurePrimitivesBody')"
-      >
-        <template #visual><PrimitivesVisual /></template>
-      </FeatureCard>
-      <FeatureCard
-        class="feature--wide"
-        :icon="PhHardDrives"
-        :title="t('home.featureSsrTitle')"
-        :body="t('home.featureSsrBody')"
-      >
-        <template #visual>
-          <TerminalVisual
-            command="vite-ssg build"
-            :output="['pages rendered on the server', 'hydrated in the browser']"
-          />
-        </template>
-      </FeatureCard>
-      <FeatureCard
-        to="/docs/guides/skill"
-        :icon="PhRobot"
-        :title="t('home.featureSkillTitle')"
-        :body="t('home.featureSkillBody')"
-      >
-        <template #visual>
-          <TerminalVisual
-            command="npx skills add Mini-Sylar/vael-ui-skills"
-            :output="['skills installed']"
-          />
-        </template>
-      </FeatureCard>
-    </section>
-
-    <section class="closing">
-      <div class="closing-actions">
-        <RouterLink to="/components/Button" class="cta-link">
-          <Button size="lg">{{ t('home.browseComponents') }}</Button>
-        </RouterLink>
-        <RouterLink to="/docs/getting-started" class="cta-link">
-          <Button size="lg" variant="outline">{{ t('nav.gettingStarted') }}</Button>
-        </RouterLink>
-      </div>
-    </section>
+    <HomeBento />
   </div>
 </template>
 
@@ -118,26 +61,21 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { Button, SplitButton } from 'vael-ui'
+import { AnimatedText, Button, SplitButton } from 'vael-ui'
 import type { MenuItemData } from 'vael-ui'
 import {
   PhArrowRight,
-  PhGlobe,
-  PhHardDrives,
-  PhLightning,
-  PhPuzzlePiece,
+  PhCheck,
+  PhConfetti,
+  PhCopy,
+  PhGithubLogo,
   PhRobot,
-  PhSparkle,
 } from '@phosphor-icons/vue'
 import ShowcaseStage from '../components/dashboard/ShowcaseStage.vue'
 import DitherBackground from '../components/DitherBackground.vue'
-import FeatureCard from '../components/home/FeatureCard.vue'
-import VaporVisual from '../components/home/VaporVisual.vue'
 import VaporWord from '../components/home/VaporWord.vue'
-import AnimationVisual from '../components/home/AnimationVisual.vue'
-import I18nVisual from '../components/home/I18nVisual.vue'
-import PrimitivesVisual from '../components/home/PrimitivesVisual.vue'
-import TerminalVisual from '../components/home/TerminalVisual.vue'
+import HomeBento from '../components/home/bento/HomeBento.vue'
+import { SETUP_PROMPT } from '../setupPrompt'
 
 // Lazy: it pulls in motion, which the rest of the page doesn't need up front.
 const ThemeSwatches = defineAsyncComponent(() => import('../components/ThemeSwatches.vue'))
@@ -159,39 +97,71 @@ const headline = computed(() => {
 
 const CHANGELOG_URL = 'https://github.com/Mini-Sylar/vael-ui/blob/main/packages/ui/CHANGELOG.md'
 
-// The bento staggers in once as it scrolls into view. It only arms (hides)
-// when it starts below the fold, so server-rendered HTML, no-JS visitors and
-// a section already on screen never see hidden cards.
-const features = useTemplateRef<HTMLElement>('features')
-const reveal = shallowRef<'none' | 'armed' | 'shown'>('none')
-let revealObserver: IntersectionObserver | undefined
-onBeforeUnmount(() => revealObserver?.disconnect())
-onMounted(() => {
-  const el = features.value
-  if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  if (el.getBoundingClientRect().top < window.innerHeight) return
-  reveal.value = 'armed'
-  revealObserver = new IntersectionObserver(
-    ([entry]) => {
-      if (!entry?.isIntersecting) return
-      reveal.value = 'shown'
-      revealObserver?.disconnect()
-    },
-    { threshold: 0.15 },
-  )
-  revealObserver.observe(el)
-})
 const router = useRouter()
 
-function openGithub() {
-  window.open('https://github.com/Mini-Sylar/vael-ui', '_blank', 'noreferrer')
+const START = '/docs/getting-started/'
+
+// Copies the agent prompt, shows it was copied, then opens Getting started to carry on there.
+const copied = shallowRef(false)
+let copyTimer: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => clearTimeout(copyTimer))
+
+// The first visit after each release pops a little pixel confetti out of the news pill's tag.
+const newsTag = useTemplateRef<HTMLElement>('newsTag')
+const SEEN_KEY = 'vael-docs:seen-version'
+onMounted(() => {
+  const tag = newsTag.value
+  if (!tag || localStorage.getItem(SEEN_KEY) === version) return
+  localStorage.setItem(SEEN_KEY, version)
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const shades = ['--pill-a', '--pill-b', '--pill-c']
+  for (let i = 0; i < 18; i++) {
+    const bit = document.createElement('span')
+    bit.className = 'news-confetti'
+    bit.style.background = `var(${shades[i % 3]})`
+    tag.append(bit)
+    // A fan thrown up and out, then falling under its own weight.
+    const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.4
+    const speed = 28 + Math.random() * 30
+    const x = Math.cos(angle) * speed
+    const y = Math.sin(angle) * speed
+    bit
+      .animate(
+        [
+          { translate: '0 0', rotate: '0deg', opacity: 1 },
+          { translate: `${x}px ${y}px`, rotate: `${x * 4}deg`, opacity: 1, offset: 0.45 },
+          { translate: `${x * 1.3}px ${y + 34}px`, rotate: `${x * 7}deg`, opacity: 0 },
+        ],
+        {
+          duration: 900 + Math.random() * 400,
+          delay: 500 + i * 6,
+          easing: 'cubic-bezier(0.2, 0.7, 0.4, 1)',
+          fill: 'backwards',
+        },
+      )
+      .finished.then(
+        () => bit.remove(),
+        () => bit.remove(),
+      )
+  }
+})
+async function copyPrompt() {
+  await navigator.clipboard.writeText(SETUP_PROMPT)
+  copied.value = true
+  clearTimeout(copyTimer)
+  copyTimer = setTimeout(() => router.push(START), 900)
 }
 
-const githubMenuItems = computed<MenuItemData[]>(() => [
+const startMenuItems = computed<MenuItemData[]>(() => [
   {
-    label: t('home.featureSkillTitle'),
+    label: t('nav.github'),
+    icon: PhGithubLogo,
+    onSelect: () => window.open('https://github.com/Mini-Sylar/vael-ui', '_blank', 'noreferrer'),
+  },
+  {
+    label: t('nav.skillGuide'),
     icon: PhRobot,
-    onSelect: () => router.push('/docs/guides/skill'),
+    onSelect: () => router.push('/docs/guides/skill/'),
   },
 ])
 </script>
@@ -237,7 +207,7 @@ const githubMenuItems = computed<MenuItemData[]>(() => [
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--ui-primary);
+  color: var(--docs-accent-ink);
 }
 
 .headline-nowrap {
@@ -280,10 +250,6 @@ const githubMenuItems = computed<MenuItemData[]>(() => [
 .hero-theme-label {
   font-size: 0.8125rem;
   color: var(--ui-text-muted);
-}
-
-.cta-link {
-  text-decoration: none;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -442,7 +408,10 @@ const githubMenuItems = computed<MenuItemData[]>(() => [
 }
 
 .news-pill-tag {
-  padding: 0.1rem 0.5rem;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  padding: 0.15rem 0.4rem;
   border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 600;
@@ -450,71 +419,15 @@ const githubMenuItems = computed<MenuItemData[]>(() => [
   background: var(--ui-primary);
 }
 
-.features {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
-}
-
-.feature--wide {
-  grid-column: span 2;
-}
-
-.features[data-reveal] > * {
-  transition:
-    opacity 500ms var(--ui-ease-out),
-    transform 500ms var(--ui-ease-out);
-}
-
-.features[data-reveal='armed'] > * {
-  opacity: 0;
-  transform: translateY(14px);
-}
-
-.features[data-reveal] > :nth-child(2) {
-  transition-delay: 70ms;
-}
-.features[data-reveal] > :nth-child(3) {
-  transition-delay: 140ms;
-}
-.features[data-reveal] > :nth-child(4) {
-  transition-delay: 210ms;
-}
-.features[data-reveal] > :nth-child(5) {
-  transition-delay: 280ms;
-}
-.features[data-reveal] > :nth-child(6) {
-  transition-delay: 350ms;
-}
-
-/* A proper ending: both next steps, centered under a soft glow that picks
-   up the chosen theme color. */
-.closing {
-  position: relative;
-  display: grid;
-  place-items: center;
-  padding-block: 3.5rem 2.5rem;
-  isolation: isolate;
-}
-
-.closing::before {
-  content: '';
+/* Unscoped by hand: the bits are made in script, so they carry no scope attribute. */
+.news-pill-tag :global(.news-confetti) {
   position: absolute;
-  inset: 0 15%;
-  z-index: -1;
-  background: radial-gradient(
-    closest-side,
-    color-mix(in oklch, var(--docs-accent, var(--ui-text)) 12%, transparent),
-    transparent
-  );
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  inline-size: 4px;
+  block-size: 4px;
+  margin: -2px;
   pointer-events: none;
-}
-
-.closing-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.75rem;
 }
 
 /* Big screens: the copy grows with the dashboard instead of staying a
@@ -556,14 +469,6 @@ const githubMenuItems = computed<MenuItemData[]>(() => [
       radial-gradient(ellipse 80% 72% at 50% 50%, black 45%, transparent 100%),
       linear-gradient(to bottom, transparent, black 2.5rem, black calc(100% - 3rem), transparent);
     mask-composite: intersect;
-  }
-
-  .features {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .feature--wide {
-    grid-column: auto;
   }
 }
 </style>

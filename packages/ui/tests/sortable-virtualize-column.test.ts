@@ -1,5 +1,5 @@
-// Sortable `virtualize` inside a board column that scrolls on its own: resting rows keep their size
-// when the column squeezes the list, and rows just below the column's edge render ahead.
+// Sortable `virtualize` inside a board column that scrolls on its own: the room for rows away from
+// the screen keeps its size when the column squeezes the list, and rows just past its edge render.
 import '../src/style.css'
 import { expect, test } from 'vitest'
 import { render } from 'vitest-browser-vue'
@@ -44,33 +44,33 @@ async function column() {
   return { scroller, rows }
 }
 
-test('resting rows keep their size when the column squeezes the list', async () => {
+test('the room for rows away from the screen keeps its size when the column squeezes the list', async () => {
   const { scroller, rows } = await column()
   await frames(5)
-  expect(rows().some((row) => row.hasAttribute('data-sortable-resting'))).toBe(true)
+  const spacer = scroller.querySelector<HTMLElement>('[data-sortable-spacer]')!
+  expect(spacer.getBoundingClientRect().height).toBeGreaterThan(10 * 80)
   expect(rows().filter((row) => row.getBoundingClientRect().height < 1)).toHaveLength(0)
   // Scrolls the whole list, not one screen.
-  expect(scroller.scrollHeight).toBeGreaterThan(29 * 80)
+  expect(scroller.scrollHeight).toBeGreaterThan(29 * 48)
   scroller.scrollTop = scroller.scrollHeight
   await frames(5)
   const box = scroller.getBoundingClientRect()
-  const blank = rows().filter((row) => {
-    const r = row.getBoundingClientRect()
-    return r.bottom > box.top && r.top < box.bottom && row.hasAttribute('data-sortable-resting')
+  const blank = [...scroller.querySelectorAll('[data-sortable-spacer]')].filter((spacer) => {
+    const r = spacer.getBoundingClientRect()
+    return r.bottom > box.top && r.top < box.bottom
   })
   expect(blank).toHaveLength(0)
 })
 
-test('rows a column-height below its edge are drawn before they scroll in', async () => {
+test('rows just below its edge are drawn before they scroll in', async () => {
   const { scroller, rows } = await column()
   await frames(5)
   const box = scroller.getBoundingClientRect()
   const ahead = rows().filter((row) => {
     const r = row.getBoundingClientRect()
-    return r.top >= box.bottom && r.top < box.bottom + box.height
+    return r.top >= box.bottom && r.top < box.bottom + box.height / 4
   })
   expect(ahead.length).toBeGreaterThan(0)
-  expect(ahead.filter((row) => row.hasAttribute('data-sortable-resting'))).toHaveLength(0)
 })
 
 test('a board that scrolls only sideways leaves the page to window the rows', async () => {
@@ -83,5 +83,5 @@ test('a board that scrolls only sideways leaves the page to window the rows', as
     ]),
   )
   await frames(8)
-  expect(screen.container.querySelectorAll('[data-sortable-resting]').length).toBeGreaterThan(200)
+  expect(screen.container.querySelectorAll('[data-sortable-item]').length).toBeLessThan(100)
 })

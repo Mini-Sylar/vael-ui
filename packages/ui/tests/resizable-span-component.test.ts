@@ -7,6 +7,8 @@ import { defineComponent, h, shallowRef } from 'vue'
 import Resizable from '../src/components/Resizable/Resizable.vue'
 
 const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+// A release's glide onto where it settles has played out.
+const landed = (el: Element) => Promise.all(el.getAnimations().map((a) => a.finished))
 const down = (el: Element, x: number) =>
   el.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, pointerId: 1, bubbles: true }))
 const move = (x: number) =>
@@ -246,6 +248,7 @@ test('two handles with no offset: it stops at its container and can still be gra
   up(-900)
   await frame()
   await frame()
+  await landed(root)
   expect(root.getBoundingClientRect().left).toBeGreaterThanOrEqual(inner - 0.5)
   // It sits at the edge, not outside, and the handle can be pulled back.
   down(start!, 0)
@@ -255,6 +258,7 @@ test('two handles with no offset: it stops at its container and can still be gra
   up(60)
   await frame()
   await frame()
+  await landed(root)
   expect(root.getBoundingClientRect().left).toBeGreaterThan(inner + 50)
   // Nor does the end handle take it past the right edge.
   const right = stage.getBoundingClientRect().right - 2
@@ -265,6 +269,7 @@ test('two handles with no offset: it stops at its container and can still be gra
   up(2000)
   await frame()
   await frame()
+  await landed(root)
   expect(root.getBoundingClientRect().right).toBeLessThanOrEqual(right + 0.5)
 })
 

@@ -34,7 +34,7 @@
     "guardsIntro": "<code>beforeClose</code> è una guardia. Restituisci <code>true</code> per chiudere, <code>false</code> per restare aperto, o una promise di uno dei due. Finché la promise è in sospeso, l'overlay resta aperto e fermo. Una conferma sta in una riga:",
     "guardsExit": "La guardia riceve il <code>reason</code> della chiusura. Non esegue la tua animazione di uscita: mettila in <code>motion.leave</code>. La callback <code>done()</code> non c'è più.",
     "forceMountTitle": "forceMount",
-    "forceMountIntro": "<code>forceMount</code> tiene montato il contenuto quando è chiuso e lo alterna con <code>v-show</code>. Usalo quando il contenuto deve restare nel DOM, per esempio per conservarne lo stato o misurarlo. Il movimento integrato non si attiva sul contenuto tenuto così, che quindi compare e scompare subito. Per animarlo, usa gli hook di <code>motion</code>.",
+    "forceMountIntro": "<code>forceMount</code> tiene montato il contenuto quando è chiuso e lo alterna con <code>v-show</code>. Usalo quando il contenuto deve restare nel DOM, per esempio per conservarne lo stato o misurarlo. Si apre e si chiude con lo stesso movimento di quando manca. Per farlo comparire e scomparire subito, passa <code>:motion=\"false\"</code>.",
     "appWideTitle": "Uno stile per tutta l'app",
     "appWideIntro": "Passa uno stile a <code>ConfigProvider</code> per impostare il movimento una volta sola. Le chiavi di ruolo, come <code>overlay</code> e <code>list</code>, valgono per ogni componente di quel tipo. Le chiavi di componente, come <code>dialog</code> e <code>toaster</code>, sostituiscono il loro ruolo. La prop <code>motion</code> di un componente sostituisce entrambe. <code>version: 1</code> indica il formato, così uno stile salvato continua a funzionare nelle versioni successive.",
     "vAnimateTitle": "Anima i tuoi elementi con v-animate",
@@ -52,6 +52,15 @@
     "copy": "Copia",
     "events": "Eventi",
     "examples": "Esempi",
+    "providerGuides": "Guide per ConfigProvider",
+    "providerTheming": {
+      "title": "Temi",
+      "body": "I tuoi colori, la modalità scura, il raggio, il font e l’aspetto di ogni componente, in un solo oggetto tipizzato."
+    },
+    "providerMotion": {
+      "title": "Animazioni",
+      "body": "Regola tutte le animazioni integrate con una sola molla, disattivale o anima una parte con la tua libreria."
+    },
     "exposed": "Esposto",
     "install": "Installare",
     "noEvents": "Nessun evento.",
@@ -97,6 +106,7 @@
     "ContextMenu": "Un menu che si apre sul puntatore con il clic destro, o con una pressione prolungata sugli schermi touch. Usalo per le azioni sull'elemento sotto il puntatore.",
     "Tour": "Un percorso guidato che evidenzia un elemento alla volta accanto a un fumetto. Usalo per onboarding e tour del prodotto.",
     "DataTable": "Una griglia di dati con ordinamento, selezione, ridimensionamento delle colonne e virtualizzazione, costruita con componenti Column. Usalo per record da ordinare, selezionare e confrontare.",
+    "Chart": "Grafici a barre, linee, aree e torta, e altri 24 tipi, dal grafico a dispersione al sankey e alle mappe, da un unico oggetto chart, con i colori e il font della tua app, con tooltip, clic e movimento. Per tendenze, confronti, distribuzioni, flussi e parti di un intero.",
     "DatePicker": "Un campo di testo con un popover del calendario per scegliere una data, un intervallo o un orario. Usalo nei moduli in cui si digita o si sceglie una data.",
     "Dial": "Una rotella che giri per cambiare un numero, senza fine corsa a meno che tu non imposti min o max. Usala per valori senza limiti e regolazioni fini.",
     "Dialog": "Una finestra modale sopra la pagina che attende finché qualcuno non risponde o la chiude. Usala per un'attività o una decisione che richiede prima una risposta.",
@@ -160,7 +170,7 @@
     "darkModeRevealLink": "La pagina di useColorScheme",
     "appearanceHeadIntro": "Se salvi la modalità colore o una dimensione del testo per tutta l'app in <code>localStorage</code>, inserisci questo script nell'<code>&lt;head&gt;</code> HTML, prima del bundle dell'app. Ripristina entrambi prima del primo rendering. Salva una dimensione CSS come <code>13px</code> o <code>1rem</code> in <code>app-font-size</code>. I componenti la ereditano, salvo che tu imposti <code>theme.fontSize</code> in un ambito.",
     "darkModeTitle": "Modalità oscura",
-    "directivesIntro": "<code>v-tooltip</code>, <code>v-scroll-mask</code> e <code>v-hover-indicator</code> non sono registrate globalmente per impostazione predefinita. Se ne usi una in più di un componente, registrale una volta:",
+    "directivesIntro": "<code>v-tooltip</code>, <code>v-scroll-mask</code>, <code>v-truncate</code> e <code>v-hover-indicator</code> non sono registrate globalmente per impostazione predefinita. Se ne usi una in più di un componente, registrale una volta:",
     "directivesNote": "<code>v-tooltip</code> richiede anche un <code>&lt;TooltipHost /&gt;</code> montato nella tua app. In un'app Vapor, importa entrambe le direttive da <code>vael-ui/vapor</code>.",
     "ssrTitle": "Rendering lato server",
     "ssrIntro": "Entrambe le build vengono renderizzate sul server e idratate nel browser. {link} configura tutto quanto segue per te.",
@@ -184,9 +194,13 @@
     "vaporAppIntro": "Un'app Vapor parte con <code>createVaporApp</code> e importa componenti, composable e direttive da <code>'vael-ui/vapor'</code>. I tuoi componenti passano a Vapor con <code>&lt;script setup vapor&gt;</code>:",
     "vaporLibrariesIntro": "I componenti di una libreria non pensata per Vapor, come un set di icone, da soli non mostrano nulla in un'app Vapor. Installa anche il <code>vaporInteropPlugin</code> di Vue: <code>createVaporApp(App).use(vaporInteropPlugin)</code>.",
     "vaporForceIntro": "Per non scrivere l'attributo <code>vapor</code> in ogni file, attiva <code>features.vapor</code> in <code>{'@'}vitejs/plugin-vue</code> 6.0.8 o successivo. Così ogni componente <code>&lt;script setup&gt;</code> della tua app viene compilato come Vapor:",
+    "vaporForceTypes": "Indicalo anche a vue-tsc 3.4 o successivo in <code>tsconfig.json</code>, così controlla i tuoi componenti come Vapor:",
     "vaporMixTitle": "Usare entrambe le build",
     "vaporMixIntro": "Un'app VDOM può anche ospitare componenti Vapor, così puoi spostare un'app esistente su Vapor pochi componenti alla volta. Mantieni <code>createApp</code>, installa il <code>vaporInteropPlugin</code> di Vue e importa da <code>'vael-ui/vapor'</code> nei componenti marcati <code>vapor</code>. Per una nuova app, scegli invece una sola build. Un componente marcato <code>vapor</code> importa anche le direttive come <code>vTooltip</code> da <code>'vael-ui/vapor'</code>, perché <code>app.directive</code> le registra solo per i componenti VDOM.",
-    "vaporTitle": "Supporto per Vue Vapor"
+    "vaporTitle": "Supporto per Vue Vapor",
+    "darkModeSection": "Una sezione può avere uno schema suo: <code>useColorScheme({'{'} local: true {'}'})</code> lo cambia allo stesso modo, transizione e salvataggio compresi, e il suo <code>mode</code> va al <code>&lt;ConfigProvider :color-scheme=\"mode\"&gt;</code> di quella sezione. Su <code>'system'</code> segue la pagina.",
+    "promptTab": "Prompt",
+    "promptIntro": "Incollalo nel tuo agente di coding. Installa le skill di vael-ui e poi configura l’app per te."
   },
   "globalSetup": {
     "allTogetherIntro": "Monta tutti e quattro una sola volta, nel template radice della tua app. Senza <code>ConfigProvider</code>:",
@@ -209,6 +223,7 @@
     "colorScheme": "Attiva/disattiva la combinazione di colori",
     "defaultMode": "Modalità demo predefinita",
     "locale": "Lingua",
+    "siteTheme": "Tema",
     "primaryColor": "Colore primario",
     "radius": "Raggio dell'angolo",
     "radiusDefault": "Predefinito",
@@ -239,26 +254,91 @@
     "fontSize": "Dimensione testo"
   },
   "home": {
-    "tagline": "Oltre 60 componenti per Vue 3, con un sistema di movimento integrato. Un'unica sorgente viene compilata sia per la build VDOM sia per Vue Vapor.",
-    "browseComponents": "Sfoglia i componenti",
+    "tagline": "71 componenti per Vue 3, con un sistema di movimento integrato. Un'unica sorgente viene compilata sia per la build VDOM sia per Vue Vapor.",
     "eyebrow": "Libreria di componenti Vue 3",
-    "featureAnimationBody": "Ogni componente include il proprio movimento. Regolalo con la prop motion e le molle, oppure anima qualsiasi parte con GSAP o motion.",
-    "featureAnimationTitle": "Un unico sistema di movimento",
-    "featureI18nBody": "Ogni stringa integrata si traduce attraverso la tua istanza i18n.",
-    "featureI18nTitle": "Traduzioni integrate",
-    "featurePrimitivesBody": "Nessun componente composito da assemblare e nessun contesto nascosto da collegare.",
-    "featurePrimitivesTitle": "Un componente per primitiva",
-    "featureSsrBody": "Ogni componente verifica la presenza di un browser prima di toccare window o document, quindi si renderizza con Nuxt, nelle app renderizzate lato server e nei generatori di siti statici. Questo sito di documentazione è costruito con Vite SSG a partire dagli stessi componenti.",
-    "featureSsrTitle": "Pronto per il rendering lato server",
-    "featureVaporBody": "Ogni componente viene compilato tramite la modalità Vapor di Vue 3.6 dalla stessa sorgente.",
-    "featureVaporTitle": "Una vera build Vapor, non uno shim",
     "headline": "Componenti che si compilano direttamente su Vapor, non attorno ad esso.",
-    "featureSkillBody": "Skill complementari che danno a Claude Code, GitHub Copilot, Codex e altri agenti l’API reale di ogni componente, una guida al movimento che sceglie lo strumento giusto e vael-form. Generate dai tipi delle librerie, non scritte a mano.",
-    "featureSkillTitle": "Skill per agenti IA",
     "themeLabel": "Prova un colore:",
-    "newTag": "Novità",
-    "newText": "{version}: liste lunghe più veloci e popup più leggeri",
-    "showcaseLabel": "Demo dal vivo realizzata con vael-ui"
+    "newText": "{version}: grafici, temi e altro",
+    "showcaseLabel": "Demo dal vivo realizzata con vael-ui",
+    "copyPrompt": "Copia prompt",
+    "copied": "Copiato",
+    "bento": {
+      "kicker": "Cosa include",
+      "title": "Costruisci tutta l’app con una sola libreria",
+      "lede": "Componenti, composable, grafici e animazioni per Vue 3. Una sola sorgente genera il pacchetto Vue normale e quello Vapor, e un oggetto tema li stila tutti.",
+      "statComponents": "componenti",
+      "statComposables": "composable",
+      "statDirectives": "direttive",
+      "statCharts": "tipi di grafico",
+      "statBuilds": "build",
+      "componentsTitle": "71 componenti pronti all’uso",
+      "componentsBody": "Campi, overlay, tabelle, bacheche, calendari e selettori. Ognuno gestisce tastiera, focus e animazione da solo.",
+      "componentsLink": "Sfoglia i componenti",
+      "motionTitle": "Animazioni che puoi afferrare",
+      "motionBody": "Lancia una carta, gira la ruota, guarda la classifica riordinarsi. Ogni movimento è una molla, quindi puoi afferrarlo a metà.",
+      "motionLink": "Leggi la guida alle animazioni",
+      "deckLabel": "Scorri una carta",
+      "deckPass": "Passa",
+      "deckKeep": "Tieni",
+      "wheelLabel": "Gira la ruota",
+      "boardLabel": "Righe che si riordinano",
+      "chartsTitle": "Grafici da un solo oggetto",
+      "chartsBody": "Passa un tipo, le righe e le chiavi per x e y. Tutti i 27 tipi di grafico usano colori, tooltip, tasti freccia e animazioni del tema.",
+      "chartsLink": "Vedi i grafici",
+      "composablesTitle": "Dialoghi e toast con una chiamata",
+      "composablesBody": "Chiamali da qualsiasi funzione, senza aggiungere nulla al template. Provane uno.",
+      "composablesLink": "Tutti i composable",
+      "themeTitle": "Un tema stila ogni componente",
+      "themeBody": "Passa un tema a ConfigProvider e le modalità chiara e scura lo seguono.",
+      "themeLink": "Apri la galleria dei temi",
+      "agentTitle": "Risposte fatte dei tuoi componenti",
+      "agentBody": "Con vael-agent, un assistente risponde con le schermate della tua app invece che con paragrafi.",
+      "agentLink": "Scopri vael-agent",
+      "agentAsk": "Come sono andate le iscrizioni questa settimana?",
+      "agentAnswer": "Il 18% in più della settimana scorsa, soprattutto venerdì.",
+      "agentCard": "Iscrizioni",
+      "anatomyTitle": "Stesso codice, niente DOM virtuale",
+      "anatomyBody": "Attiva la build Vapor e ogni componente viene compilato in codice che aggiorna il DOM da sé. Import, props, slot e composable restano uguali.",
+      "anatomyLink": "Configura un’app Vapor",
+      "run": "Esegui",
+      "ssrTitle": "Rendering lato server",
+      "ssrBody": "Funziona in Nuxt, Vite SSR e siti statici.",
+      "i18nTitle": "Le tue traduzioni",
+      "i18nBody": "Ogni testo incluso passa dalla tua configurazione i18n.",
+      "formsTitle": "vael-form",
+      "formsBody": "Valida i campi con uno schema e v-model.",
+      "a11yTitle": "Accessibile",
+      "a11yBody": "Tastiera e screen reader seguono i pattern WAI-ARIA.",
+      "tailwindTitle": "Tailwind",
+      "tailwindBody": "Stila ogni parte con classi Tailwind tramite la prop ui.",
+      "toastSaved": "Salvato nelle bozze",
+      "toastSavedBody": "toast() funziona da qualsiasi funzione, anche fuori da un componente.",
+      "confirmTitle": "Archiviare questo progetto?",
+      "confirmBody": "confirmAction() restituisce una promise con la tua risposta.",
+      "confirmOk": "Archivia",
+      "archived": "Progetto archiviato",
+      "picked": "Hai scelto {name}",
+      "saving": "Salvataggio…",
+      "promptTitle": "Configuralo con il tuo agente di coding",
+      "promptBody": "Copia questo prompt in Claude Code, Codex o Cursor. L’agente installa prima le skill di vael-ui, poi configura la tua app con la vera API.",
+      "orRun": "Oppure installa le skill da te",
+      "demoEmail": "Email",
+      "demoDigest": "Riepilogo settimanale",
+      "demoNotifications": "Notifiche",
+      "demoVolume": "Volume",
+      "demoCancel": "Annulla",
+      "demoSave": "Salva",
+      "deckNights": "{n} notti",
+      "stillVdom": "vael-ui: un contatore fatto con un Button tiene 13 vnode accanto ai suoi 12 nodi del DOM, e ogni clic riesegue render().",
+      "stillVapor": "vael-ui/vapor: lo stesso contatore non tiene nessun vnode, e un clic non esegue render().",
+      "stillLabel": "Un alambicco. La beuta contiene i 13 vnode che vael-ui tiene per un contatore. Passare a vael-ui/vapor accende il becco e li fa evaporare tutti.",
+      "measuredTitle": "Misurato",
+      "measuredBody": "Gli stessi scenari, contro altre {n} librerie di componenti, con il metodo pubblicato.",
+      "measuredLink": "Vedi tutti i benchmark",
+      "startTitle": "Inizia in un minuto",
+      "startBody": "Installalo e importa un componente: arriva già con stile, tema e animazioni, perché ogni componente carica il proprio CSS. Un solo ConfigProvider alla radice dell’app tiene ciò che vale ovunque: il tuo tema, le animazioni e la lingua.",
+      "startLink": "Leggi Per iniziare"
+    }
   },
   "i18nKeys": {
     "copyIntro": "Copia questo nei tuoi file di lingua sotto la chiave uiKit, poi traduci i valori:",
@@ -293,7 +373,7 @@
     "composables": "Componenti componibili",
     "autoImportGuide": "Importazione automatica",
     "nuxtGuide": "Successivo",
-    "skillGuide": "Skill per agenti IA",
+    "skillGuide": "Skill per agenti di coding",
     "directives": "Direttive",
     "previous": "Precedente",
     "next": "Successivo",
@@ -302,7 +382,8 @@
     "sidebarNav": "Documentazione",
     "searchShort": "Cerca",
     "support": "Supporta",
-    "searchAll": "Cerca componenti, props e guide…"
+    "searchAll": "Cerca componenti, props e guide…",
+    "benchmarksGuide": "Benchmark"
   },
   "pageNotes": {
     "Resizable": "La barra laterale di questo sito è costruita con Resizable. Trascina il suo bordo destro per provarlo.",
@@ -340,6 +421,8 @@
       "easeIndicator": "Easing dell'evidenziazione al passaggio.",
       "indicatorBg": "Colore dell'evidenziazione al passaggio. Impostalo invece di uno sfondo :hover sulla riga, che coprirebbe l'evidenziazione.",
       "durationPress": "Durata del feedback alla pressione.",
+      "durationPressRelease": "Quanto impiega una pressione a tornare su quando la rilasci.",
+      "easePressRelease": "La molla su cui torna una pressione: senza rimbalzo apprezzabile, così un clic rapido si legge come un'unica pressione morbida.",
       "durationToast": "Durata dell'entrata di un toast.",
       "durationToastExit": "Durata dell'uscita di un toast.",
       "durationTooltip": "Durata dell'apertura di un tooltip.",
@@ -369,7 +452,7 @@
       "zPopover": "Ordine di sovrapposizione per popover, menu e select.",
       "zToast": "Ordine di impilamento dei toast.",
       "zTooltip": "Ordine di sovrapposizione per i tooltip, il livello più alto.",
-      "joinFrame": "Va sull'elemento con bordo del tuo controllo, non su Field. Valore facoltativo: sm, md o lg.",
+      "joinFrame": "Va sull'elemento con bordo del tuo controllo, non su Field. Il tuo controllo registra anche quell'elemento con <code>useFieldControl({ frame })</code>.",
       "joinStart": "Una cella o un'etichetta unita si trova sul bordo iniziale del controllo.",
       "joinEnd": "Una cella o un'etichetta unita si trova sul bordo finale del controllo.",
       "joinFocused": "Il controllo ha il focus.",
@@ -382,7 +465,7 @@
     "shapeTitle": "Forma",
     "variable": "Variabile",
     "joinTitle": "Unire un tuo controllo a un Field",
-    "joinIntro": "L'etichetta <code>attached</code> di un Field e le sue celle <code>#prepend</code> e <code>#append</code> si uniscono alla cornice con bordo del controllo. I controlli di vael-ui marcano quella cornice con <code>data-ui-frame</code>. Aggiungi lo stesso attributo al tuo controllo e si unirà anche lui. Assegnagli la dimensione del controllo (<code>sm</code>, <code>md</code> o <code>lg</code>) e le celle ne riprendono il raggio degli angoli e la dimensione del testo.",
+    "joinIntro": "L'etichetta <code>attached</code> di un Field e le sue celle <code>#prepend</code> e <code>#append</code> si uniscono alla cornice con bordo del controllo. I controlli di vael-ui registrano quella cornice con <code>useFieldControl({ frame })</code> e la marcano con <code>data-ui-frame</code>. Fai entrambe le cose nel tuo controllo e si unirà anche lui. <code>frame.size</code> (<code>sm</code>, <code>md</code> o <code>lg</code>) dà alle celle il suo raggio degli angoli e la sua dimensione del testo. Con il solo attributo, Field non trova alcuna cornice e mostra le celle come testo semplice.",
     "joinLayerNote": "Le regole di unione di Field stanno in {layer}, quindi gli stili senza layer del tuo controllo vincono su di esse. In quel caso appiattisci gli angoli e ricolora il bordo tu stesso, con gli attributi che Field imposta sulla sua radice:",
     "joinCellNote": "Dai a un controllo dentro una cella un suo <code>aria-label</code>. È indipendente, quindi l'etichetta del Field non lo nomina.",
     "attributesTitle": "Attributi di Field",
@@ -400,6 +483,419 @@
     "mergingIntro": "Ogni componente accetta una prop <code>ui</code> per le classi delle sue parti, ad esempio <code>:ui=\"{'{'} root: 'my-class' {'}'}\"</code>. Per risolvere lì le utility Tailwind in conflitto come fa <code>tailwind-merge</code>, dove vince l'ultima per ogni proprietà, configuralo una volta:",
     "mergingNote": "Ora ogni classe di parte <code>ui.*</code> nell'albero passa per <code>twMerge</code>.",
     "mergingTitle": "Unione di classi con tailwind-merge"
+  },
+  "theming": {
+    "nav": {
+      "theming": "Temi",
+      "overview": "Panoramica",
+      "colours": "Colori",
+      "darkMode": "Modalità scura",
+      "components": "Componenti",
+      "gallery": "Galleria",
+      "builder": "Builder",
+      "reference": "Riferimento"
+    },
+    "mode": "Colori, modalità scura e stili dei componenti",
+    "overview": {
+      "eyebrow": "Tema di ConfigProvider",
+      "title": "Dai un tema alla tua app",
+      "lede": "Passa un oggetto a <code>ConfigProvider</code> per impostare i colori della tua app, la sua modalità scura e l'aspetto di qualsiasi componente. TypeScript controlla ogni chiave, e ogni valore è CSS semplice.",
+      "startTitle": "Aggiungi un tema",
+      "startBody": "Scrivi il tema come un oggetto semplice e passalo al <code>ConfigProvider</code> alla radice della tua app. Con <code>satisfies UiTheme</code>, TypeScript segnala una chiave scritta male e il tuo editor suggerisce quelle valide.",
+      "startResult": "Ora ogni componente dentro il provider usa il tema. Questa anteprima è dal vivo:",
+      "startFull": "Questo tema usa solo chiavi di base, quindi non aggiunge JavaScript. Come scrivi un tema dipende dalle sue chiavi e da dove viene renderizzata la tua app:",
+      "writeTheme": "Il tuo tema",
+      "writeAs": "Scrivilo come",
+      "writeCost": "JavaScript aggiunto",
+      "write": {
+        "seeds": {
+          "theme": "Solo le sette chiavi di base: <code>primary</code>, <code>danger</code>, <code>success</code>, <code>warning</code>, <code>info</code>, <code>radius</code>, <code>fontSize</code>",
+          "as": "Un oggetto semplice con <code>satisfies UiTheme</code>",
+          "cost": "Nessuno"
+        },
+        "server": {
+          "theme": "Altre chiavi, in un’app renderizzata sul server",
+          "as": "Un oggetto semplice con <code>satisfies UiTheme</code>",
+          "cost": "Circa 12 KB, caricati dopo il primo paint"
+        },
+        "browser": {
+          "theme": "Altre chiavi, in un’app renderizzata solo nel browser",
+          "as": "<code>defineTheme()</code>",
+          "cost": "Circa 12 KB, caricati con la tua app"
+        }
+      },
+      "configTitle": "Metti il tema su ConfigProvider",
+      "configBody": "<code>ConfigProvider</code> è il componente che trasforma il tuo oggetto tema in stili. Li applica a ogni componente vael-ui al suo interno, compresi dialoghi, menu e toast che vengono renderizzati altrove nella pagina. Un tema che non passi a un <code>ConfigProvider</code> non ha effetto.",
+      "configRoot": "Alla maggior parte delle app basta un provider, alla radice, intorno a tutto.",
+      "nestedTitle": "Dai un tema diverso a una sezione",
+      "nestedBody": "Per dare a una sezione un aspetto suo, avvolgila in un secondo <code>ConfigProvider</code>. La sezione eredita il tema esterno, e le chiavi che imposti sul provider interno sostituiscono quelle esterne.",
+      "nestedApp": "L'app, con il tema esterno",
+      "nestedSection": "Una sezione, con due chiavi sostituite",
+      "configMore": "{link} elenca cos'altro imposta il provider, come dimensione, movimento e locale.",
+      "configMoreLink": "La pagina di ConfigProvider",
+      "tourTitle": "Leggi la guida",
+      "card": {
+        "colours": "Colori del brand, colori di pagina e superficie, raggio degli angoli e font.",
+        "darkMode": "I colori che vael-ui inverte per te, e quelli che imposti tu.",
+        "components": "Dai stile a qualsiasi componente tramite le sue parti, stati, varianti e dimensioni.",
+        "gallery": "Undici temi, ognuno mostrato su ogni componente.",
+        "builder": "Parti da un tema della galleria e cambia lo stile di tutto, fino a una sola parte di un componente.",
+        "reference": "Le parti, gli stati, le varianti e le dimensioni di ogni componente."
+      },
+      "fitsTitle": "Scegli tra il tema, la prop ui e le variabili CSS",
+      "fitsBody": "Un tema si applica a ogni componente dentro il suo provider. Per una modifica più mirata, usa lo strumento di questa tabella:",
+      "want": "Per cambiare",
+      "reach": "Usa",
+      "fits": {
+        "rebrand": {
+          "want": "Colori, angoli e font in tutta l'app",
+          "reach": "Le chiavi dei colori, <code>radius</code> e <code>fontFamily</code>."
+        },
+        "component": {
+          "want": "Ogni pulsante, campo o card",
+          "reach": "Le parti di quel componente nel tema."
+        },
+        "section": {
+          "want": "Una sezione dell'app",
+          "reach": "Un secondo <code>ConfigProvider</code> intorno alla sezione. Eredita il tema esterno, e le sue chiavi hanno la precedenza."
+        },
+        "instance": {
+          "want": "Un'istanza di un componente",
+          "reach": "La prop <code>ui</code> dell'istanza, o una classe."
+        },
+        "classes": {
+          "want": "Le classi utility su ogni istanza",
+          "reach": "<code>theme.button.ui</code>, che ha la stessa forma della prop <code>ui</code>."
+        },
+        "variable": {
+          "want": "Una variabile, da CSS semplice",
+          "reach": "Le variabili <code>--ui-*</code>."
+        }
+      },
+      "fitsVariablesLink": "Stili e cascade layer",
+      "fitsVariablesNote": "{link} elenca ogni variabile."
+    },
+    "colours": {
+      "title": "Imposta colori, angoli e font",
+      "intro": "Alla maggior parte dei temi bastano le chiavi di questa pagina. Parti dal colore del tuo brand, poi cambia i colori di pagina, superficie e testo se il tuo design lo richiede.",
+      "brandTitle": "Parti dal colore del brand",
+      "brandBody": "Imposta <code>primary</code> sul colore del tuo brand. Lo usano i pulsanti, gli anelli di focus e gli elementi selezionati. vael-ui ne ricava anche la tonalità al passaggio del puntatore e un colore del testo che resta leggibile sopra.",
+      "brandOthers": "<code>danger</code>, <code>success</code>, <code>warning</code> e <code>info</code> funzionano allo stesso modo per errori, conferme, avvisi e notifiche. <code>radius</code> imposta quanto sono arrotondati gli angoli, e <code>fontSize</code> la dimensione base del testo.",
+      "brandCost": "Un tema con solo queste sette chiavi non aggiunge JavaScript. Ogni altra chiave richiede circa 12 KB in più, caricati la prima volta che un tema la usa. In un’app che viene renderizzata solo nel browser, avvolgi quel tema in <code>defineTheme()</code>: il codice arriva con la tua app e il primo paint ha già il tema. Con il rendering lato server non serve: gli stili del tema sono nell’HTML.",
+      "neutralTitle": "Cambia i colori di pagina, superficie e testo",
+      "neutralBody": "Ogni chiave è il nome di una variabile CSS senza <code>--ui-</code>, in camelCase, quindi <code>textMuted</code> imposta <code>--ui-text-muted</code>. Puoi usare qualsiasi colore CSS: un valore hex, <code>oklch()</code> o una tua variabile con <code>var()</code>.",
+      "key": "Chiave",
+      "used": "Dove si usa",
+      "keys": {
+        "background": "La pagina dietro il tuo contenuto. I componenti vael-ui non la usano, quindi la applichi tu.",
+        "primary": "Il colore del tuo brand, usato dal pulsante principale, dagli anelli di focus e dagli elementi selezionati.",
+        "text": "Testo del corpo.",
+        "textMuted": "Testo secondario, come didascalie, placeholder e suggerimenti.",
+        "surface": "Il riempimento di card, dialoghi, popover, menu e campi.",
+        "muted": "Un riempimento chiaro per pulsanti secondari, barre delle schede, righe sotto il puntatore e badge.",
+        "border": "Bordi e divisori.",
+        "danger": "Pulsanti distruttivi e messaggi di errore.",
+        "mutedHover": "Il riempimento muted al passaggio del puntatore. Se lo ometti, vael-ui lo ricava da muted.",
+        "borderStrong": "Un bordo più scuro per controlli e card. Se lo ometti, vael-ui lo ricava da border.",
+        "panelShadow": "L'ombra sotto card, dialoghi e popover.",
+        "fontFamily": "Il font di tutto ciò che sta dentro il provider."
+      },
+      "varsTitle": "Aggiungi colori tuoi",
+      "varsBody": "<code>vars</code> imposta le tue variabili CSS dentro il provider, così le tue parti e il CSS della tua app possono condividere un valore. Ogni nome inizia con <code>--</code>:",
+      "varsDark": "vael-ui non inverte le tue variabili in modalità scura. Dai a ciascuna un valore scuro in <code>dark.vars</code>, oppure costruiscila da una chiave che cambia, come <code>color-mix(in oklab, var(--ui-surface) 90%, black)</code>.",
+      "backgroundTitle": "Applica tu lo sfondo della pagina",
+      "backgroundBody": "I componenti vael-ui non usano <code>background</code>, quindi la tua pagina mantiene il proprio colore finché non applichi la chiave. Imposta <code>background: var(--ui-background)</code> su un elemento dentro il provider. Fuori dal provider la variabile non è definita.",
+      "boxText": "<code>text</code> e <code>textMuted</code> valgono per i riquadri, dove si trova la maggior parte dei componenti. Se la pagina richiede altri colori del testo, assegna a un componente che sta direttamente sulla pagina i suoi <code>--ui-text</code> e <code>--ui-text-muted</code>. Tutto ciò che contiene li usa:"
+    },
+    "dark": {
+      "title": "Supporta la modalità scura",
+      "intro": "Scrivi il tuo tema per la modalità chiara. In modalità scura, vael-ui inverte la luminosità di <code>background</code>, <code>surface</code>, <code>muted</code>, <code>text</code>, <code>textMuted</code> e <code>border</code>, e ne mantiene la tinta.",
+      "brandTitle": "Imposta i colori del brand per la modalità scura",
+      "brandBody": "vael-ui non cambia <code>primary</code>, <code>danger</code>, <code>success</code>, <code>warning</code> né <code>info</code> in modalità scura, perché la luminosità giusta dipende dal tuo brand. Imposta i loro valori scuri in <code>dark</code>. Accetta le stesse chiavi dei colori, e i suoi valori sostituiscono quelli invertiti.",
+      "tryIt": "Per vedere cambiare l'anteprima, passa questo sito alla modalità scura con il pulsante nell'intestazione.",
+      "switchTitle": "Scegli quando è attiva la modalità scura",
+      "switchBody": "La modalità scura segue l'impostazione del sistema operativo. Se la tua app ha un suo interruttore, imposta <code>data-theme=\"dark\"</code> o <code>data-theme=\"light\"</code> sull'elemento <code>html</code>.",
+      "fixedTitle": "Usa un solo schema",
+      "fixedBody": "Se hai progettato un tema per un solo schema, imposta <code>colorScheme</code> su <code>'dark'</code> o <code>'light'</code>. Allora appare in quello schema qualunque sia quello della pagina: i tuoi colori come li hai scritti, quelli di vael-ui per quello schema dove non ne hai impostati, e barre di scorrimento e input nativi abbinati."
+    },
+    "components": {
+      "title": "Dai stile a un componente",
+      "intro": "Quando una chiave di colore non basta, dai stile direttamente a un componente. Scrivi il nome del componente, poi una delle sue parti, poi le proprietà CSS in camelCase.",
+      "partsTitle": "Dai stile a una parte",
+      "partsBody": "Una parte è un elemento di un componente, come il <code>root</code> di un pulsante o l'<code>indicator</code> di una barra delle schede. Le parti hanno gli stessi nomi che nella prop <code>ui</code> del componente.",
+      "partsReference": "{link} elenca le parti di ogni componente. Alcune parti esistono solo in un tema, come <code>progress.ringTrack</code>, la traccia di un progresso circolare, a cui <code>progress.track</code> non dà stile.",
+      "partsReferenceLink": "Il riferimento",
+      "typed": "TypeScript controlla ogni nome. Un componente, una parte, uno stato, una variante o una dimensione scritti male fanno fallire <code>vue-tsc</code>, e il tuo editor suggerisce i nomi validi.",
+      "variables": "Dentro una parte, usa le variabili, come <code>var(--ui-primary)</code>, invece di ripetere un valore hex. Così la parte cambia con la modalità scura come il resto del tema.",
+      "buttonFill": "Un pulsante dipinge riempimento e bordo sul suo <code>::before</code>. <code>background</code> e <code>borderColor</code> di un tema su <code>button.root</code> impostano <code>--ui-button-bg</code> e <code>--ui-button-border</code>, quindi una tua classe che imposta queste variabili vince comunque.",
+      "statesTitle": "Dai stile a uno stato",
+      "statesBody": "Aggiungi uno stato dentro una parte per darle stile mentre è in quello stato. Gli stati usano i loro nomi HTML e ARIA.",
+      "state": "Stato",
+      "when": "Si applica quando",
+      "states": {
+        "hover": "Il puntatore è sulla parte.",
+        "active": "Stai premendo la parte.",
+        "focus": "La parte ha il focus della tastiera.",
+        "disabled": "Il controllo è disabilitato.",
+        "checked": "Una checkbox, un radio, uno switch o un segmento è attivo.",
+        "indeterminate": "Una checkbox è selezionata in parte.",
+        "selected": "Una scheda, un'opzione o una riga è selezionata.",
+        "pressed": "Un pulsante toggle è attivo.",
+        "current": "L'elemento è la pagina o il passaggio corrente.",
+        "open": "Il pannello del trigger è aperto.",
+        "invalid": "Il campo non ha superato la validazione.",
+        "highlighted": "La tastiera o il puntatore è sull'opzione in un elenco.",
+        "dragging": "Stai trascinando l'elemento."
+      },
+      "statesEnvironment": "Altre quattro chiavi funzionano dentro qualsiasi parte: <code>dark</code>, <code>reducedMotion</code>, <code>reducedTransparency</code> e <code>highContrast</code>. Ognuna si applica mentre quella modalità o impostazione di sistema è attiva. Le ultime tre funzionano anche dentro uno stato, come in <code>hover: {'{'} reducedMotion: {'{'} translate: 'none' {'}'} {'}'}</code>. Gli stati si applicano sempre nello stesso ordine, qualunque sia l'ordine in cui li scrivi, quindi una scheda selezionata resta selezionata mentre ci passi sopra e un controllo disabilitato sembra sempre disabilitato.",
+      "pseudoTitle": "Dai stile a ::before e ::after",
+      "pseudoBody": "Dentro una parte, <code>'::before'</code> e <code>'::after'</code> danno stile agli pseudo-elementi della parte, con i nomi che usa CSS. Accettano le stesse proprietà della parte e funzionano dentro uno stato e dentro le quattro chiavi sopra. vael-ui imposta <code>content: ''</code> per te, quindi l'elemento appare appena gli dai stile. Imposta <code>content</code> tu stesso per mostrare del testo.",
+      "pseudoDemo": "Questo tema disegna una linea sotto un campo. La linea cresce dal centro mentre il campo ha il focus:",
+      "pseudoAnimate": "Per animare uno pseudo-elemento, mettici una <code>transition</code> e cambia un valore in uno stato, come fa la demo. Per un ciclo, dai un nome ai suoi passaggi nei <code>keyframes</code> del tema e usa il nome in <code>animation</code>. I keyframes di ogni provider sono solo suoi, quindi due temi possono avere ciascuno uno <code>shine</code>. Il <code>motion</code> di un componente muove ciò che il tema disegna con la stessa chiave <code>'::after'</code>, e <code>animate()</code> accetta <code>pseudoElement: '::after'</code>.",
+      "pseudoTakenIntro": "Alcune parti usano già i loro pseudo-elementi. I tuoi stili si aggiungono a quelli di vael-ui, quindi controlla questi prima di usarli:",
+      "pseudoTaken": {
+        "p1": "<strong>Il <code>::before</code> del pulsante</strong> è il riquadro visibile del pulsante. Un <code>background</code>, <code>border</code> o <code>boxShadow</code> su <code>button.root</code> viene disegnato lì per te, e <code>'::before'</code> dà stile allo stesso riquadro. Il suo <code>::after</code> è tuo, anche sui pulsanti con icona.",
+        "p2": "<strong>Il <code>::after</code> di una Card cliccabile</strong> copre la card mentre la premi, così la pressione arriva ancora a segno mentre la card si rimpicciolisce. Per una decorazione che deve restare ferma, usa <code>'::before'</code>."
+      },
+      "variantsTitle": "Dai stile a una variante o a una dimensione",
+      "variantsBody": "Sotto <code>variant</code> e <code>size</code>, usa i valori che accettano le props del componente stesso. Poi dai stile alle parti allo stesso modo.",
+      "useTitle": "Esegui codice su una parte",
+      "useBody": "Alcuni effetti richiedono JavaScript, come il ripple in questa anteprima. <code>use</code> accetta una funzione che vael-ui chiama con l'elemento della parte quando l'elemento appare. Se la tua funzione restituisce un'altra funzione, vael-ui chiama quella quando l'elemento viene rimosso. Imposta <code>use: false</code> in una variante per saltarlo lì.",
+      "limitsTitle": "Cosa non può fare un tema",
+      "limits": {
+        "l1": "Un valore deve essere un valore CSS semplice. vael-ui salta qualsiasi valore che contiene una parentesi graffa, un tag HTML o <code>url()</code>, e mostra un avviso in sviluppo.",
+        "l2": "<code>radius</code> si applica a ogni componente. Per dare a un componente un raggio diverso, imposta <code>borderRadius</code> sulla sua parte."
+      }
+    },
+    "gallery": {
+      "title": "Galleria dei temi",
+      "lede": "Undici temi, ognuno mostrato come il tipo di app a cui si adatta: pagamenti, posta, un negozio, un assistente, una bacheca del benessere, un telefono. Ognuno è un singolo oggetto passato a ConfigProvider. Scegline uno, prova la sua app, poi controlla ogni componente con quel tema.",
+      "ledeGuide": "Un tema è un oggetto passato a ConfigProvider. {link} spiega ogni chiave.",
+      "ledeLink": "La guida ai temi",
+      "theme": "Tema",
+      "scheme": "Cambia lo schema di colori della finestra",
+      "dark": "Colori scuri",
+      "auto": "Invertiti",
+      "themeOwn": "Quelli del tema",
+      "view": "Vista",
+      "names": {
+        "standard": "Predefinito",
+        "ledger": "Ledger",
+        "candy": "Candy",
+        "material": "Material",
+        "google": "Google",
+        "metro": "Metro",
+        "skeuomorphic": "Scheumorfico",
+        "soft": "Soft",
+        "brutalist": "Brutalista",
+        "github": "GitHub",
+        "android": "Android",
+        "classic": "Classico",
+        "vaelOs": "Vael OS"
+      },
+      "usedTitle": "Dove va ogni colore",
+      "usedHint": "Punta una chiave per colorarla di rosa ovunque venga usata. Premila per tenerla colorata.",
+      "sourceTitle": "Sorgente del tema",
+      "sourceBody": "Questo è l'intero file del tema. Copialo nella tua app e cambia ciò che ti serve.",
+      "app": "L'app",
+      "components": "Ogni componente"
+    },
+    "builder": {
+      "title": "Generatore di temi",
+      "lede": "Crea un tema vael-ui nel browser: parti da un tema della galleria o da zero, cambia colori, caratteri e qualsiasi parte di qualsiasi componente, poi copia l’oggetto del tema.",
+      "controls": "Controlli del tema",
+      "editing": "Schema da modificare",
+      "light": "Chiaro",
+      "dark": "Scuro",
+      "startFrom": "Parti da",
+      "edited": "Modificato",
+      "undo": "Annulla",
+      "redo": "Ripeti",
+      "resetTo": "Torna a {name}",
+      "inspect": "Ispeziona: fai clic su una parte dell’anteprima per darle stile",
+      "inspectShort": "Ispeziona",
+      "inspectHint": "Fai clic su un componente per dargli stile; tieni premuto Alt per la parte esatta. Esc per uscire.",
+      "code": "Codice",
+      "share": "Condividi",
+      "linkCopied": "Link copiato",
+      "codeBody": "Passalo al <code>ConfigProvider</code> alla radice della tua app.",
+      "tabs": {
+        "tokens": "Token",
+        "components": "Componenti",
+        "advanced": "Avanzate"
+      },
+      "preview": {
+        "label": "Anteprima",
+        "app": "App",
+        "components": "Tutti i componenti",
+        "component": "Selezionato",
+        "none": "Questo componente non ha un’anteprima qui. Le sue regole valgono comunque ovunque venga usato.",
+        "loading": "Caricamento dell’anteprima"
+      },
+      "note": {
+        "light": "Valori chiari. La modalità scura ne inverte i neutri da sola.",
+        "dark": "Valori scuri. Impostane uno solo dove il colore invertito non va bene."
+      },
+      "brand": "Marchio",
+      "neutrals": "Pagina e testo",
+      "shape": "Forma",
+      "type": "Caratteri",
+      "depth": "Profondità",
+      "radius": "Raggio degli angoli",
+      "fontSize": "Dimensione del testo",
+      "font": "Font",
+      "fonts": {
+        "system": "Sistema",
+        "humanist": "Umanista",
+        "geometric": "Geometrico",
+        "rounded": "Arrotondato",
+        "serif": "Serif",
+        "mono": "Monospaziato",
+        "custom": "Personalizzato"
+      },
+      "shadows": {
+        "flat": "Piatta",
+        "soft": "Morbida",
+        "raised": "Rialzata",
+        "hard": "Netta",
+        "default": "Quella della libreria"
+      },
+      "keys": {
+        "success": "Conferme, tag di successo e avanzamento.",
+        "warning": "Avvisi e tag di avviso.",
+        "info": "Note e tag informativi.",
+        "radius": "Ogni angolo. Le forme piccole mantengono il proprio scarto da esso."
+      },
+      "reset": "Reimposta {key}",
+      "contrastOn": "Contrasto su {on}",
+      "tokens": {
+        "pick": "Usa una variabile del tema",
+        "own": "Di questo tema",
+        "colour": "Colori",
+        "shape": "Forma",
+        "motion": "Movimento"
+      },
+      "properties": {
+        "colour": "Colore",
+        "border": "Bordo e contorno",
+        "depth": "Profondità",
+        "type": "Caratteri",
+        "space": "Spazio e dimensioni",
+        "motion": "Movimento",
+        "other": "Altro"
+      },
+      "rule": {
+        "find": "Cerca un componente",
+        "part": "Parte",
+        "scope": "Vale per",
+        "state": "Stato",
+        "layer": "Livello",
+        "always": "Ogni variante e dimensione",
+        "variant": "Variante",
+        "size": "Dimensione",
+        "rest": "A riposo",
+        "states": "Stati",
+        "settings": "Impostazioni dell’utente",
+        "element": "Elemento",
+        "emptyHere": "Qui non c’è ancora niente. Aggiungi una proprietà qui sotto.",
+        "empty": "Nessuna proprietà.",
+        "add": "Aggiungi una proprietà",
+        "valueHint": "Qualsiasi valore CSS",
+        "remove": "Rimuovi {name}",
+        "inComponent": "Impostato in {name}",
+        "start": "Scegli un componente qui sopra, oppure premi <strong>Ispeziona</strong> e fai clic su qualcosa nell’anteprima.",
+        "styled": "Con lo stile di questo tema"
+      },
+      "scheme": {
+        "title": "Schema di colori",
+        "follow": "Segui la pagina",
+        "hint": "Chiaro o scuro mostra il tema solo in quello schema, qualunque sia quello della pagina: per uno stile pensato per un solo schema."
+      },
+      "vars": {
+        "title": "Variabili",
+        "hint": {
+          "light": "Valori propri del tema, a cui le parti puntano con var().",
+          "dark": "Valori scuri delle variabili proprie del tema. Niente le inverte, quindi imposta ognuna qui."
+        },
+        "add": "Aggiungi una variabile (--nome)",
+        "empty": "Nessuna variabile."
+      },
+      "keyframes": {
+        "title": "Keyframes",
+        "hint": "Animazioni con nome, per l’<code>animation</code> di una parte. I nomi di ogni provider sono solo suoi.",
+        "remove": "Rimuovi {name}",
+        "step": "Passo: from, to o 50%",
+        "name": "Nome, ad esempio shine"
+      },
+      "add": "Aggiungi",
+      "tour": {
+        "replay": "Fai il tour",
+        "start": {
+          "title": "Parti da un tema",
+          "body": "Scegli un tema della galleria, o Predefinito per vael-ui così com’è. Tutto quello che fai dopo si può annullare."
+        },
+        "tabs": {
+          "title": "Token, componenti, avanzate",
+          "body": "Token raccoglie colori, forma, caratteri e profondità. Componenti dà stile a qualsiasi parte di qualsiasi componente, in qualsiasi stato. Avanzate contiene le tue variabili e i keyframes."
+        },
+        "inspect": {
+          "title": "Indicalo",
+          "body": "Premi Ispeziona, o I, e fai clic su qualcosa nell’anteprima per aprirne le regole. Tieni premuto Alt per la parte esatta."
+        },
+        "scheme": {
+          "title": "Chiaro e scuro",
+          "body": "Questo selettore sceglie lo schema dell’anteprima e quello in cui vanno le modifiche. Lo scuro inverte da solo i neutri: imposta solo ciò che sembra sbagliato."
+        },
+        "code": {
+          "title": "Il tema è il codice",
+          "body": "Ogni modifica finisce in un unico oggetto tipizzato. Copialo nel ConfigProvider della tua app."
+        },
+        "share": {
+          "title": "Condividilo",
+          "body": "Il link contiene l’intero tema: chi lo apre ottiene lo stesso, pronto da modificare."
+        },
+        "shuffle": {
+          "title": "Un punto di partenza",
+          "body": "Mescola i colori tiene il tuo aspetto, modifiche comprese, con un nuovo colore del brand (R). Stile a caso crea un tema nuovo, dalla palette agli angoli (Maiusc R). Parti da elenca ogni tema della galleria e ogni stile."
+        }
+      },
+      "shuffle": {
+        "label": "Mescola i colori",
+        "done": "Un nuovo tema {style}",
+        "undo": "Mescola ancora, o {keys} per tornare indietro.",
+        "styles": {
+          "soft": "Morbido",
+          "crisp": "Nitido",
+          "editorial": "Editoriale",
+          "playful": "Giocoso",
+          "brutalist": "Brutalista",
+          "terminal": "Terminale"
+        },
+        "group": "Mescola uno stile",
+        "random": "{style} a caso",
+        "colourTip": "Colori nuovi, stesso aspetto",
+        "style": "Stile a caso",
+        "styleTip": "Uno stile e una palette nuovi",
+        "recoloured": "Colori nuovi per {name}"
+      },
+      "editor": {
+        "label": "theme.ts, modificabile",
+        "error": "Riga {line}: {message}",
+        "hint": "per i suggerimenti. Le modifiche si vedono mentre scrivi."
+      },
+      "startGallery": "Temi della galleria",
+      "editComponent": "Dai stile a {name}"
+    },
+    "reference": {
+      "title": "Riferimento dei temi",
+      "intro": "Questa pagina elenca cosa può stilizzare un tema in ogni componente: le sue parti, i suoi stati e i suoi valori di variante e dimensione. La chiave di un componente è il suo nome in camelCase, come <code>datePicker</code>.",
+      "filter": "Filtra per componente o parte",
+      "empty": "Nessun componente o parte corrisponde a “{query}”.",
+      "parts": "Parti",
+      "states": "Stati",
+      "variants": "Varianti",
+      "sizes": "Dimensioni"
+    }
   },
   "taxonomy": {
     "actions": "Azioni",
@@ -440,6 +936,8 @@
     "usePopoverService": "Apre qualsiasi componente come popover ancorato da codice invece che dal markup. La sua promise di risultato si risolve con il valore con cui il popover viene chiuso. Usalo per i popover che apri da una funzione.",
     "useToast": "Mostra notifiche toast da qualsiasi punto della tua app, con scorciatoie per variante e un helper per le promise che trasforma un toast di caricamento in successo o errore. Usalo per un feedback che non deve interrompere la pagina.",
     "useTour": "La navigazione tra passi e gruppi dietro Tour, come stato headless senza DOM né rendering. Usalo per costruire il tuo tour.",
+    "useOverlayState": "Indica se un overlay di vael-ui è aperto e se uno modale copre la pagina. Usalo per sospendere le tue scorciatoie da tastiera o colorare la barra del browser sotto uno sfondo.",
+    "useHistoryEntry": "Fa sì che il gesto indietro chiuda un tuo pannello invece di lasciare la pagina, nella stessa pila degli overlay. Usalo per un elenco o un pannello personalizzato su telefono.",
     "useAsyncLoading": "Tiene traccia di ogni attività asincrona che esegui tramite esso e resta in caricamento finché non si sono concluse tutte. Usalo per un unico stato di caricamento su più richieste.",
     "useNumberFormat": "Formatta e analizza i numeri per una lingua con le stesse opzioni, così il testo digitato e la visualizzazione formattata coincidono sempre. Usalo per i tuoi campi numerici, o per dare ad AnimatedNumber lo stesso formato.",
     "useColorScheme": "Passa tra le modalità chiara, scura e di sistema, e può diffondere il nuovo schema in un cerchio a partire da un clic. Usalo per un selettore di tema, e passa le tue funzioni di archiviazione per ricordare la scelta.",
@@ -462,7 +960,17 @@
     "usePanZoom": "Sposta, pizzica e ingrandisce un contenuto in un riquadro: un'immagine, una mappa, un diagramma. Trascina con il dito o il mouse, pizzica con due dita, tocca due volte per ingrandire.",
     "useDragSelect": "Trascina sullo spazio vuoto di un riquadro per selezionare ciò che la banda tocca. Maiusc aggiunge, ctrl o cmd alterna, e la banda può allungarsi su una molla.",
     "useDrag": "Un trascinamento che decide al rilascio: l'elemento segue il puntatore, poi va dove indichi con una molla che conserva la velocità del lancio. Per mazzi di carte e scorrimento per chiudere.",
-    "useScrollLength": "Quanto può scorrere la pagina o un contenitore, in px, come ref. Segue il contenuto quando cresce o si riduce."
+    "useScrollLength": "Quanto può scorrere la pagina o un contenitore, in px, come ref. Segue il contenuto quando cresce o si riduce.",
+    "useScrollVelocity": "La velocità di scorrimento della pagina o di un contenitore, in px al secondo, come ref. Torna a 0 quando lo scorrimento si ferma.",
+    "useSlider": "Trasforma un trascinamento o i tasti freccia in un valore o un intervallo su una traccia, per uno scrubber o un selettore di intervallo che Slider non può disegnare.",
+    "useListbox": "Segue l'opzione attiva mentre il focus resta su un attivatore o un campo, per un tuo select o combobox con la tastiera di Select.",
+    "useResizable": "Ridimensiona un pannello da una maniglia o con i tasti freccia, per una barra laterale, una vista divisa o una finestra la cui maniglia sta lontano dal pannello.",
+    "useDock": "Ingrandisce gli elementi vicini al puntatore e allontana i vicini, per un dock o una barra degli strumenti con lente fatta col tuo markup.",
+    "useSwipeReveal": "Trascina di lato una riga per scoprire le azioni dietro di essa, per righe con scorri per eliminare o archiviare fatte col tuo markup.",
+    "useSheetDrag": "Trascina un pannello tra punti di aggancio e lo chiude con un colpo verso il basso, per un tuo bottom sheet.",
+    "useCollapse": "Apre e chiude qualsiasi tuo elemento fino all'altezza del contenuto, con i tempi della tua transizione CSS.",
+    "usePopover": "Posiziona un pannello che apri tu e lo chiude con Esc o un tocco all'esterno, per un pannello ancorato fatto col tuo markup.",
+    "usePullToRefresh": "Tira giù una lista dalla cima e avvia il tuo aggiornamento al rilascio, per un tira per aggiornare con un tuo indicatore."
   },
   "autoImport": {
     "bundlersIntro": "unplugin-vue-components supporta Vite, Webpack, Rollup, esbuild e Rspack. Il resolver è una normale funzione, quindi funziona allo stesso modo con tutti.",
@@ -496,7 +1004,7 @@
     "appSetupIntro": "Il modulo non monta gli host. Monta una volta in app.vue quelli che usi. {link} spiega a cosa serve ciascuno.",
     "appSetupIntroLink": "Configurazione globale",
     "composablesIntro": "I composable come <code>toast()</code> e <code>openDialog()</code> non vengono importati in automatico. Importali da <code>'vael-ui'</code>, o da <code>'vael-ui/vapor'</code> con la variante Vapor:",
-    "directivesIntro": "Il modulo registra <code>v-animate</code> per te, ma non <code>v-tooltip</code>, <code>v-scroll-mask</code> né <code>v-hover-indicator</code>. Registrale in un plugin. Con la variante Vapor, importale da <code>'vael-ui/vapor'</code>:",
+    "directivesIntro": "Il modulo registra <code>v-animate</code> per te, ma non <code>v-tooltip</code>, <code>v-scroll-mask</code>, <code>v-truncate</code> né <code>v-hover-indicator</code>. Registrale in un plugin. Con la variante Vapor, importale da <code>'vael-ui/vapor'</code>:",
     "setupTitle": "Impostare",
     "title": "Successivo",
     "vaporIntro": "Imposta <code>variant: 'vapor'</code> per usare <code>vael-ui/vapor</code>, la stessa opzione accettata da <code>vael-ui/resolver</code>. Il modulo attiva <code>vue.vapor</code> di Nuxt al posto tuo. Servono Nuxt 4.6 o successivo e Vue 3.6. Fissa Vue alla versione esatta indicata in Per iniziare.",
@@ -516,13 +1024,18 @@
     "otherAgentsTitle": "Altri agenti",
     "sourceIntro": "Il codice sorgente delle skill si trova su {link}, insieme alle istruzioni per aggiornarle fuori dal ciclo di rilascio di vael-ui.",
     "sourceTitle": "Fonte",
-    "title": "Skill per agenti IA",
+    "title": "Skill per agenti di coding",
     "whatsIncludedIntro": "Una guida generale compatta e un riferimento completo, generati dagli stessi dati di questo sito di documentazione:",
     "whatsIncludedTitle": "Cosa è incluso",
     "skillsTitle": "Le skill",
     "skillsIntro": "Installa quelle che usi. Ognuna fa un solo lavoro:",
     "uiBody": "Configurazione (build VDOM e Vapor, auto-import, Nuxt, SSR), le props, gli slot e gli eventi esatti di ogni componente, i temi e i composable imperativi.",
     "motionBody": "Tutto ciò che si muove. Decide se qualcosa deve animarsi, poi sceglie lo strumento: la prop motion di un componente, v-animate, valori live, gesti come useDrag e useWheel, o la tua libreria di animazione. Installala accanto a vael-ui.",
+    "themeBody": "Scrivere o cambiare un tema: un oggetto tipizzato su ConfigProvider per i colori del brand, la modalità scura e le parti di ogni componente. Riproduce un prodotto o uno stile descritto, e lascia in pace un’app con il tema predefinito.",
+    "experimentalTitle": "Sperimentale",
+    "experimental": "sperimentale",
+    "agentGuide": "Guida di Agent UI",
+    "agentBody": "Le schermate che un assistente IA costruisce nella tua app con vael-agent: configurazione, definizioni condivise delle schermate, lo strumento lato server, azioni con annulla e schermate in una chat.",
     "formBody": "Form con vael-form: schemi, collegamento agli input, errori, liste e passaggi, errori del server, messaggi tradotti e test.",
     "otherAgentsPick": "Scegli dall’elenco, oppure installane una per nome:",
     "includedForms": "L’API completa di vael-form, con guide su liste, passaggi, errori del server e migrazione da vee-validate"
@@ -623,7 +1136,9 @@
       "useScrollProgress": "Avanzamento dello scorrimento da 0 a 1, per il movimento legato allo scorrimento.",
       "settled": "Attende la fine del movimento, nei test.",
       "useHoverIndicator": "L'evidenziazione scorrevole al passaggio del mouse, per le tue liste.",
-      "useTabIndicator": "L'indicatore scorrevole dietro Tabs e SelectButton."
+      "useTabIndicator": "L'indicatore scorrevole dietro Tabs e SelectButton.",
+      "useScrollLength": "Quanto può scorrere, in px.",
+      "useScrollVelocity": "La velocità di scorrimento, in px/s."
     },
     "nav": {
       "motion": "Movimento",
@@ -849,6 +1364,10 @@
           "title": "Cosa si può animare",
           "body": "Oltre a <code>x</code>, <code>y</code>, <code>scale</code>, <code>rotate</code>, le rotazioni 3D e <code>opacity</code>, un aspetto può contenere qualsiasi proprietà CSS animabile: un <code>color</code>, un <code>filter</code> come una sfocatura, un <code>clipPath</code> per una tendina e le tue custom properties. Un numero semplice vale px, o gradi per <code>rotate</code>. Sposta le cose con transform e opacità; tieni colori, sfocature e ritagli per piccoli tocchi."
         },
+        "pseudo": {
+          "title": "Pseudo-elementi",
+          "body": "<code>'::before'</code> e <code>'::after'</code> animano il <code>::before</code> e il <code>::after</code> di un elemento: in <code>animate</code>, <code>states</code> e <code>progress</code> di <code>v-animate</code>, e dentro una parte negli <code>states</code> di un componente. Il movimento sposta soltanto lo pseudo-elemento; a disegnarlo è altro: il tuo CSS, con una classe sull'elemento o sul componente, oppure l'<code>'::after'</code> del tema per ogni istanza di un componente. Qui sotto, ogni pressione del pulsante riproduce un impulso sul <code>::after</code> disegnato dalla sua classe. Anche i valori dal vivo funzionano lì, esatti o con una molla, come il faro della scheda che segue il puntatore. Per un valore che non è una proprietà a sé, come il centro di un gradiente, imposta una variabile CSS sull'elemento e leggila nel CSS dello pseudo-elemento. Entrate, uscite e spostamenti di layout non raggiungono gli pseudo-elementi."
+        },
         "turn": {
           "title": "Girare in 3D",
           "body": "<code>rotateX</code> e <code>rotateY</code> ruotano un elemento verso di te o lontano, e <code>perspective</code> ne regola la profondità: girare una carta è <code>animate: {'{'} rotateY: flipped ? 180 : 0, perspective: 800 {'}'}</code>. <code>skewX</code> e <code>skewY</code> lo inclinano, e <code>scaleX</code> e <code>scaleY</code> scalano un solo asse, come una barra che cresce dalla base. <code>scaleZ</code> scala solo la profondità; si vede sotto <code>perspective</code>."
@@ -863,7 +1382,7 @@
         },
         "fromCode": {
           "title": "Dal codice",
-          "body": "Per il movimento avviato da un evento, come un codice sbagliato o un articolo aggiunto al carrello, <code>animate(el, values, options)</code> riproduce gli stessi valori e tempi di <code>v-animate</code> dal tuo codice e lascia la fine come stile proprio dell'elemento. Attendilo con await o guidalo con <code>pause()</code>, <code>reverse()</code>, <code>time</code> e <code>speed</code>. <code>useAnimate(useTemplateRef('row'))</code> limita i selettori a un elemento e ferma ciò che ha avviato quando il componente viene smontato. Segue la molla dell'app, <code>motion: false</code> e il movimento ridotto. Per riprodurne diversi in ordine, passagli una lista di passi (vedi Coreografia)."
+          "body": "Per il movimento avviato da un evento, come un codice sbagliato o un articolo aggiunto al carrello, <code>animate(el, values, options)</code> riproduce gli stessi valori e tempi di <code>v-animate</code> dal tuo codice e lascia la fine come stile proprio dell'elemento. Attendilo con await o guidalo con <code>pause()</code>, <code>reverse()</code>, <code>time</code> e <code>speed</code>. <code>useAnimate(useTemplateRef('row'))</code> limita i selettori a un elemento e ferma ciò che ha avviato quando il componente viene smontato. Segue la molla dell'app, <code>motion: false</code> e il movimento ridotto. Per animare il <code>::before</code> o il <code>::after</code> di un elemento, aggiungi <code>pseudoElement: '::after'</code>: parte dal valore che lo pseudo-elemento mostra sullo schermo, e la sua fine resta finché una chiamata successiva non la sostituisce. Per riprodurne diversi in ordine, passagli una lista di passi (vedi Coreografia)."
         },
         "tween": {
           "title": "Animare un numero",
@@ -891,7 +1410,7 @@
         },
         "shake": {
           "title": "Un controllo fallito",
-          "body": "Un array parte una volta, quando lo stato si attiva: <code>invalid: {'{'} root: {'{'} x: [0, -8, 8, -4, 4, 0] {'}'} {'}'}</code> scuote un campo ogni volta che diventa non valido."
+          "body": "Un array parte quando lo stato si attiva e resta sull'ultimo fotogramma finché lo stato non si disattiva, poi torna indietro con dolcezza. Arriva sempre alla fine, così anche un tocco rapido lo mostra tutto. <code>invalid: {'{'} root: {'{'} x: [0, -8, 8, -4, 4, 0] {'}'} {'}'}</code> scuote un campo ogni volta che diventa non valido."
         },
         "toggle": {
           "title": "Aperto, selezionato, premuto",
@@ -1066,7 +1585,7 @@
         },
         "filters": {
           "title": "Filtri",
-          "body": "<code>filters</code> dà un nome a filtri SVG che <code>ConfigProvider</code> mette nella pagina, così qualsiasi elemento al suo interno può usarne uno con <code>filter: url(#nome)</code>. Un goo, <code>{'{'} blur: 8, contrast: [18, -7] {'}'}</code>, fonde le forme dove si toccano."
+          "body": "<code>filters</code> dà un nome a filtri SVG che <code>ConfigProvider</code> mette nella pagina, così qualsiasi elemento al suo interno può usarne uno con <code>filter: url(#nome)</code>. Un goo, <code>{'{'} blur: 8, contrast: [18, -7] {'}'}</code>, fonde le forme dove si toccano. Con <code>crisp: true</code> l'elemento viene ridisegnato sopra, così icone e testo restano nitidi mentre le forme si fondono."
         },
         "parse": {
           "title": "Uno stile da fuori il tuo codice",
@@ -1612,6 +2131,670 @@
       }
     }
   },
+  "agentDocs": {
+    "nav": {
+      "agent": "Agent UI",
+      "overview": "Panoramica"
+    },
+    "mode": "Schermate che i tuoi utenti richiedono",
+    "eyebrow": "vael-agent",
+    "title": "Agent UI",
+    "lede": "vael-agent permette all'assistente AI della tua app Vue di rispondere con schermate utilizzabili: una tabella ordinabile, un calendario da trascinare, un modulo di impostazioni che salva. Il modello scrive ogni schermata come JSON. vael-agent la renderizza con vael-ui e i tuoi componenti, carica i dati tramite la tua API ed esegue il tuo codice quando una persona fa clic.",
+    "stepsTitle": "Come una richiesta diventa una schermata",
+    "steps": [
+      "Una persona chiede qualcosa al tuo assistente, ad esempio «Mostra le prenotazioni in sospeso di questa settimana».",
+      "Il modello chiama lo strumento <code>render_a2ui</code> con la schermata come JSON: i componenti da mostrare e le righe di cui ognuno ha bisogno.",
+      "vael-agent controlla il JSON. Se c'è un errore, il modello lo corregge nello stesso turno.",
+      "<code>AgentScreen</code> renderizza la schermata mentre il JSON arriva in streaming e la riempie con le righe delle tue chiamate API. Il modello non vede mai le righe.",
+      "Quando una persona fa clic su un pulsante o trascina una barra, il tuo codice salva la modifica e la schermata si aggiorna."
+    ],
+    "quickTitle": "Guarda una schermata scritta da un modello",
+    "quickBody": "Un modello ha scritto questa schermata per un piccolo hotel. Questa pagina passa in streaming il JSON del modello a <code>AgentScreen</code> e gli fornisce prenotazioni di esempio. Trascina una barra per cambiare le date di un ospite: la pagina salva la modifica, e il toast offre Undo.",
+    "setup": {
+      "title": "Configuralo",
+      "intro": "Aggiungi un file condiviso, uno strumento sul tuo server e un componente nella tua pagina.",
+      "install": "Installa vael-agent. Richiede vael-ui 0.6 o successivo.",
+      "shared": "Descrivi i tuoi dati e le tue azioni in un file che il tuo server e la tua pagina importano entrambi.",
+      "server": "Dai al modello lo strumento e il prompt.",
+      "page": "Renderizza ogni schermata con <code>AgentScreen</code>. Passagli le righe che la tua pagina già carica e salva le azioni con il tuo codice."
+    },
+    "why": {
+      "title": "Cosa ti offre vael-agent",
+      "items": [
+        "<strong>I tuoi componenti</strong>: registra un calendario o qualsiasi altra vista che hai già costruito, e il modello può inserirla in una schermata con tutte le sue funzioni e i controlli dei permessi.",
+        "<strong>I dati restano nella tua app</strong>: il modello richiede le righe per nome della fonte e filtro. <code>AgentScreen</code> le riempie con le tue chiamate API, con i controlli dei permessi che quelle chiamate già eseguono.",
+        "<strong>Schermate verificate</strong>: ogni schermata viene controllata prima di apparire, comprese regole di design come un solo titolo, un solo pulsante primario e nessun errore prima dell'input. Il modello corregge gli errori nello stesso turno.",
+        "<strong>Tipizzato</strong>: un nome di fonte o di azione scritto male fa fallire il controllo dei tipi.",
+        "<strong>Nessun codice generato</strong>: una schermata è JSON che componenti noti renderizzano, quindi nel browser viene eseguito solo il tuo codice.",
+        "<strong>Standard aperti</strong>: le schermate sono messaggi A2UI di uno strumento <code>render_a2ui</code>, quindi qualsiasi modello e qualsiasi libreria per agenti può produrle. Il renderer funziona nelle app VDOM e Vapor."
+      ]
+    },
+    "tourTitle": "Capitoli della guida",
+    "card": {
+      "start": "Descrivi la tua app, dai al modello lo strumento e renderizza le schermate che scrive.",
+      "data": "Descrivi i tuoi dati e passa le righe che la tua pagina già carica.",
+      "actions": "Salva ciò che le persone cambiano in una schermata, con un toast che offre Undo.",
+      "components": "Lascia che il modello inserisca i tuoi componenti nelle schermate.",
+      "chat": "Mostra le schermate in una chat: quelle precedenti ripiegate, ognuna espandibile a schermo intero.",
+      "api": "Ogni opzione di defineCatalog e AgentScreen.",
+      "how": "Cosa controlla vael-agent, come renderizza un componente e cosa lascia fuori."
+    },
+    "chapters": {
+      "eyebrow": "Guida Agent UI · {n} di {total}",
+      "start": {
+        "title": "Per iniziare",
+        "intro": "La configurazione ha tre passaggi: descrivi la tua app, dai al modello lo strumento e renderizza le schermate che scrive.",
+        "install": {
+          "title": "Installa il pacchetto",
+          "body": "Installa vael-agent in un'app che usa vael-ui 0.6 o successivo."
+        },
+        "describe": {
+          "title": "Descrivi la tua app",
+          "body": "<code>defineCatalog</code> elenca le tue fonti di dati e le azioni che le persone possono eseguire. Mettilo in un file che il tuo server e la tua pagina importano entrambi."
+        },
+        "server": {
+          "title": "Dai lo strumento al modello",
+          "body": "Aggiungi <code>catalog.tool</code> agli strumenti del tuo agente, con <code>catalog.check</code> come gestore. Aggiungi <code>catalog.prompt()</code> ai suoi prompt di sistema: insegna al modello i componenti, le tue fonti e le tue azioni."
+        },
+        "page": {
+          "title": "Renderizza la schermata",
+          "body": "Renderizza un <code>AgentScreen</code> per ogni chiamata allo strumento. Passagli gli argomenti della chiamata man mano che arrivano in streaming, le righe di ogni fonte e un gestore per le azioni."
+        },
+        "vapor": {
+          "title": "Usalo in un'app Vapor",
+          "body": "In un’app Vapor, importa da <code>vael-agent/vapor</code>. Se la tua app risolve i pacchetti con la condizione <code>vapor</code>, come fa una configurazione Vapor di vael-ui, <code>vael-agent</code> sceglie da solo la build Vapor."
+        },
+        "lazy": {
+          "title": "Cosa aggiunge alla tua app",
+          "body": "Importare vael-agent non aggiunge quasi nulla alla tua app, e il tuo server può importare lo stesso file. Il renderer e la libreria A2UI, circa 140 KB con gzip, si scaricano la prima volta che appare una schermata. Ogni componente vael-ui usato da una schermata si scarica quando serve la prima volta, e i componenti che la tua app carica già non vengono scaricati di nuovo."
+        }
+      },
+      "data": {
+        "title": "I tuoi dati",
+        "intro": "Il modello non vede mai le tue righe. Le richiede per nome della fonte, con filtri, raggruppamenti e ordinamenti, e <code>AgentScreen</code> risponde con le righe che gli passi.",
+        "sources": {
+          "title": "Descrivi le tue fonti",
+          "body": "Dai a ogni fonte una descrizione di una riga e i suoi campi. Il tipo di un campo è <code>text</code>, <code>number</code>, <code>boolean</code>, <code>date</code>, <code>money</code> o <code>percent</code>. Per un campo con una breve lista di valori, elenca invece i valori, così il modello può filtrare per essi."
+        },
+        "rows": {
+          "title": "Passa le tue righe",
+          "body": "Dai a <code>AgentScreen</code> le righe di ogni fonte: l'array che la tua pagina ha già caricato, oppure una funzione che lo carica. La tua API decide cosa la persona può vedere. <code>AgentScreen</code> filtra, raggruppa, conta e ordina le righe nel browser, e aggiorna la schermata quando cambiano."
+        },
+        "live": {
+          "title": "Filtri che eseguono di nuovo la query",
+          "body": "Quando un controllo scrive in un percorso che il <code>where</code> di una query legge, la schermata esegue di nuovo quella query. Scegli una camera per filtrare la tabella."
+        },
+        "large": {
+          "title": "Tabelle grandi",
+          "body": "Una funzione riceve i filtri della query come <code>where</code>. Inviali alla tua API per caricare solo le righe corrispondenti."
+        }
+      },
+      "actions": {
+        "title": "Salvataggio",
+        "intro": "Pulsanti, trascinamenti e interruttori di una schermata inviano azioni. Il tuo codice salva la modifica e la schermata si aggiorna.",
+        "define": {
+          "title": "Elenca le tue azioni",
+          "body": "Assegna un nome a ogni azione in <code>defineCatalog</code> e indica quali valori accetta. Il modello usa solo le azioni che elenchi."
+        },
+        "handler": {
+          "title": "Gestisci le azioni",
+          "body": "<code>AgentScreen</code> chiama il tuo gestore <code>&#64;action</code> con il nome e i valori dell'azione. Salva la modifica con il tuo codice esistente. Quando il gestore termina, la schermata carica di nuovo le sue righe."
+        },
+        "undo": {
+          "title": "Offri Undo per le modifiche reversibili",
+          "body": "Conferma una prenotazione: la modifica si salva subito, e il toast offre Undo. Un pulsante di pericolo richiede comunque una finestra di conferma, che i controlli di vael-agent impongono."
+        },
+        "settings": {
+          "title": "Salva le impostazioni mentre cambiano",
+          "body": "Switch, SelectButton e Rating inviano la loro azione dopo che il valore cambia, con il nuovo valore."
+        }
+      },
+      "components": {
+        "title": "I tuoi componenti",
+        "intro": "Le schermate che hai già costruito sono spesso la migliore risposta a una richiesta. Registra i tuoi componenti, e il modello può inserirli in una schermata con il caricamento dei dati, la modifica e i controlli dei permessi invariati.",
+        "define": {
+          "title": "Descrivi i tuoi componenti",
+          "body": "Elenca ogni componente in <code>defineCatalog</code>. Indica quando il modello deve usarlo e fornisci le sue prop con gli stessi tipi dei campi."
+        },
+        "pass": {
+          "title": "Passa i componenti Vue",
+          "body": "Dai a <code>AgentScreen</code> i componenti con gli stessi nomi."
+        },
+        "live": {
+          "title": "Un componente registrato in una schermata",
+          "body": "<code>RoomCard</code> è un semplice componente Vue in questa pagina. La schermata sceglie il componente e la camera, e il componente carica e mostra il resto."
+        },
+        "props": {
+          "title": "Tieni le prop piccole",
+          "body": "Il modello scrive le prop come JSON, quindi limitale a ID e opzioni. Il tuo componente carica i propri dati, come fa nel resto della tua app."
+        }
+      },
+      "charts": {
+        "title": "Grafici e timeline",
+        "intro": "Chiedi un grafico e il modello lo disegna con il <code>Chart</code> di vael-ui: colonne, linee, aree, barre orizzontali e ciambelle, con hover, frecce della tastiera e tooltip, nei colori del tuo tema. Timeline e pianificazioni le disegna su un <code>Canvas</code>. Bastano le sorgenti che hai già descritto; i grafici richiedono anche <code>{'@'}tanstack/charts</code> nella tua app.",
+        "setup": {
+          "title": "Cosa serve al modello",
+          "body": "I grafici nascono dai campi di tipo <code>date</code>, <code>number</code> e <code>money</code>. Il modello raggruppa le righe per campo o per settimana o mese di una data, le conta o le somma e disegna il risultato. Le tue righe non arrivano mai al modello."
+        },
+        "columns": {
+          "title": "Colonne",
+          "body": "Una quantità per settimana, mese o categoria: una query raggruppata e un <code>Chart</code> di tipo <code>bar</code>. Passa sopra una colonna, o usa le frecce, per leggerne il valore."
+        },
+        "lines": {
+          "title": "Linee",
+          "body": "Un andamento, o alcune misure sulle stesse settimane: tipo <code>line</code>, con <code>y</code> che elenca i campi e <code>names</code> che li nomina. Da due in su compare una legenda."
+        },
+        "ranking": {
+          "title": "Barre orizzontali",
+          "body": "Una classifica, dal più grande: tipo <code>bar</code> con <code>horizontal</code>, nell’ordine della query."
+        },
+        "timeline": {
+          "title": "Timeline",
+          "body": "Le date scorrono in alto, con una riga per elemento o per nome. Una data occupa l’intera giornata, un’attività con la sola scadenza diventa una milestone e una barra con <code>onChange</code> si trascina su nuove date."
+        },
+        "colours": {
+          "title": "Colori",
+          "body": "Una serie singola prende il colore primario del tema se ha una tinta, e il blu se è grigio. Più serie prendono otto colori in ordine fisso, verificati per il daltonismo in modalità chiara e scura. Imposta da <code>--ui-chart-1</code> a <code>--ui-chart-8</code> per usare i tuoi; le barre di una timeline prendono <code>--a2-accent</code>."
+        }
+      },
+      "chat": {
+        "title": "In una chat",
+        "intro": "Le schermate di solito appaiono in una conversazione. Mostra ogni schermata sotto il messaggio che l'ha richiesta, e lascia che le persone la espandano a finestra intera.",
+        "inline": {
+          "title": "Ultima schermata aperta, precedenti ripiegate",
+          "body": "L'ultima schermata appare in linea. Le schermate precedenti si ripiegano sul titolo e vengono smontate, e aprirne una la renderizza di nuovo con dati aggiornati. Expand apre la card in un dialogo a schermo intero."
+        },
+        "expand": {
+          "title": "Espandi una schermata a finestra intera",
+          "body": "La vista espansa è un <code>Dialog</code> massimizzato. La card ha un <code>layoutId</code> di <code>v-animate</code>, così si anima tra la sua posizione nella chat e il dialogo. La route resta la stessa, e la chat resta aperta dietro il dialogo."
+        },
+        "fold": {
+          "title": "Perché le schermate precedenti vengono smontate",
+          "body": "Ogni schermata è una pagina intera di componenti. Tenere montata solo l'ultima mantiene reattive le conversazioni lunghe."
+        }
+      },
+      "api": {
+        "title": "Riferimento API",
+        "intro": "vael-agent ha una funzione e un componente, entrambi importati da <code>vael-agent</code>, o da <code>vael-agent/vapor</code> in un’app Vapor. Anche il tuo server può importarli: <code>AgentScreen</code> carica il suo renderer solo quando appare la prima schermata.",
+        "defineCatalog": {
+          "title": "defineCatalog()",
+          "body": "Descrive la tua app: le sue fonti di dati, le sue azioni, i tuoi componenti e le eventuali istruzioni aggiuntive per il modello. Restituisce <code>catalog</code>, che il tuo server e la tua pagina usano."
+        },
+        "tool": {
+          "title": "catalog.tool",
+          "body": "La definizione dello strumento <code>render_a2ui</code>: un nome, una descrizione per il modello e uno schema JSON. Registrala nella tua libreria per agenti. TanStack AI, l'SDK di OpenAI e l'SDK di Anthropic accettano tutti lo schema JSON."
+        },
+        "check": {
+          "title": "catalog.check()",
+          "body": "Controlla una chiamata allo strumento rispetto ai componenti e alle regole di design. Usala come gestore dello strumento, così il modello legge gli errori e corregge la schermata."
+        },
+        "prompt": {
+          "title": "catalog.prompt()",
+          "body": "Restituisce il prompt di sistema: le regole delle schermate, i componenti, le tue fonti e le tue azioni. <code>locale</code> imposta la lingua delle etichette nelle schermate."
+        },
+        "AgentScreen": {
+          "title": "AgentScreen",
+          "body": "Renderizza una schermata. <code>args</code> accetta gli argomenti della chiamata allo strumento, come testo mentre arrivano in streaming o come oggetto. <code>data</code> accetta le righe di ogni fonte, oppure una funzione che le carica. <code>components</code> accetta i tuoi componenti Vue, e <code>&#64;action</code> riceve il nome e i valori di ogni azione."
+        }
+      },
+      "how": {
+        "title": "Come funziona",
+        "intro": "Questo capitolo spiega su cosa si basa vael-agent, cosa controlla e cosa lascia alla tua app.",
+        "standards": {
+          "title": "Basato su A2UI e AG-UI",
+          "body": "Le schermate sono messaggi <a href=\"https://a2ui.org\">A2UI</a> 1.0, elaborati dalla libreria di riferimento A2UI, e lo strumento segue <code>render_a2ui</code> di AG-UI. vael-agent aggiunge ciò che serve a un'app:",
+          "items": [
+            "Un renderer Vue per app VDOM e Vapor, con un solo bridge per ogni componente",
+            "Un catalogo generato da vael-ui, così ogni prop, slot ed evento resta aggiornato",
+            "Query, così le righe arrivano dalla tua app",
+            "I tuoi componenti accanto a quelli di vael-ui",
+            "Controlli di design che ogni schermata deve superare"
+          ]
+        },
+        "catalog": {
+          "title": "Il catalogo dei componenti",
+          "body": "Il catalogo elenca ogni componente vael-ui, con le prop come valori o percorsi di dati, i v-model come binding bidirezionali e gli eventi come azioni. vael-agent aggiunge parti di pagina: Page, Panes, Stat e Canvas con Bar, Label e Line per timeline e mappe di calore."
+        },
+        "checks": {
+          "title": "Controlli di design",
+          "body": "vael-agent controlla la struttura di ogni schermata rispetto al catalogo, poi applica le regole di design, e ogni errore indica la sua correzione. Le regole includono:",
+          "items": [
+            "Un titolo e un pulsante primario per schermata",
+            "Una larghezza stretta per moduli e impostazioni",
+            "Nessun errore prima che la persona abbia digitato",
+            "Pulsanti di pericolo solo dentro una finestra di conferma",
+            "Nessuna card dentro un'altra card",
+            "Le azioni che richiedono una selezione restano disabilitate finché non ce n'è una"
+          ]
+        },
+        "render": {
+          "title": "Come viene renderizzato un componente",
+          "body": "<code>AgentScreen</code> legge ogni componente, risolve i suoi valori rispetto ai dati della schermata, collega i valori bidirezionali con v-model e le azioni come listener, poi renderizza il componente vael-ui con i suoi figli negli slot. Lo stesso bridge renderizza ogni componente."
+        },
+        "limits": {
+          "title": "Cosa vael-agent lascia fuori",
+          "body": "Queste cose restano fuori dalle schermate di proposito:",
+          "items": [
+            "Eseguire codice: una schermata è un dato renderizzato da componenti noti",
+            "Raccogliere password, codici o file: tienili nei tuoi moduli",
+            "Mostrare numeri inventati dal modello: ogni cifra proviene da una query"
+          ]
+        }
+      }
+    }
+  },
+  "chartDocs": {
+    "nav": {
+      "charts": "Grafici",
+      "overview": "Panoramica"
+    },
+    "mode": "Grafici a barre, a linee, ad area e a torta",
+    "eyebrow": "Chart",
+    "title": "Grafici",
+    "lede": "<code>Chart</code> disegna grafici a barre, a linee, ad area, a torta e ad anello a partire dalle righe che hai già. Un oggetto chart dice cosa disegnare, e le sue chiavi si completano automaticamente dai tuoi dati. Colori, font e movimento vengono dal tuo tema, il tooltip segue hover e focus, e ogni elemento si sposta nella nuova posizione quando i dati cambiano.",
+    "howTitle": "Come funziona",
+    "steps": [
+      "Passa le tue righe come <code>data</code>: un oggetto per ogni valore di x, ad esempio &#123; day: 'Mon', nights: 14 &#125;.",
+      "Scegli un <code>type</code> e indica le chiavi da disegnare: <code>x</code> e <code>y</code> per barre, linee e aree, oppure <code>name</code> e <code>value</code> per una torta. L'editor suggerisce le chiavi dalle righe e segnala gli errori di battitura.",
+      "TanStack Charts calcola scale, assi ed elementi. Chart li disegna con i colori e le molle di vael-ui, e aggiunge legenda, tooltip e focus da tastiera."
+    ],
+    "setup": {
+      "title": "Configurazione",
+      "install": "Installa vael-ui e TanStack Charts, che dispone ogni grafico. Un’app senza grafici ha bisogno solo di vael-ui.",
+      "first": "Importa <code>Chart</code> e passa un oggetto chart: il tipo, le righe e le chiavi da disegnare. <code>aria-label</code> dà un nome al grafico per gli screen reader."
+    },
+    "exampleTitle": "Una dashboard",
+    "exampleBody": "Due grafici e due totali sulle stesse righe. Cambia il periodo: barre e linee si spostano nelle nuove posizioni e i numeri contano fino ai nuovi totali.",
+    "why": {
+      "title": "Perché Chart",
+      "items": [
+        "<strong>Un solo oggetto.</strong> Barre, linee, aree, torte e anelli, raggruppati o impilati, nascono tutti da un oggetto chart tipizzato i cui campi dipendono dal tipo.",
+        "<strong>Il tuo tema.</strong> Le serie prendono <code>--ui-chart-1</code> a <code>--ui-chart-8</code> in ordine, <code>--ui-chart-1</code> segue il tuo brand, e la modalità scura segue l'app.",
+        "<strong>Movimento che segue i dati.</strong> Le barre crescono quando il grafico entra nella vista. Con nuovi dati, ogni elemento si sposta con una molla da dove si trova a dove deve andare.",
+        "<strong>Accessibile di default.</strong> L'area del grafico è un'immagine con etichetta, i tasti freccia passano da un punto all'altro e il tooltip viene annunciato quando cambia.",
+        "<strong>Spazio per crescere.</strong> Quando le props non bastano a esprimere un grafico, passa una <code>definition</code> di TanStack Charts e mantieni lo stesso aspetto e movimento."
+      ]
+    },
+    "tourTitle": "La guida",
+    "card": {
+      "types": "Colonne, gruppi, pile, barre orizzontali, linee, aree, torte e anelli.",
+      "data": "Righe, nomi e colori delle serie, e formattazione dei valori.",
+      "tooltip": "Il tooltip predefinito, i tuoi contenuti e la tastiera.",
+      "style": "Colore del brand, colori delle serie, parti e tema.",
+      "motion": "L'entrata, i nuovi dati e il disegno senza movimento.",
+      "extreme": "Un feed dal vivo, una gara, un anno intero e i dati peggiori.",
+      "definition": "Qualsiasi grafico che TanStack Charts può descrivere.",
+      "api": "Props, slot, opzioni di movimento, parti e variabili CSS."
+    },
+    "chapters": {
+      "eyebrow": "Guida ai grafici · {n} di {total}",
+      "types": {
+        "title": "Tipi di grafico",
+        "intro": "Il campo <code>type</code> sceglie il grafico, e gli altri campi dipendono da esso. Barre, linee e aree usano <code>x</code> e <code>y</code>; una torta o un anello usa <code>name</code> e <code>value</code>.",
+        "columns": {
+          "title": "Colonne",
+          "body": "<code>type: 'bar'</code> con una chiave in <code>y</code> disegna una colonna per riga."
+        },
+        "grouped": {
+          "title": "Colonne raggruppate",
+          "body": "Più chiavi in <code>y</code> stanno affiancate in ogni gruppo, con una legenda sopra il grafico."
+        },
+        "stacked": {
+          "title": "Colonne impilate",
+          "body": "<code>stacked: true</code> impila le serie una sull'altra, così la cima di ogni colonna è il totale."
+        },
+        "across": {
+          "title": "Barre orizzontali",
+          "body": "<code>horizontal: true</code> fa crescere le barre da sinistra. È adatto a una classifica con nomi lunghi."
+        },
+        "lines": {
+          "title": "Linee",
+          "body": "<code>type: 'line'</code> disegna una linea per ogni chiave in <code>y</code>. Un <code>Date</code> in <code>x</code> produce un asse temporale, un numero un asse lineare."
+        },
+        "area": {
+          "title": "Area",
+          "body": "<code>type: 'area'</code> riempie lo spazio sotto la linea, per una singola misura nel tempo."
+        },
+        "stackedArea": {
+          "title": "Aree impilate",
+          "body": "Con <code>stacked: true</code>, ogni area poggia sulla precedente e il bordo superiore è il totale."
+        },
+        "donut": {
+          "title": "Torta e anello",
+          "body": "<code>type: 'pie'</code> o <code>'donut'</code> disegna una fetta per riga: <code>name</code> la etichetta e <code>value</code> ne determina la dimensione. Le righe a zero o meno vengono escluse. Le fette prendono <code>--ui-chart-1</code> a <code>--ui-chart-8</code> nell'ordine delle righe. Passa il puntatore su una fetta o dalle il focus e le altre si attenuano."
+        }
+      },
+      "points": {
+        "title": "Punti",
+        "intro": "Grafici che collocano ogni valore in una posizione: un punto per riga, una cella per coppia di categorie o un esagono per gruppo di punti.",
+        "scatter": {
+          "title": "Dispersione",
+          "body": "Imposta <code>type: 'scatter'</code> con un numero o una data per <code>x</code> e un numero per <code>y</code>. <code>by</code> dà a ogni gruppo il proprio colore e la propria voce di legenda, e <code>trend</code> traccia una retta dei minimi quadrati attraverso ogni gruppo."
+        },
+        "bubble": {
+          "title": "Bolle",
+          "body": "Aggiungi <code>size</code> per scalare ogni punto in base a un terzo valore. L'area del punto segue il valore, quindi una bolla grande il doppio vale il doppio."
+        },
+        "heatmap": {
+          "title": "Mappa di calore",
+          "body": "Imposta <code>type: 'heatmap'</code> con categorie per <code>x</code> e <code>y</code> e un numero per <code>value</code>. Ogni cella prende una tonalità del primo colore del grafico, chiara per i valori bassi e intensa per quelli alti, e la legenda mostra dove inizia ogni tonalità."
+        },
+        "hexbin": {
+          "title": "Hexbin",
+          "body": "Imposta <code>type: 'hexbin'</code> con numeri per <code>x</code> e <code>y</code> quando i punti sono troppi da disegnare uno per uno. Ogni esagono conta i punti al suo interno, e la sua tonalità mostra quanti sono."
+        }
+      },
+      "distributions": {
+        "title": "Distribuzioni",
+        "intro": "Grafici che mostrano come si distribuiscono i valori: dove cade la maggior parte, fin dove arrivano e come si confrontano i gruppi.",
+        "histogram": {
+          "title": "Istogramma",
+          "body": "Imposta <code>type: 'histogram'</code> con un numero per <code>value</code>. Chart divide i valori in intervalli uguali e li conta uno per uno; <code>bins</code> chiede all'incirca quel numero di intervalli, e <code>by</code> impila un colore per gruppo in ogni intervallo."
+        },
+        "box": {
+          "title": "Box plot",
+          "body": "Imposta <code>type: 'box'</code> con un numero per <code>value</code> e un gruppo per <code>by</code>. Ogni scatola copre la metà centrale dei valori con una linea alla mediana, i baffi arrivano a 1,5 volte quell'ampiezza e dei punti segnano i valori oltre. <code>horizontal</code> dispone le scatole in orizzontale."
+        },
+        "violin": {
+          "title": "Violino",
+          "body": "Imposta <code>type: 'violin'</code> con <code>value</code> e <code>by</code> per vedere la forma che una scatola nasconde, come due picchi. La larghezza a ogni altezza segue quanti valori si trovano lì, e un trattino segna la mediana."
+        },
+        "ridgeline": {
+          "title": "Ridgeline",
+          "body": "Imposta <code>type: 'ridgeline'</code> con <code>value</code> e <code>by</code> per confrontare molti gruppi su un unico asse. Ogni gruppo ha una fila, nell'ordine in cui compare per la prima volta in <code>data</code>, e la sua curva sale un po' nella fila sopra."
+        },
+        "density": {
+          "title": "Densità",
+          "body": "Imposta <code>type: 'density'</code> con numeri per <code>x</code> e <code>y</code>. Anelli sfumati sopra i punti mostrano dove si addensano, più intensi verso il centro di ogni gruppo. <code>format</code> scrive i valori di <code>y</code> e <code>xFormat</code> quelli di <code>x</code>."
+        }
+      },
+      "ranges": {
+        "title": "Intervalli e variazioni",
+        "intro": "Grafici che mostrano dove un valore inizia e finisce, come si forma un totale e il divario tra due serie.",
+        "waterfall": {
+          "title": "Cascata",
+          "body": "Una barra per ogni <code>x</code>, che parte dove è finita la precedente e si sposta del suo <code>value</code>: aumenti in verde, cali in rosso. Un'ultima barra mostra il totale; <code>total</code> la rinomina, oppure <code>false</code> la omette."
+        },
+        "candlestick": {
+          "title": "Candele",
+          "body": "Una candela per ogni <code>x</code>: il corpo va da <code>open</code> a <code>close</code> e lo stoppino da <code>low</code> a <code>high</code>. È verde quando il periodo ha chiuso più in alto e rossa quando ha chiuso più in basso."
+        },
+        "range": {
+          "title": "Intervallo",
+          "body": "Intervalli da <code>start</code> a <code>end</code> sulle file indicate da <code>y</code>, con numeri o date. Più intervalli possono condividere una fila; <code>by</code> li colora e aggiunge una legenda."
+        },
+        "difference": {
+          "title": "Differenza",
+          "body": "Le due chiavi in <code>y</code> come linee lungo <code>x</code>, con lo spazio tra loro riempito del colore di quella più alta. Il tooltip mostra entrambi i valori e la differenza."
+        }
+      },
+      "radial": {
+        "title": "Grafici radiali",
+        "intro": "Grafici disegnati attorno a un centro: profili, avanzamento verso un obiettivo, quote per direzione e singole letture.",
+        "radar": {
+          "title": "Radar",
+          "body": "Un raggio per riga, nominato da <code>name</code>, e una forma chiusa per ogni serie in <code>y</code>. Imposta <code>max</code> per fissare l'anello esterno, ad esempio <code>100</code> per le valutazioni."
+        },
+        "radialBar": {
+          "title": "Barre radiali",
+          "body": "Un anello per riga: <code>name</code> lo etichetta all'inizio e <code>value</code> imposta la lunghezza del suo arco. <code>max</code> è la traccia completa, un numero per tutti gli anelli o una chiave per un obiettivo per riga."
+        },
+        "rose": {
+          "title": "Rosa",
+          "body": "Spicchi uguali attorno al cerchio, uno per ogni <code>name</code>, ciascuno dimensionato da <code>value</code> e nominato lungo il bordo. Il raggio segue la radice quadrata del valore, così l'area di ogni spicchio resta proporzionale, e gli spicchi più grandi prendono una tonalità più intensa di un unico colore."
+        },
+        "gauge": {
+          "title": "Indicatore",
+          "body": "Un quadrante riempito da <code>min</code> a <code>value</code>, su <code>max</code>, con la lettura al centro. Più righe disegnano un quadrante ciascuna, uno dentro l'altro."
+        }
+      },
+      "hierarchies": {
+        "title": "Parti di un tutto",
+        "intro": "Grafici che dividono un totale nelle sue parti, annidate per gruppo o che si restringono passo dopo passo.",
+        "treemap": {
+          "title": "Treemap",
+          "body": "Riquadri dimensionati da <code>value</code>, raggruppati secondo le chiavi in <code>path</code>, dal gruppo esterno alla foglia. Ogni gruppo prende un colore, e i suoi riquadri ne sono tonalità più chiare, il più grande per primo."
+        },
+        "sunburst": {
+          "title": "Sunburst",
+          "body": "Gli stessi <code>path</code> e <code>value</code> come anelli: la prima chiave all'interno, ogni chiave successiva un anello più in fuori."
+        },
+        "waffle": {
+          "title": "Waffle",
+          "body": "Una griglia 10 per 10 suddivisa in base a <code>value</code>, un colore per ogni <code>name</code>. Ogni quadrato è l'1% del totale; <code>per</code> imposta invece cosa rappresenta un quadrato."
+        },
+        "funnel": {
+          "title": "Imbuto",
+          "body": "Una barra centrata per ogni <code>name</code>, nell'ordine delle righe, dimensionata da <code>value</code>. Accanto a ogni fase ci sono il suo conteggio e la sua quota rispetto alla fase precedente; il tooltip aggiunge la sua quota rispetto alla prima."
+        }
+      },
+      "flows": {
+        "title": "Flussi e mappe",
+        "intro": "Grafici per ciò che si sposta tra le cose, per come le cose sono collegate e per dove cadono i valori su una mappa.",
+        "sankey": {
+          "title": "Sankey",
+          "body": "Ogni riga è un flusso: <code>source</code> e <code>target</code> ne indicano gli estremi, e <code>value</code> imposta la larghezza della banda. Le righe con gli stessi estremi si sommano, e ogni banda prende il colore della sua origine. Una riga che torna a una fase precedente chiuderebbe un ciclo, quindi viene omessa."
+        },
+        "network": {
+          "title": "Rete",
+          "body": "Ogni riga collega <code>source</code> a <code>target</code>, e <code>value</code> imposta lo spessore della linea. Passa <code>nodes</code> per dare a ogni nodo un <code>label</code> e un <code>group</code>; i gruppi colorano i punti e riempiono la legenda."
+        },
+        "map": {
+          "title": "Mappa",
+          "body": "Passa il tuo GeoJSON come <code>shapes</code>. L'<code>id</code> di ogni riga corrisponde all'id di una feature, o alla proprietà indicata in <code>match</code>, e <code>value</code> la riempie su una scala di colore. Le forme senza riga appaiono come Nessun dato; passa una <code>projection</code> di d3-geo per una mappa reale. Una regione a fuoco riceve un contorno e le altre mantengono il loro colore, così la scala resta leggibile."
+        }
+      },
+      "data": {
+        "title": "Dati e serie",
+        "intro": "Chart legge le righe che hai già. Ogni riga è un valore di x, e ogni chiave in <code>y</code> è una serie.",
+        "shape": {
+          "title": "La forma dei dati",
+          "body": "<code>x</code> è la chiave sull'asse delle categorie: testo, un numero o un <code>Date</code>. <code>y</code> è la chiave da misurare, oppure un elenco di chiavi, una serie ciascuna. Le righe possono contenere altre chiavi; Chart le ignora. Ogni chiave viene verificata rispetto al tipo delle tue righe. Un valore mancante non disegna nulla, quindi una linea lo salta invece di scendere a zero."
+        },
+        "series": {
+          "title": "Nomi e colori",
+          "body": "Una voce in <code>y</code> può essere un oggetto con un <code>label</code> per legenda e tooltip, e un <code>color</code>. Usa un colore con nome (<code>primary</code>, <code>success</code>, <code>warning</code>, <code>danger</code>, <code>info</code>) per seguire il tema, oppure qualsiasi colore CSS."
+        },
+        "byValue": {
+          "title": "Colore in base al valore",
+          "body": "<code>color</code> può anche essere una funzione di ogni valore e della sua riga. Qui i mesi sotto lo zero usano il colore di pericolo e gli altri quello di successo. Il campione di colore del tooltip segue la barra sotto il puntatore. Linee e aree mantengono un colore per serie."
+        },
+        "format": {
+          "title": "Formattare i valori",
+          "body": "<code>format</code> scrive ogni valore sull'asse dei valori e nel tooltip. <code>xFormat</code> scrive ogni valore di x sul suo asse e come titolo del tooltip. <code>xFormat</code> riceve il valore originale della riga, quindi una data resta un <code>Date</code>."
+        },
+        "reference": {
+          "title": "Linee di riferimento",
+          "body": "<code>referenceLines</code> traccia una linea tratteggiata a ogni valore che conta, con il nome alla fine: <code>{'{'} y: 50, label: 'Obiettivo' {'}'}</code> attraversa il grafico a un valore, e <code>{'{'} x: 'Thu', label: 'Oggi' {'}'}</code> sta su una categoria, un numero o una <code>Date</code>. Dalle un <code>color</code> come a una serie. Hover e frecce la ignorano. Per tratteggiare un’intera serie, seleziona la sua chiave: <code>.ui-chart-line[data-series='forecast']</code>."
+        },
+        "chrome": {
+          "title": "Legenda e griglia",
+          "body": "La legenda compare quando c'è più di una serie, e le linee della griglia segnano ogni tacca di valore. Disattivale con <code>legend: false</code> o <code>grid: false</code>."
+        }
+      },
+      "tooltip": {
+        "title": "Tooltip",
+        "intro": "Passa il puntatore su un punto o mettilo a fuoco e un tooltip lo indica, con ogni serie in quel punto. Si posiziona sopra una colonna o il punto più alto e scorre tra l’uno e l’altro. Accanto a una forma, come un box o una candela, si mette di lato perché la forma resti visibile. Su torta, ciambella o mappa segue il puntatore, e la tastiera lo mette sopra l’elemento. Accanto a una forma sceglie il lato, e l’altezza, che coprono meno gli altri segni.",
+        "default": {
+          "title": "Il tooltip predefinito",
+          "body": "Una sola serie mostra nome e valore su una riga. Più serie mostrano il valore di x come titolo e una riga per serie, nell'ordine della legenda, ognuna con il suo campione di colore. Per una barra sotto lo zero il tooltip resta sotto la sua estremità. Il tooltip sta su una superficie neutra, così ogni campione resta leggibile, compreso il colore del brand."
+        },
+        "slot": {
+          "title": "I tuoi contenuti",
+          "body": "Lo slot <code>#tooltip</code> sostituisce il contenuto e mantiene posizione e movimento. Riceve <code>title</code>, <code>rows</code> (ognuna con <code>label</code>, <code>value</code>, <code>formatted</code> e <code>color</code>) e i <code>points</code> grezzi. Al suo interno funziona qualsiasi componente, come <code>AnimatedNumber</code> o <code>Badge</code>."
+        },
+        "keyboard": {
+          "title": "Tastiera",
+          "body": "L'area del grafico riceve il focus con Tab, e il focus mostra il primo punto.",
+          "items": [
+            "I tasti freccia passano al valore di x precedente o successivo. Su e Giù fanno lo stesso, per le barre orizzontali.",
+            "Home e Fine saltano al primo e all'ultimo.",
+            "Su torta, ciambella, rosa o radar le frecce girano in senso orario, partendo dalle 12.",
+            "Invio o Spazio seleziona il segno a fuoco, come un clic.",
+            "Esc nasconde il tooltip."
+          ]
+        },
+        "words": {
+          "title": "Le parole del tooltip",
+          "body": "Parole come Mediana, Totale e Quota sono in inglese per impostazione predefinita. Traducile con <code>messages</code> di ConfigProvider sotto <code>chart</code>, o con la tua istanza i18n sotto <code>uiKit.chart</code>, come ogni altro testo integrato."
+        },
+        "label": {
+          "title": "Un nome per il grafico",
+          "body": "Dai a ogni grafico un <code>aria-label</code> che dica cosa mostra. Gli screen reader lo annunciano come nome dell'area del grafico, e il tooltip viene annunciato mentre il focus si sposta."
+        }
+      },
+      "interaction": {
+        "title": "Interazione",
+        "intro": "Un grafico risponde ai clic e alla tastiera, e può seguire ciò che indica il resto della pagina.",
+        "select": {
+          "title": "Fare clic su un elemento",
+          "body": "L’evento <code>select</code> scatta quando fai clic su un elemento, o premi Invio o Spazio su quello a fuoco. Passa ciò che mostra il tooltip (<code>title</code>, <code>rows</code> e <code>points</code>) e <code>row</code>, la tua riga, tipizzata da <code>data</code>. Un elemento che somma più righe, come una classe di istogramma o un gruppo di treemap, non ha una riga sola, quindi lì <code>row</code> è undefined."
+        },
+        "active": {
+          "title": "Collegarlo a un elenco",
+          "body": "<code>v-model:active</code> è la riga i cui elementi sono a fuoco. Il passaggio del puntatore e le frecce lo impostano, e se lo imposti tu gli elementi di quella riga si illuminano e compare il loro tooltip: così un elenco o una tabella accanto al grafico può indicarvi dentro, e il grafico di rimando l’elenco. Impostalo su <code>undefined</code> per azzerarlo."
+        }
+      },
+      "style": {
+        "title": "Stile",
+        "intro": "Chart usa i colori, il font e il raggio del tuo tema. Cambia il suo stile con le variabili CSS, la prop <code>ui</code> o il tema su <code>ConfigProvider</code>.",
+        "palette": {
+          "title": "Colore del brand",
+          "body": "La prima serie usa il colore del brand, quindi il tema predefinito disegna in nero, o in bianco in modalità scura. Cambia il brand e il grafico lo segue subito."
+        },
+        "dither": {
+          "title": "Dithering",
+          "body": "<code>fill: 'dither'</code> disegna barre, aree e fette con un dithering ordinato, fitto in alto e sempre più rado verso la linea di base. Le linee restano piene sopra. Dove le aree si sovrappongono, ogni serie mantiene i propri punti, così entrambi i colori restano leggibili. <code>fill</code> è <code>'solid'</code> di default. <code>'dither'</code> è di Chart, non di TanStack Charts: una maschera di punti su ogni segno, nel suo colore, quindi il <code>color</code> di una serie e <code>--ui-chart-1</code>–<code>--ui-chart-8</code> lo colorano come un riempimento pieno."
+        },
+        "ownFill": {
+          "title": "Il tuo riempimento",
+          "body": "Il colore di un segno è il suo attributo SVG <code>fill</code>, quindi qualsiasi CSS lo supera. <code>fill: url(#stripes)</code> dipinge il tuo motivo, e <code>mask: url(#striped)</code> mantiene il colore di ogni serie e vi ritaglia il tuo motivo. Metti <code>&lt;pattern&gt;</code>, gradiente o <code>&lt;mask&gt;</code> in un tuo <code>&lt;svg&gt;</code> nascosto; una classe in <code>ui.bar</code> o un selettore <code>[data-series]</code> sceglie i segni."
+        },
+        "series": {
+          "title": "Colori delle serie",
+          "body": "Le serie prendono <code>--ui-chart-1</code> a <code>--ui-chart-8</code> in ordine. Impostali con una classe sul grafico, con <code>light-dark()</code> per ogni schema di colori. <code>--ui-chart-bar-radius</code> imposta l'angolo di ogni barra."
+        },
+        "parts": {
+          "title": "Parti",
+          "body": "La prop <code>ui</code> aggiunge classi o stili a ogni parte: <code>root</code>, <code>plot</code>, <code>grid</code>, <code>bar</code>, <code>line</code>, <code>area</code> (aree e fette della torta), <code>dot</code>, <code>tick</code>, <code>label</code>, <code>band</code>, <code>tooltip</code> e <code>legend</code>."
+        },
+        "oneMark": {
+          "title": "Dare stile a un elemento",
+          "body": "Ogni elemento porta <code>data-series</code> (la chiave della sua serie, uguale in ogni lingua) e <code>data-x</code> (il nome della fetta in una torta), e <code>data-active</code> mentre è a fuoco. Selezionane uno con una classe Tailwind <code>data-[x=Fri]:</code> sulla sua parte, o con un normale selettore di attributo CSS."
+        },
+        "theme": {
+          "title": "Tutti i grafici insieme",
+          "body": "Le stesse parti sotto chart nel tema cambiano lo stile di ogni grafico dell'app."
+        }
+      },
+      "motion": {
+        "title": "Movimento",
+        "intro": "Le barre crescono una dopo l'altra, le linee si disegnano, e i nuovi dati spostano ogni elemento da dove si trova a dove deve andare. Ogni movimento è una molla, quindi può cambiare direzione a metà strada.",
+        "entrance": {
+          "title": "L'entrata",
+          "body": "L'entrata parte quando il grafico entra nella vista. <code>spring</code> ne regola la sensazione, <code>stagger</code> i secondi tra una barra e l'altra (linee e fette si distanziano di un suo multiplo), e cambiare <code>replay</code> la riproduce di nuovo."
+        },
+        "update": {
+          "title": "Nuovi dati",
+          "body": "Passa nuove righe e ogni barra o punto si sposta nella nuova posizione. Le righe vengono abbinate per valore di x, quindi un giorno mantiene la sua barra. Le barre che escono scendono alla linea di base e svaniscono, e le tacche dell'asse si spostano con loro."
+        },
+        "parts": {
+          "title": "L’ingresso di ogni parte",
+          "body": "<code>initial</code> dà a una parte il suo ingresso, col suo nome <code>ui</code>: <code>bar</code>, <code>line</code>, <code>area</code>, <code>dot</code>, <code>label</code>, <code>tick</code> o <code>grid</code>. Sostituisce la crescita o la dissolvenza predefinite di quella parte, segno dopo segno, con <code>stagger</code> come in ogni componente (un numero, oppure <code>'center'</code>, <code>'end'</code>, <code>'random'</code>). Una funzione riceve <code>index</code> e <code>count</code> di ogni segno. <code>motion.chart</code> in un tema vale per ogni grafico."
+        },
+        "oneMark": {
+          "title": "Animare un elemento",
+          "body": "Dopo l’ingresso, le molle di Chart gestiscono la forma di ogni segno. Opacità e filtro sono tuoi: una transizione CSS su <code>[data-active]</code> risponde al focus, e <code>v-animate</code> sul grafico muove l’intero grafico, come su qualsiasi elemento."
+        },
+        "still": {
+          "title": "Senza movimento",
+          "body": "<code>:motion=\"false\"</code> disegna il grafico sul posto e sostituisce i nuovi dati senza movimento. Chart fa lo stesso quando il sistema richiede movimento ridotto."
+        }
+      },
+      "extreme": {
+        "title": "Esempi estremi",
+        "intro": "Lo stesso componente sotto pressione: dati che non si fermano mai, classifiche che cambiano, un anno intero di punti e dati vuoti, negativi o enormi.",
+        "live": {
+          "title": "Un feed dal vivo",
+          "body": "Ogni 900 ms arriva un nuovo minuto e il più vecchio esce a sinistra. Ogni barra scorre di un posto mentre le etichette dell'asse si diradano per starci."
+        },
+        "race": {
+          "title": "Una gara",
+          "body": "Le righe vengono riordinate ogni mese, così un tipo di camera che ne supera un altro gli scivola davanti mentre l'asse cambia scala."
+        },
+        "year": {
+          "title": "Un anno intero",
+          "body": "365 punti giornalieri e una media settimanale dello stesso anno. Passa dall'uno all'altra e l'area si trasforma da una forma all'altra."
+        },
+        "worst": {
+          "title": "I dati peggiori",
+          "body": "Perdite sotto lo zero, solo zeri, valori distanti un miliardo di volte, una sola riga, nomi lunghi e nessuna riga. Ogni caso produce comunque un grafico leggibile."
+        }
+      },
+      "definition": {
+        "title": "Controllo completo",
+        "intro": "Quando l'oggetto chart non basta a esprimere un grafico, passa invece una <code>definition</code> di TanStack Charts. Chart la disegna con gli stessi colori, lo stesso tooltip e lo stesso movimento. La legenda e <code>fill</code> appartengono all'oggetto <code>chart</code>, quindi una definizione disegna la propria legenda se ne ha bisogno.",
+        "dots": {
+          "title": "Altri elementi",
+          "body": "Funziona qualsiasi elemento fornito da TanStack Charts, come <code>dot</code> per un grafico a dispersione."
+        },
+        "scales": {
+          "title": "Scale e assi",
+          "body": "Una definizione imposta da sé ogni scala e ogni asse, compresi i formati delle tacche."
+        },
+        "domain": {
+          "title": "Intervalli fissi e assi nascosti",
+          "body": "Dai a una scala un <code>domain</code> fisso, oppure imposta <code>axis: false</code> per mantenere la scala e nasconderne l'asse."
+        }
+      },
+      "api": {
+        "title": "API",
+        "intro": "L’oggetto chart, le altre props, gli eventi, lo slot, le opzioni di movimento, le parti e le variabili CSS.",
+        "props": {
+          "title": "Props",
+          "body": "Serve solo chart (o <code>definition</code>); le altre hanno valori predefiniti.",
+          "items": [
+            "chart: il tipo, le righe e le chiavi da disegnare. Vedi l'oggetto chart più sotto.",
+            "<code>definition</code>: una definizione di TanStack Charts, usata al posto di chart.",
+            "<code>height</code>: in pixel, predefinito 260. La larghezza segue il contenitore.",
+            "<code>motion</code>: <code>true</code>, <code>false</code> o le opzioni qui sotto.",
+            "<code>v-model:active</code>: la riga i cui elementi sono a fuoco. Vedi Eventi più sotto.",
+            "<code>ui</code>: classi e stili per ogni parte."
+          ]
+        },
+        "config": {
+          "title": "L'oggetto chart",
+          "body": "<code>type</code> decide quali altri campi valgono, e ogni chiave viene verificata sulle tue righe. Un tipo diverso da barre, linee, aree e torte si carica la prima volta che un grafico lo usa."
+        },
+        "slot": {
+          "title": "Slot",
+          "body": "<code>#tooltip</code> sostituisce il contenuto del tooltip."
+        },
+        "events": {
+          "title": "Eventi",
+          "body": "<code>select</code> scatta con un clic, o con Invio o Spazio sull’elemento a fuoco, con il contenuto del tooltip e la tua <code>row</code>. <code>update:active</code> tiene <code>v-model:active</code> allineato al fuoco."
+        },
+        "motionOptions": {
+          "title": "Opzioni di movimento",
+          "body": "Passa un oggetto a <code>motion</code> per cambiarne i tempi."
+        },
+        "parts": {
+          "title": "Parti",
+          "body": "<code>root</code>, <code>plot</code>, <code>grid</code>, <code>bar</code>, <code>line</code>, <code>area</code> (aree e fette della torta), <code>dot</code>, <code>tick</code>, <code>label</code>, <code>band</code> (l'evidenziazione al passaggio del puntatore), <code>tooltip</code> e <code>legend</code>."
+        },
+        "vars": {
+          "title": "Variabili CSS",
+          "body": "Impostale con una classe sul grafico.",
+          "items": [
+            "<code>--ui-chart-1</code> a <code>--ui-chart-8</code>: i colori delle serie, in ordine.",
+            "<code>--ui-chart-bar-radius</code>: l'angolo di ogni barra."
+          ]
+        }
+      }
+    },
+    "playgroundHint": "Chart disegna 28 tipi. La guida ai grafici li mostra tutti, con clic, stile e movimento",
+    "moreTypes": "Altri 23 tipi"
+  },
   "formKit": {
     "required": "{field} è obbligatorio",
     "invalidType": {
@@ -1658,5 +2841,96 @@
     "email": "Email",
     "age": "Età",
     "submit": "Verifica"
+  },
+  "benchmarks": {
+    "intro": "Quanto è veloce vael-ui nel rendering, quanto aggiunge a un’app e come se la cava con l’accessibilità, accanto alle librerie con cui viene confrontato. Ogni numero di questa pagina è stato misurato su una sola macchina, e il metodo alla fine ti permette di ripeterlo.",
+    "inPractice": "Ogni valore è 100 componenti insieme, o un’azione, con la CPU rallentata {throttle}×, vicino a un telefono di fascia media. vael-ui è il più veloce con le liste lunghe e al primo caricamento di una pagina. È più lento nel montare la maggior parte dei componenti e nell’aprire i popup: aprirne uno richiede fino a {gap} in più, ben dentro un frame da 16 ms. Anche gli aggiornamenti animati, come spuntare 100 Checkbox, costano di più.",
+    "creditLine": "Il banco di prova è {link} (licenza MIT). Abbiamo aggiunto una configurazione Vapor, i controlli di accessibilità e le nostre pagine di test.",
+    "creditLink": "il benchmark aperto di vase-ui",
+    "speedTitle": "Velocità",
+    "speedIntro": "Tempo dall’azione al disegno successivo.",
+    "groups": {
+      "mount": "Montarne 100 insieme",
+      "open": "Aprire un popup",
+      "long": "Liste lunghe, 1.000 opzioni",
+      "hydrate": "Primo caricamento",
+      "update": "Aggiornarne 100 insieme"
+    },
+    "scenario": "Scenario",
+    "metrics": {
+      "mount": "Montare 100 {name}",
+      "open": "Aprire {name}",
+      "openLong": "Aprire {name} con 1.000 opzioni",
+      "highlight": "Tasto freccia in {name}, 1.000 opzioni",
+      "filter": "Filtrare {name}, 1.000 opzioni",
+      "hydrate": "Idratare una pagina con tutti e dieci i componenti"
+    },
+    "speedNote": "La chiusura di un popup non è elencata: le altre librerie chiudono al frame successivo, circa 16 ms, e il tempo di vael-ui è la sua animazione di uscita. Base UI è una libreria React e gira in un’app React tutta sua.",
+    "vaporTitle": "La build Vapor",
+    "vaporIntro": "Gli stessi scenari con vael-ui/vapor su Vue {vue}, accanto alla build normale. Vapor vince negli aggiornamenti: una modifica tocca solo il DOM a cui è legata, senza un nuovo render. Qui ogni aggiornamento è più veloce, e {memoryLess} componenti su {memoryTotal} usano meno memoria. Il primo montaggio richiede il {mount} in più per un componente tipico, al massimo il {mountMax}. Il tempo in più è nel runtime Vapor di Vue, che prepara ogni componente, non nel codice di vael-ui. Le altre librerie non hanno una build Vapor.",
+    "sizeTitle": "Dimensioni",
+    "sizeIntro": "Byte gzip che un’app aggiunge a un’app vuota. Per vael-ui ci sono due valori: ciò che scarica subito e ogni file scritto dalla build, la misura usata per le altre librerie.",
+    "app": "App",
+    "upFront": "vael-ui, primo caricamento",
+    "sizeNote": "vael-ui include CSS e movimento, e carica parti come il posizionamento e le liste lunghe solo quando servono. La misura completa conta anche quei file, perciò è il valore più alto. Le librerie senza stile caricano quasi tutto subito, quindi i loro due valori sono vicini.",
+    "a11yTitle": "Accessibilità",
+    "a11yIntro": "Le regole WCAG 2.2 A e AA di axe-core su ogni pagina di test, chiusa e con il popup aperto, più una serie di controlli di tastiera, focus e screen reader in Chromium.",
+    "axe": "Regole axe-core violate",
+    "behaviour": "Controlli di comportamento superati",
+    "a11yNote": "Un controllo è superato quando ogni suo caso è passato in ogni esecuzione. Una libreria senza componente per un controllo non viene contata su quel controllo.",
+    "behindTitle": "Dove siamo indietro",
+    "behindIntro": "Ogni scenario in cui un’altra libreria è più veloce di oltre il 5%:",
+    "behindRow": "{ours}, contro {best} di {lib}",
+    "methodTitle": "Metodo",
+    "methodSpeed": "Ogni scenario gira in una pagina nuova con Playwright, con la CPU rallentata {throttle}× tramite il protocollo DevTools. Un giro esegue ogni libreria una volta, a turno, e ogni valore è la mediana di {rounds} giri. I valori di vael-ui vengono da una seconda serie di {vaelRounds} giri dopo le sue ultime modifiche di velocità, sulla stessa macchina e con le stesse impostazioni.",
+    "methodFixtures": "Ogni libreria disegna la stessa cosa in ogni scenario, secondo la propria documentazione e le impostazioni predefinite, compilata con Vite in modalità produzione. Un’impostazione è diversa: il Select di vael-ui disegna solo le righe visibili oltre le 100 opzioni, quindi non le disegna tutte e 1.000 come le altre. La sua Combobox lo disattiva, quindi i valori della Combobox sono confrontabili alla pari.",
+    "methodSize": "Per le dimensioni ogni app è compilata con Vite e ogni file scritto è compresso con gzip, meno un’app vuota. Il valore subito di vael-ui conta solo il file di ingresso e ciò che importa direttamente.",
+    "methodA11y": "axe-core esegue le regole wcag2a, wcag2aa, wcag21a, wcag21aa e wcag22aa. La serie di comportamento apre, digita, usa Tab e preme Esc in ogni componente e controlla ruoli, nomi e focus. Trascina e scorre anche drawer, toast e pannelli ridimensionabili, percorre calendari e campi data e registra i popup fotogramma per fotogramma mentre si aprono e si chiudono.",
+    "methodVersions": "Versioni: {versions}, su Vue {vue}.",
+    "windowedNote": "Il Select di vael-ui disegna solo le righe visibili oltre le 100 opzioni; le altre librerie le disegnano tutte e 1.000.",
+    "openNote": "vael-ui apre un pannello con stile e animazione, da un Button di vael-ui; le altre librerie aprono un pannello senza stile da un pulsante semplice. Ogni libreria, vael-ui inclusa, mostra il popup nel primo frame dopo il clic.",
+    "chipThrottle": "CPU rallentata {n}×",
+    "chipRounds": "Mediana di {n} giri",
+    "testPages": "Pagine di test",
+    "versions": "Versioni",
+    "allFiles": "vael-ui, con file su richiesta",
+    "library": "Libreria",
+    "shipsTitle": "Non un confronto alla pari, di proposito",
+    "shipsBody": "vael-ui include il proprio CSS e il proprio motore di movimento: ogni pannello ha già stile e animazione. Le altre librerie qui sono senza stile, quindi disegnano e caricano meno. Ogni numero qui sotto include questo lavoro, e dove ci costa, in dimensioni e nel montare e aprire un popup, la pagina lo dice.",
+    "reproduceTitle": "Eseguilo tu",
+    "reproduceBody": "Lo strumento di misura, tutte le pagine di test e lo script di accessibilità sono in un loro repository. Clonalo, installa, e un comando esegue tutto sulla tua macchina.",
+    "reproduceLink": "Repository dei benchmark",
+    "creditTitle": "Crediti",
+    "credit": "Lo strumento di misura parte dal benchmark aperto di vase-ui (licenza MIT). Abbiamo aggiunto una vera configurazione Vapor, lo script di accessibilità e le nostre pagine di test; gli scenari e il modo di misurarli sono loro.",
+    "speedCaption": "Millisecondi, meno è meglio. Il punto indica il più veloce di ogni riga.",
+    "sizeCaption": "KB gzip, meno è meglio. Il punto indica il più piccolo di ogni riga.",
+    "verdictTitle": "contro la migliore delle altre",
+    "fasterShort": "{x} più veloce",
+    "slowerShort": "{x} più lento",
+    "smallerShort": "{x} più piccolo",
+    "largerShort": "{x} più grande",
+    "tie": "Più o meno pari",
+    "a11yCaption": "Meno regole violate e più controlli superati è meglio. Il punto indica il migliore di ogni colonna.",
+    "everyComponent": "Tutti e dieci i componenti",
+    "eyebrow": "Velocità, dimensioni e accessibilità",
+    "updates": {
+      "Checkbox": "Spuntare 100 Checkbox",
+      "Tabs": "Cambiare scheda in 100 Tabs",
+      "Accordion": "Aprire un elemento in 100 Accordion",
+      "Slider": "Tasto freccia in 100 Slider"
+    },
+    "vaporMemoryTitle": "Memoria",
+    "vaporMemoryCaption": "Heap dopo averne montati 100. Meno è meglio.",
+    "vaporNote": "Solo vael-ui, {rounds} giri per build. La build normale gira su Vue {vue}."
+  },
+  "footer": {
+    "tagline": "Componenti Vue 3 con una vera build Vapor, un sistema di movimento, grafici e temi.",
+    "licence": "Licenza MIT · v{version}",
+    "builtWith": "Questo sito è fatto con vael-ui.",
+    "docs": "Documentazione",
+    "more": "Guide",
+    "project": "Progetto",
+    "changelog": "Novità",
+    "bug": "Segnala un bug"
   }
 }

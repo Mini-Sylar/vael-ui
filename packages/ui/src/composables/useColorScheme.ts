@@ -1,9 +1,18 @@
-import { nextTick, onMounted, onScopeDispose, shallowRef } from 'vue'
-import type { ShallowRef } from 'vue'
+import {
+  getCurrentInstance,
+  getCurrentScope,
+  nextTick,
+  onMounted,
+  onScopeDispose,
+  shallowRef,
+} from 'vue'
+import type { MaybeRefOrGetter, ShallowRef } from 'vue'
 import { prefersReducedMotion } from './dom'
+import { syncThemeColor } from './themeColorSync'
+import { holdColorFades } from './colorFades'
 import { injectDefaults } from '../config'
 import { motionOffAt } from '../motion/styleHolder'
-import type { MotionValues } from '../motion/types'
+import type { MotionResult, MotionValues } from '../motion/types'
 
 export type ColorSchemeMode = 'system' | 'light' | 'dark'
 
@@ -20,6 +29,20 @@ export interface UseColorSchemeOptions {
    * once. A switch's own `motion` overrides it.
    */
   motion?: ColorSchemeMotion | false
+  /**
+   * A scheme of its own, for one section instead of the page: `<html>` is left alone, and `mode`
+   * goes to that section's ConfigProvider (`:color-scheme="mode"`). `'system'` follows the page.
+   * `persist`, `setMode` and its reveal work as they do for the page.
+   */
+  local?: boolean
+  /**
+   * Keeps the page's `theme-color` meta, the colour of the browser's toolbar and of an installed
+   * app's status bar, on a colour, darkened under an open Dialog, Drawer or BottomSheet's backdrop
+   * as it fades. `true` uses the page's own background (`<body>`'s, else `<html>`'s); a string, ref
+   * or getter is any CSS colour, `var()` included, such as the colour at the top of the current
+   * screen. One call owns it: the first that passes it. A `local` call ignores it.
+   */
+  themeColor?: true | MaybeRefOrGetter<string>
 }
 
 /**
@@ -34,6 +57,38 @@ export interface ColorSchemeMotion {
   easing?: string
   initial?: { new?: MotionValues }
   exit?: { old?: MotionValues }
+  /**
+   * Your own code for the switch: a shader, a canvas, GSAP. It runs once the new scheme sits under
+   * the old page's snapshot, and the switch lasts until what it returns finishes. Draw into
+   * `layer`, which shows above both snapshots. Animate the snapshots with `pseudoElement:
+   * '::view-transition-new(root)'` or `'::view-transition-old(root)'` on `<html>`; the new one is
+   * drawn above the old, so a mask that reveals it goes on the new one.
+   */
+  enter?: (context: ColorSchemeContext) => MotionResult
+}
+
+/** What `motion.enter` gets. */
+export interface ColorSchemeContext {
+  /** A full-screen element above both snapshots, empty and gone once the switch ends. */
+  layer: HTMLElement
+  /** Aborts when the switch is cut short, such as by a second click. */
+  signal: AbortSignal
+  /** Where the switch starts, in px from the viewport's top left. */
+  from: { x: number; y: number }
+  /** The scheme it switches to. */
+  scheme: 'light' | 'dark'
+  /** The switch's duration, in ms. */
+  duration: number
+  /** The switch's CSS easing. */
+  easing: string
+}
+
+/** A switch under way: the View Transition's own two promises. */
+export interface ColorSchemeSwitch {
+  /** Resolves once the switch shows, and at once when it switches without one. */
+  ready: Promise<void>
+  /** Resolves once the switch is over and the scheme settled. */
+  finished: Promise<void>
 }
 
 export interface ColorSchemeRevealOptions {
@@ -54,13 +109,17 @@ export interface UseColorSchemeReturn {
    * Switches the scheme. With `reveal`, or a `motion` given to `useColorScheme`, it plays that or
    * the circle from `reveal.from` (a View Transition). Your own CSS animation on `::view-transition-old(root)` or
    * `::view-transition-new(root)` replaces the circle. Browsers without View Transitions, reduced
-   * motion and a ConfigProvider with `motion: false` switch at once.
+   * motion and a ConfigProvider with `motion: false` switch at once. Returns its `ready` and
+   * `finished` promises, to start and stop your own effect with the switch.
    */
-  setMode: (mode: ColorSchemeMode, reveal?: ColorSchemeRevealOptions) => void
+  setMode: (mode: ColorSchemeMode, reveal?: ColorSchemeRevealOptions) => ColorSchemeSwitch
 }
 
 const OLD = '::view-transition-old(root)'
 const NEW = '::view-transition-new(root)'
+// The name `motion.enter`'s layer carries, so it shows live above the snapshots.
+const LAYER = 'ui-color-scheme-layer'
+const SETTLED: ColorSchemeSwitch = { ready: Promise.resolve(), finished: Promise.resolve() }
 
 type ViewTransitionDocument = Document & {
   startViewTransition?: (update: () => Promise<void> | void) => { ready: Promise<void> }
@@ -117,9 +176,32 @@ type SchemeState = {
   mode: ShallowRef<ColorSchemeMode>
   resolvedMode: ShallowRef<'light' | 'dark'>
 }
+// The switch on screen now, document-wide: a click mid-switch turns it back from where it is.
+type Playing = {
+  // Whose switch it is: a section's toggle doesn't turn the page's.
+  owner: ShallowRef<ColorSchemeMode>
+  moves: Animation[]
+  // Keeps the transition up while it turns back, until the scheme under it is changed back too.
+  hold?: Animation
+  from: 'light' | 'dark'
+  to: 'light' | 'dark'
+  back: boolean
+  // The mode it settles on: the last one asked for.
+  want: ColorSchemeMode
+  // `motion.enter`'s run: what holds the switch, and how a second click stops it.
+  until?: Promise<unknown>
+  abort?: AbortController
+  result: ColorSchemeSwitch
+}
+let playing: Playing | undefined
+// The last View Transition, until the browser has ended it.
+let onScreen: Promise<void> | undefined
+
 // One document, one scheme: in the browser every call shares these, so a header toggle and a
 // settings page stay in step. The server makes fresh ones per call, so requests never share.
 let shared: SchemeState | undefined
+// The call that keeps `theme-color`: one per document.
+let themeColorOwner: object | undefined
 
 export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSchemeReturn {
   const query =
@@ -135,22 +217,55 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
       ),
     }
   }
-  const { mode, resolvedMode } = typeof window === 'undefined' ? create() : (shared ??= create())
+  const { mode, resolvedMode } =
+    typeof window === 'undefined' || options.local ? create() : (shared ??= create())
   const defaults = injectDefaults()
+  // A store's own scope outlives the component that first used it.
+  const scope = getCurrentScope()
+  // What the page shows: its own choice, else the system's.
+  const pageScheme = () => {
+    const set = document.documentElement.dataset.theme
+    return set === 'light' || set === 'dark' ? set : query?.matches ? 'dark' : 'light'
+  }
+
+  const resolve = (value: ColorSchemeMode): 'light' | 'dark' =>
+    value !== 'system' ? value : options.local ? pageScheme() : query?.matches ? 'dark' : 'light'
 
   function apply() {
-    if (mode.value === 'system') {
+    if (options.local) resolvedMode.value = mode.value === 'system' ? pageScheme() : mode.value
+    else if (mode.value === 'system') {
+      if (document.documentElement.dataset.theme) holdColorFades(document.documentElement)
       delete document.documentElement.dataset.theme
       resolvedMode.value = query?.matches ? 'dark' : 'light'
     } else {
+      if (document.documentElement.dataset.theme !== mode.value)
+        holdColorFades(document.documentElement)
       document.documentElement.dataset.theme = mode.value
       resolvedMode.value = mode.value
     }
   }
 
   function setMode(next: ColorSchemeMode, reveal?: ColorSchemeRevealOptions) {
-    mode.value = next
     options.persist?.set(next === 'system' ? null : next)
+    // A click mid-switch never starts another: it turns this one, from where it is, toward what
+    // was asked for last. `resolvedMode` says so at once, so a toggle reads where it's going.
+    if (playing?.owner === mode) {
+      const own = playing
+      own.want = next
+      resolvedMode.value = resolve(next)
+      if (resolvedMode.value !== (own.back ? own.from : own.to)) {
+        own.back = !own.back
+        for (const move of own.moves) move.reverse()
+        // Your own code can't play backwards: it stops, and the switch settles on this ask.
+        own.abort?.abort()
+      }
+      return own.result
+    }
+    // Inside the switch, so a reveal pictures the old scheme first (a section reads `mode` itself).
+    const commit = () => {
+      mode.value = next
+      apply()
+    }
     const doc = document as ViewTransitionDocument
     // This switch's motion, else this call's; with either, it plays without a `reveal`.
     const motion = reveal?.motion ?? options.motion
@@ -169,35 +284,165 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
         })
     // Without View Transitions, or at zero duration (motion tokens turned off), it switches at once.
     if (!timing || !(timing.duration > 0) || !doc.startViewTransition) {
-      apply()
-      return
+      commit()
+      return SETTLED
+    }
+    let shownNow!: () => void
+    let over!: () => void
+    const result: ColorSchemeSwitch = {
+      ready: new Promise((done) => (shownNow = done)),
+      finished: new Promise((done) => (over = done)),
     }
     const { x, y } = revealPoint(reveal?.from)
-    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
+    // A little past the farthest corner: the curve's slow tail then ends off screen, not in the corners.
+    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) * 1.02
     const html = document.documentElement
     // Switches inside a View Transition, then hands `play` the browser's own animations of it.
-    const run = (play: (root: Animation[], done: Promise<unknown>) => void) => {
-      const transition = doc.startViewTransition!(async () => {
+    // `play` returns what it animates, so a click mid-switch can turn those back.
+    const run = (
+      play: (root: Animation[], done: Promise<unknown>, own: Playing) => Animation[] | void,
+      layer?: HTMLElement,
+    ) => {
+      // One still on screen (another toggle's) stops here, before it can paint this one.
+      if (playing) {
+        for (const move of [...playing.moves, playing.hold]) move?.cancel()
+        playing.abort?.abort()
+      }
+      const own: Playing = {
+        owner: mode,
+        moves: [],
+        from: resolvedMode.value,
+        to: resolve(next),
+        back: false,
+        want: next,
+        result,
+      }
+      playing = own
+      // In the page before the old snapshot is taken, so the browser shows it live above both.
+      if (layer) document.body.append(layer)
+      // Settles on what was asked for last, the scheme under it first, so the end shows no jump.
+      const settle = async () => {
+        if (mode.value === own.want) return
+        mode.value = own.want
         apply()
         await nextTick()
-      })
-      void transition.ready.then(() =>
-        play(
-          document
-            .getAnimations()
-            .filter((animation) =>
-              [OLD, NEW].includes((animation.effect as KeyframeEffect | null)?.pseudoElement ?? ''),
-            ),
-          transition.finished,
-        ),
-      )
+      }
+      // One still ending (its circle done, the browser not yet): this starts after it, or the
+      // browser would skip it and flash its old snapshot.
+      const begin = () => {
+        // Another switch took over while this one waited: it never shows.
+        if (playing !== own) return void (shownNow(), over())
+        const transition = doc.startViewTransition!(async () => {
+          commit()
+          // Asked back before it started: it still shows the way back.
+          if (own.back) resolvedMode.value = resolve(own.want)
+          await nextTick()
+        })
+        const ended: Promise<void> = (onScreen = transition.finished
+          .catch(() => {})
+          .then(() => {
+            if (onScreen === ended) onScreen = undefined
+          }))
+        // However it ends, the layer goes and `finished` resolves, after the scheme is settled.
+        void transition.finished
+          .catch(() => {})
+          .then(() => {
+            layer?.remove()
+            // Whatever your code left on the snapshots goes with them, unless a new switch is on.
+            if (!playing || playing === own)
+              for (const animation of document.getAnimations())
+                if (
+                  String((animation.effect as KeyframeEffect | null)?.pseudoElement).startsWith(
+                    '::view-transition',
+                  )
+                )
+                  animation.cancel()
+            over()
+          })
+        const shown = transition.ready.then(() => {
+          shownNow()
+          const pseudo = (animation: Animation) =>
+            (animation.effect as KeyframeEffect | null)?.pseudoElement ?? ''
+          // The layer shows as drawn, without the browser's crossfade.
+          for (const animation of document.getAnimations())
+            if (pseudo(animation).includes(LAYER)) animation.cancel()
+          const moves =
+            play(
+              document
+                .getAnimations()
+                .filter((animation) => [OLD, NEW].includes(pseudo(animation))),
+              transition.finished,
+              own,
+            ) ?? []
+          // Your own CSS plays it: nothing to turn, so it ends where it was going.
+          if (!moves.length && !own.until) {
+            void transition.finished.then(() => {
+              if (playing === own) playing = undefined
+              void settle()
+            })
+            return
+          }
+          own.moves = moves
+          const hold = (own.hold = html.animate(
+            { opacity: [1, 1] },
+            { duration: 60_000, pseudoElement: OLD },
+          ))
+          if (own.back) for (const move of moves) move.reverse()
+          // However it ends (played out, cut short), nothing is left behind.
+          void transition.finished.then(() => {
+            for (const move of moves) move.cancel()
+            hold.cancel()
+            if (playing === own) playing = undefined
+          })
+          const end = async () => {
+            await Promise.all([...moves.map((move) => move.finished), own.until])
+            if (playing !== own) return
+            // Turned again since: wait for the new end.
+            if (moves.some((move) => move.playState !== 'finished')) return void end()
+            playing = undefined
+            await settle()
+            // Gone in the same step the switch ends: one held at its end would paint the next switch.
+            for (const move of moves) move.cancel()
+            hold.cancel()
+          }
+          void end()
+        })
+        // Cut short before it played (the browser skipped it): still land on the last ask.
+        shown.catch(() => {
+          shownNow()
+          if (playing === own) playing = undefined
+          void settle()
+        })
+      }
+      if (onScreen) void onScreen.then(begin)
+      else begin()
     }
     // Yours, instead of the circle or any CSS of the page's own. The engine loads first, so no
     // frame shows without it.
-    if (motion && (motion.initial || motion.exit)) {
+    if (motion && (motion.initial || motion.exit || motion.enter)) {
+      const layer = motion.enter && document.createElement('div')
+      if (layer)
+        layer.style.cssText = `position:fixed;inset:0;pointer-events:none;view-transition-name:${LAYER}`
       void import('../motion/pseudo').then(({ animatePseudo }) =>
-        run((root, done) => {
+        run((root, done, own) => {
           for (const animation of root) animation.cancel()
+          if (motion.enter && layer) {
+            own.abort = new AbortController()
+            // A promise, an animation or nothing; a hook that throws ends the switch at once.
+            own.until = Promise.resolve()
+              .then(() =>
+                motion.enter!({
+                  layer,
+                  signal: own.abort!.signal,
+                  from: { x, y },
+                  scheme: own.to,
+                  duration: timing.duration,
+                  easing: timing.easing,
+                }),
+              )
+              .then((ran): unknown => (ran instanceof Animation ? ran.finished : ran))
+              .catch(() => {})
+          }
           const runs = [
             ...animatePseudo(html, NEW, motion.initial?.new ?? {}, timing, 'in'),
             ...animatePseudo(html, OLD, motion.exit?.old ?? {}, timing, 'out'),
@@ -218,31 +463,60 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
               )
           // Held at their ends until the switch is over, then gone: the next one starts clean.
           void done.then(() => runs.forEach((each) => each.cancel()))
-        }),
+          return runs
+        }, layer || undefined),
       )
-      return
+      return result
     }
     run((root) => {
       // The page animates these in its own CSS: that plays instead of the circle.
       if (!root.every(fromBrowser)) return
       // Drop the browser's crossfade, so the new scheme only shows inside the growing circle.
       for (const animation of root) animation.cancel()
-      html.animate(
-        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
-        { ...timing, pseudoElement: NEW },
-      )
+      return [
+        html.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+          // Held at either end: turned back to nothing, it stays hidden until the switch is undone.
+          { ...timing, fill: 'both', pseudoElement: NEW },
+        ),
+      ]
     })
+    return result
   }
 
-  onMounted(() => {
+  // On mount, so the server's HTML and the first client render agree. Outside a component (a store
+  // made in main.ts, a plain module) there is nothing to hydrate: it starts at once.
+  function start() {
     const saved = options.persist?.get()
     if (saved === 'light' || saved === 'dark') mode.value = saved
     apply()
 
+    const { themeColor } = options
+    if (themeColor !== undefined && !options.local && !themeColorOwner) {
+      const owner = (themeColorOwner = {})
+      const own = () => {
+        syncThemeColor(themeColor, resolvedMode)
+        onScopeDispose(() => {
+          if (themeColorOwner === owner) themeColorOwner = undefined
+        }, true)
+      }
+      const host = scope ?? getCurrentScope()
+      if (host) host.run(own)
+      else own()
+    }
+
     const onChange = () => apply()
     query?.addEventListener('change', onChange)
-    onScopeDispose(() => query?.removeEventListener('change', onChange))
-  })
+    onScopeDispose(() => query?.removeEventListener('change', onChange), true)
+    // A local scheme on system follows the page, whatever switches it.
+    if (options.local) {
+      const page = new MutationObserver(onChange)
+      page.observe(document.documentElement, { attributeFilter: ['data-theme'] })
+      onScopeDispose(() => page.disconnect(), true)
+    }
+  }
+  if (getCurrentInstance()) onMounted(start)
+  else if (typeof window !== 'undefined') start()
 
   return { mode, resolvedMode, setMode }
 }

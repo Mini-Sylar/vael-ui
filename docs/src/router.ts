@@ -4,8 +4,13 @@ import { allComposables } from './composablesTaxonomy'
 import { DIRECTIVES } from './directivesTaxonomy'
 import { MOTION_CHAPTERS } from './motionChapters'
 import { FORMS_CHAPTERS } from './formsChapters'
+import { AGENT_CHAPTERS } from './agentChapters'
+import { CHART_CHAPTERS } from './chartChapters'
 
-export const routes: RouteRecordRaw[] = [
+// Pages live at their folder (/forms/), the address the server answers without a redirect.
+const withSlash = (path: string) => (path.endsWith('/') || path.includes('(') ? path : `${path}/`)
+
+const pages: RouteRecordRaw[] = [
   { path: '/', name: 'home', component: () => import('./pages/Home.vue') },
   {
     path: '/docs/getting-started',
@@ -46,6 +51,11 @@ export const routes: RouteRecordRaw[] = [
     path: '/docs/guides/nuxt',
     name: 'guide-nuxt',
     component: () => import('./pages/guides/Nuxt.vue'),
+  },
+  {
+    path: '/docs/guides/benchmarks',
+    name: 'guide-benchmarks',
+    component: () => import('./pages/guides/Benchmarks.vue'),
   },
   {
     path: '/docs/guides/skill',
@@ -113,6 +123,70 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('./pages/forms/FormsApi.vue'),
   },
   {
+    path: '/charts',
+    name: 'charts-overview',
+    component: () => import('./pages/charts/ChartsOverview.vue'),
+  },
+  // The Charts guide's chapters share one page, driven by chartChapters.ts.
+  ...CHART_CHAPTERS.map((chapter) => ({
+    path: chapter.path,
+    name: chapter.routeName,
+    component: () => import('./pages/charts/ChartsChapter.vue'),
+  })),
+  {
+    path: '/agent',
+    name: 'agent-overview',
+    component: () => import('./pages/agent/AgentOverview.vue'),
+  },
+  // The Agent UI guide's chapters share one page, driven by agentChapters.ts.
+  ...AGENT_CHAPTERS.map((chapter) => ({
+    path: chapter.path,
+    name: chapter.routeName,
+    component: () => import('./pages/agent/AgentChapter.vue'),
+  })),
+  {
+    path: '/theming',
+    name: 'theming-overview',
+    component: () => import('./pages/theming/ThemingOverview.vue'),
+  },
+  {
+    path: '/theming/colours',
+    name: 'theming-colours',
+    component: () => import('./pages/theming/ThemingColours.vue'),
+  },
+  {
+    path: '/theming/dark-mode',
+    name: 'theming-dark-mode',
+    component: () => import('./pages/theming/ThemingDarkMode.vue'),
+  },
+  {
+    path: '/theming/components',
+    name: 'theming-components',
+    component: () => import('./pages/theming/ThemingComponents.vue'),
+  },
+  {
+    path: '/theming/gallery',
+    name: 'theming-gallery',
+    component: () => import('./pages/theming/ThemeGallery.vue'),
+  },
+  {
+    path: '/theming/builder',
+    name: 'theming-builder',
+    component: () => import('./pages/theming/ThemeBuilder.vue'),
+  },
+  {
+    // The builder's preview, alone in its own window: its open panels can't reach the builder.
+    path: '/theming/builder/frame',
+    name: 'theming-builder-frame',
+    component: () => import('./pages/theming/ThemeBuilderFrame.vue'),
+    meta: { bare: true },
+  },
+  {
+    path: '/theming/reference',
+    name: 'theming-reference',
+    component: () => import('./pages/theming/ThemeReference.vue'),
+  },
+  {
     path: '/components/:name',
     name: 'component',
     component: () => import('./pages/ComponentPage.vue'),
@@ -134,6 +208,12 @@ export const routes: RouteRecordRaw[] = [
   },
 ]
 
+export const routes = pages.map((record) =>
+  'redirect' in record && typeof record.redirect === 'string'
+    ? { ...record, path: withSlash(record.path), redirect: withSlash(record.redirect) }
+    : { ...record, path: withSlash(record.path) },
+) as RouteRecordRaw[]
+
 // `history` is intentionally omitted — ViteSSG supplies createMemoryHistory()
 // during static generation and createWebHistory() on the client itself.
 // A new page starts at its top, at once: Safari drops a smooth scroll (the page's
@@ -143,6 +223,8 @@ let pageEntering: (() => void) | undefined
 export const pageEntered = () => pageEntering?.()
 const scrollBehavior: RouterScrollBehavior = (to, from) => {
   if (to.hash) return { el: to.hash, top: 88 }
+  // Only the query changed (a gallery pick, a tab): the page stays where it is.
+  if (to.path === from.path && to.hash === from.hash) return false
   const top = { top: 0, behavior: 'instant' as ScrollBehavior }
   // The same page component re-renders in place; another one swaps out first, then in.
   if (to.name === from.name) return top

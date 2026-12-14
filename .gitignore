@@ -4,6 +4,7 @@ dist
 /packages/vapor-ui/src/generated/
 /docs/src/generated/
 /packages/ui/src/resolver/generated/
+/packages/ui/src/theme/generated/
 /packages/ui/README.md
 .DS_Store
 /ARCHITECTURE.md

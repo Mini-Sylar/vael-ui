@@ -1,5 +1,5 @@
 <template>
-  <div class="ui-tree-node">
+  <div :class="ctx.branchPart.class" :style="ctx.branchPart.style">
     <!-- A pinned copy (a large tree's sticky row) is for the eye only: the real row stays in the
          list, so the copy is hidden from screen readers and can't take focus. -->
     <div
@@ -8,18 +8,18 @@
       :data-tree-value="pinned ? undefined : String(node.value)"
       :data-tree-pinned="pinned || undefined"
       :aria-hidden="pinned || undefined"
-      :class="[part.class, (isSticky || pinned) && 'ui-tree-row--sticky']"
-      :style="[indentStyle(depth), part.style, isSticky ? stickyStyle : undefined]"
+      :class="[part.class, (isSticky() || pinned) && 'ui-tree-row--sticky']"
+      :style="[indentStyle(depth), part.style, isSticky() ? stickyStyle() : undefined]"
       :aria-level="pinned ? undefined : depth + 1"
       :aria-setsize="pinned ? undefined : setSize"
       :aria-posinset="pinned ? undefined : posInSet"
-      :aria-expanded="hasChildren && !pinned ? expanded : undefined"
+      :aria-expanded="hasChildren() && !pinned ? expanded : undefined"
       :aria-disabled="(!pinned && node.disabled) || undefined"
       :aria-selected="
         !pinned && ctx.selectionMode !== 'checkbox' ? (checked ? 'true' : 'false') : undefined
       "
-      :aria-checked="!pinned && ctx.selectionMode === 'checkbox' ? ariaChecked : undefined"
-      :aria-roledescription="ctx.reorderable && !pinned ? 'draggable tree item' : undefined"
+      :aria-checked="!pinned && ctx.selectionMode === 'checkbox' ? ariaChecked() : undefined"
+      :aria-roledescription="ctx.reorderable && !pinned ? ctx.roleDescription : undefined"
       :data-dragging="dragging || undefined"
       :data-drop-into="dropInto || undefined"
       :data-drop-edge="dropEdge"
@@ -49,10 +49,11 @@
     <!-- A closing block stays while it folds shut (useFold). With forceMount it's always there and
          `data-state` is yours to animate. -->
     <div
-      v-if="!flat && hasChildren && (ctx.forceMount || expanded || folding)"
+      v-if="!flat && hasChildren() && (ctx.forceMount || expanded || folding)"
       v-show="!ctx.forceMount || expanded"
       ref="rowsEl"
-      class="ui-tree-rows"
+      :class="ctx.groupPart.class"
+      :style="ctx.groupPart.style"
       :data-state="expanded ? 'open' : 'closed'"
       :data-folding="folding ? '' : undefined"
     >
@@ -113,14 +114,12 @@ defineSlots<{
 
 const ctx = inject(treeRowContextKey)!
 
-const hasChildren = computed(() => !!props.node.children && props.node.children.length > 0)
+const hasChildren = () => !!props.node.children && props.node.children.length > 0
 // Tree-wide state is read through per-row computeds, so a change re-renders only the rows it affects.
-const expanded = computed(() => hasChildren.value && ctx.isExpanded(props.node))
+const expanded = computed(() => hasChildren() && ctx.isExpanded(props.node))
 const checked = computed(() => ctx.isCheckedNode(props.node))
 const indeterminate = computed(() => ctx.isIndeterminateNode(props.node))
-const ariaChecked = computed(() =>
-  indeterminate.value ? 'mixed' : checked.value ? 'true' : 'false',
-)
+const ariaChecked = () => (indeterminate.value ? 'mixed' : checked.value ? 'true' : 'false')
 const part = computed(() =>
   ctx.nodePart(props.node, ctx.selectionMode !== 'checkbox' && checked.value),
 )
@@ -146,18 +145,16 @@ const visibleChildren = computed<readonly TreeNode[]>((previous) => {
   return next
 })
 // Native sticky for the nested rows only: a flat list pins copies instead.
-const isSticky = computed(
-  () =>
-    !props.flat &&
-    !props.pinned &&
-    ctx.stickyScroll &&
-    hasChildren.value &&
-    props.depth < ctx.maxStickyDepth,
-)
-const stickyStyle = computed(() => ({
+const isSticky = () =>
+  !props.flat &&
+  !props.pinned &&
+  ctx.stickyScroll &&
+  hasChildren() &&
+  props.depth < ctx.maxStickyDepth
+const stickyStyle = () => ({
   position: 'sticky' as const,
   top: `calc(var(--ui-tree-row-height) * ${props.depth})`,
-}))
+})
 
 function indentStyle(depth: number) {
   return depth > 0 ? { '--ui-tree-depth': depth } : undefined

@@ -34,7 +34,7 @@
     "guardsIntro": "<code>beforeClose</code> 是一个守卫。返回 <code>true</code> 关闭，返回 <code>false</code> 保持打开，或返回二者之一的 Promise。Promise 未完成时，浮层保持打开且静止不动。确认只需一行：",
     "guardsExit": "守卫会收到关闭的原因 <code>reason</code>。它不会运行你的退场动画，退场请写在 <code>motion.leave</code> 中。<code>done()</code> 回调已被移除。",
     "forceMountTitle": "forceMount",
-    "forceMountIntro": "<code>forceMount</code> 让内容在关闭时仍保持挂载，并用 <code>v-show</code> 切换。当内容必须留在 DOM 中时使用它，例如保留状态或测量尺寸。以这种方式保留的内容不会播放内置动效，因此会立即显示和隐藏。要为它添加动画，请使用 <code>motion</code> 钩子。",
+    "forceMountIntro": "<code>forceMount</code> 让内容在关闭时仍保持挂载，并用 <code>v-show</code> 切换。当内容必须留在 DOM 中时使用它，例如保留状态或测量尺寸。它的打开和关闭动效与不使用时相同。若要立即显示和隐藏，请传入 <code>:motion=\"false\"</code>。",
     "appWideTitle": "整个应用使用一种风格",
     "appWideIntro": "把风格传给 <code>ConfigProvider</code>，一次设定动效。角色键（如 <code>overlay</code> 和 <code>list</code>）作用于该类的所有组件。组件键（如 <code>dialog</code> 和 <code>toaster</code>）覆盖其角色的设置。组件自己的 <code>motion</code> prop 优先于二者。<code>version: 1</code> 标明格式，让保存下来的风格在以后的版本中继续可用。",
     "vAnimateTitle": "用 v-animate 为你自己的元素添加动画",
@@ -51,6 +51,15 @@
     "copied": "已复制",
     "copy": "复制",
     "examples": "示例",
+    "providerGuides": "ConfigProvider 指南",
+    "providerTheming": {
+      "title": "主题",
+      "body": "颜色、深色模式、圆角、字体以及任意组件的外观，都写在一个有类型的对象里。"
+    },
+    "providerMotion": {
+      "title": "动画",
+      "body": "用一个弹簧统一调整所有内置动画，关闭它们，或用你自己的库为某个部件做动画。"
+    },
     "exposed": "裸露",
     "install": "安装",
     "noEvents": "没有事件。",
@@ -97,6 +106,7 @@
     "ContextMenu": "右键单击时在指针处打开的菜单，在触屏上则通过长按打开。用于对指针下的项目执行操作。",
     "Tour": "引导式演示，每次高亮一个元素并在旁边显示提示框。用于新手引导和产品导览。",
     "DataTable": "支持排序、选择、调整列宽和虚拟化的数据表格，由 Column 组件构成。用于需要排序、选择和比较的记录。",
+    "Chart": "柱状图、折线图、面积图和饼图，以及从散点图到桑基图和地图的另外 24 种类型，全部来自一个 chart 对象，使用应用的配色和字体，并带有提示框、点击和动效。适用于趋势、对比、分布、流向和整体占比。",
     "DatePicker": "带日历弹出框的文本字段，用于选择日期、日期范围或时间。用于需要输入或选择日期的表单。",
     "Dial": "转动以改变数值的转轮，除非设置 min 或 max，否则没有尽头。用于无界数值和精细调整。",
     "Dialog": "覆盖在页面上的模态窗口，会一直等待用户响应或关闭它。用于需要先得到回答的任务或决定。",
@@ -160,7 +170,7 @@
     "darkModeRevealLink": "useColorScheme 页面",
     "appearanceHeadIntro": "如果将颜色模式或应用全局字体大小保存在 <code>localStorage</code> 中，请将此脚本放在 HTML 的 <code>&lt;head&gt;</code> 中，并置于应用脚本之前。它会在首次绘制前恢复这两个设置。将 <code>13px</code> 或 <code>1rem</code> 等 CSS 字体大小保存到 <code>app-font-size</code>。除非设置了局部 <code>theme.fontSize</code>，组件会继承该值。",
     "darkModeTitle": "深色模式",
-    "directivesIntro": "默认情况下，<code>v-tooltip</code>、<code>v-scroll-mask</code> 和 <code>v-hover-indicator</code> 不会全局注册。如果你在多个组件中使用其中任意一个，请统一注册一次：",
+    "directivesIntro": "默认情况下，<code>v-tooltip</code>、<code>v-scroll-mask</code>、<code>v-truncate</code> 和 <code>v-hover-indicator</code> 不会全局注册。如果你在多个组件中使用其中任意一个，请统一注册一次：",
     "directivesNote": "<code>v-tooltip</code> 还需要在应用中挂载一个 <code>&lt;TooltipHost /&gt;</code>。在 Vapor 应用中，请改为从 <code>vael-ui/vapor</code> 导入这两个指令。",
     "ssrTitle": "服务端渲染",
     "ssrIntro": "两种构建都能在服务端渲染，并在浏览器中激活。{link}会自动完成下面的所有设置。",
@@ -184,9 +194,13 @@
     "vaporAppIntro": "Vapor 应用以 <code>createVaporApp</code> 启动，并从 <code>'vael-ui/vapor'</code> 导入组件、组合式函数和指令。你自己的组件用 <code>&lt;script setup vapor&gt;</code> 启用 Vapor：",
     "vaporLibrariesIntro": "不是为 Vapor 构建的库中的组件（例如图标库）在 Vapor 应用中单独使用时不会渲染任何内容。请同时安装 Vue 的 <code>vaporInteropPlugin</code>：<code>createVaporApp(App).use(vaporInteropPlugin)</code>。",
     "vaporForceIntro": "如果不想在每个文件里写 <code>vapor</code> 属性，可以在 <code>{'@'}vitejs/plugin-vue</code> 6.0.8 或更高版本中开启 <code>features.vapor</code>。这样应用里所有 <code>&lt;script setup&gt;</code> 组件都会编译为 Vapor：",
+    "vaporForceTypes": "同时在 <code>tsconfig.json</code> 中告诉 vue-tsc 3.4 或更高版本，让它按 Vapor 检查你的组件：",
     "vaporMixTitle": "混用两种构建",
     "vaporMixIntro": "VDOM 应用也可以包含 Vapor 组件，因此你可以一次迁移几个组件，逐步把现有应用迁移到 Vapor。保留 <code>createApp</code>，安装 Vue 的 <code>vaporInteropPlugin</code>，并在标记了 <code>vapor</code> 的组件中从 <code>'vael-ui/vapor'</code> 导入。新应用请只选一种构建。标记了 <code>vapor</code> 的组件也要从 <code>'vael-ui/vapor'</code> 导入 <code>vTooltip</code> 等指令，因为 <code>app.directive</code> 只会为 VDOM 组件注册它们。",
-    "vaporTitle": "Vue 蒸气支持"
+    "vaporTitle": "Vue 蒸气支持",
+    "darkModeSection": "某个区域可以有自己的配色：<code>useColorScheme({'{'} local: true {'}'})</code> 以同样的方式切换它，包括揭示动画和保存，它的 <code>mode</code> 传给该区域的 <code>&lt;ConfigProvider :color-scheme=\"mode\"&gt;</code>。设为 <code>'system'</code> 时，它跟随页面。",
+    "promptTab": "提示词",
+    "promptIntro": "把它粘贴到你的编码智能体里。它会先安装 vael-ui 技能，再为你配置应用。"
   },
   "globalSetup": {
     "allTogetherIntro": "在应用的根模板中挂载这四个组件,只需一次。不使用 <code>ConfigProvider</code> 时:",
@@ -209,6 +223,7 @@
     "colorScheme": "切换配色方案",
     "defaultMode": "默认演示模式",
     "locale": "语言",
+    "siteTheme": "主题",
     "primaryColor": "原色",
     "radius": "圆角半径",
     "radiusDefault": "默认",
@@ -239,26 +254,91 @@
     "fontSize": "字号"
   },
   "home": {
-    "tagline": "60 多个 Vue 3 组件，内置一套动效系统。同一份源码同时编译为 VDOM 构建和 Vue Vapor。",
-    "browseComponents": "浏览组件",
+    "tagline": "71 个 Vue 3 组件，内置一套动效系统。同一份源码同时编译为 VDOM 构建和 Vue Vapor。",
     "eyebrow": "Vue 3 组件库",
-    "featureAnimationBody": "每个组件都自带动效。可以用 motion prop 和弹簧来调整，也可以用 GSAP 或 motion 为任意部件制作动画。",
-    "featureAnimationTitle": "一套动效系统",
-    "featureI18nBody": "每个内置字符串都通过您自己的 i18n 实例进行翻译。",
-    "featureI18nTitle": "内置翻译",
-    "featurePrimitivesBody": "没有需要组装的复合组件，也没有需要手动连接的隐藏上下文。",
-    "featurePrimitivesTitle": "每个基元一个组件",
-    "featureSsrBody": "每个组件在访问 window 或 document 之前都会先检查是否处于浏览器环境，因此可以在 Nuxt、服务端渲染应用和静态站点生成器中渲染。本文档站点也是用同一套组件、通过 Vite SSG 构建的。",
-    "featureSsrTitle": "支持服务端渲染",
-    "featureVaporBody": "每个组件都从同一份源码经由 Vue 3.6 的 Vapor 模式编译。",
-    "featureVaporTitle": "真正的 Vapor 构建，而非垫片",
     "headline": "直接编译为 Vapor 的组件，而不是围绕它。",
-    "featureSkillBody": "配套技能，为 Claude Code、GitHub Copilot、Codex 等智能体提供每个组件的真实 API、能选对工具的动效指南，以及 vael-form。由库自身的类型生成，而非手写。",
-    "featureSkillTitle": "AI 智能体技能",
     "themeLabel": "试试颜色：",
-    "newTag": "新",
-    "newText": "{version}：长列表更快，弹出层更轻",
-    "showcaseLabel": "使用 vael-ui 构建的在线演示"
+    "newText": "{version}：图表、主题等更多更新",
+    "showcaseLabel": "使用 vael-ui 构建的在线演示",
+    "copyPrompt": "复制提示词",
+    "copied": "已复制",
+    "bento": {
+      "kicker": "包含什么",
+      "title": "用一个库构建整个应用",
+      "lede": "面向 Vue 3 的组件、组合式函数、图表和动效。同一份源码构建普通 Vue 包和 Vapor 包，一个主题对象为全部内容设定样式。",
+      "statComponents": "个组件",
+      "statComposables": "个组合式函数",
+      "statDirectives": "个指令",
+      "statCharts": "种图表",
+      "statBuilds": "种构建",
+      "componentsTitle": "71 个开箱即用的组件",
+      "componentsBody": "表单字段、浮层、表格、看板、日历和选择器。每个组件自己处理键盘、焦点和动效。",
+      "componentsLink": "浏览组件",
+      "motionTitle": "可以抓住的动效",
+      "motionBody": "扔出一张卡片，转动滚轮，看排名重新排序。每个动作都是弹簧，所以中途也能抓住它。",
+      "motionLink": "阅读动效指南",
+      "deckLabel": "滑动卡片",
+      "deckPass": "跳过",
+      "deckKeep": "保留",
+      "wheelLabel": "转动滚轮",
+      "boardLabel": "会重新排序的行",
+      "chartsTitle": "用一个对象画图表",
+      "chartsBody": "传入类型、数据行以及 x 和 y 的键。全部 27 种图表都使用主题的颜色、提示框、方向键和动效。",
+      "chartsLink": "查看图表",
+      "composablesTitle": "一次调用打开对话框和提示",
+      "composablesBody": "在任何函数里调用，模板里什么都不用加。点一个试试。",
+      "composablesLink": "全部组合式函数",
+      "themeTitle": "一个主题设定所有组件的样式",
+      "themeBody": "把主题传给 ConfigProvider，浅色和深色模式都会跟随。",
+      "themeLink": "打开主题画廊",
+      "agentTitle": "用你的组件来回答",
+      "agentBody": "借助 vael-agent，助手用你应用里的界面来回复，而不是大段文字。",
+      "agentLink": "了解 vael-agent",
+      "agentAsk": "这周的注册情况怎么样？",
+      "agentAnswer": "比上周多 18%，主要在周五。",
+      "agentCard": "注册数",
+      "anatomyTitle": "同样的代码，没有虚拟 DOM",
+      "anatomyBody": "打开 Vapor 构建，每个组件都会编译成直接更新 DOM 的代码。导入、props、插槽和组合式函数保持不变。",
+      "anatomyLink": "配置 Vapor 应用",
+      "run": "运行",
+      "ssrTitle": "服务端渲染",
+      "ssrBody": "可用于 Nuxt、Vite SSR 和静态站点。",
+      "i18nTitle": "你的翻译",
+      "i18nBody": "每段内置文字都走你的 i18n 配置。",
+      "formsTitle": "vael-form",
+      "formsBody": "用 schema 和 v-model 校验字段。",
+      "a11yTitle": "无障碍",
+      "a11yBody": "键盘和读屏支持遵循 WAI-ARIA 模式。",
+      "tailwindTitle": "Tailwind",
+      "tailwindBody": "通过 ui 属性，用 Tailwind 类为任意部件设定样式。",
+      "toastSaved": "已保存到草稿",
+      "toastSavedBody": "toast() 可以在任何函数中调用，组件外也行。",
+      "confirmTitle": "归档这个项目？",
+      "confirmBody": "confirmAction() 返回一个带有你回答的 Promise。",
+      "confirmOk": "归档",
+      "archived": "项目已归档",
+      "picked": "你选择了 {name}",
+      "saving": "保存中…",
+      "promptTitle": "用你的编码智能体来配置",
+      "promptBody": "把这段提示词复制到 Claude Code、Codex 或 Cursor。智能体会先安装 vael-ui 技能，再用真实的 API 配置你的应用。",
+      "orRun": "或者自己安装技能",
+      "demoEmail": "邮箱",
+      "demoDigest": "每周摘要",
+      "demoNotifications": "通知",
+      "demoVolume": "音量",
+      "demoCancel": "取消",
+      "demoSave": "保存",
+      "deckNights": "{n} 晚",
+      "stillVdom": "vael-ui：用 Button 做的计数器在 12 个 DOM 节点之外还保留 13 个 vnode，每次点击都会重新运行 render()。",
+      "stillVapor": "vael-ui/vapor：同一个计数器不保留任何 vnode，点击也不运行 render()。",
+      "stillLabel": "一套蒸馏装置。烧瓶里装着 vael-ui 为计数器保留的 13 个 vnode。切换到 vael-ui/vapor 会点燃燃烧器，把它们全部蒸发掉。",
+      "measuredTitle": "实测",
+      "measuredBody": "同样的场景，与另外 {n} 个组件库对比，并公开测试方法。",
+      "measuredLink": "查看全部基准测试",
+      "startTitle": "一分钟上手",
+      "startBody": "安装后导入一个组件，它自带样式、主题和动画，因为每个组件自己加载 CSS。应用根部的一个 ConfigProvider 负责全局设置：你的主题、动画和语言。",
+      "startLink": "阅读快速上手"
+    }
   },
   "i18nKeys": {
     "copyIntro": "将以下内容复制到你的语言文件中的 uiKit 键下，然后翻译各个值：",
@@ -293,7 +373,7 @@
     "composables": "可组合项",
     "autoImportGuide": "自动导入",
     "nuxtGuide": "努克斯特",
-    "skillGuide": "AI 智能体技能",
+    "skillGuide": "编程智能体技能",
     "directives": "指令",
     "previous": "上一页",
     "next": "下一页",
@@ -302,7 +382,8 @@
     "sidebarNav": "文档",
     "searchShort": "搜索",
     "support": "支持",
-    "searchAll": "搜索组件、Props 和指南…"
+    "searchAll": "搜索组件、Props 和指南…",
+    "benchmarksGuide": "基准测试"
   },
   "pageNotes": {
     "Resizable": "本站的侧边栏就是用 Resizable 构建的。拖动它的右边缘试试看。",
@@ -340,6 +421,8 @@
       "easeIndicator": "悬停高亮的缓动曲线。",
       "indicatorBg": "悬停高亮的颜色。请设置它，而不是给行设置 :hover 背景，后者会盖在高亮之上。",
       "durationPress": "按下反馈的持续时间。",
+      "durationPressRelease": "松开后，按下效果回弹所用的时间。",
+      "easePressRelease": "按下效果回弹所用的弹簧：几乎没有回弹，所以快速点击读起来是一次圆润的按压。",
       "durationToast": "toast 进入时的动画时长。",
       "durationToastExit": "toast 离开时的动画时长。",
       "durationTooltip": "工具提示打开时的动画时长。",
@@ -369,7 +452,7 @@
       "zPopover": "弹出层、菜单和选择框的堆叠顺序。",
       "zToast": "吐司的堆叠顺序。",
       "zTooltip": "工具提示的堆叠顺序，位于最上层。",
-      "joinFrame": "设置在你的控件带边框的元素上，而不是 Field 上。可选值：sm、md 或 lg。",
+      "joinFrame": "放在你控件带边框的元素上，而不是 Field 上。你的控件还要用 <code>useFieldControl({ frame })</code> 注册这个元素。",
       "joinStart": "单元格或连接标签位于控件的起始边。",
       "joinEnd": "单元格或连接标签位于控件的结束边。",
       "joinFocused": "控件获得焦点。",
@@ -382,7 +465,7 @@
     "shapeTitle": "形状",
     "variable": "多变的",
     "joinTitle": "将自定义控件连接到 Field",
-    "joinIntro": "Field 的 <code>attached</code> 标签及其 <code>#prepend</code> 和 <code>#append</code> 单元格会与控件带边框的外框连接。vael-ui 自带的控件用 <code>data-ui-frame</code> 标记这个外框。给你自己的控件加上同一个属性，它也会连接。把属性值设为控件的尺寸（<code>sm</code>、<code>md</code> 或 <code>lg</code>），单元格就会匹配它的圆角和字号。",
+    "joinIntro": "Field 的 <code>attached</code> 标签及其 <code>#prepend</code> 和 <code>#append</code> 单元格会与控件带边框的外框连接。vael-ui 自带的控件用 <code>useFieldControl({ frame })</code> 注册这个外框，并用 <code>data-ui-frame</code> 标记它。在你自己的控件里两件事都做，它也会连接。<code>frame.size</code>（<code>sm</code>、<code>md</code> 或 <code>lg</code>）让单元格匹配它的圆角和字号。只加属性的话，Field 找不到外框，单元格会显示为普通文本。",
     "joinLayerNote": "Field 的连接规则位于 {layer} 中，所以你的控件自身未分层的样式会优先于它们。这时请用 Field 在根元素上设置的属性，自己把圆角改为直角并修改边框颜色：",
     "joinCellNote": "请给单元格内的控件设置它自己的 <code>aria-label</code>。它是独立的，Field 的标签不会为它命名。",
     "attributesTitle": "Field 属性",
@@ -400,6 +483,419 @@
     "mergingIntro": "每个组件都接受用于部件类名的 <code>ui</code> prop，例如 <code>:ui=\"{'{'} root: 'my-class' {'}'}\"</code>。若要像 <code>tailwind-merge</code> 那样解决其中冲突的 Tailwind 工具类（每个属性以最后一个为准），只需设置一次：",
     "mergingNote": "现在，树中所有 <code>ui.*</code> 部件类名都会经过 <code>twMerge</code> 处理。",
     "mergingTitle": "使用 tailwind-merge 合并类"
+  },
+  "theming": {
+    "nav": {
+      "theming": "主题",
+      "overview": "概览",
+      "colours": "颜色",
+      "darkMode": "深色模式",
+      "components": "组件",
+      "gallery": "主题库",
+      "builder": "构建器",
+      "reference": "参考"
+    },
+    "mode": "颜色、深色模式和组件样式",
+    "overview": {
+      "eyebrow": "ConfigProvider 主题",
+      "title": "为你的应用设置主题",
+      "lede": "给 <code>ConfigProvider</code> 传入一个对象，就能设置应用的颜色、深色模式和任何组件的外观。TypeScript 会检查每个键，每个值都是普通 CSS。",
+      "startTitle": "添加主题",
+      "startBody": "把主题写成一个普通对象，传给应用根部的 <code>ConfigProvider</code>。加上 <code>satisfies UiTheme</code>，TypeScript 会报告拼错的键，编辑器会提示有效的键。",
+      "startResult": "现在 provider 内的每个组件都使用这个主题。这个预览是实时的：",
+      "startFull": "这个主题只用了基础键，所以不会增加 JavaScript。主题的写法取决于它用到的键和应用在哪里渲染：",
+      "writeTheme": "你的主题",
+      "writeAs": "写法",
+      "writeCost": "增加的 JavaScript",
+      "write": {
+        "seeds": {
+          "theme": "只有七个基础键：<code>primary</code>、<code>danger</code>、<code>success</code>、<code>warning</code>、<code>info</code>、<code>radius</code>、<code>fontSize</code>",
+          "as": "带 <code>satisfies UiTheme</code> 的普通对象",
+          "cost": "无"
+        },
+        "server": {
+          "theme": "用到其他键，应用在服务端渲染",
+          "as": "带 <code>satisfies UiTheme</code> 的普通对象",
+          "cost": "约 12 KB，在首次绘制后加载"
+        },
+        "browser": {
+          "theme": "用到其他键，应用只在浏览器中渲染",
+          "as": "<code>defineTheme()</code>",
+          "cost": "约 12 KB，随应用一起加载"
+        }
+      },
+      "configTitle": "把主题放到 ConfigProvider 上",
+      "configBody": "<code>ConfigProvider</code> 是把主题对象变成样式的组件。它把样式应用到其中的每个 vael-ui 组件，包括渲染在页面其他位置的对话框、菜单和 toast。没有传给 <code>ConfigProvider</code> 的主题不会生效。",
+      "configRoot": "大多数应用只需要一个 provider，放在根部，包住所有内容。",
+      "nestedTitle": "为某个区域设置不同的主题",
+      "nestedBody": "要让某个区域有自己的外观，用第二个 <code>ConfigProvider</code> 包住它。这个区域继承外层主题，你在内层 provider 上设置的键会替换外层的键。",
+      "nestedApp": "应用，使用外层主题",
+      "nestedSection": "一个区域，替换了两个键",
+      "configMore": "{link}列出了 provider 还能设置的内容，比如尺寸、动效和语言。",
+      "configMoreLink": "ConfigProvider 页面",
+      "tourTitle": "指南",
+      "card": {
+        "colours": "品牌色、页面和表面颜色、圆角和字体。",
+        "darkMode": "vael-ui 替你反转的颜色，以及你自己设置的颜色。",
+        "components": "按部件、状态、变体和尺寸为任何组件设置样式。",
+        "gallery": "十一个主题，每个都展示在所有组件上。",
+        "builder": "从画廊中的任意主题开始，重新设计一切，细到某个组件的某个部件。",
+        "reference": "每个组件的部件、状态、变体和尺寸。"
+      },
+      "fitsTitle": "在主题、ui prop 和 CSS 变量之间选择",
+      "fitsBody": "主题会应用到其 provider 内的每个组件。要做范围更小的改动，用这张表里的方法：",
+      "want": "要修改",
+      "reach": "使用",
+      "fits": {
+        "rebrand": {
+          "want": "整个应用的颜色、圆角和字体",
+          "reach": "颜色键、<code>radius</code> 和 <code>fontFamily</code>。"
+        },
+        "component": {
+          "want": "每个按钮、字段或卡片",
+          "reach": "主题中该组件的部件。"
+        },
+        "section": {
+          "want": "应用的某个区域",
+          "reach": "包住该区域的第二个 <code>ConfigProvider</code>。它继承外层主题，自己的键优先。"
+        },
+        "instance": {
+          "want": "组件的某一个实例",
+          "reach": "该实例的 <code>ui</code> prop，或一个 class。"
+        },
+        "classes": {
+          "want": "每个实例上的工具类",
+          "reach": "<code>theme.button.ui</code>，形状和 <code>ui</code> prop 相同。"
+        },
+        "variable": {
+          "want": "单个变量，在普通 CSS 中",
+          "reach": "<code>--ui-*</code> 变量。"
+        }
+      },
+      "fitsVariablesLink": "样式与级联层",
+      "fitsVariablesNote": "{link}列出了所有变量。"
+    },
+    "colours": {
+      "title": "设置颜色、圆角和字体",
+      "intro": "大多数主题只需要本页的键。先设置品牌色，如果设计需要，再修改页面、表面和文字颜色。",
+      "brandTitle": "从品牌色开始",
+      "brandBody": "把 <code>primary</code> 设为你的品牌色。按钮、焦点环和选中项都使用它。vael-ui 还会算出它的悬停色，以及在它上面保持清晰可读的文字颜色。",
+      "brandOthers": "<code>danger</code>、<code>success</code>、<code>warning</code> 和 <code>info</code> 用法相同，分别用于错误、确认、警告和提示。<code>radius</code> 设置圆角大小，<code>fontSize</code> 设置基础字号。",
+      "brandCost": "只含这七个键的主题不会增加 JavaScript。其他任何键都需要多约 12 KB，在主题首次使用时加载。在只在浏览器中渲染的应用里，用 <code>defineTheme()</code> 包裹这个主题，代码会随应用一起加载，首次绘制就已应用主题。使用服务端渲染时不需要它：主题的样式已在 HTML 中。",
+      "neutralTitle": "修改页面、表面和文字颜色",
+      "neutralBody": "每个键是去掉 <code>--ui-</code> 后的 CSS 变量名，写成 camelCase，所以 <code>textMuted</code> 设置的是 <code>--ui-text-muted</code>。可以使用任何 CSS 颜色：十六进制值、<code>oklch()</code>，或用 <code>var()</code> 引用你自己的变量。",
+      "key": "键",
+      "used": "用在哪里",
+      "keys": {
+        "background": "内容背后的页面。vael-ui 组件不使用它，所以需要你自己应用。",
+        "primary": "你的品牌色，用于主按钮、焦点环和选中项。",
+        "text": "正文文字。",
+        "textMuted": "次要文字，比如说明、占位符和提示。",
+        "surface": "卡片、对话框、弹出框、菜单和字段的填充色。",
+        "muted": "浅色填充，用于次要按钮、标签栏、悬停的行和徽章。",
+        "border": "边框和分隔线。",
+        "danger": "破坏性按钮和错误消息。",
+        "mutedHover": "悬停时的 muted 填充色。省略时，vael-ui 会从 muted 推导。",
+        "borderStrong": "控件和卡片使用的较深边框。省略时，vael-ui 会从 border 推导。",
+        "panelShadow": "卡片、对话框和弹出框下方的阴影。",
+        "fontFamily": "provider 内所有内容使用的字体。"
+      },
+      "varsTitle": "添加你自己的颜色",
+      "varsBody": "<code>vars</code> 在 provider 内设置你自己的 CSS 变量，让你的部件和应用的 CSS 共用一个值。每个名称都以 <code>--</code> 开头：",
+      "varsDark": "vael-ui 不会在深色模式下反转你的变量。在 <code>dark.vars</code> 中为每个变量设置深色值，或者从会变化的键构建它，比如 <code>color-mix(in oklab, var(--ui-surface) 90%, black)</code>。",
+      "backgroundTitle": "自己应用页面背景",
+      "backgroundBody": "vael-ui 组件不使用 <code>background</code>，所以在你应用这个键之前，页面保持原来的颜色。在 provider 内的某个元素上设置 <code>background: var(--ui-background)</code>。这个变量在 provider 之外没有定义。",
+      "boxText": "<code>text</code> 和 <code>textMuted</code> 用于框，大多数组件都在框中。如果页面需要其他文字颜色，给直接放在页面上的组件设置它自己的 <code>--ui-text</code> 和 <code>--ui-text-muted</code>。其中的所有内容都会使用它们："
+    },
+    "dark": {
+      "title": "支持深色模式",
+      "intro": "按浅色模式编写主题。在深色模式下，vael-ui 会反转 <code>background</code>、<code>surface</code>、<code>muted</code>、<code>text</code>、<code>textMuted</code> 和 <code>border</code> 的亮度，并保留色相。",
+      "brandTitle": "设置深色模式下的品牌色",
+      "brandBody": "vael-ui 在深色模式下不会改变 <code>primary</code>、<code>danger</code>、<code>success</code>、<code>warning</code> 或 <code>info</code>，因为合适的亮度取决于你的品牌。在 <code>dark</code> 中设置它们的深色值。它接受相同的颜色键，其值会替换反转后的值。",
+      "tryIt": "要看到预览变化，请用页头的按钮把本站切换到深色模式。",
+      "switchTitle": "选择何时开启深色模式",
+      "switchBody": "深色模式跟随操作系统设置。如果你的应用有自己的切换开关，在 <code>html</code> 元素上设置 <code>data-theme=\"dark\"</code> 或 <code>data-theme=\"light\"</code>。",
+      "fixedTitle": "只用一种配色",
+      "fixedBody": "如果主题只为一种配色设计，把 <code>colorScheme</code> 设为 <code>'dark'</code> 或 <code>'light'</code>。这样无论页面是哪种配色，它都以该配色显示：你的颜色按原样使用，你没设置的地方使用 vael-ui 在该配色下的颜色，原生滚动条和输入框也随之匹配。"
+    },
+    "components": {
+      "title": "为组件设置样式",
+      "intro": "颜色键不够用时，直接为组件设置样式。先写组件名，再写它的一个部件，然后写 camelCase 的 CSS 属性。",
+      "partsTitle": "为部件设置样式",
+      "partsBody": "部件是组件的一个元素，比如按钮的 <code>root</code> 或标签栏的 <code>indicator</code>。部件名称与组件 <code>ui</code> prop 中的相同。",
+      "partsReference": "{link}列出了每个组件的部件。有少数部件只存在于主题中，比如 <code>progress.ringTrack</code>，即环形进度的轨道，<code>progress.track</code> 不会为它设置样式。",
+      "partsReferenceLink": "参考页",
+      "typed": "TypeScript 会检查每个名称。拼错的组件、部件、状态、变体或尺寸会让 <code>vue-tsc</code> 报错，编辑器也会提示有效的名称。",
+      "variables": "在部件中使用变量，比如 <code>var(--ui-primary)</code>，而不是重复写十六进制值。这样部件会像主题的其他部分一样随深色模式变化。",
+      "buttonFill": "按钮在它的 <code>::before</code> 上绘制填充和边框。主题在 <code>button.root</code> 上的 <code>background</code> 和 <code>borderColor</code> 会设置 <code>--ui-button-bg</code> 和 <code>--ui-button-border</code>，所以你自己设置这些变量的 class 仍然优先。",
+      "statesTitle": "为状态设置样式",
+      "statesBody": "在部件中加入一个状态，就能为处于该状态的部件设置样式。状态使用 HTML 和 ARIA 中的名称。",
+      "state": "状态",
+      "when": "何时生效",
+      "states": {
+        "hover": "指针在部件上方。",
+        "active": "你正在按下部件。",
+        "focus": "部件拥有键盘焦点。",
+        "disabled": "控件已禁用。",
+        "checked": "复选框、单选框、开关或分段处于开启状态。",
+        "indeterminate": "复选框处于部分选中状态。",
+        "selected": "标签、选项或行被选中。",
+        "pressed": "切换按钮处于开启状态。",
+        "current": "该项是当前页面或步骤。",
+        "open": "触发器的面板已打开。",
+        "invalid": "字段校验失败。",
+        "highlighted": "键盘或指针位于列表中的选项上。",
+        "dragging": "你正在拖动该元素。"
+      },
+      "statesEnvironment": "还有四个键可以用在任何部件中：<code>dark</code>、<code>reducedMotion</code>、<code>reducedTransparency</code> 和 <code>highContrast</code>。每个键在对应模式或系统设置开启时生效。后三个也可以用在状态中，比如 <code>hover: {'{'} reducedMotion: {'{'} translate: 'none' {'}'} {'}'}</code>。无论你按什么顺序书写，状态总是按相同的顺序生效，所以选中的标签在悬停时仍保持选中，禁用的控件也总是显示为禁用。",
+      "pseudoTitle": "为 ::before 和 ::after 设置样式",
+      "pseudoBody": "在部件中，<code>'::before'</code> 和 <code>'::after'</code> 为部件的伪元素设置样式，名称与 CSS 中相同。它们接受与部件相同的属性，可以用在状态中，也可以用在上面四个键中。vael-ui 会替你设置 <code>content: ''</code>，所以一设置样式元素就会显示。要显示文字，请自己设置 <code>content</code>。",
+      "pseudoDemo": "这个主题在字段下方画一条线。字段获得焦点时，线从中间向两边展开：",
+      "pseudoAnimate": "要为伪元素添加动画，在其中写一个 <code>transition</code>，并像演示那样在某个状态中改变一个值。要做循环动画，在主题的 <code>keyframes</code> 中为步骤命名，再在 <code>animation</code> 中使用这个名称。每个 provider 的 keyframes 互相独立，所以两个主题可以各有一个 <code>shine</code>。组件的 <code>motion</code> 用同样的 <code>'::after'</code> 键移动主题绘制的内容，<code>animate()</code> 接受 <code>pseudoElement: '::after'</code>。",
+      "pseudoTakenIntro": "有少数部件已经使用了自己的伪元素。你的样式会叠加在 vael-ui 的样式上，所以使用前请先查看这些：",
+      "pseudoTaken": {
+        "p1": "<strong>Button 的 <code>::before</code></strong> 是按钮可见的外框。<code>button.root</code> 上的 <code>background</code>、<code>border</code> 或 <code>boxShadow</code> 会自动画在那里，<code>'::before'</code> 设置的也是同一个外框。它的 <code>::after</code> 归你使用，图标按钮也一样。",
+        "p2": "<strong>可点击 Card 的 <code>::after</code></strong> 会在你按下时覆盖卡片，这样卡片缩小时点按仍然有效。需要保持不动的装饰，请使用 <code>'::before'</code>。"
+      },
+      "variantsTitle": "为变体或尺寸设置样式",
+      "variantsBody": "在 <code>variant</code> 和 <code>size</code> 下，使用组件自身 prop 接受的值。然后用同样的方式为部件设置样式。",
+      "useTitle": "在部件上运行代码",
+      "useBody": "有些效果需要 JavaScript，比如这个预览中的涟漪。<code>use</code> 接受一个函数，元素出现时 vael-ui 会把部件的元素传给它并调用。如果你的函数返回另一个函数，vael-ui 会在元素移除时调用它。在某个变体中设置 <code>use: false</code> 即可在那里跳过它。",
+      "limitsTitle": "主题做不到的事",
+      "limits": {
+        "l1": "值必须是普通的 CSS 值。vael-ui 会跳过包含花括号、HTML 标签或 <code>url()</code> 的值，并在开发环境中输出警告。",
+        "l2": "<code>radius</code> 应用于所有组件。要让某个组件使用不同的圆角，在它的部件上设置 <code>borderRadius</code>。"
+      }
+    },
+    "gallery": {
+      "title": "主题库",
+      "lede": "十一个主题，每个都以适合它的应用类型展示：支付、邮件、商店、助手、健康面板、手机。每个都只是传给 ConfigProvider 的一个对象。选一个，试试它的应用，再看看它下的每个组件。",
+      "ledeGuide": "主题是传给 ConfigProvider 的一个对象。{link}解释了每个键。",
+      "ledeLink": "主题指南",
+      "theme": "主题",
+      "scheme": "切换窗口的配色",
+      "dark": "深色颜色",
+      "auto": "反转",
+      "themeOwn": "主题自带",
+      "view": "视图",
+      "names": {
+        "standard": "默认",
+        "ledger": "Ledger",
+        "candy": "Candy",
+        "material": "Material",
+        "google": "Google",
+        "metro": "Metro",
+        "skeuomorphic": "Skeuomorphic",
+        "soft": "Soft",
+        "brutalist": "Brutalist",
+        "github": "GitHub",
+        "android": "Android",
+        "classic": "Classic",
+        "vaelOs": "Vael OS"
+      },
+      "usedTitle": "每种颜色用在哪里",
+      "usedHint": "指向一个键，它用到的每个地方都会变成粉色。按下即可保持粉色。",
+      "sourceTitle": "主题源码",
+      "sourceBody": "这是主题的完整文件。复制到你的应用中，改你需要的部分。",
+      "app": "应用",
+      "components": "所有组件"
+    },
+    "builder": {
+      "title": "主题构建器",
+      "lede": "在浏览器中构建 vael-ui 主题：从画廊中的主题或从零开始，修改颜色、字体以及任意组件的任意部件，然后复制主题对象。",
+      "controls": "主题设置",
+      "editing": "要编辑的配色",
+      "light": "浅色",
+      "dark": "深色",
+      "startFrom": "起点",
+      "edited": "已编辑",
+      "undo": "撤销",
+      "redo": "重做",
+      "resetTo": "恢复为 {name}",
+      "inspect": "检查：点击预览中的任意部件来设置样式",
+      "inspectShort": "检查",
+      "inspectHint": "点击组件来设置样式；按住 Alt 可选中具体部件。按 Esc 退出。",
+      "code": "代码",
+      "share": "分享",
+      "linkCopied": "链接已复制",
+      "codeBody": "把它传给应用根部的 <code>ConfigProvider</code>。",
+      "tabs": {
+        "tokens": "令牌",
+        "components": "组件",
+        "advanced": "高级"
+      },
+      "preview": {
+        "label": "预览",
+        "app": "应用",
+        "components": "全部组件",
+        "component": "已选",
+        "none": "此组件在这里没有预览。它的规则仍会在所有使用它的地方生效。",
+        "loading": "正在加载预览"
+      },
+      "note": {
+        "light": "浅色值。深色模式会自动由此反转中性色。",
+        "dark": "深色值。只在反转后的颜色不合适时设置。"
+      },
+      "brand": "品牌",
+      "neutrals": "页面与文字",
+      "shape": "形状",
+      "type": "字体",
+      "depth": "层次",
+      "radius": "圆角半径",
+      "fontSize": "文字大小",
+      "font": "字体",
+      "fonts": {
+        "system": "系统",
+        "humanist": "人文",
+        "geometric": "几何",
+        "rounded": "圆体",
+        "serif": "衬线",
+        "mono": "等宽",
+        "custom": "自定义"
+      },
+      "shadows": {
+        "flat": "平面",
+        "soft": "柔和",
+        "raised": "浮起",
+        "hard": "硬朗",
+        "default": "库的默认"
+      },
+      "keys": {
+        "success": "确认、成功标签和进度。",
+        "warning": "警告和警告标签。",
+        "info": "提示和信息标签。",
+        "radius": "所有圆角。小形状在此基础上保留各自的级差。"
+      },
+      "reset": "重置 {key}",
+      "contrastOn": "在 {on} 上的对比度",
+      "tokens": {
+        "pick": "使用主题变量",
+        "own": "此主题的变量",
+        "colour": "颜色",
+        "shape": "形状",
+        "motion": "动效"
+      },
+      "properties": {
+        "colour": "颜色",
+        "border": "边框和轮廓",
+        "depth": "层次",
+        "type": "字体",
+        "space": "间距和尺寸",
+        "motion": "动效",
+        "other": "其他"
+      },
+      "rule": {
+        "find": "查找组件",
+        "part": "部件",
+        "scope": "适用于",
+        "state": "状态",
+        "layer": "图层",
+        "always": "所有变体和尺寸",
+        "variant": "变体",
+        "size": "尺寸",
+        "rest": "常态",
+        "states": "状态",
+        "settings": "用户设置",
+        "element": "元素",
+        "emptyHere": "这里还没有设置。请在下方添加属性。",
+        "empty": "还没有属性。",
+        "add": "添加属性",
+        "valueHint": "任意 CSS 值",
+        "remove": "移除 {name}",
+        "inComponent": "{name} 中已设置",
+        "start": "在上方选择一个组件，或按<strong>检查</strong>后点击预览中的任意内容。",
+        "styled": "此主题已设置样式"
+      },
+      "scheme": {
+        "title": "配色方案",
+        "follow": "跟随页面",
+        "hint": "选择浅色或深色后，无论页面是哪种配色，主题都只以该配色显示：适合只为一种配色设计的外观。"
+      },
+      "vars": {
+        "title": "变量",
+        "hint": {
+          "light": "主题自己的值，供部件通过 var() 引用。",
+          "dark": "主题自有变量的深色值。它们不会自动反转，请在这里逐个设置。"
+        },
+        "add": "添加变量（--name）",
+        "empty": "还没有变量。"
+      },
+      "keyframes": {
+        "title": "关键帧",
+        "hint": "具名动画，用于部件的 <code>animation</code>。每个 provider 的名称互不影响。",
+        "remove": "移除 {name}",
+        "step": "步骤：from、to 或 50%",
+        "name": "名称，例如 shine"
+      },
+      "add": "添加",
+      "tour": {
+        "replay": "查看导览",
+        "start": {
+          "title": "从主题开始",
+          "body": "选择画廊中的任意主题，或选择默认以使用原样的 vael-ui。之后的每次修改都可以撤销。"
+        },
+        "tabs": {
+          "title": "令牌、组件、高级",
+          "body": "令牌包含颜色、形状、字体和层次。在组件中，可以为任意组件的任意部件、任意状态设置样式。高级中是你自己的变量和关键帧。"
+        },
+        "inspect": {
+          "title": "指向它",
+          "body": "按下检查（或 I 键），点击预览中的任意内容即可打开它的规则。按住 Alt 可选中具体部件。"
+        },
+        "scheme": {
+          "title": "浅色与深色",
+          "body": "这个开关决定预览显示的配色，以及修改写入哪一套。深色会自动反转中性色，只需设置看起来不对的部分。"
+        },
+        "code": {
+          "title": "主题就是代码",
+          "body": "每次修改都会写入同一个带类型的对象。把它复制到应用的 ConfigProvider 中。"
+        },
+        "share": {
+          "title": "分享",
+          "body": "链接中包含整个主题，打开它的人会得到同样的主题，可直接编辑。"
+        },
+        "shuffle": {
+          "title": "一个起点",
+          "body": "随机配色保留当前外观和你的修改，只换一个品牌色（R）。随机风格从配色到圆角生成全新的主题（Shift R）。起点列出图库中的每个主题和每种风格。"
+        }
+      },
+      "shuffle": {
+        "label": "随机配色",
+        "done": "新的{style}主题",
+        "undo": "再随机一次，或按 {keys} 返回。",
+        "styles": {
+          "soft": "柔和",
+          "crisp": "利落",
+          "editorial": "编辑",
+          "playful": "活泼",
+          "brutalist": "粗野",
+          "terminal": "终端"
+        },
+        "group": "随机一种风格",
+        "random": "随机：{style}",
+        "colourTip": "新配色，外观不变",
+        "style": "随机风格",
+        "styleTip": "全新的风格和配色",
+        "recoloured": "{name} 的新配色"
+      },
+      "editor": {
+        "label": "theme.ts（可编辑）",
+        "error": "第 {line} 行：{message}",
+        "hint": "查看建议。输入时即时生效。"
+      },
+      "startGallery": "图库主题",
+      "editComponent": "设置 {name} 的样式"
+    },
+    "reference": {
+      "title": "主题参考",
+      "intro": "本页列出主题能为每个组件设置样式的内容：部件、状态，以及变体和尺寸的取值。组件的键是它的 camelCase 名称，比如 <code>datePicker</code>。",
+      "filter": "按组件或部件筛选",
+      "empty": "没有匹配“{query}”的组件或部件。",
+      "parts": "部件",
+      "states": "状态",
+      "variants": "变体",
+      "sizes": "尺寸"
+    }
   },
   "taxonomy": {
     "actions": "行动",
@@ -440,6 +936,8 @@
     "usePopoverService": "通过代码而非模板将任意组件作为锚定弹出层打开。它的结果 Promise 以弹出层关闭时的值进行解析。用于从函数中打开的弹出层。",
     "useToast": "可在应用任意位置显示 toast 通知，提供各变体的快捷方法，以及一个将加载中 toast 切换为成功或失败的 Promise 辅助函数。用于不应打断页面的反馈。",
     "useTour": "Tour 背后的步骤与分组导航，以无头状态的形式提供，不含 DOM 或渲染。用它构建你自己的导览。",
+    "useOverlayState": "告诉你是否有 vael-ui 浮层打开，以及是否有模态浮层覆盖页面。用它暂停你自己的键盘快捷键，或在遮罩下改变浏览器栏的颜色。",
+    "useHistoryEntry": "让返回手势关闭你自己的面板，而不是离开页面，与浮层共用同一个栈。用于手机上的自定义列表或面板。",
     "useAsyncLoading": "追踪你通过它运行的每一个异步任务，直到全部完成前都保持加载状态。用于多个请求共用一个加载状态。",
     "useNumberFormat": "用相同的选项按语言环境格式化和解析数字，使输入文本与格式化后的显示始终一致。用于你自己的数字字段，或让 AnimatedNumber 使用相同的格式。",
     "useColorScheme": "在浅色、深色和跟随系统模式之间切换，还可以让新配色从点击处呈圆形扩散。用于主题切换，传入你自己的存储函数即可记住选择。",
@@ -462,7 +960,17 @@
     "usePanZoom": "在框内平移、捏合和缩放内容：图片、地图、图表。用手指或鼠标拖动，双指捏合，双击缩放。",
     "useDragSelect": "在框内空白处拖动，选中选框碰到的内容。Shift 追加，Ctrl 或 Cmd 切换，选框还可以像弹簧一样伸展。",
     "useDrag": "松手时决定去向的拖动：元素跟随指针，松手后按你返回的位置移动，弹簧保留甩出的速度。适用于卡片堆叠和滑动关闭。",
-    "useScrollLength": "页面或容器可滚动的距离（px），以 ref 形式提供。会随内容增减而更新。"
+    "useScrollLength": "页面或容器可滚动的距离（px），以 ref 形式提供。会随内容增减而更新。",
+    "useScrollVelocity": "页面或容器的滚动速度（px/秒），以 ref 返回。滚动停止后回到 0。",
+    "useSlider": "把拖动或方向键变成轨道上的一个值或一个范围，用于 Slider 画不出的你自己的进度拖条或范围选择器。",
+    "useListbox": "在焦点留在触发器或输入框上时跟踪当前选项，用于具有 Select 键盘行为的你自己的 select 或 combobox。",
+    "useResizable": "通过拖动手柄或方向键调整面板大小，用于手柄与面板分开的侧边栏、分栏视图或窗口。",
+    "useDock": "放大指针附近的项目并把相邻项推开，用于你自己标记的放大式 Dock 或工具栏。",
+    "useSwipeReveal": "把一行向侧边拖开，露出其后的操作，用于你自己标记的滑动删除或归档行。",
+    "useSheetDrag": "在吸附点之间拖动面板，向下轻扫即可关闭，用于你自己的底部面板。",
+    "useCollapse": "把你的任意元素展开或收起到内容高度，节奏取自你自己的 CSS 过渡。",
+    "usePopover": "定位一个由你自己打开的面板，按 Escape 或在外部按下时关闭，用于你自己标记的锚定面板。",
+    "usePullToRefresh": "从顶部向下拉动列表，松手时运行你的刷新，用于带你自己指示器的下拉刷新。"
   },
   "autoImport": {
     "bundlersIntro": "unplugin-vue-components 支持 Vite、Webpack、Rollup、esbuild 和 Rspack。解析器是一个普通函数，因此在所有这些工具中的表现都相同。",
@@ -496,7 +1004,7 @@
     "appSetupIntro": "该模块不会挂载宿主组件。请在 app.vue 中将你要用到的宿主各挂载一次。{link}介绍了每个宿主的作用。",
     "appSetupIntroLink": "全局设置",
     "composablesIntro": "<code>toast()</code>、<code>openDialog()</code> 等组合式函数不会自动导入。请从 <code>'vael-ui'</code> 导入，使用 Vapor 变体时从 <code>'vael-ui/vapor'</code> 导入：",
-    "directivesIntro": "模块会为你注册 <code>v-animate</code>，但不会注册 <code>v-tooltip</code>、<code>v-scroll-mask</code> 和 <code>v-hover-indicator</code>。请在插件中注册这些指令。使用 Vapor 变体时，从 <code>'vael-ui/vapor'</code> 导入：",
+    "directivesIntro": "模块会为你注册 <code>v-animate</code>，但不会注册 <code>v-tooltip</code>、<code>v-scroll-mask</code>、<code>v-truncate</code> 和 <code>v-hover-indicator</code>。请在插件中注册这些指令。使用 Vapor 变体时，从 <code>'vael-ui/vapor'</code> 导入：",
     "setupTitle": "设置",
     "title": "努克斯特",
     "vaporIntro": "设置 <code>variant: 'vapor'</code> 即可使用 <code>vael-ui/vapor</code>，与 <code>vael-ui/resolver</code> 的选项相同。模块会自动开启 Nuxt 的 <code>vue.vapor</code>。需要 Nuxt 4.6 或更高版本以及 Vue 3.6。请将 Vue 固定为“入门”中给出的确切版本。",
@@ -516,13 +1024,18 @@
     "otherAgentsTitle": "其他代理",
     "sourceIntro": "这些技能的源码位于 {link}，其中也说明了如何在 vael-ui 的发布周期之外更新它们。",
     "sourceTitle": "来源",
-    "title": "AI 智能体技能",
+    "title": "编程智能体技能",
     "whatsIncludedIntro": "一份简洁的顶层指南和一份完整参考，由与本文档站点相同的数据生成：",
     "whatsIncludedTitle": "包含内容",
     "skillsTitle": "这些技能",
     "skillsIntro": "安装你用到的即可。每个只做一件事：",
     "uiBody": "安装配置（VDOM 与 Vapor 构建、自动导入、Nuxt、SSR）、每个组件准确的 props、插槽和事件、主题，以及命令式组合式函数。",
     "motionBody": "一切会动的东西。它先判断某物是否该动画，再选择工具：组件的 motion prop、v-animate、实时值、useDrag 和 useWheel 等手势，或你自己的动画库。请与 vael-ui 一起安装。",
+    "themeBody": "编写或修改主题：在 ConfigProvider 上传入一个带类型的对象，设置品牌色、深色模式和任意组件的各个部分。它能还原某个产品或描述的风格，也不会改动使用默认主题的应用。",
+    "experimentalTitle": "实验性",
+    "experimental": "实验性",
+    "agentGuide": "Agent UI 指南",
+    "agentBody": "用 vael-agent 让 AI 助手在你的应用中构建界面：安装、共享的界面定义、服务端工具、可撤销的操作以及聊天中的界面。",
     "formBody": "使用 vael-form 的表单：模式、绑定输入、错误、列表与步骤、服务端错误、翻译消息和测试。",
     "otherAgentsPick": "从列表中选择，或按名称安装其中一个：",
     "includedForms": "完整的 vael-form API，以及列表、步骤、服务端错误和从 vee-validate 迁移的指南"
@@ -623,7 +1136,9 @@
       "useScrollProgress": "0 到 1 的滚动进度，用于跟随滚动的动效。",
       "settled": "在测试中等待动画结束。",
       "useHoverIndicator": "滑动的悬停高亮，用于你自己的列表。",
-      "useTabIndicator": "Tabs 和 SelectButton 背后的滑动指示器。"
+      "useTabIndicator": "Tabs 和 SelectButton 背后的滑动指示器。",
+      "useScrollLength": "能滚动的距离，单位为 px。",
+      "useScrollVelocity": "滚动速度（px/秒）。"
     },
     "nav": {
       "motion": "动效",
@@ -849,6 +1364,10 @@
           "title": "可以动画的属性",
           "body": "除了 <code>x</code>、<code>y</code>、<code>scale</code>、<code>rotate</code>、3D 旋转和 <code>opacity</code>，外观可以包含任何可动画的 CSS 属性：<code>color</code>、模糊之类的 <code>filter</code>、用于擦除效果的 <code>clipPath</code>，以及你自己的自定义属性。纯数字表示 px，<code>rotate</code> 中表示度。移动请用 transform 和不透明度；颜色、模糊和裁剪只用于细微点缀。"
         },
+        "pseudo": {
+          "title": "伪元素",
+          "body": "<code>'::before'</code> 和 <code>'::after'</code> 动画元素的 <code>::before</code> 和 <code>::after</code>：用在 <code>v-animate</code> 的 <code>animate</code>、<code>states</code> 和 <code>progress</code> 中，以及组件 <code>states</code> 的某个部件里。动效只负责移动伪元素，绘制在别处：用你的 CSS，通过元素或组件上的类名；或者用主题的 <code>'::after'</code>，作用于组件的每个实例。下面每次按下按钮，都会在它的类名绘制的 <code>::after</code> 上播放一次脉冲。实时值在这里同样可用，可以精确跟随，也可以借助弹簧，就像卡片的聚光灯跟随指针那样。对于不是独立属性的值，比如渐变的中心，在元素上设置一个 CSS 变量，并在伪元素的 CSS 中读取它。进入、离开和布局移动不会作用到伪元素。"
+        },
         "turn": {
           "title": "3D 翻转",
           "body": "<code>rotateX</code> 和 <code>rotateY</code> 让元素朝向你或远离你转动，<code>perspective</code> 决定看起来有多深：翻转卡片就是 <code>animate: {'{'} rotateY: flipped ? 180 : 0, perspective: 800 {'}'}</code>。<code>skewX</code> 和 <code>skewY</code> 让它倾斜，<code>scaleX</code> 和 <code>scaleY</code> 只缩放一个轴，比如从底部长出来的柱条。<code>scaleZ</code> 只缩放深度，在 <code>perspective</code> 下可见。"
@@ -863,7 +1382,7 @@
         },
         "fromCode": {
           "title": "从代码中",
-          "body": "对于由事件触发的动效，比如输入了错误的代码或把商品加入购物车，<code>animate(el, values, options)</code> 会在代码中播放与 <code>v-animate</code> 相同的值和时序，并把终点留作元素自身的样式。可以用 await 等待它，或用 <code>pause()</code>、<code>reverse()</code>、<code>time</code> 和 <code>speed</code> 控制它。<code>useAnimate(useTemplateRef('row'))</code> 把选择器限定在一个元素内，并在组件卸载时停止它启动的动画。它遵循应用的弹簧、<code>motion: false</code> 和减弱动态效果设置。要按顺序播放多个，传入一个步骤列表（见编排）。"
+          "body": "对于由事件触发的动效，比如输入了错误的代码或把商品加入购物车，<code>animate(el, values, options)</code> 会在代码中播放与 <code>v-animate</code> 相同的值和时序，并把终点留作元素自身的样式。可以用 await 等待它，或用 <code>pause()</code>、<code>reverse()</code>、<code>time</code> 和 <code>speed</code> 控制它。<code>useAnimate(useTemplateRef('row'))</code> 把选择器限定在一个元素内，并在组件卸载时停止它启动的动画。它遵循应用的弹簧、<code>motion: false</code> 和减弱动态效果设置。要动画元素的 <code>::before</code> 或 <code>::after</code>，加上 <code>pseudoElement: '::after'</code>：它从伪元素在屏幕上的值开始，终点会保留，直到后一次调用替换它。要按顺序播放多个，传入一个步骤列表（见编排）。"
         },
         "tween": {
           "title": "补间一个数字",
@@ -891,7 +1410,7 @@
         },
         "shake": {
           "title": "校验失败",
-          "body": "数组会在状态开启时播放一次：<code>invalid: {'{'} root: {'{'} x: [0, -8, 8, -4, 4, 0] {'}'} {'}'}</code> 会在字段每次变为无效时晃动它。"
+          "body": "数组会在状态开启时播放，并停留在最后一帧，直到状态关闭后再平滑回到原样。它总会播放到结尾，所以轻点一下也能看到完整效果。<code>invalid: {'{'} root: {'{'} x: [0, -8, 8, -4, 4, 0] {'}'} {'}'}</code> 会在字段每次变为无效时晃动它。"
         },
         "toggle": {
           "title": "展开、选中、按下",
@@ -1066,7 +1585,7 @@
         },
         "filters": {
           "title": "滤镜",
-          "body": "<code>filters</code> 为 <code>ConfigProvider</code> 放到页面上的 SVG 滤镜命名，其中的任何元素都能用 <code>filter: url(#名称)</code> 使用它。goo（<code>{'{'} blur: 8, contrast: [18, -7] {'}'}</code>）会让形状在相接处融在一起。"
+          "body": "<code>filters</code> 为 <code>ConfigProvider</code> 放到页面上的 SVG 滤镜命名，其中的任何元素都能用 <code>filter: url(#名称)</code> 使用它。goo（<code>{'{'} blur: 8, contrast: [18, -7] {'}'}</code>）会让形状在相接处融在一起。 设置 <code>crisp: true</code> 会在上面重新绘制元素，形状照样相融，里面的图标和文字保持清晰。"
         },
         "parse": {
           "title": "来自代码之外的风格",
@@ -1612,6 +2131,670 @@
       }
     }
   },
+  "agentDocs": {
+    "nav": {
+      "agent": "Agent UI",
+      "overview": "概览"
+    },
+    "mode": "由用户的请求生成的界面",
+    "eyebrow": "vael-agent",
+    "title": "Agent UI",
+    "lede": "vael-agent 让你的 Vue 应用中的 AI 助手用可操作的界面来回复：可排序的表格、可拖动的日历、能保存的设置表单。模型以 JSON 编写每个界面。vael-agent 用 vael-ui 和你自己的组件渲染它，通过你的 API 加载数据，并在用户点击时运行你的代码。",
+    "stepsTitle": "请求如何变成界面",
+    "steps": [
+      "用户向你的助手提出请求，例如“显示本周待处理的预订”。",
+      "模型调用 <code>render_a2ui</code> 工具，以 JSON 描述界面：要显示的组件，以及每个组件需要的数据行。",
+      "vael-agent 检查 JSON。如果有错误，模型会在同一轮中修正。",
+      "<code>AgentScreen</code> 在 JSON 流式到达时渲染界面，并用你自己的 API 调用返回的数据行填充它。模型从未看到这些数据行。",
+      "用户点击按钮或拖动条形时，你的代码保存修改，界面随之更新。"
+    ],
+    "quickTitle": "查看模型编写的界面",
+    "quickBody": "模型为一家小型酒店编写了这个界面。本页把模型的 JSON 流式传给 <code>AgentScreen</code>，并传入示例预订。拖动条形可以修改客人的日期：页面会保存修改，toast 提供 Undo。",
+    "setup": {
+      "title": "设置",
+      "intro": "你需要添加一个共享文件、服务器上的一个工具，以及页面上的一个组件。",
+      "install": "安装 vael-agent。它需要 vael-ui 0.6 或更高版本。",
+      "shared": "在服务器和页面都导入的文件中描述你的数据和 action。",
+      "server": "把工具和提示词提供给模型。",
+      "page": "用 <code>AgentScreen</code> 渲染每个界面。传入页面已加载的数据行，并用你自己的代码保存 action。"
+    },
+    "why": {
+      "title": "vael-agent 提供什么",
+      "items": [
+        "<strong>你自己的组件</strong>：注册日历或你已经做好的任何其他视图，模型就能把它放到界面上，其全部功能和权限检查保持不变。",
+        "<strong>数据留在你的应用中</strong>：模型按数据源名称和筛选条件请求数据行。<code>AgentScreen</code> 通过你自己的 API 调用填充它们，并沿用这些调用已有的权限检查。",
+        "<strong>经过检查的界面</strong>：每个界面在出现前都会被检查，包括设计规则，例如一个标题、一个主按钮、输入前不显示错误。模型会在同一轮中修复未通过的项。",
+        "<strong>类型安全</strong>：数据源或 action 名称拼写错误会导致类型检查失败。",
+        "<strong>没有生成的代码</strong>：界面是由已知组件渲染的 JSON，因此浏览器中只运行你自己的代码。",
+        "<strong>开放标准</strong>：界面是来自 <code>render_a2ui</code> 工具的 A2UI 消息，因此任何模型和任何 agent 库都能生成。渲染器可用于 VDOM 和 Vapor 应用。"
+      ]
+    },
+    "tourTitle": "指南章节",
+    "card": {
+      "start": "描述你的应用，把工具提供给模型，并渲染它编写的界面。",
+      "data": "描述你的数据，并传入页面已加载的数据行。",
+      "actions": "保存用户在界面上做出的修改，并用 toast 提供 Undo。",
+      "components": "让模型把你自己的组件放到界面上。",
+      "chat": "在聊天中显示界面：较早的界面折叠，任何一个都可以展开为全屏。",
+      "api": "defineCatalog 和 AgentScreen 的每个选项。",
+      "how": "vael-agent 检查什么、如何渲染组件，以及不包含什么。"
+    },
+    "chapters": {
+      "eyebrow": "Agent UI 指南 · 第 {n} 章，共 {total} 章",
+      "start": {
+        "title": "开始使用",
+        "intro": "设置分三步：描述你的应用，把工具提供给模型，并渲染它编写的界面。",
+        "install": {
+          "title": "安装包",
+          "body": "在使用 vael-ui 0.6 或更高版本的应用中安装 vael-agent。"
+        },
+        "describe": {
+          "title": "描述你的应用",
+          "body": "<code>defineCatalog</code> 列出你的数据源和用户可以执行的 action。把它放在服务器和页面都导入的文件中。"
+        },
+        "server": {
+          "title": "把工具提供给模型",
+          "body": "把 <code>catalog.tool</code> 添加到 agent 的工具中，并以 <code>catalog.check</code> 作为它的处理函数。把 <code>catalog.prompt()</code> 添加到它的系统提示词中：它会向模型介绍组件、你的数据源和你的 action。"
+        },
+        "page": {
+          "title": "渲染界面",
+          "body": "为每次工具调用渲染一个 <code>AgentScreen</code>。向它传入流式到达的调用参数、每个数据源的数据行，以及 action 的处理函数。"
+        },
+        "vapor": {
+          "title": "在 Vapor 应用中使用",
+          "body": "在 Vapor 应用中，从 <code>vael-agent/vapor</code> 导入。如果你的应用用 <code>vapor</code> 条件解析包（vael-ui 的 Vapor 配置就是这样），<code>vael-agent</code> 会自动选用 Vapor 构建。"
+        },
+        "lazy": {
+          "title": "它给应用增加了什么",
+          "body": "导入 vael-agent 几乎不会给应用增加任何体积，服务器也可以导入同一个文件。渲染器和 A2UI 库（gzip 后约 140 KB）会在第一次出现界面时下载。界面用到的每个 vael-ui 组件在第一次需要时下载，应用已经加载的组件不会重复下载。"
+        }
+      },
+      "data": {
+        "title": "你的数据",
+        "intro": "模型从不查看你的数据行。它按数据源名称请求数据，并附带筛选、分组和排序，<code>AgentScreen</code> 用你传入的数据行回答。",
+        "sources": {
+          "title": "描述你的数据源",
+          "body": "为每个数据源提供一行描述和它的字段。字段的类型是 <code>text</code>、<code>number</code>、<code>boolean</code>、<code>date</code>、<code>money</code> 或 <code>percent</code>。对于只有少数取值的字段，改为列出这些值，模型就能按它们筛选。"
+        },
+        "rows": {
+          "title": "传入你的数据行",
+          "body": "向 <code>AgentScreen</code> 提供每个数据源的数据行：页面已经加载的数组，或加载数据的函数。你的 API 决定用户可以看到什么。<code>AgentScreen</code> 在浏览器中筛选、分组、计数和排序数据行，并在数据行变化时更新界面。"
+        },
+        "live": {
+          "title": "会重新运行查询的筛选",
+          "body": "当控件写入某个查询的 <code>where</code> 所读取的路径时，界面会重新运行该查询。选择一个房间即可筛选表格。"
+        },
+        "large": {
+          "title": "大型表格",
+          "body": "函数会收到查询的筛选条件 <code>where</code>。把它们发送给你的 API，只加载匹配的数据行。"
+        }
+      },
+      "actions": {
+        "title": "保存",
+        "intro": "界面上的按钮、拖动和开关会发送 action。你的代码保存修改，界面随之更新。",
+        "define": {
+          "title": "列出你的 action",
+          "body": "在 <code>defineCatalog</code> 中为每个 action 命名，并说明它接收哪些值。模型只会使用你列出的 action。"
+        },
+        "handler": {
+          "title": "处理 action",
+          "body": "<code>AgentScreen</code> 会用 action 的名称和值调用你的 <code>&#64;action</code> 处理函数。用你现有的代码保存修改。处理函数完成后，界面会重新加载它的数据行。"
+        },
+        "undo": {
+          "title": "为可撤销的修改提供 Undo",
+          "body": "确认一个预订：修改会立即保存，toast 提供 Undo。危险按钮仍然需要确认对话框，vael-agent 的检查对此有要求。"
+        },
+        "settings": {
+          "title": "在设置变化时保存",
+          "body": "Switch、SelectButton 和 Rating 会在值变化后发送它们的 action，并附带新值。"
+        }
+      },
+      "components": {
+        "title": "你的组件",
+        "intro": "你已经做好的界面通常是对请求的最佳回答。注册你的组件，模型就能把它们放到界面上，其数据加载、编辑和权限检查保持不变。",
+        "define": {
+          "title": "描述你的组件",
+          "body": "在 <code>defineCatalog</code> 中列出每个组件。说明模型何时使用它，并用与字段相同的类型给出它的 props。"
+        },
+        "pass": {
+          "title": "传入 Vue 组件",
+          "body": "用相同的名称把组件提供给 <code>AgentScreen</code>。"
+        },
+        "live": {
+          "title": "界面上的已注册组件",
+          "body": "<code>RoomCard</code> 是本页上的普通 Vue 组件。界面选择组件和房间，组件自己加载并显示其余内容。"
+        },
+        "props": {
+          "title": "保持 props 精简",
+          "body": "模型以 JSON 编写 props，因此只放 ID 和选项。你的组件像在应用的其他位置一样加载自己的数据。"
+        }
+      },
+      "charts": {
+        "title": "图表与时间线",
+        "intro": "请求一张图表，模型就会用 vael-ui 的 <code>Chart</code> 绘制：柱状、折线、面积、横向条形和环形图，支持悬停、方向键和提示框，并使用你主题的颜色。时间线和日程则画在 <code>Canvas</code> 上。只需要你已经描述过的数据源；图表还需要在应用中安装 <code>{'@'}tanstack/charts</code>。",
+        "setup": {
+          "title": "模型需要什么",
+          "body": "图表由 <code>date</code>、<code>number</code> 和 <code>money</code> 类型的字段组成。模型按字段或按日期的周、月对行分组，计数或求和，再绘制结果。你的数据行不会发送给模型。"
+        },
+        "columns": {
+          "title": "柱状图",
+          "body": "每周、每月或每个类别的数量：一次分组查询加一个 <code>bar</code> 类型的 <code>Chart</code>。悬停在柱子上或使用方向键即可读取数值。"
+        },
+        "lines": {
+          "title": "折线图",
+          "body": "一个趋势，或同几周的几个度量：<code>line</code> 类型，<code>y</code> 列出字段，<code>names</code> 为它们命名。两条及以上会显示图例。"
+        },
+        "ranking": {
+          "title": "横向条形图",
+          "body": "排名，从大到小：<code>bar</code> 类型加 <code>horizontal</code>，按查询的排序显示。"
+        },
+        "timeline": {
+          "title": "时间线",
+          "body": "日期沿顶部排列，每个条目或每个名称占一行。一个日期占满整天，只有截止日期的任务显示为里程碑，带 <code>onChange</code> 的条形可以拖动到新日期。"
+        },
+        "colours": {
+          "title": "颜色",
+          "body": "单个系列在主题主色有色相时使用主色，为灰色时使用蓝色。多个系列按固定顺序使用八种颜色，并在浅色和深色模式下检查过色盲可辨性。设置 <code>--ui-chart-1</code> 到 <code>--ui-chart-8</code> 即可使用你自己的颜色；时间线的条形使用 <code>--a2-accent</code>。"
+        }
+      },
+      "chat": {
+        "title": "在聊天中",
+        "intro": "界面通常出现在对话中。把每个界面显示在请求它的消息下方，并让用户把它展开到整个窗口。",
+        "inline": {
+          "title": "最新的界面展开，较早的折叠",
+          "body": "最新的界面以内联方式显示。较早的界面折叠为标题并卸载，打开其中一个会用最新数据重新渲染它。展开会在全屏对话框中打开卡片。"
+        },
+        "expand": {
+          "title": "把界面展开到整个窗口",
+          "body": "展开后的视图是最大化的 <code>Dialog</code>。卡片带有 <code>v-animate</code> 的 <code>layoutId</code>，因此它会在聊天中的位置和对话框之间过渡。路由保持不变，聊天在对话框后面保持打开。"
+        },
+        "fold": {
+          "title": "为什么较早的界面会卸载",
+          "body": "每个界面都是由组件组成的完整页面。只保留最新的一个挂载，可以让长对话保持流畅。"
+        }
+      },
+      "api": {
+        "title": "API 参考",
+        "intro": "vael-agent 有一个函数和一个组件，都从 <code>vael-agent</code> 导入，Vapor 应用中则从 <code>vael-agent/vapor</code> 导入。服务器也可以导入它们：<code>AgentScreen</code> 只在第一次出现界面时才加载渲染器。",
+        "defineCatalog": {
+          "title": "defineCatalog()",
+          "body": "描述你的应用：它的数据源、action、你自己的组件，以及给模型的额外说明。它返回 <code>catalog</code>，供你的服务器和页面使用。"
+        },
+        "tool": {
+          "title": "catalog.tool",
+          "body": "<code>render_a2ui</code> 工具的定义：名称、给模型的描述和 JSON Schema。把它注册到你的 agent 库中。TanStack AI、OpenAI SDK 和 Anthropic SDK 都接受 JSON Schema。"
+        },
+        "check": {
+          "title": "catalog.check()",
+          "body": "按组件和设计规则检查一次工具调用。把它用作工具的处理函数，这样模型会读取错误并修正界面。"
+        },
+        "prompt": {
+          "title": "catalog.prompt()",
+          "body": "返回系统提示词：界面规则、组件、你的数据源和你的 action。<code>locale</code> 设置界面上标签的语言。"
+        },
+        "AgentScreen": {
+          "title": "AgentScreen",
+          "body": "渲染一个界面。<code>args</code> 接收工具调用的参数，可以是流式到达时的文本，也可以是对象。<code>data</code> 接收每个数据源的数据行，或加载它们的函数。<code>components</code> 接收你的 Vue 组件，<code>&#64;action</code> 接收每个 action 的名称和值。"
+        }
+      },
+      "how": {
+        "title": "工作原理",
+        "intro": "本章介绍 vael-agent 基于什么构建、检查什么，以及哪些内容留给你的应用。",
+        "standards": {
+          "title": "基于 A2UI 和 AG-UI",
+          "body": "界面是 <a href=\"https://a2ui.org\">A2UI</a> 1.0 消息，由 A2UI 参考库处理，工具遵循 AG-UI 的 <code>render_a2ui</code>。vael-agent 在此基础上补充了应用所需的部分：",
+          "items": [
+            "适用于 VDOM 和 Vapor 应用的 Vue 渲染器，所有组件共用一个桥接层",
+            "由 vael-ui 生成的目录，因此每个 prop、插槽和事件始终保持最新",
+            "查询，让数据行来自你的应用",
+            "你自己的组件与 vael-ui 的组件并列使用",
+            "每个界面都必须通过的设计检查"
+          ]
+        },
+        "catalog": {
+          "title": "组件目录",
+          "body": "目录列出每个 vael-ui 组件，其中 props 为值或数据路径，v-model 为双向绑定，事件为 action。vael-agent 增加了页面部件：Page、Panes、Stat，以及带有 Bar、Label 和 Line 的 Canvas，用于时间线和热力图。"
+        },
+        "checks": {
+          "title": "设计检查",
+          "body": "vael-agent 先按目录检查每个界面的结构，再应用设计规则，每个失败项都会指出修复方法。规则包括：",
+          "items": [
+            "每个界面一个标题和一个主按钮",
+            "表单和设置使用较窄的宽度",
+            "用户输入前不显示错误",
+            "危险按钮只出现在确认对话框内",
+            "卡片内不再嵌套卡片",
+            "需要选择项的 action 在有选择项之前保持禁用"
+          ]
+        },
+        "render": {
+          "title": "组件如何渲染",
+          "body": "<code>AgentScreen</code> 读取每个组件，根据界面的数据解析它的值，用 v-model 绑定双向值，把 action 绑定为监听器，然后渲染 vael-ui 组件，并把它的子项放入插槽。同一个桥接层渲染每个组件。"
+        },
+        "limits": {
+          "title": "vael-agent 不包含什么",
+          "body": "这些内容有意留在界面之外：",
+          "items": [
+            "运行代码：界面是由已知组件渲染的数据",
+            "收集密码、验证码或文件：把它们放在你自己的表单中",
+            "显示模型编造的数字：每个数字都来自查询"
+          ]
+        }
+      }
+    }
+  },
+  "chartDocs": {
+    "nav": {
+      "charts": "图表",
+      "overview": "概览"
+    },
+    "mode": "柱状图、折线图、面积图和饼图",
+    "eyebrow": "Chart",
+    "title": "图表",
+    "lede": "<code>Chart</code> 用你已有的数据行绘制柱状图、折线图、面积图、饼图和环形图。一个 chart 对象说明要画什么，它的键会根据你的数据自动补全。颜色、字体和动效来自你的主题，提示框跟随悬停和焦点，数据变化时每个图形都会移动到新位置。",
+    "howTitle": "工作原理",
+    "steps": [
+      "把数据行作为 <code>data</code> 传入：每个 x 值一个对象，例如 &#123; day: 'Mon', nights: 14 &#125;。",
+      "选择一个 <code>type</code>，并指定要绘制的键：柱状图、折线图和面积图用 <code>x</code> 和 <code>y</code>，饼图用 <code>name</code> 和 <code>value</code>。编辑器会根据数据行提示可用的键，并标出拼写错误。",
+      "TanStack Charts 计算比例尺、坐标轴和图形。Chart 用 vael-ui 的颜色和弹簧动画绘制它们，并加上图例、提示框和键盘焦点。"
+    ],
+    "setup": {
+      "title": "设置",
+      "install": "安装 vael-ui 和负责排布每张图表的 TanStack Charts。不使用图表的应用只需要 vael-ui。",
+      "first": "导入 <code>Chart</code>，并传入一个 chart 对象：类型、数据行和要绘制的键。<code>aria-label</code> 为屏幕阅读器提供图表名称。"
+    },
+    "exampleTitle": "仪表盘",
+    "exampleBody": "基于同一组数据行的两个图表和两个总数。切换时间范围：柱和线会移动到新位置，数字会计数到新的总数。",
+    "why": {
+      "title": "为什么选择 Chart",
+      "items": [
+        "<strong>一个对象</strong>：柱状、折线、面积、饼图和环形图，无论分组还是堆叠，都由一个带类型的 chart 对象描述，其字段随类型变化。",
+        "<strong>你的主题</strong>：系列依次使用 <code>--ui-chart-1</code> 到 <code>--ui-chart-8</code>，<code>--ui-chart-1</code> 跟随你的品牌色，深色模式跟随应用。",
+        "<strong>随数据而动</strong>：图表滚动进入视图时，柱子依次升起。新数据到来时，每个图形以弹簧动画从当前位置移动到目标位置。",
+        "<strong>默认无障碍</strong>：绘图区是带标签的图像，方向键可在数据点之间移动，提示框变化时会被朗读。",
+        "<strong>可扩展</strong>：当 props 无法表达某个图表时，传入 TanStack Charts 的 <code>definition</code>，保持相同的外观和动效。"
+      ]
+    },
+    "tourTitle": "指南",
+    "card": {
+      "types": "柱状、分组、堆叠、横向条形、折线、面积、饼图和环形图。",
+      "data": "数据行、系列名称和颜色，以及数值格式化。",
+      "tooltip": "默认提示框、自定义内容和键盘操作。",
+      "style": "品牌色、系列颜色、部件和主题。",
+      "motion": "入场动画、新数据和静态绘制。",
+      "extreme": "实时数据流、排名赛跑、整年数据和最糟糕的数据。",
+      "definition": "TanStack Charts 能描述的任何图表。",
+      "api": "Props、插槽、动效选项、部件和 CSS 变量。"
+    },
+    "chapters": {
+      "eyebrow": "图表指南 · 第 {n} 章，共 {total} 章",
+      "types": {
+        "title": "图表类型",
+        "intro": "<code>type</code> 字段决定图表类型，其他字段随之变化。柱状图、折线图和面积图使用 <code>x</code> 和 <code>y</code>；饼图或环形图使用 <code>name</code> 和 <code>value</code>。",
+        "columns": {
+          "title": "柱状图",
+          "body": "<code>type: 'bar'</code> 搭配 <code>y</code> 中的一个键，为每一行绘制一根柱子。"
+        },
+        "grouped": {
+          "title": "分组柱状图",
+          "body": "<code>y</code> 中有多个键时，它们在每组中并排显示，绘图区上方显示图例。"
+        },
+        "stacked": {
+          "title": "堆叠柱状图",
+          "body": "<code>stacked: true</code> 将各系列叠放在一起，因此每根柱子的顶部就是总数。"
+        },
+        "across": {
+          "title": "横向条形图",
+          "body": "<code>horizontal: true</code> 让条形从左侧伸出，适合名称较长的排名。"
+        },
+        "lines": {
+          "title": "折线图",
+          "body": "<code>type: 'line'</code> 为 <code>y</code> 中的每个键绘制一条线。<code>x</code> 中使用 <code>Date</code> 会得到时间轴，使用数字则得到线性轴。"
+        },
+        "area": {
+          "title": "面积图",
+          "body": "<code>type: 'area'</code> 填充线下方的区域，适合展示单个指标随时间的变化。"
+        },
+        "stackedArea": {
+          "title": "堆叠面积图",
+          "body": "设置 <code>stacked: true</code> 后，每个面积叠在前一个之上，顶部边缘就是总数。"
+        },
+        "donut": {
+          "title": "饼图和环形图",
+          "body": "<code>type: 'pie'</code> 或 <code>'donut'</code> 为每一行绘制一个扇区：<code>name</code> 是它的标签，<code>value</code> 决定它的大小。值为零或负数的行会被忽略。扇区按行的顺序使用 <code>--ui-chart-1</code> 到 <code>--ui-chart-8</code>。悬停或聚焦某个扇区时，其他扇区会变暗。"
+        }
+      },
+      "points": {
+        "title": "点",
+        "intro": "把每个值放到一个位置上的图表：每行一个点、每对分类一个格子，或每个聚集区一个六边形。",
+        "scatter": {
+          "title": "散点图",
+          "body": "设置 <code>type: 'scatter'</code>，<code>x</code> 用数字或日期，<code>y</code> 用数字。<code>by</code> 为每个分组赋予各自的颜色和图例项，<code>trend</code> 为每个分组绘制一条最小二乘拟合线。"
+        },
+        "bubble": {
+          "title": "气泡图",
+          "body": "添加 <code>size</code>，按第三个值缩放每个点。点的面积与值成正比，所以大一倍的气泡代表多一倍的量。"
+        },
+        "heatmap": {
+          "title": "热力图",
+          "body": "设置 <code>type: 'heatmap'</code>，<code>x</code> 和 <code>y</code> 用分类，<code>value</code> 用数字。每个单元格取第一种图表颜色的一个深浅，值低时浅、值高时深，图例显示每种深浅从哪里开始。"
+        },
+        "hexbin": {
+          "title": "六边形分箱图",
+          "body": "点太多、无法逐个绘制时，设置 <code>type: 'hexbin'</code>，<code>x</code> 和 <code>y</code> 用数字。每个六边形统计其中的点数，颜色深浅表示数量。"
+        }
+      },
+      "distributions": {
+        "title": "分布",
+        "intro": "展示数值如何分布的图表：大多数值落在哪里、范围有多广，以及各分组之间的比较。",
+        "histogram": {
+          "title": "直方图",
+          "body": "设置 <code>type: 'histogram'</code>，<code>value</code> 用数字。Chart 把数值分成等宽的区间并分别计数；<code>bins</code> 指定大约多少个区间，<code>by</code> 在每个区间内按分组堆叠颜色。"
+        },
+        "box": {
+          "title": "箱线图",
+          "body": "设置 <code>type: 'box'</code>，<code>value</code> 用数字，<code>by</code> 用分组。每个箱子覆盖中间一半的数值，并在中位数处画一条线；须线延伸到该跨度的 1.5 倍，超出的值用点标出。<code>horizontal</code> 让箱子横向排列。"
+        },
+        "violin": {
+          "title": "小提琴图",
+          "body": "设置 <code>type: 'violin'</code> 并提供 <code>value</code> 和 <code>by</code>，可以看到箱线图隐藏的形状，比如两个峰。每个高度上的宽度对应该处值的数量，短线标出中位数。"
+        },
+        "ridgeline": {
+          "title": "山脊图",
+          "body": "设置 <code>type: 'ridgeline'</code> 并提供 <code>value</code> 和 <code>by</code>，在同一个轴上比较多个分组。每个分组占一行，按其在 <code>data</code> 中首次出现的顺序排列，曲线会稍微伸入上一行。"
+        },
+        "density": {
+          "title": "密度图",
+          "body": "设置 <code>type: 'density'</code>，<code>x</code> 和 <code>y</code> 用数字。叠在点上方的阴影环显示点密集的位置，越靠近每个聚集区中心颜色越深。<code>format</code> 决定 <code>y</code> 值的写法，<code>xFormat</code> 决定 <code>x</code> 值的写法。"
+        }
+      },
+      "ranges": {
+        "title": "范围与变化",
+        "intro": "展示一个值从哪里开始、到哪里结束，总数如何累积，以及两个系列之间差距的图表。",
+        "waterfall": {
+          "title": "瀑布图",
+          "body": "每个 <code>x</code> 一根柱子，从上一根结束的位置开始，按其 <code>value</code> 移动：上升为绿色，下降为红色。最后一根柱子显示总计；<code>total</code> 可为它改名，<code>false</code> 则不显示它。"
+        },
+        "candlestick": {
+          "title": "K 线图",
+          "body": "每个 <code>x</code> 一根 K 线：实体从 <code>open</code> 到 <code>close</code>，影线从 <code>low</code> 到 <code>high</code>。周期收盘走高时为绿色，收盘走低时为红色。"
+        },
+        "range": {
+          "title": "范围图",
+          "body": "在 <code>y</code> 指定的行上绘制从 <code>start</code> 到 <code>end</code> 的跨度，可以是数字或日期。多个跨度可以共用一行；<code>by</code> 为它们着色并添加图例。"
+        },
+        "difference": {
+          "title": "差异图",
+          "body": "把 <code>y</code> 中的两个键画成沿 <code>x</code> 的折线，两者之间的区域填充为当前较高一方的颜色。提示框显示两个值以及差值。"
+        }
+      },
+      "radial": {
+        "title": "径向图表",
+        "intro": "围绕中心绘制的图表：画像、目标进度、按方向的占比以及单个读数。",
+        "radar": {
+          "title": "雷达图",
+          "body": "每行一根辐条，由 <code>name</code> 命名；<code>y</code> 中每个系列一个闭合形状。设置 <code>max</code> 固定外圈，例如评分用 <code>100</code>。"
+        },
+        "radialBar": {
+          "title": "径向柱图",
+          "body": "每行一个圆环：<code>name</code> 在起点处标注它，<code>value</code> 决定弧的长度。<code>max</code> 是完整轨道，可以是所有圆环共用的一个数字，也可以是一个键，为每行设定目标。"
+        },
+        "rose": {
+          "title": "玫瑰图",
+          "body": "围绕圆周的等角扇形，每个 <code>name</code> 一个，大小由 <code>value</code> 决定，名称标在边缘。半径按值的平方根计算，使每个扇形的面积保持成比例，较大的扇形使用同一颜色的更深色调。"
+        },
+        "gauge": {
+          "title": "仪表盘",
+          "body": "一个从 <code>min</code> 填充到 <code>value</code>、满值为 <code>max</code> 的表盘，读数显示在中心。多行数据各绘制一个表盘，层层嵌套。"
+        }
+      },
+      "hierarchies": {
+        "title": "整体的组成",
+        "intro": "把一个总数拆分为各部分的图表，按分组嵌套，或逐步收窄。",
+        "treemap": {
+          "title": "矩形树图",
+          "body": "按 <code>value</code> 确定大小的方块，按 <code>path</code> 中的键从最外层分组到叶节点进行分组。每个分组取一种颜色，其方块是该颜色逐级变浅的色调，最大的排在最前。"
+        },
+        "sunburst": {
+          "title": "旭日图",
+          "body": "同样的 <code>path</code> 和 <code>value</code> 以圆环呈现：第一个键在最内层，之后每个键向外一圈。"
+        },
+        "waffle": {
+          "title": "华夫图",
+          "body": "一个 10 × 10 的网格，按 <code>value</code> 分配，每个 <code>name</code> 一种颜色。每个方格代表总数的 1%；<code>per</code> 可改为指定一个方格代表多少。"
+        },
+        "funnel": {
+          "title": "漏斗图",
+          "body": "每个 <code>name</code> 一根居中的柱子，按行的顺序排列，大小由 <code>value</code> 决定。每个阶段旁显示其数量以及占上一阶段的比例；提示框还会显示其占第一阶段的比例。"
+        }
+      },
+      "flows": {
+        "title": "流向与地图",
+        "intro": "展示事物之间流动的内容、事物如何相互连接，以及数值在地图上分布位置的图表。",
+        "sankey": {
+          "title": "桑基图",
+          "body": "每一行是一条流：<code>source</code> 和 <code>target</code> 指定两端，<code>value</code> 决定流带的宽度。两端相同的行会合并相加，每条流带取其来源的颜色。流回更早阶段的行会形成环路，因此会被忽略。"
+        },
+        "network": {
+          "title": "网络图",
+          "body": "每一行把 <code>source</code> 连接到 <code>target</code>，<code>value</code> 决定连线的粗细。传入 <code>nodes</code> 可为每个节点设置 <code>label</code> 和 <code>group</code>；分组决定圆点的颜色并填充图例。"
+        },
+        "map": {
+          "title": "地图",
+          "body": "把你的 GeoJSON 作为 <code>shapes</code> 传入。每行的 <code>id</code> 匹配要素的 id，或 <code>match</code> 指定的属性，<code>value</code> 按一条色阶为其填色。没有对应行的形状显示为“无数据”；传入 d3-geo 的 <code>projection</code> 可绘制真实地图。 聚焦某个区域时会为它描边，其他区域保持原色，因此色阶依然清晰可读。"
+        }
+      },
+      "data": {
+        "title": "数据和系列",
+        "intro": "Chart 直接读取你已有的数据行。每一行是一个 x 值，<code>y</code> 中的每个键是一个系列。",
+        "shape": {
+          "title": "数据的结构",
+          "body": "<code>x</code> 是分类轴上的键：文本、数字或 <code>Date</code>。<code>y</code> 是要度量的键，或一组键，每个键一个系列。数据行可以包含其他键，Chart 会忽略它们。每个键都会根据数据行的类型进行检查。缺失的值不会绘制，因此折线会跳过它，而不是降到零。"
+        },
+        "series": {
+          "title": "名称和颜色",
+          "body": "<code>y</code> 中的条目可以是一个对象，带有用于图例和提示框的 <code>label</code>，以及 <code>color</code>。使用命名颜色（<code>primary</code>、<code>success</code>、<code>warning</code>、<code>danger</code>、<code>info</code>）跟随主题，或使用任意 CSS 颜色。"
+        },
+        "byValue": {
+          "title": "按数值着色",
+          "body": "<code>color</code> 也可以是一个接收每个值及其所在行的函数。这里低于零的月份使用 danger 颜色，其余使用 success 颜色。提示框中的色块会跟随你悬停的柱子。线条和面积每个系列保持一种颜色。"
+        },
+        "format": {
+          "title": "格式化数值",
+          "body": "<code>format</code> 决定数值轴和提示框中每个值的写法。<code>xFormat</code> 决定轴上每个 x 值以及提示框标题的写法。<code>xFormat</code> 接收行中的原始值，因此日期仍然是 <code>Date</code>。"
+        },
+        "reference": {
+          "title": "参考线",
+          "body": "<code>referenceLines</code> 在每个重要的值处画一条虚线，并在线的末端标出名称：<code>{'{'} y: 50, label: '目标' {'}'}</code> 在某个值处横穿图表，<code>{'{'} x: 'Thu', label: '今天' {'}'}</code> 则立在某个类别、数字或 <code>Date</code> 上。可以像系列一样给它一个 <code>color</code>。悬停和方向键都会跳过它。若要把整个系列画成虚线，请按它的键选择：<code>.ui-chart-line[data-series='forecast']</code>。"
+        },
+        "chrome": {
+          "title": "图例和网格",
+          "body": "系列多于一个时显示图例，网格线标出每个数值刻度。用 <code>legend: false</code> 或 <code>grid: false</code> 可关闭其中任意一个。"
+        }
+      },
+      "tooltip": {
+        "title": "提示框",
+        "intro": "悬停或聚焦某个点时，提示框会显示它及该处的每个系列。它位于柱子或最高点上方，并在它们之间平滑移动。对于箱线、蜡烛等形状，它会显示在旁边，让形状保持可见。在饼图、环形图和地图上，它跟随指针，键盘操作时则显示在标记上方。在形状旁边时，它会选择遮挡其他标记最少的一侧和高度。",
+        "default": {
+          "title": "默认提示框",
+          "body": "单个系列在一行中显示名称和数值。多个系列以 x 值为标题，按图例顺序每个系列一行，各带色块。低于零的柱子，提示框保持在其末端下方。提示框位于中性底色上，因此包括品牌色在内的每个色块都清晰可辨。"
+        },
+        "slot": {
+          "title": "自定义内容",
+          "body": "<code>#tooltip</code> 插槽替换内容，同时保留位置和动效。它接收 <code>title</code>、<code>rows</code>（每项包含 <code>label</code>、<code>value</code>、<code>formatted</code> 和 <code>color</code>）以及原始的 <code>points</code>。其中可以使用任何组件，例如 <code>AnimatedNumber</code> 或 <code>Badge</code>。"
+        },
+        "keyboard": {
+          "title": "键盘",
+          "body": "按 Tab 可聚焦绘图区，聚焦时显示第一个数据点。",
+          "items": [
+            "方向键移动到上一个或下一个 x 值。对于横向条形图，上下方向键的作用相同。",
+            "Home 和 End 跳到第一个和最后一个。",
+            "在饼图、环形图、玫瑰图或雷达图中，方向键从 12 点钟方向开始按顺时针移动。",
+            "按 Enter 或空格键会像点击一样选中当前聚焦的标记。",
+            "Escape 隐藏提示框。"
+          ]
+        },
+        "words": {
+          "title": "提示框中的文字",
+          "body": "中位数、总计、占比等文字默认是英文。与其他内置文本一样，可以通过 ConfigProvider 的 <code>messages</code> 中的 <code>chart</code>，或在 i18n 实例的 <code>uiKit.chart</code> 下翻译。"
+        },
+        "label": {
+          "title": "图表名称",
+          "body": "为每个图表提供一个说明其内容的 <code>aria-label</code>。屏幕阅读器会把它作为绘图区的名称朗读，并在焦点移动时朗读提示框。"
+        }
+      },
+      "interaction": {
+        "title": "交互",
+        "intro": "图表响应点击和键盘，也能跟随页面其他部分所指向的内容。",
+        "select": {
+          "title": "点击标记",
+          "body": "点击标记，或在获得焦点的标记上按 Enter 或空格时，会触发 <code>select</code> 事件。它传出提示框显示的内容（<code>title</code>、<code>rows</code> 和 <code>points</code>），以及 <code>row</code>：你自己的那一行，类型来自 <code>data</code>。汇总多行的标记（例如直方图的分箱或树图的分组）没有单独的一行，此时 <code>row</code> 为 undefined。"
+        },
+        "active": {
+          "title": "与列表联动",
+          "body": "<code>v-model:active</code> 是其标记获得焦点的那一行。悬停和方向键会设置它；你自己设置时，该行的标记会高亮并显示提示框。这样图表旁的列表或表格可以指向图表，图表也能反过来指向列表。设为 <code>undefined</code> 即可清除。"
+        }
+      },
+      "style": {
+        "title": "样式",
+        "intro": "Chart 使用主题中的颜色、字体和圆角。可以通过 CSS 变量、<code>ui</code> prop 或 <code>ConfigProvider</code> 上的主题修改样式。",
+        "palette": {
+          "title": "品牌色",
+          "body": "第一个系列使用品牌色绘制，因此默认主题为黑色，深色模式下为白色。更改品牌色后，图表会立即跟随。"
+        },
+        "dither": {
+          "title": "抖动填充",
+          "body": "<code>fill: 'dither'</code> 以有序抖动绘制柱子、面积和扇区，顶部密集，向基线逐渐稀疏。线条仍以实线绘制在上方。面积重叠处，每个系列保留自己的点，因此两种颜色都清晰可辨。 <code>fill</code> 默认为 <code>'solid'</code>。<code>'dither'</code> 是 Chart 自带的，不来自 TanStack Charts：它在每个标记上叠一层该标记颜色的点阵遮罩，所以系列的 <code>color</code> 和 <code>--ui-chart-1</code> 到 <code>--ui-chart-8</code> 会像设置实心填充一样为它着色。"
+        },
+        "ownFill": {
+          "title": "自定义填充",
+          "body": "标记的颜色是它的 SVG <code>fill</code> 属性，因此任何 CSS 都能覆盖它。<code>fill: url(#stripes)</code> 用你自己的图案填充，<code>mask: url(#striped)</code> 则保留每个系列的颜色，并用你的图案进行裁切。把 <code>&lt;pattern&gt;</code>、渐变或 <code>&lt;mask&gt;</code> 放进你自己的隐藏 <code>&lt;svg&gt;</code>，再用 <code>ui.bar</code> 的类名或 <code>[data-series]</code> 选择器选中标记。"
+        },
+        "series": {
+          "title": "系列颜色",
+          "body": "系列依次使用 <code>--ui-chart-1</code> 到 <code>--ui-chart-8</code>。通过图表上的类名设置它们，并用 <code>light-dark()</code> 为每种配色方案指定颜色。<code>--ui-chart-bar-radius</code> 设置每根柱子的圆角。"
+        },
+        "parts": {
+          "title": "部件",
+          "body": "<code>ui</code> prop 为每个部件添加类名或样式：<code>root</code>、<code>plot</code>、<code>grid</code>、<code>bar</code>、<code>line</code>、<code>area</code>（面积和饼图扇区）、<code>dot</code>、<code>tick</code>、<code>label</code>、<code>band</code>、<code>tooltip</code> 和 <code>legend</code>。"
+        },
+        "oneMark": {
+          "title": "为单个标记设置样式",
+          "body": "每个标记都带有 <code>data-series</code>（系列的键，在任何语言中都相同）和 <code>data-x</code>（饼图中为扇区名称），获得焦点时还带有 <code>data-active</code>。在部件上用 Tailwind 的 <code>data-[x=Fri]:</code> 类，或用普通的 CSS 属性选择器选中其中一个。"
+        },
+        "theme": {
+          "title": "一次设置所有图表",
+          "body": "在主题的 chart 下设置相同的部件，即可修改应用中所有图表的样式。"
+        }
+      },
+      "motion": {
+        "title": "动效",
+        "intro": "柱子依次升起，线条逐步绘出，新数据让每个图形从当前位置移动到目标位置。每次移动都是弹簧动画，因此可以在途中改变方向。",
+        "entrance": {
+          "title": "入场动画",
+          "body": "图表滚动进入视图时播放入场动画。<code>spring</code> 设置动画手感，<code>stagger</code> 设置柱子之间的间隔秒数（线条和扇区按它的倍数间隔），更改 <code>replay</code> 会重新播放。"
+        },
+        "update": {
+          "title": "新数据",
+          "body": "传入新的数据行，每根柱子或每个点都会移动到新位置。行按 x 值对应，因此同一天保留自己的柱子。离开的柱子会沉到基线并淡出，坐标轴刻度也随之移动。"
+        },
+        "parts": {
+          "title": "每个部件的入场",
+          "body": "<code>initial</code> 按 <code>ui</code> 名称为部件设置自己的入场：<code>bar</code>、<code>line</code>、<code>area</code>、<code>dot</code>、<code>label</code>、<code>tick</code> 或 <code>grid</code>。它取代该部件内置的升起或淡入，逐个标记播放，<code>stagger</code> 与其他组件相同（数字，或 <code>'center'</code>、<code>'end'</code>、<code>'random'</code>）。传入函数时，会收到每个标记的 <code>index</code> 和 <code>count</code>。在主题中设置 <code>motion.chart</code> 即对所有图表生效。"
+        },
+        "oneMark": {
+          "title": "让单个标记动起来",
+          "body": "入场之后，Chart 的弹簧负责每个标记的形状。不透明度和滤镜由你掌控：在 <code>[data-active]</code> 上加 CSS 过渡来响应焦点，在图表上使用 <code>v-animate</code> 会像其他元素一样移动整个图表。"
+        },
+        "still": {
+          "title": "静态绘制",
+          "body": "<code>:motion=\"false\"</code> 直接在原位绘制图表，并在没有动画的情况下切换新数据。系统要求减少动态效果时，Chart 也会这样做。"
+        }
+      },
+      "extreme": {
+        "title": "极端示例",
+        "intro": "同一个组件在压力下的表现：从不停止的数据、不断变化的排名、一整年的数据点，以及空的、负的或极大的数据。",
+        "live": {
+          "title": "实时数据流",
+          "body": "每 900 ms 到来新的一分钟数据，最旧的一条从左侧移出。每根柱子向旁边滑动一格，坐标轴标签会适当减少以便放下。"
+        },
+        "race": {
+          "title": "排名赛跑",
+          "body": "数据行每月重新排序，因此一种房型超过另一种时，会在坐标轴重新缩放的同时从它旁边滑过。"
+        },
+        "year": {
+          "title": "一整年",
+          "body": "同一年的 365 个每日数据点和每周平均值。在两者之间切换，面积会从一种形状变形为另一种。"
+        },
+        "worst": {
+          "title": "最糟糕的数据",
+          "body": "低于零的亏损、全部为零、相差十亿倍的数值、只有一行、很长的名称，以及完全没有数据行。每种情况都仍能绘制出可读的图表。"
+        }
+      },
+      "definition": {
+        "title": "完全控制",
+        "intro": "当 chart 对象无法表达某个图表时，改为传入 TanStack Charts 的 <code>definition</code>。Chart 会用相同的颜色、提示框和动效绘制它。图例和 <code>fill</code> 属于 <code>chart</code> 对象，因此 definition 如需图例，需自行绘制。",
+        "dots": {
+          "title": "其他图形",
+          "body": "TanStack Charts 提供的任何图形都可以使用，例如用于散点图的 <code>dot</code>。"
+        },
+        "scales": {
+          "title": "比例尺和坐标轴",
+          "body": "definition 自行设置每个比例尺和坐标轴，包括刻度格式。"
+        },
+        "domain": {
+          "title": "固定范围和隐藏坐标轴",
+          "body": "为比例尺指定固定的 <code>domain</code>，或设置 <code>axis: false</code> 以保留比例尺并隐藏其坐标轴。"
+        }
+      },
+      "api": {
+        "title": "API",
+        "intro": "chart 对象、其他 props、事件、插槽、动效选项、部件和 CSS 变量。",
+        "props": {
+          "title": "Props",
+          "body": "只需要 chart（或 <code>definition</code>），其余都有默认值。",
+          "items": [
+            "chart：类型、数据行和要绘制的键。参见下方的 chart 对象。",
+            "<code>definition</code>：TanStack Charts 定义，用来代替 chart。",
+            "<code>height</code>：以像素为单位，默认 260。宽度跟随容器。",
+            "<code>motion</code>：<code>true</code>、<code>false</code> 或下方的选项。",
+            "<code>v-model:active</code>：其标记获得焦点的那一行。参见下方的事件。",
+            "<code>ui</code>：每个部件的类名和样式。"
+          ]
+        },
+        "config": {
+          "title": "chart 对象",
+          "body": "<code>type</code> 决定还能使用哪些字段，每个键都会根据你的数据行进行类型检查。柱状、折线、面积和饼图以外的类型会在图表首次使用时加载。"
+        },
+        "slot": {
+          "title": "插槽",
+          "body": "<code>#tooltip</code> 替换提示框的内容。"
+        },
+        "events": {
+          "title": "事件",
+          "body": "点击标记，或在获得焦点的标记上按 Enter 或空格时触发 <code>select</code>，传出提示框的内容和你的 <code>row</code>。<code>update:active</code> 让 <code>v-model:active</code> 与焦点保持同步。"
+        },
+        "motionOptions": {
+          "title": "动效选项",
+          "body": "向 <code>motion</code> 传入一个对象即可调整时间。"
+        },
+        "parts": {
+          "title": "部件",
+          "body": "<code>root</code>、<code>plot</code>、<code>grid</code>、<code>bar</code>、<code>line</code>、<code>area</code>（面积和饼图扇区）、<code>dot</code>、<code>tick</code>、<code>label</code>、<code>band</code>（悬停高亮）、<code>tooltip</code> 和 <code>legend</code>。"
+        },
+        "vars": {
+          "title": "CSS 变量",
+          "body": "通过图表上的类名设置。",
+          "items": [
+            "<code>--ui-chart-1</code> 到 <code>--ui-chart-8</code>：系列颜色，按顺序使用。",
+            "<code>--ui-chart-bar-radius</code>：每根柱子的圆角。"
+          ]
+        }
+      }
+    },
+    "playgroundHint": "Chart 可绘制 28 种类型。图表指南逐一展示，并介绍点击、样式和动效",
+    "moreTypes": "另有 23 种类型"
+  },
   "formKit": {
     "required": "{field}为必填项",
     "invalidType": {
@@ -1658,5 +2841,96 @@
     "email": "电子邮件",
     "age": "年龄",
     "submit": "检查"
+  },
+  "benchmarks": {
+    "intro": "vael-ui 的渲染速度、给应用增加的体积和无障碍表现，与常被拿来比较的库并列展示。本页所有数字都在同一台机器上测得，按页尾的方法即可复现。",
+    "inPractice": "每个数字是一次挂载 100 个组件或一次操作，CPU 减速 {throttle} 倍，接近中端手机。vael-ui 在长列表和页面首次加载时最快；挂载大多数组件和打开弹出层较慢：打开一个最多多花 {gap}，远在 16 ms 一帧之内。带动画的更新，比如勾选 100 个 Checkbox，开销也更大。",
+    "creditLine": "测试工具是 {link}（MIT 许可）。我们加入了 Vapor 配置、无障碍检查和自己的测试页。",
+    "creditLink": "vase-ui 的开源基准测试",
+    "speedTitle": "速度",
+    "speedIntro": "从操作到下一次绘制的时间。",
+    "groups": {
+      "mount": "一次挂载 100 个",
+      "open": "打开弹出层",
+      "long": "长列表（1,000 个选项）",
+      "hydrate": "首次加载",
+      "update": "一次更新 100 个"
+    },
+    "scenario": "场景",
+    "metrics": {
+      "mount": "挂载 100 个 {name}",
+      "open": "打开 {name}",
+      "openLong": "打开含 1,000 个选项的 {name}",
+      "highlight": "在 {name} 中按方向键（1,000 个选项）",
+      "filter": "筛选 {name}（1,000 个选项）",
+      "hydrate": "水合包含全部十个组件的页面"
+    },
+    "speedNote": "未列出关闭弹出层：其他库在下一帧关闭，约 16 ms，而 vael-ui 的时间是它的退出动画。Base UI 是 React 库，运行在单独的 React 应用中。",
+    "vaporTitle": "Vapor 构建",
+    "vaporIntro": "同样的场景，在 Vue {vue} 上对比 vael-ui/vapor 与常规构建。Vapor 的优势在更新：改动只触及它绑定的 DOM，无需重新渲染。这里每项更新都更快，{memoryTotal} 个组件中有 {memoryLess} 个内存更少。首次挂载对典型组件多花 {mount}，最多 {mountMax}。多出的时间在 Vue 的 Vapor 运行时为每个组件做准备上，而不在 vael-ui 的代码里。其他库没有 Vapor 构建。",
+    "sizeTitle": "体积",
+    "sizeIntro": "应用在空应用基础上增加的 gzip 字节数。vael-ui 有两个数字：首屏下载的体积，以及构建写出的全部文件，后者与其他组件库的测法相同。",
+    "app": "应用",
+    "upFront": "vael-ui（首次加载）",
+    "sizeNote": "vael-ui 自带 CSS 和动效，定位、长列表渲染等部分只在用到时才加载。完整测法把这些文件也算在内，所以数字更大。无样式的组件库几乎在首屏就加载全部内容，因此两个数字很接近。",
+    "a11yTitle": "无障碍",
+    "a11yIntro": "在每个测试页上运行 axe-core 的 WCAG 2.2 A 与 AA 规则，分别在关闭状态和弹出层打开时检查，并在 Chromium 中运行一组键盘、焦点和读屏检查。",
+    "axe": "未通过的 axe-core 规则",
+    "behaviour": "通过的行为检查",
+    "a11yNote": "一项检查只有在其所有用例在每次运行中都通过时才算通过。没有对应组件的库不计入该项。",
+    "behindTitle": "我们落后的地方",
+    "behindIntro": "其他组件库快 5% 以上的所有场景：",
+    "behindRow": "{ours}，{lib} 为 {best}",
+    "methodTitle": "测试方法",
+    "methodSpeed": "每个场景都在 Playwright 下的新页面中运行，并通过 DevTools 协议将 CPU 减速 {throttle} 倍。每一轮依次运行每个库一次，每个数字取 {rounds} 轮的中位数。vael-ui 的数字来自最近一次速度改进后的第二次运行，共 {vaelRounds} 轮，机器和设置相同。",
+    "methodFixtures": "每个库在每个场景中按各自文档的写法和默认设置渲染相同的内容，并用 Vite 生产模式构建。只有一项默认值不同：vael-ui 的 Select 在超过 100 个选项时只渲染可见的行，因此不会像其他库那样渲染全部 1,000 个。它的 Combobox 关闭了这一行为，所以 Combobox 的数字是同等条件下的比较。",
+    "methodSize": "体积测试用 Vite 构建每个应用，对写出的每个文件做 gzip，再减去空应用。vael-ui 的首屏数字只计入入口文件及其直接导入的内容。",
+    "methodA11y": "axe-core 运行 wcag2a、wcag2aa、wcag21a、wcag21aa 和 wcag22aa 规则。行为检查会在每个组件中打开、输入、按 Tab 和 Esc，并检查角色、名称和焦点。它还会拖动和滑动抽屉、Toast 和可调整大小的面板，用按键浏览日历和日期字段，并逐帧记录弹出层的打开和关闭。",
+    "methodVersions": "版本：{versions}，Vue {vue}。",
+    "windowedNote": "vael-ui 的 Select 在超过 100 个选项时只渲染可见的行；其他库渲染全部 1,000 个。",
+    "openNote": "vael-ui 从 vael-ui 的 Button 打开带样式和动效的面板；其他库从普通按钮打开无样式的面板。包括 vael-ui 在内，每个库都会在点击后的第一帧显示弹出层。",
+    "chipThrottle": "CPU 降速 {n} 倍",
+    "chipRounds": "{n} 轮中位数",
+    "testPages": "测试页",
+    "versions": "版本",
+    "allFiles": "vael-ui（含按需加载文件）",
+    "library": "组件库",
+    "shipsTitle": "有意为之的非对等比较",
+    "shipsBody": "vael-ui 自带 CSS 和动效引擎：每个面板开箱即有样式和动画。这里的其他组件库都是无样式的，绘制和加载的内容更少。下面的每个数字都包含这部分开销，在它让我们吃亏的地方，比如体积，以及弹出层的挂载和打开，本页也如实列出。",
+    "reproduceTitle": "自己运行",
+    "reproduceBody": "测试工具、所有测试页和无障碍脚本都在单独的仓库中。克隆、安装，一条命令即可在你的机器上全部运行。",
+    "reproduceLink": "基准测试仓库",
+    "creditTitle": "致谢",
+    "credit": "测试工具基于 vase-ui 的开源基准测试（MIT 许可）。我们加入了真正的 Vapor 配置、无障碍脚本和自己的测试页；场景和计时方式沿用原版。",
+    "speedCaption": "毫秒，越低越好。圆点标出每行最快的值。",
+    "sizeCaption": "gzip 后的 KB，越低越好。圆点标出每行最小的值。",
+    "verdictTitle": "对比其余最佳",
+    "fasterShort": "快 {x}",
+    "slowerShort": "慢 {x}",
+    "smallerShort": "小 {x}",
+    "largerShort": "大 {x}",
+    "tie": "基本持平",
+    "a11yCaption": "未通过的规则越少、通过的检查越多越好。圆点标出每列最佳的值。",
+    "everyComponent": "全部十个组件",
+    "eyebrow": "速度、体积与无障碍",
+    "updates": {
+      "Checkbox": "勾选 100 个 Checkbox",
+      "Tabs": "在 100 个 Tabs 中切换标签",
+      "Accordion": "在 100 个 Accordion 中展开一项",
+      "Slider": "在 100 个 Slider 中按方向键"
+    },
+    "vaporMemoryTitle": "内存",
+    "vaporMemoryCaption": "挂载 100 个后的堆内存。越小越好。",
+    "vaporNote": "仅 vael-ui，每种构建 {rounds} 轮。常规构建运行在 Vue {vue} 上。"
+  },
+  "footer": {
+    "tagline": "带有真正 Vapor 构建、统一动效系统、图表和主题的 Vue 3 组件库。",
+    "licence": "MIT 许可 · v{version}",
+    "builtWith": "本站使用 vael-ui 构建。",
+    "docs": "文档",
+    "more": "指南",
+    "project": "项目",
+    "changelog": "更新日志",
+    "bug": "报告问题"
   }
 }

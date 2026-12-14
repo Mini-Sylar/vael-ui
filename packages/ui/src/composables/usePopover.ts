@@ -1,15 +1,24 @@
-import { onMounted, onScopeDispose, toValue, watch } from 'vue'
+import { nextTick, onMounted, onScopeDispose, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import type { Side } from '@floating-ui/dom'
-import { isComposing, useLayer } from './useLayerStack'
+import { inOpenerLayers, isComposing, useLayer } from './useLayerStack'
 import { useFloatingPosition } from './useFloatingPosition'
 import type { Align } from './useFloatingPosition'
 import { focusTargetIn, getFocusable } from './dom'
 import type { ElRef } from './dom'
+import type { Later } from '../motion/later'
+import { runOrLater } from '../motion/later'
 import { useCloseGuard } from './useCloseGuard'
+import { useLazyHistoryEntry } from './lazyHistoryEntry'
 import type { BeforeClose } from '../motion/types'
 
-export type PopoverCloseReason = 'trigger' | 'escape' | 'outside' | 'programmatic'
+export type PopoverCloseReason =
+  | 'trigger'
+  | 'hover'
+  | 'escape'
+  | 'outside'
+  | 'history'
+  | 'programmatic'
 
 export interface PopoverOpenChangeDetails {
   reason: PopoverCloseReason
@@ -37,6 +46,12 @@ export interface UsePopoverOptions {
   scope?: ElRef<HTMLElement | null>
   /** Tab from the trigger enters the panel, and Tab past its ends closes it and continues from the trigger. For panels that take focus (Popover, Menu); leave off where focus stays on the trigger (Combobox). */
   tabIntoPanel?: boolean
+  /** Adds a history entry while open, so a back gesture closes the panel instead of leaving the page. */
+  closeOnHistoryBack?: MaybeRefOrGetter<boolean | undefined>
+  /** Focus moving into a panel this one was opened from keeps it open: a submenu, whose parent decides. */
+  keepOpenOnOpenerFocus?: boolean
+  /** @internal Holds the open watchers until `later` starts (the panel's first load). */
+  later?: Later
 }
 
 export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
@@ -51,6 +66,7 @@ export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
     matchReferenceWidth: options.matchReferenceWidth,
     maxHeightCap: options.maxHeightCap,
     holdFacingEdge: true,
+    later: options.later,
   })
 
   const {
@@ -72,9 +88,16 @@ export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
     }
     options.onOpenChange?.(false, details)
     if (cancelled) return
+    // Escape, outside, the trigger: the panel closing itself, with no page change behind it.
+    ownClose = reason !== 'programmatic'
 
     closeGuarded(reason)
   }
+
+  let ownClose = false
+  const historyEntry = useLazyHistoryEntry(options.closeOnHistoryBack, () =>
+    requestClose('history'),
+  )
 
   function close() {
     requestClose('programmatic')
@@ -98,6 +121,7 @@ export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
     scope: options.scope,
     content: options.positionerEl,
     anchor: options.triggerEl,
+    overlay: true,
   })
   let isOpen = false
 
@@ -149,7 +173,10 @@ export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
     }
     if (!layer.isTopmost()) return
     if (!toValue(options.closeOnOutside ?? true)) return
-    if (isOutside(event.target)) requestClose('outside', event)
+    if (!isOutside(event.target)) return
+    const target = event.target as Node
+    if (options.keepOpenOnOpenerFocus && inOpenerLayers(options.triggerEl.value, target)) return
+    requestClose('outside', event)
   }
 
   // The panel is teleported, so it isn't next to its trigger in tab order.
@@ -248,8 +275,21 @@ export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
   function activate() {
     layer.push()
     isOpen = true
-    listen(true)
     rememberFocus()
+    historyEntry.push()
+    // After this update, so a popup closing in it returns its focus first, whatever their order.
+    queueMicrotask(() => {
+      if (!isOpen) return
+      listen(true)
+      const active = document.activeElement
+      if (
+        active instanceof HTMLElement &&
+        active !== document.body &&
+        active !== returnFocusTo &&
+        !options.positionerEl.value?.contains(active)
+      )
+        returnFocusTo = active
+    })
   }
 
   function deactivate() {
@@ -258,12 +298,20 @@ export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
     layer.pop()
     isOpen = false
     listen(false)
-    if (wasOpen) restoreFocus()
+    if (wasOpen) {
+      historyEntry.pop(ownClose)
+      restoreFocus()
+    }
+    ownClose = false
     // Clear pending close on raw model writes mid-close.
     cancelClose()
   }
 
-  watch(open, (value) => (value ? activate() : deactivate()), { flush: 'post' })
+  runOrLater(options.later, () => {
+    watch(open, (value) => (value ? activate() : deactivate()), { flush: 'post' })
+    // Started as it opens: activated after this update, as the watcher would have.
+    if (options.later && open.value) void nextTick(() => open.value && !isOpen && activate())
+  })
 
   onMounted(() => {
     if (open.value) activate()

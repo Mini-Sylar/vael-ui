@@ -19,6 +19,7 @@
 
 <!-- Template-adjacent comment prevents attrs fallthrough on single-root component. -->
 <script setup lang="ts">
+import type { ElementAttrs } from '../../attrs'
 import './Loader.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
@@ -36,18 +37,20 @@ defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
 const props = withDefaults(
-  defineProps<{
-    /** Any CSS length. Sets the root's `font-size`, and the `em`-based ring scales with it. */
-    size?: string
-    /** Renders `role="status"` with visually hidden text as the accessible name. Omit it to make the loader `aria-hidden`. */
-    label?: string
-    /** The animation: `'ring'`, `'dots'`, `'bars'`, `'comet'` or `'dither'`, or your own component in the same 1em box. Unset, it follows the nearest ConfigProvider's `loaderType`. @default 'ring' */
-    type?: LoaderSource
-    /** How it moves: its appearance (`{ initial: { root: { opacity: 0, scale: 0.6 } } }`). `false` holds it still, for a static busy mark. */
-    motion?: LoaderMotion
-    /** Class and style overrides for each part. */
-    ui?: Partial<{ root: UiPartValue }>
-  }>(),
+  defineProps<
+    {
+      /** Any CSS length. Sets the root's `font-size`, and the `em`-based ring scales with it. */
+      size?: string
+      /** Renders `role="status"` with visually hidden text as the accessible name. Omit it to make the loader `aria-hidden`. */
+      label?: string
+      /** The animation: `'ring'`, `'dots'`, `'bars'`, `'comet'` or `'dither'`, or your own component in the same 1em box. Unset, it follows the nearest ConfigProvider's `loaderType`. @default 'ring' */
+      type?: LoaderSource
+      /** How it moves: its appearance (`{ initial: { root: { opacity: 0, scale: 0.6 } } }`). `false` holds it still, for a static busy mark. */
+      motion?: LoaderMotion
+      /** Class and style overrides for each part. */
+      ui?: Partial<{ root: UiPartValue }>
+    } & /* @vue-ignore */ ElementAttrs<'size' | 'type'>
+  >(),
   {
     // Absent must read as unset, not `false` (Vue's boolean casting would turn motion off).
     motion: undefined,

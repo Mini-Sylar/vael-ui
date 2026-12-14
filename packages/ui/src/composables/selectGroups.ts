@@ -43,3 +43,20 @@ export function groupSections<T extends SelectChoice>(
   }
   return { items, sections }
 }
+
+/**
+ * Before a pick: the picked row and the rows picked now keep the CSS tick (`data-tick`), so it
+ * draws in or fades out; the rest of a long list styles none. Rows under the pointer already do.
+ */
+export function holdTicks(listboxId: string, index: number): void {
+  if (typeof document === 'undefined') return
+  const row = document.getElementById(`${listboxId}-opt-${index}`)
+  const list = row?.parentElement?.closest('[role="listbox"]')
+  if (!row || !list) return
+  for (const picked of list.querySelectorAll('[role="option"][data-selected]'))
+    picked.setAttribute('data-tick', '')
+  if (row.hasAttribute('data-tick') || row.matches(':hover')) return
+  row.setAttribute('data-tick', '')
+  // The tick's resting style lands now, so the pick transitions from it.
+  void getComputedStyle(row, '::after').opacity
+}

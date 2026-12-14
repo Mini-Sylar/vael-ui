@@ -6,6 +6,7 @@ import MenuFixture from './fixtures/MenuFixture.vue'
 import MenuCustomFixture from './fixtures/MenuCustomFixture.vue'
 import MenuHiddenTriggerFixture from './fixtures/MenuHiddenTriggerFixture.vue'
 import Menu from '../src/components/Menu/Menu.vue'
+import { h } from 'vue'
 
 beforeEach(() => {
   // Teleported positioners can outlive a fixture torn down mid-transition.
@@ -341,4 +342,45 @@ test('a virtualized menu renders checked rows and keeps End/Space working on the
   await userEvent.keyboard(' ')
   await expect.element(screen.getByTestId('selected')).toHaveTextContent('item-149')
   await vi.waitFor(() => expect(last.getAttribute('aria-checked')).toBe('true'))
+})
+
+test('Menu #label replaces the text and keeps the shortcut', async () => {
+  const screen = await render(() =>
+    h(
+      Menu as never,
+      { open: true, items: [{ label: 'Save', shortcut: '⌘S' }] },
+      {
+        trigger: () => h('button', 'Open'),
+        label: ({ item }: { item: { label: string } }) => h('b', item.label.toUpperCase()),
+      },
+    ),
+  )
+  await vi.waitFor(() => expect(document.querySelector('[role="menuitem"]')).not.toBeNull())
+  const row = document.querySelector('[role="menuitem"]')!
+  expect(row.querySelector('.ui-menu-item-label b')!.textContent).toBe('SAVE')
+  expect(row.querySelector('.ui-menu-item-shortcut')!.textContent!.trim()).toBe('⌘S')
+  screen.unmount()
+})
+
+test('the `item` part styles every row, and keeps the row its own class', async () => {
+  const screen = await render(() =>
+    h(
+      Menu as never,
+      {
+        items: [{ label: 'Rename' }, { label: 'Delete', danger: true }],
+        ui: { item: { class: 'app-row', style: { letterSpacing: '1px' } } },
+      },
+      { trigger: () => h('button', { 'data-testid': 'open' }, 'Open') },
+    ),
+  )
+  await screen.getByTestId('open').click()
+  await expect.element(screen.getByRole('menuitem', { name: 'Rename' })).toBeInTheDocument()
+  const rows = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+  expect(rows).toHaveLength(2)
+  for (const row of rows) {
+    expect(row.classList.contains('ui-menu-item')).toBe(true)
+    expect(row.classList.contains('app-row')).toBe(true)
+    expect(row.style.letterSpacing).toBe('1px')
+  }
+  expect(rows[1]!.classList.contains('ui-menu-item--danger')).toBe(true)
 })

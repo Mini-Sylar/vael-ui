@@ -92,7 +92,11 @@ const COMPONENTS = [
   'toolbar',
   'colorPicker',
   'separator',
+  'chart',
   'drawer',
+  'bottomSheet',
+  'contextMenu',
+  'splitButton',
 ] as const
 // Every component key in MotionStyle, so a style for one is never dropped as unknown.
 type ComponentKey = Exclude<
@@ -104,6 +108,9 @@ const everyComponent: [Unlisted] extends [never] ? true : Unlisted = true
 void everyComponent
 
 const STAGGER_WORDS = ['end', 'center', 'edges', 'random']
+const staggers = (raw: unknown) =>
+  inRange(raw, 0, 1) || raw === true || STAGGER_WORDS.includes(raw as string)
+const TIMING_KEYS = ['spring', 'duration', 'easing']
 
 // Animatable properties a shared style may set: paint and transform, never layout.
 const PROPERTIES = new Set([
@@ -137,6 +144,9 @@ const PROPERTIES = new Set([
 ])
 const EASING_TOKEN = /^var\(--ui-(theme-)?ease-[a-z-]+(, var\(--ui-ease-[a-z-]+\))?\)$/
 const DURATION_TOKEN = /^(var\(--ui-duration-[a-z-]+\)|[a-z]+(-[a-z]+)*)$/
+// What a timed value and a step may hold; any other key is reported.
+const TIMED_KEYS = new Set(['value', 'spring', 'duration', 'easing', 'delay'])
+const STEP_KEYS = new Set(['to', 'after', 'delay', 'spring', 'duration', 'easing'])
 const cssName = (key: string) => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
 
 function inRange(value: unknown, min: number, max: number): value is number {
@@ -220,8 +230,10 @@ function values(input: unknown, path: string, issues: Issues): Data | undefined 
         : cssValue(key, v)
     if (isData(raw)) {
       // { value, …timing, delay }: one value with its own timing.
+      for (const extra of Object.keys(raw))
+        if (!TIMED_KEYS.has(extra)) issues.push(`${path}.${key}.${extra}: unknown`)
       if (!check(raw.value)) {
-        issues.push(`${path}.${key}.value: not a valid ${key}`)
+        issues.push(`${path}.${key}: its value is not a valid ${key}, so all of it is dropped`)
         continue
       }
       const timed: Data = { value: raw.value }
@@ -249,13 +261,12 @@ function target(input: unknown, path: string, issues: Issues): Data | undefined 
   const out: Data = {}
   timing(input, out, path, issues)
   for (const [key, raw] of entries(input, path, issues)) {
-    if (['spring', 'duration', 'easing'].includes(key)) continue
+    if (TIMING_KEYS.includes(key)) continue
     if (key === 'initial' || key === 'exit') {
       const parsed = values(raw, `${path}.${key}`, issues)
       if (parsed) out[key] = parsed
     } else if (key === 'stagger') {
-      if (inRange(raw, 0, 1) || raw === true || STAGGER_WORDS.includes(raw as string))
-        out.stagger = raw
+      if (staggers(raw)) out.stagger = raw
       else issues.push(`${path}.stagger: true, 'end', 'center', 'edges', 'random', or 0–1 seconds`)
     } else if (key === 'delay') {
       if (inRange(raw, -2, 2)) out.delay = raw
@@ -286,8 +297,16 @@ function target(input: unknown, path: string, issues: Issues): Data | undefined 
           const to = values(step.to, `${at}.to`, issues)
           if (to) parsed.to = to
         }
-        if (step.after !== undefined && moment(step.after)) parsed.after = step.after
-        if (step.delay !== undefined && inRange(step.delay, -2, 2)) parsed.delay = step.delay
+        if (step.after !== undefined) {
+          if (moment(step.after)) parsed.after = step.after
+          else issues.push(`${at}.after: a name or a moment like 'rows:60%'`)
+        }
+        if (step.delay !== undefined) {
+          if (inRange(step.delay, -2, 2)) parsed.delay = step.delay
+          else issues.push(`${at}.delay: -2–2 seconds`)
+        }
+        for (const extra of Object.keys(step))
+          if (!STEP_KEYS.has(extra)) issues.push(`${at}.${extra}: unknown`)
         return [parsed]
       })
     } else issues.push(`${path}.${key}: unknown`)
@@ -295,17 +314,28 @@ function target(input: unknown, path: string, issues: Issues): Data | undefined 
   return out
 }
 
-function parts(input: unknown, path: string, issues: Issues): Data | undefined {
-  if (!isData(input)) return void issues.push(`${path}: expected values per part`)
+/** Each entry by name, parsed by `parse`; a name that isn't one is reported as `bad`. */
+function byName(
+  input: Data,
+  path: string,
+  issues: Issues,
+  parse: (raw: unknown, path: string, issues: Issues) => Data | undefined,
+  bad?: string,
+): Data {
   const out: Data = {}
-  for (const [part, raw] of entries(input, path, issues)) {
-    if (!NAME.test(part)) issues.push(`${path}.${part}: not a part name`)
+  for (const [name, raw] of entries(input, path, issues)) {
+    if (bad && !NAME.test(name)) issues.push(`${path}.${name}: ${bad}`)
     else {
-      const parsed = values(raw, `${path}.${part}`, issues)
-      if (parsed) out[part] = parsed
+      const parsed = parse(raw, `${path}.${name}`, issues)
+      if (parsed) out[name] = parsed
     }
   }
   return out
+}
+
+function parts(input: unknown, path: string, issues: Issues): Data | undefined {
+  if (!isData(input)) return void issues.push(`${path}: expected values per part`)
+  return byName(input, path, issues, values, 'not a part name')
 }
 
 function component(input: unknown, path: string, issues: Issues): Data | undefined {
@@ -313,33 +343,16 @@ function component(input: unknown, path: string, issues: Issues): Data | undefin
   const out: Data = {}
   timing(input, out, path, issues)
   for (const [key, raw] of entries(input, path, issues)) {
-    if (['spring', 'duration', 'easing'].includes(key)) continue
+    if (TIMING_KEYS.includes(key)) continue
     if (key === 'initial' || key === 'exit') {
       const parsed = parts(raw, `${path}.${key}`, issues)
       if (parsed) out[key] = parsed
     } else if (key === 'targets') {
       if (!isData(raw)) issues.push(`${path}.targets: expected targets by name`)
-      else {
-        const targets: Data = {}
-        for (const [name, value] of entries(raw, `${path}.targets`, issues)) {
-          if (!NAME.test(name)) issues.push(`${path}.targets.${name}: not a name`)
-          else {
-            const parsed = target(value, `${path}.targets.${name}`, issues)
-            if (parsed) targets[name] = parsed
-          }
-        }
-        out.targets = targets
-      }
+      else out.targets = byName(raw, `${path}.targets`, issues, target, 'not a name')
     } else if (key === 'states') {
       if (!isData(raw)) issues.push(`${path}.states: expected states by name`)
-      else {
-        const states: Data = {}
-        for (const [name, value] of entries(raw, `${path}.states`, issues)) {
-          const parsed = parts(value, `${path}.states.${name}`, issues)
-          if (parsed) states[name] = parsed
-        }
-        out.states = states
-      }
+      else out.states = byName(raw, `${path}.states`, issues, parts)
     } else if (key === 'chips' || key === 'items') {
       const parsed = component(raw, `${path}.${key}`, issues)
       if (parsed) out[key] = parsed
@@ -348,11 +361,7 @@ function component(input: unknown, path: string, issues: Issues): Data | undefin
     else if (key === 'when' && (raw === 'mount' || raw === 'visible')) out.when = raw
     else if (key === 'morph' && raw === 'trigger') out.morph = raw
     else if (key === 'exitOrder' && (raw === 'together' || raw === 'reverse')) out.exitOrder = raw
-    else if (
-      key === 'stagger' &&
-      (inRange(raw, 0, 1) || raw === true || STAGGER_WORDS.includes(raw as string))
-    )
-      out.stagger = raw
+    else if (key === 'stagger' && staggers(raw)) out.stagger = raw
     else if (key === 'leaving' && (raw === 'pop' || raw === 'hold')) out.leaving = raw
     else issues.push(`${path}.${key}: unknown or invalid`)
   }
@@ -366,7 +375,7 @@ function role(name: (typeof ROLES)[number], input: unknown, issues: Issues): Dat
   const out: Data = {}
   timing(input, out, path, issues)
   for (const [key, raw] of entries(input, path, issues)) {
-    if (['spring', 'duration', 'easing'].includes(key)) continue
+    if (TIMING_KEYS.includes(key)) continue
     const valuesKey =
       ((name === 'overlay' || name === 'list' || name === 'reveal') &&
         (key === 'initial' || key === 'exit')) ||
@@ -390,12 +399,7 @@ function role(name: (typeof ROLES)[number], input: unknown, issues: Issues): Dat
     else if (name === 'overlay' && key === 'swap' && (raw === 'sync' || raw === 'wait'))
       out.swap = raw
     else if (name === 'overlay' && key === 'resize' && typeof raw === 'boolean') out.resize = raw
-    else if (
-      name === 'list' &&
-      key === 'stagger' &&
-      (inRange(raw, 0, 1) || raw === true || STAGGER_WORDS.includes(raw as string))
-    )
-      out.stagger = raw
+    else if (name === 'list' && key === 'stagger' && staggers(raw)) out.stagger = raw
     else if (name === 'list' && key === 'leaving' && (raw === 'pop' || raw === 'hold'))
       out.leaving = raw
     else if (name === 'list' && key === 'appear' && typeof raw === 'boolean') out.appear = raw
@@ -424,7 +428,7 @@ export const parseMotionStyle: ParseMotionStyle = (input) => {
         const filters: Data = {}
         for (const [name, filter] of entries(raw, 'filters', issues)) {
           if (!NAME.test(name) || !isData(filter)) {
-            issues.push(`filters.${name}: a name and { blur, contrast }`)
+            issues.push(`filters.${name}: a name and { blur, contrast, crisp }`)
             continue
           }
           const parsed: Data = {}
@@ -443,8 +447,12 @@ export const parseMotionStyle: ParseMotionStyle = (input) => {
               parsed.contrast = [c[0], c[1]]
             else issues.push(`filters.${name}.contrast: [multiplier, offset] within ±100`)
           }
+          if (filter.crisp !== undefined) {
+            if (typeof filter.crisp === 'boolean') parsed.crisp = filter.crisp
+            else issues.push(`filters.${name}.crisp: true or false`)
+          }
           for (const extra of Object.keys(filter))
-            if (extra !== 'blur' && extra !== 'contrast')
+            if (extra !== 'blur' && extra !== 'contrast' && extra !== 'crisp')
               issues.push(`filters.${name}.${extra}: unknown`)
           filters[name] = parsed
         }
@@ -454,15 +462,7 @@ export const parseMotionStyle: ParseMotionStyle = (input) => {
           issues.push('presets: expected presets by name')
           continue
         }
-        const presets: Data = {}
-        for (const [name, preset] of entries(raw, 'presets', issues)) {
-          if (!NAME.test(name)) issues.push(`presets.${name}: not a name`)
-          else {
-            const parsed = target(preset, `presets.${name}`, issues)
-            if (parsed) presets[name] = parsed
-          }
-        }
-        style.presets = presets
+        style.presets = byName(raw, 'presets', issues, target, 'not a name')
       } else if (key === 'valueSwap') {
         if (typeof raw === 'boolean') style.valueSwap = raw
         else issues.push('valueSwap: expected true or false')

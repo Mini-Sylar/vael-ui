@@ -3,6 +3,7 @@ import type { ComputedRef, Ref, TransitionProps } from 'vue'
 import { useComponentMotion } from '../motion/useComponentMotion'
 import { loadFloatingUi } from './useFloatingPosition'
 import type { MotionStyle } from '../motion/types'
+import type { Later } from '../motion/later'
 
 interface SelectPanelMotionOptions {
   name: string
@@ -11,9 +12,10 @@ interface SelectPanelMotionOptions {
   positioner: () => HTMLElement | null | undefined
   panel: () => HTMLElement | null | undefined
   trigger: () => Element | null | undefined
-  forceMount: () => boolean
   /** Placed where it opens: hooks measure it there. */
   placed: () => boolean
+  /** Holds the motion's watchers until `later` starts (the panel's first load). */
+  later?: Later
 }
 
 /** The positioner's style, hidden until placed by `clip` rather than `visibility`, which every row
@@ -44,8 +46,7 @@ function whenPlacedNow(placed: () => boolean): Promise<void> {
 }
 /**
  * A select-style panel on the motion system, like Menu's: it opens from a touch further than it
- * closes to, scaling from the trigger via the panel's own transform-origin. forceMount leaves it
- * to you.
+ * closes to, scaling from the trigger via the panel's own transform-origin.
  */
 export function useSelectPanelMotion(
   options: SelectPanelMotionOptions,
@@ -61,16 +62,17 @@ export function useSelectPanelMotion(
     defaults: () => ({ panel: { opacity: 0, scale: '0.97' } }),
     exitDefaults: () => ({ panel: { opacity: 0, scale: '0.99' } }),
     timing: () => ({ duration: 'var(--ui-duration-enter)', easing: 'var(--ui-ease-out)' }),
-    owns: () => !options.forceMount(),
+    owns: () => true,
     trigger: options.trigger,
     ready: () => whenPlaced(options.placed),
+    later: options.later,
   })
   const { phase } = motion
   return computed(() => {
     const transition = motion.transition.value
     return {
       ...transition,
-      css: !options.forceMount() && transition.css !== false,
+      css: transition.css !== false,
       onBeforeEnter: (el: Element) => {
         transition.onBeforeEnter?.(el)
         phase.value = 'entering'

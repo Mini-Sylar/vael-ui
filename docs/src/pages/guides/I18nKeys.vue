@@ -10,9 +10,11 @@ import { ConfigProvider } from 'vael-ui'
 const i18n = useI18n()"
     />
     <CodeBlock
-      code='<ConfigProvider :i18n="i18n">
-  <YourApp />
-</ConfigProvider>'
+      code='<template>
+  <ConfigProvider :i18n="i18n">
+    <YourApp />
+  </ConfigProvider>
+</template>'
     />
 
     <p>{{ t('i18nKeys.copyIntro') }}</p>

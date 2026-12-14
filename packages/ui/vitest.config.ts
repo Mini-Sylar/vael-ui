@@ -16,7 +16,8 @@ export default defineConfig({
     // Read in tests with `inject('ci')`: speed budgets get room on a shared runner (tests/utils/budget.ts).
     provide: { ci: !!process.env.CI },
     // Upstream (Vue/motion-v) sentinels run separately: `pnpm test:spikes`.
-    exclude: [...configDefaults.exclude, '**/*.spike.test.ts'],
+    // Oracles run in node under vitest.oracles.config.ts, through oracle-gaps.
+    exclude: [...configDefaults.exclude, '**/*.spike.test.ts', '**/*.oracle.test.ts'],
     browser: {
       enabled: true,
       provider: playwright(),

@@ -294,3 +294,17 @@ test('items: a card scrolled out of its column is not selected', () => {
   drag(box, [5, 155], [250, 255])
   expect(select.selected.value).toEqual([])
 })
+
+test('a click while an elastic band is still settling ends that band', async () => {
+  const { select, at, fire, box } = setup({ spring: true })
+  fire('pointerdown', box, at(5, 5))
+  fire('pointermove', window, at(250, 130))
+  fire('pointerup', window, at(250, 130))
+  expect(select.isDragging.value).toBe(true)
+  // A click on empty space before the band has caught up.
+  fire('pointerdown', box, at(265, 5))
+  fire('pointerup', window, at(265, 5))
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  expect(select.isDragging.value).toBe(false)
+  expect(select.selected.value).toEqual([])
+})

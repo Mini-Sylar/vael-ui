@@ -4,6 +4,8 @@
 import { computed, getCurrentScope, inject, onScopeDispose, shallowRef, watch } from 'vue'
 import type { ComputedRef, InjectionKey, ShallowRef, TransitionProps } from 'vue'
 import { pageHidden } from '../composables/dom'
+import type { Later } from './later'
+import { runOrLater } from './later'
 import { PRESENCE_ID } from './ids'
 import {
   collectEntries,
@@ -16,7 +18,14 @@ import {
 import type { PresenceEntry } from './presence'
 import { resolveMotion, useMotionStyle } from './context'
 import type { ResolvedMotion } from './context'
-import type { MotionPhase, MotionRef, MotionStyle, MotionTiming, MotionValues } from './types'
+import type {
+  MotionPhase,
+  MotionRef,
+  MotionStyle,
+  MotionTiming,
+  MotionValues,
+  Spring,
+} from './types'
 import type { Runner, RunnerHost } from './host'
 import { needsRuntime, valuesAt } from './playable'
 import { dev } from './warn'
@@ -74,6 +83,8 @@ export interface ComponentMotionOptions {
   open?: () => boolean
   /** A gesture driving it (a dragged sheet): `linked` elements follow its progress. */
   gesture?: () => LinkedGesture | null | undefined
+  /** Holds its watchers until `later` starts: a closed panel that isn't warmed keeps none. */
+  later?: Later
 }
 
 /** @internal 1 open, 0 closed while the gesture moves; `settle` once it's let go without closing. */
@@ -121,6 +132,7 @@ export function useComponentMotion(options: ComponentMotionOptions): ComponentMo
       instance: options.motion() as Record<string, unknown> | boolean | undefined,
       style: style?.value,
       providerOff: providerDefaults?.value.motion === false,
+      appSpring: providerDefaults?.value.spring as Spring | undefined,
       roleApplies: options.roleApplies?.() ?? true,
     }),
   )
@@ -170,44 +182,46 @@ export function useComponentMotion(options: ComponentMotionOptions): ComponentMo
   let resizing = false
   // Each opening and closing, on one watcher: your elements' callbacks, the dev trace, `resize`.
   if (typeof window !== 'undefined')
-    watch(
-      phase,
-      (now) => {
-        const root = now === 'entering' ? options.root() : currentRoot()
-        const entries = root ? collectEntries(root, resolved.value.targets) : []
-        if (now === 'entering') {
-          // Content kept between openings is armed again; newly mounted content armed itself.
-          for (const { el } of entries)
-            armEnter(el, elementCallback(el, 'onAfterEnter'), elementCallback(el, 'onStart'))
-          // `resize`: still opening once this flush is through (motion off has entered by then).
-          if (options.resizes && !resizing)
-            queueMicrotask(() => {
-              if (phase.value !== 'entering' || resizing || !resolved.value.resize) return
-              resizing = true
-              void loadSwap().then((kit) =>
-                scope?.run(() =>
-                  kit.attachResize(
-                    swapHost,
-                    () => currentParts()[options.mainPart] as HTMLElement,
-                    phase,
+    runOrLater(options.later, () =>
+      watch(
+        phase,
+        (now) => {
+          const root = now === 'entering' ? options.root() : currentRoot()
+          const entries = root ? collectEntries(root, resolved.value.targets) : []
+          if (now === 'entering') {
+            // Content kept between openings is armed again; newly mounted content armed itself.
+            for (const { el } of entries)
+              armEnter(el, elementCallback(el, 'onAfterEnter'), elementCallback(el, 'onStart'))
+            // `resize`: still opening once this flush is through (motion off has entered by then).
+            if (options.resizes && !resizing)
+              queueMicrotask(() => {
+                if (phase.value !== 'entering' || resizing || !resolved.value.resize) return
+                resizing = true
+                void loadSwap().then((kit) =>
+                  scope?.run(() =>
+                    kit.attachResize(
+                      swapHost,
+                      () => currentParts()[options.mainPart] as HTMLElement,
+                      phase,
+                    ),
                   ),
-                ),
-              )
-            })
-        }
-        if (now === 'entered') {
-          for (const { el } of entries) if (!playsAfter.has(el)) entered(el)
-          resolved.value.onAfterEnter?.(filled(currentParts()))
-        }
-        if (now === 'left') {
-          for (const { el } of entries) left(el, elementCallback(el, 'onAfterLeave'))
-          resolved.value.onAfterLeave?.(filled(currentParts()))
-        }
-        // Dev: which layers set it, and each open and close timed, in DevTools.
-        if (process.env.NODE_ENV !== 'production')
-          (trace ??= dev?.traceMotion(options, style, host, kind))?.(now)
-      },
-      { flush: 'sync' },
+                )
+              })
+          }
+          if (now === 'entered') {
+            for (const { el } of entries) if (!playsAfter.has(el)) entered(el)
+            resolved.value.onAfterEnter?.(filled(currentParts()))
+          }
+          if (now === 'left') {
+            for (const { el } of entries) left(el, elementCallback(el, 'onAfterLeave'))
+            resolved.value.onAfterLeave?.(filled(currentParts()))
+          }
+          // Dev: which layers set it, and each open and close timed, in DevTools.
+          if (process.env.NODE_ENV !== 'production')
+            (trace ??= dev?.traceMotion(options, style, host, kind))?.(now)
+        },
+        { flush: 'sync' },
+      ),
     )
 
   // Elements that join together (a swapped-in view) wait on each other as an opening's do: with
@@ -261,74 +275,76 @@ export function useComponentMotion(options: ComponentMotionOptions): ComponentMo
   // With the phase's, its only watcher while closed: nothing resolves until opened or customised.
   let linking = false
   if (typeof window !== 'undefined')
-    watch(
-      () => {
-        const custom = typeof options.motion() === 'object' || style?.value
-        return [
-          options.root(),
-          custom && !resolved.value.off && kind.value,
-          custom && resolved.value.linked,
-        ] as const
-      },
-      ([root, needed, linked], before) => {
-        // Customised: its engine loads now, long before anyone opens it, and `linked` once set.
-        if (needed) void load().catch(() => {})
-        if (linked && !linking) {
-          linking = true
-          void loading(import('./linked')).then((kit) =>
-            scope?.run(() =>
-              kit.attach(
-                resolved,
-                options.open ?? (() => false),
-                options.mainPart,
-                options.gesture,
+    runOrLater(options.later, () =>
+      watch(
+        () => {
+          const custom = typeof options.motion() === 'object' || style?.value
+          return [
+            options.root(),
+            custom && !resolved.value.off && kind.value,
+            custom && resolved.value.linked,
+          ] as const
+        },
+        ([root, needed, linked], before) => {
+          // Customised: its engine loads now, long before anyone opens it, and `linked` once set.
+          if (needed) void load().catch(() => {})
+          if (linked && !linking) {
+            linking = true
+            void loading(import('./linked')).then((kit) =>
+              scope?.run(() =>
+                kit.attach(
+                  resolved,
+                  options.open ?? (() => false),
+                  options.mainPart,
+                  options.gesture,
+                ),
               ),
-            ),
-          )
-        }
-        // Its root, once there: what joins while it's open (a v-if inside) plays its appearance.
-        if (!root || root === before?.[0]) return
-        // Seen as it mounts, so a close before the enter (not placed yet) still hands over its parts.
-        currentParts()
-        currentRoot()
-        presenceFor(root).after = (el, kind) => elementCallback(el, kind)()
-        presenceFor(root).joined = (entry) => {
-          // SVG too: a badge popping, a check drawing.
-          if (!(entry.el instanceof HTMLElement || entry.el instanceof SVGElement)) return
-          const el = entry.el as HTMLElement
-          const later = (entry.motion as { appear?: unknown } | undefined)?.appear === 'later'
-          // Motion off: in at once, its callbacks with it.
-          if (resolved.value.off) return entered(el)
-          const play = () => {
-            const group = targetsOf([entry], resolved.value, true)[0]
-            const where = { direction: resolved.value.direction, index: 0, count: 1 }
-            const initial = valuesAt(group?.motion.initial, where)
-            if (!group || !initial) return entered(el)
-            void cssModule
-              .appear(
-                el,
-                initial,
-                group.motion,
-                resolved.value.spring,
-                (group.motion.delay ?? 0) * 1000,
-              )
-              .finally(() => entered(el))
+            )
           }
-          if (phase.value === 'entered') return join(entry, play)
-          // Joined mid-opening: once it's open, unless the opening already brought it in.
-          // `appear: 'later'` came with the opening, so it shows as it is.
-          if (phase.value !== 'entering' || later) return
-          // It plays after the opening: the opening's end isn't its `onFinish`.
-          playsAfter.add(el)
-          const stop = watch(phase, (now) => {
-            playsAfter.delete(el)
-            if (now === 'entering') return
-            stop()
-            if (now === 'entered') join(entry, play)
-          })
-        }
-      },
-      { immediate: true, flush: 'post' },
+          // Its root, once there: what joins while it's open (a v-if inside) plays its appearance.
+          if (!root || root === before?.[0]) return
+          // Seen as it mounts, so a close before the enter (not placed yet) still hands over its parts.
+          currentParts()
+          currentRoot()
+          presenceFor(root).after = (el, kind) => elementCallback(el, kind)()
+          presenceFor(root).joined = (entry) => {
+            // SVG too: a badge popping, a check drawing.
+            if (!(entry.el instanceof HTMLElement || entry.el instanceof SVGElement)) return
+            const el = entry.el as HTMLElement
+            const later = (entry.motion as { appear?: unknown } | undefined)?.appear === 'later'
+            // Motion off: in at once, its callbacks with it.
+            if (resolved.value.off) return entered(el)
+            const play = () => {
+              const group = targetsOf([entry], resolved.value, true)[0]
+              const where = { direction: resolved.value.direction, index: 0, count: 1 }
+              const initial = valuesAt(group?.motion.initial, where)
+              if (!group || !initial) return entered(el)
+              void cssModule
+                .appear(
+                  el,
+                  initial,
+                  group.motion,
+                  resolved.value.spring,
+                  (group.motion.delay ?? 0) * 1000,
+                )
+                .finally(() => entered(el))
+            }
+            if (phase.value === 'entered') return join(entry, play)
+            // Joined mid-opening: once it's open, unless the opening already brought it in.
+            // `appear: 'later'` came with the opening, so it shows as it is.
+            if (phase.value !== 'entering' || later) return
+            // It plays after the opening: the opening's end isn't its `onFinish`.
+            playsAfter.add(el)
+            const stop = watch(phase, (now) => {
+              playsAfter.delete(el)
+              if (now === 'entering') return
+              stop()
+              if (now === 'entered') join(entry, play)
+            })
+          }
+        },
+        { immediate: true, flush: 'post' },
+      ),
     )
 
   // A leaving element is detached from Vue's render, so a template binding can't mark it: we do.
@@ -357,7 +373,13 @@ export function useComponentMotion(options: ComponentMotionOptions): ComponentMo
   function enter(el: Element, done: () => void) {
     el.removeAttribute(LEAVING)
     leaving = null
-    if (resolved.value.off || pageHidden() || fromServer) {
+    // Hidden by v-show (forceMount, mounted closed): nothing to see, so its first open plays.
+    if (
+      resolved.value.off ||
+      pageHidden() ||
+      fromServer ||
+      (el as HTMLElement).style.display == 'none'
+    ) {
       fromServer = false
       return enterNow(done)
     }

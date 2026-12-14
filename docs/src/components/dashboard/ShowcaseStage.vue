@@ -2,11 +2,14 @@
   <div
     ref="stage"
     class="showcase-stage"
+    :data-theming="theming || undefined"
     @pointerenter="onPointerEnter"
     @pointerleave="onPointerLeave"
     @pointerdown="onTouch"
   >
-    <DashboardHero ref="hero" v-model:variant="variant" />
+    <ConfigProvider :theme="cycledTheme">
+      <DashboardHero ref="hero" v-model:variant="variant" />
+    </ConfigProvider>
     <!-- The halo: light at the dashboard's edges that turns when you hover
          and nudges round with each autoplay click. -->
     <div class="halo" aria-hidden="true" :style="{ '--halo-spin': `${haloSpin}deg` }">
@@ -48,7 +51,11 @@ import {
   useTemplateRef,
   watch,
 } from 'vue'
+import { ConfigProvider } from 'vael-ui'
+import type { UiTheme } from 'vael-ui'
 import DashboardHero from './DashboardHero.vue'
+import { THEMES } from '../../theming/themes'
+import { dashTheme, nextDashTheme } from './dashTheme'
 import { firstPaintDone } from './firstPaint'
 import { resetRepo } from './repoData'
 import type { DashVariant } from './dashboardNavigate'
@@ -121,6 +128,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('focusout', onFocusChange)
   clearTimeout(resumeTimer)
   clearTimeout(typingTimer)
+  clearTimeout(themingTimer)
 })
 
 const enabled = computed(
@@ -171,6 +179,37 @@ useTicker(
   () => (haloSpin.value += 120),
 )
 
+// The dashboard wears one of the gallery's themes, picked from its header (by the autoplay cursor
+// too): colours, corners and shadows, never the font or its size, so nothing reflows. Default
+// keeps the site's own colour, including one picked in the hero.
+const cycledTheme = computed<UiTheme>(() => {
+  const { fontFamily: _f, fontSize: _s, ...look } = THEMES[dashTheme.value] as UiTheme
+  return look
+})
+// Each change cross-fades: for a moment every colour, corner and shadow inside eases to the next.
+const theming = shallowRef(false)
+let themingTimer: ReturnType<typeof setTimeout> | undefined
+watch(dashTheme, () => {
+  theming.value = true
+  clearTimeout(themingTimer)
+  themingTimer = setTimeout(() => (theming.value = false), 1600)
+})
+// A random other theme, as an option in the open Themes panel; chosen once per opening, since
+// the cursor looks its target up again while it travels.
+let pick = ''
+const openThemes = () => {
+  pick = ''
+  return q('#dash-theme-trigger')()
+}
+const randomTheme = () => {
+  pick ||= nextDashTheme()
+  return document.querySelector(`[data-dash-theme="${pick}"]`) ?? undefined
+}
+const TRY_THEME: AutoplayStep[] = [
+  { to: openThemes, click: true, rest: 650 },
+  { to: randomTheme, click: true, rest: 1500 },
+]
+
 // The workspace menu is teleported into the dashboard shell; a document-wide lookup finds it either way.
 const menuItemByText = (text: string) => () =>
   [...document.querySelectorAll('.ui-menu-panel [role="menuitem"]')].find((el) =>
@@ -190,6 +229,7 @@ const treeLabel = (text: string) => () =>
 // The store: search, sort and filter customers, collapse the sidebar.
 const STORE_STEPS: AutoplayStep[] = [
   { rest: 700 },
+  ...TRY_THEME,
   { to: q('#dash-search-trigger'), click: true, rest: 450 },
   { to: q('.ui-command-palette-input'), type: 'cust', rest: 450 },
   { to: q('.ui-command-palette-item[data-active]'), click: true, rest: 1000 },
@@ -210,6 +250,7 @@ const anywhere = (selector: string) => () => document.querySelector(selector)
 // opened in the editor.
 const REPO_STEPS: AutoplayStep[] = [
   { rest: 700 },
+  ...TRY_THEME,
   { to: q('#dash-search-trigger'), click: true, rest: 450 },
   { to: q('.ui-command-palette-input'), type: 'pull', rest: 450 },
   { to: q('.ui-command-palette-item[data-active]'), click: true, rest: 900 },
@@ -259,13 +300,22 @@ const { pressed, visible } = useAutoplayCursor({
   block-size: 100%;
 }
 
-.showcase-stage > :first-child {
+.showcase-stage :deep(.dash-shell) {
   block-size: 100%;
+}
+
+/* A theme change eases in: colours, corners and shadows only, and only for that moment. */
+.showcase-stage[data-theming] :deep(*) {
+  transition-property:
+    color, background-color, border-color, box-shadow, border-radius, fill, stroke !important;
+  transition-duration: 1.4s !important;
+  transition-timing-function: ease !important;
+  transition-delay: 0s !important;
 }
 
 /* Light mode: a soft white glow instead of a dark drop shadow, so the
    dashboard sits in light against the dither rather than in grey haze. */
-.showcase-stage > :deep(.dash-shell) {
+.showcase-stage :deep(.dash-shell) {
   box-shadow:
     0 0 0 1px var(--ui-border),
     0 6px 20px rgb(0 0 0 / 0.05),
@@ -273,12 +323,12 @@ const { pressed, visible } = useAutoplayCursor({
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .showcase-stage > :deep(.dash-shell) {
+  :root:not([data-theme='light']) .showcase-stage :deep(.dash-shell) {
     box-shadow: var(--ui-panel-shadow);
   }
 }
 
-:root[data-theme='dark'] .showcase-stage > :deep(.dash-shell) {
+:root[data-theme='dark'] .showcase-stage :deep(.dash-shell) {
   box-shadow: var(--ui-panel-shadow);
 }
 

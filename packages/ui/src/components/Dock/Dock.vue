@@ -54,6 +54,7 @@
 -->
 
 <script setup lang="ts">
+import type { ElementAttrs } from '../../attrs'
 import './Dock.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
@@ -96,39 +97,41 @@ export interface DockItemData {
 }
 
 const props = withDefaults(
-  defineProps<{
-    /** Items to show, one button each. */
-    items: DockItemData[]
-    /** Lays items out in a row or a column; arrow keys follow the same axis. @default 'horizontal' */
-    orientation?: DockOrientation
-    /** Resting icon size, in pixels. @default 48 */
-    baseSize?: number
-    /** Icon size, in pixels, directly under the pointer. @default 76 */
-    maxSize?: number
-    /** Falloff distance in pixels. Unset, it's 3.5 times `baseSize`. */
-    range?: number
-    /** Dims the dock and blocks pointer interaction and magnification. @default false */
-    disabled?: boolean
-    /**
-     * `false` turns off magnification but keeps items interactive, unlike `disabled`.
-     * @default true
-     */
-    magnify?: boolean
-    /**
-     * Magnifies by resizing items, so the dock grows with them. Off, items scale and
-     * spread with transforms and the dock keeps its size.
-     * @default false
-     */
-    grow?: boolean
-    /** Renders each item's `v-tooltip` on hover. @default true */
-    tooltips?: boolean
-    /** Which side each item's tooltip opens on. Unset, it's `'top'` when horizontal and `'right'` when vertical. */
-    tooltipSide?: Side
-    /** Class and style overrides for each part. */
-    ui?: Partial<{ root: UiPartValue; item: UiPartValue }>
-    /** How it moves: its appearance, item by item (`{ initial: { item: { opacity: 0, y: 8 } }, stagger: 0.04 }`), and the `spring` magnification follows the pointer on (`{ spring: 'bouncy' }`). `false` turns its own animation off. */
-    motion?: DockMotion
-  }>(),
+  defineProps<
+    {
+      /** Items to show, one button each. */
+      items: DockItemData[]
+      /** Lays items out in a row or a column; arrow keys follow the same axis. @default 'horizontal' */
+      orientation?: DockOrientation
+      /** Resting icon size, in pixels. @default 48 */
+      baseSize?: number
+      /** Icon size, in pixels, directly under the pointer. @default 76 */
+      maxSize?: number
+      /** Falloff distance in pixels. Unset, it's 3.5 times `baseSize`. */
+      range?: number
+      /** Dims the dock and blocks pointer interaction and magnification. @default false */
+      disabled?: boolean
+      /**
+       * `false` turns off magnification but keeps items interactive, unlike `disabled`.
+       * @default true
+       */
+      magnify?: boolean
+      /**
+       * Magnifies by resizing items, so the dock grows with them. Off, items scale and
+       * spread with transforms and the dock keeps its size.
+       * @default false
+       */
+      grow?: boolean
+      /** Renders each item's `v-tooltip` on hover. @default true */
+      tooltips?: boolean
+      /** Which side each item's tooltip opens on. Unset, it's `'top'` when horizontal and `'right'` when vertical. */
+      tooltipSide?: Side
+      /** Class and style overrides for each part. */
+      ui?: Partial<{ root: UiPartValue; item: UiPartValue }>
+      /** How it moves: its appearance, item by item (`{ initial: { item: { opacity: 0, y: 8 } }, stagger: 0.04 }`), and the `spring` magnification follows the pointer on (`{ spring: 'bouncy' }`). `false` turns its own animation off. */
+      motion?: DockMotion
+    } & /* @vue-ignore */ ElementAttrs<'disabled' | 'onSelect'>
+  >(),
   {
     orientation: 'horizontal',
     baseSize: 48,
@@ -166,13 +169,14 @@ const parts = useStateMotion({
   }),
 })
 
-// Magnification chases the pointer on your spring: your own, then the style's, then the app's.
+// Magnification chases the pointer on your spring: your own, the style's `dock`, the style's, the app's.
 const motionStyle = useMotionStyle()
 const providerDefaults = inject(defaultsKey, undefined)
 function magnifySpring() {
   const own = props.motion
   return springOf(
     ((typeof own === 'object' && own.spring) ||
+      motionStyle?.value?.dock?.spring ||
       motionStyle?.value?.spring ||
       providerDefaults?.value.spring) as Spring | undefined,
   )

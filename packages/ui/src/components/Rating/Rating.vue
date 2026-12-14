@@ -47,8 +47,9 @@
         </svg>
       </span>
     </span>
-    <input v-if="name" type="hidden" :name="name" :value="modelValue" />
+    <input v-if="name" type="hidden" :form="formAttr(attrs)" :name="name" :value="modelValue" />
     <RequiredInput
+      :form="formAttr(attrs)"
       v-if="nativeRequired(attrs)"
       :filled="modelValue > 0"
       :control="() => root"
@@ -59,13 +60,15 @@
 
 <!-- Single ARIA-slider control (not N focusable radios), same interaction model as Slider.vue: pointer sets/drags the value, arrow keys step it. Hover/drag preview is instant (no transition, `data-tracking`); a committed change (click, drag release, keyboard) gets the fill sweep + pop, restarted by flipping between two copies of its keyframes, so the pop never plays on first paint and the stars are never remounted. -->
 <script setup lang="ts">
+import type { FormControlAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
 import './Rating.css'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
 import { computed, shallowRef, useAttrs, useTemplateRef } from 'vue'
 import { inlineKey, isRtl } from '../../composables/dom'
-import { nativeRequired, useFieldControl } from '../../composables/useFieldControl'
+import { formAttr, nativeRequired, useFieldControl } from '../../composables/useFieldControl'
 import RequiredInput from '../internal/RequiredInput.vue'
 import {
   clearFocusVisible,
@@ -101,39 +104,55 @@ const restAttrs = computed(() =>
       'onFocus',
       'onBlur',
       'required',
+      'form',
     ]),
   ),
 )
-/** Current rating; `0` means unrated. @default 0 */
-const modelValue = defineModel<number>({ default: 0 })
 
 const rawProps = withDefaults(
-  defineProps<{
-    /** Number of stars, which is also the highest rating. @default 5 */
-    max?: number
-    /** Half-star precision, for both pointer and keyboard (arrow keys step by `0.5`). @default false */
-    allowHalf?: boolean
-    /** Shows the rating but ignores pointer and keyboard input. Stays focusable. @default false */
-    readonly?: boolean
-    /** Disables the rating and blocks interaction. @default false */
-    disabled?: boolean
-    /** Control size. @default 'md' */
-    size?: 'sm' | 'md' | 'lg'
-    /** Native `name` for form submission, via a hidden input. */
-    name?: string
-    /** Drives `aria-valuetext`. Defaults to the `rating.valueText` message ("{value} of {max}"). */
-    valueText?: (value: number) => string
-    /**
-     * How it moves: its appearance, star by star (`{ initial: { item: { opacity: 0, scale: 0.6 } }, stagger: 0.04 }`),
-     * and its states (`{ states: { disabled: { root: { opacity: 0.5 } } } }`). `false` turns its own
-     * animation off, the built-in fill sweep and commit pop too.
-     * @default true
-     */
-    motion?: RatingMotion
-    /** Class and style overrides for each part. */
-    ui?: Partial<{ root: UiPartValue; item: UiPartValue }>
-  }>(),
+  defineProps<
+    {
+      /** Number of stars, which is also the highest rating. @default 5 */
+      max?: number
+      /** Half-star precision, for both pointer and keyboard (arrow keys step by `0.5`). @default false */
+      allowHalf?: boolean
+      /** Shows the rating but ignores pointer and keyboard input. Stays focusable. @default false */
+      readonly?: boolean
+      /** Disables the rating and blocks interaction. @default false */
+      disabled?: boolean
+      /** Control size. @default 'md' */
+      size?: 'sm' | 'md' | 'lg'
+      /** Native `name` for form submission, via a hidden input. */
+      name?: string
+      /** Drives `aria-valuetext`. Defaults to the `rating.valueText` message ("{value} of {max}"). */
+      valueText?: (value: number) => string
+      /**
+       * How it moves: its appearance, star by star (`{ initial: { item: { opacity: 0, scale: 0.6 } }, stagger: 0.04 }`),
+       * and its states (`{ states: { disabled: { root: { opacity: 0.5 } } } }`). `false` turns its own
+       * animation off, the built-in fill sweep and commit pop too.
+       * @default true
+       */
+      motion?: RatingMotion
+      /** Class and style overrides for each part. */
+      ui?: Partial<{ root: UiPartValue; item: UiPartValue }>
+    } & {
+      /** Current rating; `0` means unrated. @default 0 */
+      modelValue?: number
+      /** Read to tell a `v-model` from a starting value. */
+      'onUpdate:modelValue'?: (value: number) => void
+    } & /* @vue-ignore */ FormControlAttrs<'disabled' | 'max' | 'name' | 'readonly' | 'size'>
+  >(),
   { max: 5, allowHalf: false, readonly: false, disabled: false, motion: undefined },
+)
+const emit = defineEmits<{
+  /** Fires when `modelValue` changes (`v-model`). */
+  'update:modelValue': [value: number]
+}>()
+const modelValue = useModelProp<number>(
+  rawProps,
+  'modelValue',
+  (value) => emit('update:modelValue', value),
+  () => 0,
 )
 const props = withProviderDefaults(rawProps, { size: 'md', motion: true })
 

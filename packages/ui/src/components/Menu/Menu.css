@@ -137,6 +137,31 @@
   .ui-menu-item[aria-expanded='true'] {
     background: var(--ui-muted);
   }
+  /* A group's heading: quieter than its rows and lined up with their text, as in Select. */
+  .ui-menu-group-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.625rem 0.25rem;
+    color: var(--ui-text-muted);
+    font-size: calc(var(--ui-font-size) * 0.75);
+    font-weight: 600;
+    line-height: 1rem;
+  }
+  /* A row icon's size and gap, so the heading's text starts where the rows' text does. */
+  .ui-menu-group-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--ui-menu-icon-size, calc(var(--ui-font-size) * 0.875));
+    block-size: var(--ui-menu-icon-size, calc(var(--ui-font-size) * 0.875));
+  }
+  .ui-menu-group + .ui-menu-group,
+  .ui-menu-group + .ui-menu-item,
+  .ui-menu-item + .ui-menu-group {
+    margin-block-start: 0.25rem;
+  }
   .ui-menu-separator {
     block-size: 1px;
     margin: 0.25rem 0;

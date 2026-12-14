@@ -1,7 +1,7 @@
 // Your enter / leave hooks: whatever they return (a Promise, an Animation, a GSAP tween, motion's
 // animate()) becomes something to wait for, stopped on interrupt, never waited on forever.
 import type { MotionResult } from './types'
-import { motionWarn } from './warn'
+import { dev, motionWarn } from './warn'
 
 const HOOK_CAP = 3000
 
@@ -56,21 +56,7 @@ export async function runHook(
       ),
     )
   else {
-    if (process.env.NODE_ENV !== 'production') {
-      const warn = () =>
-        motionWarn(
-          `${name} ${phase}: something was still animating when the hook returned. Return the animation so ${name} waits: \`${phase}: (parts) => gsap.to(...)\`.`,
-        )
-      if (parts.some((el) => el.getAnimations?.().some((a) => a.playState === 'running'))) warn()
-      // A library that writes styles each frame (GSAP) shows no animation: its parts' inline
-      // styles changing a frame later give it away.
-      else if (typeof requestAnimationFrame !== 'undefined') {
-        const before = parts.map((el) => (el as HTMLElement).style?.cssText)
-        requestAnimationFrame(() => {
-          if (parts.some((el, i) => (el as HTMLElement).style?.cssText !== before[i])) warn()
-        })
-      }
-    }
+    if (process.env.NODE_ENV !== 'production') dev?.warnUnreturned(name, phase, parts)
     finished = Promise.resolve()
   }
   let timer: ReturnType<typeof setTimeout> | undefined

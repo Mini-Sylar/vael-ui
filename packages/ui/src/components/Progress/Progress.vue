@@ -8,8 +8,8 @@
     v-bind="rootAttrs"
   >
     <div
-      :class="trackPart.class"
-      :style="[ring?.style, trackPart.style]"
+      :class="uiParts.track.class"
+      :style="[ring?.style, uiParts.track.style]"
       role="progressbar"
       :aria-valuemin="0"
       :aria-valuemax="max"
@@ -26,8 +26,8 @@
             v-for="(segment, index) in segments"
             :key="index"
             ref="fills"
-            :class="[fillPart.class, segment.variantClass, segment.source.class]"
-            :style="[segment.style, fillPart.style, segment.source.style]"
+            :class="[uiParts.fill.class, segment.variantClass, segment.source.class]"
+            :style="[segment.style, uiParts.fill.style, segment.source.style]"
             v-tooltip="ringTip(segment.source.tooltip)"
             :d="ring.d"
             :stroke-width="ring.stroke"
@@ -44,18 +44,18 @@
           v-for="(segment, index) in segments"
           :key="index"
           ref="fills"
-          :class="[fillPart.class, segment.variantClass, segment.source.class]"
-          :style="[segment.style, fillPart.style, segment.source.style]"
+          :class="[uiParts.fill.class, segment.variantClass, segment.source.class]"
+          :style="[segment.style, uiParts.fill.style, segment.source.style]"
           v-tooltip="segment.source.tooltip"
         />
       </template>
     </div>
-    <ul v-if="showLegend" :class="legendPart.class" :style="legendPart.style">
+    <ul v-if="showLegend" :class="uiParts.legend.class" :style="uiParts.legend.style">
       <li
         v-for="(segment, index) in segments"
         :key="index"
-        :class="legendItemPart.class"
-        :style="legendItemPart.style"
+        :class="uiParts.legendItem.class"
+        :style="uiParts.legendItem.style"
       >
         <slot name="legend" :segment="segment.source" :index="index" :percent="segment.percent">
           <span class="ui-progress-swatch" :class="segment.variantClass" :style="segment.style" />
@@ -74,6 +74,7 @@ import type { StyleValue } from 'vue'
 
 export type ProgressVariant = 'primary' | 'success' | 'warning' | 'danger' | 'info'
 
+/** One part of a stacked bar. A `gap` on `ui.track` spaces the segments apart, and they shrink to fit it. */
 export interface ProgressSegment {
   /** Amount this segment takes of `0`–`max`. Segments stack in order and clamp to what's left. */
   value: number
@@ -83,16 +84,17 @@ export interface ProgressSegment {
   variant?: ProgressVariant
   /** Any CSS color, for a palette of your own. */
   color?: string
-  /** Text shown when the pointer is over this segment, through `TooltipHost`. */
+  /** Text shown when the pointer is over this segment. It needs a `TooltipHost` mounted in your app. */
   tooltip?: string
   /** Class for this segment's fill. */
   class?: string | string[] | Record<string, boolean>
-  /** Style for this segment's fill, such as `{ blockSize: '3px', alignSelf: 'center' }` for a thinner one. A `min-inline-size` keeps a tiny segment visible; the others give up the room. */
+  /** Style for this segment's fill, such as `{ blockSize: '3px', alignSelf: 'center' }` for a thinner one. A `minInlineSize` keeps a tiny segment visible; the others give up the room. */
   style?: StyleValue
 }
 </script>
 
 <script setup lang="ts">
+import type { ElementAttrs } from '../../attrs'
 import './Progress.css'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
@@ -114,47 +116,49 @@ const rootAttrs = computed(() =>
   omitAttrs(attrs, ['aria-label', 'aria-labelledby', 'aria-describedby']),
 )
 const rawProps = withDefaults(
-  defineProps<{
-    /**
-     * One value, or segments that stack into one bar (a storage breakdown, a budget): each is
-     * `{ value, label?, variant?, color?, tooltip?, class?, style? }`.
-     * `null`/`undefined` renders the indeterminate (looping) state.
-     */
-    value?: number | ProgressSegment[] | null
-    /** Value that counts as complete; Progress clamps `value` to `0`–`max`. @default 100 */
-    max?: number
-    /** Accessible label for the progress bar. */
-    label?: string
-    /** Human-readable reading for assistive tech (`aria-valuetext`), e.g. "42 GB of 100 GB". */
-    valueText?: string
-    /** Fill color variant for one value, and the base color segments shade from. @default 'primary' */
-    variant?: ProgressVariant
-    /** `'circle'` draws a ring; the default slot sits in its middle. Segments work in both. @default 'line' */
-    type?: 'line' | 'circle'
-    /**
-     * How much of the circle a ring covers, in degrees, with the gap centred at the bottom: `180` is a
-     * half-ring gauge, `270` a speedometer. The value always fills that whole arc. @default 360
-     */
-    sweep?: number
-    /** Track thickness, or the ring's size and thickness. @default 'md' */
-    size?: 'sm' | 'md'
-    /** Renders a legend under stacked segments that have labels. @default true */
-    legend?: boolean
-    /**
-     * How it moves: its appearance (`{ initial: { track: { opacity: 0 } } }`) and its states
-     * (`{ states: { complete: { root: { scale: [1, 1.02, 1] } } } }`). `{ when: 'visible' }` fills it once it scrolls into view. `false` skips the fill
-     * transition; drive `fillEl`/`fillEls` yourself. @default true
-     */
-    motion?: ProgressMotion
-    /** Class and style overrides for each part. */
-    ui?: Partial<{
-      root: UiPartValue
-      track: UiPartValue
-      fill: UiPartValue
-      legend: UiPartValue
-      legendItem: UiPartValue
-    }>
-  }>(),
+  defineProps<
+    {
+      /**
+       * One value, or segments that stack into one bar (a storage breakdown, a budget): each is
+       * `{ value, label?, variant?, color?, tooltip?, class?, style? }`.
+       * `null`/`undefined` renders the indeterminate (looping) state.
+       */
+      value?: number | ProgressSegment[] | null
+      /** Value that counts as complete; Progress clamps `value` to `0`–`max`. @default 100 */
+      max?: number
+      /** Accessible label for the progress bar. */
+      label?: string
+      /** Human-readable reading for assistive tech (`aria-valuetext`), e.g. "42 GB of 100 GB". */
+      valueText?: string
+      /** Fill color variant for one value, and the base color segments shade from. @default 'primary' */
+      variant?: ProgressVariant
+      /** `'circle'` draws a ring; the default slot sits in its middle. Segments work in both. @default 'line' */
+      type?: 'line' | 'circle'
+      /**
+       * How much of the circle a ring covers, in degrees, with the gap centred at the bottom: `180` is a
+       * half-ring gauge, `270` a speedometer. The value always fills that whole arc. @default 360
+       */
+      sweep?: number
+      /** Track thickness, or the ring's size and thickness. @default 'md' */
+      size?: 'sm' | 'md'
+      /** Renders a legend under stacked segments that have labels. @default true */
+      legend?: boolean
+      /**
+       * How it moves: its appearance (`{ initial: { track: { opacity: 0 } } }`) and its states
+       * (`{ states: { complete: { root: { scale: [1, 1.02, 1] } } } }`). `{ when: 'visible' }` fills it once it scrolls into view. `false` skips the fill
+       * transition; drive `fillEl`/`fillEls` yourself. @default true
+       */
+      motion?: ProgressMotion
+      /** Class and style overrides for each part. */
+      ui?: Partial<{
+        root: UiPartValue
+        track: UiPartValue
+        fill: UiPartValue
+        legend: UiPartValue
+        legendItem: UiPartValue
+      }>
+    } & /* @vue-ignore */ ElementAttrs<'max' | 'size' | 'type' | 'value'>
+  >(),
   {
     max: 100,
     variant: 'primary',
@@ -341,12 +345,16 @@ const rootPart = computed(() =>
     Array.isArray(props.value) && 'ui-progress--stacked',
   ),
 )
-const trackPart = computed(() => resolveUiPart(cx, themedUi()?.track, 'ui-progress-track'))
-const fillPart = computed(() => resolveUiPart(cx, themedUi()?.fill, 'ui-progress-fill'))
-const legendPart = computed(() => resolveUiPart(cx, themedUi()?.legend, 'ui-progress-legend'))
-const legendItemPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.legendItem, 'ui-progress-legend-item'),
-)
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    track: resolveUiPart(cx, ui?.track, 'ui-progress-track'),
+    fill: resolveUiPart(cx, ui?.fill, 'ui-progress-fill'),
+    legend: resolveUiPart(cx, ui?.legend, 'ui-progress-legend'),
+    legendItem: resolveUiPart(cx, ui?.legendItem, 'ui-progress-legend-item'),
+  }
+})
 
 defineExpose({
   /** Root element. */

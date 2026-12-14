@@ -255,3 +255,41 @@ test('a drag follows the pointer 1:1 from wherever it was left, not only from ho
   expect(drag.x.value).toBeCloseTo(30 - 60, -1)
   expect(drag.y.value).toBeCloseTo(50 - 100, -1)
 })
+
+const twoFrames = () =>
+  new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+
+test('a tap that catches a throw mid-flight reports rest where it stopped', async () => {
+  const { el, drag, rested } = setup()
+  drag.throwTo({ x: 400, y: 0 })
+  await twoFrames()
+  const resting = rested()
+  press(el, 10, 10)
+  release(10, 10)
+  const caught = await Promise.race([resting, twoFrames().then(() => null)])
+  expect(caught).not.toBeNull()
+  expect(caught!.x).toBeGreaterThan(0)
+  expect(caught!.x).toBeLessThan(400)
+})
+
+test('a scroll across a one-axis drag that catches it mid-flight reports rest too', async () => {
+  const { el, drag, rested } = setup({ axis: 'x' })
+  drag.throwTo({ x: 400, y: 0 })
+  await twoFrames()
+  const resting = rested()
+  press(el, 10, 10)
+  move(12, 60)
+  const caught = await Promise.race([resting, twoFrames().then(() => null)])
+  expect(caught).not.toBeNull()
+  expect(drag.isDragging.value).toBe(false)
+})
+
+test('a tap at rest does not report rest again', async () => {
+  const { el, drag, rested, rests } = setup()
+  drag.throwTo({ x: 40, y: 0 })
+  await rested()
+  press(el, 10, 10)
+  release(10, 10)
+  await twoFrames()
+  expect(rests).toHaveLength(1)
+})

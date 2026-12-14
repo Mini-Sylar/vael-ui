@@ -3,6 +3,9 @@ import '../components/shared/tokens.css'
 import '../motion/timing.css'
 import { watchEffect } from 'vue'
 import type { Directive, DirectiveBinding } from 'vue'
+import { scrollMasked } from '../composables/dom'
+// After the render, as vdom's `updated`: a `v-if` above stops this before a stale value is read.
+const POST = { flush: 'post' } as const
 
 export type ScrollMaskAxis = 'x' | 'y' | 'both'
 export type ScrollMaskValue = boolean | ScrollMaskAxis | undefined
@@ -38,11 +41,11 @@ function clamp01(value: number) {
   return Math.min(1, Math.max(0, value))
 }
 
-// Mirrors scroll-fade.css's keyframes: start fade over the first 40px, end fade over the last 10%.
+// Mirrors scroll-fade.css's keyframes: each fade goes over the first and last 40px of the scroll.
 function applyManualFade(el: HTMLElement, axis: ScrollMaskAxis) {
   const fade = (start: string, end: string, scrolled: number, max: number) => {
-    el.style.setProperty(start, `${clamp01(scrolled / 40) * 9}%`)
-    el.style.setProperty(end, `${91 + clamp01(((max > 0 ? scrolled / max : 0) - 0.9) / 0.1) * 9}%`)
+    el.style.setProperty(start, `calc(var(--fade-size) * ${clamp01(scrolled / 40)})`)
+    el.style.setProperty(end, `calc(100% - var(--fade-size) * ${clamp01((max - scrolled) / 40)})`)
   }
   if (axis !== 'x')
     fade('--fade-top-end', '--fade-bottom-start', el.scrollTop, el.scrollHeight - el.clientHeight)
@@ -60,20 +63,6 @@ type Modifiers = Partial<Record<string, boolean>> | undefined
 function resolveAxis(value: ScrollMaskValue, modifiers?: Modifiers): ScrollMaskAxis {
   if (value === 'x' || value === 'y' || value === 'both') return value
   return modifiers?.both ? 'both' : modifiers?.x ? 'x' : 'y'
-}
-
-// The scrollbar's strip, kept out of the fade (a mask covers the whole box, scrollbar included).
-// Only a scrollbar that takes room has one: content runs under an overlay scrollbar, so a strip
-// there would leave a column of content unfaded.
-function measureBars(el: HTMLElement) {
-  const style = getComputedStyle(el)
-  const hidden = style.scrollbarWidth === 'none'
-  const border = (a: string, b: string) => Number.parseFloat(a) + Number.parseFloat(b)
-  const y = el.offsetWidth - el.clientWidth - border(style.borderLeftWidth, style.borderRightWidth)
-  const x =
-    el.offsetHeight - el.clientHeight - border(style.borderTopWidth, style.borderBottomWidth)
-  el.style.setProperty('--ui-scroll-bar-y', `${hidden ? 0 : Math.max(y, 0)}px`)
-  el.style.setProperty('--ui-scroll-bar-x', `${hidden ? 0 : Math.max(x, 0)}px`)
 }
 
 // Content to scroll to is laid out: a child moved by a transform (a sliding highlight, a tab dragged
@@ -100,11 +89,23 @@ function overflowsX(el: HTMLElement): boolean {
   return end - start + padding > el.clientWidth + 0.5
 }
 
+// Only a box people can scroll hints at more. One that clips (`overflow: hidden`, say, for its
+// rounded corners) is a scroll container too, so a pixel of overflow gave it a live fade over its
+// last tenth: the bottom 1,500px of a tall list faded out, and every hover repainted that mask.
+const scrolls = (value: string) => value === 'auto' || value === 'scroll'
+
 function check(el: HTMLElement, axis: ScrollMaskAxis) {
-  if (axis !== 'x') el.classList.toggle('scroll-fade', el.scrollHeight > el.clientHeight)
-  if (axis !== 'y') el.classList.toggle('scroll-fade-x', overflowsX(el))
-  if (el.classList.contains('scroll-fade') || el.classList.contains('scroll-fade-x'))
-    measureBars(el)
+  const style = getComputedStyle(el)
+  if (axis !== 'x')
+    el.classList.toggle(
+      'scroll-fade',
+      scrolls(style.overflowY) && el.scrollHeight > el.clientHeight,
+    )
+  // A row that shows its overflow until it has to scroll (Tabs, `data-scroll-fit`): visible counts.
+  const scrollsX =
+    scrolls(style.overflowX) ||
+    (style.overflowX === 'visible' && el.hasAttribute('data-scroll-fit'))
+  if (axis !== 'y') el.classList.toggle('scroll-fade-x', scrollsX && overflowsX(el))
   if (state.get(el)?.onScroll) applyManualFade(el, axis)
 }
 
@@ -114,6 +115,8 @@ function start(el: HTMLElement, axis: ScrollMaskAxis) {
     // Re-rendered with the same axis: the observers already follow its size and content.
     if (existing.axis === axis) return
     existing.axis = axis
+    if (axis === 'x') scrollMasked.delete(el)
+    else scrollMasked.add(el)
     check(el, axis)
     return
   }
@@ -138,7 +141,9 @@ function start(el: HTMLElement, axis: ScrollMaskAxis) {
     el.addEventListener('scroll', entry.onScroll, { passive: true })
   }
   state.set(el, entry)
-  check(el, axis)
+  if (axis !== 'x') scrollMasked.add(el)
+  // No check here: the observer's first report runs it after layout, before paint, so a page of
+  // masks costs no forced layout at mount.
   // Its children too: content that grows inside a box of a fixed size (a tree easing open) never
   // resizes the box itself, and this reports it before the frame paints.
   const watchChildren = () => {
@@ -156,7 +161,9 @@ function start(el: HTMLElement, axis: ScrollMaskAxis) {
   })
 }
 
-function stop(el: HTMLElement) {
+// `keepLook`: the element is being unmounted, not unmasked. A leaving panel stays on screen for its
+// exit, so its fade stays as it was until the element goes.
+function stop(el: HTMLElement, keepLook = false) {
   const entry = state.get(el)
   if (entry) {
     entry.observer.disconnect()
@@ -164,13 +171,13 @@ function stop(el: HTMLElement) {
     cancelAnimationFrame(entry.frame)
     if (entry.onScroll) {
       el.removeEventListener('scroll', entry.onScroll)
-      for (const property of FADE_PROPERTIES) el.style.removeProperty(property)
+      if (!keepLook) for (const property of FADE_PROPERTIES) el.style.removeProperty(property)
     }
   }
   state.delete(el)
+  scrollMasked.delete(el)
+  if (keepLook) return
   el.classList.remove('scroll-fade', 'scroll-fade-x', 'scroll-fade-manual')
-  el.style.removeProperty('--ui-scroll-bar-y')
-  el.style.removeProperty('--ui-scroll-bar-x')
 }
 
 export const vScrollMask: Directive<HTMLElement, ScrollMaskValue> = {
@@ -183,7 +190,7 @@ export const vScrollMask: Directive<HTMLElement, ScrollMaskValue> = {
     else start(el, resolveAxis(binding.value, binding.modifiers))
   },
   unmounted(el) {
-    stop(el)
+    stop(el, true)
   },
 }
 
@@ -200,11 +207,12 @@ export function vScrollMaskVapor(
   _argument?: string | (() => string),
   modifiers?: Modifiers,
 ): (() => void) | void {
-  const picked = typeof value === 'function' ? modifiers : value?.modifiers
+  // No value (`v-x.mod`): Vapor passes `undefined` and the modifiers apart.
+  const picked = typeof value === 'object' && value ? value.modifiers : modifiers
   watchEffect(() => {
     const current = typeof value === 'function' ? value() : value?.value
     if (current === false) stop(el)
     else start(el, resolveAxis(current, picked))
-  })
-  return () => stop(el)
+  }, POST)
+  return () => stop(el, true)
 }

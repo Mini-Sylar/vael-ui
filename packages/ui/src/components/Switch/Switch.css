@@ -41,11 +41,11 @@
     /* A filled track, not an outlined one: a border ring eats into the gap in the
        off state only, so the thumb read crammed off and roomy on. */
     border: 1px solid transparent;
-    border-radius: 9999px;
+    border-radius: calc(var(--ui-radius) * 1000);
     background: var(--ui-border-strong);
     transition:
-      background-color var(--ui-duration-press) ease,
-      border-color var(--ui-duration-press) ease;
+      background-color var(--ui-color-fade, var(--ui-duration-press)) ease,
+      border-color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   .ui-switch-thumb {
     position: absolute;
@@ -57,7 +57,7 @@
     inset-inline-start: calc((var(--ui-switch-track-h) - var(--ui-switch-thumb)) / 2 - 1px);
     inline-size: var(--ui-switch-thumb);
     block-size: var(--ui-switch-thumb);
-    border-radius: 9999px;
+    border-radius: calc(var(--ui-radius) * 1000);
     background: var(--ui-surface);
     box-shadow:
       0 0 0 1px rgb(0 0 0 / 0.06),

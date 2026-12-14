@@ -15,9 +15,7 @@
     "skipLibCheck": true
   },
   "vueCompilerOptions": {
-    // strictTemplates stays off: the API leans on attrs fallthrough
-    // (aria-* / data-* / class landing on Dialog's panel, Button's root),
-    // which strict template checking rejects by design.
+    // Off for the source; dts-check/strict checks the built types under strict templates.
     "strictTemplates": false
   },
   "include": ["src", "tests"]

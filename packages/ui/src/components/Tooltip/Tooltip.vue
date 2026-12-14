@@ -1,129 +1,76 @@
 <template>
-  <slot v-if="$slots.trigger" name="trigger" :open="open" :setTriggerEl="setTriggerEl" />
-  <Teleport v-if="panelMounted" :to="teleportTo">
-    <Transition name="ui-tooltip" appear v-bind="tooltipTransition">
-      <div
-        v-if="forceMount || open"
-        v-show="open"
-        ref="positioner"
-        :class="positionerPart.class"
-        :style="[positionerStyle, positionerPart.style]"
-        :data-ui-theme="themeScope"
-        :data-state="isClosing ? 'closing' : 'open'"
-        :data-side="resolvedSide"
-        :data-align="resolvedAlign"
-        :data-instant="instant || undefined"
-        :data-traveling="traveling || undefined"
-        :data-morphing="morphing || undefined"
-      >
-        <div
-          :id="tooltipId"
-          ref="panel"
-          role="tooltip"
-          :class="panelPart.class"
-          :style="[{ transformOrigin }, panelStyle, panelPart.style]"
-          v-bind="panelAttrs"
-        >
-          <span class="ui-tooltip-content">
-            <slot :open="open" :isClosing="isClosing" />
-          </span>
-        </div>
-      </div>
-    </Transition>
-  </Teleport>
+  <slot v-if="$slots.trigger" name="trigger" v-bind="triggerProps" />
+  <!-- The panel sets up on the first hover, focus or press: closed, a Tooltip costs its trigger. -->
+  <TooltipPanel
+    v-if="mounted"
+    ref="panel"
+    v-bind="{ ...$attrs, ...panelProps }"
+    :model="model"
+    :trigger-el="triggerElRef"
+    @open-change="
+      (value: boolean, details: TooltipOpenChangeDetails) => emit('open-change', value, details)
+    "
+  >
+    <template #default="slotProps"><slot v-bind="slotProps" /></template>
+  </TooltipPanel>
 </template>
 
 <script lang="ts">
-import type { Side } from '@floating-ui/dom'
-import type { Align } from '../../composables/useFloatingPosition'
-import type { UiPartValue } from '../../classes'
-
-export type TooltipSide = Side
-export type TooltipAlign = Align
-
-/** Anything a template ref can resolve to — a plain element, or a component exposing `.el` (Button's convention). */
-type TriggerRef = HTMLElement | { el: HTMLElement | null } | null | undefined
-
-export interface TooltipProps {
-  /** External trigger ref: a raw element or a component that exposes `el`. */
-  triggerEl?: TriggerRef
-  /** Which side of the trigger the tooltip opens on. @default 'top' */
-  side?: TooltipSide
-  /** How the tooltip aligns against the trigger along that side. @default 'center' */
-  align?: TooltipAlign
-  /** Gap between the trigger and the tooltip, in pixels. @default 8 */
-  sideOffset?: number
-  /** Shifts the tooltip along the alignment axis, in pixels. @default 0 */
-  alignOffset?: number
-  /** While open, the tooltip tracks a mouse or pen along the trigger's edge, clamped to it, in
-   * place of `align` and `alignOffset`: for a wide trigger, such as a timeline bar. @default false */
-  follow?: boolean
-  /**
-   * Delay before a cold open, in milliseconds. Warm-group opens (another tooltip visible or recently hidden) are instant.
-   * @default 400
-   */
-  openDelay?: number
-  /** Grace period after the pointer leaves, in milliseconds, so it can move onto the tooltip. @default 100 */
-  closeDelay?: number
-  /** Hovering the tooltip itself keeps it open, so its text can be selected. Keyboard users can't reach it, so put links and buttons in a Popover. @default true */
-  interactive?: boolean
-  /** Escape key closes the tooltip. @default true */
-  closeOnEsc?: boolean
-  /** Runs before the tooltip closes. Return `true` to close it, `false` to keep it open, or a promise of either, like `() => confirmAction(…).result`. The tooltip stays open while the promise is pending. */
-  beforeClose?: BeforeClose<TooltipCloseReason>
-  /** Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. vael-ui then leaves its motion to you. @default false */
-  forceMount?: boolean
-  /**
-   * How it moves. `false` shows and hides it at once. An object moves it your way, like Popover's:
-   * values for the `panel` part, `{ spring }`, or `enter` / `leave` hooks. A warm open, right after
-   * another tooltip, stays instant either way.
-   */
-  motion?: TooltipMotion
-  /** Teleport target: a CSS selector or element. @default 'body' */
-  teleportTo?: string | HTMLElement
-  /** Class and style overrides for each part. Set `--ui-tooltip-bg` and `--ui-tooltip-color` on `panel` to recolour it. */
-  ui?: Partial<{ positioner: UiPartValue; panel: UiPartValue }>
-}
+// Import then export: the Vapor generator rewrites import paths, not export-from ones.
+import type { TooltipAlign, TooltipProps, TooltipSide } from './tooltipTypes'
+export type { TooltipAlign, TooltipProps, TooltipSide }
 </script>
 
 <script setup lang="ts">
-import type { TooltipCloseReason } from '../../composables/useTooltip'
-import type { BeforeClose, TooltipMotion } from '../../motion/types'
-import '../shared/tooltip.css'
-import '../shared/tokens.css'
-import '../../motion/timing.css'
-import { computed, inject, shallowRef, useAttrs, useId, useTemplateRef, watch } from 'vue'
-import { useAttrListeners } from '../../composables/forwardedListeners'
+import type { ElementAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
+import { computed, nextTick, onScopeDispose, shallowRef, useTemplateRef, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
-import { elementOf } from '../../composables/dom'
-import { repeatsName, setDescribedBy, useTooltip } from '../../composables/useTooltip'
-import { useTooltipMotion } from '../../composables/useTooltipMotion'
+import type { Placement } from '@floating-ui/dom'
+import TooltipPanel from './TooltipPanel.vue'
 import type { TooltipOpenChangeDetails } from '../../composables/useTooltip'
-import { useClassMerge, resolveUiPart } from '../../classes'
-import { themeScopeKey, useThemedUi } from '../../theme'
+import { elementOf, withoutModel } from '../../composables/dom'
+import { useOwnerScope } from '../../composables/ownerScope'
+import { HIDDEN_STYLE } from '../../composables/useFloatingPosition'
 
 defineOptions({ inheritAttrs: false })
 
-/** Whether the tooltip is open. @default false */
-const open = defineModel<boolean>('open', { default: false })
-
-const props = withDefaults(defineProps<TooltipProps>(), {
-  side: 'top',
-  align: 'center',
-  sideOffset: 8,
-  alignOffset: 0,
-  openDelay: 400,
-  closeDelay: 100,
-  interactive: true,
-  closeOnEsc: true,
-  forceMount: false,
-  motion: undefined,
-  teleportTo: 'body',
-})
+const props = withDefaults(
+  defineProps<
+    TooltipProps & {
+      /** Whether the tooltip is open. @default false */
+      open?: boolean
+      /** Read to tell a `v-model:open` from a starting value. */
+      'onUpdate:open'?: (value: boolean) => void
+    } & /* @vue-ignore */ ElementAttrs
+  >(),
+  {
+    open: undefined,
+    side: 'top',
+    align: 'center',
+    sideOffset: 8,
+    alignOffset: 0,
+    openDelay: 400,
+    closeDelay: 100,
+    interactive: true,
+    closeOnEsc: true,
+    forceMount: false,
+    motion: undefined,
+    teleportTo: 'body',
+  },
+)
+const open = useModelProp<boolean>(
+  props,
+  'open',
+  (value) => emit('update:open', value),
+  () => false,
+)
 
 const emit = defineEmits<{
   /** Fires when a close is requested; call `details.cancel()` to keep the tooltip open. */
   'open-change': [value: boolean, details: TooltipOpenChangeDetails]
+  /** Fires when `open` changes (`v-model:open`). */
+  'update:open': [value: boolean]
 }>()
 
 defineSlots<{
@@ -136,119 +83,97 @@ defineSlots<{
   }): unknown
 }>()
 
-const unwrapEl = elementOf
+// Vapor's v-if fragment hides the panel from this component: hand the owner's scoped-CSS ids down.
+useOwnerScope()
+
+// The ref itself, not its value: the panel's writes to it read back at once.
+const model = { open }
+const panelProps = computed(() => withoutModel(props))
+type Panel = InstanceType<typeof TooltipPanel>
+const panel = useTemplateRef<Panel>('panel')
 
 const slotTriggerEl = shallowRef<Element | ComponentPublicInstance<any> | null>(null)
 function setTriggerEl(el: Element | ComponentPublicInstance<any> | null) {
   slotTriggerEl.value = el
 }
-
+// A getter: a trigger that doesn't read `open` doesn't re-render this on every open.
+const triggerProps = {
+  get open() {
+    return open.value
+  },
+  setTriggerEl,
+}
 const triggerElRef = computed<HTMLElement | null>(() =>
   props.triggerEl !== undefined
-    ? unwrapEl(props.triggerEl, 'Tooltip triggerEl')
-    : unwrapEl(slotTriggerEl.value, 'Tooltip setTriggerEl'),
+    ? elementOf(props.triggerEl, 'Tooltip triggerEl')
+    : elementOf(slotTriggerEl.value, 'Tooltip setTriggerEl'),
 )
 
-const positionerEl = useTemplateRef<HTMLElement>('positioner')
-const panelEl = useTemplateRef<HTMLElement>('panel')
-const attrs = useAttrs()
-const panelAttrs = useAttrListeners(
-  () => panelEl.value,
-  () => attrs,
-)
-const cx = useClassMerge()
-const themedUi = useThemedUi(
-  (theme) => theme.tooltip,
-  () => props.ui,
-)
-const themeScope = inject(themeScopeKey, undefined)
+let everOpened = false
+const warmed = shallowRef(false)
+const mounted = computed(() => (everOpened ||= open.value || props.forceMount || warmed.value))
 
-const {
-  positionerStyle,
-  panelStyle,
-  placement,
-  transformOrigin,
-  isClosing,
-  instant,
-  traveling,
-  morphing,
-  show,
-  hide,
-  cancelClose,
-} = useTooltip(open, {
-  triggerEl: triggerElRef,
-  positionerEl,
-  side: () => props.side,
-  align: () => props.align,
-  sideOffset: () => props.sideOffset,
-  alignOffset: () => props.alignOffset,
-  follow: () => props.follow,
-  openDelay: () => props.openDelay,
-  closeDelay: () => props.closeDelay,
-  interactive: () => props.interactive,
-  closeOnEsc: () => props.closeOnEsc,
-  beforeClose: () => props.beforeClose,
-  onOpenChange: (value, details) => emit('open-change', value, details),
-})
-
-// The panel's Teleport and Transition wait for the first open; closed, it skips them.
-let everShown = false
-const panelMounted = computed(() => (everShown ||= open.value || props.forceMount))
-
-const tooltipId = useId()
-
-const tooltipTransition = useTooltipMotion({
-  name: 'Tooltip',
-  motion: () => props.motion,
-  positioner: () => positionerEl.value,
-  panel: () => panelEl.value,
-  trigger: () => triggerElRef.value,
-  forceMount: () => props.forceMount,
-  instant: () => instant.value,
-  placed: () => positionerStyle.value.visibility === 'visible',
-})
-
-// A content resize while open morphs the box from the old size, inside useTooltip.
-
-// Set aria-describedby only while visible, and not when the hint only repeats the trigger's name.
+// Until the panel sets up, the trigger's events wait here, then replay into it in order. These
+// three set it up; the rest are what its own listeners hear, kept once one of those has come.
+const WARMS = new Set(['pointerenter', 'focusin', 'pointerdown'])
+const HEARD = [...WARMS, 'pointerleave', 'focusout', 'pointermove', 'pointerup', 'pointercancel']
+let pending: Event[] = []
+let bound: HTMLElement | null = null
+const onTriggerEvent = (event: Event) => {
+  if (!warmed.value && !WARMS.has(event.type)) return
+  pending.push(event)
+  warmed.value = true
+}
+const bind = (el: HTMLElement | null) => {
+  for (const type of HEARD) bound?.removeEventListener(type, onTriggerEvent)
+  bound = el
+  for (const type of HEARD) bound?.addEventListener(type, onTriggerEvent)
+}
+// One watcher: the trigger is followed until the panel is ready, then its events replay into it.
 watch(
-  [open, triggerElRef] as const,
-  ([isOpen, el], previous) => {
-    const previousEl = previous?.[1]
-    if (previousEl && previousEl !== el) setDescribedBy(previousEl, tooltipId, false)
-    if (el) setDescribedBy(el, tooltipId, isOpen && !repeatsName(el, panelEl.value))
+  () => panel.value ?? triggerElRef.value,
+  (next) => {
+    const ready = panel.value
+    if (!ready) return bind(next as HTMLElement | null)
+    bind(null)
+    const events = pending
+    pending = []
+    for (const event of events) ready.replay(event)
   },
-  { flush: 'post' },
+  { immediate: true, flush: 'sync' },
 )
-
-const positionerPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.positioner, 'ui-tooltip-positioner'),
-)
-const panelPart = computed(() => resolveUiPart(cx, themedUi()?.panel, 'ui-tooltip-panel'))
-
-// Resolved placement (post-flip), not raw side/align props.
-const resolvedSide = computed(() => placement.value.split('-')[0] as TooltipSide)
-const resolvedAlign = computed<TooltipAlign>(() => {
-  const align = placement.value.split('-')[1]
-  return align === 'start' || align === 'end' ? align : 'center'
-})
+onScopeDispose(() => bind(null))
 
 defineExpose({
   /** Panel element (`null` while closed). */
-  panelEl,
+  get panelEl(): HTMLElement | null {
+    return panel.value?.panelEl ?? null
+  },
   /** Positioning wrapper around the panel (`null` while closed). */
-  positionerEl,
+  get positionerEl(): HTMLElement | null {
+    return panel.value?.positionerEl ?? null
+  },
   /** Resolved placement after flipping, e.g. `'top'` or `'bottom-start'`. */
-  placement,
+  get placement(): Placement {
+    return panel.value?.placement ?? props.side
+  },
   /** Computed position styles applied to the positioner. */
-  positionerStyle,
+  get positionerStyle(): Record<string, string> {
+    return panel.value?.positionerStyle ?? HIDDEN_STYLE
+  },
   /** `true` while a `beforeClose` close is pending. */
-  isClosing,
+  get isClosing(): boolean {
+    return panel.value?.isClosing ?? false
+  },
   /** Opens the tooltip immediately, skipping `openDelay`; revives it if it's mid-close. */
-  show,
+  show(): void {
+    if (panel.value) return panel.value.show()
+    warmed.value = true
+    void nextTick(() => panel.value?.show())
+  },
   /** Closes the tooltip, running `@open-change` and `beforeClose` first. */
-  hide,
+  hide: (): void => panel.value?.hide(),
   /** Cancels a close pending in `beforeClose` and keeps the tooltip open. */
-  cancelClose,
+  cancelClose: (): void => panel.value?.cancelClose(),
 })
 </script>

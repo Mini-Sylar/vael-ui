@@ -35,13 +35,15 @@
     <h2 id="prop">{{ t('motionDocs.propTitle') }}</h2>
     <p v-html="t('motionDocs.propIntro')" />
     <CodeBlock
-      code='<Dialog
-  v-model:open="open"
-  :motion="{
-    initial: { panel: { opacity: 0, y: 12, scale: 0.96 } },
-    spring: { damping: 0.8, response: 0.4 },
-  }"
-/>'
+      code='<template>
+  <Dialog
+    v-model:open="open"
+    :motion="{
+      initial: { panel: { opacity: 0, y: 12, scale: 0.96 } },
+      spring: { damping: 0.8, response: 0.4 },
+    }"
+  />
+</template>'
     />
     <p v-html="t('motionDocs.propTable')" />
 

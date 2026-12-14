@@ -1,7 +1,7 @@
 // `animate()` and `useAnimate()`: motion from code, on vael-ui's engine, so it follows the app's
 // spring, `motion: false` and reduced motion like everything else. What plays loads on first use.
 import './timing.css'
-import { onScopeDispose, shallowRef } from 'vue'
+import { getCurrentScope, onScopeDispose, shallowRef } from 'vue'
 import type { ComponentPublicInstance, ShallowRef } from 'vue'
 import { refElement } from './presence'
 import { loading } from './styleKey'
@@ -93,9 +93,13 @@ function start(
   let backwards = false
   let rate = 1
   let seek: number | undefined
+  let finishing = false
   let done!: () => void
   const finished = new Promise<void>((resolve) => (done = resolve))
-  const each = (act: (run: Animation) => void) => runs.forEach(act)
+  // A run that has ended is settled into the element's own style and cancelled: pausing it again
+  // would seek it back to its first frame, so steering leaves it alone.
+  const each = (act: (run: Animation) => void) =>
+    runs.forEach((run) => run.playState !== 'idle' && act(run))
   const sequence = isSequence(target) ? target : undefined
   const els = sequence ? [] : elementsOf(target as AnimateTarget, scope)
   if ((!sequence && !els.length) || typeof window === 'undefined') done()
@@ -112,6 +116,7 @@ function start(
           if (seek !== undefined) run.currentTime = seek
           if (backwards) run.reverse()
           if (paused) run.pause()
+          if (finishing && Number.isFinite(run.effect?.getTiming().iterations)) run.finish()
         })
         const finite = runs.filter((run) => Number.isFinite(run.effect?.getTiming().iterations))
         if (runs.length && finite.length < runs.length && sequence) return
@@ -138,7 +143,10 @@ function start(
       each((run) => run.pause())
       done()
     },
-    finish: () => each((run) => run.finish()),
+    finish: () => {
+      finishing = true
+      each((run) => run.finish())
+    },
     get time() {
       return Number(runs[0]?.currentTime ?? seek ?? 0)
     },
@@ -206,9 +214,13 @@ export function useAnimate(
   const scope =
     (element as ShallowRef<Element | null> | undefined) ?? shallowRef<Element | null>(null)
   const live = new Set<AnimationControls>()
-  onScopeDispose(() => {
-    for (const run of live) run.stop()
-  })
+  // Fetched now, so the first animate() starts on time.
+  if (typeof window !== 'undefined') void loadPlayer()
+  // Outside a component or scope, nothing stops them: they play to their end.
+  if (getCurrentScope())
+    onScopeDispose(() => {
+      for (const run of live) run.stop()
+    })
   return {
     scope,
     animate(target: AnimateTarget | readonly SequenceStep[], values?: unknown, options?: unknown) {

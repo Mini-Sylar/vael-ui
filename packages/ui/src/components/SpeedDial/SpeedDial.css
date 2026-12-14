@@ -13,7 +13,7 @@
     display: flex;
     transition: transform var(--ui-duration-press) var(--ui-ease-in-out);
   }
-  .ui-speed-dial[data-state='open'] .ui-speed-dial-trigger-icon {
+  .ui-speed-dial[data-state='open']:not(.ui-speed-dial--own-icon) .ui-speed-dial-trigger-icon {
     transform: rotate(45deg);
   }
   .ui-speed-dial-actions {
@@ -61,17 +61,26 @@
   .ui-speed-dial[data-direction='right'] .ui-speed-dial-actions:dir(rtl) {
     flex-direction: row-reverse;
   }
-  .ui-speed-dial[data-direction='quarter-circle'] .ui-speed-dial-actions {
+  /* An arc (`quarter-circle` and the corners, every one with a dash): the actions sit centred in
+     one cell of no size at the trigger's middle, each moved out to its spot by `left` and `top`.
+     `translate` stays free for motion, as on the straight directions. */
+  .ui-speed-dial[data-direction*='-'] .ui-speed-dial-actions {
+    display: grid;
+    grid-template: 0px / 0px;
     left: 50%;
     inset-block-start: 50%;
     inline-size: 0;
     block-size: 0;
   }
-  .ui-speed-dial[data-direction='quarter-circle'] .ui-speed-dial-action {
-    position: absolute;
-    left: 0;
-    inset-block-start: 0;
-    translate: calc(var(--ui-speed-dial-x, 0px) - 50%) calc(var(--ui-speed-dial-y, 0px) - 50%);
+  .ui-speed-dial[data-direction*='-'] .ui-speed-dial-action {
+    grid-area: 1 / 1;
+    /* Wider than its cell: centred over both edges, not pushed to the start. */
+    place-self: unsafe center;
+    left: var(--ui-speed-dial-x, 0px);
+    inset-block-start: var(--ui-speed-dial-y, 0px);
+    /* `--ui-speed-dial-home` moves an action from its spot onto the trigger: read it, don't set it. */
+    --ui-speed-dial-home: calc(var(--ui-speed-dial-x, 0px) * -1)
+      calc(var(--ui-speed-dial-y, 0px) * -1);
   }
   .ui-speed-dial-action-enter-active {
     transition:
@@ -109,9 +118,10 @@
   .ui-speed-dial[data-direction='right'] .ui-speed-dial-action-leave-to {
     translate: -0.5rem 0;
   }
-  .ui-speed-dial[data-direction='quarter-circle'] .ui-speed-dial-action-enter-from,
-  .ui-speed-dial[data-direction='quarter-circle'] .ui-speed-dial-action-leave-to {
-    translate: -50% -50%;
+  /* Arcs come out of the trigger's middle. */
+  .ui-speed-dial[data-direction*='-'] .ui-speed-dial-action-enter-from,
+  .ui-speed-dial[data-direction*='-'] .ui-speed-dial-action-leave-to {
+    translate: var(--ui-speed-dial-home);
   }
   .ui-speed-dial-action-move {
     transition: translate var(--ui-duration-enter) var(--ui-ease-in-out);
@@ -138,9 +148,9 @@
       scale: 1;
       translate: 0 0;
     }
-    .ui-speed-dial[data-direction='quarter-circle'] .ui-speed-dial-action-enter-from,
-    .ui-speed-dial[data-direction='quarter-circle'] .ui-speed-dial-action-leave-to {
-      translate: calc(var(--ui-speed-dial-x, 0px) - 50%) calc(var(--ui-speed-dial-y, 0px) - 50%);
+    .ui-speed-dial[data-direction*='-'] .ui-speed-dial-action-enter-from,
+    .ui-speed-dial[data-direction*='-'] .ui-speed-dial-action-leave-to {
+      translate: 0 0;
     }
     .ui-speed-dial-action-move,
     .ui-speed-dial-trigger-icon {

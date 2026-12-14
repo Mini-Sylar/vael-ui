@@ -71,27 +71,34 @@
      take another digit, so the parent can move on to the next segment like a
      native time input. -->
 <script setup lang="ts">
+import { useModelProp } from '../../composables/useModelProp'
 import './TimeField.css'
 import { computed, onScopeDispose, useTemplateRef } from 'vue'
-
-const modelValue = defineModel<number>({ required: true })
 
 const emit = defineEmits<{
   /** Typed digits formed a whole value (two digits, or one no further digit can extend). */
   complete: []
+  /** Fires when `modelValue` changes (`v-model`). */
+  'update:modelValue': [value: number]
 }>()
 
 const props = withDefaults(
-  defineProps<{
-    min: number
-    max: number
-    step?: number
-    pad?: number
-    label?: string
-    incLabel?: string
-    decLabel?: string
-    disabled?: boolean
-  }>(),
+  defineProps<
+    {
+      min: number
+      max: number
+      step?: number
+      pad?: number
+      label?: string
+      incLabel?: string
+      decLabel?: string
+      disabled?: boolean
+    } & {
+      modelValue: number
+      /** Read to tell a `v-model` from a starting value. */
+      'onUpdate:modelValue'?: (value: number) => void
+    }
+  >(),
   {
     step: 1,
     pad: 2,
@@ -100,6 +107,9 @@ const props = withDefaults(
     decLabel: 'Decrease',
     disabled: false,
   },
+)
+const modelValue = useModelProp<number>(props, 'modelValue', (value) =>
+  emit('update:modelValue', value),
 )
 
 const inputEl = useTemplateRef<HTMLInputElement>('inputEl')

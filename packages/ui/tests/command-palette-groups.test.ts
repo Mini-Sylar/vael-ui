@@ -92,3 +92,12 @@ test('moving up through a long grouped list never leaves the active row under th
     expect(covering).toHaveLength(0)
   }
 })
+
+test('no row carries a role its element may not have', async () => {
+  await render(CommandPalette, { props: { open: true, items } })
+  await vi.waitFor(() => expect(page.getByRole('option').all()).toHaveLength(4))
+  // ARIA in HTML allows `group` on a div, not on an li.
+  const rows = [...document.querySelectorAll('[role="listbox"] > [role]')]
+  expect(rows.filter((row) => row.getAttribute('role') === 'group')).toHaveLength(2)
+  expect(rows.filter((row) => row.tagName === 'LI')).toEqual([])
+})

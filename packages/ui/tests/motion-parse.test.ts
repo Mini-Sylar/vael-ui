@@ -144,3 +144,17 @@ test('an engine is code, never data', () => {
   expect(style.engine).toBeUndefined()
   expect(issues.some((i) => i.includes('engine'))).toBe(true)
 })
+
+test('a filter can draw its element back crisp over the goo; anything but a boolean is dropped', () => {
+  quiet()
+  const { style, issues } = parseMotionStyle({
+    version: 1,
+    filters: {
+      goo: { blur: 8, contrast: [20, -9], crisp: true },
+      soft: { blur: 4, crisp: 'yes' },
+    },
+  })
+  expect(style.filters?.goo).toEqual({ blur: 8, contrast: [20, -9], crisp: true })
+  expect(style.filters?.soft).toEqual({ blur: 4 })
+  expect(issues).toContain('filters.soft.crisp: true or false')
+})

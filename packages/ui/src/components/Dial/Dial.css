@@ -74,15 +74,20 @@
     border: 1px solid var(--ui-border);
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
     scale: 1;
-    transition: scale var(--ui-duration-press) var(--ui-ease-out);
+    transition: scale
+      var(--ui-press-timing, var(--ui-duration-press-release) var(--ui-ease-press-release));
   }
   @media (hover: hover) and (pointer: fine) {
     .ui-dial-dial:hover .ui-dial-face {
       scale: 1.04;
     }
   }
+  [data-motion='off'] .ui-dial-dial:is(:active, [data-active]) .ui-dial-face {
+    scale: 1;
+  }
   .ui-dial-dial:active .ui-dial-face,
   .ui-dial-dial[data-active] .ui-dial-face {
+    --ui-press-timing: var(--ui-duration-press) var(--ui-ease-out);
     scale: 0.96;
   }
   .ui-dial-value {

@@ -3,6 +3,10 @@
   .ui-otp {
     position: relative;
     display: inline-flex;
+    /* Its cells' size: a grid or flex parent would stretch it, leaving the cells at the top and the
+       separator's dash centred below them. */
+    inline-size: fit-content;
+    block-size: fit-content;
   }
   .ui-otp-cells {
     position: relative;
@@ -46,7 +50,7 @@
   .ui-otp-separator-dash {
     inline-size: 0.5rem;
     block-size: 2px;
-    border-radius: 9999px;
+    border-radius: calc(var(--ui-radius) * 1000);
     background: currentColor;
   }
   .ui-otp-cell {
@@ -58,7 +62,7 @@
     color: var(--ui-text);
     font-weight: 500;
     font-variant-numeric: tabular-nums;
-    transition: border-color var(--ui-duration-press) ease;
+    transition: border-color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   .ui-otp--sm .ui-otp-cell {
     inline-size: 1.75rem;
@@ -94,7 +98,8 @@
   .ui-otp-ring[data-caret]::after {
     content: '';
     position: absolute;
-    inset-inline-start: 50%;
+    /* Physical, like translate: centred in either direction. */
+    left: 50%;
     inset-block-start: 50%;
     inline-size: 1px;
     block-size: 1.125em;
@@ -150,7 +155,7 @@
     border: 1px solid var(--ui-border);
     border-radius: var(--ui-radius);
     background: var(--ui-surface);
-    transition: border-color var(--ui-duration-press) ease;
+    transition: border-color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   .ui-otp--field .ui-otp-cell,
   .ui-otp--field .ui-otp-cell[data-active] {

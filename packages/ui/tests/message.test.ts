@@ -17,7 +17,7 @@ test.each([
   expect(screen.container.querySelector('.ui-message')!.getAttribute('role')).toBe(role)
 })
 
-test('showIcon renders StatusIcon for the variant; false omits the icon wrapper', async () => {
+test('showIcon renders the variant icon; false omits the icon wrapper', async () => {
   const withIcon = await render(Message, { props: { variant: 'success' }, slots: { default: 'x' } })
   expect(withIcon.container.querySelector('.ui-message-icon svg')).not.toBeNull()
 
@@ -172,3 +172,13 @@ test('closing with the mouse leaves focus where the browser puts it', async () =
   await vi.waitFor(() => expect(open.value).toBe(false))
   expect(document.activeElement).not.toBe(screen.getByRole('button', { name: 'After' }).element())
 })
+
+test.each(['success', 'error', 'warning', 'info'] as const)(
+  'the %s icon draws as SVG',
+  async (variant) => {
+    const screen = await render(Message, { props: { variant }, slots: { default: 'x' } })
+    const shape = screen.container.querySelector('.ui-message-icon svg')!.firstElementChild!
+    expect(shape).toBeInstanceOf(SVGGeometryElement)
+    expect((shape as SVGGeometryElement).getBBox().width).toBeGreaterThan(0)
+  },
+)

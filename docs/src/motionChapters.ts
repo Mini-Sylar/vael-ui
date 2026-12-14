@@ -12,7 +12,7 @@ export const MOTION_CHAPTERS: MotionChapter[] = [
   {
     id: 'start',
     routeName: 'motion-start',
-    path: '/motion/start',
+    path: '/motion/start/',
     sections: [
       { id: 'already', demo: 'start/01-ItAlreadyMoves' },
       { id: 'one', demo: 'start/02-OneComponent' },
@@ -24,7 +24,7 @@ export const MOTION_CHAPTERS: MotionChapter[] = [
   {
     id: 'elements',
     routeName: 'motion-elements',
-    path: '/motion/elements',
+    path: '/motion/elements/',
     sections: [
       { id: 'appear', demo: 'elements/01-AppearAndLeave' },
       {
@@ -88,6 +88,7 @@ const page = {
   },
 }"`,
       },
+      { id: 'pseudo', demo: 'elements/20-PseudoElements' },
       { id: 'turn', demo: 'elements/13-Turn' },
       { id: 'draw', demo: 'elements/12-Draw' },
       { id: 'size', demo: 'elements/06-Size' },
@@ -100,7 +101,7 @@ const page = {
   {
     id: 'states',
     routeName: 'motion-states',
-    path: '/motion/states',
+    path: '/motion/states/',
     sections: [
       { id: 'press', demo: 'states/01-Press' },
       { id: 'shake', demo: 'states/02-Shake' },
@@ -115,7 +116,7 @@ const page = {
   {
     id: 'overlays',
     routeName: 'motion-overlays',
-    path: '/motion/overlays',
+    path: '/motion/overlays/',
     sections: [
       { id: 'morph', demo: 'overlays/01-Morph' },
       { id: 'morphAny', demo: 'overlays/02-MorphFromAny' },
@@ -135,7 +136,7 @@ const page = {
   {
     id: 'choreography',
     routeName: 'motion-choreography',
-    path: '/motion/choreography',
+    path: '/motion/choreography/',
     sections: [
       { id: 'which' },
       { id: 'after', demo: 'choreography/01-After' },
@@ -149,7 +150,7 @@ const page = {
   {
     id: 'callbacks',
     routeName: 'motion-callbacks',
-    path: '/motion/callbacks',
+    path: '/motion/callbacks/',
     sections: [
       { id: 'enterLeave', demo: 'callbacks/01-EnterLeave' },
       { id: 'states', demo: 'callbacks/02-States' },
@@ -164,7 +165,7 @@ const page = {
   {
     id: 'styles',
     routeName: 'motion-styles',
-    path: '/motion/styles',
+    path: '/motion/styles/',
     sections: [
       { id: 'style', demo: 'styles/01-Style' },
       {
@@ -224,7 +225,7 @@ declare module 'vael-ui/motion' {
   {
     id: 'server',
     routeName: 'motion-server',
-    path: '/motion/server',
+    path: '/motion/server/',
     sections: [
       { id: 'paint' },
       { id: 'stagger' },
@@ -250,13 +251,14 @@ export const SECTION_OPTIONS: Record<string, string[]> = {
   'elements.scroll': ['when', 'viewport'],
   'elements.grid': ['stagger'],
   'elements.inView': ['inView', 'viewport'],
-  'elements.progress': ['progress', 'useScrollProgress', 'useScrollLength'],
+  'elements.progress': ['progress', 'useScrollProgress', 'useScrollLength', 'useScrollVelocity'],
   'elements.replay': ['replay', 'appear'],
   'elements.once': ['appear'],
   'elements.layout': ['layout'],
   'elements.shared': ['layoutId'],
   'elements.pages': ['swap'],
   'elements.animate': ['animate'],
+  'elements.pseudo': ['::before', '::after'],
   'elements.turn': ['rotateX', 'rotateY', 'perspective', 'scaleZ'],
   'elements.draw': ['pathLength', 'pathOffset', 'pathSpacing'],
   'elements.size': ['.size'],
@@ -324,6 +326,7 @@ export const API_REFERENCE: Record<string, ReturnType<typeof reference>> = {
   useTween: reference('composable', 'useTween'),
   useScrollProgress: reference('composable', 'useScrollProgress'),
   useScrollLength: reference('composable', 'useScrollLength'),
+  useScrollVelocity: reference('composable', 'useScrollVelocity'),
   'v-draggable': reference('directive', 'vDraggable'),
 }
 
@@ -344,6 +347,7 @@ export const OPTION_GROUPS: { id: string; options: string[] }[] = [
       'progress',
       'useScrollProgress',
       'useScrollLength',
+      'useScrollVelocity',
     ],
   },
   { id: 'states', options: ['states', 'hover', 'active', 'focus', 'inView', 'when', 'viewport'] },

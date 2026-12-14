@@ -1,7 +1,9 @@
 import '../src/style.css'
-import { userEvent } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
+import { h } from 'vue'
+import DatePicker from '../src/components/DatePicker/DatePicker.vue'
 import DatePickerFixture from './fixtures/DatePickerFixture.vue'
 import DatePickerFormFixture from './fixtures/DatePickerFormFixture.vue'
 
@@ -458,4 +460,104 @@ test('a wider panel stretches the calendar, its days growing to fill it', async 
     expect(calendar.getBoundingClientRect().width).toBeCloseTo(panel.clientWidth, 0),
   )
   expect(day.getBoundingClientRect().width).toBeGreaterThan(40)
+})
+
+test('clearable: the × clears a set date, emits change with null and keeps focus in the field', async () => {
+  const { default: DatePicker } = await import('../src/components/DatePicker/DatePicker.vue')
+  const onChange = vi.fn()
+  const onUpdate = vi.fn()
+  const { h, ref } = await import('vue')
+  const value = ref<Date | null>(JUNE_15_2024)
+  const screen = await render({
+    render: () =>
+      h(DatePicker as never, {
+        modelValue: value.value,
+        clearable: true,
+        onChange,
+        'onUpdate:modelValue': (v: Date | null) => {
+          value.value = v
+          onUpdate(v)
+        },
+      }),
+  })
+  const input = screen.getByRole('combobox').element() as HTMLInputElement
+  await vi.waitFor(() => expect(input.value).not.toBe(''))
+  await screen.getByRole('button', { name: /clear/i }).click()
+  expect(onUpdate).toHaveBeenLastCalledWith(null)
+  expect(onChange).toHaveBeenLastCalledWith(null)
+  await vi.waitFor(() => expect(input.value).toBe(''))
+  expect(document.activeElement).toBe(input)
+})
+
+test('clearable: no × while no date is set', async () => {
+  const { default: DatePicker } = await import('../src/components/DatePicker/DatePicker.vue')
+  const screen = await render(DatePicker, { props: { modelValue: null, clearable: true } })
+  await new Promise((r) => setTimeout(r, 50))
+  expect(screen.container.querySelector('.ui-input-clear')).toBeNull()
+})
+
+test('the hour and minute fields are as tall as the AM/PM switch beside them', async () => {
+  const screen = await render(DatePickerFixture, {
+    props: { showTime: true, initialValue: JUNE_15_2024 },
+  })
+  await screen.getByRole('combobox').click()
+  await vi.waitFor(() => expect(document.querySelector('.ui-date-picker-ampm')).not.toBeNull())
+  const height = (selector: string) =>
+    document.querySelector<HTMLElement>(selector)!.getBoundingClientRect().height
+  await vi.waitFor(() =>
+    expect(Math.abs(height('.ui-time-field') - height('.ui-date-picker-ampm'))).toBeLessThan(0.5),
+  )
+})
+
+test('two months on a short phone screen: the panel stays on screen and scrolls', async () => {
+  await page.viewport(390, 640)
+  const { default: DatePicker } = await import('../src/components/DatePicker/DatePicker.vue')
+  const screen = await render(DatePicker, {
+    props: { modelValue: null, months: 2, selectionMode: 'range', 'aria-label': 'Trip dates' },
+  })
+  await userEvent.click(screen.getByRole('combobox'))
+  const panel = await vi.waitFor(() => {
+    const el = document.querySelector<HTMLElement>('.ui-date-picker-panel')
+    if (!el || getComputedStyle(el.parentElement!).visibility !== 'visible')
+      throw new Error('closed')
+    return el
+  })
+  await vi.waitFor(() => {
+    const box = panel.getBoundingClientRect()
+    expect(box.top).toBeGreaterThanOrEqual(0)
+    expect(box.bottom).toBeLessThanOrEqual(640)
+  })
+  expect(panel.scrollHeight).toBeGreaterThan(panel.clientHeight)
+  await page.viewport(1000, 800)
+})
+
+test('#start, #end and #display: icons sit inside the frame, the text is drawn over the field', async () => {
+  const screen = await render(DatePicker, {
+    props: { modelValue: JUNE_15_2024, 'aria-label': 'Due', clearable: true },
+    slots: {
+      start: () => h('span', { 'data-testid': 'start' }, 'S'),
+      end: () => h('span', { 'data-testid': 'end' }, 'E'),
+      display: ({ value, selected }: { value: string; selected: unknown }) =>
+        h(
+          'b',
+          { class: 'shown', 'data-day': selected instanceof Date ? selected.getDate() : '' },
+          value,
+        ),
+    },
+  })
+  const root = screen.container.querySelector<HTMLElement>('.ui-input')!
+  expect(root.contains(screen.container.querySelector('[data-testid="start"]'))).toBe(true)
+  const end = screen.container.querySelector('[data-testid="end"]')!
+  // The calendar button stays last.
+  expect(end.compareDocumentPosition(root.querySelector('button[tabindex="-1"]')!)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  )
+  const input = screen.container.querySelector('input')!
+  const shown = screen.container.querySelector<HTMLElement>('.shown')!
+  expect(shown.textContent).toBe(input.value)
+  expect(shown.dataset.day).toBe('15')
+  await userEvent.fill(page.getByLabelText('Due'), 'June 20, 2024')
+  await vi.waitFor(() =>
+    expect(screen.container.querySelector('.shown')!.textContent).toBe('June 20, 2024'),
+  )
 })

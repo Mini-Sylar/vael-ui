@@ -1,9 +1,15 @@
 <template>
-  <div ref="root" :class="rootPart.class" :style="rootPart.style" :data-state="dataState">
+  <div
+    ref="root"
+    :class="rootPart.class"
+    :style="rootPart.style"
+    :data-state="dataState"
+    v-bind="rootAttrs"
+  >
     <div
       ref="dropzoneEl"
-      :class="dropzonePart.class"
-      :style="dropzonePart.style"
+      :class="uiParts.dropzone.class"
+      :style="uiParts.dropzone.style"
       :data-drag-over="isDragOver || undefined"
       @click="onDropzoneClick"
     >
@@ -38,6 +44,7 @@
       :capture="capture || undefined"
       :multiple="multiple"
       :name="name"
+      :form="formAttr(attrs)"
       :disabled="isDisabled"
       :aria-label="fieldControl.labelledBy() ? undefined : messages.fileUpload.browse"
       :aria-describedby="fieldControl.describedBy()"
@@ -54,22 +61,23 @@
       :data-ui-group="groupKey"
       tag="ul"
       v-bind="rowsTransition"
-      :class="listPart.class"
-      :style="listPart.style"
+      :class="uiParts.list.class"
+      :style="uiParts.list.style"
     >
       <li
         v-for="(file, index) in modelValue"
         :key="fileKey(file)"
-        :class="itemPart.class"
-        :style="[itemPart.style, staggerStyle(file)]"
+        :class="uiParts.item.class"
+        :style="[uiParts.item.style, staggerStyle(file)]"
       >
         <slot name="item" :file="file" :remove="() => removeFile(file)" :index="index">
-          <span class="ui-file-upload-item-name">{{ file.name }}</span>
+          <!-- The middle goes, not the end: a version and the extension tell files apart. -->
+          <span v-truncate.middle class="ui-file-upload-item-name">{{ file.name }}</span>
           <span class="ui-file-upload-item-size">{{ formatSize(file.size) }}</span>
           <button
             type="button"
-            :class="removePart.class"
-            :style="removePart.style"
+            :class="uiParts.remove.class"
+            :style="uiParts.remove.style"
             :aria-label="`${messages.fileUpload.remove} ${file.name}`"
             @click="removeFile(file)"
           >
@@ -97,14 +105,27 @@
   Comments outside template to avoid DOM nodes in production.
 -->
 <script setup lang="ts">
+import type { FormControlAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
 import './FileUpload.css'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { computed, nextTick, onMounted, shallowRef, useId, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onMounted,
+  shallowRef,
+  useAttrs,
+  useId,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { transitionGroupRef } from '../../composables/dom'
 import Button from '../Button/Button.vue'
-import { useFieldControl } from '../../composables/useFieldControl'
+import { vTruncate } from '../../directives/vTruncate'
+import { formAttr, useFieldControl } from '../../composables/useFieldControl'
+import { omitAttrs } from '../../composables/forwardedListeners'
 import { useFileDrop } from '../../composables/useFileDrop'
 import { useFormReset } from '../../composables/useFormReset'
 import { useMessages, fileUploadMessages } from '../../messages'
@@ -117,47 +138,63 @@ import type { FileUploadMotion } from '../../motion/types'
 
 export type FileRejectReason = 'accept' | 'maxSize' | 'maxFiles'
 
-/** Accepted files. @default [] */
-const modelValue = defineModel<File[]>('files', { default: () => [] })
+defineOptions({ inheritAttrs: false })
+
+const attrs = useAttrs()
+// `form` belongs to the file input that posts the files.
+const rootAttrs = computed(() => omitAttrs(attrs, ['form']))
 
 const rawProps = withDefaults(
-  defineProps<{
-    /** Native `accept` syntax: `.pdf`, `image/png`, `image/*`, comma-separated. */
-    accept?: string
-    /** Native `capture`: opens the camera instead of the picker on mobile. `'user'`/`'environment'` pick the
-     * facing side; `true` lets the browser choose. */
-    capture?: boolean | 'user' | 'environment'
-    /**
-     * Accepts several files that add to the list. When `false`, a new file replaces the current one.
-     * @default true
-     */
-    multiple?: boolean
-    /** Maximum size per file, in bytes. Larger files fire `@reject` with `'maxSize'`. */
-    maxSize?: number
-    /** Maximum number of files in the list. Files past it fire `@reject` with `'maxFiles'`. */
-    maxFiles?: number
-    /** Disables the dropzone, browse button and file input. @default false */
-    disabled?: boolean
-    /** Native `name` on the file input. */
-    name?: string
-    /**
-     * How file rows come and go. `false` adds and removes them at once. An object animates them
-     * your way: values for the `item` part (`{ initial: { item: { opacity: 0, y: 6 } } }`),
-     * `stagger`, or `enter` / `leave` hooks for your own library.
-     * @default true
-     */
-    motion?: FileUploadMotion
-    /** Class and style overrides for each part. */
-    ui?: Partial<{
-      root: UiPartValue
-      dropzone: UiPartValue
-      browse: UiPartValue
-      list: UiPartValue
-      item: UiPartValue
-      remove: UiPartValue
-    }>
-  }>(),
+  defineProps<
+    {
+      /** Native `accept` syntax: `.pdf`, `image/png`, `image/*`, comma-separated. */
+      accept?: string
+      /** Native `capture`: opens the camera instead of the picker on mobile. `'user'`/`'environment'` pick the
+       * facing side; `true` lets the browser choose. */
+      capture?: boolean | 'user' | 'environment'
+      /**
+       * Accepts several files that add to the list. When `false`, a new file replaces the current one.
+       * @default true
+       */
+      multiple?: boolean
+      /** Maximum size per file, in bytes. Larger files fire `@reject` with `'maxSize'`. */
+      maxSize?: number
+      /** Maximum number of files in the list. Files past it fire `@reject` with `'maxFiles'`. */
+      maxFiles?: number
+      /** Disables the dropzone, browse button and file input. @default false */
+      disabled?: boolean
+      /** Native `name` on the file input. */
+      name?: string
+      /**
+       * How file rows come and go. `false` adds and removes them at once. An object animates them
+       * your way: values for the `item` part (`{ initial: { item: { opacity: 0, y: 6 } } }`),
+       * `stagger`, or `enter` / `leave` hooks for your own library.
+       * @default true
+       */
+      motion?: FileUploadMotion
+      /** Class and style overrides for each part. */
+      ui?: Partial<{
+        root: UiPartValue
+        dropzone: UiPartValue
+        browse: UiPartValue
+        list: UiPartValue
+        item: UiPartValue
+        remove: UiPartValue
+      }>
+    } & {
+      /** Accepted files. @default [] */
+      files?: File[]
+      /** Read to tell a `v-model:files` from a starting value. */
+      'onUpdate:files'?: (value: File[]) => void
+    } & /* @vue-ignore */ FormControlAttrs<'accept' | 'capture' | 'disabled' | 'multiple' | 'name'>
+  >(),
   { capture: undefined, multiple: true, disabled: false, motion: undefined },
+)
+const modelValue = useModelProp<File[]>(
+  rawProps,
+  'files',
+  (value) => emit('update:files', value),
+  () => [],
 )
 const props = withProviderDefaults(rawProps, { motion: true })
 
@@ -168,6 +205,8 @@ const emit = defineEmits<{
   add: [files: File[]]
   /** Fires when you remove a file from the list. */
   remove: [file: File]
+  /** Fires when `files` changes (`v-model:files`). */
+  'update:files': [value: File[]]
 }>()
 
 defineSlots<{
@@ -408,12 +447,16 @@ const rootPart = computed(() =>
     isDisabled.value && 'ui-file-upload--disabled',
   ),
 )
-const dropzonePart = computed(() =>
-  resolveUiPart(cx, themedUi()?.dropzone, 'ui-file-upload-dropzone'),
-)
-const listPart = computed(() => resolveUiPart(cx, themedUi()?.list, 'ui-file-upload-list'))
-const itemPart = computed(() => resolveUiPart(cx, themedUi()?.item, 'ui-file-upload-item'))
-const removePart = computed(() => resolveUiPart(cx, themedUi()?.remove, 'ui-file-upload-remove'))
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    dropzone: resolveUiPart(cx, ui?.dropzone, 'ui-file-upload-dropzone'),
+    list: resolveUiPart(cx, ui?.list, 'ui-file-upload-list'),
+    item: resolveUiPart(cx, ui?.item, 'ui-file-upload-item'),
+    remove: resolveUiPart(cx, ui?.remove, 'ui-file-upload-remove'),
+  }
+})
 
 defineExpose({
   /** Root element. */

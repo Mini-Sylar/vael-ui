@@ -17,7 +17,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-for="row in info.keyboard" :key="row.keys">
+          <tr v-for="row in info.keyboard" :key="`${row.keys} ${row.action}`">
             <th scope="row" class="keys-cell">
               <span v-for="(alternative, i) in alternatives(row.keys)" :key="i" class="keys">
                 <template v-for="(key, j) in alternative" :key="j">

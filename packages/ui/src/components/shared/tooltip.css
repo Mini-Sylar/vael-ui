@@ -47,8 +47,9 @@
   .ui-tooltip-enter-active {
     transition: opacity var(--ui-duration-tooltip) var(--ui-ease-out);
   }
+  /* A gentle curve: the strong one drops most of a fade this short in its first frame. */
   .ui-tooltip-leave-active {
-    transition: opacity var(--ui-duration-tooltip-exit) var(--ui-ease-out);
+    transition: opacity var(--ui-duration-tooltip-exit) ease-out;
   }
   .ui-tooltip-enter-from,
   .ui-tooltip-leave-to {

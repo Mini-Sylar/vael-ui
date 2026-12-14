@@ -73,9 +73,9 @@ async function save(close: () => void) {
   await wait(700)
   close()
 }
-// The icon pops from small and soft, then its stroke draws, as a success check does.
+// The icon fades in from just under its size, then its stroke draws, as a success check does.
 const tickPop = {
-  initial: { scale: 0.25, opacity: 0, blur: 4 },
+  initial: { scale: '0.9', opacity: 0 },
   spring: { damping: 1, response: 0.3 },
 }
 const tickDraw = {

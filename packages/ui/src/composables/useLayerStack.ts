@@ -11,6 +11,12 @@ interface LayerEntry {
   content: () => HTMLElement | null
   /** What opened it (a picker's trigger), so focus in the content counts as inside the opener. */
   anchor: () => HTMLElement | null
+  /** An overlay (a dialog, a popup), for `useOverlayState`; an inline edit or a drag isn't one. */
+  overlay?: boolean
+  /** Covers the page and makes the rest inert while open. */
+  modal?: () => boolean
+  /** The backdrop it dims the page with, for `useColorScheme`'s `themeColor`. */
+  backdrop?: () => HTMLElement | null
   onDismiss?: (reason: DismissReason, event: Event) => boolean | void
 }
 
@@ -28,6 +34,20 @@ function owns(entry: LayerEntry, origin: Node | null) {
   return scope.contains(origin) || entry.content()?.contains(origin) === true
 }
 
+/** @internal Whether any overlay is open, and whether one of them is modal: reactive. */
+export const overlaysOpen = (modal?: boolean): boolean =>
+  stack.value.some((entry) => entry.overlay && (!modal || !!entry.modal?.()))
+
+/** @internal Backdrops of the open modal overlays, bottom first: reactive. */
+export const modalBackdrops = (): HTMLElement[] =>
+  stack.value.flatMap((entry) => {
+    const el = entry.overlay && entry.modal?.() ? entry.backdrop?.() : null
+    return el ? [el] : []
+  })
+
+/** @internal How many overlays are open, by the same rule as `overlaysOpen`: reactive. */
+export const overlaysCount = (): number => stack.value.filter((entry) => entry.overlay).length
+
 /** Whether `node` is in `root`, or in a teleported layer opened from inside it (a DatePicker's panel). */
 export function containsThroughLayers(root: HTMLElement | null, node: Node | null): boolean {
   const layers = stack.value
@@ -41,6 +61,19 @@ export function containsThroughLayers(root: HTMLElement | null, node: Node | nul
         break
       }
     node = next
+  }
+  return false
+}
+
+/** Whether `node` is in a layer this one was opened from: a parent menu, and its parent. */
+export function inOpenerLayers(anchor: HTMLElement | null, node: Node | null): boolean {
+  const layers = stack.value
+  let from: Node | null = anchor
+  for (let hops = 0; from && node && hops <= layers.length; hops++) {
+    const opener = layers.findLast((layer) => layer.content()?.contains(from!))
+    if (!opener) return false
+    if (opener.content()?.contains(node)) return true
+    from = opener.anchor()
   }
   return false
 }
@@ -107,6 +140,12 @@ export interface UseLayerOptions {
   content?: MaybeRefOrGetter<HTMLElement | null>
   /** What opened it, for `containsThroughLayers`. */
   anchor?: MaybeRefOrGetter<HTMLElement | null>
+  /** Counts for `useOverlayState`: a dialog or a popup, not an inline edit or a drag. */
+  overlay?: boolean
+  /** With `overlay`: whether it covers the page and makes the rest inert, read while it's open. */
+  modal?: () => boolean
+  /** With `modal`: the backdrop it dims the page with. */
+  backdrop?: () => HTMLElement | null
   onDismiss?: (reason: DismissReason, event: Event) => boolean | void
 }
 
@@ -119,6 +158,9 @@ export function useLayer(options: UseLayerOptions = {}): Layer {
     scope: () => toValue(options.scope) ?? null,
     content: () => toValue(options.content) ?? null,
     anchor: () => toValue(options.anchor) ?? null,
+    overlay: options.overlay,
+    modal: options.modal,
+    backdrop: options.backdrop,
     onDismiss: options.onDismiss,
   }
 

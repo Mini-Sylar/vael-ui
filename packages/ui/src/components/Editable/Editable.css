@@ -66,7 +66,7 @@
       opacity var(--ui-duration-exit) var(--ui-ease-in-out),
       translate var(--ui-duration-exit) var(--ui-ease-in-out),
       filter var(--ui-duration-exit) var(--ui-ease-in-out),
-      background-color var(--ui-duration-press) ease;
+      background-color var(--ui-color-fade, var(--ui-duration-press)) ease;
     @starting-style {
       opacity: 0;
       translate: 0 4px;

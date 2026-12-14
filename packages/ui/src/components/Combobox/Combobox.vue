@@ -12,6 +12,7 @@
     v-model="query"
     :placeholder="placeholder"
     :size="props.size"
+    :variant="props.variant"
     :disabled="disabled"
     :invalid="isInvalid"
     :animated="!!props.motion && valueSwap() && !multiple"
@@ -63,18 +64,24 @@
     </template>
     <template #end>
       <slot name="end" />
-      <Transition
-        name="ui-clear"
-        :css="!!props.motion"
-        @enter="measureClearSpace"
-        @leave="startClearLeave"
-        @leave-cancelled="resetLeaveStyles"
+      <BaseTransition
+        v-if="clearMounted()"
+        v-bind="
+          transitionProps({
+            name: 'ui-clear',
+            appear: afterMount,
+            css: !!props.motion,
+            onEnter: measureClearSpace,
+            onLeave: startClearLeave,
+            onLeaveCancelled: resetLeaveStyles,
+          })
+        "
       >
         <button
           v-if="clearable && !isDisabled && (hasValue || query.length > 0)"
           type="button"
-          :class="clearPart.class"
-          :style="clearPart.style"
+          :class="uiParts.clear.class"
+          :style="uiParts.clear.style"
           :aria-label="messages.combobox.clear"
           @click.stop="onClear"
           @mousedown.stop.prevent
@@ -88,11 +95,11 @@
             />
           </svg>
         </button>
-      </Transition>
+      </BaseTransition>
       <button
         type="button"
-        :class="chevronPart.class"
-        :style="chevronPart.style"
+        :class="uiParts.chevron.class"
+        :style="uiParts.chevron.style"
         :data-motion="props.motion ? undefined : 'off'"
         :aria-label="messages.combobox.toggle"
         :aria-expanded="open"
@@ -115,13 +122,13 @@
   </Input>
 
   <Teleport v-if="panelMounted" :to="teleportTo">
-    <Transition name="ui-select" appear v-bind="panelTransition">
+    <BaseTransition v-bind="transitionProps({ name: 'ui-select', appear: true }, panelTransition)">
       <div
         v-if="(forceMount || open) && selectListBody.ready.value"
         v-show="open"
         ref="positioner"
-        :class="positionerPart.class"
-        :style="[shownStyle, { zIndex }, positionerPart.style]"
+        :class="uiParts.positioner.class"
+        :style="[shownStyle, { zIndex }, uiParts.positioner.style]"
         :data-ui-theme="themeScope"
         :data-state="isClosing ? 'closing' : 'open'"
         :data-side="resolvedSide"
@@ -130,16 +137,16 @@
         <div
           ref="panel"
           data-ui-presence
-          :class="panelPart.class"
+          :class="uiParts.panel.class"
           :style="[
             { transformOrigin },
             panelMaxHeightStyle,
             panelWidthStyle(props.panelWidth),
-            panelPart.style,
+            uiParts.panel.style,
           ]"
           v-bind="panelAttrs"
         >
-          <div v-if="$slots.header" :class="headerPart.class" :style="headerPart.style">
+          <div v-if="$slots.header" :class="uiParts.header.class" :style="uiParts.header.style">
             <slot name="header" :count="filteredItems.length" :total="options.length" />
           </div>
           <!-- v-memo: this component re-renders as you type and as the panel is placed; the list only with its own inputs. -->
@@ -196,8 +203,8 @@
                 :active="slotProps.active"
               >
                 <svg
-                  :class="createIconPart.class"
-                  :style="createIconPart.style"
+                  :class="uiParts.createIcon.class"
+                  :style="uiParts.createIcon.style"
                   viewBox="0 0 16 16"
                   width="14"
                   height="14"
@@ -223,27 +230,35 @@
               <slot name="empty" />
             </template>
           </SelectListBody>
-          <div v-if="$slots.footer" :class="footerPart.class" :style="footerPart.style">
+          <div v-if="$slots.footer" :class="uiParts.footer.class" :style="uiParts.footer.style">
             <slot name="footer" />
           </div>
         </div>
       </div>
-    </Transition>
+    </BaseTransition>
   </Teleport>
 
   <template v-if="name">
-    <input v-if="!multiple" type="hidden" :name="name" :value="model ?? ''" />
+    <input
+      v-if="!multiple"
+      type="hidden"
+      :form="formAttr(attrs)"
+      :name="name"
+      :value="model ?? ''"
+    />
     <template v-else>
       <input
         v-for="value in Array.isArray(model) ? model : []"
         :key="value"
         type="hidden"
+        :form="formAttr(attrs)"
         :name="name"
         :value="value"
       />
     </template>
   </template>
   <RequiredInput
+    :form="formAttr(attrs)"
     v-if="nativeRequired(attrs)"
     :filled="Array.isArray(model) ? model.length > 0 : model != null && model !== ''"
     :control="() => inputEl"
@@ -266,6 +281,9 @@ import type {
   SelectListSection,
 } from '../internal/SelectListBody.vue'
 import type { SelectVirtualizeConfig } from '../Select/Select.vue'
+// Shared by every Combobox in the app, so loaded from module scope: made inside one instance's setup,
+// it'd keep that instance (and its page) alive for good.
+const loadListBody = () => import('../internal/SelectListBody.vue')
 
 export type ComboboxSide = Side
 export type ComboboxAlign = Align
@@ -292,6 +310,9 @@ export interface ComboboxCreateDetails {
      the typed text partially matches an existing item ("tu" inside "feature"). commitOnBlur defaults off because clicking
      away is rarely an intent to create — only an explicit pick of the Create row (or Enter) commits. -->
 <script setup lang="ts" generic="T extends SelectChoice = SelectItemData">
+import type { InputAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
+import { watchRendered } from '../../composables/watchRendered'
 import type { PopoverCloseReason } from '../../composables/usePopover'
 import type { BeforeClose, ComboboxMotion } from '../../motion/types'
 import './Combobox.css'
@@ -299,15 +320,22 @@ import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
 import '../shared/clear-transition.css'
-import { measureClearSpace, resetLeaveStyles, startClearLeave } from '../../composables/dom'
+import {
+  focusPlaced,
+  measureClearSpace,
+  resetLeaveStyles,
+  startClearLeave,
+} from '../../composables/dom'
 import { useRememberedSelection } from '../../composables/useRememberedSelection'
 import '../shared/select-panel.css'
 import '../shared/select-value.css'
 import '../shared/select-list.css'
 import '../shared/chip.css'
 import {
+  BaseTransition,
   computed,
   defineAsyncComponent,
+  getCurrentScope,
   inject,
   nextTick,
   onMounted,
@@ -318,26 +346,29 @@ import {
   useTemplateRef,
   watch,
 } from 'vue'
+import { transitionProps } from '../../motion/transitionProps'
 import { useAttrListeners } from '../../composables/forwardedListeners'
 import Input from '../Input/Input.vue'
 import { usePopover } from '../../composables/usePopover'
+import { createLater } from '../../motion/later'
 import { clipUntilPlaced, useSelectPanelMotion } from '../../composables/useSelectPanelMotion'
 import { useChipTransition } from '../../composables/useChipTransition'
 import type { PopoverOpenChangeDetails } from '../../composables/usePopover'
 import { useListbox } from '../../composables/useListbox'
 import type { ScrollAlign } from '../../composables/useVirtualizer'
-import { nativeRequired, useFieldControl } from '../../composables/useFieldControl'
+import { formAttr, nativeRequired, useFieldControl } from '../../composables/useFieldControl'
 import { isComposing } from '../../composables/useLayerStack'
 import { useFormReset } from '../../composables/useFormReset'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { themeScopeKey, useThemedUi } from '../../theme'
+import { useOwnerScope, useRootScope } from '../../composables/ownerScope'
 import { inputPickedKey } from '../../composables/inputPicked'
 import { useMessages, comboboxMessages } from '../../messages'
 import { normalizeText } from '../../composables/normalizeText'
 import { lazyComponent, preloadParts } from '../../composables/lazyComponent'
 import RequiredInput from '../internal/RequiredInput.vue'
-import { flattenOptions, groupSections, isGroup } from '../../composables/selectGroups'
+import { flattenOptions, groupSections, holdTicks, isGroup } from '../../composables/selectGroups'
 import Chip, { chipFocusFallbackKey } from '../Chip/Chip.vue'
 
 defineOptions({ inheritAttrs: false })
@@ -349,7 +380,9 @@ const isTriggerAttr = (key: string) =>
   key === 'id' || key.startsWith('aria-') || key.startsWith('data-')
 const panelOwnAttrs = computed(() =>
   Object.fromEntries(
-    Object.entries(attrs).filter(([key]) => !isTriggerAttr(key) && key !== 'required'),
+    Object.entries(attrs).filter(
+      ([key]) => !isTriggerAttr(key) && key !== 'required' && key !== 'form',
+    ),
   ),
 )
 // Your `required` is checked on the selection (below), not on the typed text.
@@ -366,137 +399,156 @@ const panelAttrs = useAttrListeners(
   () => panelOwnAttrs.value,
 )
 
-/** Selected value, or an array of values when `multiple`. @default null */
-const model = defineModel<string | number | (string | number)[] | null>({ default: null })
-/**
- * Input text. Holds the selected label in single mode; clears after each pick when `multiple`.
- * @default ''
- */
-const query = defineModel<string>('query', { default: '' })
-
 const rawProps = withDefaults(
-  defineProps<{
-    /** Options to choose from. Put `{ label, items }` entries among them to show options under a
-     * group label, the same as Select. */
-    items: ReadonlyArray<T | SelectGroupData<T>>
-    /** Text shown in the input while it's empty. */
-    placeholder?: string
-    /** Lets you select several items. The model becomes an array, the panel stays open on pick, and
-     * selections show as removable chips.
-     * @default false
-     */
-    multiple?: boolean
-    /** `multiple` only: how many chips show before the rest collapse into a "+N" chip. Unset, all show. */
-    maxLabels?: number
-    /** Disables the input and blocks interaction. @default false */
-    disabled?: boolean
-    /** Marks the field invalid. ORed with the nearest Field's `error` state. @default false */
-    invalid?: boolean
-    /** Input size. @default 'md' */
-    size?: 'sm' | 'md' | 'lg'
-    /** Shows a spinner in place of an empty list, or below the rows while more load. @default false */
-    loading?: boolean
-    /** Shows a clear button once there's a selection or typed text; clearing empties both. @default false */
-    clearable?: boolean
-    /** `true`/`false` forces virtualization on/off; an object also tunes `itemSize`/`overscan`. Unset, it auto-virtualizes past 100 items. */
-    virtualize?: boolean | SelectVirtualizeConfig
-    /** Renders hidden `<input>`(s) so a plain `<form>` post carries the selection, repeating `name` when `multiple`. */
-    name?: string
-    /** How typed text filters `items`. `true` matches labels ignoring case and accents; a function
-     * matches your way. `false` shows `items` as-is so you can filter them yourself.
-     * @default true
-     */
-    filter?: ComboboxFilter<T>
-    /** Lets typed text that isn't an item become the value, after a cancelable `@create`. Add it to
-     * `items` yourself if it should become a real option.
-     * @default false
-     */
-    allowCustom?: boolean
-    /** `allowCustom` only: appends a `Create "…"` row whenever the typed text
-     * isn't already an item's label. Customize it with `#create`.
-     * @default true
-     */
-    createOption?: boolean
-    /** `allowCustom` only: leaving the field with uncommitted text commits it
-     * (reason `'blur'`). When `false`, the text reverts instead.
-     * @default false
-     */
-    commitOnBlur?: boolean
-    /** Leaving the field puts back the selected item's label, dropping half-typed text. Set `false`
-     * for a search box, so what you typed stays when you click away. Escape still clears it.
-     * @default true
-     */
-    revertOnBlur?: boolean
-    /** What Tab commits before focus moves on. `'select'`: the highlighted row, once you type or move
-     * the highlight with the keyboard. `'create'` (`allowCustom` only): the typed text, or the item it names.
-     * Tab always moves focus on; with `multiple`, Enter commits and keeps it, for the next tag. */
-    tabBehavior?: ComboboxTabBehavior
-    /** Opens the panel on focus, before you type. Unset means on; set `false` to require typing first. */
-    openOnFocus?: boolean
-    /** Which side of the input the panel opens on. @default 'bottom' */
-    side?: ComboboxSide
-    /** How the panel aligns against the input along that side. @default 'start' */
-    align?: ComboboxAlign
-    /** Gap between the input and the panel, in pixels. @default 8 */
-    sideOffset?: number
-    /** Shifts the panel along the alignment axis, in pixels. @default 0 */
-    alignOffset?: number
-    /** Escape key closes the panel (and reverts uncommitted typing). @default true */
-    closeOnEsc?: boolean
-    /** Clicking outside the panel, or tabbing away, closes it. @default true */
-    closeOnOutside?: boolean
-    /** Runs before the panel closes. Return `true` to close it, `false` to keep it open, or a promise of either, like `() => confirmAction(…).result`. The panel stays open while the promise is pending. */
-    beforeClose?: BeforeClose<PopoverCloseReason>
-    /** Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. vael-ui then leaves its motion to you. @default false */
-    forceMount?: boolean
-    /** Teleport target: a CSS selector or element. @default 'body' */
-    teleportTo?: string | HTMLElement
-    /**
-     * Masks the panel's top/bottom edge as its content scrolls under it, signaling there's more.
-     * @default true
-     */
-    scrollFade?: boolean
-    /**
-     * Caps the panel height in pixels; the list scrolls past it. The viewport limits it too, so
-     * pass `Infinity` to fill the available space.
-     * @default 320
-     */
-    maxPanelHeight?: number
-    /**
-     * The panel's width. `'trigger'` matches the field (at least 12rem); a width in px or any CSS
-     * length (`'20rem'`) sets it. @default 'trigger'
-     */
-    panelWidth?: PanelWidth
-    /**
-     * How it moves. `false` skips all of it: the panel opening, the list easing to its new height as
-     * you search, the clear button and the chips. An object moves the panel your way, like
-     * Popover's: values for the `panel` part, `{ spring }`, or `enter` / `leave` hooks. `chips` does
-     * the same for the chips (`{ chips: { initial: { chip: { opacity: 0, y: 4 } } } }`).
-     * @default true
-     */
-    motion?: ComboboxMotion
-    /** Class and style overrides for each part. */
-    ui?: Partial<{
-      root: UiPartValue
-      input: UiPartValue
-      positioner: UiPartValue
-      panel: UiPartValue
-      header: UiPartValue
-      list: UiPartValue
-      option: UiPartValue
-      group: UiPartValue
-      groupLabel: UiPartValue
-      empty: UiPartValue
-      footer: UiPartValue
-      /** The clear button. */
-      clear: UiPartValue
-      /** The chevron at the end of the field. */
-      chevron: UiPartValue
-      /** The plus icon on the `Create "…"` row. */
-      createIcon: UiPartValue
-    }>
-  }>(),
+  defineProps<
+    {
+      /** Options to choose from. Put `{ label, items }` entries among them to show options under a
+       * group label, the same as Select. */
+      items: ReadonlyArray<T | SelectGroupData<T>>
+      /** Text shown in the input while it's empty. */
+      placeholder?: string
+      /** Lets you select several items. The model becomes an array, the panel stays open on pick, and
+       * selections show as removable chips.
+       * @default false
+       */
+      multiple?: boolean
+      /** `multiple` only: how many chips show before the rest collapse into a "+N" chip. Unset, all show. */
+      maxLabels?: number
+      /** Disables the input and blocks interaction. @default false */
+      disabled?: boolean
+      /** Marks the field invalid. ORed with the nearest Field's `error` state. @default false */
+      invalid?: boolean
+      /** Input size. @default 'md' */
+      size?: 'sm' | 'md' | 'lg'
+      /** `'ghost'` drops the field's border and background, like Input's, for a field inline in a row
+       * or toolbar. `'plain'` drops the whole frame, for a field inside your own frame.
+       * @default 'outline' */
+      variant?: 'outline' | 'ghost' | 'plain'
+      /** Shows a spinner in place of an empty list, or below the rows while more load. @default false */
+      loading?: boolean
+      /** Shows a clear button once there's a selection or typed text; clearing empties both. @default false */
+      clearable?: boolean
+      /** `true`/`false` forces virtualization on/off; an object also tunes `itemSize`/`overscan`. Unset, it auto-virtualizes past 100 items. */
+      virtualize?: boolean | SelectVirtualizeConfig
+      /** Renders hidden `<input>`(s) so a plain `<form>` post carries the selection, repeating `name` when `multiple`. */
+      name?: string
+      /** How typed text filters `items`. `true` matches labels ignoring case and accents; a function
+       * matches your way. `false` shows `items` as-is so you can filter them yourself.
+       * @default true
+       */
+      filter?: ComboboxFilter<T>
+      /** Lets typed text that isn't an item become the value, after a cancelable `@create`. Add it to
+       * `items` yourself if it should become a real option.
+       * @default false
+       */
+      allowCustom?: boolean
+      /** `allowCustom` only: appends a `Create "…"` row whenever the typed text
+       * isn't already an item's label. Customize it with `#create`.
+       * @default true
+       */
+      createOption?: boolean
+      /** `allowCustom` only: leaving the field with uncommitted text commits it
+       * (reason `'blur'`). When `false`, the text reverts instead.
+       * @default false
+       */
+      commitOnBlur?: boolean
+      /** Leaving the field puts back the selected item's label, dropping half-typed text. Set `false`
+       * for a search box, so what you typed stays when you click away. Escape still clears it.
+       * @default true
+       */
+      revertOnBlur?: boolean
+      /** What Tab commits before focus moves on. `'select'`: the highlighted row, once you type or move
+       * the highlight with the keyboard. `'create'` (`allowCustom` only): the typed text, or the item it names.
+       * Tab always moves focus on; with `multiple`, Enter commits and keeps it, for the next tag. */
+      tabBehavior?: ComboboxTabBehavior
+      /** Opens the panel on focus, before you type. Unset means on; set `false` to require typing first. */
+      openOnFocus?: boolean
+      /** Which side of the input the panel opens on. @default 'bottom' */
+      side?: ComboboxSide
+      /** How the panel aligns against the input along that side. @default 'start' */
+      align?: ComboboxAlign
+      /** Gap between the input and the panel, in pixels. @default 8 */
+      sideOffset?: number
+      /** Shifts the panel along the alignment axis, in pixels. @default 0 */
+      alignOffset?: number
+      /** Escape key closes the panel (and reverts uncommitted typing). @default true */
+      closeOnEsc?: boolean
+      /** Clicking outside the panel, or tabbing away, closes it. @default true */
+      closeOnOutside?: boolean
+      /** A back gesture closes the panel instead of leaving the page. Opening adds a history entry, and any other close removes it. @default false */
+      closeOnHistoryBack?: boolean
+      /** Runs before the panel closes. Return `true` to close it, `false` to keep it open, or a promise of either, like `() => confirmAction(…).result`. The panel stays open while the promise is pending. */
+      beforeClose?: BeforeClose<PopoverCloseReason>
+      /** Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. It opens and closes with its own motion, as without it. @default false */
+      forceMount?: boolean
+      /** Teleport target: a CSS selector or element. @default 'body' */
+      teleportTo?: string | HTMLElement
+      /**
+       * Masks the panel's top/bottom edge as its content scrolls under it, signaling there's more.
+       * @default true
+       */
+      scrollFade?: boolean
+      /**
+       * Caps the panel height in pixels; the list scrolls past it. The viewport limits it too, so
+       * pass `Infinity` to fill the available space.
+       * @default 320
+       */
+      maxPanelHeight?: number
+      /**
+       * The panel's width. `'trigger'` matches the field (at least 12rem); a width in px or any CSS
+       * length (`'20rem'`) sets it. @default 'trigger'
+       */
+      panelWidth?: PanelWidth
+      /**
+       * How it moves. `false` skips all of it: the panel opening, the list easing to its new height as
+       * you search, the clear button and the chips. An object moves the panel your way, like
+       * Popover's: values for the `panel` part, `{ spring }`, or `enter` / `leave` hooks. `chips` does
+       * the same for the chips (`{ chips: { initial: { chip: { opacity: 0, y: 4 } } } }`).
+       * @default true
+       */
+      motion?: ComboboxMotion
+      /** Class and style overrides for each part. */
+      ui?: Partial<{
+        root: UiPartValue
+        input: UiPartValue
+        positioner: UiPartValue
+        panel: UiPartValue
+        header: UiPartValue
+        list: UiPartValue
+        option: UiPartValue
+        group: UiPartValue
+        groupLabel: UiPartValue
+        empty: UiPartValue
+        footer: UiPartValue
+        /** The clear button. */
+        clear: UiPartValue
+        /** The chevron at the end of the field. */
+        chevron: UiPartValue
+        /** The plus icon on the `Create "…"` row. */
+        createIcon: UiPartValue
+      }>
+    } & {
+      /** Selected value, or an array of values when `multiple`. @default null */
+      modelValue?: string | number | (string | number)[] | null
+      /** Read to tell a `v-model` from a starting value. */
+      'onUpdate:modelValue'?: (value: string | number | (string | number)[] | null) => void
+      /**
+       * Input text. Holds the selected label in single mode; clears after each pick when `multiple`.
+       * @default ''
+       */
+      query?: string
+      /** Read to tell a `v-model:query` from a starting value. */
+      'onUpdate:query'?: (value: string) => void
+      /** Whether the panel is open. @default false */
+      open?: boolean
+      /** Read to tell a `v-model:open` from a starting value. */
+      'onUpdate:open'?: (value: boolean) => void
+    } & /* @vue-ignore */ InputAttrs<
+        'disabled' | 'multiple' | 'name' | 'onChange' | 'onSelect' | 'placeholder' | 'size'
+      >
+  >(),
   {
+    open: undefined,
     multiple: false,
     disabled: false,
     invalid: false,
@@ -517,6 +569,7 @@ const rawProps = withDefaults(
     alignOffset: 0,
     closeOnEsc: true,
     closeOnOutside: true,
+    closeOnHistoryBack: false,
     maxPanelHeight: 320,
     forceMount: false,
     teleportTo: 'body',
@@ -524,7 +577,33 @@ const rawProps = withDefaults(
     motion: undefined,
   },
 )
+const model = useModelProp<string | number | (string | number)[] | null>(
+  rawProps,
+  'modelValue',
+  (value) => emit('update:modelValue', value),
+  () => null,
+)
+const query = useModelProp<string>(
+  rawProps,
+  'query',
+  (value) => emit('update:query', value),
+  () => '',
+)
+const open = useModelProp<boolean>(
+  rawProps,
+  'open',
+  (value) => emit('update:open', value),
+  () => false,
+)
 const props = withProviderDefaults(rawProps, { size: 'md', motion: true })
+// The clear button's Transition mounts the first time the button shows: as it is on the first
+// render, entering when it comes later.
+let clearOnce = false
+let afterMount = false
+onMounted(() => (afterMount = true))
+const clearMounted = () =>
+  (clearOnce ||=
+    !!rawProps.clearable && !isDisabled.value && (hasValue.value || query.value.length > 0))
 const valueSwap = useValueSwap(() => props.motion)
 
 const emit = defineEmits<{
@@ -539,6 +618,12 @@ const emit = defineEmits<{
   /** Fires before the typed text commits as a custom value. Call `details.cancel()` to veto it,
    * for validation or an async create that sets the model itself. */
   create: [query: string, details: ComboboxCreateDetails]
+  /** Fires when `modelValue` changes (`v-model`). */
+  'update:modelValue': [value: string | number | (string | number)[] | null]
+  /** Fires when `query` changes (`v-model:query`). */
+  'update:query': [value: string]
+  /** Fires when `open` changes (`v-model:open`). */
+  'update:open': [value: boolean]
 }>()
 
 const chipsTransition = useChipTransition(
@@ -699,8 +784,6 @@ function removeItem(item: T) {
   emit('change', next)
 }
 
-/** Whether the panel is open. @default false */
-const open = defineModel<boolean>('open', { default: false })
 const inputRef = useTemplateRef('inputRef')
 const el = computed(() => inputRef.value?.el ?? null)
 const inputEl = computed(() => inputRef.value?.inputEl ?? null)
@@ -711,6 +794,8 @@ provide(inputPickedKey, () => !queryDirty.value)
 useFormReset(model, () => inputEl.value)
 const positionerEl = useTemplateRef<HTMLElement>('positioner')
 const panelEl = useTemplateRef<HTMLElement>('panel')
+// The panel's positioning, motion and dismissal watchers start at its first load, not at mount.
+const panelSetup = createLater()
 const panelTransition = useSelectPanelMotion({
   name: 'Combobox',
   key: 'combobox',
@@ -718,8 +803,8 @@ const panelTransition = useSelectPanelMotion({
   positioner: () => positionerEl.value,
   panel: () => panelEl.value,
   trigger: () => el.value,
-  forceMount: () => props.forceMount,
   placed: () => positionerStyle.value.visibility === 'visible',
+  later: panelSetup,
 })
 // Same manual-shape rationale as Select.vue's own listBody ref.
 const listBody = useTemplateRef<{
@@ -734,6 +819,13 @@ const themedUi = useThemedUi(
   () => props.ui,
 )
 const themeScope = inject(themeScopeKey, undefined)
+// A consumer's scoped CSS reaches the teleported panel.
+useOwnerScope(
+  () => positionerEl.value,
+  () => panelEl.value,
+  '.ui-select-header,.ui-select-filter,.ui-select-search-icon,.ui-select-body,.ui-select-empty,.ui-select-group,.ui-select-group-label,.ui-select-option,.ui-select-footer,.ui-combobox-create-icon',
+)
+useRootScope(() => el.value)
 
 const {
   positionerStyle,
@@ -754,9 +846,11 @@ const {
   matchReferenceWidth: true,
   closeOnEsc: () => props.closeOnEsc,
   closeOnOutside: () => props.closeOnOutside,
+  closeOnHistoryBack: () => props.closeOnHistoryBack,
   beforeClose: () => props.beforeClose,
   maxHeightCap: () => props.maxPanelHeight,
   onOpenChange: (value, details) => emit('open-change', value, details),
+  later: panelSetup,
 })
 const shownStyle = clipUntilPlaced(positionerStyle)
 
@@ -766,12 +860,13 @@ const zIndex = computed(() => `calc(var(--ui-z-dialog, 50) + ${Math.max(0, layer
 const listboxId = useId()
 
 // Multiple: stays open, query clears; single: closes.
-function selectItem(item: T, _index: number, createReason: ComboboxCreateReason = 'option') {
+function selectItem(item: T, index: number, createReason: ComboboxCreateReason = 'option') {
   if (isCreateRow(item)) {
     commitCustom(createReason)
     return
   }
   if (item.disabled) return
+  holdTicks(listboxId, index)
   if (props.multiple) {
     const current = Array.isArray(model.value) ? [...model.value] : []
     // A `null` choice is for a single pick ("Unassigned"); in a multiple list it's a value like any.
@@ -847,12 +942,31 @@ const highlight = { current: activeIndex }
 // The panel's Teleport and Transition wait for the first open; closed, it skips them.
 // The list loads apart, from mount, or as the pointer or focus reaches the field;
 // opened before it has, the panel waits and comes in with it.
-const selectListBody = lazyComponent('SelectListBody', () =>
-  defineAsyncComponent(() => import('../internal/SelectListBody.vue')),
-)
+const selectListBody = lazyComponent('SelectListBody', () => defineAsyncComponent(loadListBody))
 const SelectListBody = selectListBody.component
-const loadPanel = () => void selectListBody.load()
-watch(open, (isOpen) => isOpen && loadPanel(), { immediate: true })
+// What only an open list needs is watched from the panel's first load (an open, or the pointer or
+// focus reaching the field), not from every mount.
+const setupScope = getCurrentScope()
+let listWatched = false
+let listWanted = false
+let listReady = false
+function loadPanel() {
+  panelSetup.start()
+  if (!listWatched) {
+    if (listReady) watchOpenList()
+    else listWanted = true
+  }
+  void selectListBody.load()
+}
+watchRendered(
+  () => open.value,
+  (isOpen) => {
+    if (!isOpen) return
+    keyboardNavigated.value = false
+    loadPanel()
+  },
+  { immediate: true },
+)
 if (props.forceMount) loadPanel()
 onMounted(() => preloadParts(selectListBody))
 let everShown = false
@@ -868,10 +982,6 @@ const listUi = computed(() => {
     groupLabel: ui?.groupLabel,
   }
 })
-useActiveDescendant(
-  () => inputEl.value,
-  () => (open.value ? activeId.value : undefined),
-)
 
 // Priority: a row whose label IS the typed text, then the current selection, then the first
 // enabled row. `multiple` has no single selection to re-focus, so it skips the middle step.
@@ -913,7 +1023,8 @@ function onQueryInput() {
 function onInputFocus() {
   loadPanel()
   isFocused.value = true
-  if (!isDisabled.value && openOnFocusResolved.value) open.value = true
+  // A dialog placing focus here isn't the user asking for the list.
+  if (!isDisabled.value && openOnFocusResolved.value && !focusPlaced()) open.value = true
 }
 // Focus alone can't reopen an input that already has focus (after a pick or Escape).
 function onInputClick() {
@@ -1015,27 +1126,36 @@ function onClear(event: MouseEvent) {
 }
 
 // Center active row on initial open only (re-center on every keystroke would fight typing)
-watch(
-  () => open.value && positionerStyle.value.visibility === 'visible',
-  (ready) => {
-    if (!ready) return
-    nextTick(() => {
-      const initial = computeInitialActive()
-      setActive(initial)
-      const selectedIndex =
-        !props.multiple && model.value != null
-          ? filteredItems.value.findIndex((item) => item.value === model.value)
-          : -1
-      if (selectedIndex >= 0) listBody.value?.scrollToIndex(selectedIndex, 'center')
+function watchOpenList() {
+  listWatched = true
+  setupScope?.run(() => {
+    useActiveDescendant(
+      () => inputEl.value,
+      () => (open.value ? activeId.value : undefined),
+    )
+    watch(
+      () => open.value && positionerStyle.value.visibility === 'visible',
+      (ready) => {
+        if (!ready) return
+        nextTick(() => {
+          const initial = computeInitialActive()
+          setActive(initial)
+          const selectedIndex =
+            !props.multiple && model.value != null
+              ? filteredItems.value.findIndex((item) => item.value === model.value)
+              : -1
+          if (selectedIndex >= 0) listBody.value?.scrollToIndex(selectedIndex, 'center')
+        })
+      },
+    )
+    watch(listItems, () => {
+      if (open.value) setActive(computeInitialActive())
     })
-  },
-)
-watch(listItems, () => {
-  if (open.value) setActive(computeInitialActive())
-})
-watch(open, (value) => {
-  if (value) keyboardNavigated.value = false
-})
+  })
+}
+// Asked for during setup (open from the start, force-mount): made now, after what it reads.
+listReady = true
+if (listWanted) watchOpenList()
 
 const AUTO_VIRTUALIZE_THRESHOLD = 100
 const DEFAULT_OVERSCAN = 8
@@ -1064,23 +1184,19 @@ const innerUi = computed(() => ({
   ),
   input: themedUi()?.input,
 }))
-const positionerPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.positioner, 'ui-select-positioner', 'ui-combobox-positioner'),
-)
-const clearPart = computed(() => resolveUiPart(cx, themedUi()?.clear, 'ui-combobox-clear'))
-const chevronPart = computed(() => resolveUiPart(cx, themedUi()?.chevron, 'ui-combobox-chevron'))
-const createIconPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.createIcon, 'ui-combobox-create-icon'),
-)
-const panelPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.panel, 'ui-select-panel', 'ui-combobox-panel'),
-)
-const headerPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.header, 'ui-select-header', 'ui-combobox-header'),
-)
-const footerPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.footer, 'ui-select-footer', 'ui-combobox-footer'),
-)
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    positioner: resolveUiPart(cx, ui?.positioner, 'ui-select-positioner', 'ui-combobox-positioner'),
+    clear: resolveUiPart(cx, ui?.clear, 'ui-combobox-clear'),
+    chevron: resolveUiPart(cx, ui?.chevron, 'ui-combobox-chevron'),
+    createIcon: resolveUiPart(cx, ui?.createIcon, 'ui-combobox-create-icon'),
+    panel: resolveUiPart(cx, ui?.panel, 'ui-select-panel', 'ui-combobox-panel'),
+    header: resolveUiPart(cx, ui?.header, 'ui-select-header', 'ui-combobox-header'),
+    footer: resolveUiPart(cx, ui?.footer, 'ui-select-footer', 'ui-combobox-footer'),
+  }
+})
 
 const resolvedSide = computed(() => placement.value.split('-')[0] as ComboboxSide)
 const resolvedAlign = computed<ComboboxAlign>(() => {

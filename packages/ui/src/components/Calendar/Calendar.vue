@@ -2,26 +2,26 @@
   <div
     ref="rootEl"
     :class="[
-      rootPart.class,
+      uiParts.root.class,
       showWeekNumbers && 'ui-calendar-root--week-numbers',
       planner && 'ui-calendar-root--planner',
     ]"
-    :style="rootPart.style"
+    :style="uiParts.root.style"
     :data-motion="motionOn ? undefined : 'off'"
   >
     <div
       :class="[
-        headerPart.class,
+        uiParts.header.class,
         splitMonths && 'ui-calendar-header--overlay',
         yearButtons && 'ui-calendar-header--year-nav',
       ]"
-      :style="[{ '--ui-calendar-direction': direction }, headerPart.style]"
+      :style="[{ '--ui-calendar-direction': direction }, uiParts.header.style]"
     >
       <button
         v-if="yearButtons"
         type="button"
-        :class="navButtonPart.class"
-        :style="navButtonPart.style"
+        :class="uiParts.navButton.class"
+        :style="uiParts.navButton.style"
         :aria-label="messages.calendar.previousYear"
         :aria-disabled="!canGoPrevious || undefined"
         @click="goPreviousYear"
@@ -38,8 +38,8 @@
       </button>
       <button
         type="button"
-        :class="navButtonPart.class"
-        :style="navButtonPart.style"
+        :class="uiParts.navButton.class"
+        :style="uiParts.navButton.style"
         :aria-label="previousLabel"
         :aria-disabled="!canGoPrevious || undefined"
         @click="goPrevious"
@@ -60,25 +60,25 @@
         v-if="!splitMonths"
         ref="labelButton"
         type="button"
-        :class="[labelPart.class, canDrill && 'ui-calendar-label--button']"
-        :style="labelPart.style"
+        :class="[uiParts.label.class, canDrill && 'ui-calendar-label--button']"
+        :style="uiParts.label.style"
         :aria-disabled="!canDrill || undefined"
         aria-live="polite"
         @pointerenter="titleIfCut"
         @click="canDrill && drillUp()"
       >
-        <Transition v-bind="labelTransition">
+        <BaseTransition v-bind="transitionProps(labelTransition)">
           <span :key="headerLabel" class="ui-calendar-label-text">
             <slot name="label" :label="headerLabel" :date="viewDate" :level="navLevel">{{
               headerLabel
             }}</slot>
           </span>
-        </Transition>
+        </BaseTransition>
       </button>
       <button
         type="button"
-        :class="navButtonPart.class"
-        :style="navButtonPart.style"
+        :class="uiParts.navButton.class"
+        :style="uiParts.navButton.style"
         :aria-label="nextLabel"
         :aria-disabled="!canGoNext || undefined"
         @click="goNext"
@@ -96,8 +96,8 @@
       <button
         v-if="yearButtons"
         type="button"
-        :class="navButtonPart.class"
-        :style="navButtonPart.style"
+        :class="uiParts.navButton.class"
+        :style="uiParts.navButton.style"
         :aria-label="messages.calendar.nextYear"
         :aria-disabled="!canGoNext || undefined"
         @click="goNextYear"
@@ -126,10 +126,14 @@
         :style="hoverStyle"
         aria-hidden="true"
       />
-      <Transition
-        :name="motionOn ? 'ui-calendar-level' : undefined"
-        :css="motionOn"
-        @enter="anchorZoom"
+      <BaseTransition
+        v-bind="
+          transitionProps({
+            name: motionOn ? 'ui-calendar-level' : undefined,
+            css: motionOn,
+            onEnter: anchorZoom,
+          })
+        "
       >
         <div :key="navLevel" class="ui-calendar-level">
           <div
@@ -142,16 +146,16 @@
           >
             <div v-for="(pane, pi) in panes" :key="pi" class="ui-calendar-pane">
               <div v-if="panes.length > 1" class="ui-calendar-pane-head">
-                <Transition v-bind="labelTransition">
+                <BaseTransition v-bind="transitionProps(labelTransition)">
                   <button
                     :key="monthKeyOf(pane)"
                     type="button"
                     :class="[
-                      labelPart.class,
+                      uiParts.label.class,
                       'ui-calendar-label--button',
                       'ui-calendar-pane-label',
                     ]"
-                    :style="labelPart.style"
+                    :style="uiParts.label.style"
                     aria-live="polite"
                     @pointerenter="titleIfCut"
                     @click="drillUp(pane, pi)"
@@ -160,29 +164,33 @@
                       monthYearFormat(pane)
                     }}</slot>
                   </button>
-                </Transition>
+                </BaseTransition>
               </div>
-              <div :class="weekdaysPart.class" :style="weekdaysPart.style" aria-hidden="true">
+              <div
+                :class="uiParts.weekdays.class"
+                :style="uiParts.weekdays.style"
+                aria-hidden="true"
+              >
                 <span v-if="showWeekNumbers" class="ui-calendar-week-number" />
                 <span
                   v-for="(label, i) in weekdayLabels"
                   :key="i"
-                  :class="weekdayPart.class"
-                  :style="weekdayPart.style"
+                  :class="uiParts.weekday.class"
+                  :style="uiParts.weekday.style"
                 >
                   {{ label }}
                 </span>
               </div>
 
               <div class="ui-calendar-grid-wrap">
-                <Transition v-bind="gridTransition">
+                <BaseTransition v-bind="transitionProps(gridTransition)">
                   <div
                     :key="monthKeyOf(pane)"
                     :ref="(el) => pi === 0 && setGridEl(el)"
                     role="grid"
                     :aria-label="monthYearFormat(pane)"
-                    :class="gridPart.class"
-                    :style="gridPart.style"
+                    :class="uiParts.grid.class"
+                    :style="uiParts.grid.style"
                     @keydown="onGridKeydown"
                   >
                     <div
@@ -225,13 +233,13 @@
                       </div>
                     </div>
                   </div>
-                </Transition>
+                </BaseTransition>
               </div>
             </div>
           </div>
 
           <template v-else-if="navLevel === 'month'">
-            <Transition v-bind="gridTransition">
+            <BaseTransition v-bind="transitionProps(gridTransition)">
               <div
                 :key="`m${viewDate.getFullYear()}`"
                 role="grid"
@@ -266,11 +274,11 @@
                   </div>
                 </div>
               </div>
-            </Transition>
+            </BaseTransition>
           </template>
 
           <template v-else>
-            <Transition v-bind="gridTransition">
+            <BaseTransition v-bind="transitionProps(gridTransition)">
               <div
                 :key="`y${yearWindowStart}`"
                 role="grid"
@@ -305,10 +313,10 @@
                   </div>
                 </div>
               </div>
-            </Transition>
+            </BaseTransition>
           </template>
         </div>
-      </Transition>
+      </BaseTransition>
     </div>
   </div>
 </template>
@@ -332,14 +340,26 @@ export type CalendarView = 'date' | 'month' | 'year'
      Keyboard: ARIA APG grid pattern, one roving tab stop per level (focusedDate, viewDate's month, focusedYear).
      Month transition: grid re-keys inside Transition, slides by --ui-calendar-direction. motion=false disables. -->
 <script setup lang="ts">
-import { inlineKey, prefersReducedMotion } from '../../composables/dom'
+import type { ElementAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
+import { INNER_CONTROL, inlineKey, prefersReducedMotion } from '../../composables/dom'
 import './Calendar.css'
 import '../shared/indicator.css'
 import { useHoverIndicator } from '../../composables/useHoverIndicator'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { computed, nextTick, onMounted, shallowRef, useSlots, useTemplateRef, watch } from 'vue'
+import {
+  BaseTransition,
+  computed,
+  nextTick,
+  onMounted,
+  shallowRef,
+  useSlots,
+  useTemplateRef,
+  watch,
+} from 'vue'
+import { transitionProps } from '../../motion/transitionProps'
 import type { ComponentPublicInstance } from 'vue'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
@@ -348,67 +368,71 @@ import { useSwapMotion } from '../../motion/useSwapMotion'
 import type { CalendarMotion } from '../../motion/types'
 import { useMessages, calendarMessages } from '../../messages'
 
-/** Selected date, or `{ start, end }` in `range` mode. @default null */
-const model = defineModel<Date | CalendarRange | null>({ default: null })
-
 const rawProps = withDefaults(
-  defineProps<{
-    /**
-     * `'range'` picks a start then an end; clicking before the start restarts the range.
-     * @default 'single'
-     */
-    selectionMode?: CalendarSelectionMode
-    /** What a click selects: a day, a month (its 1st) or a year (January 1st). @default 'date' */
-    view?: CalendarView
-    /** Earliest selectable date (inclusive); the calendar disables earlier days, months and years. */
-    minDate?: Date
-    /** Latest selectable date (inclusive); the calendar disables later days, months and years. */
-    maxDate?: Date
-    /** List of unavailable dates, or a predicate function. Matching compares calendar days and ignores time. */
-    disabledDates?: CalendarDisabledDates
-    /** BCP-47 locale for month and weekday names and the week start day. Unset, it uses the runtime default. */
-    locale?: string
-    /** `0` (Sunday) to `6` (Saturday). Unset, it derives from `locale` and falls back to Monday. */
-    firstDayOfWeek?: number
-    /**
-     * How many months to show side by side, for picking a range at a glance. They move together
-     * and wrap onto separate rows when there isn't room.
-     * @default 1
-     */
-    months?: number
-    /**
-     * Adds « and » beside the month arrows to jump a year at a time, handy for ranges that
-     * span years. Only in the day view; the month and year grids already step by years.
-     * @default false
-     */
-    showYearButtons?: boolean
-    /** Shows each week's number (ISO 8601) at the start of its row. @default false */
-    showWeekNumbers?: boolean
-    /**
-     * Lays the month out as a planner: the calendar fills its container, the seven columns share
-     * the width, and each day is a box that grows with what you put in `#day` (tasks, events, a
-     * `Sortable` to drag them between days), with the date at its top start. A click on a control
-     * inside a day is that control's, not a selection.
-     * @default false
-     */
-    planner?: boolean
-    /**
-     * `false` skips the month change's slide. An object restyles it: give the `label` and `grid`
-     * looks as values, or as functions of `where.direction` (`1` forward, `-1` back). @default true
-     */
-    motion?: CalendarMotion
-    /** Class and style overrides for each part. */
-    ui?: Partial<{
-      root: UiPartValue
-      header: UiPartValue
-      navButton: UiPartValue
-      label: UiPartValue
-      weekdays: UiPartValue
-      weekday: UiPartValue
-      grid: UiPartValue
-      cell: UiPartValue
-    }>
-  }>(),
+  defineProps<
+    {
+      /**
+       * `'range'` picks a start then an end; clicking before the start restarts the range.
+       * @default 'single'
+       */
+      selectionMode?: CalendarSelectionMode
+      /** What a click selects: a day, a month (its 1st) or a year (January 1st). @default 'date' */
+      view?: CalendarView
+      /** Earliest selectable date (inclusive); the calendar disables earlier days, months and years. */
+      minDate?: Date
+      /** Latest selectable date (inclusive); the calendar disables later days, months and years. */
+      maxDate?: Date
+      /** List of unavailable dates, or a predicate function. Matching compares calendar days and ignores time. */
+      disabledDates?: CalendarDisabledDates
+      /** BCP-47 locale for month and weekday names and the week start day. Unset, it uses the runtime default. */
+      locale?: string
+      /** `0` (Sunday) to `6` (Saturday). Unset, it derives from `locale` and falls back to Monday. */
+      firstDayOfWeek?: number
+      /**
+       * How many months to show side by side, for picking a range at a glance. They move together
+       * and wrap onto separate rows when there isn't room.
+       * @default 1
+       */
+      months?: number
+      /**
+       * Adds « and » beside the month arrows to jump a year at a time, handy for ranges that
+       * span years. Only in the day view; the month and year grids already step by years.
+       * @default false
+       */
+      showYearButtons?: boolean
+      /** Shows each week's number (ISO 8601) at the start of its row. @default false */
+      showWeekNumbers?: boolean
+      /**
+       * Lays the month out as a planner: the calendar fills its container, the seven columns share
+       * the width, and each day is a box that grows with what you put in `#day` (tasks, events, a
+       * `Sortable` to drag them between days), with the date at its top start. A click on a control
+       * inside a day is that control's, not a selection.
+       * @default false
+       */
+      planner?: boolean
+      /**
+       * `false` skips the month change's slide. An object restyles it: give the `label` and `grid`
+       * looks as values, or as functions of `where.direction` (`1` forward, `-1` back). @default true
+       */
+      motion?: CalendarMotion
+      /** Class and style overrides for each part. */
+      ui?: Partial<{
+        root: UiPartValue
+        header: UiPartValue
+        navButton: UiPartValue
+        label: UiPartValue
+        weekdays: UiPartValue
+        weekday: UiPartValue
+        grid: UiPartValue
+        cell: UiPartValue
+      }>
+    } & {
+      /** Selected date, or `{ start, end }` in `range` mode. @default null */
+      modelValue?: Date | CalendarRange | null
+      /** Read to tell a `v-model` from a starting value. */
+      'onUpdate:modelValue'?: (value: Date | CalendarRange | null) => void
+    } & /* @vue-ignore */ ElementAttrs<'onChange'>
+  >(),
   {
     selectionMode: 'single',
     view: 'date',
@@ -425,6 +449,12 @@ const rawProps = withDefaults(
     ui: undefined,
   },
 )
+const model = useModelProp<Date | CalendarRange | null>(
+  rawProps,
+  'modelValue',
+  (value) => emit('update:modelValue', value),
+  () => null,
+)
 const props = withProviderDefaults(rawProps, { motion: true, locale: undefined })
 
 const emit = defineEmits<{
@@ -432,6 +462,8 @@ const emit = defineEmits<{
   change: [value: Date | CalendarRange | null]
   /** Fires when the displayed month changes (nav buttons, keyboard, or clicking an adjacent month's day). */
   'month-change': [value: Date]
+  /** Fires when `modelValue` changes (`v-model`). */
+  'update:modelValue': [value: Date | CalendarRange | null]
 }>()
 
 defineSlots<{
@@ -687,10 +719,15 @@ const yearStop = computed(() =>
 
 // One formatter per locale, not one per cell per render.
 const monthYearFormatter = computed(
-  () => new Intl.DateTimeFormat(props.locale, { month: 'long', year: 'numeric' }),
+  () =>
+    new Intl.DateTimeFormat(props.locale, { month: 'long', year: 'numeric', calendar: 'gregory' }),
 )
-const cellFormatter = computed(() => new Intl.DateTimeFormat(props.locale, { dateStyle: 'full' }))
-const monthFormatter = computed(() => new Intl.DateTimeFormat(props.locale, { month: 'short' }))
+const cellFormatter = computed(
+  () => new Intl.DateTimeFormat(props.locale, { dateStyle: 'full', calendar: 'gregory' }),
+)
+const monthFormatter = computed(
+  () => new Intl.DateTimeFormat(props.locale, { month: 'short', calendar: 'gregory' }),
+)
 function monthYearFormat(month: Date): string {
   return monthYearFormatter.value.format(month)
 }
@@ -942,8 +979,7 @@ function selectDate(day: Date) {
   else commitSingle(day)
 }
 // A control inside the cell (a chip, a button, a row being dragged) keeps its click.
-const CELL_CONTROL =
-  'button, a[href], input, select, textarea, [role="button"], [data-sortable-item]'
+const CELL_CONTROL = `${INNER_CONTROL}, [data-sortable-item]`
 function onDayClick(day: Date, event?: MouseEvent) {
   const control = event && (event.target as Element).closest(CELL_CONTROL)
   if (
@@ -1237,13 +1273,19 @@ const themedUi = useThemedUi(
   () => props.ui,
 )
 
-const rootPart = computed(() => resolveUiPart(cx, themedUi()?.root, 'ui-calendar-root'))
-const headerPart = computed(() => resolveUiPart(cx, themedUi()?.header, 'ui-calendar-header'))
-const navButtonPart = computed(() => resolveUiPart(cx, themedUi()?.navButton, 'ui-calendar-nav'))
-const labelPart = computed(() => resolveUiPart(cx, themedUi()?.label, 'ui-calendar-label'))
-const weekdaysPart = computed(() => resolveUiPart(cx, themedUi()?.weekdays, 'ui-calendar-weekdays'))
-const weekdayPart = computed(() => resolveUiPart(cx, themedUi()?.weekday, 'ui-calendar-weekday'))
-const gridPart = computed(() => resolveUiPart(cx, themedUi()?.grid, 'ui-calendar-grid'))
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    root: resolveUiPart(cx, ui?.root, 'ui-calendar-root'),
+    header: resolveUiPart(cx, ui?.header, 'ui-calendar-header'),
+    navButton: resolveUiPart(cx, ui?.navButton, 'ui-calendar-nav'),
+    label: resolveUiPart(cx, ui?.label, 'ui-calendar-label'),
+    weekdays: resolveUiPart(cx, ui?.weekdays, 'ui-calendar-weekdays'),
+    weekday: resolveUiPart(cx, ui?.weekday, 'ui-calendar-weekday'),
+    grid: resolveUiPart(cx, ui?.grid, 'ui-calendar-grid'),
+  }
+})
 // With several months, a neighbouring month's days are blank: each date shows once.
 function isBlank(day: Date, month: Date): boolean {
   return panes.value.length > 1 && !isSameMonth(day, month)

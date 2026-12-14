@@ -1,4 +1,4 @@
-// An uncustomised component pays one watcher for its motion; customising it later still wires it.
+// Uncustomised, a vdom component keeps no motion watcher; customising it later still wires it.
 import '../src/style.css'
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'

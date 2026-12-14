@@ -4,6 +4,8 @@
     position: relative;
     /* A wrapper: as a grid or flex item it shrinks like the content it wraps, not to its widest row. */
     min-inline-size: 0;
+    /* The indicator and the pulled content stay inside it, never over a header above. */
+    overflow-y: clip;
   }
   /* Only when this root is itself the scroll box (no external `scrollEl`) — a consumer
      dropping this into an already-scrollable layout keeps their own overflow untouched. */
@@ -26,6 +28,9 @@
   }
   .ui-pull-to-refresh-status {
     position: absolute;
+    /* Heard, never seen: at its box's corner, so wide scrolled content can't widen the page. */
+    inset-block-start: 0;
+    inset-inline-start: 0;
     inline-size: 1px;
     block-size: 1px;
     padding: 0;

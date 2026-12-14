@@ -19,7 +19,7 @@
     color: var(--ui-text-muted);
     text-decoration: none;
     border-radius: calc(var(--ui-radius) - 6px);
-    transition: color var(--ui-duration-press) ease;
+    transition: color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   @media (hover: hover) and (pointer: fine) {
     .ui-breadcrumb-link:hover {

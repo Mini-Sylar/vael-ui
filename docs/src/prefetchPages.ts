@@ -46,6 +46,8 @@ export function prefetchPages(router: Router) {
       seen.disconnect()
       for (const link of document.querySelectorAll('a[href^="/"]')) seen.observe(link)
     })
-  scan()
+  // Not before the page has finished loading: what it needs first goes first.
+  if (document.readyState === 'complete') scan()
+  else window.addEventListener('load', scan, { once: true })
   return scan
 }

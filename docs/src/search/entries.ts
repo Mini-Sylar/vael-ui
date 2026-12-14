@@ -17,6 +17,7 @@ import {
   PhLayout,
   PhLightning,
   PhListChecks,
+  PhPalette,
   PhPlayCircle,
   PhPlug,
   PhPuzzlePiece,
@@ -26,6 +27,8 @@ import {
   PhSwatches,
   PhTable,
   PhTextbox,
+  PhChartBar,
+  PhChatCircleDots,
 } from '@phosphor-icons/vue'
 import type { CommandPaletteItem } from 'vael-ui'
 import { importCode } from '../importCode'
@@ -38,6 +41,9 @@ import {
   GUIDE_ROUTES,
   MOTION_ROUTES,
   FORMS_ROUTES,
+  THEMING_ROUTES,
+  AGENT_ROUTES,
+  CHART_ROUTES,
   composableValue,
   directiveValue,
   guideValue,
@@ -45,6 +51,8 @@ import {
 } from '../docsNav'
 import { MOTION_CHAPTERS, SECTION_OPTIONS } from '../motionChapters'
 import { FORMS_API, FORMS_CHAPTERS, SECTION_APIS } from '../formsChapters'
+import { AGENT_CHAPTERS } from '../agentChapters'
+import { CHART_CHAPTERS } from '../chartChapters'
 import { BLOCKS } from '../motionBlocks'
 
 export type ApiKind = 'props' | 'events' | 'slots' | 'exposed' | 'parameters' | 'returns'
@@ -131,6 +139,32 @@ const FORMS_INTRO: Record<string, string> = {
   ),
 }
 
+// What each Charts page opens with, so "tooltip" or "stacked" finds its chapter.
+const CHART_INTRO: Record<string, string> = {
+  'charts-overview': 'chartDocs.lede',
+  ...Object.fromEntries(
+    CHART_CHAPTERS.map((chapter) => [chapter.routeName, `chartDocs.chapters.${chapter.id}.intro`]),
+  ),
+}
+
+// What each Agent UI page opens with, so "permissions" or "toast" finds its chapter.
+const AGENT_INTRO: Record<string, string> = {
+  'agent-overview': 'agentDocs.lede',
+  ...Object.fromEntries(
+    AGENT_CHAPTERS.map((chapter) => [chapter.routeName, `agentDocs.chapters.${chapter.id}.intro`]),
+  ),
+}
+
+const THEMING_INTRO: Record<string, string> = {
+  'theming-overview': 'theming.overview.lede',
+  'theming-colours': 'theming.colours.intro',
+  'theming-dark-mode': 'theming.dark.intro',
+  'theming-components': 'theming.components.intro',
+  'theming-gallery': 'theming.gallery.lede',
+  'theming-builder': 'theming.builder.lede',
+  'theming-reference': 'theming.reference.intro',
+}
+
 /** Every page, grouped and ordered like the sidebar, components first. */
 export function pageEntries(t: Translate, te: Has): PaletteEntry[] {
   const describe = (key: string) => (te(key) ? plain(t(key)) : undefined)
@@ -149,7 +183,7 @@ export function pageEntries(t: Translate, te: Has): PaletteEntry[] {
         boost: 8,
         group,
         scope: name,
-        copy: `import { ${name} } from 'vael-ui'`,
+        copy: importCode([name]),
         copyKind: 'import' as const,
       }))
     }),
@@ -161,6 +195,49 @@ export function pageEntries(t: Translate, te: Has): PaletteEntry[] {
       icon: PhBookOpen,
       boost: 6,
       group: t('nav.guides'),
+    })),
+    // The Charts section's pages.
+    ...CHART_ROUTES.map((page) => ({
+      id: guideValue(page.routeName),
+      kind: 'page' as const,
+      label: t(page.labelKey),
+      to: routeFor(guideValue(page.routeName)),
+      text: plain(htmlText(t(CHART_INTRO[page.routeName] ?? ''))),
+      icon: PhChartBar,
+      keywords: [
+        t('chartDocs.nav.charts'),
+        'chart',
+        'graph',
+        'bar',
+        'line',
+        'area',
+        'pie',
+        'donut',
+        'dither',
+        'tanstack',
+      ],
+      boost: 6,
+      group: t('chartDocs.nav.charts'),
+    })),
+    // The Agent UI section's pages (vael-agent).
+    ...AGENT_ROUTES.map((page) => ({
+      id: guideValue(page.routeName),
+      kind: 'page' as const,
+      label: t(page.labelKey),
+      to: routeFor(guideValue(page.routeName)),
+      text: plain(htmlText(t(AGENT_INTRO[page.routeName] ?? ''))),
+      icon: PhChatCircleDots,
+      keywords: [
+        t('agentDocs.nav.agent'),
+        'vael-agent',
+        'agent',
+        'ai',
+        'a2ui',
+        'generative ui',
+        'llm',
+      ],
+      boost: 6,
+      group: t('agentDocs.nav.agent'),
     })),
     // The Forms section's pages (vael-form), and `useForm`, which Tab opens into its options.
     ...FORMS_ROUTES.map((page) => ({
@@ -189,6 +266,17 @@ export function pageEntries(t: Translate, te: Has): PaletteEntry[] {
       copy: "import { useForm } from 'vael-form'",
       copyKind: 'import' as const,
     },
+    ...THEMING_ROUTES.map((page) => ({
+      id: guideValue(page.routeName),
+      kind: 'page' as const,
+      label: page.routeName === 'theming-overview' ? t('theming.nav.theming') : t(page.labelKey),
+      to: routeFor(guideValue(page.routeName)),
+      text: plain(htmlText(t(THEMING_INTRO[page.routeName] ?? ''))),
+      icon: PhPalette,
+      keywords: [t('theming.nav.theming'), 'theme', 'dark mode', 'colours', 'colors', 'brand'],
+      boost: 6,
+      group: t('theming.nav.theming'),
+    })),
     // The Motion section's pages, its customizing guide among them.
     ...MOTION_ROUTES.map((page) => ({
       id: guideValue(page.routeName),
@@ -301,16 +389,21 @@ const GUIDE_FILES: Record<string, string> = {
   UsingWithTailwind: 'guide-tailwind',
   GlobalSetup: 'guide-global-setup',
   AnimationIntegration: 'guide-animation-integration',
+  ThemingOverview: 'theming-overview',
+  ThemingColours: 'theming-colours',
+  ThemingDarkMode: 'theming-dark-mode',
+  ThemingComponents: 'theming-components',
   StylingAndLayers: 'guide-styling-and-layers',
   I18nKeys: 'guide-i18n-keys',
   AutoImport: 'guide-auto-import',
   Nuxt: 'guide-nuxt',
   Skill: 'guide-skill',
+  Benchmarks: 'guide-benchmarks',
 }
-const guideSources = import.meta.glob(['../pages/GettingStarted.vue', '../pages/guides/*.vue'], {
-  query: '?raw',
-  import: 'default',
-}) as Record<string, () => Promise<string>>
+const guideSources = import.meta.glob(
+  ['../pages/GettingStarted.vue', '../pages/guides/*.vue', '../pages/theming/Theming*.vue'],
+  { query: '?raw', import: 'default' },
+) as Record<string, () => Promise<string>>
 
 // The headings in a guide's template: `<h2 id="install">{{ t('gettingStarted.installTitle') }}</h2>`.
 // An h3 without an id lands on the section heading above it.
@@ -599,6 +692,31 @@ export async function loadDeepEntries(t: Translate): Promise<PaletteEntry[]> {
           icon: API_ICONS[kind],
           boost: API_BOOST[kind],
           group: t(`composable.${kind}`),
+        })
+      }
+    }
+  }
+  // Each section of the Charts and Agent UI guides: a chart type ("sankey") finds its section.
+  for (const [ns, chapters, nav] of [
+    ['chartDocs', CHART_CHAPTERS, 'chartDocs.nav.charts'],
+    ['agentDocs', AGENT_CHAPTERS, 'agentDocs.nav.agent'],
+  ] as const) {
+    for (const chapter of chapters) {
+      const chapterTitle = t(`${ns}.chapters.${chapter.id}.title`)
+      for (const section of chapter.sections) {
+        const key = `${ns}.chapters.${chapter.id}.${section.id}`
+        entries.push({
+          id: `section:${chapter.routeName}:${section.id}`,
+          kind: 'section',
+          label: plain(t(`${key}.title`))!,
+          parent: chapterTitle,
+          to: { name: chapter.routeName, hash: `#${section.id}` },
+          text: plain(htmlText(t(`${key}.body`))),
+          keywords: [section.id.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(), section.id],
+          icon: PhHash,
+          boost: 4,
+          group: t(nav),
+          copyKind: 'link',
         })
       }
     }

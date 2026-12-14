@@ -33,7 +33,7 @@ async function tickOpacityAfterPicking(label: string): Promise<number> {
   await frame()
   row.click()
   await frame()
-  return Number(getComputedStyle(row.querySelector('.ui-select-option-check')!).opacity)
+  return Number(getComputedStyle(row, '::after').opacity)
 }
 
 test('picking an option draws its tick in', async () => {
@@ -42,11 +42,11 @@ test('picking an option draws its tick in', async () => {
   await vi.waitFor(() => expect(option('Kumasi')).toBeDefined())
   await new Promise((resolve) => setTimeout(resolve, 300))
   expect(await tickOpacityAfterPicking('Kumasi')).toBeLessThan(1)
-  // It draws: the stroke starts hidden and is uncovered over the next frames.
-  const path = option('Kumasi').querySelector('.ui-select-option-check path')!
-  expect(Number.parseFloat(getComputedStyle(path).strokeDashoffset)).toBeGreaterThan(0)
+  // It draws: the stroke is uncovered left to right over the next frames.
+  const clip = () => getComputedStyle(option('Kumasi'), '::after').clipPath
+  expect(clip()).not.toBe('inset(0px)')
   await new Promise((resolve) => setTimeout(resolve, 300))
-  expect(Number.parseFloat(getComputedStyle(path).strokeDashoffset)).toBe(0)
+  expect(clip()).toBe('inset(0px)')
 })
 
 test('a tick already there when the list opens shows at once', async () => {
@@ -56,9 +56,7 @@ test('a tick already there when the list opens shows at once', async () => {
   // Accra isn't the row being picked, so its tick doesn't animate in with the list.
   const accra = option('Accra')
   if (accra.dataset.active === undefined) {
-    expect(Number(getComputedStyle(accra.querySelector('.ui-select-option-check')!).opacity)).toBe(
-      1,
-    )
+    expect(Number(getComputedStyle(accra, '::after').opacity)).toBe(1)
   }
 })
 

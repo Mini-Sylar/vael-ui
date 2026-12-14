@@ -10,6 +10,9 @@
     border-radius: var(--ui-select-button-radius);
     background: var(--ui-muted);
     overflow: hidden;
+    /* As wide as its options: a grid cell or flex column would stretch it and leave a dead strip
+       after the last one. `width: 100%` still widens it on purpose. */
+    inline-size: fit-content;
     /* Never narrower than its options: overflow: hidden alone lets a grid or flex column shrink it
        and clip the last one. */
     min-inline-size: max-content;
@@ -25,7 +28,7 @@
     color: var(--ui-text-muted);
     font-weight: 500;
     white-space: nowrap;
-    transition: color var(--ui-duration-press) ease;
+    transition: color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   .ui-select-button--sm .ui-select-button-option {
     block-size: 1.75rem;
@@ -78,7 +81,8 @@
     transition:
       inset-inline-start var(--ui-duration-press) var(--ui-ease-in-out),
       inline-size var(--ui-duration-press) var(--ui-ease-in-out),
-      opacity var(--ui-duration-press) var(--ui-ease-out);
+      opacity var(--ui-duration-press) var(--ui-ease-out),
+      scale var(--ui-duration-press) var(--ui-ease-out);
     @starting-style {
       opacity: 0;
     }
@@ -96,6 +100,27 @@
     box-shadow:
       0 1px 1px rgb(0 0 0 / 0.06),
       0 1px 3px rgb(0 0 0 / 0.08);
+  }
+  /* The selected option can be dragged to another: a slide from it scrolls nothing sideways, and
+     selects no text. */
+  .ui-select-button-option:has(.ui-select-button-input[type='radio'])[data-checked] {
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  /* Pressed, the indicator gives a little; dragged, the option under it reads as the selection. */
+  .ui-select-button[data-pressed] .ui-select-button-indicator {
+    scale: 0.95;
+  }
+  .ui-select-button[data-dragging] .ui-select-button-option[data-checked]:not([data-over]) {
+    color: var(--ui-text-muted);
+  }
+  .ui-select-button[data-dragging] .ui-select-button-option[data-over] {
+    color: var(--ui-text);
+  }
+  .ui-select-button[data-dragging] .ui-select-button-hover {
+    visibility: hidden;
   }
   .ui-select-button[data-invalid] {
     border-color: var(--ui-danger);

@@ -22,7 +22,7 @@ export default defineNuxtConfig({
     <h2 id="app-setup">{{ t('nuxt.appSetupTitle') }}</h2>
     <i18n-t keypath="nuxt.appSetupIntro" tag="p" scope="global">
       <template #link>
-        <RouterLink to="/docs/guides/global-setup">{{ t('nuxt.appSetupIntroLink') }}</RouterLink>
+        <RouterLink to="/docs/guides/global-setup/">{{ t('nuxt.appSetupIntroLink') }}</RouterLink>
       </template>
     </i18n-t>
     <CodeBlock
@@ -38,7 +38,7 @@ export default defineNuxtConfig({
     <p v-html="t('nuxt.composablesIntro')" />
     <CodeBlock
       code="<!-- pages/index.vue -->
-<script setup lang=&quot;ts&quot;>
+&lt;script setup lang=&quot;ts&quot;>
 import { toast } from 'vael-ui'
 </script>
 
@@ -50,11 +50,12 @@ import { toast } from 'vael-ui'
     <CodeBlock
       lang="typescript"
       code="// plugins/vael-ui.ts
-import { vTooltip, vScrollMask, vHoverIndicator } from 'vael-ui'
+import { vTooltip, vScrollMask, vTruncate, vHoverIndicator } from 'vael-ui'
 
 export default defineNuxtPlugin((nuxtApp) => {
   nuxtApp.vueApp.directive('tooltip', vTooltip)
   nuxtApp.vueApp.directive('scroll-mask', vScrollMask)
+  nuxtApp.vueApp.directive('truncate', vTruncate)
   nuxtApp.vueApp.directive('hover-indicator', vHoverIndicator)
 })"
     />
@@ -96,7 +97,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     <h2 id="resolver">{{ t('nuxt.resolverTitle') }}</h2>
     <i18n-t keypath="nuxt.resolverIntro" tag="p" scope="global">
       <template #link>
-        <RouterLink to="/docs/guides/auto-import">{{ t('nuxt.resolverIntroLink') }}</RouterLink>
+        <RouterLink to="/docs/guides/auto-import/">{{ t('nuxt.resolverIntroLink') }}</RouterLink>
       </template>
     </i18n-t>
   </GuideLayout>

@@ -15,11 +15,12 @@
 </template>
 
 <script setup lang="ts">
+import type { ElementAttrs } from '../../attrs'
 import './ScrollArea.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
 import { computed, onScopeDispose, shallowRef, useAttrs, useTemplateRef } from 'vue'
-import { useResizeObserver } from '@vueuse/core'
+import { watchResize } from '../../composables/watchResize'
 import { useScrollState } from '../../composables/useScrollState'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
@@ -38,21 +39,23 @@ const rootAttrs = () =>
   Object.fromEntries(Object.entries(attrs).filter(([key]) => !isNameAttr(key)))
 const nameAttrs = () => Object.fromEntries(Object.entries(attrs).filter(([key]) => isNameAttr(key)))
 const props = withDefaults(
-  defineProps<{
-    /** Which axis (or axes) the viewport scrolls along. @default 'vertical' */
-    orientation?: 'vertical' | 'horizontal' | 'both'
-    /** Masks the scrolling edge(s) as content scrolls under them. @default true */
-    scrollFade?: boolean
-    /**
-     * Hides the scrollbar thumb until you hover, focus or scroll the viewport.
-     * @default false
-     */
-    autoHide?: boolean
-    /** How it moves: its appearance (`{ initial: { root: { opacity: 0, y: 4 } } }`). `false` turns its own animation off. */
-    motion?: ScrollAreaMotion
-    /** Class and style overrides for each part. */
-    ui?: Partial<{ root: UiPartValue; viewport: UiPartValue }>
-  }>(),
+  defineProps<
+    {
+      /** Which axis (or axes) the viewport scrolls along. @default 'vertical' */
+      orientation?: 'vertical' | 'horizontal' | 'both'
+      /** Masks the scrolling edge(s) as content scrolls under them. @default true */
+      scrollFade?: boolean
+      /**
+       * Hides the scrollbar thumb until you hover, focus or scroll the viewport.
+       * @default false
+       */
+      autoHide?: boolean
+      /** How it moves: its appearance (`{ initial: { root: { opacity: 0, y: 4 } } }`). `false` turns its own animation off. */
+      motion?: ScrollAreaMotion
+      /** Class and style overrides for each part. */
+      ui?: Partial<{ root: UiPartValue; viewport: UiPartValue }>
+    } & /* @vue-ignore */ ElementAttrs<'onScroll'>
+  >(),
   // Absent must read as unset, not `false` (Vue's boolean casting would turn motion off).
   { orientation: 'vertical', scrollFade: true, autoHide: false, motion: undefined },
 )
@@ -115,7 +118,7 @@ const atStart = computed(() => arrivedState.left)
 const atEnd = computed(() => arrivedState.right)
 
 // A size change with no scroll (a height transition, new content) moves the edges too.
-useResizeObserver(viewport, () => measure())
+watchResize(viewport, () => measure())
 
 function scrollTo(options: ScrollToOptions) {
   viewport.value?.scrollTo(options)

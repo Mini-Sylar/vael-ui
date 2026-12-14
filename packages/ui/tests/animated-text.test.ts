@@ -4,6 +4,8 @@ import { render } from 'vitest-browser-vue'
 import { h, nextTick, shallowRef } from 'vue'
 import AnimatedText from '../src/components/AnimatedText/AnimatedText.vue'
 
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
 const global = { stubs: { transition: false } }
 
 test('renders the value', async () => {
@@ -83,4 +85,67 @@ test('the lazy stand-in shows the text at once, then the real component takes ov
       expect(screen.container.querySelectorAll('.ui-animated-text-value')).toHaveLength(2),
     )
   })
+})
+
+test('AnimatedText split: words in pieces, read whole, coming in one after another', async () => {
+  const value = shallowRef('Saved two files')
+  render(() => h(AnimatedText, { value: value.value, split: 'words' }), {
+    global: { stubs: { transition: false } },
+  })
+  await wait(50)
+  // First render: no entrance.
+  expect(document.querySelector('[data-enter]')).toBeNull()
+  value.value = 'Saved three files'
+  await nextTick()
+  const pieces = [...document.querySelectorAll<HTMLElement>('[data-enter] .ui-animated-text-piece')]
+  expect(pieces.map((p) => p.textContent)).toEqual(['Saved', 'three', 'files'])
+  expect(pieces[2]!.style.getPropertyValue('--ui-piece')).toBe('2')
+  expect(document.querySelector('[data-enter] .ui-animated-text-read')!.textContent).toBe(
+    'Saved three files',
+  )
+  expect(pieces[0]!.closest('[aria-hidden="true"]')).not.toBeNull()
+})
+
+test("AnimatedText split by letters keeps each word's letters together", async () => {
+  render(() => h(AnimatedText, { value: 'Hi you', split: 'letters' }))
+  await wait(50)
+  const words = [...document.querySelectorAll('.ui-animated-text-word')]
+  expect(words.map((w) => w.querySelectorAll('.ui-animated-text-piece').length)).toEqual([2, 3])
+})
+
+test('a new value reads no layout before the swap: the old width comes from its resize observer', async () => {
+  const value = shallowRef('Home')
+  const screen = await render({ render: () => h(AnimatedText, { value: value.value }) })
+  const root = screen.container.querySelector<HTMLElement>('.ui-animated-text')!
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+  const reads: string[] = []
+  const original = Element.prototype.getBoundingClientRect
+  Element.prototype.getBoundingClientRect = function (this: Element) {
+    if (this === root) reads.push(root.textContent ?? '')
+    return original.call(this)
+  }
+  try {
+    value.value = 'My tasks'
+    await nextTick()
+  } finally {
+    Element.prototype.getBoundingClientRect = original
+  }
+  // Only after the new text is in: never while the old page is still laid out.
+  expect(reads.every((text) => text.includes('My tasks'))).toBe(true)
+})
+
+test('a narrow box that truncates ends the text in an ellipsis, not mid-letter', async () => {
+  const screen = await render(
+    () =>
+      h(AnimatedText, {
+        value: 'SMPP Messaging Platform',
+        style: 'width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap',
+      }),
+    // The real Transition, which renders no element of its own between the box and its text.
+    { global: { stubs: { transition: false } } },
+  )
+  const value = screen.container.querySelector<HTMLElement>('.ui-animated-text-value')!
+  expect(value.clientWidth).toBeLessThanOrEqual(80)
+  expect(value.scrollWidth).toBeGreaterThan(value.clientWidth)
+  expect(getComputedStyle(value).textOverflow).toBe('ellipsis')
 })

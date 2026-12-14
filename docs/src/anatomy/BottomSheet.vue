@@ -10,7 +10,7 @@
       <BottomSheet
         v-model:open="open"
         :container="box"
-        :snap-points="[{ id: 'open', height: 0.7 }]"
+        :snap-points="[{ id: 'open', height: 0.8 }]"
         title="Share"
       >
         <ul class="options">

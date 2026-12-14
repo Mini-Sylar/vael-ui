@@ -1,5 +1,5 @@
 <template>
-  <Transition name="ui-message" v-bind="messageTransition">
+  <BaseTransition v-bind="transitionProps({ name: 'ui-message' }, messageTransition)">
     <div
       v-if="forceMount || open"
       v-show="open"
@@ -10,25 +10,41 @@
       :data-state="isClosing ? 'closing' : 'open'"
       v-bind="attrs"
     >
-      <span v-if="showIcon" :class="iconPart.class" :style="iconPart.style" aria-hidden="true">
+      <span
+        v-if="showIcon"
+        :class="uiParts.icon.class"
+        :style="uiParts.icon.style"
+        aria-hidden="true"
+      >
         <slot name="icon">
-          <StatusIcon :variant="variant" />
+          <svg
+            v-if="STATUS_ICONS[variant]"
+            viewBox="0 0 16 16"
+            width="15"
+            height="15"
+            fill="none"
+            v-html="STATUS_ICONS[variant]"
+          />
         </slot>
       </span>
-      <div :class="contentPart.class" :style="contentPart.style">
-        <p v-if="title" :class="titlePart.class" :style="titlePart.style">{{ title }}</p>
-        <div v-if="$slots.default" :class="descriptionPart.class" :style="descriptionPart.style">
+      <div :class="uiParts.content.class" :style="uiParts.content.style">
+        <p v-if="title" :class="uiParts.title.class" :style="uiParts.title.style">{{ title }}</p>
+        <div
+          v-if="$slots.default"
+          :class="uiParts.description.class"
+          :style="uiParts.description.style"
+        >
           <slot />
         </div>
       </div>
-      <div v-if="$slots.actions" :class="actionsPart.class" :style="actionsPart.style">
+      <div v-if="$slots.actions" :class="uiParts.actions.class" :style="uiParts.actions.style">
         <slot name="actions" />
       </div>
       <button
         v-if="closable"
         type="button"
-        :class="closePart.class"
-        :style="closePart.style"
+        :class="uiParts.close.class"
+        :style="uiParts.close.style"
         :aria-label="messages.message.dismiss"
         @click="requestClose($event)"
       >
@@ -42,7 +58,7 @@
         </svg>
       </button>
     </div>
-  </Transition>
+  </BaseTransition>
 </template>
 
 <script lang="ts">
@@ -74,7 +90,7 @@ export interface MessageProps {
   closable?: boolean
   /** Runs before the message closes. Return `true` to close it, `false` to keep it open, or a promise of either, like `() => confirmAction(…).result`. `v-model` stays `true` while the promise is pending. */
   beforeClose?: BeforeClose<MessageCloseReason>
-  /** Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. vael-ui then leaves its motion to you. @default false */
+  /** Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. It opens and closes with its own motion, as without it. @default false */
   forceMount?: boolean
   /**
    * How it comes and goes. `false` shows and hides it at once. An object moves it your way: values
@@ -101,15 +117,19 @@ export interface MessageProps {
 </script>
 
 <script setup lang="ts">
+import type { ElementAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
+import { watchRendered } from '../../composables/watchRendered'
 import './Message.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { computed, useAttrs, useTemplateRef, watch } from 'vue'
+import { BaseTransition, computed, useAttrs, useTemplateRef } from 'vue'
+import { transitionProps } from '../../motion/transitionProps'
 import { useAttrListeners } from '../../composables/forwardedListeners'
 import { useMessages, messageMessages } from '../../messages'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import { useThemedUi } from '../../theme'
-import StatusIcon from '../internal/StatusIcon.vue'
+import { STATUS_ICONS } from '../internal/statusIcons'
 import { getFocusable } from '../../composables/dom'
 import { focusIsFromKeyboard } from '../../composables/useFocusVisible'
 import { useCloseGuard } from '../../composables/useCloseGuard'
@@ -117,27 +137,43 @@ import { useMessageMotion } from '../../composables/useMessageMotion'
 
 defineOptions({ inheritAttrs: false })
 
-/** Whether the message is shown. @default true */
-const open = defineModel<boolean>('open', { default: true })
-
-const props = withDefaults(defineProps<MessageProps>(), {
-  variant: 'default',
-  appearance: 'default',
-  closable: false,
-  forceMount: false,
-  motion: undefined,
-  showIcon: true,
-})
+const props = withDefaults(
+  defineProps<
+    MessageProps & {
+      /** Whether the message is shown. @default true */
+      open?: boolean
+      /** Read to tell a `v-model:open` from a starting value. */
+      'onUpdate:open'?: (value: boolean) => void
+    } & /* @vue-ignore */ ElementAttrs<'role' | 'title'>
+  >(),
+  {
+    open: undefined,
+    variant: 'default',
+    appearance: 'default',
+    closable: false,
+    forceMount: false,
+    motion: undefined,
+    showIcon: true,
+  },
+)
+const open = useModelProp<boolean>(
+  props,
+  'open',
+  (value) => emit('update:open', value),
+  () => true,
+)
 
 const emit = defineEmits<{
   /** Fires before the model flips to false; `details.cancel()` vetoes the close. */
   'open-change': [value: boolean, details: MessageOpenChangeDetails]
+  /** Fires when `open` changes (`v-model:open`). */
+  'update:open': [value: boolean]
 }>()
 
 defineSlots<{
   /** Description body, under the optional title. */
   default(): unknown
-  /** Replaces the default StatusIcon. */
+  /** Replaces the default status icon. */
   icon(): unknown
   /** Trailing action row, before the close button. */
   actions(): unknown
@@ -173,12 +209,15 @@ function close() {
 }
 
 // Guard stale pending token (same as useDialog.ts deactivate).
-watch(open, (value) => {
-  if (!value) {
-    cancelClose()
-    moveFocusOut()
-  }
-})
+watchRendered(
+  () => open.value,
+  (value) => {
+    if (!value) {
+      cancelClose()
+      moveFocusOut()
+    }
+  },
+)
 
 // Runs before the DOM update, while the message still holds focus, so focus doesn't drop to <body>.
 function moveFocusOut() {
@@ -210,14 +249,18 @@ const rootPart = computed(() =>
     props.appearance === 'bare' && 'ui-message--bare',
   ),
 )
-const iconPart = computed(() => resolveUiPart(cx, themedUi()?.icon, 'ui-message-icon'))
-const contentPart = computed(() => resolveUiPart(cx, themedUi()?.content, 'ui-message-content'))
-const titlePart = computed(() => resolveUiPart(cx, themedUi()?.title, 'ui-message-title'))
-const descriptionPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.description, 'ui-message-description'),
-)
-const closePart = computed(() => resolveUiPart(cx, themedUi()?.close, 'ui-message-close'))
-const actionsPart = computed(() => resolveUiPart(cx, themedUi()?.actions, 'ui-message-actions'))
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    icon: resolveUiPart(cx, ui?.icon, 'ui-message-icon'),
+    content: resolveUiPart(cx, ui?.content, 'ui-message-content'),
+    title: resolveUiPart(cx, ui?.title, 'ui-message-title'),
+    description: resolveUiPart(cx, ui?.description, 'ui-message-description'),
+    close: resolveUiPart(cx, ui?.close, 'ui-message-close'),
+    actions: resolveUiPart(cx, ui?.actions, 'ui-message-actions'),
+  }
+})
 
 // The box grows and shrinks with the fade, so what's below moves with it instead of snapping.
 // Shut, it has no height, padding, border or share of the parent's gap, so nothing lingers.
@@ -279,7 +322,6 @@ function shrink(el: Element) {
 const messageTransition = useMessageMotion({
   motion: () => props.motion,
   root: () => root.value,
-  forceMount: () => props.forceMount,
   builtIn: {
     onBeforeEnter: collapse,
     onEnter: grow,

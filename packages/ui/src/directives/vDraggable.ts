@@ -2,6 +2,8 @@ import { effectScope, watchEffect } from 'vue'
 import type { Directive, DirectiveBinding } from 'vue'
 import { useSortable } from '../composables/useSortable'
 import type { FlatSortableRow, SortableAxis, SortableGroupHandle } from '../composables/useSortable'
+// After the render, as vdom's `updated`: a `v-if` above stops this before a stale value is read.
+const POST = { flush: 'post' } as const
 
 export interface DraggableOptions<T = unknown> {
   /** The array to reorder. Reordered in place on drop. */
@@ -179,6 +181,6 @@ export function vDraggableVapor(
 ): (() => void) | void {
   watchEffect(() => {
     start(el, typeof value === 'function' ? value() : value?.value)
-  })
+  }, POST)
   return () => stop(el)
 }

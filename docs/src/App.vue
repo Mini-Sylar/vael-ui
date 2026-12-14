@@ -6,7 +6,9 @@
     :loader-type="loaderType"
     :i18n="i18n"
   >
-    <div class="app-shell" :style="accent ? { '--docs-accent': accent } : undefined">
+    <!-- A page that is only a preview inside another (the theme builder's) gets no site around it. -->
+    <RouterView v-if="bare" />
+    <div v-else class="app-shell" :style="accent ? { '--docs-accent': accent } : undefined">
       <header class="app-header">
         <RouterLink to="/" class="brand">
           <Logo :size="22" class="brand-logo" />
@@ -20,7 +22,7 @@
           </Tag>
         </RouterLink>
         <nav class="main-nav" :aria-label="t('nav.mainNav')">
-          <RouterLink to="/docs/getting-started">{{ t('nav.gettingStarted') }}</RouterLink>
+          <RouterLink to="/docs/getting-started/">{{ t('nav.gettingStarted') }}</RouterLink>
           <a href="https://github.com/Mini-Sylar/vael-ui" target="_blank" rel="noreferrer">{{
             t('nav.github')
           }}</a>
@@ -50,7 +52,11 @@
           <div class="header-desktop-controls">
             <MotionMenu v-model="motionPreset" v-model:tune="motionTune" @tour="startWhatsNew" />
             <!-- Held open while a "Show me how" points into it, so you can change the setting right there. -->
-            <Popover v-model:open="themeOpen" :close-on-outside="!holdSettings">
+            <Popover
+              :open="themeOpen && swatchesReady"
+              :close-on-outside="!holdSettings"
+              @update:open="themeOpen = $event"
+            >
               <template #trigger="{ setTriggerEl }">
                 <Button
                   :ref="setTriggerEl"
@@ -65,9 +71,18 @@
               </template>
               <template #default>
                 <div class="theme-panel">
+                  <label class="theme-row">
+                    <span>{{ t('header.siteTheme') }}</span>
+                    <Select
+                      v-model="siteTheme"
+                      class="radius-select"
+                      :aria-label="t('header.siteTheme')"
+                      :items="siteThemeItems"
+                    />
+                  </label>
                   <div class="theme-row">
                     <span>{{ t('header.primaryColor') }}</span>
-                    <ThemeSwatches />
+                    <component :is="ThemeSwatches" />
                   </div>
                   <label class="theme-row">
                     <span>{{ t('header.radius') }}</span>
@@ -82,15 +97,15 @@
                   <label class="theme-row">
                     <span>{{ t('header.fontSize') }}</span>
                     <span class="settings-slider">
-                      <span class="settings-value">{{ fontSize }}px</span>
+                      <span class="settings-value">{{ fontDraft }}px</span>
                       <Slider
-                        :model-value="fontSize"
+                        v-model="fontDraft"
                         :aria-label="t('header.fontSize')"
                         :min="12"
                         :max="18"
                         :step="1"
                         class="font-slider"
-                        @update:model-value="(v) => (fontSize = v as number)"
+                        @change="(v) => (fontSize = v as number)"
                       />
                     </span>
                   </label>
@@ -144,21 +159,18 @@
               variant="ghost"
               size="sm"
               icon
+              class="scheme-toggle"
               :aria-label="t('header.colorScheme')"
               @click="
-                (event: MouseEvent) =>
-                  setMode(resolvedMode === 'dark' ? 'light' : 'dark', { from: event })
+                (event: MouseEvent) => switchMode(resolvedMode === 'dark' ? 'light' : 'dark', event)
               "
             >
-              <!-- Both icons, picked by CSS: the prerendered HTML can't know the saved theme, so a
-                   v-if showed the light icon in dark mode until the app hydrated. -->
-              <PhSun class="mode-icon mode-icon--sun" :size="18" aria-hidden="true" />
-              <PhMoon class="mode-icon mode-icon--moon" :size="18" aria-hidden="true" />
+              <SchemeIcon :dark="schemeRead ? resolvedMode === 'dark' : undefined" :size="18" />
             </Button>
           </div>
         </div>
       </header>
-      <div class="app-body">
+      <div class="app-body" :class="{ 'app-body--editor': route.name === 'theming-builder' }">
         <Sidebar v-model:mobile-open="mobileNavOpen" />
         <main class="app-content">
           <!-- A faint dither at the top of the page, feathering out; still, so it costs one draw. -->
@@ -179,11 +191,13 @@
               <component :is="Component" />
             </Transition>
           </RouterView>
+          <SiteFooter v-if="route.name !== 'theming-builder'" />
         </main>
       </div>
     </div>
 
     <Dock
+      v-if="!bare"
       class="mobile-dock"
       :class="{ 'mobile-dock--hidden': dockHidden }"
       :inert="dockHidden"
@@ -192,15 +206,27 @@
       magnify
       tooltips
     />
-    <Tour v-model:open="dockTourOpen" :steps="dockTourSteps" :scroll-into-view="false" />
-    <Tour v-model:open="settingTourOpen" :steps="settingTourSteps" :scroll-into-view="false" />
-    <Tour v-model:open="whatsNewOpen" :steps="whatsNewSteps" />
+    <Tour
+      v-if="toursUsed && !bare"
+      v-model:open="dockTourOpen"
+      :steps="dockTourSteps"
+      :scroll-into-view="false"
+    />
+    <Tour
+      v-if="toursUsed"
+      v-model:open="settingTourOpen"
+      :steps="settingTourSteps"
+      :scroll-into-view="false"
+    />
+    <Tour v-if="toursUsed" v-model:open="whatsNewOpen" :steps="whatsNewSteps" />
 
     <BottomSheet
-      v-model:open="mobileSettingsOpen"
+      v-if="settingsSheetUsed && !bare"
+      :open="mobileSettingsOpen && swatchesReady"
       :title="t('header.settings')"
       width="md"
       :snap-points="settingsSnapPoints"
+      @update:open="mobileSettingsOpen = $event"
     >
       <div class="mobile-settings">
         <section class="settings-group" aria-labelledby="settings-appearance">
@@ -212,12 +238,21 @@
               :allow-empty="false"
               :items="appearanceItems"
               :aria-label="t('header.mode')"
-              @update:model-value="(value) => setMode(value as ColorSchemeMode)"
+              @update:model-value="(value) => switchMode(value as ColorSchemeMode)"
+            />
+          </label>
+          <label class="theme-row">
+            <span>{{ t('header.siteTheme') }}</span>
+            <Select
+              v-model="siteTheme"
+              class="radius-select"
+              :aria-label="t('header.siteTheme')"
+              :items="siteThemeItems"
             />
           </label>
           <div class="theme-row">
             <span>{{ t('header.primaryColor') }}</span>
-            <ThemeSwatches />
+            <component :is="ThemeSwatches" />
           </div>
           <label class="theme-row">
             <span>{{ t('header.radius') }}</span>
@@ -232,15 +267,15 @@
           <label class="theme-row">
             <span>{{ t('header.fontSize') }}</span>
             <span class="settings-slider">
-              <span class="settings-value">{{ fontSize }}px</span>
+              <span class="settings-value">{{ fontDraft }}px</span>
               <Slider
-                :model-value="fontSize"
+                v-model="fontDraft"
                 :aria-label="t('header.fontSize')"
                 :min="12"
                 :max="18"
                 :step="1"
                 class="font-slider"
-                @update:model-value="(v) => (fontSize = v as number)"
+                @change="(v) => (fontSize = v as number)"
               />
             </span>
           </label>
@@ -307,16 +342,30 @@
          nothing at all. Toaster's own page runs a second, page-local
          instance to demo its props live — since the toast queue is a real
          singleton, both would render every fired toast, so this one steps
-         aside there. -->
-    <TooltipHost />
-    <DialogHost />
-    <PopoverHost />
-    <Toaster v-if="!isToasterPage" />
+         aside there. They teleport to <body>, which the prerendered page doesn't carry, so they
+         mount after hydration. -->
+    <template v-if="hostsMounted">
+      <TooltipHost />
+      <DialogHost />
+      <PopoverHost />
+      <Toaster v-if="!isToasterPage" />
+    </template>
   </ConfigProvider>
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, provide, shallowRef, watch, h } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  markRaw,
+  onMounted,
+  provide,
+  shallowRef,
+  watch,
+  h,
+} from 'vue'
+import type { Component } from 'vue'
+import { useLensSwitch } from './composables/useLensSwitch'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useEventListener, useLocalStorage, useMediaQuery } from '@vueuse/core'
@@ -326,13 +375,10 @@ import {
   PhHouse,
   PhMagnifyingGlass,
   PhSquaresFour,
-  PhMoon,
   PhPalette,
-  PhSun,
   PhTag,
 } from '@phosphor-icons/vue'
 import {
-  BottomSheet,
   Button,
   ConfigProvider,
   DialogHost,
@@ -348,12 +394,13 @@ import {
   Tag,
   Toaster,
   TooltipHost,
-  Tour,
   useColorScheme,
 } from 'vael-ui'
-import type { ColorSchemeMode, DockItemData, LoaderType, TourStep } from 'vael-ui'
+import type { ColorSchemeMode, DockItemData, LoaderType, TourStep, UiTheme } from 'vael-ui'
+import type { ThemeId } from './theming/themes'
 import MotionMenu from './components/MotionMenu.vue'
 import DitherBackground from './components/DitherBackground.vue'
+import SiteFooter from './components/SiteFooter.vue'
 import { MOTION_PRESETS, motionPresets, tunedStyle } from './motionPresets'
 import type { MotionPreset, MotionTune } from './motionPresets'
 import Sidebar from './components/Sidebar.vue'
@@ -364,12 +411,22 @@ import { siteSearchOpen } from './siteSearch'
 import { docsSettingsKey } from './docsSettings'
 import SupportMenu from './components/SupportMenu.vue'
 import Logo from './components/Logo.vue'
+import SchemeIcon from './components/SchemeIcon.vue'
 import { setLocale, SUPPORTED_LOCALES, type Locale } from './i18n'
-import { defaultVariant, primaryColor, readableAccent } from './preferences'
+import { defaultVariant, primaryColor, readableAccent, restorePreferences } from './preferences'
 import { useHead } from '@unhead/vue'
 
-// Lazy: it pulls in motion, which the rest of the shell doesn't need up front.
-const ThemeSwatches = defineAsyncComponent(() => import('./components/ThemeSwatches.vue'))
+// Lazy: it pulls in motion. A panel that holds it opens once it's here, so it opens at its size.
+const ThemeSwatches = shallowRef<Component>()
+const swatchesReady = computed(() => !!ThemeSwatches.value)
+let swatchesLoad: Promise<unknown> | undefined
+const loadSwatches = () =>
+  (swatchesLoad ??= import('./components/ThemeSwatches.vue').then(
+    (module) => (ThemeSwatches.value = markRaw(module.default)),
+  ))
+// Tours and the phone settings sheet load the first time they open, not with the first paint.
+const Tour = defineAsyncComponent(() => import('./components/LazyTour.vue'))
+const BottomSheet = defineAsyncComponent(() => import('./components/LazyBottomSheet.vue'))
 
 const version = shallowRef(__VAEL_UI_VERSION__)
 
@@ -420,20 +477,28 @@ onMounted(async () => {
 })
 
 const route = useRoute()
+const bare = computed(() => route.meta.bare === true)
 const router = useRouter()
 // Pages behind the links on screen load while idle, so navigating doesn't wait on the network.
 let rescanLinks = () => {}
 onMounted(() => (rescanLinks = prefetchPages(router)))
-const canonicalUrl = computed(() => `https://vael-ui.dev${route.path}`)
+
+const hostsMounted = shallowRef(false)
+onMounted(() => (hostsMounted.value = true))
+onMounted(restorePreferences)
+// The folder address (/forms/): the one the server answers without a redirect.
+const canonicalUrl = computed(() => `https://vael-ui.dev${route.path.replace(/\/?$/, '/')}`)
 
 useHead({
-  titleTemplate: (title) => (title ? `${title} — Vael-ui` : 'Vael-ui'),
+  // index.html's own <title>Vael-ui</title> arrives here too: it means no page title.
+  titleTemplate: (title) =>
+    title && title !== 'Vael-ui' ? `${title} — Vael-ui` : 'Vael-ui — A Vue 3 UI library',
   link: [{ rel: 'canonical', href: () => canonicalUrl.value }],
   meta: [
     {
       name: 'description',
       content:
-        'A Vue 3 UI library with a real Vue Vapor build, animation-agnostic components, and full i18n support.',
+        'A Vue 3 component library with a real Vue Vapor build: 71 components, one motion system, charts, themes and i18n built in, with published benchmarks.',
     },
     { name: 'robots', content: 'index, follow' },
     { property: 'og:type', content: 'website' },
@@ -447,7 +512,8 @@ useHead({
     { property: 'og:image:height', content: '630' },
     {
       property: 'og:image:alt',
-      content: 'vael-ui — a Vue 3 UI library with a real Vue Vapor build',
+      content:
+        'vael-ui: components that compile straight to Vapor, not around it. VDOM and Vapor, charts and themes, benchmarked.',
     },
     { name: 'twitter:card', content: 'summary_large_image' },
     {
@@ -464,7 +530,7 @@ useHead({
         name: 'vael-ui',
         url: 'https://vael-ui.dev',
         description:
-          'A Vue 3 UI library with a real Vue Vapor build, animation-agnostic components, and full i18n support.',
+          'A Vue 3 component library with a real Vue Vapor build: 71 components, one motion system, charts, themes and i18n built in, with published benchmarks.',
       }),
     },
     {
@@ -493,7 +559,8 @@ const mobileSettingsOpen = shallowRef(false)
 
 const i18n = useI18n()
 const { t } = i18n
-const locale = useLocalStorage<Locale>('vael-ui-docs-locale', 'en')
+// Saved choices apply once hydrated (initOnMounted): the first render matches the prerendered page.
+const locale = useLocalStorage<Locale>('vael-ui-docs-locale', 'en', { initOnMounted: true })
 watch(
   locale,
   (l) => {
@@ -513,19 +580,16 @@ function onLocaleChange(value: string | number | (string | number)[] | null) {
 }
 
 const { mode, resolvedMode, setMode } = useColorScheme({
+  // The header's colour, so a phone's toolbar runs on from it, and darkens under a modal.
+  themeColor: () => (resolvedMode.value === 'dark' ? '#1f1f23' : '#ffffff'),
   persist: {
     get: () => localStorage.getItem('vael-ui-docs-theme'),
     set: (m) => localStorage.setItem('vael-ui-docs-theme', m ?? ''),
   },
 })
-
-function updateBrowserThemeColor() {
-  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-  if (meta) meta.content = resolvedMode.value === 'dark' ? '#1f1f23' : '#ffffff'
-}
-
-watch(resolvedMode, updateBrowserThemeColor)
-onMounted(updateBrowserThemeColor)
+// After useColorScheme's own mount hook, which reads the saved scheme: the icon follows from here.
+const schemeRead = shallowRef(false)
+onMounted(() => (schemeRead.value = true))
 
 // Taller than the default 60%: every setting shows on most phones, and it pulls up further.
 const settingsSnapPoints = [
@@ -679,7 +743,6 @@ const radiusItems = [
   { label: t('header.radiusPill'), value: '999px' },
 ]
 function initialRadiusChoice(): string {
-  if (typeof localStorage === 'undefined') return 'default'
   try {
     const saved = localStorage.getItem('vael-ui-docs-radius')
     return saved && radiusItems.some((item) => item.value === saved) ? saved : 'default'
@@ -687,7 +750,8 @@ function initialRadiusChoice(): string {
     return 'default'
   }
 }
-const radiusChoice = shallowRef(initialRadiusChoice())
+const radiusChoice = shallowRef('default')
+onMounted(() => (radiusChoice.value = initialRadiusChoice()))
 watch(radiusChoice, (r) => {
   if (typeof localStorage !== 'undefined') localStorage.setItem('vael-ui-docs-radius', r)
 })
@@ -703,8 +767,12 @@ function storedFontSize(): number {
     return 14
   }
 }
-const fontSize = shallowRef(typeof localStorage === 'undefined' ? 14 : storedFontSize())
+const fontSize = shallowRef(14)
+// The page size applies on release: live, it resizes this panel and moves the track under the pointer.
+const fontDraft = shallowRef(14)
+onMounted(() => (fontSize.value = storedFontSize()))
 watch(fontSize, (f) => {
+  fontDraft.value = f
   try {
     localStorage.setItem('vael-ui-docs-font-size', String(f))
   } catch {}
@@ -712,11 +780,23 @@ watch(fontSize, (f) => {
 })
 
 // ConfigProvider defaults, so every component on the site follows them.
-const uiSize = useLocalStorage<'sm' | 'md' | 'lg'>('vael-ui-docs-size', 'md')
-const motion = useLocalStorage('vael-ui-docs-motion', true)
+const uiSize = useLocalStorage<'sm' | 'md' | 'lg'>('vael-ui-docs-size', 'md', {
+  initOnMounted: true,
+})
+const motion = useLocalStorage('vael-ui-docs-motion', true, { initOnMounted: true })
+
+// Every theme switch runs the lens; one without a click spreads from the header's toggle.
+const lensSwitch = useLensSwitch(setMode, resolvedMode, motion)
+function switchMode(next: ColorSchemeMode, event?: MouseEvent) {
+  const toggle = document.querySelector('.scheme-toggle')
+  lensSwitch(next, event ?? (toggle?.getClientRects().length ? toggle : null))
+}
 // The header's motion menu: a preset style on every component, unless animations are off.
-const motionPreset = useLocalStorage<MotionPreset>('vael-ui-docs-motion-preset', 'default')
+const motionPreset = useLocalStorage<MotionPreset>('vael-ui-docs-motion-preset', 'default', {
+  initOnMounted: true,
+})
 const motionTune = useLocalStorage<MotionTune | null>('vael-ui-docs-motion-tune', null, {
+  initOnMounted: true,
   serializer: { read: (raw) => (raw ? JSON.parse(raw) : null), write: JSON.stringify },
 })
 const presetStyle = computed(() =>
@@ -730,7 +810,9 @@ const presetItems = computed(() =>
   MOTION_PRESETS.map((id) => ({ label: t(`motionDocs.presets.${id}.label`), value: id })),
 )
 const LOADER_TYPES: LoaderType[] = ['ring', 'dots', 'bars', 'comet', 'dither']
-const storedLoader = useLocalStorage<LoaderType>('vael-ui-docs-loader', 'ring')
+const storedLoader = useLocalStorage<LoaderType>('vael-ui-docs-loader', 'ring', {
+  initOnMounted: true,
+})
 // A stale or hand-edited value falls back to the ring rather than reaching the library.
 const loaderType = computed<LoaderType>({
   get: () => (LOADER_TYPES.includes(storedLoader.value) ? storedLoader.value : 'ring'),
@@ -770,6 +852,21 @@ async function startWhatsNew() {
   whatsNewOpen.value = true
 }
 const settingTourOpen = shallowRef(false)
+// Mounted from their first open on, so each keeps its closing motion afterwards.
+const toursUsed = shallowRef(false)
+watch(
+  () => dockTourOpen.value || whatsNewOpen.value || settingTourOpen.value,
+  (open) => open && (toursUsed.value = true),
+)
+const settingsSheetUsed = shallowRef(false)
+watch(mobileSettingsOpen, (open) => open && (settingsSheetUsed.value = true))
+watch([themeOpen, mobileSettingsOpen], (open) => open.some(Boolean) && loadSwatches())
+// Fetched while idle, so the first click doesn't wait on the network.
+onMounted(() =>
+  'requestIdleCallback' in window
+    ? requestIdleCallback(loadSwatches)
+    : setTimeout(loadSwatches, 2000),
+)
 const settingTourSteps = shallowRef<TourStep[]>([])
 // The tour hands focus back as it closes; the panel stays until your own next click or key.
 const holdSettings = shallowRef(false)
@@ -784,6 +881,7 @@ watch(settingTourOpen, (open) => {
 })
 async function showSetting(name: 'loader') {
   const phone = window.matchMedia('(max-width: 850px)').matches
+  await loadSwatches()
   if (phone) mobileSettingsOpen.value = true
   else themeOpen.value = true
   const panel = phone ? '.mobile-settings' : '.theme-panel'
@@ -804,7 +902,7 @@ async function showSetting(name: 'loader') {
 
 provide(docsSettingsKey, {
   mode,
-  setMode,
+  setMode: (next) => switchMode(next),
   size: uiSize,
   motion,
   loaderType,
@@ -822,32 +920,73 @@ const sizeItems = computed(() => [
 const accent = computed(() =>
   primaryColor.value ? readableAccent(primaryColor.value, resolvedMode.value === 'dark') : null,
 )
-const theme = computed(() => ({
-  ...(accent.value ? { primary: accent.value } : {}),
-  ...(radiusChoice.value !== 'default' ? { radius: radiusChoice.value } : {}),
-}))
+// A gallery theme for the whole site, fetched when picked; the accent and radius picks go on top.
+const THEME_MODULES = import.meta.glob<Record<string, UiTheme>>([
+  './theming/themes/*.ts',
+  '!./theming/themes/index.ts',
+])
+// The gallery's order; a type import, so the gallery's theme sources stay out of the site's bundle.
+// Default first, then the boldest looks, then familiar systems, then the quiet ones and Vael OS.
+const SITE_THEMES: ThemeId[] = [
+  'standard',
+  'classic',
+  'brutalist',
+  'metro',
+  'skeuomorphic',
+  'candy',
+  'github',
+  'material',
+  'google',
+  'android',
+  'soft',
+  'ledger',
+  'vaelOs',
+]
+const siteTheme = useLocalStorage('vael-ui-docs-site-theme', 'standard', { initOnMounted: true })
+const siteThemeItems = computed(() =>
+  SITE_THEMES.map((value) => ({ label: t(`theming.gallery.names.${value}`), value })),
+)
+const baseTheme = shallowRef<UiTheme>({})
+const rootThemeCss = () => document.querySelector('style[data-ui-style]')?.textContent ?? ''
+watch(
+  siteTheme,
+  async (id) => {
+    const load = THEME_MODULES[`./theming/themes/${id}.ts`]
+    // A stale or hand-edited value falls back to the default look.
+    const next = load ? ((await load())[id] ?? {}) : {}
+    if (siteTheme.value !== id) return
+    // Prerendered pages have no saved theme to wait for.
+    if (typeof document === 'undefined') return void (baseTheme.value = next)
+    const before = rootThemeCss()
+    baseTheme.value = next
+    // index.html hides a reload with a saved theme until the provider shows it whole: its parts
+    // load on their own, and until then it keeps the default look.
+    const root = document.documentElement
+    if (!root.hasAttribute('data-site-theme-wait')) return
+    const start = performance.now()
+    while (rootThemeCss() === before && performance.now() - start < 2000)
+      await new Promise(requestAnimationFrame)
+    root.removeAttribute('data-site-theme-wait')
+  },
+  { immediate: true },
+)
+const theme = computed<UiTheme>(() => {
+  const base = baseTheme.value
+  return {
+    ...base,
+    // A `dark` block is more than seeds and loads the theme's parts: only when the theme has one.
+    ...(accent.value
+      ? {
+          primary: accent.value,
+          ...(base.dark && { dark: { ...base.dark, primary: accent.value } }),
+        }
+      : {}),
+    ...(radiusChoice.value !== 'default' ? { radius: radiusChoice.value } : {}),
+  }
+})
 </script>
 
 <style scoped>
-/* Follows the same signals as the page's colours (index.html restores data-theme before paint). */
-.mode-icon--sun {
-  display: none;
-}
-:root[data-theme='dark'] .mode-icon--sun {
-  display: block;
-}
-:root[data-theme='dark'] .mode-icon--moon {
-  display: none;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .mode-icon--sun {
-    display: block;
-  }
-  :root:not([data-theme='light']) .mode-icon--moon {
-    display: none;
-  }
-}
-
 .app-shell {
   display: flex;
   flex-direction: column;
@@ -891,6 +1030,13 @@ const theme = computed(() => ({
   opacity: 0.18;
   mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent);
   pointer-events: none;
+}
+
+/* Safari leaves the blur out of a view transition's pictures, so there the header is solid meanwhile. */
+@supports (font: -apple-system-body) {
+  :root:active-view-transition .app-header {
+    background: var(--ui-surface);
+  }
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -1110,8 +1256,7 @@ const theme = computed(() => ({
   color: var(--ui-text-muted);
 }
 
-/* Select has more than one root, so its own scoped class never applies; reach it through the row. */
-.theme-row :deep(.loader-select) {
+.loader-select {
   flex: none;
   width: 9rem;
 }
@@ -1120,16 +1265,18 @@ const theme = computed(() => ({
   width: 8rem;
 }
 
-/* Select has more than one root, so a scoped class on it never applies: reach it through the
-   parent. As a flex item it was squeezed a pixel under its width, which cut "EN" to "E…". */
-.header-controls :deep(.locale-select),
-.mobile-settings :deep(.locale-select) {
+/* As a flex item it was squeezed a pixel under its width, which cut "EN" to "E…". */
+.locale-select {
   flex: none;
 }
 
 .app-body {
   display: flex;
   flex: 1;
+}
+/* An editor page takes the whole width: its own toolbar links back, and the phone drawer stays. */
+.app-body--editor > :deep(.sidebar-shell) {
+  display: none;
 }
 
 .app-content {

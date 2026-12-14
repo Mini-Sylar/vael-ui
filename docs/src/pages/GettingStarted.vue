@@ -6,13 +6,29 @@
     <h2 id="install">{{ t('gettingStarted.installTitle') }}</h2>
     <p>{{ t('gettingStarted.installIntro') }}</p>
     <SelectButton
-      v-model="packageManager"
+      v-model="installChoice"
       size="sm"
       :allow-empty="false"
-      :items="packageManagers.map((item) => ({ label: item, value: item }))"
+      :items="installItems"
       class="pm-toggle"
     />
-    <CodeBlock lang="bash" :code="installCode" />
+    <div v-if="installChoice === 'prompt'" class="install-prompt">
+      <p>{{ t('gettingStarted.promptIntro') }}</p>
+      <!-- The frame paints the edge: a mask on the scroller would fade its border and ring. -->
+      <div class="prompt-frame">
+        <pre v-scroll-mask tabindex="0" :aria-label="t('gettingStarted.promptTab')">{{
+          SETUP_PROMPT
+        }}</pre>
+      </div>
+      <Button size="sm" @click="copyPrompt">
+        <template #leading>
+          <PhCheck v-if="promptCopied" aria-hidden="true" />
+          <PhCopy v-else aria-hidden="true" />
+        </template>
+        <AnimatedText :value="promptCopied ? t('home.copied') : t('home.copyPrompt')" />
+      </Button>
+    </div>
+    <CodeBlock v-else lang="bash" :code="installCode" />
 
     <h2 id="usage">{{ t('gettingStarted.usageTitle') }}</h2>
     <p v-html="t('gettingStarted.usageIntro')" />
@@ -69,6 +85,14 @@ export default {
   ],
 }"
     />
+    <p v-html="t('gettingStarted.vaporForceTypes')" />
+    <CodeBlock
+      lang="json"
+      code='// tsconfig.json
+{
+  "vueCompilerOptions": { "vapor": true }
+}'
+    />
 
     <h3 id="mixing">{{ t('gettingStarted.vaporMixTitle') }}</h3>
     <p v-html="t('gettingStarted.vaporMixIntro')" />
@@ -97,7 +121,7 @@ const { mode, setMode } = useColorScheme({
     />
     <i18n-t keypath="gettingStarted.darkModeReveal" tag="p" scope="global">
       <template #link>
-        <RouterLink to="/composables/useColorScheme">{{
+        <RouterLink to="/composables/useColorScheme/">{{
           t('gettingStarted.darkModeRevealLink')
         }}</RouterLink>
       </template>
@@ -108,6 +132,7 @@ const { mode, setMode } = useColorScheme({
 const toggleTheme = (event: MouseEvent) =>
   setMode(mode.value === 'dark' ? 'light' : 'dark', { from: event })"
     />
+    <p v-html="t('gettingStarted.darkModeSection')" />
     <p v-html="t('gettingStarted.appearanceHeadIntro')" />
     <CodeBlock lang="html" :code="appearanceHeadCode" />
 
@@ -117,12 +142,13 @@ const toggleTheme = (event: MouseEvent) =>
       lang="typescript"
       code="// main.ts
 import { createApp } from 'vue'
-import { vTooltip, vScrollMask, vHoverIndicator } from 'vael-ui'
+import { vTooltip, vScrollMask, vTruncate, vHoverIndicator } from 'vael-ui'
 import App from './App.vue'
 
 const app = createApp(App)
 app.directive('tooltip', vTooltip)
 app.directive('scroll-mask', vScrollMask)
+app.directive('truncate', vTruncate)
 app.directive('hover-indicator', vHoverIndicator)
 app.mount('#app')"
     />
@@ -131,7 +157,7 @@ app.mount('#app')"
     <h2 id="ssr">{{ t('gettingStarted.ssrTitle') }}</h2>
     <i18n-t keypath="gettingStarted.ssrIntro" tag="p" scope="global">
       <template #link>
-        <RouterLink to="/docs/guides/nuxt">{{ t('gettingStarted.ssrIntroLink') }}</RouterLink>
+        <RouterLink to="/docs/guides/nuxt/">{{ t('gettingStarted.ssrIntroLink') }}</RouterLink>
       </template>
     </i18n-t>
     <p v-html="t('gettingStarted.ssrNoExternal')" />
@@ -170,7 +196,7 @@ const html = template
     >
       <i18n-t keypath="gettingStarted.usageImportNote" tag="span" scope="global">
         <template #link>
-          <RouterLink to="/docs/guides/styling-and-layers">{{
+          <RouterLink to="/docs/guides/styling-and-layers/">{{
             t('gettingStarted.usageImportNoteLink')
           }}</RouterLink>
         </template>
@@ -186,17 +212,19 @@ import 'vael-ui/style.css'"
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, shallowRef } from 'vue'
 import { useHead } from '@unhead/vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
-import { Message, SelectButton } from 'vael-ui'
+import { AnimatedText, Button, Message, SelectButton, vScrollMask } from 'vael-ui'
+import { PhCheck, PhCopy } from '@phosphor-icons/vue'
 import CodeBlock from '../components/CodeBlock.vue'
 import GuideLayout from '../components/GuideLayout.vue'
 import { defaultVariant, packageManager, packageManagers } from '../preferences'
 import { useBreadcrumbSchema } from '../composables/useBreadcrumbSchema'
 import { appearanceHeadCode } from '../appearanceHeadCode'
 import uiPackage from '../../../packages/ui/package.json'
+import { SETUP_PROMPT } from '../setupPrompt'
 
 const { t } = useI18n()
 useHead({ title: () => t('gettingStarted.title') })
@@ -213,6 +241,29 @@ const INSTALL_COMMANDS: Record<(typeof packageManagers)[number], string> = {
   bun: 'bun add vael-ui',
 }
 const installCode = computed(() => INSTALL_COMMANDS[packageManager.value])
+
+// The prompt for a coding agent sits first in the row; your package manager stays selected.
+const installItems = computed(() => [
+  { label: t('gettingStarted.promptTab'), value: 'prompt' },
+  ...packageManagers.map((item) => ({ label: item, value: item })),
+])
+const promptShown = shallowRef(false)
+const installChoice = computed({
+  get: () => (promptShown.value ? 'prompt' : packageManager.value),
+  set: (value: string) => {
+    promptShown.value = value === 'prompt'
+    if (value !== 'prompt') packageManager.value = value as (typeof packageManagers)[number]
+  },
+})
+const promptCopied = shallowRef(false)
+let promptTimer: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => clearTimeout(promptTimer))
+async function copyPrompt() {
+  await navigator.clipboard.writeText(SETUP_PROMPT)
+  promptCopied.value = true
+  clearTimeout(promptTimer)
+  promptTimer = setTimeout(() => (promptCopied.value = false), 1800)
+}
 
 // The exact Vue prerelease the Vapor build is compiled against.
 const vaporVueVersion = uiPackage.devDependencies.vue
@@ -292,5 +343,40 @@ const tocLinks = computed(() => [
 
 .pm-toggle {
   margin-bottom: 0.75rem;
+}
+
+.install-prompt {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+}
+
+.install-prompt p {
+  margin: 0;
+}
+
+.prompt-frame {
+  justify-self: stretch;
+  display: grid;
+  overflow: clip;
+  border-radius: var(--ui-radius-surface);
+  background: var(--ui-muted);
+  box-shadow: inset 0 0 0 1px var(--ui-border);
+}
+
+.prompt-frame:has(> pre:focus-visible) {
+  outline: 2px solid var(--ui-text);
+  outline-offset: 2px;
+}
+
+.install-prompt pre {
+  margin: 0;
+  max-block-size: 16rem;
+  overflow: auto;
+  padding: 1rem 1.15rem;
+  outline: none;
+  font-size: 0.75rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
 }
 </style>

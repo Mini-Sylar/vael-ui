@@ -19,11 +19,14 @@
 </template>
 
 <script lang="ts">
+import { useModelProp } from '../../composables/useModelProp'
 import type { InjectionKey } from 'vue'
 
 export interface RadioGroupContext {
   /** Shared native `name` every Radio's input binds to. */
   name: () => string
+  /** The `form` attribute set on the group, for each Radio's input. */
+  form?: () => string | undefined
   isChecked: (value: string | number) => boolean
   select: (value: string | number) => void
   disabled: () => boolean
@@ -32,14 +35,18 @@ export interface RadioGroupContext {
 
 /** Injection key for RadioGroup context. */
 export const radioGroupKey: InjectionKey<RadioGroupContext> = Symbol('ui-radio-group')
+
+/** What RadioGroup's `v-model` can be bound to: a Radio's value, or unset. */
+export type RadioGroupModelValue = string | number | null | undefined
 </script>
 
 <!-- Compound component: owns model and shared name; native radios give APG roving arrows for free; orientation is layout-only -->
-<script setup lang="ts">
+<script setup lang="ts" generic="M extends RadioGroupModelValue = string | number | null">
+import type { FormControlAttrs } from '../../attrs'
 import './RadioGroup.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { computed, provide, useAttrs, useId, useTemplateRef } from 'vue'
+import { computed, nextTick, provide, useAttrs, useId, useTemplateRef } from 'vue'
 import { omitAttrs, useFocusEvents } from '../../composables/forwardedListeners'
 import { useFieldControl } from '../../composables/useFieldControl'
 import { useFormReset } from '../../composables/useFormReset'
@@ -52,25 +59,28 @@ import type { RadioGroupMotion } from '../../motion/types'
 defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
-const rootAttrs = computed(() => fieldControl.own(omitAttrs(attrs, ['onFocus', 'onBlur'])))
+const rootAttrs = computed(() => fieldControl.own(omitAttrs(attrs, ['onFocus', 'onBlur', 'form'])))
 const focusEvents = useFocusEvents(attrs, () => root.value)
 
-/** Value of the selected Radio, or `null` when none is selected. @default null */
-const modelValue = defineModel<string | number | null>({ default: null })
-
 const props = withDefaults(
-  defineProps<{
-    /** Native `name` shared by every Radio's input. Auto-generated when omitted. */
-    name?: string
-    /** Disables every Radio in the group. @default false */
-    disabled?: boolean
-    /** Lays the radios out in a row or a column. @default 'vertical' */
-    orientation?: 'horizontal' | 'vertical'
-    /** Class and style overrides for each part. */
-    ui?: Partial<{ root: UiPartValue }>
-    /** How it moves: its appearance (`{ initial: { root: { opacity: 0, y: 4 } } }`); each Radio keeps its own `motion`. `false` turns its own animation off. */
-    motion?: RadioGroupMotion
-  }>(),
+  defineProps<
+    {
+      /** Value of the selected Radio. Unset or `null`, none is selected. */
+      modelValue?: M
+      /** Read to tell a `v-model` from a starting value. */
+      'onUpdate:modelValue'?: (value: M) => void
+      /** Native `name` shared by every Radio's input. Auto-generated when omitted. */
+      name?: string
+      /** Disables every Radio in the group. @default false */
+      disabled?: boolean
+      /** Lays the radios out in a row or a column. @default 'vertical' */
+      orientation?: 'horizontal' | 'vertical'
+      /** Class and style overrides for each part. */
+      ui?: Partial<{ root: UiPartValue }>
+      /** How it moves: its appearance (`{ initial: { root: { opacity: 0, y: 4 } } }`); each Radio keeps its own `motion`. `false` turns its own animation off. */
+      motion?: RadioGroupMotion
+    } & /* @vue-ignore */ FormControlAttrs<'disabled' | 'name' | 'onChange'>
+  >(),
   {
     disabled: false,
     orientation: 'vertical',
@@ -79,17 +89,24 @@ const props = withDefaults(
   },
 )
 
+// Typed by the binding outside; it only ever writes a Radio's value.
+const modelValue = useModelProp<RadioGroupModelValue>(props, 'modelValue', (value) =>
+  emit('update:modelValue', value as M),
+)
+
 const emit = defineEmits<{
+  /** Fires when you select a different Radio (`v-model`), with its value. */
+  'update:modelValue': [value: M]
   /** Fires when you select a different Radio, with its value. */
-  change: [value: string | number | null]
+  change: [value: M]
 }>()
 
 defineSlots<{
   /** The group's `Radio` items. */
-  default(): unknown
+  default?(): unknown
 }>()
 
-const fieldControl = useFieldControl({ filled: () => modelValue.value !== null })
+const fieldControl = useFieldControl({ filled: () => modelValue.value != null })
 const isInvalid = computed(() => fieldControl.invalid())
 
 const generatedName = useId()
@@ -97,11 +114,18 @@ const generatedName = useId()
 function select(value: string | number) {
   if (modelValue.value === value) return
   modelValue.value = value
-  emit('change', value)
+  emit('change', value as M)
+  // A parent that declines the change: put the native radios back on the model.
+  void nextTick(() => {
+    const name = props.name ?? generatedName
+    for (const input of root.value?.querySelectorAll<HTMLInputElement>('.ui-radio-input') ?? [])
+      if (input.name === name) input.checked = input.value === String(modelValue.value)
+  })
 }
 
 provide<RadioGroupContext>(radioGroupKey, {
   name: () => props.name ?? generatedName,
+  form: () => attrs.form as string | undefined,
   isChecked: (value) => modelValue.value === value,
   select,
   disabled: () => props.disabled || fieldControl.disabled(),

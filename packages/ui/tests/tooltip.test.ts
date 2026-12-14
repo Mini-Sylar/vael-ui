@@ -2,12 +2,13 @@ import '../src/style.css'
 import { userEvent } from 'vitest/browser'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { effectScope, shallowRef } from 'vue'
+import { effectScope, shallowRef, h, withDirectives } from 'vue'
 import TooltipFixture from './fixtures/TooltipFixture.vue'
 import TooltipHostFixture from './fixtures/TooltipHostFixture.vue'
 import TooltipInDialogFixture from './fixtures/TooltipInDialogFixture.vue'
 import { __resetTooltipWarmth } from '../src/composables/useTooltip'
-import { vTooltipVapor } from '../src/directives/vTooltip'
+import { vTooltipVapor, vTooltip } from '../src/directives/vTooltip'
+import TooltipHost from '../src/components/TooltipHost/TooltipHost.vue'
 
 beforeEach(() => {
   __resetTooltipWarmth()
@@ -67,6 +68,31 @@ test('warm group: the next tooltip opens instantly with data-instant', async () 
     .querySelector('[data-testid="tip-b"]')!
     .closest<HTMLElement>('.ui-tooltip-positioner')!
   expect(positioner.dataset.instant).toBe('true')
+})
+
+test('warm group: a tooltip that opened at once still fades out when the pointer leaves', async () => {
+  // The real Transition: the default stub skips the leave.
+  const screen = await render(TooltipFixture, { global: { stubs: { transition: false } } })
+  await screen.getByTestId('trigger-a').hover()
+  await expect.element(screen.getByTestId('tip-a')).toBeVisible()
+  await screen.getByTestId('trigger-b').hover()
+  await expect.element(screen.getByTestId('tip-b')).toBeVisible()
+  const positioner = document
+    .querySelector('[data-testid="tip-b"]')!
+    .closest<HTMLElement>('.ui-tooltip-positioner')!
+  expect(positioner.dataset.instant).toBe('true')
+
+  // How it leaves, read the moment the leave starts: a fade has no data-instant.
+  let leftInstant: string | undefined = 'unseen'
+  const watch = new MutationObserver(() => {
+    if (leftInstant === 'unseen' && positioner.classList.contains('ui-tooltip-leave-active'))
+      leftInstant = positioner.dataset.instant
+  })
+  watch.observe(positioner, { attributes: true })
+  await screen.getByTestId('plain').hover()
+  await vi.waitFor(() => expect(leftInstant).not.toBe('unseen'))
+  watch.disconnect()
+  expect(leftInstant).toBeUndefined()
 })
 
 test('keyboard focus shows immediately; Escape hides', async () => {
@@ -399,4 +425,54 @@ test('content that changes size while open morphs the box layer from the old siz
   expect(scale).toBeLessThan(0.9)
   await vi.waitFor(() => expect(positioner.hasAttribute('data-morphing')).toBe(false))
   expect(getComputedStyle(panel, '::before').scale).toBe('1')
+})
+
+test('v-tooltip keys render as Kbd after the text', async () => {
+  await render(() => [
+    h(TooltipHost as never, { openDelay: 0 }),
+    withDirectives(h('button', { class: 'target' }, 'Search'), [
+      [vTooltip, { content: 'Search', keys: ['⌘', 'K'] }],
+    ]),
+  ])
+  await userEvent.hover(document.querySelector('.target')!)
+  await vi.waitFor(() => {
+    const keys = document.querySelectorAll('.ui-tooltip-keys .ui-kbd')
+    expect(Array.from(keys, (k) => k.textContent)).toEqual(['⌘', 'K'])
+  })
+})
+
+test('v-tooltip: a button inside the card closes it, so what it opens is not covered', async () => {
+  const clicked = vi.fn()
+  const Card = {
+    render: () =>
+      h('div', [
+        h('p', 'Ama Mensah'),
+        h('button', { class: 'view', onClick: clicked }, 'View profile'),
+      ]),
+  }
+  const screen = await render({
+    render: () =>
+      h('div', [
+        h(TooltipHost as never, { openDelay: 0, closeDelay: 200 }),
+        withDirectives(h('button', { class: 'face' }, 'AM'), [[vTooltip, { content: Card }]]),
+      ]),
+  })
+  const face = screen.container.querySelector<HTMLElement>('.face')!
+  await userEvent.hover(face)
+  const view = await vi.waitFor(() => {
+    const el = document.querySelector<HTMLElement>('.ui-tooltip-panel .view')
+    expect(el).not.toBeNull()
+    return el!
+  })
+  await userEvent.hover(view)
+  await new Promise((r) => setTimeout(r, 250))
+  expect(document.querySelector('.ui-tooltip-panel .view')).not.toBeNull()
+  await userEvent.click(view)
+  expect(clicked).toHaveBeenCalledOnce()
+  await vi.waitFor(() =>
+    expect(
+      document.querySelector<HTMLElement>('.ui-tooltip-positioner')?.isConnected &&
+        document.querySelector<HTMLElement>('.ui-tooltip-panel .view'),
+    ).toBeFalsy(),
+  )
 })

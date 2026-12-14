@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+import { OWN_ENTRY } from './component-names.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const barrel = readFileSync(join(__dirname, '../vapor-ui/src/generated/index.ts'), 'utf8')
@@ -86,8 +87,15 @@ console.log(
   `generated dist/vapor/index.d.ts (${componentNames.length} component(s), ${allTypeNames.length} type(s), ${composableCount} composable(s)/utilit(y/ies))`,
 )
 
+// vael-ui/vapor/chart and the like: the same types as the vdom entry.
+for (const entry of Object.values(OWN_ENTRY))
+  writeFileSync(
+    join(__dirname, `../ui/dist/vapor/${entry}.d.ts`),
+    `export * from '../${entry}.js'\n`,
+  )
+
 // vael-ui/motion under the `vapor` condition: its types, with v-animate's Vapor form as `vAnimate`.
 writeFileSync(
   join(__dirname, '../ui/dist/vapor/motion.d.ts'),
-  `export * from '../motion/index'\nexport { vAnimateVapor as vAnimate } from '../motion/index'\n`,
+  `export * from '../motion/index.js'\nexport { vAnimateVapor as vAnimate } from '../motion/index.js'\n`,
 )

@@ -90,6 +90,7 @@ export const categories: ComponentCategory[] = [
     name: 'Data Display',
     components: [
       'DataTable',
+      'Chart',
       'Pagination',
       'Card',
       'Avatar',
@@ -147,6 +148,7 @@ export const NEW_COMPONENTS: Record<string, string> = {
   Dial: '2026-10-21',
   Dialog: '2026-10-21',
   Dock: '2026-10-21',
+  Chart: '2026-12-05',
   Drawer: '2026-10-21',
   Editable: '2026-10-21',
   FileUpload: '2026-10-21',

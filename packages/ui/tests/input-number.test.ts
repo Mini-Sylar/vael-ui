@@ -289,3 +289,68 @@ test('scrub: dragging sideways steps the value, Shift by ten, and a click still 
   input.dispatchEvent(pointer('pointerup', 50))
   expect(document.activeElement).toBe(input)
 })
+
+test('the display follows a font that changes after it was measured', async () => {
+  const font = shallowRef('Georgia')
+  const screen = await render({
+    render: () =>
+      h('div', { style: { fontFamily: font.value } }, [
+        h(InputNumber, {
+          modelValue: 1200,
+          animated: true,
+          locale: 'en-US',
+          'aria-label': 'Amount',
+        }),
+      ]),
+  })
+  const input = screen.container.querySelector<HTMLInputElement>('input')!
+  const display = () => screen.container.querySelector<HTMLElement>('.ui-input-display')!
+  await vi.waitFor(() => expect(display().style.left).not.toBe(''))
+  // A theme's font arrives later and resizes nothing, so nothing measures again.
+  font.value = 'Courier New'
+  await nextTick()
+  expect(getComputedStyle(input).fontFamily).toContain('Courier New')
+  expect(getComputedStyle(display()).fontFamily).toContain('Courier New')
+})
+
+test('typing a currency code letter by letter is let through, and a short dot group never commits', async () => {
+  const value = shallowRef<number | null>(null)
+  const deValue = shallowRef<number | null>(null)
+  const screen = await render(() =>
+    h('div', [
+      h(InputNumber, {
+        locale: 'en-US',
+        mode: 'currency',
+        currency: 'CHF',
+        modelValue: value.value,
+        'onUpdate:modelValue': (v: number | null) => (value.value = v),
+      }),
+      h(InputNumber, {
+        locale: 'de',
+        modelValue: deValue.value,
+        'onUpdate:modelValue': (v: number | null) => (deValue.value = v),
+      }),
+    ]),
+  )
+  const [chf, de] = [...screen.container.querySelectorAll('input')] as HTMLInputElement[]
+  chf!.focus()
+  await userEvent.keyboard('CHF 12')
+  expect(chf!.value).toBe('CHF 12')
+  expect(value.value).toBe(12)
+  de!.focus()
+  await userEvent.keyboard('1.000.0')
+  // On the way to 1.000.000 the text stays, but no value is read from it.
+  expect(de!.value).toBe('1.000.0')
+  expect(deValue.value).toBe(1000)
+})
+
+test("a parent's new value shows in the field, but not while someone is typing in it", async () => {
+  const screen = await render(InputNumber, { props: { modelValue: 5, 'aria-label': 'Amount' } })
+  const input = screen.container.querySelector<HTMLInputElement>('input')!
+  expect(input.value).toBe('5')
+  await screen.rerender({ modelValue: 12 })
+  expect(input.value).toBe('12')
+  input.focus()
+  await screen.rerender({ modelValue: 30 })
+  expect(input.value).toBe('12')
+})

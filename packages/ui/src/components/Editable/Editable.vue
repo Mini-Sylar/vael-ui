@@ -11,8 +11,8 @@
       <!-- Enter, Escape and focus leaving are handled here, so any control in #edit gets them. -->
       <span
         ref="editArea"
-        :class="editPart.class"
-        :style="editPart.style"
+        :class="uiParts.edit.class"
+        :style="uiParts.edit.style"
         @keydown="onKeydown"
         @focusout="onFocusout"
       >
@@ -28,20 +28,21 @@
             ref="input"
             v-model="draft"
             :size="size"
-            :placeholder="placeholder"
+            :variant="variant"
+            :placeholder="placeholderText"
             :maxlength="maxlength"
             :enterkeyhint="submitsOnEnter ? 'done' : undefined"
             :aria-label="attrs['aria-label'] as string | undefined"
             :aria-labelledby="attrs['aria-labelledby'] as string | undefined"
-            :ui="{ root: inputPart }"
+            :ui="{ root: uiParts.input }"
           />
         </slot>
       </span>
       <!-- Pressing an action must not blur the input first, or blur would submit before the click lands. -->
       <span
         v-if="$slots.actions"
-        :class="actionsPart.class"
-        :style="actionsPart.style"
+        :class="uiParts.actions.class"
+        :style="uiParts.actions.style"
         @pointerdown.prevent
         @mousedown.prevent
       >
@@ -68,19 +69,21 @@
       @keydown.enter.prevent="start()"
     >
       <span :id="valueId"
-        ><slot name="preview" :value="modelValue">{{ modelValue || placeholder }}</slot></span
+        ><slot name="preview" :value="modelValue">{{ modelValue || placeholderText }}</slot></span
       >
     </button>
   </div>
 </template>
 
 <script setup lang="ts">
+import type { ElementAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
+import { useListeners } from '../../composables/listen'
 import './Editable.css'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
 import { computed, nextTick, shallowRef, useAttrs, useId, useTemplateRef, watch } from 'vue'
-import { useEventListener } from '@vueuse/core'
 import Input from '../Input/Input.vue'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
@@ -90,6 +93,7 @@ import { containsThroughLayers, useLayer } from '../../composables/useLayerStack
 import { omitAttrs } from '../../composables/forwardedListeners'
 import { useFieldControl } from '../../composables/useFieldControl'
 import type { EditableMotion } from '../../motion/types'
+import { useMessages, editableMessages } from '../../messages'
 
 defineOptions({ inheritAttrs: false })
 
@@ -103,44 +107,57 @@ const labelled = computed(
   () => !!(attrs['aria-label'] || attrs['aria-labelledby'] || fieldControl.labelledBy()),
 )
 const valueId = useId()
-/** The text. Updates when an edit is submitted, not on every keystroke. @default '' */
-const modelValue = defineModel<string>({ default: '' })
-/** Whether the input is showing. Bind it to open or close the edit from outside. @default false */
-const editing = defineModel<boolean>('editing', { default: false })
 
 const rawProps = withDefaults(
-  defineProps<{
-    /** Shown in the preview when the text is empty, and in the input. @default 'Click to edit' */
-    placeholder?: string
-    /** What opens the input: a click, a double click, or focus arriving. @default 'click' */
-    activationMode?: 'click' | 'dblclick' | 'focus'
-    /** What saves the edit: Enter, leaving the input, either, or only `submit()`. Leaving the input otherwise cancels. @default 'both' */
-    submitMode?: 'enter' | 'blur' | 'both' | 'none'
-    /** Selects the text when the input opens, so typing replaces it. @default true */
-    selectOnFocus?: boolean
-    /** Native `maxlength` on the input. */
-    maxlength?: number
-    /** Blocks editing. @default false */
-    disabled?: boolean
-    /** Control size, as on Input. @default 'md' */
-    size?: 'sm' | 'md' | 'lg'
-    /**
-     * How it moves: its appearance (`{ initial: { root: { opacity: 0, y: 4 } } }`) and its states
-     * (`{ states: { editing: { root: { scale: '1.01' } } } }`). `false` skips the swap transition;
-     * use the exposed `previewEl` and `inputEl` for your own. @default true
-     */
-    motion?: EditableMotion
-    /** Class and style overrides for each part. */
-    ui?: Partial<{
-      root: UiPartValue
-      preview: UiPartValue
-      edit: UiPartValue
-      input: UiPartValue
-      actions: UiPartValue
-    }>
-  }>(),
+  defineProps<
+    {
+      /** Shown in the preview when the text is empty, and in the input. Translated as `editable.placeholder`. @default 'Click to edit' */
+      placeholder?: string
+      /** What opens the input: a click, a double click, or focus arriving. @default 'click' */
+      activationMode?: 'click' | 'dblclick' | 'focus'
+      /** What saves the edit: Enter, leaving the input, either, or only `submit()`. Leaving the input otherwise cancels. @default 'both' */
+      submitMode?: 'enter' | 'blur' | 'both' | 'none'
+      /** Selects the text when the input opens, so typing replaces it. @default true */
+      selectOnFocus?: boolean
+      /** Native `maxlength` on the input. */
+      maxlength?: number
+      /** Blocks editing. @default false */
+      disabled?: boolean
+      /** Control size, as on Input. @default 'md' */
+      size?: 'sm' | 'md' | 'lg'
+      /** `'ghost'` edits in a field without border or background, like Input's, so the text stays
+       * where it sat. `'plain'` edits with no frame at all, inside your own. @default 'outline' */
+      variant?: 'outline' | 'ghost' | 'plain'
+      /**
+       * How it moves: its appearance (`{ initial: { root: { opacity: 0, y: 4 } } }`) and its states
+       * (`{ states: { editing: { root: { scale: '1.01' } } } }`). `false` skips the swap transition;
+       * use the exposed `previewEl` and `inputEl` for your own. @default true
+       */
+      motion?: EditableMotion
+      /** Class and style overrides for each part. */
+      ui?: Partial<{
+        root: UiPartValue
+        preview: UiPartValue
+        edit: UiPartValue
+        input: UiPartValue
+        actions: UiPartValue
+      }>
+    } & {
+      /** The text. Updates when an edit is submitted, not on every keystroke. @default '' */
+      modelValue?: string
+      /** Read to tell a `v-model` from a starting value. */
+      'onUpdate:modelValue'?: (value: string) => void
+      /** Whether the input is showing. Bind it to open or close the edit from outside. @default false */
+      editing?: boolean
+      /** Read to tell a `v-model:editing` from a starting value. */
+      'onUpdate:editing'?: (value: boolean) => void
+    } & /* @vue-ignore */ ElementAttrs<
+        'disabled' | 'maxlength' | 'onCancel' | 'onSubmit' | 'placeholder' | 'size'
+      >
+  >(),
   {
-    placeholder: 'Click to edit',
+    editing: undefined,
+    placeholder: undefined,
     activationMode: 'click',
     submitMode: 'both',
     selectOnFocus: true,
@@ -149,7 +166,21 @@ const rawProps = withDefaults(
     motion: undefined,
   },
 )
+const modelValue = useModelProp<string>(
+  rawProps,
+  'modelValue',
+  (value) => emit('update:modelValue', value),
+  () => '',
+)
+const editing = useModelProp<boolean>(
+  rawProps,
+  'editing',
+  (value) => emit('update:editing', value),
+  () => false,
+)
 const props = withProviderDefaults(rawProps, { motion: true })
+const messages = useMessages({ editable: editableMessages })
+const placeholderText = computed(() => props.placeholder ?? messages.value.editable.placeholder)
 const isDisabled = computed(() => props.disabled || fieldControl.disabled())
 // Labelled, the preview is described by its text, then by the Field's description and error.
 const describedBy = computed(
@@ -163,6 +194,10 @@ const emit = defineEmits<{
   submit: [value: string]
   /** Fires when an edit is dropped. */
   cancel: []
+  /** Fires when `modelValue` changes (`v-model`). */
+  'update:modelValue': [value: string]
+  /** Fires when `editing` changes (`v-model:editing`). */
+  'update:editing': [value: boolean]
 }>()
 
 defineSlots<{
@@ -229,11 +264,20 @@ function setDraft(value: string) {
   draft.value = value
 }
 const FOCUSABLE = 'input, textarea, select, button, [tabindex]:not([tabindex="-1"])'
+const TEXT_FIELD = 'input:not([type="hidden"]), textarea, [contenteditable="true"]'
 
-// The first control in #edit, or the built-in input: focused as the edit opens.
+// The built-in input, or in #edit: what you mark `autofocus`, else its text field, before a
+// button beside it (an icon in the field's start slot), else its first control.
 function focusEdit() {
-  const el = input.value?.inputEl ?? editArea.value?.querySelector<HTMLElement>(FOCUSABLE)
-  el?.focus()
+  const area = editArea.value
+  const el =
+    input.value?.inputEl ??
+    area?.querySelector<HTMLElement>('[autofocus]') ??
+    area?.querySelector<HTMLElement>(TEXT_FIELD) ??
+    area?.querySelector<HTMLElement>(FOCUSABLE)
+  // Nothing on the server, where the element classes don't exist either.
+  if (!el) return
+  el.focus()
   if (props.selectOnFocus && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement))
     el.select()
 }
@@ -297,25 +341,23 @@ function onFocusout(event: FocusEvent) {
 }
 const whileEditing = () => (editing.value ? document : null)
 // Focus leaving that panel doesn't bubble through the teleport to the edit area.
-useEventListener(
-  whileEditing,
-  'focusout',
-  (event: FocusEvent) => {
-    if (!root.value?.contains(event.target as Node) && inside(event.target)) onFocusout(event)
-  },
-  true,
-)
-useEventListener(
-  whileEditing,
-  'pointerdown',
-  (event: PointerEvent) => {
-    pressedInside = inside(event.target)
-    // Focus already lost that way never blurs again, so a press outside is the leave.
-    if (!pressedInside && !inside(document.activeElement)) leave()
-  },
-  true,
-)
-useEventListener(whileEditing, 'keydown', () => (pressedInside = false), true)
+useListeners(whileEditing, {
+  focusout: [
+    (event: FocusEvent) => {
+      if (!root.value?.contains(event.target as Node) && inside(event.target)) onFocusout(event)
+    },
+    true,
+  ],
+  pointerdown: [
+    (event: PointerEvent) => {
+      pressedInside = inside(event.target)
+      // Focus already lost that way never blurs again, so a press outside is the leave.
+      if (!pressedInside && !inside(document.activeElement)) leave()
+    },
+    true,
+  ],
+  keydown: [() => (pressedInside = false), true],
+})
 
 const cx = useClassMerge()
 const themedUi = useThemedUi(
@@ -333,9 +375,15 @@ const previewPart = computed(() =>
     `ui-editable-preview--${props.size}`,
   ),
 )
-const editPart = computed(() => resolveUiPart(cx, themedUi()?.edit, 'ui-editable-edit'))
-const inputPart = computed(() => resolveUiPart(cx, themedUi()?.input, 'ui-editable-input'))
-const actionsPart = computed(() => resolveUiPart(cx, themedUi()?.actions, 'ui-editable-actions'))
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    edit: resolveUiPart(cx, ui?.edit, 'ui-editable-edit'),
+    input: resolveUiPart(cx, ui?.input, 'ui-editable-input'),
+    actions: resolveUiPart(cx, ui?.actions, 'ui-editable-actions'),
+  }
+})
 
 defineExpose({
   /** Root element. */

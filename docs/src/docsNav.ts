@@ -4,6 +4,8 @@ import { composableCategories } from './composablesTaxonomy'
 import { DIRECTIVES } from './directivesTaxonomy'
 import { directivesContent } from './directivesContent'
 import { FORMS_CHAPTERS } from './formsChapters'
+import { AGENT_CHAPTERS } from './agentChapters'
+import { CHART_CHAPTERS } from './chartChapters'
 
 // The sidebar's order, shared with the previous/next pager so the two never disagree.
 
@@ -16,6 +18,7 @@ export const GUIDE_ROUTES = [
   { routeName: 'guide-auto-import', labelKey: 'nav.autoImportGuide' },
   { routeName: 'guide-nuxt', labelKey: 'nav.nuxtGuide' },
   { routeName: 'guide-skill', labelKey: 'nav.skillGuide' },
+  { routeName: 'guide-benchmarks', labelKey: 'nav.benchmarksGuide' },
 ] as const
 
 // The Motion section's own pages, then the guide that covers the contract in full.
@@ -46,6 +49,32 @@ export const FORMS_ROUTES = [
   })),
   { routeName: 'forms-api', labelKey: 'formsDocs.nav.api' },
 ] as const
+// The Charts section: the overview, then the guide's chapters.
+export const CHART_ROUTES = [
+  { routeName: 'charts-overview', labelKey: 'chartDocs.nav.overview' },
+  ...CHART_CHAPTERS.map((chapter) => ({
+    routeName: chapter.routeName,
+    labelKey: `chartDocs.chapters.${chapter.id}.title`,
+  })),
+] as const
+// The Agent UI section (vael-agent, its own package): the overview, then the guide's chapters.
+export const AGENT_ROUTES = [
+  { routeName: 'agent-overview', labelKey: 'agentDocs.nav.overview' },
+  ...AGENT_CHAPTERS.map((chapter) => ({
+    routeName: chapter.routeName,
+    labelKey: `agentDocs.chapters.${chapter.id}.title`,
+  })),
+] as const
+// The Theming section: the guide's chapters, every demo theme on every component, and each part's name.
+export const THEMING_ROUTES = [
+  { routeName: 'theming-overview', labelKey: 'theming.nav.overview' },
+  { routeName: 'theming-colours', labelKey: 'theming.nav.colours' },
+  { routeName: 'theming-dark-mode', labelKey: 'theming.nav.darkMode' },
+  { routeName: 'theming-components', labelKey: 'theming.nav.components' },
+  { routeName: 'theming-gallery', labelKey: 'theming.nav.gallery' },
+  { routeName: 'theming-builder', labelKey: 'theming.nav.builder' },
+  { routeName: 'theming-reference', labelKey: 'theming.nav.reference' },
+] as const
 // Composables (`use…`) hold state in a component; utilities are plain functions you call anywhere.
 const MOTION_COMPOSABLES = [
   'useAnimate',
@@ -53,6 +82,7 @@ const MOTION_COMPOSABLES = [
   'useTween',
   'useScrollProgress',
   'useScrollLength',
+  'useScrollVelocity',
   'useHoverIndicator',
   'useTabIndicator',
   // Gestures that ride the same springs and pair with v-animate; filed under Drag & Drop too.
@@ -66,7 +96,14 @@ const MOTION_UTILITIES = ['springEasing', 'mapRange', 'settled']
 // The directives that move things, listed in Motion's sidebar too.
 const MOTION_DIRECTIVES = ['vAnimate', 'vHoverIndicator', 'vDraggable']
 
-export type DocsMode = 'components' | 'composables' | 'motion' | 'forms'
+export type DocsMode =
+  | 'components'
+  | 'composables'
+  | 'motion'
+  | 'charts'
+  | 'forms'
+  | 'theming'
+  | 'agent'
 export interface DocsNavItem {
   label: string
   value: string
@@ -81,6 +118,23 @@ export const guideValue = (routeName: string) => `guide:${routeName}`
 export const MOTION_LINK = guideValue('motion-overview')
 /** The row that opens the Forms section, among the guides. */
 export const FORMS_LINK = guideValue('forms-overview')
+/** The row that opens the Charts section, among the guides. */
+export const CHARTS_LINK = guideValue('charts-overview')
+/** The row that opens the Agent UI section, among the guides. */
+export const AGENT_LINK = guideValue('agent-overview')
+/** The row that opens the Theming section, among the guides. */
+export const THEMING_LINK = guideValue('theming-overview')
+/** The section a page belongs to, when it has one of its own. */
+export function sectionOf(
+  routeName: unknown,
+): 'motion' | 'charts' | 'forms' | 'theming' | 'agent' | null {
+  if (MOTION_ROUTES.some((g) => g.routeName === routeName)) return 'motion'
+  if (CHART_ROUTES.some((g) => g.routeName === routeName)) return 'charts'
+  if (FORMS_ROUTES.some((g) => g.routeName === routeName)) return 'forms'
+  if (THEMING_ROUTES.some((g) => g.routeName === routeName)) return 'theming'
+  if (AGENT_ROUTES.some((g) => g.routeName === routeName)) return 'agent'
+  return null
+}
 export const composableValue = (name: string) => `composable:${name}`
 export const directiveValue = (name: string) => `directive:${name}`
 
@@ -102,8 +156,7 @@ export function valueFor(
   if (to.name === 'composable') return composableValue(to.params.name as string)
   if (to.name === 'directive') return directiveValue(to.params.name as string)
   if (GUIDE_ROUTES.some((g) => g.routeName === to.name)) return guideValue(to.name as string)
-  if (MOTION_ROUTES.some((g) => g.routeName === to.name)) return guideValue(to.name as string)
-  if (FORMS_ROUTES.some((g) => g.routeName === to.name)) return guideValue(to.name as string)
+  if (sectionOf(to.name)) return guideValue(to.name as string)
   return null
 }
 
@@ -113,6 +166,33 @@ export function navSections(mode: DocsMode, t: (key: string) => string): DocsNav
       {
         label: t('formsDocs.nav.forms'),
         items: FORMS_ROUTES.map((g) => ({ label: t(g.labelKey), value: guideValue(g.routeName) })),
+      },
+    ]
+  }
+  if (mode === 'charts') {
+    return [
+      {
+        label: t('chartDocs.nav.charts'),
+        items: CHART_ROUTES.map((g) => ({ label: t(g.labelKey), value: guideValue(g.routeName) })),
+      },
+    ]
+  }
+  if (mode === 'agent') {
+    return [
+      {
+        label: t('agentDocs.nav.agent'),
+        items: AGENT_ROUTES.map((g) => ({ label: t(g.labelKey), value: guideValue(g.routeName) })),
+      },
+    ]
+  }
+  if (mode === 'theming') {
+    return [
+      {
+        label: t('theming.nav.theming'),
+        items: THEMING_ROUTES.map((g) => ({
+          label: t(g.labelKey),
+          value: guideValue(g.routeName),
+        })),
       },
     ]
   }
@@ -150,8 +230,11 @@ export function navSections(mode: DocsMode, t: (key: string) => string): DocsNav
       label: t('nav.guides'),
       items: [
         ...GUIDE_ROUTES.map((g) => ({ label: t(g.labelKey), value: guideValue(g.routeName) })),
-        // Forms has a section of its own: this row takes you there.
+        // Charts, Theming, Forms and Agent UI have sections of their own: these rows take you there.
+        { label: t('chartDocs.nav.charts'), value: CHARTS_LINK },
+        { label: t('theming.nav.theming'), value: THEMING_LINK },
         { label: t('formsDocs.nav.forms'), value: FORMS_LINK },
+        { label: t('agentDocs.nav.agent'), value: AGENT_LINK },
       ],
     },
     // Motion has a section of its own: this row takes you there.

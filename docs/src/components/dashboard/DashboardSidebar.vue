@@ -634,16 +634,6 @@ defineExpose({ collapsed })
   padding-inline: 0;
   margin-inline: auto;
 }
-.dash-user-trigger :deep(.ui-button-content) {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  min-inline-size: 0;
-}
-.dash-user-trigger--collapsed :deep(.ui-button-content) {
-  flex: none;
-}
 .dash-user-trigger :deep(.ui-button-label) {
   display: flex;
   align-items: center;

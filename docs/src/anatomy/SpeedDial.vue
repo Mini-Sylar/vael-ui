@@ -1,7 +1,9 @@
 <!-- SpeedDial with every part: the trigger, open on its actions. -->
 <template>
   <div data-specimen class="specimen">
-    <SpeedDial :open="true" aria-label="Quick actions" :items="items" />
+    <!-- Held open: with no listener, `open` is only where it starts, and focus moving on the page
+         closes it. -->
+    <SpeedDial :open="true" aria-label="Quick actions" :items="items" @update:open="() => {}" />
   </div>
 </template>
 

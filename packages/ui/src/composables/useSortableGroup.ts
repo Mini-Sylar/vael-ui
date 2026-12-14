@@ -1,4 +1,4 @@
-import { nextTick, toValue } from 'vue'
+import { nextTick, shallowRef, toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import {
   SHIFT_SPRING,
@@ -304,6 +304,8 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
   }
 
   function resetSession() {
+    // After the drop has measured and set its glides, unless another drag began.
+    setTimeout(() => originGroupId == null && (active.value = false))
     forgetRects()
     if (typeof window !== 'undefined')
       window.removeEventListener('scroll', forgetRects, { capture: true })
@@ -328,11 +330,20 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
     }
   }
 
+  // A drag in any list: a list that renders only some of its rows keeps them all until it ends.
+  const active = shallowRef(false)
+  function __prepare(): boolean {
+    let ready = true
+    for (const binding of members.values()) if (binding.prepare && !binding.prepare()) ready = false
+    return ready
+  }
+
   function __beginSession(
     groupId: string | number,
     value: string | number,
     source: SortableSource,
   ) {
+    active.value = true
     originGroupId = groupId
     sessionSource = source
     currentHostId = groupId
@@ -351,26 +362,19 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
     const hostBinding = members.get(currentHostId!)!
     const origin = members.get(originGroupId)!
     const axis = hostBinding.axis()
-    // The preview's centre, as a same-list drag uses the block's centre, so where a card lands
-    // doesn't depend on where it was grabbed.
-    const preview = origin.previewRect()
-    const along = preview
-      ? axis === 'x'
-        ? preview.left + preview.width / 2
-        : preview.top + preview.height / 2
-      : axis === 'x'
-        ? point.x
-        : point.y
+    // The card's centre, as a same-list drag uses the block's centre, so where a card lands
+    // doesn't depend on where it was grabbed. Taken from the pointer, not the preview, which
+    // `restrictToList` holds inside the list: a card taller than the first one could never get its
+    // centre above that one's, and the top slot would be out of reach.
+    const centre = origin.dragCentre(point) ?? point
+    const along = axis === 'x' ? centre.x : centre.y
     const list = hostBinding.container()?.getBoundingClientRect()
     currentIndex =
       ghostGrid && list
-        ? // The slot, of every one plus one past the end, nearest the preview's centre.
+        ? // The slot, of every one plus one past the end, nearest the card's centre.
           nearestSlot(
             ghostGrid.slots,
-            {
-              x: (preview ? preview.left + preview.width / 2 : point.x) - list.left,
-              y: (preview ? preview.top + preview.height / 2 : point.y) - list.top,
-            },
+            { x: centre.x - list.left, y: centre.y - list.top },
             ghostGrid.slots.length + 1,
           )
         : resolveInsertionIndex(
@@ -594,6 +598,8 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
     __cancel,
     __hostScroller,
     __hostContainer,
+    __prepare,
+    __active: active,
   }
   return handle
 }

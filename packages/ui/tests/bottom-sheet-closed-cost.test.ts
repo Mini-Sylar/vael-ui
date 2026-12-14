@@ -87,7 +87,8 @@ test('closed sheets mount no Teleport and set up no observer, listener, style re
   expect(observed).toBe(0)
   expect(styleReads).toBe(0)
   expect(listeners).toEqual([])
-  expect(updates).toEqual([])
+  // Only each Dialog's own, setting its panel up in idle time.
+  expect(updates).toEqual(Array(5).fill('Dialog'))
   screen.unmount()
 })
 

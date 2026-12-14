@@ -475,7 +475,8 @@ test('container: opening is left to the slide in; only a real resize of the cont
   // replaces the opening's transition.
   expect(panel().style.transition).not.toMatch(/^transform /)
   box.value!.style.height = '300px'
-  await vi.waitFor(() => expect(panel().style.transition).toMatch(/^transform /))
+  // Pinned to the new size at once, not a glide after it.
+  await vi.waitFor(() => expect(panel().style.transition).toMatch(/^transform( 0s)?$/))
 })
 
 // The body's height cap re-lays out the whole sheet when it changes, so a drag
@@ -534,6 +535,38 @@ test('on touch, a drag down from the top belongs to the sheet: the content does 
   expect(gesture(300, 290)).toBe(false) // up: the content scrolls
   c.scrollTop = 200
   expect(gesture(300, 310)).toBe(false) // down while scrolled: the content scrolls back
+})
+
+test('a scroller inside the content (a ScrollArea) scrolled down: a pull down scrolls it back, not the sheet', async () => {
+  const screen = await render(BottomSheetFixture)
+  await screen.getByTestId('trigger').click()
+  await vi.waitFor(() => expect(visibleHeight()).toBeCloseTo(window.innerHeight * 0.6, -1))
+  const c = content()
+  const inner = document.createElement('div')
+  inner.style.cssText = 'block-size: 120px; overflow-y: auto'
+  const row = document.createElement('div')
+  row.style.blockSize = '1000px'
+  inner.append(row)
+  c.prepend(inner)
+  c.scrollTop = 0
+  inner.scrollTop = 200
+  const touch = (y: number) => new Touch({ identifier: 1, target: row, clientX: 100, clientY: y })
+  const pullDown = () => {
+    row.dispatchEvent(new TouchEvent('touchstart', { touches: [touch(300)], bubbles: true }))
+    const move = new TouchEvent('touchmove', {
+      touches: [touch(310)],
+      bubbles: true,
+      cancelable: true,
+    })
+    row.dispatchEvent(move)
+    row.dispatchEvent(new TouchEvent('touchend', { touches: [], bubbles: true }))
+    return move.defaultPrevented
+  }
+
+  expect(pullDown()).toBe(false) // the inner list scrolls back up
+  inner.scrollTop = 0
+  expect(pullDown()).toBe(true) // at its top: the sheet's
+  inner.remove()
 })
 
 test('when the viewport height changes (a phone toolbar hides), the sheet stays on its snap point', async () => {

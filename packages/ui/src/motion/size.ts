@@ -120,6 +120,10 @@ export function followSize(
       ? { width: el.offsetWidth, height: el.offsetHeight }
       : { width: w, height: h }
   }
+  const fixedHeight = () => {
+    const set = el.style.blockSize || el.style.height
+    return !!set && set !== 'auto'
+  }
   // Marked, so what leaves inside it is clipped to it (leaveInPlace).
   el.setAttribute('data-ui-size', '')
   timings.set(el, timing)
@@ -238,6 +242,9 @@ export function followSize(
     const widthMoved = !changed && !close(box.width, before.width)
     if (widthMoved || prefersReducedMotion() || pageHidden() || motionOffAt(el)) return
     if (close(box.height, showing.height) && close(box.width, showing.width)) return
+    // Its height set on it (a sheet sized to the screen): content can't change it, so a change is
+    // layout from outside, such as the keyboard going down, and doesn't animate.
+    if (!layout && fixedHeight() && close(box.width, showing.width)) return
     play(showing, box)
   }
   // A child resizing is new content: it animates. Only the box itself resizing is layout from

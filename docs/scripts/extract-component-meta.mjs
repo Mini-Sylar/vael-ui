@@ -6,14 +6,39 @@
 import { createChecker } from 'vue-component-meta'
 import ts from 'typescript'
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+import { OWN_ENTRY } from '../../packages/scripts/component-names.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const TSCONFIG_PATH = join(__dirname, '../../packages/ui/tsconfig.json')
 const UI_INDEX_PATH = join(__dirname, '../../packages/ui/src/index.ts')
 const UI_COMPONENTS_DIR = join(__dirname, '../../packages/ui/src/components')
 const OUT_PATH = join(__dirname, '../src/generated/component-meta.json')
+
+// Element attributes and listeners a component passes through (`& /* @vue-ignore */ ElementAttrs`
+// and the like in src/attrs.ts): Vue's own DOM attribute and event names, plus the router-link
+// props LinkAttrs adds. Undocumented ones are passthrough, not the component's API.
+function elementAttributeNames() {
+  const require = createRequire(import.meta.url)
+  const vueDir = dirname(require.resolve('vue/package.json'))
+  const dts = readFileSync(
+    createRequire(join(vueDir, 'index.js')).resolve('@vue/runtime-dom/dist/runtime-dom.d.ts'),
+    'utf8',
+  )
+  const names = new Set(['to', 'replace'])
+  const interfaces =
+    /(?:interface|type) (\w*(?:HTMLAttributes|AriaAttributes|Events)\w*)[^{]*\{([\s\S]*?)\n\}/g
+  for (const [, , body] of dts.matchAll(interfaces))
+    for (const [, key] of body.matchAll(/^\s+'?([\w:-]+)'?\??:/gm)) {
+      names.add(key)
+      // `Events` lists `copy`; the prop is `onCopy`.
+      if (/^[a-z]+$/.test(key)) names.add(`on${key[0].toUpperCase()}${key.slice(1)}`)
+    }
+  return names
+}
+const ELEMENT_ATTRIBUTES = elementAttributeNames()
 
 function collectPublicComponents(indexSource) {
   const names = []
@@ -193,7 +218,11 @@ function modelEventDescription(eventName) {
 
 function main() {
   const indexSource = readFileSync(UI_INDEX_PATH, 'utf8')
-  const components = collectPublicComponents(indexSource)
+  // Chart and the like have their own entry (vael-ui/chart), not the barrel.
+  const ownEntries = Object.values(OWN_ENTRY).map((e) =>
+    readFileSync(join(dirname(UI_INDEX_PATH), `${e}.ts`), 'utf8'),
+  )
+  const components = [indexSource, ...ownEntries].flatMap(collectPublicComponents)
 
   const checker = createChecker(TSCONFIG_PATH, { schema: true })
   const meta = {}
@@ -209,7 +238,14 @@ function main() {
       if (exposed.length === 0 && readFileSync(filePath, 'utf8').includes('defineExpose(')) {
         throw new Error('calls defineExpose() but no exposed members could be resolved')
       }
-      const props = componentMeta.props.filter((p) => !p.global)
+      // `onUpdate:*` and `*Modifiers` are v-model plumbing declared as props, not API
+      const props = componentMeta.props.filter(
+        (p) =>
+          !p.global &&
+          !p.name.startsWith('onUpdate:') &&
+          !p.name.endsWith('Modifiers') &&
+          !(ELEMENT_ATTRIBUTES.has(p.name) && !p.description),
+      )
       const defaultProblems = props.map(defaultProblem).filter(Boolean)
       if (defaultProblems.length > 0) throw new Error(defaultProblems.join('; '))
       const eventDescriptions = resolveEventDescriptions(program, sourceFile)

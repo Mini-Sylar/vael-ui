@@ -11,7 +11,7 @@ export type {
   SequenceStepOptions,
 } from './animate'
 export { useMotion } from './useMotion'
-export { useScrollLength, useScrollProgress } from './useScrollProgress'
+export { useScrollLength, useScrollProgress, useScrollVelocity } from './useScrollProgress'
 export type { ScrollProgressOptions } from './useScrollProgress'
 export { settled } from './settled'
 export { mapRange } from './mapRange'
@@ -64,6 +64,8 @@ export type {
   MoveContext,
   OwnMotion,
   PartValues,
+  PseudoValues,
+  StatePartValues,
   Spring,
   Stagger,
   StaggerFrom,

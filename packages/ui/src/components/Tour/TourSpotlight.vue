@@ -1,18 +1,23 @@
 <template>
   <Teleport v-if="mounted" :to="teleportTo">
-    <Transition name="ui-tour-spotlight" :appear="appearOnOpen" :css="!forceMount">
+    <BaseTransition
+      v-bind="
+        transitionProps({ name: 'ui-tour-spotlight', appear: appearOnOpen, css: !forceMount })
+      "
+    >
       <div
         v-if="forceMount || active"
         v-show="active"
         ref="overlay"
         :class="overlayPart.class"
+        :data-ui-theme="themeScope"
         :style="[
           { ...cutoutVars, position: contained ? 'absolute' : undefined },
           overlayPart.style,
         ]"
         aria-hidden="true"
       />
-    </Transition>
+    </BaseTransition>
   </Teleport>
 </template>
 
@@ -73,11 +78,23 @@ export interface TourSpotlightProps {
 -->
 <script setup lang="ts">
 import { prefersReducedMotion, restingRect } from '../../composables/dom'
-import { easingFn, glideOf } from '../../composables/tourGlide'
+import { glideOf } from '../../composables/tourGlide'
+import { easingFn } from '../../composables/dom'
 import './Tour.css'
-import { computed, onScopeDispose, shallowRef, useTemplateRef, watch } from 'vue'
+import {
+  BaseTransition,
+  computed,
+  inject,
+  onScopeDispose,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue'
+import { transitionProps } from '../../motion/transitionProps'
+import { useOwnerScope } from '../../composables/ownerScope'
 import { loadFloatingUi } from '../../composables/useFloatingPosition'
 import { useClassMerge, resolveUiPart } from '../../classes'
+import { themeScopeKey } from '../../theme'
 
 const props = withDefaults(defineProps<TourSpotlightProps>(), {
   targetEl: null,
@@ -99,8 +116,12 @@ const mounted = computed(() => (everShown ||= props.active || props.forceMount))
 const appearOnOpen = !props.active
 
 const overlay = useTemplateRef<HTMLElement>('overlay')
+// A consumer's scoped CSS reaches the teleported overlay.
+useOwnerScope(() => overlay.value)
 const cx = useClassMerge()
 const overlayPart = computed(() => resolveUiPart(cx, props.ui, 'ui-tour-spotlight'))
+// Teleported out of its provider: it carries the theme's scope itself.
+const themeScope = inject(themeScopeKey, undefined)
 
 // The resting cutout's path and box, as the custom properties the overlay carries.
 const cutoutVars = shallowRef<Record<string, string>>({})

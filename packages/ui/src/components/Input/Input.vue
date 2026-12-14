@@ -8,7 +8,11 @@
     :data-focus-visible="focusVisible || undefined"
     @mousedown="onFrameMousedown"
   >
-    <span v-if="$slots.start" :ref="setStartEl" :class="startPart.class" :style="startPart.style"
+    <span
+      v-if="$slots.start"
+      :ref="setStartEl"
+      :class="uiParts.start.class"
+      :style="uiParts.start.style"
       ><slot name="start"
     /></span>
     <!-- readonly || undefined: Vapor compiler requires undefined, not false, to omit the attribute -->
@@ -17,8 +21,8 @@
       :id="fieldControl.id"
       v-bind="restAttrs"
       :type="type"
-      :class="inputPart.class"
-      :style="inputPart.style"
+      :class="uiParts.input.class"
+      :style="uiParts.input.style"
       :value="modelValue"
       :placeholder="placeholder"
       :disabled="isDisabled"
@@ -27,14 +31,15 @@
       :aria-invalid="isInvalid || undefined"
       :aria-required="fieldControl.required() || undefined"
       :aria-busy="loading || undefined"
-      :data-ui-display="displayMode"
+      :data-ui-display="overlayOn ? displayMode : undefined"
       @input="onNativeInput"
       @change="onNativeChange"
       @focus="onNativeFocus"
       @blur="onNativeBlur"
     />
     <span
-      v-if="displayMode"
+      v-if="overlayOn"
+      :ref="overlay.track"
       class="ui-input-display"
       :style="overlay.style.value"
       aria-hidden="true"
@@ -49,24 +54,28 @@
           <!-- The placeholder is the same text element, so the first value crossfades in too. -->
           <LazyAnimatedText
             :class="modelValue === '' && 'ui-input-display-placeholder'"
-            :value="modelValue === '' ? (placeholder ?? '') : modelValue"
+            :value="heldBlank ? '' : modelValue === '' ? (placeholder ?? '') : modelValue"
           />
         </slot>
       </span>
     </span>
-    <Transition
-      v-if="everClearable"
-      name="ui-clear"
-      :appear="clearableLater"
-      @enter="measureClearSpace"
-      @leave="startClearLeave"
-      @leave-cancelled="resetLeaveStyles"
+    <BaseTransition
+      v-if="clearMounted()"
+      v-bind="
+        transitionProps({
+          name: 'ui-clear',
+          appear: afterMount,
+          onEnter: measureClearSpace,
+          onLeave: startClearLeave,
+          onLeaveCancelled: resetLeaveStyles,
+        })
+      "
     >
       <button
         v-if="clearable && modelValue !== '' && !isDisabled && !readonly"
         type="button"
-        :class="clearPart.class"
-        :style="clearPart.style"
+        :class="uiParts.clear.class"
+        :style="uiParts.clear.style"
         :aria-label="messages.input.clear"
         @click="onClear"
         @mousedown.prevent
@@ -80,14 +89,14 @@
           />
         </svg>
       </button>
-    </Transition>
+    </BaseTransition>
     <span v-if="loading" class="ui-input-loader" aria-hidden="true"><LoaderMark /></span>
     <!-- Mounted from the first load on, so the next ones are read out (a live region added with
          its text already in is often missed). -->
     <span v-if="everLoaded" role="status" class="ui-input-status">{{
       loading ? messages.input.loading : ''
     }}</span>
-    <span v-if="$slots.end" ref="endEl" :class="endPart.class" :style="endPart.style"
+    <span v-if="$slots.end" ref="endEl" :class="uiParts.end.class" :style="uiParts.end.style"
       ><slot name="end"
     /></span>
   </div>
@@ -95,6 +104,8 @@
 
 <!-- inheritAttrs: false; class/style → root, input attrs → input; frame mousedown focuses input (guarded) -->
 <script setup lang="ts">
+import type { InputAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
 import './Input.css'
 import '../shared/clear-transition.css'
 import LoaderMark from '../internal/LoaderMark.vue'
@@ -102,15 +113,20 @@ import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
 import {
+  BaseTransition,
   computed,
   inject,
+  nextTick,
   onBeforeUnmount,
+  onMounted,
   shallowRef,
   useAttrs,
   useSlots,
   useTemplateRef,
 } from 'vue'
-import LazyAnimatedText from '../internal/LazyAnimatedText.vue'
+import { transitionProps } from '../../motion/transitionProps'
+import { watchRendered } from '../../composables/watchRendered'
+import LazyAnimatedText, { loadAnimatedText } from '../internal/LazyAnimatedText.vue'
 import { useTextOverlay } from '../../composables/useTextOverlay'
 import { inputPickedKey } from '../../composables/inputPicked'
 import { useFieldControl } from '../../composables/useFieldControl'
@@ -132,44 +148,55 @@ import { useThemedUi } from '../../theme'
 
 defineOptions({ inheritAttrs: false })
 
-/** Input value. Supports the `.trim` and `.lazy` modifiers. @default '' */
-const [modelValue, modifiers] = defineModel<string>({ default: '' })
-
 const rawProps = withDefaults(
-  defineProps<{
-    /** Native input `type`. @default 'text' */
-    type?: string
-    /** Control size. @default 'md' */
-    size?: 'sm' | 'md' | 'lg'
-    /** Disables the input and blocks interaction. A disabled parent Field also disables it. @default false */
-    disabled?: boolean
-    /** Makes the value read-only while keeping it focusable and selectable. @default false */
-    readonly?: boolean
-    /** Standalone override; ORed with the nearest Field's `error` state. @default false */
-    invalid?: boolean
-    /** Text shown while the input is empty. */
-    placeholder?: string
-    /** Shows a button that empties the input while it has text. @default false */
-    clearable?: boolean
-    /** Shows a spinner at the end while something loads for it, such as search results. @default false */
-    loading?: boolean
-    /**
-     * Crossfades a placeholder or value that changes on its own, like AnimatedText. What you type
-     * never animates. @default false
-     */
-    animated?: boolean
-    /** Class and style overrides for each part. */
-    ui?: Partial<{
-      root: UiPartValue
-      input: UiPartValue
-      start: UiPartValue
-      end: UiPartValue
-      /** The clear button. */
-      clear: UiPartValue
-    }>
-    /** Animates its states, like a shake when it turns invalid: `{ states: { invalid: { root: { x: [0, -6, 6, -3, 0] } } } }`. */
-    motion?: InputMotion
-  }>(),
+  defineProps<
+    {
+      /** Native input `type`. @default 'text' */
+      type?: string
+      /** Control size. @default 'md' */
+      size?: 'sm' | 'md' | 'lg'
+      /** `'ghost'` drops the frame's border and background, for an input inline in a row or toolbar;
+       * hover fills it and focus brings the border back. `'plain'` drops the whole frame (border,
+       * background, padding, hover and focus ring), for an input inside your own frame; keyboard focus
+       * still rings the input itself. @default 'outline' */
+      variant?: 'outline' | 'ghost' | 'plain'
+      /** Disables the input and blocks interaction. A disabled parent Field also disables it. @default false */
+      disabled?: boolean
+      /** Makes the value read-only while keeping it focusable and selectable. @default false */
+      readonly?: boolean
+      /** Standalone override; ORed with the nearest Field's `error` state. @default false */
+      invalid?: boolean
+      /** Text shown while the input is empty. */
+      placeholder?: string
+      /** Shows a button that empties the input while it has text. @default false */
+      clearable?: boolean
+      /** Shows a spinner at the end while something loads for it, such as search results. @default false */
+      loading?: boolean
+      /**
+       * Crossfades a placeholder or value that changes on its own, like AnimatedText. What you type
+       * never animates. @default false
+       */
+      animated?: boolean
+      /** Class and style overrides for each part. */
+      ui?: Partial<{
+        root: UiPartValue
+        input: UiPartValue
+        start: UiPartValue
+        end: UiPartValue
+        /** The clear button. */
+        clear: UiPartValue
+      }>
+      /** Animates its states, like a shake when it turns invalid: `{ states: { invalid: { root: { x: [0, -6, 6, -3, 0] } } } }`. */
+      motion?: InputMotion
+    } & {
+      /** Input value. Supports the `.trim` and `.lazy` modifiers. @default '' */
+      modelValue?: string
+      /** Read to tell a `v-model` from a starting value. */
+      'onUpdate:modelValue'?: (value: string) => void
+      /** Set by `v-model.trim` and `v-model.lazy`. */
+      modelModifiers?: { trim?: true; lazy?: true }
+    } & /* @vue-ignore */ InputAttrs<'disabled' | 'placeholder' | 'readonly' | 'size' | 'type'>
+  >(),
   {
     type: 'text',
     disabled: false,
@@ -182,14 +209,25 @@ const rawProps = withDefaults(
     motion: undefined,
   },
 )
+const modelValue = useModelProp<string>(
+  rawProps,
+  'modelValue',
+  (value) => emit('update:modelValue', value),
+  () => '',
+)
+const modifiers = rawProps.modelModifiers ?? {}
 const props = withProviderDefaults(rawProps, { size: 'md' })
 // Latched: once on, they stay on (a computed with memory, not a watcher).
 let loadedOnce = false
 const everLoaded = computed(() => (loadedOnce ||= rawProps.loading))
-// The clear button's Transition mounts with the first `clearable`; added later, it enters as before.
-const clearableLater = !rawProps.clearable
-let clearableOnce = false
-const everClearable = computed(() => (clearableOnce ||= rawProps.clearable))
+// The clear button's Transition mounts the first time the button shows: as it is on the first
+// render, entering when it comes later.
+let clearOnce = false
+let afterMount = false
+onMounted(() => (afterMount = true))
+const clearMounted = () =>
+  (clearOnce ||=
+    rawProps.clearable && modelValue.value !== '' && !isDisabled.value && !rawProps.readonly)
 
 defineSlots<{
   /** Inline leading content, such as an icon, a Kbd hint or a copy Button. */
@@ -208,6 +246,8 @@ defineSlots<{
 const emit = defineEmits<{
   /** Fires when the clear button empties the input. */
   clear: []
+  /** Fires when `modelValue` changes (`v-model`). */
+  'update:modelValue': [value: string]
 }>()
 
 function commit(value: string) {
@@ -322,7 +362,30 @@ const displayMode = computed(() => {
   if (props.type === 'password') return undefined
   return focused.value && !picked?.() ? undefined : 'value'
 })
-const overlay = useTextOverlay(inputEl, root, () => displayMode.value !== undefined)
+// Nothing to draw (no value, no placeholder): no overlay, so nothing to measure or mount. The first
+// value still fades in: the overlay mounts blank and takes the value a frame later.
+const overlayOn = computed(
+  () =>
+    displayMode.value === 'all' ||
+    (displayMode.value !== undefined && (modelValue.value !== '' || !!props.placeholder)),
+)
+const heldBlank = shallowRef(false)
+if (props.animated) {
+  // Fetched at mount, as when the overlay was always there: ready before the first value comes.
+  onMounted(() => void loadAnimatedText())
+  // The template reads it, so each change re-renders: followed with no watcher.
+  watchRendered(
+    () => overlayOn.value,
+    (on, was) => {
+      if (!on || was || displayMode.value !== 'value' || props.placeholder) return
+      heldBlank.value = true
+      void loadAnimatedText().then(() =>
+        nextTick(() => requestAnimationFrame(() => (heldBlank.value = false))),
+      )
+    },
+  )
+}
+const overlay = useTextOverlay(inputEl, root)
 
 // Measures the real <input>'s offset from the frame edge, rather than assuming a fixed gap.
 function measureStartInset() {
@@ -360,16 +423,23 @@ const rootClass = computed(() =>
   cx(
     'ui-input',
     `ui-input--${props.size}`,
+    `ui-input--${props.variant ?? 'outline'}`,
     isDisabled.value && 'ui-input--disabled',
     rootSplit.value.class,
     attrs.class as string | undefined,
   ),
 )
 const rootStyle = computed(() => rootSplit.value.style)
-const inputPart = computed(() => resolveUiPart(cx, themedUi()?.input, 'ui-input-el'))
-const startPart = computed(() => resolveUiPart(cx, themedUi()?.start, 'ui-input-start'))
-const endPart = computed(() => resolveUiPart(cx, themedUi()?.end, 'ui-input-end'))
-const clearPart = computed(() => resolveUiPart(cx, themedUi()?.clear, 'ui-input-clear'))
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    input: resolveUiPart(cx, ui?.input, 'ui-input-el'),
+    start: resolveUiPart(cx, ui?.start, 'ui-input-start'),
+    end: resolveUiPart(cx, ui?.end, 'ui-input-end'),
+    clear: resolveUiPart(cx, ui?.clear, 'ui-input-clear'),
+  }
+})
 
 defineExpose({
   /** Root element (the frame around the input). */

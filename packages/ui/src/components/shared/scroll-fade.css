@@ -1,27 +1,16 @@
 @layer ui-components {
   /* Scroll fade: general-purpose. */
   @property --fade-top-end {
-    syntax: '<percentage>';
+    syntax: '<length-percentage>';
     inherits: false;
     initial-value: 0%;
   }
   @property --fade-bottom-start {
-    syntax: '<percentage>';
+    syntax: '<length-percentage>';
     inherits: false;
     initial-value: 91%;
   }
 
-  /* Read only by the box that sets them: not inherited, so setting one doesn't restyle every row. */
-  @property --ui-scroll-bar-x {
-    syntax: '<length>';
-    inherits: false;
-    initial-value: 0px;
-  }
-  @property --ui-scroll-bar-y {
-    syntax: '<length>';
-    inherits: false;
-    initial-value: 0px;
-  }
   @property --timeline-self {
     syntax: '*';
     inherits: false;
@@ -31,41 +20,40 @@
     inherits: false;
   }
 
+  /* The fade covers the padding box only. Two solid layers add back the ring outside it, the
+     box's border and its scrollbar, so neither fades: (border box xor padding box) xor fade. The
+     fade is clipped to the rounded padding box too, or it cuts the border's curve at the corners. */
+  .scroll-fade,
+  .scroll-fade-x {
+    /* Each edge's fade: 9% of a tall box, at least 2rem in a small one, at most a quarter of it. */
+    --fade-size: max(9%, min(2rem, 25%));
+    mask-origin: border-box, padding-box, padding-box;
+    mask-clip: border-box, padding-box, padding-box;
+    mask-size: 100% 100%;
+    mask-position: left top;
+    mask-repeat: no-repeat;
+    mask-composite: exclude, exclude, add;
+  }
+
   .scroll-fade {
     /* Variable prevents Lightning CSS from folding scroll() into shorthand. */
     --timeline-self: scroll(self);
-    /* The mask covers the whole box, scrollbar included: a solid layer keeps the scrollbar's
-       strip (--ui-scroll-bar-y, set by vScrollMask) out of the fade. */
     mask-image:
+      linear-gradient(#000 0 0), linear-gradient(#000 0 0),
       linear-gradient(
         to bottom,
         transparent 0%,
         #000 var(--fade-top-end),
         #000 var(--fade-bottom-start),
         transparent 99%
-      ),
-      linear-gradient(#000 0 0);
-    mask-size:
-      calc(100% - var(--ui-scroll-bar-y, 0px)) 100%,
-      var(--ui-scroll-bar-y, 0px) 100%;
-    mask-repeat: no-repeat;
-    mask-position:
-      left top,
-      right top;
+      );
     animation:
       scroll-fade-top linear both,
       scroll-fade-bottom linear both;
     animation-timeline: var(--timeline-self), var(--timeline-self);
     animation-range:
       0px 40px,
-      90% 100%;
-  }
-
-  /* Right to left, the vertical scrollbar sits on the left. */
-  .scroll-fade:dir(rtl) {
-    mask-position:
-      right top,
-      left top;
+      calc(100% - 40px) 100%;
   }
 
   @keyframes scroll-fade-top {
@@ -73,13 +61,13 @@
       --fade-top-end: 0%;
     }
     to {
-      --fade-top-end: 9%;
+      --fade-top-end: var(--fade-size);
     }
   }
 
   @keyframes scroll-fade-bottom {
     from {
-      --fade-bottom-start: 91%;
+      --fade-bottom-start: calc(100% - var(--fade-size));
     }
     to {
       --fade-bottom-start: 100%;
@@ -87,12 +75,12 @@
   }
 
   @property --fade-left-end {
-    syntax: '<percentage>';
+    syntax: '<length-percentage>';
     inherits: false;
     initial-value: 0%;
   }
   @property --fade-right-start {
-    syntax: '<percentage>';
+    syntax: '<length-percentage>';
     inherits: false;
     initial-value: 91%;
   }
@@ -100,41 +88,34 @@
   .scroll-fade-x {
     --timeline-self-x: scroll(self inline);
     mask-image:
+      linear-gradient(#000 0 0), linear-gradient(#000 0 0),
       linear-gradient(
         to right,
         transparent 0%,
         #000 var(--fade-left-end),
         #000 var(--fade-right-start),
         transparent 99%
-      ),
-      linear-gradient(#000 0 0);
-    mask-size:
-      100% calc(100% - var(--ui-scroll-bar-x, 0px)),
-      100% var(--ui-scroll-bar-x, 0px);
-    mask-repeat: no-repeat;
-    mask-position:
-      left top,
-      left bottom;
+      );
     animation:
       scroll-fade-left linear both,
       scroll-fade-right linear both;
     animation-timeline: var(--timeline-self-x), var(--timeline-self-x);
     animation-range:
       0px 40px,
-      90% 100%;
+      calc(100% - 40px) 100%;
   }
 
   /* Right to left, the inline start (and its fade) is on the right. */
   .scroll-fade-x:dir(rtl) {
     mask-image:
+      linear-gradient(#000 0 0), linear-gradient(#000 0 0),
       linear-gradient(
         to left,
         transparent 0%,
         #000 var(--fade-left-end),
         #000 var(--fade-right-start),
         transparent 99%
-      ),
-      linear-gradient(#000 0 0);
+      );
   }
 
   @keyframes scroll-fade-left {
@@ -142,7 +123,7 @@
       --fade-left-end: 0%;
     }
     to {
-      --fade-left-end: 9%;
+      --fade-left-end: var(--fade-size);
     }
   }
 
@@ -153,16 +134,15 @@
 
   @keyframes scroll-fade-right {
     from {
-      --fade-right-start: 91%;
+      --fade-right-start: calc(100% - var(--fade-size));
     }
     to {
       --fade-right-start: 100%;
     }
   }
 
-  /* Both fade classes on one box: intersect the two masks, or the later one wins outright. */
+  /* Both fade classes on one box: the two fades intersect, then the ring is added back. */
   .scroll-fade.scroll-fade-x {
-    /* (fade y ∩ fade x) ∪ the two scrollbar strips. */
     mask-image:
       linear-gradient(#000 0 0), linear-gradient(#000 0 0),
       linear-gradient(
@@ -179,17 +159,9 @@
         #000 var(--fade-bottom-start),
         transparent 99%
       );
-    mask-size:
-      100% var(--ui-scroll-bar-x, 0px),
-      var(--ui-scroll-bar-y, 0px) 100%,
-      calc(100% - var(--ui-scroll-bar-y, 0px)) calc(100% - var(--ui-scroll-bar-x, 0px)),
-      calc(100% - var(--ui-scroll-bar-y, 0px)) calc(100% - var(--ui-scroll-bar-x, 0px));
-    mask-position:
-      left bottom,
-      right top,
-      left top,
-      left top;
-    mask-composite: add, add, intersect, add;
+    mask-origin: border-box, padding-box, padding-box, padding-box;
+    mask-clip: border-box, padding-box, padding-box, padding-box;
+    mask-composite: exclude, exclude, intersect, add;
     animation:
       scroll-fade-top linear both,
       scroll-fade-bottom linear both,
@@ -199,9 +171,9 @@
       var(--timeline-self), var(--timeline-self), var(--timeline-self-x), var(--timeline-self-x);
     animation-range:
       0px 40px,
-      90% 100%,
+      calc(100% - 40px) 100%,
       0px 40px,
-      90% 100%;
+      calc(100% - 40px) 100%;
   }
   .scroll-fade.scroll-fade-x:dir(rtl) {
     mask-image:
@@ -220,11 +192,6 @@
         #000 var(--fade-bottom-start),
         transparent 99%
       );
-    mask-position:
-      left bottom,
-      left top,
-      right top,
-      right top;
   }
   .scroll-fade.scroll-fade-x.scroll-fade-manual {
     animation: none;

@@ -45,7 +45,7 @@
     inline-size: 1rem;
     block-size: 1rem;
     border-radius: 50%;
-    transition: background-color var(--ui-duration-press) ease;
+    transition: background-color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   .ui-chip-remove:active {
     transform: scale(0.96);

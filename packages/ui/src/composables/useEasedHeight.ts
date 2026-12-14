@@ -1,6 +1,6 @@
 import { nextTick, watch } from 'vue'
 import type { WatchSource } from 'vue'
-import { useEventListener } from '@vueuse/core'
+import { useListeners } from './listen'
 import { prefersReducedMotion } from './dom'
 
 export interface UseEasedHeightOptions {
@@ -53,19 +53,21 @@ export function useEasedHeight(options: UseEasedHeightOptions): void {
   )
 
   // Not transitioncancel: a restart cancels the previous run after setting the new height.
-  useEventListener(options.el, 'transitionend', (event: TransitionEvent) => {
-    const el = options.el()
-    if (!el || event.target !== el) return
-    const heightDone = event.propertyName === 'block-size' || event.propertyName === 'height'
-    // A list that fits eases its soft edge away first. One that scrolls hands it to its scroll fade.
-    if (heightDone && el.dataset.growing !== undefined && el.dataset.resizing === 'fit') {
-      delete el.dataset.growing
-      return
-    }
-    if (heightDone || event.propertyName === edgeProperty) {
-      el.style.blockSize = ''
-      delete el.dataset.resizing
-      delete el.dataset.growing
-    }
+  useListeners(options.el, {
+    transitionend: (event: TransitionEvent) => {
+      const el = options.el()
+      if (!el || event.target !== el) return
+      const heightDone = event.propertyName === 'block-size' || event.propertyName === 'height'
+      // A list that fits eases its soft edge away first. One that scrolls hands it to its scroll fade.
+      if (heightDone && el.dataset.growing !== undefined && el.dataset.resizing === 'fit') {
+        delete el.dataset.growing
+        return
+      }
+      if (heightDone || event.propertyName === edgeProperty) {
+        el.style.blockSize = ''
+        delete el.dataset.resizing
+        delete el.dataset.growing
+      }
+    },
   })
 }

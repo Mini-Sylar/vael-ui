@@ -125,17 +125,38 @@ function acquireLock(element: HTMLElement): () => void {
   }
 
   if (isBody && isIOS) {
-    state.stopTouchMove = useEventListener(
+    // iOS hands a scroll past a region's end to the page under the lock, so a move passes only
+    // when something under the finger can still scroll that way.
+    let startX = 0
+    let startY = 0
+    const stopStart = useEventListener(
+      document,
+      'touchstart',
+      (e: TouchEvent) => {
+        const touch = e.touches[0]
+        if (!touch) return
+        startX = touch.clientX
+        startY = touch.clientY
+      },
+      { passive: true },
+    )
+    const stopMove = useEventListener(
       document,
       'touchmove',
       (e: TouchEvent) => {
-        if (e.touches.length > 1) return
-        // don't block a genuinely scrollable region inside the locked element:
-        if (e.target instanceof Element && checkOverflowScroll(e.target, element)) return
+        const touch = e.touches[0]
+        if (!touch || e.touches.length > 1) return
+        const dx = startX - touch.clientX
+        const dy = startY - touch.clientY
+        if (e.target instanceof Element && canScrollToward(e.target, element, dx, dy)) return
         if (e.cancelable) e.preventDefault()
       },
       { passive: false },
     )
+    state.stopTouchMove = () => {
+      stopStart()
+      stopMove()
+    }
   }
 
   return () => releaseLock(element, holder)
@@ -161,17 +182,20 @@ function releaseLock(element: HTMLElement, holder: symbol) {
   }
 }
 
-// modified from: https://github.com/vueuse/vueuse/blob/main/packages/core/useScrollLock/index.ts
-// the reference has a bug, where if `document.body` is passed, parentNode will traverse until <html> tag
-function checkOverflowScroll(ele: Element, terminator: HTMLElement): boolean {
+// Whether a scroller between `ele` and the locked element can move the way the finger goes
+// (`dy` > 0: toward the end). Vertically one at its end would chain to the page.
+function canScrollToward(ele: Element, terminator: HTMLElement, dx: number, dy: number): boolean {
+  const vertical = Math.abs(dy) >= Math.abs(dx)
   for (let el: Element | null = ele; el && el !== terminator; el = el.parentElement) {
-    const { overflowX, overflowY } = getComputedStyle(el)
-    if (overflowY === 'scroll' || (overflowY === 'auto' && el.clientHeight < el.scrollHeight)) {
-      return true
+    const style = getComputedStyle(el)
+    const overflow = vertical ? style.overflowY : style.overflowX
+    if (overflow !== 'scroll' && overflow !== 'auto') continue
+    if (!vertical) {
+      if (el.clientWidth < el.scrollWidth) return true
+      continue
     }
-    if (overflowX === 'scroll' || (overflowX === 'auto' && el.clientWidth < el.scrollWidth)) {
-      return true
-    }
+    const room = el.scrollHeight - el.clientHeight
+    if (dy < 0 ? el.scrollTop > 0 : el.scrollTop < room - 1) return true
   }
   return false
 }

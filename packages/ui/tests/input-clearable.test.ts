@@ -4,6 +4,8 @@ import { userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-vue'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import Input from '../src/components/Input/Input.vue'
+import Select from '../src/components/Select/Select.vue'
+import Combobox from '../src/components/Combobox/Combobox.vue'
 
 function clearableInput(initial: string, props: Record<string, unknown> = {}) {
   const model = ref(initial)
@@ -62,3 +64,41 @@ test('clearable: no clear button while disabled or read-only', async () => {
   const readonly = await render(clearableInput('milk', { readonly: true }).Wrapper)
   expect(readonly.container.querySelector('.ui-input-clear')).toBeNull()
 })
+
+test("Input clearable: the clear button is named 'Clear', not Select's wording", async () => {
+  render(() => h(Input as never, { modelValue: 'hello', clearable: true, 'aria-label': 'Name' }))
+  const clear = await vi.waitFor(() => document.querySelector('.ui-input-clear')!)
+  expect(clear.getAttribute('aria-label')).toBe('Clear')
+})
+
+for (const [name, comp, clearClass, empty, value] of [
+  ['Input', Input, '.ui-input-clear', '', 'milk'],
+  ['Select', Select, '.ui-select-clear', undefined, 'a'],
+  ['Combobox', Combobox, '.ui-combobox-clear', undefined, 'a'],
+] as const)
+  test(`${name}: a clear button there from the start shows as it is; one that comes later enters`, async () => {
+    const model = ref<string | undefined>(value)
+    const Wrapper = defineComponent({
+      setup: () => () =>
+        h(comp as never, {
+          clearable: true,
+          'aria-label': 'Field',
+          items: [{ label: 'A', value: 'a' }],
+          modelValue: model.value,
+        }),
+    })
+    // Real transitions: the test renderer stubs them by default.
+    const options = { global: { stubs: { transition: false } } }
+    const screen = await render(Wrapper, options)
+    const clear = () => screen.container.querySelector<HTMLElement>(clearClass)
+    expect(clear()).not.toBeNull()
+    expect(clear()!.className).not.toContain('ui-clear-enter')
+    screen.unmount()
+
+    model.value = empty
+    const later = await render(Wrapper, options)
+    expect(later.container.querySelector(clearClass)).toBeNull()
+    model.value = value
+    await vi.waitFor(() => expect(later.container.querySelector(clearClass)).not.toBeNull())
+    expect(later.container.querySelector(clearClass)!.className).toContain('ui-clear-enter')
+  })

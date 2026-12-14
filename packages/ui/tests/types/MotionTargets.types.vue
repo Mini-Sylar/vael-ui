@@ -36,6 +36,13 @@
     </template>
   </Popover>
 
+  <!-- Drawer passes Dialog's slot through, `target` and `phase` included. -->
+  <Drawer :open="true" :motion="{ targets: { rows: { initial: { opacity: 0 } } } }">
+    <template #default="{ target, phase }">
+      <li :ref="target('rows')" :data-phase="phase">row</li>
+    </template>
+  </Drawer>
+
   <!-- Without targets, any name is allowed (they may come from a style or v-animate). -->
   <Dialog :open="true">
     <template #default="{ target }">
@@ -55,6 +62,7 @@
 
 <script setup lang="ts">
 import Dialog from '../../src/components/Dialog/Dialog.vue'
+import Drawer from '../../src/components/Drawer/Drawer.vue'
 import Popover from '../../src/components/Popover/Popover.vue'
 import UseMotionSheet from './UseMotionSheet.vue'
 </script>

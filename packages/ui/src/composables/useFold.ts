@@ -1,4 +1,11 @@
-import { onScopeDispose, shallowRef, watch } from 'vue'
+import {
+  getCurrentInstance,
+  onBeforeUpdate,
+  onScopeDispose,
+  onUpdated,
+  shallowRef,
+  watch,
+} from 'vue'
 import type { Ref } from 'vue'
 import { DEFAULT_SPRING } from '../motion/springNames'
 import { prefersReducedMotion } from './dom'
@@ -221,46 +228,52 @@ export function useFold(options: UseFoldOptions): { folding: Readonly<Ref<boolea
     options.scheduler.add(fold)
   }
 
-  watch(
-    options.open,
-    (open) => {
-      if (!options.motion() || reducedMotion()) {
-        finish()
-        return
-      }
-      if (fold) {
-        fold.open = open
-        options.scheduler.add(fold)
-        return
-      }
-      if (open) {
-        folding.value = true
-        pendingOpen = true
-        return
-      }
-      pendingOpen = false
-      const el = options.el()
-      if (!el) {
-        folding.value = false
-        return
-      }
-      // Kept mounted while it shuts; measured before the DOM changes, where it's drawn now.
+  function toggled(open: boolean) {
+    if (!options.motion() || reducedMotion()) {
+      finish()
+      return
+    }
+    if (fold) {
+      fold.open = open
+      options.scheduler.add(fold)
+      return
+    }
+    if (open) {
       folding.value = true
-      begin(el, el.getBoundingClientRect().height, false)
-    },
-    { flush: 'pre' },
-  )
+      pendingOpen = true
+      return
+    }
+    pendingOpen = false
+    const el = options.el()
+    if (!el) {
+      folding.value = false
+      return
+    }
+    // Kept mounted while it shuts; measured before the DOM changes, where it's drawn now.
+    folding.value = true
+    begin(el, el.getBoundingClientRect().height, false)
+  }
 
   // An opening block exists only after this flush; it starts from nothing once it's there.
-  watch(
-    options.el,
-    (el) => {
-      if (!el || !pendingOpen) return
-      pendingOpen = false
-      begin(el, 0, true)
-    },
-    { flush: 'post' },
-  )
+  function mounted(el: HTMLElement | null | undefined) {
+    if (!el || !pendingOpen) return
+    pendingOpen = false
+    begin(el, 0, true)
+  }
+
+  // A vdom row re-renders when `open` changes, so its hooks see each toggle with no watcher per
+  // row: before the DOM changes, and once the opening block is there. Vapor keeps the watchers.
+  if (getCurrentInstance()) {
+    let last = options.open()
+    onBeforeUpdate(() => {
+      const open = options.open()
+      if (open !== last) toggled((last = open))
+    })
+    onUpdated(() => mounted(options.el()))
+  } else {
+    watch(options.open, toggled, { flush: 'pre' })
+    watch(options.el, mounted, { flush: 'post' })
+  }
 
   onScopeDispose(finish)
 

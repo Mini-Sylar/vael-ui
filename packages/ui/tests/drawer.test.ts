@@ -4,6 +4,11 @@ import { page, userEvent } from 'vitest/browser'
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import DrawerFixture from './fixtures/DrawerFixture.vue'
+import { h } from 'vue'
+import ConfigProvider from '../src/components/ConfigProvider/ConfigProvider.vue'
+import Dialog from '../src/components/Dialog/Dialog.vue'
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 test('position="right" renders a full-height panel anchored to the right edge, modal by default', async () => {
   const screen = await render(DrawerFixture, { props: { position: 'right' } })
@@ -127,4 +132,32 @@ test('a drawer leaves on a spring from rest, its backdrop on the same curve', as
   const share = at ? Number.parseFloat(at) / 100 : 1 / (stops.length - 1)
   expect(Number(value) / share).toBeLessThan(1)
   expect(timingOf(overlay, 'opacity')).toBe(timingOf(panel, 'translate'))
+})
+
+// The peak of a close's `linear()` curve: past 1 when the spring overshoots.
+async function closePeak(provider: Record<string, unknown> | undefined, motion?: unknown) {
+  const drawer = () =>
+    h(Dialog as never, { open: true, position: 'right', 'aria-label': 'Drawer', motion }, () => 'x')
+  const screen = await render(
+    { setup: () => () => (provider ? h(ConfigProvider, provider, drawer) : drawer()) },
+    { global: { stubs: { transition: false } } },
+  )
+  await vi.waitFor(() => expect(document.querySelector('.ui-dialog--right')).not.toBeNull())
+  await sleep(700)
+  const panel = document.querySelector<HTMLElement>('.ui-dialog--right .ui-dialog-panel')!
+  await userEvent.keyboard('{Escape}')
+  let curve = ''
+  await vi.waitFor(() => {
+    curve = /translate \d+ms linear\(([^)]*)\)/.exec(panel.style.transition)?.[1] ?? ''
+    expect(curve).not.toBe('')
+  })
+  await screen.unmount()
+  return Math.max(...curve.split(',').map((stop) => Number.parseFloat(stop.trim())))
+}
+
+test('Drawer: the close follows motion.spring, yours or the ConfigProvider’s, else the fling', async () => {
+  const bouncy = { damping: 0.3, response: 0.4 }
+  expect(await closePeak(undefined)).toBeLessThanOrEqual(1)
+  expect(await closePeak(undefined, { spring: bouncy })).toBeGreaterThan(1)
+  expect(await closePeak({ motion: { spring: bouncy } })).toBeGreaterThan(1)
 })

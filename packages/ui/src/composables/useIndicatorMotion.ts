@@ -1,4 +1,4 @@
-import { onMounted, onScopeDispose, watch } from 'vue'
+import { getCurrentInstance, onMounted, onScopeDispose, onUpdated, watch } from 'vue'
 import { prefersReducedMotion } from './dom'
 import { runHook } from '../motion/hook'
 import type { MotionResult, MoveContext } from '../motion/types'
@@ -71,21 +71,26 @@ export function useIndicatorMotion(options: IndicatorMotionOptions) {
     )
   }
   // Once mounted: the indicator exists, and the component's own parts are set up.
-  onMounted(() =>
-    watch(
-      () => (move() ? options.indicator() : null),
-      (el) => {
-        observer?.disconnect()
-        last = undefined
-        if (!el) return
-        last = box(el)
-        // The composable writes its new place to `style`: seen before the next paint.
-        observer = new MutationObserver(() => moved(el))
-        observer.observe(el, { attributes: true, attributeFilter: ['style'] })
-      },
-      { flush: 'post', immediate: true },
-    ),
-  )
+  const hooked = () => (move() ? options.indicator() : null)
+  const follow = (el: HTMLElement | null | undefined) => {
+    observer?.disconnect()
+    last = undefined
+    if (!el) return
+    last = box(el)
+    // The composable writes its new place to `style`: seen before the next paint.
+    observer = new MutationObserver(() => moved(el))
+    observer.observe(el, { attributes: true, attributeFilter: ['style'] })
+  }
+  // A vdom component re-renders when `motion` changes: checked after each render, no watcher.
+  if (getCurrentInstance()) {
+    let seen: HTMLElement | null | undefined = null
+    const check = () => {
+      const el = hooked()
+      if (el !== seen) follow((seen = el))
+    }
+    onMounted(check)
+    onUpdated(check)
+  } else onMounted(() => watch(hooked, follow, { flush: 'post', immediate: true }))
   onScopeDispose(() => {
     observer?.disconnect()
     running?.abort()

@@ -6,7 +6,7 @@
     :data-state="dataState"
     :data-invalid="isInvalid || undefined"
     :data-dragging="dragging || undefined"
-    :data-fresh="fresh || undefined"
+    :data-fresh="fresh.on || undefined"
     @focusin="focusEvents.onFocusin"
     @focusout="focusEvents.onFocusout"
     v-bind="rootAttrs"
@@ -35,27 +35,40 @@
         @click="onInputClick"
         v-bind="ownInputAttrs"
       />
-      <span ref="trackEl" :class="trackPart.class" :style="trackPart.style" aria-hidden="true">
-        <span ref="thumbEl" :class="thumbPart.class" :style="thumbPart.style" />
+      <span
+        ref="trackEl"
+        :class="uiParts.track.class"
+        :style="uiParts.track.style"
+        aria-hidden="true"
+      >
+        <span ref="thumbEl" :class="uiParts.thumb.class" :style="uiParts.thumb.style" />
       </span>
     </span>
-    <span v-if="label || $slots.default" :class="labelPart.class" :style="labelPart.style">
-      <slot>{{ label }}</slot>
+    <span v-if="label || $slots.default" :class="uiParts.label.class" :style="uiParts.label.style">
+      <slot v-if="$slots.default">{{ label }}</slot>
+      <template v-else>{{ label }}</template>
     </span>
   </label>
 </template>
 
 <!-- APG switch pattern via checkbox + role="switch"; no inline style on thumbEl for spring override -->
 <script setup lang="ts">
+import type { FormControlAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
 import './Switch.css'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { computed, nextTick, onMounted, shallowRef, useAttrs, useTemplateRef } from 'vue'
+import { computed, nextTick, shallowRef, useAttrs, useTemplateRef } from 'vue'
+import { useFreshGuard } from '../../composables/dom'
 import { useComponentHaptic } from '../../composables/componentHaptic'
 import { useFieldControl } from '../../composables/useFieldControl'
 import { useFormReset } from '../../composables/useFormReset'
-import { useControlAttrs, useFocusEvents } from '../../composables/forwardedListeners'
+import {
+  useControlAttrs,
+  useFocusEvents,
+  useForwardedListener,
+} from '../../composables/forwardedListeners'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'
@@ -65,36 +78,58 @@ import type { SwitchMotion } from '../../motion/types'
 defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
-const { rootAttrs, inputAttrs } = useControlAttrs(attrs)
+// A click on the label reaches the root twice (the label, then the input it activates): the
+// consumer's `@click` is called once, from the input's.
+const { rootAttrs, inputAttrs } = useControlAttrs(attrs, ['onFocus', 'onBlur', 'onClick'])
+const forward = useForwardedListener(attrs)
 const ownInputAttrs = computed(() => fieldControl.own(inputAttrs.value))
 const focusEvents = useFocusEvents(attrs, () => root.value)
 
-/** Whether the switch is on. @default false */
-const modelValue = defineModel<boolean>({ default: false })
-
 const rawProps = withDefaults(
-  defineProps<{
-    /** Label text; the default slot replaces it. */
-    label?: string
-    /** Disables the switch and blocks interaction. @default false */
-    disabled?: boolean
-    /** Shows the invalid state. A surrounding `Field` in error sets it too. @default false */
-    invalid?: boolean
-    /** Control size. @default 'md' */
-    size?: 'sm' | 'md'
-    /** Native `name` for form submission. */
-    name?: string
-    /**
-     * How it moves: its appearance (`{ initial: { thumb: { opacity: 0, scale: 0.6 } } }`) and its
-     * states, like `checked`, `dragging` or `invalid` (`{ states: { checked: { thumb: { scale: '1.1' } } } }`).
-     * `false` turns its own animation off, built-in transitions too; animate the exposed `trackEl`/`thumbEl` yourself.
-     * @default true
-     */
-    motion?: SwitchMotion
-    /** Class and style overrides for each part. */
-    ui?: Partial<{ root: UiPartValue; track: UiPartValue; thumb: UiPartValue; label: UiPartValue }>
-  }>(),
-  { disabled: false, invalid: false, motion: undefined },
+  defineProps<
+    {
+      /** Label text; the default slot replaces it. */
+      label?: string
+      /** Disables the switch and blocks interaction. @default false */
+      disabled?: boolean
+      /** Shows the invalid state. A surrounding `Field` in error sets it too. @default false */
+      invalid?: boolean
+      /** Control size. @default 'md' */
+      size?: 'sm' | 'md'
+      /** Native `name` for form submission. */
+      name?: string
+      /**
+       * How it moves: its appearance (`{ initial: { thumb: { opacity: 0, scale: 0.6 } } }`) and its
+       * states, like `checked`, `dragging` or `invalid` (`{ states: { checked: { thumb: { scale: '1.1' } } } }`).
+       * `false` turns its own animation off, built-in transitions too; animate the exposed `trackEl`/`thumbEl` yourself.
+       * @default true
+       */
+      motion?: SwitchMotion
+      /** Class and style overrides for each part. */
+      ui?: Partial<{
+        root: UiPartValue
+        track: UiPartValue
+        thumb: UiPartValue
+        label: UiPartValue
+      }>
+    } & {
+      /** Whether the switch is on. @default false */
+      modelValue?: boolean
+      /** Read to tell a `v-model` from a starting value. */
+      'onUpdate:modelValue'?: (value: boolean) => void
+    } & /* @vue-ignore */ FormControlAttrs<'disabled' | 'name' | 'size'>
+  >(),
+  { modelValue: undefined, disabled: false, invalid: false, motion: undefined },
+)
+const emit = defineEmits<{
+  /** Fires when `modelValue` changes (`v-model`). */
+  'update:modelValue': [value: boolean]
+}>()
+const modelValue = useModelProp<boolean>(
+  rawProps,
+  'modelValue',
+  (value) => emit('update:modelValue', value),
+  () => false,
 )
 const props = withProviderDefaults(rawProps, { size: 'md', motion: true }, ['sm', 'md'])
 
@@ -110,8 +145,11 @@ const isInvalid = computed(() => props.invalid || fieldControl.invalid())
 const haptic = useComponentHaptic()
 const tick = () => haptic.selection()
 function onNativeChange(event: Event) {
-  modelValue.value = (event.target as HTMLInputElement).checked
+  const input = event.target as HTMLInputElement
+  modelValue.value = input.checked
   tick()
+  // A parent that declines the toggle: put the native input back on the model.
+  void nextTick(() => (input.checked = modelValue.value))
 }
 function onNativeFocus() {
   fieldControl.onFocus()
@@ -173,6 +211,7 @@ function endDrag(commit: boolean) {
 const onDragEnd = () => endDrag(true)
 const onDragCancel = () => endDrag(false)
 function onInputClick(event: MouseEvent) {
+  forward('onClick', event)
   if (!swallowClick) return
   swallowClick = false
   event.preventDefault()
@@ -181,13 +220,7 @@ function onInputClick(event: MouseEvent) {
 const dataState = computed(() => ((dragOn.value ?? modelValue.value) ? 'checked' : 'unchecked'))
 
 // First paint: no transitions; cleared on the element, so it doesn't re-render the switch.
-let fresh = true
-onMounted(() => {
-  void nextTick(() => {
-    fresh = false
-    root.value?.removeAttribute('data-fresh')
-  })
-})
+const fresh = useFreshGuard(() => root.value)
 
 const root = useTemplateRef<HTMLElement>('root')
 useFormReset(modelValue, () => root.value)
@@ -224,9 +257,15 @@ const rootPart = computed(() =>
     !props.motion && 'ui-switch--no-anim',
   ),
 )
-const trackPart = computed(() => resolveUiPart(cx, themedUi()?.track, 'ui-switch-track'))
-const thumbPart = computed(() => resolveUiPart(cx, themedUi()?.thumb, 'ui-switch-thumb'))
-const labelPart = computed(() => resolveUiPart(cx, themedUi()?.label, 'ui-switch-label'))
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    track: resolveUiPart(cx, ui?.track, 'ui-switch-track'),
+    thumb: resolveUiPart(cx, ui?.thumb, 'ui-switch-thumb'),
+    label: resolveUiPart(cx, ui?.label, 'ui-switch-label'),
+  }
+})
 
 defineExpose({
   /** Root element. */

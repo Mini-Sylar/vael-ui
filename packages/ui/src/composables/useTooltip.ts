@@ -19,7 +19,7 @@ export interface TooltipOpenChangeDetails {
 
 type Listener = [type: string, fn: (event: never) => void, capture?: boolean]
 /** Binds `listeners` to whatever `target` is now, moving them when it changes: one watcher for all. */
-function listenOn(target: () => EventTarget | null | undefined, listeners: Listener[]) {
+function listenOn(target: () => EventTarget | null | undefined, listeners: Listener[]): Listener[] {
   let bound: EventTarget | null | undefined
   const bind = (on: boolean) => {
     for (const [type, fn, capture] of listeners)
@@ -35,6 +35,7 @@ function listenOn(target: () => EventTarget | null | undefined, listeners: Liste
     { immediate: true, flush: 'post' },
   )
   onScopeDispose(() => bind(false))
+  return listeners
 }
 
 // Warm group: next tooltip opens instantly, glides from previous rect.
@@ -263,17 +264,16 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
 
   // The anchor the box layer scales around, as fractions of its size, from the same origin the
   // open animation uses, so a morph stretches away from the trigger's side.
-  function originFractions(): { x: number; y: number } {
-    const tokens = transformOrigin.value.split(' ')
-    let x = 0.5
-    let y = 0.5
-    for (const token of tokens) {
-      if (token === 'left') x = 0
-      else if (token === 'right') x = 1
-      else if (token === 'top') y = 0
-      else if (token === 'bottom') y = 1
+  // The origin is the trigger's point in px (or a side's name): as fractions of the new box.
+  function originFractions(width: number, height: number): { x: number; y: number } {
+    const fraction = (token: string | undefined, size: number) => {
+      if (token === 'left' || token === 'top') return 0
+      if (token === 'right' || token === 'bottom') return 1
+      const px = token?.endsWith('px') ? Number.parseFloat(token) : Number.NaN
+      return Number.isFinite(px) && size > 0 ? Math.min(1, Math.max(0, px / size)) : 0.5
     }
-    return { x, y }
+    const [x, y] = transformOrigin.value.split(' ')
+    return { x: fraction(x, width), y: fraction(y, height) }
   }
 
   /** The box glides from `from` (where the previous tooltip was) into `point`, morphing between
@@ -300,7 +300,7 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
     morphing.value = false
     base = point
     target = point
-    const origin = originFractions()
+    const origin = originFractions(targetWidth, targetHeight)
     const sx = from.width / targetWidth
     const sy = from.height / targetHeight
     // The box's anchor point sits where the old box's anchor was.
@@ -443,7 +443,11 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
     commit(point)
   })
 
+  // A close for a warm hand-off: the next tooltip glides from this one, so this one goes at once.
+  let handingOff = false
   function requestClose(reason: TooltipCloseReason, event?: Event) {
+    const handOff = handingOff
+    handingOff = false
     if (!open.value) return
     if (isClosing.value) return
     let cancelled = false
@@ -462,6 +466,10 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
       warmth.lastRect = measureRect() ?? warmth.lastRect
     }
 
+    // A warm open snapped in; it still fades out, unless another tooltip takes its place. Set on
+    // the element too: a leaving element keeps the attributes it last rendered.
+    instant.value = handOff
+    options.positionerEl.value?.toggleAttribute('data-instant', handOff)
     closeGuarded(reason)
   }
 
@@ -510,6 +518,7 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
       focusEnter: () => {},
       focusLeave: () => {},
       press: () => {},
+      triggerListeners: [] as Listener[],
     }
   }
 
@@ -522,7 +531,10 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
 
   const peer: WarmPeer = {
     rect: measureRect,
-    vanish: () => requestClose('pointer'),
+    vanish: () => {
+      handingOff = true
+      requestClose('pointer')
+    },
   }
 
   // Follow: the last mouse or pen point over the trigger. Measured once when it opens or changes
@@ -661,31 +673,29 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
       onOutsidePress as EventListener,
       true,
     )
-  listenOn(
+  function touchDown(event: PointerEvent) {
+    lastPointerWasTouch = event.pointerType === 'touch'
+    // A new press is a new gesture. Android fires no click after a long press, so a flag left
+    // from one would swallow the next real tap and the trigger would need two.
+    suppressNextClick = false
+    release()
+    if (!lastPointerWasTouch) return
+    const current = {
+      x: event.clientX,
+      y: event.clientY,
+      held: false,
+      timer: setTimeout(() => {
+        current.held = true
+        show()
+        touchTip(open.value)
+      }, 500),
+    }
+    hold = current
+  }
+  const triggerListeners = listenOn(
     () => options.triggerEl.value,
     [
-      [
-        'pointerdown',
-        (event: PointerEvent) => {
-          lastPointerWasTouch = event.pointerType === 'touch'
-          // A new press is a new gesture. Android fires no click after a long press, so a flag left
-          // from one would swallow the next real tap and the trigger would need two.
-          suppressNextClick = false
-          release()
-          if (!lastPointerWasTouch) return
-          const current = {
-            x: event.clientX,
-            y: event.clientY,
-            held: false,
-            timer: setTimeout(() => {
-              current.held = true
-              show()
-              touchTip(open.value)
-            }, 500),
-          }
-          hold = current
-        },
-      ],
+      ['pointerdown', touchDown],
       [
         'pointermove',
         (event: PointerEvent) => {
@@ -733,6 +743,21 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
         },
       ],
       ['pointerleave', () => scheduleClose()],
+      // Acting on something inside (a button, a link) is done with the tooltip: it gets out of the
+      // way of what that opens, as a press on the trigger does.
+      [
+        'click',
+        (event: MouseEvent) => {
+          const target = event.target as Element | null
+          if (
+            !target?.closest?.('button, a[href], [role="button"], [role="link"], [role="menuitem"]')
+          )
+            return
+          clearTimers()
+          suppressed = true
+          requestClose('trigger', event)
+        },
+      ],
     ],
   )
 
@@ -807,6 +832,7 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
     focusEnter,
     focusLeave,
     press,
+    triggerListeners,
   }
 }
 
@@ -847,9 +873,9 @@ export function repeatsName(el: HTMLElement, panel: HTMLElement | null | undefin
 /** Headless tooltip behavior bound to a trigger element. `Tooltip.vue` is a thin skin over this. */
 export function useTooltip(open: Ref<boolean>, options: UseTooltipOptions) {
   const core = useTooltipCore(open, options)
-  if (typeof window === 'undefined') return core
+  if (typeof window === 'undefined') return { ...core, replay: (_event: Event) => {} }
 
-  listenOn(
+  const own = listenOn(
     () => options.triggerEl.value,
     [
       ['pointerenter', core.pointerEnter],
@@ -859,6 +885,12 @@ export function useTooltip(open: Ref<boolean>, options: UseTooltipOptions) {
       ['pointerdown', core.press],
     ],
   )
-
-  return core
+  const all = [...core.triggerListeners, ...own]
+  return {
+    ...core,
+    /** Runs the trigger's listeners for an event they missed (a Tooltip's, from before it set up). */
+    replay(event: Event) {
+      for (const [type, fn] of all) if (type === event.type) (fn as (event: Event) => void)(event)
+    },
+  }
 }

@@ -3,6 +3,7 @@ import {
   computed,
   ErrorCodes,
   getCurrentInstance,
+  getCurrentScope,
   watchEffect,
 } from 'vue'
 import type { ComputedRef } from 'vue'
@@ -22,8 +23,9 @@ export function useForwardedListener(attrs: Record<string, unknown>) {
 
 /** @internal Not public API; used by vael-ui's own components and may change. */
 export function omitAttrs(attrs: Record<string, unknown>, keys: readonly string[]) {
-  const rest: Record<string, unknown> = { ...attrs }
-  for (const key of keys) delete rest[key]
+  // Built without the keys: `delete` drops the object into V8's slow dictionary mode.
+  const rest: Record<string, unknown> = {}
+  for (const key in attrs) if (!keys.includes(key)) rest[key] = attrs[key]
   return rest
 }
 
@@ -31,18 +33,27 @@ export function omitAttrs(attrs: Record<string, unknown>, keys: readonly string[
 // they would never fire.
 const FOCUS_LISTENERS = ['onFocus', 'onBlur']
 
-// Wrapper-rooted controls send `id` and `aria-*` to the inner input, where a label can name it.
-export function useControlAttrs(attrs: Record<string, unknown>) {
-  const isControlAttr = (key: string) => key === 'id' || key.startsWith('aria-')
-  const pick = (control: boolean) =>
-    computed(() =>
-      Object.fromEntries(
-        Object.entries(attrs).filter(
-          ([key]) => isControlAttr(key) === control && (control || !FOCUS_LISTENERS.includes(key)),
-        ),
-      ),
-    )
-  return { rootAttrs: pick(false), inputAttrs: pick(true) }
+// Wrapper-rooted controls send `id`, `form` and `aria-*` to the inner input, where a label names it
+// and the form attribute ties it to its form.
+// `ownListeners` stay off the root too: the control forwards those itself.
+export function useControlAttrs(
+  attrs: Record<string, unknown>,
+  ownListeners: readonly string[] = FOCUS_LISTENERS,
+) {
+  // One pass over the attrs for both: reading them is the cost, in Vapor most of all.
+  const split = computed(() => {
+    const root: Record<string, unknown> = {}
+    const input: Record<string, unknown> = {}
+    for (const key in attrs) {
+      if (key === 'id' || key === 'form' || key.startsWith('aria-')) input[key] = attrs[key]
+      else if (!ownListeners.includes(key)) root[key] = attrs[key]
+    }
+    return { root, input }
+  })
+  return {
+    rootAttrs: computed(() => split.value.root),
+    inputAttrs: computed(() => split.value.input),
+  }
 }
 
 /**
@@ -117,28 +128,44 @@ export function useAttrListeners(
   // One native listener per event per element, calling whatever handler is current. A closed
   // panel's element is dropped, and its listeners with it.
   const attached = new WeakMap<Element, Set<string>>()
-  watchEffect(
-    () => {
-      const el = target()
-      if (!el) return
-      let keys = attached.get(el)
-      if (!keys) attached.set(el, (keys = new Set()))
-      for (const key of split.value.listeners) {
-        if (keys.has(key)) continue
-        keys.add(key)
-        const [event, options] = parseListener(key)
-        el.addEventListener(
-          event,
-          (e) => {
-            const handler = source()[key]
-            if (typeof handler !== 'function' && !Array.isArray(handler)) return
-            callWithAsyncErrorHandling(handler, instance, ErrorCodes.NATIVE_EVENT_HANDLER, [e])
-          },
-          options,
-        )
-      }
-    },
-    { flush: 'post' },
-  )
-  return computed(() => split.value.rest)
+  // Started the first time the attrs are read with a listener in them, in the component's scope:
+  // a panel that's never shown, or given none, keeps no effect.
+  const scope = getCurrentScope()
+  let started = false
+  const start = () => {
+    if (!scope) follow()
+    else if (scope.active) scope.run(follow)
+  }
+  const follow = () =>
+    watchEffect(
+      () => {
+        const el = target()
+        if (!el) return
+        let keys = attached.get(el)
+        if (!keys) attached.set(el, (keys = new Set()))
+        for (const key of split.value.listeners) {
+          if (keys.has(key)) continue
+          keys.add(key)
+          const [event, options] = parseListener(key)
+          el.addEventListener(
+            event,
+            (e) => {
+              const handler = source()[key]
+              if (typeof handler !== 'function' && !Array.isArray(handler)) return
+              callWithAsyncErrorHandling(handler, instance, ErrorCodes.NATIVE_EVENT_HANDLER, [e])
+            },
+            options,
+          )
+        }
+      },
+      { flush: 'post' },
+    )
+  return computed(() => {
+    const { rest, listeners } = split.value
+    if (!started && listeners.length) {
+      started = true
+      start()
+    }
+    return rest
+  })
 }

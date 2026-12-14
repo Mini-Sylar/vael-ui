@@ -359,3 +359,27 @@ test('steps leaving together know their place and how many go: a close that stag
   )
   expect(delays).toEqual([200, 100, 0])
 })
+
+test('with the built-in dots the line runs dot centre to dot centre, so a dot without a halo sits on it', async () => {
+  const screen = await render(Timeline, { props: { items: ['One', 'Two', 'Three'] } })
+  const dots = [...screen.container.querySelectorAll('.ui-timeline-dot')].map((el) =>
+    el.getBoundingClientRect(),
+  )
+  const line = screen.container.querySelector('.ui-timeline-connector')!.getBoundingClientRect()
+  const centre = (r: DOMRect) => r.top + r.height / 2
+  expect(Math.abs(line.top - centre(dots[0]!))).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(line.bottom - centre(dots[1]!))).toBeLessThanOrEqual(0.5)
+  // Behind the dot, which paints over it.
+  const dot = screen.container.querySelector('.ui-timeline-dot')!
+  const x = dots[0]!.left + dots[0]!.width / 2
+  expect(document.elementFromPoint(x, centre(dots[0]!))).toBe(dot)
+})
+
+test('continues runs the line on past the last item, to the end of its row', async () => {
+  const screen = await render(Timeline, { props: { items: ['One', 'Two'], continues: true } })
+  const steps = screen.container.querySelectorAll('.ui-timeline-step')
+  const last = steps[1]!.getBoundingClientRect()
+  const line = steps[1]!.querySelector('.ui-timeline-connector')
+  expect(line).not.toBeNull()
+  expect(Math.abs(line!.getBoundingClientRect().bottom - last.bottom)).toBeLessThanOrEqual(0.5)
+})

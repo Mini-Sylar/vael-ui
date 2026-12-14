@@ -46,6 +46,9 @@ test('narrowing a search eases the list to its new height instead of jumping', a
 
 // Samples every frame until 300ms after the last key: under load typing alone can outlast a
 // fixed window, which ended the samples before the list changed.
+// Where each run's samples from after the last key begin.
+const lastTyped = new WeakMap<number[], number>()
+const afterTyping = (heights: number[]) => heights.slice(lastTyped.get(heights) ?? 0)
 async function heightsWhileTyping(list: HTMLElement, text: string): Promise<number[]> {
   const heights: number[] = []
   let typedAt = Infinity
@@ -70,6 +73,7 @@ async function heightsWhileTyping(list: HTMLElement, text: string): Promise<numb
   requestAnimationFrame(sample)
   await userEvent.keyboard(text)
   typedAt = performance.now()
+  lastTyped.set(heights, heights.length)
   await finished
   // And at least as long as before: callers then check the eased height has let go.
   await new Promise((resolve) =>
@@ -137,13 +141,15 @@ test('Tree on its own: searching eases the list to its new height', async () => 
 })
 
 // Nothing between the old height and the new one.
-function expectInstant(heights: number[]) {
+function expectInstant(heights: number[], afterTyping: number[]) {
   const start = heights[0]!
   const end = heights.at(-1)!
   expect(Math.abs(end - start)).toBeGreaterThan(20)
+  // From the last key on, no frame between the two heights. Typed a key at a time under load,
+  // each key's narrower list shows as a step while typing, which isn't an animation.
   const low = Math.min(start, end)
   const high = Math.max(start, end)
-  expect(heights.filter((value) => value > low + 1 && value < high - 1)).toHaveLength(0)
+  expect(afterTyping.filter((value) => value > low + 1 && value < high - 1)).toHaveLength(0)
 }
 
 test('motion false: a Select search resizes the list at once', async () => {
@@ -158,7 +164,8 @@ test('motion false: a Select search resizes the list at once', async () => {
     return el!
   })
   await new Promise((resolve) => setTimeout(resolve, 300))
-  expectInstant(await heightsWhileTyping(list, 'nai'))
+  const typed = await heightsWhileTyping(list, 'nai')
+  expectInstant(typed, afterTyping(typed))
 })
 
 test('motion false: a Tree search resizes the list and swaps its folders at once', async () => {
@@ -173,7 +180,8 @@ test('motion false: a Tree search resizes the list and swaps its folders at once
   await new Promise((resolve) => setTimeout(resolve, 300))
   const input = document.querySelector<HTMLInputElement>('.ui-tree-filter input')!
   input.focus()
-  expectInstant(await heightsWhileTyping(tree, 'o'))
+  const typed = await heightsWhileTyping(tree, 'o')
+  expectInstant(typed, afterTyping(typed))
   await userEvent.clear(input)
   await nextTick()
   const shown = [...tree.querySelectorAll<HTMLElement>('.ui-tree-rows')].filter(

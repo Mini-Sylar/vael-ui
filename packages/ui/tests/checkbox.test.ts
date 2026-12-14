@@ -4,6 +4,7 @@ import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import CheckboxFixture from './fixtures/CheckboxFixture.vue'
 import Checkbox from '../src/components/Checkbox/Checkbox.vue'
+import { h, shallowRef } from 'vue'
 
 test('click toggles the boolean model; label click toggles it too', async () => {
   const screen = await render(CheckboxFixture, {})
@@ -111,4 +112,49 @@ test('id and aria-* reach the native input, so an outside label or aria-label na
   await expect.element(screen.getByRole('checkbox', { name: 'Select row' })).toBeInTheDocument()
   await expect.element(screen.getByTestId('root')).toHaveClass('ui-checkbox')
   expect(document.querySelectorAll('[aria-label="Select row"]')).toHaveLength(1)
+})
+
+test('Checkbox: ui.check styles the mark; #indicator replaces it and gets the state', async () => {
+  const checked = shallowRef(false)
+  const screen = await render(() => [
+    h(Checkbox, { label: 'Built-in', ui: { check: 'my-check' } }),
+    h(
+      Checkbox,
+      {
+        label: 'Own',
+        indeterminate: false,
+        modelValue: checked.value,
+        'onUpdate:modelValue': (value: unknown) => (checked.value = value as boolean),
+      },
+      {
+        indicator: ({ checked: on }: { checked: boolean; indeterminate: boolean }) =>
+          h('svg', { class: 'own-mark', 'data-on': String(on) }),
+      },
+    ),
+  ])
+  const [builtIn, own] = Array.from(screen.container.querySelectorAll<HTMLElement>('.ui-checkbox'))
+  expect(builtIn!.querySelector('svg')!.classList.contains('my-check')).toBe(true)
+  expect(builtIn!.querySelector('svg')!.classList.contains('ui-checkbox-check')).toBe(true)
+  expect(own!.querySelector('.ui-checkbox-check')).toBeNull()
+  expect(own!.querySelector('.own-mark')!.getAttribute('data-on')).toBe('false')
+  await userEvent.click(own!.querySelector('input')!)
+  await vi.waitFor(() =>
+    expect(own!.querySelector('.own-mark')!.getAttribute('data-on')).toBe('true'),
+  )
+  // The custom mark draws the indeterminate state itself: no built-in dash.
+  expect(getComputedStyle(own!.querySelector('.ui-checkbox-box')!, '::after').content).toBe('none')
+  await screen.unmount()
+})
+
+test('Checkbox: a consumer @click fires once per toggle, with the MouseEvent', async () => {
+  const onClick = vi.fn()
+  const screen = await render(() => h(Checkbox, { label: 'Subscribe', onClick }))
+  await userEvent.click(screen.getByText('Subscribe'))
+  expect(onClick).toHaveBeenCalledTimes(1)
+  expect(onClick.mock.calls[0]![0]).toBeInstanceOf(MouseEvent)
+  await userEvent.click(screen.container.querySelector('input')!)
+  expect(onClick).toHaveBeenCalledTimes(2)
+  await userEvent.keyboard(' ')
+  expect(onClick).toHaveBeenCalledTimes(3)
+  await screen.unmount()
 })

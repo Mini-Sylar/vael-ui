@@ -1,10 +1,20 @@
-import { getCurrentInstance, onBeforeMount, onScopeDispose, shallowRef, watch } from 'vue'
+import {
+  getCurrentInstance,
+  onBeforeMount,
+  onMounted,
+  onScopeDispose,
+  shallowRef,
+  watch,
+} from 'vue'
 import type { Ref } from 'vue'
 import type { ElRef } from './dom'
+import { watchRendered } from './watchRendered'
 
 export type CollapseState = 'open' | 'closed' | 'opening' | 'closing'
 
 export interface UseCollapseOptions {
+  /** @internal The calling component's template reads `open`: it's followed with no watcher. */
+  rendered?: boolean
   /** The element whose block-size is measured and animated. */
   el: ElRef<HTMLElement | null>
   /** `false` hands the height over entirely: no inline styles are written, open or closed, so a consumer's own tween isn't cut off. `state` still reports open/closed. */
@@ -61,6 +71,17 @@ function closedStyle(findable = false): Record<string, string> {
     : { blockSize: '0px', overflow: 'hidden', visibility: 'hidden' }
 }
 
+// One double frame for every panel that starts in the same frame: all read, then all write.
+let frames: Promise<void> | undefined
+function twoFrames(): Promise<void> {
+  return (frames ??= new Promise((resolve) =>
+    requestAnimationFrame(() => {
+      frames = undefined
+      requestAnimationFrame(() => resolve())
+    }),
+  ))
+}
+
 export function useCollapse(open: Ref<boolean>, options: UseCollapseOptions): UseCollapseReturn {
   const motionOff = () => options.motion?.() === false
   const handOff = () => motionOff() && (options.handOff?.() ?? true)
@@ -75,12 +96,19 @@ export function useCollapse(open: Ref<boolean>, options: UseCollapseOptions): Us
   let fallbackTimer: ReturnType<typeof setTimeout> | undefined
   const observers: ResizeObserver[] = []
 
+  // Keeps the panel's `hidden="until-found"` in step with each state change (set with `onFind`).
+  let syncHidden = () => {}
+  const setState = (next: CollapseState) => {
+    state.value = next
+    syncHidden()
+  }
+
   function settle(target: boolean) {
     token = null
     clearTimeout(fallbackTimer)
     while (observers.length) observers.pop()!.disconnect()
     style.value = target || handOff() ? {} : closed()
-    state.value = target ? 'open' : 'closed'
+    setState(target ? 'open' : 'closed')
   }
 
   if (options.onFind) {
@@ -102,27 +130,28 @@ export function useCollapse(open: Ref<boolean>, options: UseCollapseOptions): Us
       clearTimeout(fallbackTimer)
       for (const prop of ['block-size', 'overflow', 'visibility']) el.style.removeProperty(prop)
       style.value = {}
-      state.value = 'open'
+      setState('open')
       options.onFind?.()
     }
-    // One watcher per panel: a new element gets the listener; closed, it's out of the page but
-    // findable, and opening, it's back before anything is measured.
-    let bound: HTMLElement | null | undefined
-    watch(
-      [() => options.el.value, state, findable],
-      ([el, now]) => {
-        if (el !== bound) {
-          bound?.removeEventListener('beforematch', onMatch)
-          el?.addEventListener('beforematch', onMatch)
-          bound = el
-          setFindable(!!el && 'onbeforematch' in el)
-        }
-        if (!el) return
-        if (findable.value && now === 'closed') el.setAttribute('hidden', 'until-found')
-        else if (el.getAttribute('hidden') === 'until-found') el.removeAttribute('hidden')
-      },
-      { immediate: true, flush: 'sync' },
-    )
+    // A new element gets the listener; closed, it's out of the page but findable, and opening,
+    // it's back before anything is measured.
+    let bound: HTMLElement | null = null
+    syncHidden = () => {
+      const el = options.el.value ?? null
+      if (el !== bound) {
+        bound?.removeEventListener('beforematch', onMatch)
+        el?.addEventListener('beforematch', onMatch)
+        bound = el
+        setFindable(!!el && 'onbeforematch' in el)
+      }
+      if (!el) return
+      if (findable.value && state.value === 'closed') el.setAttribute('hidden', 'until-found')
+      else if (el.getAttribute('hidden') === 'until-found') el.removeAttribute('hidden')
+    }
+    // The panel is always in the caller's own template, so a regular-build component binds it once
+    // mounted. Vapor watches it.
+    if (instance) onMounted(syncHidden)
+    else watch(() => options.el.value, syncHidden, { immediate: true, flush: 'sync' })
     onScopeDispose(() => bound?.removeEventListener('beforematch', onMatch))
   }
 
@@ -183,13 +212,19 @@ export function useCollapse(open: Ref<boolean>, options: UseCollapseOptions): Us
       panel.addEventListener('transitionend', onTransitionEnd)
       listening = panel
     }
-    state.value = target ? 'opening' : 'closing'
-    const currentHeight = panel.getBoundingClientRect().height
+    // A settled closed panel is 0 tall: nothing to read, and it pins in the same render.
+    const fromClosed = target && state.value === 'closed'
+    setState(target ? 'opening' : 'closing')
+    let currentHeight = 0
+    if (!fromClosed) {
+      // Read after Vue's flush, so panels toggled together share one layout.
+      await Promise.resolve()
+      if (token !== myToken) return
+      currentHeight = panel.getBoundingClientRect().height
+    }
     style.value = { blockSize: `${currentHeight}px`, overflow: 'hidden', visibility: 'visible' }
 
-    await new Promise<void>((resolve) =>
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-    )
+    await twoFrames()
     if (token !== myToken) return
 
     const targetHeight = target ? openHeight(panel) : 0
@@ -229,7 +264,12 @@ export function useCollapse(open: Ref<boolean>, options: UseCollapseOptions): Us
     }
   }
 
-  watch(open, (value) => run(value))
+  if (options.rendered)
+    watchRendered(
+      () => open.value,
+      (value) => run(value),
+    )
+  else watch(open, (value) => run(value))
   onScopeDispose(() => {
     unlisten()
     clearTimeout(fallbackTimer)

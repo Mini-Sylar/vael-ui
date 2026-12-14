@@ -31,12 +31,18 @@ test('inside a clipping card it flies in the top layer, and lands on the real el
   // Hidden from assistive tech and the pointer, and the real one waits unseen.
   expect(copy.getAttribute('aria-hidden')).toBe('true')
   expect(copy.hasAttribute('id')).toBe(false)
-  expect(thumb.style.visibility).toBe('hidden')
+  expect(thumb.style.getPropertyValue('opacity')).toBe('0')
+  expect(thumb.style.getPropertyPriority('opacity')).toBe('important')
+  // Faded, not hidden: focus can land in it mid-flight (a lightbox handing focus back).
+  thumb.tabIndex = 0
+  thumb.focus()
+  expect(document.activeElement).toBe(thumb)
   // It is bigger than the card holding the thumb: nothing clips it.
   expect(copy.getBoundingClientRect().width).toBeGreaterThan(200)
   await wait(700)
   expect(document.querySelector('[popover]')).toBeNull()
-  expect(thumb.style.visibility).toBe('')
+  expect(thumb.style.opacity).toBe('')
+  expect(thumb.style.pointerEvents).toBe('')
 })
 
 test('with nothing to clip it flies in place, with no copy', async () => {
@@ -95,4 +101,144 @@ test('a target behind a modal (inert page) lands out of sight, with no copy over
   await wait(60)
   expect(document.querySelector('[popover]')).toBeNull()
   thumb.getAnimations().forEach((run) => run.cancel())
+})
+
+// A scroller holding both ends: the tile it left from and a panel taller than what it shows.
+function scroller() {
+  const box = document.createElement('div')
+  box.style.cssText =
+    'position: absolute; left: 40px; top: 40px; width: 400px; height: 200px; overflow: auto'
+  const grid = document.createElement('div')
+  grid.style.cssText = 'position: relative; height: 600px'
+  const tile = document.createElement('div')
+  tile.style.cssText = 'position: absolute; left: 0; top: 150px; width: 200px; height: 80px'
+  grid.append(tile)
+  box.append(grid)
+  document.body.append(box)
+  return { box, grid, tile }
+}
+
+test('an ancestor holding both ends clips the trip: no copy over the page', async () => {
+  const { grid, tile } = scroller()
+  rememberLayout(tile, 'news')
+  tile.remove()
+  const panel = document.createElement('div')
+  panel.style.cssText = 'position: absolute; inset: 0'
+  grid.append(panel)
+  arriveLayout(panel, 'news', { duration: 600 }, () => {})
+  await wait(60)
+  expect(document.querySelector('[popover]')).toBeNull()
+  expect(panel.getAnimations().length).toBeGreaterThan(0)
+  panel.getAnimations().forEach((run) => run.cancel())
+})
+
+test('a copy that must fly is still clipped to the ancestor holding both ends', async () => {
+  const { box, grid, tile } = scroller()
+  rememberLayout(tile, 'card')
+  tile.remove()
+  // The newcomer sits in a clipping card of its own inside the same scroller.
+  const card = document.createElement('div')
+  card.style.cssText =
+    'position: absolute; left: 250px; top: 20px; width: 60px; height: 40px; overflow: hidden'
+  const thumb = document.createElement('div')
+  thumb.style.cssText = 'width: 40px; height: 30px; background: tomato'
+  card.append(thumb)
+  grid.append(card)
+  arriveLayout(thumb, 'card', { duration: 600, easing: 'linear' }, () => {})
+  await wait(60)
+  const copy = document.querySelector<HTMLElement>('[popover]')!
+  expect(copy).toBeTruthy()
+  // Nothing of it shows past the scroller's edges.
+  const shown = box.getBoundingClientRect()
+  const r = copy.getBoundingClientRect()
+  // inset() as CSS shortens it: one to four sides.
+  const [top, right = top, bottom = top, left = right] = copy.style.clipPath
+    .match(/-?[\d.]+/g)!
+    .map(Number)
+  expect(r.top + top!).toBeGreaterThanOrEqual(shown.top - 0.5)
+  expect(r.bottom - bottom!).toBeLessThanOrEqual(shown.bottom + 0.5)
+  expect(r.left + left!).toBeGreaterThanOrEqual(shown.left - 0.5)
+  expect(r.right - right!).toBeLessThanOrEqual(shown.right + 0.5)
+  await wait(700)
+})
+
+test('a second flight before the first lands keeps the copy visible and restores the element once', async () => {
+  const { big, thumb } = scene('overflow: hidden')
+  thumb.style.opacity = '0.8'
+  rememberLayout(big, 'twice')
+  arriveLayout(thumb, 'twice', { duration: 300, easing: 'linear' }, () => {})
+  await wait(30)
+  rememberLayout(big, 'twice')
+  arriveLayout(thumb, 'twice', { duration: 600, easing: 'linear' }, () => {})
+  await wait(30)
+  const copies = [...document.querySelectorAll<HTMLElement>('[popover]')]
+  expect(copies.at(-1)!.style.opacity).not.toBe('0')
+  // The first landing leaves it to the second.
+  await wait(350)
+  expect(thumb.style.getPropertyValue('opacity')).toBe('0')
+  await wait(400)
+  expect(thumb.style.opacity).toBe('0.8')
+})
+
+test("the copy grows past the element's own max size, and shows content that renders after mount", async () => {
+  const { big, thumb } = scene('overflow: hidden')
+  // A card capped in CSS, flying back from a full-screen view.
+  const style = document.createElement('style')
+  style.textContent = '#thumb { max-height: 50px }'
+  document.head.append(style)
+  rememberLayout(big, 'capped')
+  arriveLayout(thumb, 'capped', { duration: 600, easing: 'linear' }, () => {})
+  // Its content arrives a tick later (an async part, its rows).
+  thumb.textContent = 'rows'
+  await wait(40)
+  const copy = document.querySelector<HTMLElement>('[popover]')!
+  expect(copy.getBoundingClientRect().height).toBeGreaterThan(150)
+  expect(copy.textContent).toBe('rows')
+  style.remove()
+  await wait(700)
+})
+
+test('the copy follows what changes inside the real one on the way (content arriving, a scroll fade)', async () => {
+  const { big, thumb } = scene('overflow: hidden')
+  const scroller = document.createElement('div')
+  thumb.append(scroller)
+  rememberLayout(big, 'faded')
+  arriveLayout(thumb, 'faded', { duration: 600 }, () => {})
+  await wait(60)
+  const copy = document.querySelector<HTMLElement>('[popover]')!
+  expect(copy.firstElementChild?.classList.contains('scroll-fade')).toBe(false)
+  // Its content renders a few frames in, and v-scroll-mask fades it.
+  scroller.append(Object.assign(document.createElement('p'), { textContent: 'Loaded' }))
+  scroller.classList.add('scroll-fade')
+  await Promise.resolve()
+  expect(copy.firstElementChild?.classList.contains('scroll-fade')).toBe(true)
+  expect(copy.textContent).toBe('Loaded')
+  // Only what's inside is copied: the real one's own box changing leaves the copy alone.
+  const before = copy.firstElementChild
+  thumb.style.outline = '1px solid'
+  await Promise.resolve()
+  expect(copy.firstElementChild).toBe(before)
+})
+
+test('landing partly hidden by a box only that end has, the copy takes on its cut on the way, not after', async () => {
+  const { big, thumb } = scene('overflow: hidden')
+  // Its bottom 34px sit under the holder's edge, as a card under a chat's composer.
+  thumb.style.marginTop = '100px'
+  rememberLayout(big, 'under')
+  arriveLayout(thumb, 'under', { duration: 600, easing: 'linear' }, () => {})
+  const bottomCut = () => {
+    const m = /inset\(([\d.]+)px ([\d.]+)px ([\d.]+)px/.exec(
+      document.querySelector<HTMLElement>('[popover]')?.style.clipPath ?? '',
+    )
+    return m ? Number(m[3]) : 0
+  }
+  await wait(40)
+  // Leaving the big view, little of it is hidden yet.
+  expect(bottomCut()).toBeLessThan(16)
+  await wait(500)
+  // Nearly home: cut almost as the real one will be, 34 of its 54px.
+  const copy = document.querySelector<HTMLElement>('[popover]')!
+  const part = bottomCut() / copy.getBoundingClientRect().height
+  expect(part).toBeGreaterThan(0.5)
+  expect(part).toBeLessThanOrEqual(34 / 54 + 0.01)
 })

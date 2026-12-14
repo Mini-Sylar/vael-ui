@@ -5,16 +5,16 @@
     :style="rootPart.style"
     :data-state="isDisabled ? 'disabled' : undefined"
     :data-motion="props.motion ? undefined : 'off'"
-    v-bind="attrs"
+    v-bind="rootAttrs"
   >
     <!-- presets-placement="inline": the presets sit beside the swatch, which still opens the panel. -->
-    <span v-if="inlinePresets" role="group" :aria-label="label" class="ui-color-picker-inline">
+    <span v-if="inlinePresets" role="group" :aria-label="labelText" class="ui-color-picker-inline">
       <button
         v-for="preset in presets"
         :key="preset"
         type="button"
-        :class="presetPart.class"
-        :style="[{ '--ui-color-picker-value': preset }, presetPart.style]"
+        :class="uiParts.preset.class"
+        :style="[{ '--ui-color-picker-value': preset }, uiParts.preset.style]"
         :aria-label="preset"
         :aria-pressed="sameColor(preset, modelValue)"
         :disabled="isDisabled"
@@ -31,13 +31,13 @@
       align="start"
       role="dialog"
       tabindex="-1"
-      :aria-label="label"
+      :aria-label="labelText"
       :teleport-to="teleportTo"
       :motion="panelMotion"
       :ui="{
         panel: {
-          class: panelPart.class,
-          style: [panelPart.style, { '--ui-color-picker-radius': radius }],
+          class: uiParts.panel.class,
+          style: [uiParts.panel.style, { '--ui-color-picker-radius': radius }],
         },
       }"
     >
@@ -47,10 +47,10 @@
           <button
             ref="swatchEl"
             type="button"
-            :class="swatchPart.class"
-            :style="[{ '--ui-color-picker-value': modelValue }, swatchPart.style]"
+            :class="uiParts.swatch.class"
+            :style="[{ '--ui-color-picker-value': modelValue }, uiParts.swatch.style]"
             :id="fieldControl.id"
-            :aria-label="label"
+            :aria-label="labelText"
             :aria-labelledby="fieldControl.labelledBy()"
             :aria-describedby="fieldControl.describedBy()"
             aria-haspopup="dialog"
@@ -128,15 +128,15 @@
         </div>
         <div
           v-if="presets && presets.length > 0 && !inlinePresets"
-          :class="presetsPart.class"
-          :style="presetsPart.style"
+          :class="uiParts.presets.class"
+          :style="uiParts.presets.style"
         >
           <button
             v-for="preset in presets"
             :key="preset"
             type="button"
-            :class="presetPart.class"
-            :style="[{ '--ui-color-picker-value': preset }, presetPart.style]"
+            :class="uiParts.preset.class"
+            :style="[{ '--ui-color-picker-value': preset }, uiParts.preset.style]"
             :aria-label="preset"
             :aria-pressed="sameColor(preset, modelValue)"
             @click="pick(preset)"
@@ -147,7 +147,7 @@
         <slot :color="modelValue" :pick="pick" />
       </template>
     </Popover>
-    <input v-if="name" type="hidden" :name="name" :value="modelValue" />
+    <input v-if="name" type="hidden" :form="formAttr(attrs)" :name="name" :value="modelValue" />
   </div>
 </template>
 
@@ -192,6 +192,8 @@ function hsvToHex({ h, s, v }: Hsv): string {
 </script>
 
 <script setup lang="ts">
+import type { FormControlAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
 import './ColorPicker.css'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
@@ -202,67 +204,100 @@ import Popover from '../Popover/Popover.vue'
 import type { PopoverExposed } from '../Popover/Popover.vue'
 import Slider from '../Slider/Slider.vue'
 import { useClassMerge, resolveUiPart } from '../../classes'
-import { useFieldControl } from '../../composables/useFieldControl'
+import { formAttr, useFieldControl } from '../../composables/useFieldControl'
+import { omitAttrs } from '../../composables/forwardedListeners'
 import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'
 import { useMessages, colorPickerMessages } from '../../messages'
 import { useFormReset } from '../../composables/useFormReset'
 import { useStateMotion } from '../../motion/useStateMotion'
 import type { ColorPickerMotion, PopoverMotion } from '../../motion/types'
+import { useOwnerScope } from '../../composables/ownerScope'
 
 defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
-/** The color as `#rrggbb`. @default '#000000' */
-const modelValue = defineModel<string>({ default: '#000000' })
-/** Whether the picker panel is open. @default false */
-const open = defineModel<boolean>('open', { default: false })
+// `form` belongs to the hidden input that posts the colour.
+const rootAttrs = computed(() => omitAttrs(attrs, ['form']))
 
 const rawProps = withDefaults(
-  defineProps<{
-    /** Colors offered as swatches, as `#rrggbb`. */
-    presets?: string[]
-    /** Where the presets show: in the panel, or inline beside the swatch, which then opens the panel for any other color. @default 'panel' */
-    presetsPlacement?: 'panel' | 'inline'
-    /** Shows the eyedropper button in browsers that have one. @default true */
-    showEyeDropper?: boolean
-    /** Accessible label for the swatch and the panel. @default 'Color' */
-    label?: string
-    /** Native `name`, so a plain `<form>` submits the hex. */
-    name?: string
-    /** Disables the swatch. @default false */
-    disabled?: boolean
-    /** Swatch size. @default 'md' */
-    size?: 'sm' | 'md' | 'lg'
-    /** Where the panel is teleported to. @default 'body' */
-    teleportTo?: string | HTMLElement
-    /**
-     * How it moves: the swatch's appearance (`{ initial: { swatch: { opacity: 0 } } }`) and states
-     * (`{ states: { disabled: { swatch: { opacity: 0.5 } } } }`), and the panel's like Popover's
-     * (`{ initial: { panel: { opacity: 0, y: -4 } } }`). `false` skips the built-in transitions;
-     * use the exposed elements for your own. @default true
-     */
-    motion?: ColorPickerMotion
-    /** Class and style overrides for each part. */
-    ui?: Partial<{
-      root: UiPartValue
-      swatch: UiPartValue
-      panel: UiPartValue
-      value: UiPartValue
-      presets: UiPartValue
-      preset: UiPartValue
-    }>
-  }>(),
+  defineProps<
+    {
+      /** Colors offered as swatches, as `#rrggbb`. */
+      presets?: string[]
+      /** Where the presets show: in the panel, or inline beside the swatch, which then opens the panel for any other color. @default 'panel' */
+      presetsPlacement?: 'panel' | 'inline'
+      /** Shows the eyedropper button in browsers that have one. @default true */
+      showEyeDropper?: boolean
+      /** Accessible label for the swatch and the panel. Translated as `colorPicker.label`. @default 'Color' */
+      label?: string
+      /** Native `name`, so a plain `<form>` submits the hex. */
+      name?: string
+      /** Disables the swatch. @default false */
+      disabled?: boolean
+      /** Swatch size. @default 'md' */
+      size?: 'sm' | 'md' | 'lg'
+      /** Where the panel is teleported to. @default 'body' */
+      teleportTo?: string | HTMLElement
+      /**
+       * How it moves: the swatch's appearance (`{ initial: { swatch: { opacity: 0 } } }`) and states
+       * (`{ states: { disabled: { swatch: { opacity: 0.5 } } } }`), and the panel's like Popover's
+       * (`{ initial: { panel: { opacity: 0, y: -4 } } }`). `false` skips the built-in transitions;
+       * use the exposed elements for your own. @default true
+       */
+      motion?: ColorPickerMotion
+      /** Class and style overrides for each part. */
+      ui?: Partial<{
+        root: UiPartValue
+        swatch: UiPartValue
+        panel: UiPartValue
+        value: UiPartValue
+        presets: UiPartValue
+        preset: UiPartValue
+      }>
+    } & {
+      /** The color as `#rrggbb`. @default '#000000' */
+      modelValue?: string
+      /** Read to tell a `v-model` from a starting value. */
+      'onUpdate:modelValue'?: (value: string) => void
+      /** Whether the picker panel is open. @default false */
+      open?: boolean
+      /** Read to tell a `v-model:open` from a starting value. */
+      'onUpdate:open'?: (value: boolean) => void
+    } & /* @vue-ignore */ FormControlAttrs<'disabled' | 'name' | 'size'>
+  >(),
   {
+    open: undefined,
     showEyeDropper: true,
     presetsPlacement: 'panel',
-    label: 'Color',
+    label: undefined,
     disabled: false,
     size: 'md',
     teleportTo: 'body',
     motion: undefined,
   },
 )
+const emit = defineEmits<{
+  /** Fires when `modelValue` changes (`v-model`). */
+  'update:modelValue': [value: string]
+  /** Fires when `open` changes (`v-model:open`). */
+  'update:open': [value: boolean]
+}>()
+const modelValue = useModelProp<string>(
+  rawProps,
+  'modelValue',
+  (value) => emit('update:modelValue', value),
+  () => '#000000',
+)
+const open = useModelProp<boolean>(
+  rawProps,
+  'open',
+  (value) => emit('update:open', value),
+  () => false,
+)
+// Hands a consumer's scoped CSS on to the teleported panel inside, and to its parts there.
+useOwnerScope('.ui-color-picker-value,.ui-color-picker-presets,.ui-color-picker-preset')
+
 const props = withProviderDefaults(rawProps, { motion: true })
 
 defineSlots<{
@@ -275,6 +310,7 @@ defineSlots<{
 }>()
 
 const messages = useMessages({ colorPicker: colorPickerMessages })
+const labelText = computed(() => props.label ?? messages.value.colorPicker.label)
 
 // Inside a Field: its label names the swatch, its description describes it, its disabled holds.
 const fieldControl = useFieldControl({})
@@ -407,24 +443,28 @@ const rootPart = computed(() =>
     inlinePresets.value && 'ui-color-picker--inline',
   ),
 )
-const swatchPart = computed(() => resolveUiPart(cx, themedUi()?.swatch, 'ui-color-picker-swatch'))
-const panelPart = computed(() => resolveUiPart(cx, themedUi()?.panel, 'ui-color-picker-panel'))
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    swatch: resolveUiPart(cx, ui?.swatch, 'ui-color-picker-swatch'),
+    panel: resolveUiPart(cx, ui?.panel, 'ui-color-picker-panel'),
+    presets: resolveUiPart(cx, ui?.presets, 'ui-color-picker-presets'),
+    preset: resolveUiPart(cx, ui?.preset, 'ui-color-picker-preset'),
+  }
+})
 // Stable props: placing the panel re-renders its content, and the slider and field skip it.
 const valueUi = computed(() => ({
   root: resolveUiPart(cx, themedUi()?.value, 'ui-color-picker-value'),
 }))
 const hueText = (value: number) => `${Math.round(value)}°`
 const hueUi = { root: 'ui-color-picker-hue' }
-const presetsPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.presets, 'ui-color-picker-presets'),
-)
 // The teleported panel can't inherit the root's custom property, so it's read and passed along.
 const radius = shallowRef('')
 watch(open, (value) => {
   if (value && root.value)
     radius.value = getComputedStyle(root.value).getPropertyValue('--ui-color-picker-radius')
 })
-const presetPart = computed(() => resolveUiPart(cx, themedUi()?.preset, 'ui-color-picker-preset'))
 
 defineExpose({
   /** Root element. */

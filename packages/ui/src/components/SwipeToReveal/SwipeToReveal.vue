@@ -5,6 +5,7 @@
     :style="[rootStyle, rootPart.style]"
     :data-open-side="openSide || undefined"
     :data-dragging="isDragging || undefined"
+    :data-revealed="shown !== 0 || undefined"
     :data-motion="props.motion ? undefined : 'off'"
     :data-reveal-scale="revealScaleOn || undefined"
     :aria-disabled="disabled || undefined"
@@ -14,9 +15,10 @@
     <div
       v-if="hasLeading"
       ref="leadingActionsEl"
-      :class="actionsPart.class"
-      :style="[{ '--ui-swipe-reveal-progress': leadingProgress }, actionsPart.style]"
+      :class="uiParts.actions.class"
+      :style="[{ '--ui-swipe-reveal-progress': leadingProgress }, uiParts.actions.style]"
       data-side="leading"
+      :data-shut="leadingProgress === 0 || undefined"
       @focusin="onActionsFocus('leading')"
     >
       <slot
@@ -28,8 +30,8 @@
     </div>
     <div
       ref="contentEl"
-      :class="contentPart.class"
-      :style="[{ transform: `translateX(${rtl ? -shown : shown}px)` }, contentPart.style]"
+      :class="uiParts.content.class"
+      :style="[{ transform: `translateX(${rtl ? -shown : shown}px)` }, uiParts.content.style]"
       @pointerdown="onPointerdown"
       @click.capture="onContentClick"
     >
@@ -38,9 +40,10 @@
     <div
       v-if="hasTrailing"
       ref="trailingActionsEl"
-      :class="actionsPart.class"
-      :style="[{ '--ui-swipe-reveal-progress': trailingProgress }, actionsPart.style]"
+      :class="uiParts.actions.class"
+      :style="[{ '--ui-swipe-reveal-progress': trailingProgress }, uiParts.actions.style]"
       data-side="trailing"
+      :data-shut="trailingProgress === 0 || undefined"
       @focusin="onActionsFocus('trailing')"
     >
       <slot
@@ -56,12 +59,23 @@
 <!-- Swipe-to-reveal primitive. Either or both edges (#leading-actions / #trailing-actions, drag
      direction picks); actions stay in the DOM for a11y, in screen order; tap-to-close is capture-phase. -->
 <script setup lang="ts">
+import type { ElementAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
 import './SwipeToReveal.css'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { computed, onMounted, shallowRef, useAttrs, useSlots, useTemplateRef, watch } from 'vue'
-import { useResizeObserver } from '@vueuse/core'
+import {
+  computed,
+  inject,
+  onMounted,
+  shallowRef,
+  useAttrs,
+  useSlots,
+  useTemplateRef,
+  watch,
+} from 'vue'
+import { watchResize } from '../../composables/watchResize'
 import { useComponentHaptic } from '../../composables/componentHaptic'
 import { useSwipeReveal } from '../../composables/useSwipeReveal'
 import type { SwipeRevealSide } from '../../composables/useSwipeReveal'
@@ -69,7 +83,7 @@ import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'
 import { useStateMotion } from '../../motion/useStateMotion'
-import { useMotionStyle } from '../../motion/context'
+import { motionSettingsKey, useMotionStyle } from '../../motion/context'
 import { useSpringValue } from '../../motion/useSpringValue'
 import { isRtl, prefersReducedMotion } from '../../composables/dom'
 import type { Spring, SwipeToRevealMotion } from '../../motion/types'
@@ -79,43 +93,51 @@ defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
 const slots = useSlots()
-/**
- * Whether an action panel is open. Setting it `true` opens the trailing edge, or the leading one if it's the only edge.
- * @default false
- */
-const open = defineModel<boolean>('open', { default: false })
 
 const rawProps = withDefaults(
-  defineProps<{
-    /** Blocks swiping. `reveal()`, `close()` and `v-model:open` still work. @default false */
-    disabled?: boolean
-    /**
-     * How it moves: its appearance (`{ initial: { root: { opacity: 0, y: 4 } } }`) and its states
-     * (`{ states: { open: { actions: { opacity: 1 } } } }`). The built-in release and settle
-     * transition plays unless it's `false`, so you can drive the settle yourself.
-     * @default true
-     */
-    motion?: SwipeToRevealMotion
-    /** Grows the actions panel in from its edge as it opens. A number from 0 to 1 sets the starting scale.
-     * `false` turns it off.
-     * @default true
-     */
-    revealScale?: boolean | number
-    /** Class and style overrides for each part. */
-    ui?: Partial<{ root: UiPartValue; content: UiPartValue; actions: UiPartValue }>
-  }>(),
-  {
-    disabled: false,
-    motion: undefined,
-    revealScale: true,
-    ui: undefined,
-  },
+  defineProps<
+    {
+      /** Blocks swiping. `reveal()`, `close()` and `v-model:open` still work. @default false */
+      disabled?: boolean
+      /**
+       * How it moves: its appearance (`{ initial: { root: { opacity: 0, y: 4 } } }`) and its states
+       * (`{ states: { open: { actions: { opacity: 1 } } } }`). The built-in release and settle
+       * transition plays unless it's `false`, so you can drive the settle yourself.
+       * @default true
+       */
+      motion?: SwipeToRevealMotion
+      /** Grows the actions panel in from its edge as it opens. A number from 0 to 1 sets the starting scale.
+       * `false` turns it off.
+       * @default true
+       */
+      revealScale?: boolean | number
+      /** Class and style overrides for each part. */
+      ui?: Partial<{ root: UiPartValue; content: UiPartValue; actions: UiPartValue }>
+    } & {
+      /**
+       * Whether an action panel is open. Setting it `true` opens the trailing edge, or the leading one if it's the only edge.
+       * @default false
+       */
+      open?: boolean
+      /** Read to tell a `v-model:open` from a starting value. */
+      'onUpdate:open'?: (value: boolean) => void
+    } & /* @vue-ignore */ ElementAttrs<'disabled' | 'onChange'>
+  >(),
+  { open: undefined, disabled: false, motion: undefined, revealScale: true, ui: undefined },
+)
+const open = useModelProp<boolean>(
+  rawProps,
+  'open',
+  (value) => emit('update:open', value),
+  () => false,
 )
 const props = withProviderDefaults(rawProps, { motion: true })
 
 const emit = defineEmits<{
   /** Fires once per settled interaction, with `open` and the open edge (or `null`). */
   change: [open: boolean, side: SwipeRevealSide | null]
+  /** Fires when `open` changes (`v-model:open`). */
+  'update:open': [value: boolean]
 }>()
 
 // Every actions slot stays mounted (visually clipped) so its buttons are always keyboard-reachable.
@@ -144,8 +166,8 @@ const trailingActionsEl = useTemplateRef<HTMLElement>('trailingActionsEl')
 // The actions' widths, kept by an observer so an open row follows a panel that resizes.
 const leadingWidth = shallowRef<number>()
 const trailingWidth = shallowRef<number>()
-useResizeObserver(leadingActionsEl, ([entry]) => (leadingWidth.value = widthOf(entry!)))
-useResizeObserver(trailingActionsEl, ([entry]) => (trailingWidth.value = widthOf(entry!)))
+watchResize(leadingActionsEl, ([entry]) => (leadingWidth.value = widthOf(entry!)))
+watchResize(trailingActionsEl, ([entry]) => (trailingWidth.value = widthOf(entry!)))
 const widthOf = (entry: ResizeObserverEntry) =>
   entry.borderBoxSize?.[0]?.inlineSize ?? (entry.target as HTMLElement).offsetWidth
 const haptic = useComponentHaptic()
@@ -200,12 +222,22 @@ function onKeydown(event: KeyboardEvent) {
   openedByFocus = false
   close()
 }
+// Like a native list row, a press anywhere else, another row included, closes an open row.
+function onOutsidePointerdown(event: PointerEvent) {
+  if (root.value?.contains(event.target as Node | null)) return
+  openedByFocus = false
+  close()
+}
 watch(
   openSide,
   (side, _, onCleanup) => {
     if (side === null || typeof window === 'undefined') return
     window.addEventListener('keydown', onKeydown, true)
-    onCleanup(() => window.removeEventListener('keydown', onKeydown, true))
+    window.addEventListener('pointerdown', onOutsidePointerdown, true)
+    onCleanup(() => {
+      window.removeEventListener('keydown', onKeydown, true)
+      window.removeEventListener('pointerdown', onOutsidePointerdown, true)
+    })
   },
   { immediate: true },
 )
@@ -220,14 +252,22 @@ function onPointerdown(event: PointerEvent) {
 
 // Where the row is on screen: with the finger while dragging, then on a spring to where it
 // settles, so the progress below is what you see, not where it's going.
+// Yours, the style's `swipeToReveal`, the style's, then the app's (ConfigProvider `{ spring }`).
 const style = useMotionStyle()
+const settings = inject(motionSettingsKey, undefined)
 const own = typeof rawProps.motion === 'object' ? (rawProps.motion.spring as Spring) : undefined
 const {
   value: shown,
   set: glide,
   jump,
 } = useSpringValue(offset.value, {
-  ...springOf(own ?? style?.value?.spring ?? DEFAULT_SPRING),
+  ...springOf(
+    own ??
+      (style?.value?.swipeToReveal?.spring as Spring | undefined) ??
+      style?.value?.spring ??
+      settings?.value.spring ??
+      DEFAULT_SPRING,
+  ),
   epsilon: 0.1,
 })
 watch(
@@ -267,12 +307,14 @@ const rootPart = computed(() =>
     props.disabled && 'ui-swipe-reveal--disabled',
   ),
 )
-const contentPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.content, 'ui-swipe-reveal-content'),
-)
-const actionsPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.actions, 'ui-swipe-reveal-actions'),
-)
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    content: resolveUiPart(cx, ui?.content, 'ui-swipe-reveal-content'),
+    actions: resolveUiPart(cx, ui?.actions, 'ui-swipe-reveal-actions'),
+  }
+})
 
 defineExpose({
   /** Root element. */

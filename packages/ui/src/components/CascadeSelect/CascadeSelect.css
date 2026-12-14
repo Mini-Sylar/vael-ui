@@ -24,8 +24,8 @@
     cursor: pointer;
     /* Colors only. */
     transition:
-      border-color var(--ui-duration-press) ease,
-      outline-color var(--ui-duration-press) ease;
+      border-color var(--ui-color-fade, var(--ui-duration-press)) ease,
+      outline-color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   .ui-cascade-select-trigger--sm {
     block-size: 1.75rem;
@@ -76,6 +76,25 @@
     opacity: 0.5;
     cursor: not-allowed;
   }
+  /* ghost: no border or background, for a select inline in a row or toolbar; hover fills it. */
+  .ui-cascade-select-trigger--ghost {
+    border-color: transparent;
+    background: transparent;
+    transition:
+      border-color var(--ui-color-fade, var(--ui-duration-press)) ease,
+      background-color var(--ui-color-fade, var(--ui-duration-press)) ease,
+      outline-color var(--ui-color-fade, var(--ui-duration-press)) ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ui-cascade-select-trigger--ghost:hover:not(.ui-cascade-select-trigger--disabled) {
+      background: var(--ui-muted);
+    }
+    .ui-cascade-select-trigger--ghost:hover:not(.ui-cascade-select-trigger--disabled):not(
+        [data-invalid]
+      ) {
+      border-color: transparent;
+    }
+  }
   /* #start and #end: muted like the chevron, spaced by the trigger's gap. */
   .ui-cascade-select-start,
   .ui-cascade-select-end {
@@ -115,7 +134,7 @@
     inline-size: 1.5em;
     block-size: 1.5em;
     border-radius: 50%;
-    transition: background-color var(--ui-duration-press) ease;
+    transition: background-color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   .ui-cascade-select-clear svg {
     inline-size: 0.85em;

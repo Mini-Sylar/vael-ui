@@ -1,6 +1,7 @@
 import { computed, shallowRef, toValue, watch } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { ElRef } from './dom'
+import { snapToStep } from './stepMath'
 
 /** 270° sweep (−135° to +135°): standard rotary UI; gap at bottom for ambiguity. */
 export const KNOB_SWEEP_START_DEG = -135
@@ -47,12 +48,7 @@ export function useKnob(model: Ref<number>, options: UseKnobOptions): UseKnobRet
   function clampToStep(raw: number): number {
     const lo = min()
     const hi = max()
-    const s = step()
-    const snapped = Math.round((raw - lo) / s) * s + lo
-    // Fix float drift (0.1 + 0.2).
-    const decimals = (s.toString().split('.')[1] ?? '').length
-    const clean = decimals > 0 ? Number(snapped.toFixed(decimals)) : snapped
-    return Math.min(hi, Math.max(lo, clean))
+    return Math.min(hi, Math.max(lo, snapToStep(raw, lo, step())))
   }
 
   function setValue(raw: number) {

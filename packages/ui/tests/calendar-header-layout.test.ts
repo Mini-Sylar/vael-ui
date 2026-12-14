@@ -26,6 +26,22 @@ test('in a narrow column the calendar, padding included, stays inside it', async
     expect(rect(nav).right).toBeLessThanOrEqual(column.right + 0.5)
 })
 
+test('in a narrow grid column two months stack instead of overflowing it', async () => {
+  await page.viewport(1000, 800)
+  const screen = await render(
+    () =>
+      h('div', { style: 'display: grid; width: 325px' }, [
+        h(Calendar, { modelValue: SEPT_2026, locale: 'en-US', months: 2 }),
+      ]),
+    { global },
+  )
+  const column = rect(screen.container.firstElementChild!)
+  const calendar = screen.container.querySelector('.ui-calendar-root')!
+  expect(rect(calendar).right).toBeLessThanOrEqual(column.right + 0.5)
+  const [first, second] = Array.from(calendar.querySelectorAll('.ui-calendar-pane'), rect)
+  expect(second!.top).toBeGreaterThanOrEqual(first!.bottom)
+})
+
 test('right to left, previous sits on the right and every arrow points outward', async () => {
   const screen = await render(
     () => h('div', { dir: 'rtl' }, [h(Calendar, { modelValue: SEPT_2026, showYearButtons: true })]),

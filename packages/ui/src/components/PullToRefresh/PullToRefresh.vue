@@ -1,27 +1,27 @@
 <template>
   <div
     ref="root"
-    :class="rootPart.class"
-    :style="rootPart.style"
+    :class="uiParts.root.class"
+    :style="uiParts.root.style"
     :data-state="state"
     :data-self-scroll="ownsScroll ? '' : undefined"
     v-bind="attrs"
   >
     <div
       ref="zoneEl"
-      :class="zonePart.class"
-      :style="[zoneStyle, zonePart.style]"
+      :class="uiParts.zone.class"
+      :style="[zoneStyle, uiParts.zone.style]"
       :data-state="state"
       aria-hidden="true"
     >
       <div class="ui-pull-to-refresh-center" :style="centerStyle">
-        <div :class="indicatorPart.class" :style="indicatorPart.style">
+        <div :class="uiParts.indicator.class" :style="uiParts.indicator.style">
           <slot name="indicator" :state="state" :progress="progress" :pull-distance="pullDistance">
-            <div :class="bubblePart.class" :style="[bubbleStyle, bubblePart.style]">
+            <div :class="uiParts.bubble.class" :style="[bubbleStyle, uiParts.bubble.style]">
               <svg
                 v-if="state === 'idle' || state === 'pulling' || state === 'ready'"
-                :class="arrowPart.class"
-                :style="[arrowStyle, arrowPart.style]"
+                :class="uiParts.arrow.class"
+                :style="[arrowStyle, uiParts.arrow.style]"
                 viewBox="0 0 16 16"
                 width="16"
                 height="16"
@@ -47,7 +47,7 @@
                 />
               </svg>
             </div>
-            <span :class="labelPart.class" :style="labelPart.style">{{ labelText }}</span>
+            <span :class="uiParts.label.class" :style="uiParts.label.style">{{ labelText }}</span>
           </slot>
         </div>
       </div>
@@ -93,6 +93,7 @@ export interface PullToRefreshProps {
 
 <!-- Custom #indicator animations go inside slot content, not zone (which owns its transform) -->
 <script setup lang="ts">
+import type { ElementAttrs } from '../../attrs'
 import { elementOf, prefersReducedMotion } from '../../composables/dom'
 import { withProviderDefaults } from '../../config'
 import './PullToRefresh.css'
@@ -114,7 +115,9 @@ defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
 
-const rawProps = withDefaults(defineProps<PullToRefreshProps>(), { motion: undefined })
+const rawProps = withDefaults(defineProps<PullToRefreshProps & /* @vue-ignore */ ElementAttrs>(), {
+  motion: undefined,
+})
 const props = withProviderDefaults(rawProps, { motion: true })
 
 defineSlots<{
@@ -171,16 +174,18 @@ const themedUi = useThemedUi(
   () => props.ui,
 )
 
-const rootPart = computed(() => resolveUiPart(cx, themedUi()?.root, 'ui-pull-to-refresh-root'))
-const zonePart = computed(() => resolveUiPart(cx, themedUi()?.zone, 'ui-pull-to-refresh-zone'))
-const indicatorPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.indicator, 'ui-pull-to-refresh-indicator'),
-)
-const bubblePart = computed(() =>
-  resolveUiPart(cx, themedUi()?.bubble, 'ui-pull-to-refresh-bubble'),
-)
-const labelPart = computed(() => resolveUiPart(cx, themedUi()?.label, 'ui-pull-to-refresh-label'))
-const arrowPart = computed(() => resolveUiPart(cx, themedUi()?.arrow, 'ui-pull-to-refresh-arrow'))
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    root: resolveUiPart(cx, ui?.root, 'ui-pull-to-refresh-root'),
+    zone: resolveUiPart(cx, ui?.zone, 'ui-pull-to-refresh-zone'),
+    indicator: resolveUiPart(cx, ui?.indicator, 'ui-pull-to-refresh-indicator'),
+    bubble: resolveUiPart(cx, ui?.bubble, 'ui-pull-to-refresh-bubble'),
+    label: resolveUiPart(cx, ui?.label, 'ui-pull-to-refresh-label'),
+    arrow: resolveUiPart(cx, ui?.arrow, 'ui-pull-to-refresh-arrow'),
+  }
+})
 
 // The pull moves by transform alone: the content slides down, the zone (a fixed height, clipped
 // at the content's edge) slides with it, and the indicator stays centred in the gap.

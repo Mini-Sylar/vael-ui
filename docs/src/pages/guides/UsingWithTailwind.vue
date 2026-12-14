@@ -5,7 +5,7 @@
       <template #layer><code>@layer ui-components</code></template>
       <template #important><code>!important</code></template>
       <template #link>
-        <RouterLink to="/docs/guides/styling-and-layers">{{
+        <RouterLink to="/docs/guides/styling-and-layers/">{{
           t('tailwind.layerNoteLink')
         }}</RouterLink>
       </template>
@@ -32,9 +32,11 @@ import './style.css' // your Tailwind entry"
 import { ConfigProvider } from 'vael-ui'"
     />
     <CodeBlock
-      code='<ConfigProvider :class-merge="twMerge">
-  <YourApp />
-</ConfigProvider>'
+      code='<template>
+  <ConfigProvider :class-merge="twMerge">
+    <YourApp />
+  </ConfigProvider>
+</template>'
     />
     <p v-html="t('tailwind.mergingNote')" />
   </GuideLayout>

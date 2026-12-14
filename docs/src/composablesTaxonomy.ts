@@ -37,7 +37,15 @@ export const composableCategories: ComposableCategory[] = [
   {
     key: 'overlaysAndConfirmation',
     name: 'Overlays & Confirmation',
-    items: ['confirmAction', 'useDialogService', 'usePopoverService', 'useToast', 'useTour'],
+    items: [
+      'confirmAction',
+      'useDialogService',
+      'usePopoverService',
+      'useToast',
+      'useTour',
+      'useOverlayState',
+      'useHistoryEntry',
+    ],
   },
   {
     key: 'positioningAndData',
@@ -66,6 +74,7 @@ export const composableCategories: ComposableCategory[] = [
       'useTween',
       'useScrollProgress',
       'useScrollLength',
+      'useScrollVelocity',
       'settled',
       'useTabIndicator',
       'useHoverIndicator',
@@ -96,6 +105,8 @@ export const allComposables = composableCategories.flatMap((c) => c.items)
 // page is visited, like NEW_COMPONENTS.
 export const NEW_COMPOSABLES: Record<string, string> = {
   useAnimate: '2026-11-05',
+  useOverlayState: '2026-11-27',
+  useHistoryEntry: '2026-11-29',
   useDrag: '2026-11-18',
   useResizable: '2026-11-23',
   usePanZoom: '2026-11-18',
@@ -109,6 +120,7 @@ export const NEW_COMPOSABLES: Record<string, string> = {
   useNumberFormat: '2026-10-21',
   useScrollProgress: '2026-10-25',
   useScrollLength: '2026-11-05',
+  useScrollVelocity: '2026-12-08',
   settled: '2026-10-25',
   useSpringValue: '2026-10-21',
   useTween: '2026-10-26',

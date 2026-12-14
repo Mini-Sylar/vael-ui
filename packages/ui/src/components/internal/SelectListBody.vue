@@ -58,85 +58,82 @@
           >
           <template v-else>{{ section.label }}</template>
         </div>
-        <div
-          v-for="index in sectionIndexes(section)"
-          :id="`${listboxId}-opt-${index}`"
-          :key="keyOf(index)"
-          role="option"
-          :class="optionPart.class"
-          :data-virtual-index="windowed ? index : undefined"
-          :data-selected="isSelected(items[index]) || undefined"
-          :data-disabled="items[index]?.disabled || undefined"
-          :aria-selected="isSelected(items[index])"
-          :aria-disabled="items[index]?.disabled || undefined"
-          :aria-setsize="windowed ? items.length : undefined"
-          :aria-posinset="windowed ? index + 1 : undefined"
-          :style="
-            windowed
-              ? [virtualRows[index - section.start]?.style, optionPart.style]
-              : optionPart.style
-          "
-        >
-          <span
-            v-if="!$slots.item && !tickOf(keyOf(index), isSelected(items[index]))"
-            class="ui-select-option-label"
-            >{{ getLabel(items[index]) }}</span
+        <!-- The custom-row check sits outside the rows: a v-if in every row costs more than the row. -->
+        <template v-if="$slots.item">
+          <div
+            v-for="index in sectionIndexes(section)"
+            :id="`${listboxId}-opt-${index}`"
+            :key="keyOf(index)"
+            role="option"
+            :class="optionPart.class"
+            :data-virtual-index="windowed ? index : undefined"
+            :data-selected="isSelected(items[index]) || undefined"
+            :data-disabled="items[index]?.disabled || undefined"
+            :aria-selected="isSelected(items[index])"
+            :aria-disabled="items[index]?.disabled || undefined"
+            :aria-setsize="windowed ? items.length : undefined"
+            :aria-posinset="windowed ? index + 1 : undefined"
+            :style="
+              windowed
+                ? [virtualRows[index - section.start]?.style, optionPart.style]
+                : optionPart.style
+            "
           >
-          <template v-else-if="!$slots.item">
-            <span class="ui-select-option-label">{{ getLabel(items[index]) }}</span>
-            <Transition name="ui-tick" :appear="drawn.has(keyOf(index))">
-              <svg
-                v-if="isSelected(items[index])"
-                class="ui-select-option-check ui-tick"
-                viewBox="0 0 16 16"
-                width="14"
-                height="14"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M3.5 8.5l3 3 6-7"
-                  pathLength="1"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </Transition>
-          </template>
-          <slot
-            v-else
-            name="item"
-            :item="items[index]"
-            :index="index"
-            :active="trackActive && index === props.highlight.current.value"
-            :selected="isSelected(items[index])"
-            :group="section.group"
+            <slot
+              name="item"
+              :item="items[index]"
+              :index="index"
+              :active="trackActive && index === props.highlight.current.value"
+              :selected="isSelected(items[index])"
+              :group="section.group"
+            >
+              <span class="ui-select-option-label">{{ getLabel(items[index]) }}</span>
+              <BaseTransition v-bind="transitionProps({ name: 'ui-tick' })">
+                <svg
+                  v-if="isSelected(items[index])"
+                  class="ui-select-option-check ui-tick"
+                  viewBox="0 0 16 16"
+                  width="14"
+                  height="14"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M3.5 8.5l3 3 6-7"
+                    pathLength="1"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </BaseTransition>
+            </slot>
+          </div>
+        </template>
+        <template v-else>
+          <div
+            v-for="index in sectionIndexes(section)"
+            :id="`${listboxId}-opt-${index}`"
+            :key="keyOf(index)"
+            role="option"
+            :class="optionPart.class"
+            :data-virtual-index="windowed ? index : undefined"
+            :data-selected="isSelected(items[index]) || undefined"
+            :data-disabled="items[index]?.disabled || undefined"
+            :aria-selected="isSelected(items[index])"
+            :aria-disabled="items[index]?.disabled || undefined"
+            :aria-setsize="windowed ? items.length : undefined"
+            :aria-posinset="windowed ? index + 1 : undefined"
+            :style="
+              windowed
+                ? [virtualRows[index - section.start]?.style, optionPart.style]
+                : optionPart.style
+            "
           >
             <span class="ui-select-option-label">{{ getLabel(items[index]) }}</span>
-            <Transition name="ui-tick">
-              <svg
-                v-if="isSelected(items[index])"
-                class="ui-select-option-check ui-tick"
-                viewBox="0 0 16 16"
-                width="14"
-                height="14"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M3.5 8.5l3 3 6-7"
-                  pathLength="1"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </Transition>
-          </slot>
-        </div>
+          </div>
+        </template>
       </div>
       <div v-if="loading" class="ui-select-loading-more" aria-hidden="true">
         <LoaderMark />
@@ -199,12 +196,11 @@ export interface SelectListSection<T extends SelectChoice = SelectItemData> {
   overflowing list into the Tab order right after the trigger.
 
   Two ways to draw the rows. Windowed (`windowed`, a long list): `useVirtualizer` renders the rows
-  in view, each placed with `translate`. Otherwise every row renders in normal flow, grouped or
+  in view, each placed with `top`. Otherwise every row renders in normal flow, grouped or
   not: no row carries a style, and nothing is measured to place them.
 
-  A row is its label alone. The tick, with its Transition, exists only on rows that are or were
-  picked, and a pick on a row already showing draws it in (shared/tick.css). A custom `#item` row
-  that renders nothing shows the label and tick as it would without the slot.
+  A row is its label alone; the tick is drawn by CSS on `[data-selected]` (shared/select-list.css),
+  so a row needs no v-if. A custom `#item` row that renders nothing shows the label and an SVG tick.
 
   Comment stays outside <template> — see Button.vue for why.
 -->
@@ -213,7 +209,8 @@ import '../shared/loader-spinner.css'
 import LoaderMark from './LoaderMark.vue'
 import { useMessages, selectMessages } from '../../messages'
 import '../shared/tick.css'
-import { computed, useTemplateRef, watch, watchPostEffect } from 'vue'
+import { BaseTransition, computed, useTemplateRef, watch, watchPostEffect } from 'vue'
+import { transitionProps } from '../../motion/transitionProps'
 import type { Ref } from 'vue'
 import { useEasedHeight } from '../../composables/useEasedHeight'
 import { useVirtualizer } from '../../composables/useVirtualizer'
@@ -284,19 +281,6 @@ const runs = computed<readonly SelectListSection<T>[]>(() => {
 })
 // Grouped rows are keyed by value; a plain run by position, as windowed rows are.
 const keyOf = (index: number) => (props.sections ? (props.items[index]!.value ?? NULL_KEY) : index)
-
-// A tick's Transition exists only on rows that are, or were, selected: most rows never need one.
-// The template asks for the plain row first: one check decides it, the rest build only if it fails.
-const ticks = new Set<unknown>()
-const tickOf = (key: unknown, selected: boolean) =>
-  selected ? (ticks.add(key), true) : ticks.has(key)
-// The rows already on the page: a pick on one of them draws its tick in, a new row shows it at once.
-const drawn = new Set<unknown>()
-watchPostEffect(() => {
-  drawn.clear()
-  if (windowed.value) for (const row of virtualRows.value) drawn.add(row.index)
-  else for (let index = 0; index < props.items.length; index++) drawn.add(keyOf(index))
-})
 
 function sectionIndexes(section: SelectListSection<T>): number[] {
   return Array.from({ length: section.end - section.start }, (_, i) => section.start + i)

@@ -37,7 +37,32 @@ test('a closed tooltip sets up a fixed number of watchers', async () => {
   let effects = 0
   for (let link = tooltip.value!.$.scope.deps; link; link = link.nextDep as typeof link) effects++
   // Was 23: each of its fourteen trigger, panel and window listeners had a watcher of its own.
-  expect(effects).toBeLessThanOrEqual(12)
+  // Then 12, before the panel's core waited for the first hover, focus or press.
+  expect(effects).toBeLessThanOrEqual(4)
+})
+
+test('a closed tooltip sets its panel up on the first hover, and that hover still opens it', async () => {
+  const opened: boolean[] = []
+  const tooltip = shallowRef<{ $: { subTree: unknown } }>()
+  await render(() =>
+    h(
+      Tooltip as never,
+      { ref: tooltip, openDelay: 0, 'onUpdate:open': (v: boolean) => opened.push(v) },
+      slots,
+    ),
+  )
+  await nextTick()
+  type Node = { type?: { __name?: string }; children?: unknown }
+  const has = (node: unknown): boolean => {
+    if (Array.isArray(node)) return node.some(has)
+    const vnode = node as Node | null
+    return !!vnode && (vnode.type?.__name === 'TooltipPanel' || has(vnode.children))
+  }
+  const panels = () => has(tooltip.value!.$.subTree)
+  expect(panels()).toBe(false)
+  document.querySelector('button')!.dispatchEvent(new PointerEvent('pointerenter'))
+  await vi.waitFor(() => expect(opened).toEqual([true]))
+  expect(panels()).toBe(true)
 })
 
 test('the first open plays the enter, and every open after it too', async () => {

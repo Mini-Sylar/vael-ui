@@ -20,25 +20,25 @@
     :initial-focus="initialFocus"
     v-bind="$attrs"
   >
-    <div ref="handle" :class="handleZonePart.class" :style="handleZonePart.style">
+    <div ref="handle" :class="uiParts.handleZone.class" :style="uiParts.handleZone.style">
       <button
         v-if="resolvedSnapPoints.length > 1"
         ref="handleButton"
         type="button"
-        :class="handlePart.class"
-        :style="handlePart.style"
+        :class="uiParts.handle.class"
+        :style="uiParts.handle.style"
         :aria-label="messages.bottomSheet.resize"
         @keydown="onHandleKeydown"
       />
-      <div v-else :class="handlePart.class" :style="handlePart.style" aria-hidden="true" />
+      <div v-else :class="uiParts.handle.class" :style="uiParts.handle.style" aria-hidden="true" />
     </div>
-    <div v-if="title || $slots.header" :class="headerPart.class" :style="headerPart.style">
+    <div v-if="title || $slots.header" :class="uiParts.header.class" :style="uiParts.header.style">
       <slot name="header" :close="requestDismiss">
-        <h2 :id="titleId" :class="titlePart.class" :style="titlePart.style">{{ title }}</h2>
+        <h2 :id="titleId" :class="uiParts.title.class" :style="uiParts.title.style">{{ title }}</h2>
         <button
           type="button"
-          :class="closePart.class"
-          :style="closePart.style"
+          :class="uiParts.close.class"
+          :style="uiParts.close.style"
           :aria-label="messages.dialog.close"
           @click="requestDismiss"
         >
@@ -56,8 +56,8 @@
     <div
       ref="content"
       v-scroll-mask="scrollFade"
-      :class="contentPart.class"
-      :style="contentPart.style"
+      :class="uiParts.content.class"
+      :style="uiParts.content.style"
       :data-dragging="isDragging || undefined"
     >
       <slot
@@ -93,8 +93,9 @@ const DEFAULT_SNAP_POINTS: SheetSnapPoint[] = [
 export interface BottomSheetProps {
   /** Renders the default header with a built-in close button, and names the sheet. */
   title?: string
-  /** Snap points, ordered smallest to largest. Unset, the sheet snaps at 60% and 92% of viewport height,
-   * or fills it when `fullScreen` is set. */
+  /** Snap points, ordered smallest to largest: a fraction of the viewport's height, or `'fit'` for as
+   * tall as the content, up to 92% (`[{ id: 'fit', height: 'fit' }]`). Unset, the sheet snaps at
+   * 60% and 92%, or fills the viewport when `fullScreen` is set. */
   snapPoints?: SheetSnapPoint[]
   /** `id` of the snap point to open at. Unset, the sheet opens at the first (smallest). */
   initialSnap?: string
@@ -146,7 +147,7 @@ export interface BottomSheetProps {
   container?: DOMTarget
   /** Class and style overrides for each part. */
   ui?: Partial<{
-    /** The backdrop. Its colour is `--ui-overlay`, not a `background` here. */
+    /** The backdrop. Its colour is `--ui-overlay`; a `background` here replaces it. */
     overlay: UiPartValue
     panel: UiPartValue
     handleZone: UiPartValue
@@ -163,6 +164,8 @@ export interface BottomSheetProps {
   Composes Dialog (position="bottom", force-mount from the first open); useSheetDrag only touches panelEl.
 -->
 <script setup lang="ts">
+import type { ElementAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
 // Dialog import (and its CSS) must precede BottomSheet.css: this panel
 // carries both .ui-dialog-panel and .ui-bottom-sheet-panel, and the latter's
 // overrides (e.g. max-block-size) need to win the cascade.
@@ -175,6 +178,8 @@ import '../../motion/timing.css'
 import { useSheetDrag } from '../../composables/useSheetDrag'
 import { askGuard, closeContext } from '../../composables/useCloseGuard'
 import { flingTiming } from '../../motion/fling'
+import { springOf } from '../../motion/springEasing'
+import { motionSettingsKey, overStyleKey, useMotionStyle } from '../../motion/context'
 import { gestureKey } from '../../motion/useComponentMotion'
 import type { LinkedGesture } from '../../motion/useComponentMotion'
 import { getFocusable, resolveDOMTarget } from '../../composables/dom'
@@ -182,23 +187,47 @@ import { vScrollMask } from '../../directives/vScrollMask'
 import { useMessages, bottomSheetMessages, dialogMessages } from '../../messages'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import { useThemedUi } from '../../theme'
+import { useOwnerScope } from '../../composables/ownerScope'
 
 defineOptions({ inheritAttrs: false })
 
-/** Whether the sheet is open. @default false */
-const open = defineModel<boolean>('open', { default: false })
+// Hands a consumer's scoped CSS on to the teleported panel inside, and to its parts there.
+useOwnerScope(
+  '.ui-bottom-sheet-handle-zone,.ui-bottom-sheet-handle,.ui-bottom-sheet-header,.ui-bottom-sheet-title,.ui-bottom-sheet-close,.ui-bottom-sheet-content',
+)
 
-const props = withDefaults(defineProps<BottomSheetProps>(), {
-  dismissible: true,
-  width: 'full',
-  fullScreen: false,
-  scrollFade: true,
-  closeOnEsc: true,
-  closeOnOverlay: true,
-  modal: true,
-  closeOnHistoryBack: false,
-  motion: undefined,
-})
+const props = withDefaults(
+  defineProps<
+    BottomSheetProps & {
+      /** Whether the sheet is open. @default false */
+      open?: boolean
+      /** Read to tell a `v-model:open` from a starting value. */
+      'onUpdate:open'?: (value: boolean) => void
+    } & /* @vue-ignore */ ElementAttrs<'title' | 'width'>
+  >(),
+  {
+    open: undefined,
+    dismissible: true,
+    width: 'full',
+    fullScreen: false,
+    scrollFade: true,
+    closeOnEsc: true,
+    closeOnOverlay: true,
+    modal: true,
+    closeOnHistoryBack: false,
+    motion: undefined,
+  },
+)
+const emit = defineEmits<{
+  /** Fires when `open` changes (`v-model:open`). */
+  'update:open': [value: boolean]
+}>()
+const open = useModelProp<boolean>(
+  props,
+  'open',
+  (value) => emit('update:open', value),
+  () => false,
+)
 
 const resolvedSnapPoints = computed<SheetSnapPoint[]>(
   () => props.snapPoints ?? (props.fullScreen ? [{ id: 'full', height: 1 }] : DEFAULT_SNAP_POINTS),
@@ -307,7 +336,7 @@ async function beforeClose(context: CloseContext<DialogCloseReason>) {
 }
 
 // The built-in look, played by the motion engine: the panel rises from below and goes back down,
-// its backdrop fading on the same curve. The engine moves `translate`; the drag owns `transform`.
+// its backdrop fading on the same timing. The engine moves `translate`; the drag owns `transform`.
 const DRAWER = { duration: 'var(--ui-duration-drawer)', easing: 'var(--ui-ease-drawer)' } as const
 const FADE = { duration: 'var(--ui-duration-drawer)', easing: 'var(--ui-ease-out)' } as const
 const DRAWER_EXIT = {
@@ -315,8 +344,8 @@ const DRAWER_EXIT = {
   easing: 'var(--ui-ease-drawer)',
 } as const
 // Every close leaves on one spring over what's left of the panel's height (your `motion.spring`,
-// or a fling's): a flick carries on at the finger's speed, the X or Escape start from rest. The
-// backdrop rides the same spring, so the two leave together.
+// the app's, or a fling's): a flick carries on at the finger's speed, the X or Escape start from
+// rest. The backdrop rides the same spring, so the two leave together.
 // What's left of the panel below the drag or snap point, measured as it starts to close: read
 // later, a closed panel is detached and measures 0.
 const leftAtClose = shallowRef<number | null>(null)
@@ -330,15 +359,27 @@ watch(
   },
   { flush: 'sync' },
 )
+const motionStyle = useMotionStyle()
+const motionSettings = inject(motionSettingsKey, undefined)
+// A style's `bottomSheet` key, under your own `motion`: sheets styled apart from the `dialog` key.
+const ownMotion = computed(() =>
+  overStyleKey<DialogMotion>(motionStyle?.value?.bottomSheet, props.motion),
+)
 const sheetLook = computed<DialogMotion>(() => {
   const speed = Math.max(0, velocityAtClose.value)
-  const yours = typeof props.motion === 'object' ? (props.motion.spring as Spring) : undefined
+  const own = typeof ownMotion.value === 'object' ? (ownMotion.value.spring as Spring) : undefined
+  // As a Dialog's: yours, the style's `bottomSheet` then `dialog` key, the style's, then the app's.
+  const style = motionStyle?.value
+  const styled = springOf(own ?? (style?.dialog?.spring as Spring | undefined) ?? style?.spring)
+  const yours = styled ?? springOf(motionSettings?.value.spring)
   const left = leftAtClose.value
   const leave = left === null ? DRAWER_EXIT : flingTiming(left, speed, yours)
+  // The open rides that spring when one is set below the app; else the drawer tokens.
+  const rise = styled ? { spring: styled } : DRAWER
   return {
     initial: {
-      panel: { y: { value: '100%', ...DRAWER } },
-      overlay: { opacity: { value: 0, ...FADE } },
+      panel: { y: { value: '100%', ...rise } },
+      overlay: { opacity: { value: 0, ...(styled ? rise : FADE) } },
     },
     exit: {
       panel: { y: { value: left === null ? '100%' : `${left}px`, ...leave } },
@@ -349,7 +390,7 @@ const sheetLook = computed<DialogMotion>(() => {
 
 // Yours over the built-in look: your parts replace its parts; the rest (`linked`, `targets`) adds.
 const sheetMotion = computed<DialogMotion>(() => {
-  const yours = props.motion
+  const yours = ownMotion.value
   const look = sheetLook.value
   if (yours === false) return false
   if (typeof yours !== 'object' || typeof look !== 'object') return look
@@ -380,24 +421,24 @@ const panelPart = computed(() =>
     shownSize.value.fullScreen && 'ui-bottom-sheet-panel--full-screen',
   ),
 )
-const overlayPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.overlay, 'ui-bottom-sheet-overlay'),
-)
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    overlay: resolveUiPart(cx, ui?.overlay, 'ui-bottom-sheet-overlay'),
+    handleZone: resolveUiPart(cx, ui?.handleZone, 'ui-bottom-sheet-handle-zone'),
+    handle: resolveUiPart(cx, ui?.handle, 'ui-bottom-sheet-handle'),
+    header: resolveUiPart(cx, ui?.header, 'ui-bottom-sheet-header'),
+    title: resolveUiPart(cx, ui?.title, 'ui-bottom-sheet-title'),
+    close: resolveUiPart(cx, ui?.close, 'ui-bottom-sheet-close'),
+    content: resolveUiPart(cx, ui?.content, 'ui-bottom-sheet-content'),
+  }
+})
 const dialogUi = computed(() => ({
-  overlay: { class: overlayPart.value.class, style: overlayPart.value.style },
+  overlay: { class: uiParts.value.overlay.class, style: uiParts.value.overlay.style },
   panel: { class: panelPart.value.class, style: panelPart.value.style },
   body: 'ui-bottom-sheet-body',
 }))
-const handleZonePart = computed(() =>
-  resolveUiPart(cx, themedUi()?.handleZone, 'ui-bottom-sheet-handle-zone'),
-)
-const handlePart = computed(() => resolveUiPart(cx, themedUi()?.handle, 'ui-bottom-sheet-handle'))
-const headerPart = computed(() => resolveUiPart(cx, themedUi()?.header, 'ui-bottom-sheet-header'))
-const titlePart = computed(() => resolveUiPart(cx, themedUi()?.title, 'ui-bottom-sheet-title'))
-const closePart = computed(() => resolveUiPart(cx, themedUi()?.close, 'ui-bottom-sheet-close'))
-const contentPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.content, 'ui-bottom-sheet-content'),
-)
 
 defineExpose({
   /** Panel element (null while closed). */

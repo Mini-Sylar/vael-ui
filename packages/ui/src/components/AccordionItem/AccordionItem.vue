@@ -62,6 +62,7 @@
 
 <!-- No beforeClose: panel always mounted (collapsed); data-state + motion={false} + exposed panelEl/chevronEl for exit animation -->
 <script setup lang="ts">
+import type { ElementAttrs } from '../../attrs'
 import './AccordionItem.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
@@ -77,26 +78,28 @@ import { useStateMotion } from '../../motion/useStateMotion'
 defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
-const props = defineProps<{
-  /** Identifies the item in the parent `Accordion`'s value. */
-  value: string
-  /** Trigger text; the `#trigger` slot replaces it. */
-  title?: string
-  /** Disables the trigger so the item can't be toggled. */
-  disabled?: boolean
-  /** Overrides the parent `Accordion`'s `headingLevel` for this item. */
-  headingLevel?: 1 | 2 | 3 | 4 | 5 | 6
-  /** Class and style overrides for each part. */
-  ui?: Partial<{
-    item: UiPartValue
-    header: UiPartValue
-    trigger: UiPartValue
-    panel: UiPartValue
-    body: UiPartValue
-    /** The chevron at the end of the trigger. */
-    chevron: UiPartValue
-  }>
-}>()
+const props = defineProps<
+  {
+    /** Identifies the item in the parent `Accordion`'s value. */
+    value: string
+    /** Trigger text; the `#trigger` slot replaces it. */
+    title?: string
+    /** Disables the trigger so the item can't be toggled. */
+    disabled?: boolean
+    /** Overrides the parent `Accordion`'s `headingLevel` for this item. */
+    headingLevel?: 1 | 2 | 3 | 4 | 5 | 6
+    /** Class and style overrides for each part. */
+    ui?: Partial<{
+      item: UiPartValue
+      header: UiPartValue
+      trigger: UiPartValue
+      panel: UiPartValue
+      body: UiPartValue
+      /** The chevron at the end of the trigger. */
+      chevron: UiPartValue
+    }>
+  } & /* @vue-ignore */ ElementAttrs<'disabled' | 'title' | 'value'>
+>()
 
 defineSlots<{
   /** Panel content. */
@@ -131,6 +134,8 @@ const {
   state: collapseState,
   findable,
 } = useCollapse(isOpenValue, {
+  // The template reads it (aria-expanded), so a re-render shows each change.
+  rendered: true,
   el: panel,
   motion: ctx.motion,
   handOff: ctx.handOff,

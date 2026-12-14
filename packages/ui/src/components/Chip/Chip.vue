@@ -7,12 +7,12 @@
     v-bind="attrs"
     @keydown="onKeydown"
   >
-    <span :class="labelPart.class" :style="labelPart.style"><slot>{{ label }}</slot></span>
+    <span :class="uiParts.label.class" :style="uiParts.label.style"><slot>{{ label }}</slot></span>
     <button
       v-if="removable"
       type="button"
-      :class="removePart.class"
-      :style="removePart.style"
+      :class="uiParts.remove.class"
+      :style="uiParts.remove.style"
       :aria-label="label ? `${messages.chip.remove} ${label}` : messages.chip.remove"
       :tabindex="pointerOnly ? -1 : undefined"
       :aria-hidden="pointerOnly || undefined"
@@ -46,6 +46,7 @@ export const chipFocusFallbackKey: InjectionKey<() => HTMLElement | null | undef
 
 <!-- Small reusable pill; remove button stops propagation to avoid toggling parent trigger -->
 <script setup lang="ts">
+import type { ElementAttrs } from '../../attrs'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
@@ -71,20 +72,22 @@ defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
 const rawProps = withDefaults(
-  defineProps<{
-    /** Label text. Also names the remove button, so pass it even when using the default slot. */
-    label?: string
-    /** Shows a remove button that fires `@remove`. @default false */
-    removable?: boolean
-    /** Disables the remove button. @default false */
-    disabled?: boolean
-    /** Chip size. @default 'md' */
-    size?: 'sm' | 'md'
-    /** Class and style overrides for each part. */
-    ui?: Partial<{ root: UiPartValue; label: UiPartValue; remove: UiPartValue }>
-    /** How it moves: its appearance (`{ initial: { root: { opacity: 0, scale: 0.9 } } }`) and its press states (`{ states: { active: { root: { scale: '0.96' } } } }`). `false` turns its own animation off. */
-    motion?: ChipMotion
-  }>(),
+  defineProps<
+    {
+      /** Label text. Also names the remove button, so pass it even when using the default slot. */
+      label?: string
+      /** Shows a remove button that fires `@remove`. @default false */
+      removable?: boolean
+      /** Disables the remove button. @default false */
+      disabled?: boolean
+      /** Chip size. @default 'md' */
+      size?: 'sm' | 'md'
+      /** Class and style overrides for each part. */
+      ui?: Partial<{ root: UiPartValue; label: UiPartValue; remove: UiPartValue }>
+      /** How it moves: its appearance (`{ initial: { root: { opacity: 0, scale: 0.9 } } }`) and its press states (`{ states: { active: { root: { scale: '0.96' } } } }`). `false` turns its own animation off. */
+      motion?: ChipMotion
+    } & /* @vue-ignore */ ElementAttrs<'disabled' | 'size'>
+  >(),
   {
     removable: false,
     disabled: false,
@@ -199,8 +202,14 @@ const rootPart = computed(() =>
     props.removable && 'ui-chip--removable',
   ),
 )
-const labelPart = computed(() => resolveUiPart(cx, themedUi()?.label, 'ui-chip-label'))
-const removePart = computed(() => resolveUiPart(cx, themedUi()?.remove, 'ui-chip-remove'))
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    label: resolveUiPart(cx, ui?.label, 'ui-chip-label'),
+    remove: resolveUiPart(cx, ui?.remove, 'ui-chip-remove'),
+  }
+})
 
 defineExpose({
   /** Root element. */

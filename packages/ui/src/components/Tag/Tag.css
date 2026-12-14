@@ -34,6 +34,9 @@
 
   .ui-tag-label {
     display: inline-block;
+    /* Room for the accents and descenders a truncated label clips; the margin gives it back. */
+    padding-block: 0.35em;
+    margin-block: -0.35em;
     transform: translateY(0.04em);
   }
   @supports (text-box-trim: trim-both) {

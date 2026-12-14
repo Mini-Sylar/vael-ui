@@ -50,7 +50,9 @@
         :aria-sort="col.sortable ? sortAriaValue(col) : undefined"
         :data-column-field="String(col.field)"
         :data-dragging="draggingColumn === col.field || undefined"
-        :aria-roledescription="isColumnReorderable(col) ? 'draggable column' : undefined"
+        :aria-roledescription="
+          isColumnReorderable(col) ? messages.dataTable.columnRoleDescription : undefined
+        "
         :tabindex="headerTabStop(col) ? 0 : undefined"
         :aria-keyshortcuts="headerTabStop(col) ? MOVE_KEYS : undefined"
         @pointerdown="isColumnReorderable(col) && onColumnPointerdown($event, col.field as string)"

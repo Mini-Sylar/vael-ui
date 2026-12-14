@@ -10,23 +10,24 @@
   >
     <span
       v-if="$slots.default"
-      :class="linePart.class"
-      :style="linePart.style"
+      :class="uiParts.line.class"
+      :style="uiParts.line.style"
       aria-hidden="true"
     />
-    <span v-if="$slots.default" :id="textId" :class="textPart.class" :style="textPart.style"
+    <span v-if="$slots.default" :id="textId" :class="uiParts.text.class" :style="uiParts.text.style"
       ><slot
     /></span>
     <span
       v-if="$slots.default"
-      :class="linePart.class"
-      :style="linePart.style"
+      :class="uiParts.line.class"
+      :style="uiParts.line.style"
       aria-hidden="true"
     />
   </div>
 </template>
 
 <script setup lang="ts">
+import type { ElementAttrs } from '../../attrs'
 import './Separator.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
@@ -45,14 +46,16 @@ const root = useTemplateRef<HTMLElement>('root')
 const textId = useId()
 
 const props = withDefaults(
-  defineProps<{
-    /** Draws a horizontal or vertical line. @default 'horizontal' */
-    orientation?: 'horizontal' | 'vertical'
-    /** Class and style overrides for each part. */
-    ui?: Partial<{ root: UiPartValue; line: UiPartValue; text: UiPartValue }>
-    /** How it moves: its appearance, like the lines drawing out from a label (`{ initial: { line: { scale: '0 1' } } }`). `false` turns its own animation off. */
-    motion?: SeparatorMotion
-  }>(),
+  defineProps<
+    {
+      /** Draws a horizontal or vertical line. @default 'horizontal' */
+      orientation?: 'horizontal' | 'vertical'
+      /** Class and style overrides for each part. */
+      ui?: Partial<{ root: UiPartValue; line: UiPartValue; text: UiPartValue }>
+      /** How it moves: its appearance, like the lines drawing out from a label (`{ initial: { line: { scale: '0 1' } } }`). `false` turns its own animation off. */
+      motion?: SeparatorMotion
+    } & /* @vue-ignore */ ElementAttrs
+  >(),
   {
     orientation: 'horizontal',
     // Absent must read as unset, not `false` (Vue's boolean casting would turn motion off).
@@ -84,8 +87,14 @@ const themedUi = useThemedUi(
 const rootPart = computed(() =>
   resolveUiPart(cx, themedUi()?.root, 'ui-separator', `ui-separator--${props.orientation}`),
 )
-const linePart = computed(() => resolveUiPart(cx, themedUi()?.line, 'ui-separator-line'))
-const textPart = computed(() => resolveUiPart(cx, themedUi()?.text, 'ui-separator-text'))
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    line: resolveUiPart(cx, ui?.line, 'ui-separator-line'),
+    text: resolveUiPart(cx, ui?.text, 'ui-separator-text'),
+  }
+})
 
 defineExpose({
   /** Root element. */

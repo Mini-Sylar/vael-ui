@@ -66,9 +66,11 @@ function start(el: HTMLElement, options: HoverIndicatorOptions, enabled: Shallow
     .filter(Boolean)
     .join(' ')
   indicator.setAttribute('aria-hidden', 'true')
+  // Hidden until the first highlight: a ring of your own on a 0×0 box would show as a dot.
+  indicator.style.opacity = '0'
   el.prepend(indicator)
   el.classList.add('ui-hover-list')
-  const overflow = getComputedStyle(el)[horizontal ? 'overflowX' : 'overflowY']
+  if (horizontal) el.classList.add('ui-hover-list--inline')
   const scope = effectScope(true)
   scope.run(() => {
     const { style } = useHoverIndicator(shallowRef(el), {
@@ -76,8 +78,14 @@ function start(el: HTMLElement, options: HoverIndicatorOptions, enabled: Shallow
       indicatorEl: shallowRef(indicator),
       scope: options.scope,
       orientation: options.orientation,
-      // A list that scrolls itself carries the highlight in its scrolled coordinates.
-      scroller: options.scroller ?? (overflow === 'auto' || overflow === 'scroll'),
+      // A list that scrolls itself carries the highlight in its scrolled coordinates. Asked on the
+      // first highlight: a list mounting (a page swap) reads no style.
+      scroller:
+        options.scroller ??
+        (() => {
+          const overflow = getComputedStyle(el)[horizontal ? 'overflowX' : 'overflowY']
+          return overflow === 'auto' || overflow === 'scroll'
+        }),
       group: options.group,
       enabled,
     })
@@ -94,7 +102,7 @@ function start(el: HTMLElement, options: HoverIndicatorOptions, enabled: Shallow
   return () => {
     scope.stop()
     indicator.remove()
-    el.classList.remove('ui-hover-list')
+    el.classList.remove('ui-hover-list', 'ui-hover-list--inline')
   }
 }
 

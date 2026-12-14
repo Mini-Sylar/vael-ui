@@ -36,7 +36,7 @@ test('AvatarGroup: a keyed avatar you remove goes through your `leave`', async (
   render(
     () =>
       h(AvatarGroup as never, { motion: leaving(left, 'avatar') }, () =>
-        people.value.map((name) => h(Avatar as never, { key: name, fallback: name })),
+        people.value.map((name) => h(Avatar as never, { key: name, name })),
       ),
     { global },
   )

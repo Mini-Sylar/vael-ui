@@ -1,5 +1,6 @@
 import { inject, normalizeClass } from 'vue'
 import type { InjectionKey, StyleValue } from 'vue'
+import { warnUnknownAttrs } from './composables/warnUnknownAttrs'
 
 /**
  * Optional class post-processor, e.g. `twMerge` from `tailwind-merge`.
@@ -36,9 +37,12 @@ export type UiPartValue = string | { class?: UiPartClass; style?: UiPartStyle }
  * the injected merger when one is provided.
  */
 export function useClassMerge(): (...classes: ClassValue[]) => string {
+  if (process.env.NODE_ENV !== 'production') warnUnknownAttrs()
   const merger = inject(classMergerKey, undefined)
+  // Joined by hand: called for every part on every render, so no array is made for it.
   return (...classes: ClassValue[]) => {
-    const joined = classes.filter(Boolean).join(' ')
+    let joined = ''
+    for (const value of classes) if (value) joined = joined ? `${joined} ${value}` : String(value)
     return merger ? merger(joined) : joined
   }
 }

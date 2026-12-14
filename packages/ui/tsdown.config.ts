@@ -9,6 +9,9 @@ export default defineConfig({
     'resolver/index': './src/resolver/index.ts',
     'nuxt/index': './src/nuxt/index.ts',
     ...collectBarrelEntries('./src/index.ts', process.cwd()),
+    // vael-ui/chart: built on an optional peer, so not in the barrel.
+    chart: './src/chart.ts',
+    ...collectBarrelEntries('./src/chart.ts', process.cwd()),
     // vael-ui/motion, each of its modules its own file too.
     'motion/index': './src/motion/index.ts',
     ...collectBarrelEntries('./src/motion/index.ts', process.cwd(), 'motion/'),

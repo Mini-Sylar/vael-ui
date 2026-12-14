@@ -1,161 +1,43 @@
 <template>
   <span
-    v-if="$slots.trigger && openOnTriggerClick"
+    v-if="$slots.trigger && (openOnTriggerClick || openOnTriggerHover)"
     ref="triggerWrapper"
     class="ui-popover-trigger"
-    @click="toggle"
+    @click="openOnTriggerClick && toggle($event)"
+    @pointerdown="warm"
+    @pointerenter="onHover"
+    @pointerleave="onHover"
+    @focusin="onHover"
+    @focusout="onHover"
   >
-    <slot name="trigger" :open="open" :setTriggerEl="setTriggerEl" />
+    <slot name="trigger" v-bind="triggerProps" />
   </span>
-  <slot v-else-if="$slots.trigger" name="trigger" :open="open" :setTriggerEl="setTriggerEl" />
-  <Teleport v-if="panelMounted" :to="teleportTarget">
-    <Transition
-      name="ui-popover"
-      appear
-      v-bind="motionHooks"
-      :css="!forceMount && motionTransition.css !== false"
-    >
-      <div
-        v-if="forceMount || open"
-        v-show="open"
-        ref="positioner"
-        :class="positionerPart.class"
-        :style="[positionerStyle, { zIndex }, positionerPart.style]"
-        :data-ui-theme="themeScope"
-        :data-state="isClosing ? 'closing' : 'open'"
-        :data-side="resolvedSide"
-        :data-align="resolvedAlign"
-      >
-        <div
-          v-if="surface"
-          ref="surfaceLayer"
-          class="ui-popover-surface"
-          aria-hidden="true"
-          :style="surface as StyleValue"
-        >
-          <span ref="surfacePill" class="ui-popover-surface-shape" />
-          <span ref="surfaceBlob" class="ui-popover-surface-shape" />
-        </div>
-        <div
-          :id="panelId"
-          ref="panel"
-          data-ui-presence
-          :class="panelPart.class"
-          :style="[{ transformOrigin }, panelWidthStyle(props.panelWidth), panelPart.style]"
-          v-bind="panelAttrs"
-        >
-          <div class="ui-popover-body" :style="bodyStyle" v-scroll-mask="scrollFade">
-            <!-- `swap`: one keyed root inside; the old view leaves as the new one comes in. -->
-            <Transition
-              v-if="motion.resolved.value.swap"
-              :css="false"
-              :mode="motion.resolved.value.swap === 'wait' ? 'out-in' : undefined"
-              @enter="motion.swap.onEnter"
-              @leave="motion.swap.onLeave"
-            >
-              <slot
-                :close="close"
-                :open="open"
-                :isClosing="isClosing"
-                :cancelClose="cancelClose"
-                :panelEl="panelEl"
-                :placement="placement"
-                :target="target"
-                :phase="phase"
-              />
-            </Transition>
-            <slot
-              v-else
-              :close="close"
-              :open="open"
-              :isClosing="isClosing"
-              :cancelClose="cancelClose"
-              :panelEl="panelEl"
-              :placement="placement"
-              :target="target"
-              :phase="phase"
-            />
-          </div>
-        </div>
-      </div>
-    </Transition>
-  </Teleport>
+  <slot v-else-if="$slots.trigger" name="trigger" v-bind="triggerProps" />
+  <!-- The panel sets up on the first open: closed, a Popover costs its trigger, not a popover. -->
+  <PopoverPanel
+    v-if="mounted"
+    ref="panel"
+    v-bind="{ ...$attrs, ...panelProps }"
+    :model="model"
+    :anchor="triggerElRef"
+    :panel-id="panelId"
+    :trigger-id="triggerId"
+    :scope-el="container"
+    :hover-handler="onHover"
+    @open-change="
+      (value: boolean, details: PopoverOpenChangeDetails) => emit('open-change', value, details)
+    "
+    @after-enter="emit('after-enter')"
+    @after-leave="emit('after-leave')"
+  >
+    <template v-if="$slots.default" #default="slotProps"><slot v-bind="slotProps" /></template>
+  </PopoverPanel>
 </template>
 
 <script lang="ts">
-import { panelWidthStyle } from '../../composables/panelWidth'
-import type { PanelWidth } from '../../composables/panelWidth'
-import type { Placement, Side } from '@floating-ui/dom'
-import type { MotionPhase } from '../../motion/types'
-import type { Align } from '../../composables/useFloatingPosition'
-import type { UiPartValue } from '../../classes'
-
-export type PopoverSide = Side
-export type PopoverAlign = Align
-
-/** Anything a template ref can resolve to — a plain element, or a component exposing `.el` (Button's convention). */
-type TriggerRef = HTMLElement | { el: HTMLElement | null } | null | undefined
-
-export interface PopoverProps {
-  /** External trigger ref: a raw element or a component that exposes `el`. Use `#trigger` if the trigger can live here. */
-  triggerEl?: TriggerRef
-  /** Which side of the trigger the panel opens on. @default 'bottom' */
-  side?: PopoverSide
-  /** How the panel aligns against the trigger along that side. @default 'center' */
-  align?: PopoverAlign
-  /** Gap between the trigger and the panel, in pixels. @default 8 */
-  sideOffset?: number
-  /** Shifts the panel along the alignment axis, in pixels. @default 0 */
-  alignOffset?: number
-  /**
-   * The panel's width: `'trigger'` for at least its trigger's width, or a width in px or any CSS
-   * length (`'20rem'`). Unset, it fits its content.
-   */
-  panelWidth?: PanelWidth
-  /** Escape key closes the panel. @default true */
-  closeOnEsc?: boolean
-  /** Clicking outside the panel closes it. @default true */
-  closeOnOutside?: boolean
-  /** Runs before the panel closes. Return `true` to close it, `false` to keep it open, or a promise of either, like `() => confirmAction(…).result`. The panel stays open while the promise is pending. */
-  beforeClose?: BeforeClose<PopoverCloseReason>
-  /** Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. vael-ui then leaves its motion to you. @default false */
-  forceMount?: boolean
-  /**
-   * How it moves: `false` for instantly, `{ spring }` to retime the built-in motion, states by part
-   * (`initial: { panel: { … } }`), your `targets`, or `enter`/`leave` hooks for a library.
-   * Unset, it follows the nearest ConfigProvider's style.
-   */
-  motion?: PopoverMotion
-  /** Teleport target: a CSS selector or element. Wins over `container` either way. */
-  teleportTo?: string | HTMLElement
-  /** Scopes the popover to an element. It teleports there instead of `body`, and its Escape handling
-   * stays within it. Omit it for a page-level popover. */
-  container?: DOMTarget
-  /**
-   * Masks the panel's top/bottom edge as its content scrolls under it, signaling there's more.
-   * @default true
-   */
-  scrollFade?: boolean
-  /** Clicking the `#trigger` slot toggles `open`, and the popover finds the trigger element itself
-   * (no `setTriggerEl` needed). Otherwise you drive `open` yourself.
-   * @default false
-   */
-  openOnTriggerClick?: boolean
-  /** Class and style overrides for each part. */
-  ui?: Partial<{ positioner: UiPartValue; panel: UiPartValue }>
-}
-
-/** What a template ref to Popover gives you; Popover is generic, so `InstanceType<typeof Popover>` can't. */
-export interface PopoverExposed {
-  panelEl: HTMLElement | null
-  phase: MotionPhase
-  positionerEl: HTMLElement | null
-  placement: Placement
-  positionerStyle: Record<string, string>
-  isClosing: boolean
-  close: () => void
-  cancelClose: () => void
-}
+// Import then export: the Vapor generator rewrites import paths, not export-from ones.
+import type { PopoverAlign, PopoverExposed, PopoverProps, PopoverSide } from './popoverTypes'
+export type { PopoverAlign, PopoverExposed, PopoverProps, PopoverSide }
 </script>
 
 <!--
@@ -165,43 +47,35 @@ export interface PopoverExposed {
 -->
 <!-- Generic over your target names, so `target('…')` autocompletes from `motion.targets`. -->
 <script setup lang="ts" generic="N extends string = string">
-import type { PopoverCloseReason } from '../../composables/usePopover'
-import type { BeforeClose } from '../../motion/types'
-import './Popover.css'
-import '../shared/tokens.css'
-import '../../motion/timing.css'
+import type { ElementAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
 import {
   computed,
-  inject,
+  onBeforeUnmount,
+  onMounted,
   shallowRef,
-  useAttrs,
   useId,
   useTemplateRef,
   watch,
   watchEffect,
 } from 'vue'
-import { useAttrListeners } from '../../composables/forwardedListeners'
-import type { ComponentPublicInstance, StyleValue } from 'vue'
-import { usePopover } from '../../composables/usePopover'
-import type { PopoverOpenChangeDetails } from '../../composables/usePopover'
+import type { ComponentPublicInstance } from 'vue'
+import PopoverPanel from './PopoverPanel.vue'
+import type { PopoverCloseReason, PopoverOpenChangeDetails } from '../../composables/usePopover'
 import {
   elementOf,
-  useDOMTarget,
   resolvePastDisplayContents,
-  type DOMTarget,
+  useDOMTarget,
+  withoutModel,
 } from '../../composables/dom'
-import { useClassMerge, resolveUiPart } from '../../classes'
-import { themeScopeKey, useThemedUi } from '../../theme'
-import { vScrollMask } from '../../directives/vScrollMask'
-import { useComponentMotion } from '../../motion/useComponentMotion'
-import { loadSurface } from '../../composables/lazyParts'
-import { whenPlaced } from '../../composables/useSelectPanelMotion'
-import type { MotionRef, PopoverMotion } from '../../motion/types'
+import { useOwnerScope, useRootScope } from '../../composables/ownerScope'
+import { HIDDEN_STYLE, loadFloatingUi } from '../../composables/useFloatingPosition'
+import { loadPopoverHover } from '../../composables/lazyParts'
+import type { PopoverHover } from '../../composables/popoverHover'
+import type { MotionPhase, MotionRef, PopoverMotion } from '../../motion/types'
+import type { Placement } from '@floating-ui/dom'
 
 defineOptions({ inheritAttrs: false })
-
-/** Whether the popover is open. @default false */
-const open = defineModel<boolean>('open', { default: false })
 
 const props = withDefaults(
   defineProps<
@@ -212,9 +86,15 @@ const props = withDefaults(
        * Unset, it follows the nearest ConfigProvider's style.
        */
       motion?: PopoverMotion<N>
-    }
+    } & {
+      /** Whether the popover is open. @default false */
+      open?: boolean
+      /** Read to tell a `v-model:open` from a starting value. */
+      'onUpdate:open'?: (value: boolean) => void
+    } & /* @vue-ignore */ ElementAttrs
   >(),
   {
+    open: undefined,
     // Unset means "follow the app"; without this Vue would read a missing boolean prop as false.
     motion: undefined,
     side: 'bottom',
@@ -223,10 +103,20 @@ const props = withDefaults(
     alignOffset: 0,
     closeOnEsc: true,
     closeOnOutside: true,
+    closeOnHistoryBack: false,
     forceMount: false,
     scrollFade: true,
     openOnTriggerClick: false,
+    openOnTriggerHover: false,
+    openDelay: 500,
+    closeDelay: 300,
   },
+)
+const open = useModelProp<boolean>(
+  props,
+  'open',
+  (value) => emit('update:open', value),
+  () => false,
 )
 
 const emit = defineEmits<{
@@ -236,6 +126,8 @@ const emit = defineEmits<{
   'after-enter': []
   /** Fires once it has finished closing. */
   'after-leave': []
+  /** Fires when `open` changes (`v-model:open`). */
+  'update:open': [value: boolean]
 }>()
 
 defineSlots<{
@@ -259,12 +151,66 @@ defineSlots<{
   }): unknown
 }>()
 
-const unwrapEl = elementOf
+// Vapor's v-if fragment hides the panel from this component: hand the owner's scoped-CSS ids down.
+useOwnerScope()
+
+// Fetched at mount, as when the panel set up then, so the first open doesn't wait for it.
+if (typeof window !== 'undefined') void loadFloatingUi()
+
+const panel = useTemplateRef<
+  PopoverExposed & {
+    requestClose: (reason: PopoverCloseReason, event?: Event) => void
+  }
+>('panel')
+let everOpened = false
+// Set up, still closed, once the pointer or focus reaches the trigger: the click then opens at once.
+const warmed = shallowRef(false)
+const warm = () => (warmed.value = true)
+// Or in idle time after mount, for a click with no hover first (touch).
+let idleId: number | undefined
+onMounted(() => {
+  const idle = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 200))
+  idleId = idle(warm) as number
+})
+onBeforeUnmount(() => {
+  if (idleId !== undefined) (window.cancelIdleCallback ?? clearTimeout)(idleId)
+})
+const mounted = computed(() => (everOpened ||= open.value || props.forceMount || warmed.value))
+// Nothing below reads `open` in this render, so opening re-renders the panel only.
+const model = { open }
+const panelProps = computed(() => withoutModel(props))
+const positionerEl = computed(() => panel.value?.positionerEl ?? null)
+const requestClose = (reason: PopoverCloseReason, event?: Event) =>
+  panel.value?.requestClose(reason, event)
 
 const slotTriggerEl = shallowRef<Element | ComponentPublicInstance<any> | null>(null)
 function setTriggerEl(el: Element | ComponentPublicInstance<any> | null) {
   slotTriggerEl.value = el
 }
+const triggerProps = {
+  get open() {
+    return open.value
+  },
+  setTriggerEl,
+}
+
+// openOnTriggerHover's timers load with a Popover that has it, as it's set up (popoverHover.ts).
+let hover: PopoverHover | undefined
+let hoverReady: Promise<unknown> | undefined
+const loadHover = () =>
+  (hoverReady ??= loadPopoverHover().then(
+    (kit) =>
+      (hover = kit.createPopoverHover(open, props, requestClose, triggerWrapper, positionerEl)),
+  ))
+if (props.openOnTriggerHover) loadHover()
+// Events from before it arrived replay in order once it has.
+function onHover(event: Event) {
+  if (event.type === 'pointerenter' || event.type === 'focusin') warm()
+  if (!props.openOnTriggerHover) return
+  if (hover) hover.on(event)
+  else void loadHover().then(() => hover!.on(event))
+}
+onBeforeUnmount(() => hover?.stop())
 
 function toggle(event: MouseEvent) {
   // Closing from the trigger runs @open-change and beforeClose like any other close.
@@ -276,244 +222,94 @@ function toggle(event: MouseEvent) {
 // MutationObserver mechanism Menu uses for its own auto-managed #trigger slot, since
 // .ui-popover-trigger is `display: contents` and has no rect of its own to position against.
 const triggerWrapper = useTemplateRef<HTMLElement>('triggerWrapper')
-const resolvedWrapperEl = shallowRef<HTMLElement | null>(null)
-function refreshResolvedTrigger() {
-  resolvedWrapperEl.value = triggerWrapper.value
-    ? resolvePastDisplayContents(triggerWrapper.value)
-    : null
-}
+// Bumped when the wrapper's content changes, so the box is found again.
+const triggerVersion = shallowRef(0)
 watch(
   triggerWrapper,
   (el, _, onCleanup) => {
-    refreshResolvedTrigger()
     if (!el) return
-    const observer = new MutationObserver(refreshResolvedTrigger)
+    const observer = new MutationObserver(() => triggerVersion.value++)
     observer.observe(el, { childList: true, subtree: true })
     onCleanup(() => observer.disconnect())
   },
   { immediate: true },
 )
+// Finding the box reads layout, so it waits for the first open: a closed popover reads none.
+let triggerWanted = false
+const resolvedWrapperEl = computed(() => {
+  void triggerVersion.value
+  const el = triggerWrapper.value
+  if (!el || !(triggerWanted ||= open.value)) return null
+  return resolvePastDisplayContents(el)
+})
 
+// The popover finds and wires its own `#trigger`: on a click, a hover, or both.
+const wrapsTrigger = () => props.openOnTriggerClick || props.openOnTriggerHover
 const triggerElRef = computed<HTMLElement | null>(() => {
-  if (props.triggerEl !== undefined) return unwrapEl(props.triggerEl, 'Popover triggerEl')
-  if (props.openOnTriggerClick) return unwrapEl(slotTriggerEl.value) ?? resolvedWrapperEl.value
-  return unwrapEl(slotTriggerEl.value, 'Popover setTriggerEl')
+  if (props.triggerEl !== undefined) return elementOf(props.triggerEl, 'Popover triggerEl')
+  if (wrapsTrigger()) return elementOf(slotTriggerEl.value) ?? resolvedWrapperEl.value
+  return elementOf(slotTriggerEl.value, 'Popover setTriggerEl')
+})
+// Where the ARIA state goes: the wrapper is searched directly, no layout needed.
+const ariaTriggerRoot = computed<HTMLElement | null>(() => {
+  if (props.triggerEl !== undefined) return null
+  if (wrapsTrigger()) return elementOf(slotTriggerEl.value) ?? triggerWrapper.value
+  return triggerElRef.value
 })
 
-const positionerEl = useTemplateRef<HTMLElement>('positioner')
-const surfaceLayer = useTemplateRef<HTMLElement>('surfaceLayer')
-const surfacePill = useTemplateRef<HTMLElement>('surfacePill')
-const surfaceBlob = useTemplateRef<HTMLElement>('surfaceBlob')
-// Vue nulls refs as a close begins, before the leave: the blob must still follow the panel out.
-let lastBlob: HTMLElement | null = null
-watch(surfaceBlob, (el) => el && (lastBlob = el))
-const panelEl = useTemplateRef<HTMLElement>('panel')
-
-const motion = useComponentMotion({
-  name: 'Popover',
-  role: 'overlay',
-  key: 'popover',
-  mainPart: 'panel',
-  parts: () => ({ panel: panelEl.value }),
-  root: () => panelEl.value,
-  motion: () => props.motion,
-  // The built-in look as data, played by the CSS engine: it opens from a touch further than it
-  // closes to (the close should get out of the way), scaling from the trigger via the panel's own
-  // transform-origin, on the enter tokens. forceMount leaves the motion to you.
-  defaults: () => ({ panel: { opacity: 0, scale: '0.97' } }),
-  exitDefaults: () => ({ panel: { opacity: 0, scale: '0.99' } }),
-  timing: () => ({ duration: 'var(--ui-duration-enter)', easing: 'var(--ui-ease-out)' }),
-  owns: () => !props.forceMount,
-  // morph: 'trigger' grows from the trigger.
-  trigger: () => triggerElRef.value,
-  ready: placed,
-  mirror: () => (motion.resolved.value.surface ? lastBlob : null),
-  resizes: true,
-})
-const { target, phase } = motion
-// `surface`: a layer of shapes above the page and behind the panel: a pill on the trigger and a
-// blob that moves exactly as the panel does, both in the panel's colour, so they melt into one
-// shape under your filter. The trigger is cut out of the layer, so the real one shows through.
-// The panel goes clear while open: the blob is its body, and your filter never touches text.
-const surface = computed(() => motion.resolved.value.surface)
-// The panel's own colour while the blob stands in for it.
-const panelFill: { value?: string } = {}
-// Closed: the panel's own background and shadow again.
-watch(phase, (now) => {
-  if (now !== 'left' || !panelFill.value) return
-  panelFill.value = undefined
-  panelEl.value?.style.removeProperty('background')
-  panelEl.value?.style.removeProperty('box-shadow')
-})
-// The shapes' maths (motion/surface.ts) loads only for a popover with a `surface`, before it opens.
-let surfaceKit: typeof import('../../motion/surface') | undefined
-function measureSurface() {
-  surfaceKit?.measureSurface(
-    {
-      trigger: triggerElRef.value,
-      panel: panelEl.value,
-      positioner: positionerEl.value,
-      layer: surfaceLayer.value,
-      pill: surfacePill.value,
-      blob: surfaceBlob.value,
-    },
-    panelFill,
-  )
-}
-// Placed: floating-ui has put it where it opens. A panel that's never placed opens anyway.
-function placed(): Promise<void> {
-  return whenPlaced(() => positionerStyle.value.visibility === 'visible').then(() => {
-    if (!surface.value) return
-    return loadSurface().then((kit) => {
-      surfaceKit = kit
-      measureSurface()
-    })
-  })
-}
-const motionTransition = motion.transition
-// Whether this open's after-enter (or this close's after-leave) has been emitted.
-let told = false
-const motionHooks = computed(() => {
-  const { css: _css, ...hooks } = motionTransition.value
-  return {
-    ...hooks,
-    onBeforeEnter: (el: Element) => {
-      hooks.onBeforeEnter?.(el)
-      phase.value = 'entering'
-      told = false
-    },
-    // Once per open and per close: v-if and v-show each run an enter, and each calls this.
-    onAfterEnter: () => {
-      phase.value = 'entered'
-      if (!told) emit('after-enter')
-      told = true
-    },
-    onBeforeLeave: () => {
-      phase.value = 'leaving'
-      told = false
-    },
-    onAfterLeave: () => {
-      phase.value = 'left'
-      if (!told) emit('after-leave')
-      told = true
-    },
-  }
-})
-const attrs = useAttrs()
-const panelAttrs = useAttrListeners(
-  () => panelEl.value,
-  () => attrs,
-)
 const panelId = useId()
-
+// Named by our own #trigger, unless you name it yourself.
+const triggerId = shallowRef<string>()
 const TRIGGER_SELECTOR = 'button, a[href], [role="button"], [tabindex]'
 // Our own #trigger only: a `triggerEl` prop can point at anything (Tour aims
 // it at the highlighted element), which isn't a disclosure button.
 watchEffect(() => {
-  if (props.triggerEl !== undefined || !triggerElRef.value) return
-  const el = triggerElRef.value
+  void triggerVersion.value
+  const el = ariaTriggerRoot.value
+  if (!el) return
   const trigger = el.matches(TRIGGER_SELECTOR)
     ? el
     : el.querySelector<HTMLElement>(TRIGGER_SELECTOR)
   if (!trigger) return
+  if (!trigger.id) trigger.id = `${panelId}-trigger`
+  triggerId.value = trigger.id
   trigger.setAttribute('aria-expanded', String(open.value))
   if (open.value) trigger.setAttribute('aria-controls', panelId)
   else trigger.removeAttribute('aria-controls')
 })
-const cx = useClassMerge()
-const themedUi = useThemedUi(
-  (theme) => theme.popover,
-  () => props.ui,
-)
-const themeScope = inject(themeScopeKey, undefined)
+useRootScope(() => triggerWrapper.value)
 
-const { el: container } = useDOMTarget(() => props.container ?? null)
-// teleportTo has no default of its own, so an explicit teleportTo="body" is still
-// distinguishable from never setting it, and can win over container either way.
-const teleportTarget = computed<string | HTMLElement>(
-  () => props.teleportTo || container.value || 'body',
-)
+// A positioning context, or floating-ui's coordinates resolve against another ancestor.
+const { el: container } = useDOMTarget(() => props.container ?? null, true, true)
 
-// Positioner needs `container` to be a positioning context, or floating-ui's absolute
-// coordinates resolve against whatever ancestor is positioned instead — same trick
-// useDialog.ts uses for a contained Dialog's panel.
-watch(
-  container,
-  (el) => {
-    if (el && getComputedStyle(el).position === 'static') el.style.position = 'relative'
-  },
-  { immediate: true },
-)
-
-const {
-  positionerStyle,
-  placement,
-  transformOrigin,
-  maxHeight,
-  isClosing,
-  close,
-  requestClose,
-  cancelClose,
-  layerIndex,
-} = usePopover(open, {
-  tabIntoPanel: true,
-  triggerEl: triggerElRef,
-  positionerEl,
-  side: () => props.side,
-  align: () => props.align,
-  sideOffset: () => props.sideOffset,
-  alignOffset: () => props.alignOffset,
-  matchReferenceWidth: () => props.panelWidth === 'trigger',
-  closeOnEsc: () => props.closeOnEsc,
-  closeOnOutside: () => props.closeOnOutside,
-  beforeClose: () => props.beforeClose,
-  onOpenChange: (value, details) => emit('open-change', value, details),
-  scope: container,
-})
-// Moved while open (scroll, flip, shift): the shapes follow.
-watch(positionerStyle, () => open.value && measureSurface(), { flush: 'post' })
-
-// The panel's Teleport and Transition wait for the first open; closed, it skips them.
-let everShown = false
-const panelMounted = computed(() => (everShown ||= open.value || props.forceMount))
-
-// Same shared-layer-stack stacking Dialog uses (see Dialog.vue's rootStyle.zIndex) - deliberately --ui-z-dialog, not --ui-z-popover, so both families compare on one shared axis.
-const zIndex = computed(() => `calc(var(--ui-z-dialog, 50) + ${Math.max(0, layerIndex())})`)
-
-// v-scroll-mask on body (not panel) — panel's solid surface must sit behind fade.
-const bodyStyle = computed(() =>
-  maxHeight.value != null ? { maxHeight: `${maxHeight.value}px`, overflowY: 'auto' as const } : {},
-)
-
-const positionerPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.positioner, 'ui-popover-positioner'),
-)
-const panelPart = computed(() => resolveUiPart(cx, themedUi()?.panel, 'ui-popover-panel'))
-
-// Resolved placement (post-flip), not raw side/align props.
-const resolvedSide = computed(() => placement.value.split('-')[0] as PopoverSide)
-const resolvedAlign = computed<PopoverAlign>(() => {
-  const align = placement.value.split('-')[1]
-  return align === 'start' || align === 'end' ? align : 'center'
-})
-
-// Expose placement/positionerStyle reactively for anchored companion visuals (arrows, connectors).
 defineExpose({
   /** Panel element (`null` while closed). */
-  panelEl,
+  get panelEl(): HTMLElement | null {
+    return panel.value?.panelEl ?? null
+  },
   /** `'entering' | 'entered' | 'leaving' | 'left'`. */
-  phase,
+  get phase(): MotionPhase {
+    return panel.value?.phase ?? 'left'
+  },
   /** Positioning wrapper around the panel (`null` while closed). */
-  positionerEl,
+  get positionerEl(): HTMLElement | null {
+    return panel.value?.positionerEl ?? null
+  },
   /** Resolved placement after flipping, e.g. `'bottom-start'`. */
-  placement,
+  get placement(): Placement {
+    return panel.value?.placement ?? 'bottom'
+  },
   /** Computed position styles applied to the positioner. */
-  positionerStyle,
+  get positionerStyle(): Record<string, string> {
+    return panel.value?.positionerStyle ?? HIDDEN_STYLE
+  },
   /** `true` while a `beforeClose` close is pending. */
-  isClosing,
+  get isClosing(): boolean {
+    return panel.value?.isClosing ?? false
+  },
   /** Closes the panel, running `@open-change` and `beforeClose` first. */
-  close,
+  close: (): void => panel.value?.close(),
   /** Cancels a close pending in `beforeClose` and keeps the panel open. */
-  cancelClose,
+  cancelClose: (): void => panel.value?.cancelClose(),
 })
 </script>

@@ -15,14 +15,18 @@
       :style="hoverStyle"
       aria-hidden="true"
     />
-    <div v-if="slots.start || slots.default" :class="groupPart.class" :style="groupPart.style">
+    <div
+      v-if="slots.start || slots.default"
+      :class="uiParts.group.class"
+      :style="uiParts.group.style"
+    >
       <slot name="start" />
       <slot />
     </div>
-    <div v-if="slots.center" :class="groupPart.class" :style="groupPart.style">
+    <div v-if="slots.center" :class="uiParts.group.class" :style="uiParts.group.style">
       <slot name="center" />
     </div>
-    <div v-if="slots.end || hasOverflow" :class="groupPart.class" :style="groupPart.style">
+    <div v-if="slots.end || hasOverflow" :class="uiParts.group.class" :style="uiParts.group.style">
       <slot name="end" />
       <Menu
         v-if="hasOverflow"
@@ -33,8 +37,8 @@
           <button
             type="button"
             data-toolbar-ellipsis
-            :class="overflowTriggerPart.class"
-            :style="overflowTriggerPart.style"
+            :class="uiParts.overflowTrigger.class"
+            :style="uiParts.overflowTrigger.style"
             :aria-label="overflowLabel ?? messages.toolbar.more"
           >
             <span class="ui-toolbar-overflow-label">&hellip;</span>
@@ -47,6 +51,7 @@
 
 <!-- role="toolbar"; heterogeneous slot content with roving tabindex; three groups (start/center/end) handle overflow ellipsis placement -->
 <script setup lang="ts">
+import type { ElementAttrs } from '../../attrs'
 import './Toolbar.css'
 import '../shared/indicator.css'
 import { useHoverIndicator } from '../../composables/useHoverIndicator'
@@ -67,18 +72,24 @@ defineOptions({ inheritAttrs: false })
 const attrs = useAttrs()
 import Menu from '../Menu/Menu.vue'
 import type { MenuItemData } from '../Menu/Menu.vue'
+import { useOwnerScope } from '../../composables/ownerScope'
+
+// Hands a consumer's scoped CSS on to the teleported panel inside.
+useOwnerScope()
 
 const props = withDefaults(
-  defineProps<{
-    /** Lays the controls out in a row or a column; arrow keys follow the axis. @default 'horizontal' */
-    orientation?: 'horizontal' | 'vertical'
-    /** Accessible label for the overflow (`…`) menu button. @default 'More' */
-    overflowLabel?: string
-    /** Class and style overrides for each part. */
-    ui?: Partial<{ root: UiPartValue; group: UiPartValue; overflowTrigger: UiPartValue }>
-    /** How it moves: its appearance, control by control (`{ initial: { item: { opacity: 0, y: 4 } }, stagger: 0.03 }`), over `root`, `item` (each control in a group) and the hover `indicator`. `spring` retimes the indicator; `move` hands its moves to your own animation. `false` turns its own animation off. */
-    motion?: ToolbarMotion
-  }>(),
+  defineProps<
+    {
+      /** Lays the controls out in a row or a column; arrow keys follow the axis. @default 'horizontal' */
+      orientation?: 'horizontal' | 'vertical'
+      /** Accessible label for the overflow (`…`) menu button. @default 'More' */
+      overflowLabel?: string
+      /** Class and style overrides for each part. */
+      ui?: Partial<{ root: UiPartValue; group: UiPartValue; overflowTrigger: UiPartValue }>
+      /** How it moves: its appearance, control by control (`{ initial: { item: { opacity: 0, y: 4 } }, stagger: 0.03 }`), over `root`, `item` (each control in a group) and the hover `indicator`. `spring` retimes the indicator; `move` hands its moves to your own animation. `false` turns its own animation off. */
+      motion?: ToolbarMotion
+    } & /* @vue-ignore */ ElementAttrs
+  >(),
   // `motion`: absent must read as unset, not `false` (Vue's boolean casting would turn it off).
   { orientation: 'horizontal', overflowLabel: undefined, motion: undefined },
 )
@@ -140,10 +151,14 @@ const rootPart = computed(() =>
     hasOverflowCandidates.value && 'ui-toolbar--overflow',
   ),
 )
-const groupPart = computed(() => resolveUiPart(cx, themedUi()?.group, 'ui-toolbar-group'))
-const overflowTriggerPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.overflowTrigger, 'ui-toolbar-overflow-trigger'),
-)
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    group: resolveUiPart(cx, ui?.group, 'ui-toolbar-group'),
+    overflowTrigger: resolveUiPart(cx, ui?.overflowTrigger, 'ui-toolbar-overflow-trigger'),
+  }
+})
 
 // Menu items built from hidden children's labels; .click()s real element so handlers run as-is (can't re-render arbitrary slotted markup).
 // A toggle (aria-pressed) becomes a checkbox row. The DOM isn't reactive, so the rows are rebuilt

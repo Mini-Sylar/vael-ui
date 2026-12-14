@@ -54,3 +54,16 @@ test('animated (default) leaves the first paint still and pops only once the cou
   // A genuine change: the pop plays.
   expect(second).toHaveClass('ui-badge-content--animated')
 })
+
+test('Badge: the first render never pops, in any build; a count change does; motion false never does', async () => {
+  const screen = await render(Badge, { props: { count: 1 } })
+  const content = () => screen.container.querySelector<HTMLElement>('.ui-badge-content')!
+  expect(content()).not.toHaveClass('ui-badge-content--animated')
+  await screen.rerender({ count: 2 })
+  expect(content()).toHaveClass('ui-badge-content--animated')
+  const off = await render(Badge, { props: { count: 1, motion: false } })
+  await off.rerender({ count: 2, motion: false })
+  expect(off.container.querySelector('.ui-badge-content')).not.toHaveClass(
+    'ui-badge-content--animated',
+  )
+})

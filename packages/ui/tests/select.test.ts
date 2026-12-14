@@ -54,6 +54,27 @@ test('typeahead jumps the active option to the next label match', async () => {
   })
 })
 
+test('typing a letter on the closed trigger opens it on the first match', async () => {
+  const screen = await render(SelectFixture)
+  const trigger = screen.getByRole('combobox')
+  trigger.element().focus()
+  await userEvent.keyboard('d')
+  await expect.element(screen.getByTestId('open-state')).toHaveTextContent('open')
+  await vi.waitFor(() => {
+    const id = trigger.element().getAttribute('aria-activedescendant')
+    expect(document.getElementById(id!)?.textContent).toContain('Date')
+  })
+  await userEvent.keyboard('{Escape}')
+  await expect.element(screen.getByTestId('open-state')).toHaveTextContent('closed')
+  // The first option matches too: from nothing picked, it is the one.
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  await userEvent.keyboard('a')
+  await vi.waitFor(() => {
+    const id = trigger.element().getAttribute('aria-activedescendant')
+    expect(document.getElementById(id!)?.textContent).toContain('Apple')
+  })
+})
+
 test('Enter commits the active option and closes; multiple keeps it open and toggles aria-selected', async () => {
   const screen = await render(SelectFixture)
   const trigger = screen.getByRole('combobox')
@@ -414,14 +435,16 @@ test("filter is diacritic- and case-insensitive, matching Tree/Combobox's own be
   })
 })
 
-test('a filter query matching nothing falls back to the empty slot/text', async () => {
+test('a filter query matching nothing shows, in view, what was searched', async () => {
   const screen = await render(SelectFixture, { props: { filter: true } })
   await screen.getByRole('combobox').click()
   await expect.element(screen.getByRole('listbox')).toBeInTheDocument()
   const filterInput = document.querySelector<HTMLInputElement>('.ui-select-filter input')!
 
   await userEvent.type(filterInput, 'zzz')
-  await expect.element(screen.getByText('No options')).toBeInTheDocument()
+  await expect.element(screen.getByText('No results for "zzz"')).toBeInTheDocument()
+  // Seen, not only read out: a full row, not a clipped 1px box.
+  expect(document.querySelector<HTMLElement>('.ui-select-empty')!.offsetHeight).toBeGreaterThan(20)
 })
 
 test('a custom filter function replaces the built-in label match', async () => {
@@ -695,4 +718,60 @@ test('a Select that mounts with a value shows it at once, without crossfading fr
   )
   expect(await sawCrossfade('Pick a fruit', 'Banana')).toBe(false)
   expect(document.querySelector('.ui-select-value')?.textContent?.trim()).toBe('Banana')
+})
+
+test('Select: an item with value null is a real choice, picked and shown as such', async () => {
+  const Select = (await import('../src/components/Select/Select.vue')).default
+  const model = shallowRef<string | null>('ana')
+  await render(
+    () =>
+      h(Select as never, {
+        modelValue: model.value,
+        'onUpdate:modelValue': (v: string | null) => (model.value = v),
+        items: [
+          { value: null, label: 'Unassigned' },
+          { value: 'ana', label: 'Ana' },
+        ],
+      }),
+    { global: { stubs: { transition: false } } },
+  )
+  const trigger = document.querySelector<HTMLElement>('.ui-select-trigger')!
+  expect(trigger.textContent).toContain('Ana')
+  await userEvent.click(trigger)
+  const row = await vi.waitFor(() =>
+    [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((el) =>
+      el.textContent?.includes('Unassigned'),
+    )!,
+  )
+  await userEvent.click(row)
+  expect(model.value).toBeNull()
+  await vi.waitFor(() => expect(trigger.textContent).toContain('Unassigned'))
+})
+
+const items = [
+  { label: 'Ghana', value: 'gh', children: [{ label: 'Accra', value: 'acc' }] },
+  { label: 'Kenya', value: 'ke' },
+]
+
+test('Select: the trigger carries data-disabled, and variant="ghost" drops its border and background', async () => {
+  const screen = await render(() => [
+    h(Select as never, { items, disabled: true, 'aria-label': 'Off', 'data-testid': 'off' }),
+    h(Select as never, { items, variant: 'ghost', 'aria-label': 'Ghost' }),
+    h(Select as never, { items, 'aria-label': 'Plain' }),
+  ])
+  await vi.waitFor(() =>
+    expect(screen.container.querySelectorAll('.ui-select-trigger')).toHaveLength(3),
+  )
+  const [off, ghost, plain] = screen.container.querySelectorAll<HTMLElement>('.ui-select-trigger')
+  expect(off).toHaveAttribute('data-disabled')
+  expect(ghost).not.toHaveAttribute('data-disabled')
+  const look = (el: HTMLElement) => {
+    const style = getComputedStyle(el)
+    return [style.borderTopColor, style.backgroundColor, style.boxShadow]
+  }
+  expect(look(ghost!)).toEqual(['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', 'none'])
+  expect(look(plain!)[0]).not.toBe('rgba(0, 0, 0, 0)')
+  expect(look(plain!)[1]).not.toBe('rgba(0, 0, 0, 0)')
+  // The chevron stays.
+  expect(ghost!.querySelector('svg')).not.toBeNull()
 })

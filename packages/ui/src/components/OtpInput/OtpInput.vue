@@ -9,12 +9,12 @@
     @focusout="focusEvents.onFocusout"
     v-bind="rootAttrs"
   >
-    <div ref="cellsEl" class="ui-otp-cells" aria-hidden="true">
+    <div ref="cellsEl" :class="uiParts.cells.class" :style="uiParts.cells.style" aria-hidden="true">
       <template v-for="(cell, index) in cells" :key="index">
         <span
           v-if="groupStarts.has(index)"
-          :class="separatorPart.class"
-          :style="separatorPart.style"
+          :class="uiParts.separator.class"
+          :style="uiParts.separator.style"
         >
           <slot name="separator" :index="groupStarts.get(index)!">
             <span class="ui-otp-separator-dash" />
@@ -55,8 +55,8 @@
       ref="inputEl"
       :id="fieldControl.id"
       :type="mask ? 'password' : 'text'"
-      :class="inputPart.class"
-      :style="inputPart.style"
+      :class="uiParts.input.class"
+      :style="uiParts.input.style"
       :value="displayValue"
       :inputmode="type === 'numeric' ? 'numeric' : 'text'"
       autocomplete="one-time-code"
@@ -65,6 +65,7 @@
       spellcheck="false"
       :disabled="isDisabled"
       :name="name"
+      :form="formAttr(attrs)"
       :required="nativeRequired(attrs) || undefined"
       :aria-label="attrs['aria-label'] as string | undefined"
       :aria-labelledby="attrs['aria-labelledby'] as string | undefined"
@@ -82,6 +83,8 @@
 
 <!-- Invisible input for caret/paste handling; cellEls keyed on index (not char) to avoid remount on content change. -->
 <script setup lang="ts">
+import type { FormControlAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
 import './OtpInput.css'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
@@ -99,7 +102,7 @@ import {
 } from 'vue'
 import { useSlotPresence } from '../../composables/dom'
 import { useTabIndicator } from '../../composables/useTabIndicator'
-import { nativeRequired, useFieldControl } from '../../composables/useFieldControl'
+import { formAttr, nativeRequired, useFieldControl } from '../../composables/useFieldControl'
 import { omitAttrs, useFocusEvents } from '../../composables/forwardedListeners'
 import { focusIsFromKeyboard } from '../../composables/useFocusVisible'
 import { useFormReset } from '../../composables/useFormReset'
@@ -112,41 +115,48 @@ import type { OtpInputMotion } from '../../motion/types'
 defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
-/** Entered code. @default '' */
-const modelValue = defineModel<string>({ default: '' })
 
 const rawProps = withDefaults(
-  defineProps<{
-    /** Number of cells, and the maximum code length. @default 6 */
-    length?: number
-    /** Restricts input to digits or to alphanumeric characters. @default 'numeric' */
-    type?: 'numeric' | 'alphanumeric'
-    /** Shows a bullet instead of the entered character in every filled cell, and keeps screen readers from reading the code. @default false */
-    mask?: boolean
-    /** Disables the input and blocks interaction. A disabled parent Field also disables it. @default false */
-    disabled?: boolean
-    /** Standalone override; ORed with the nearest Field's `error` state. @default false */
-    invalid?: boolean
-    /** Control size. @default 'md' */
-    size?: 'sm' | 'md' | 'lg'
-    /** `'field'` draws one box around the whole code, like a phone's verification field, instead of a box per cell. @default 'cells' */
-    variant?: 'cells' | 'field'
-    /** One character shown in each empty cell, such as `0` or `•`. */
-    placeholder?: string
-    /** Native `name` on the input, for plain `<form>` submission. */
-    name?: string
-    /** Splits the cells into groups with a separator between them: a group size (`3` for `123-456`), or each group's size (`[3, 4]`). */
-    groups?: number | number[]
-    /** Animates its states, like a shake when the code is wrong: `{ states: { invalid: { root: { x: [0, -6, 6, -3, 0] } } } }`. */
-    motion?: OtpInputMotion
-    /** Class and style overrides for each part. */
-    ui?: Partial<{
-      root: UiPartValue
-      input: UiPartValue
-      cell: UiPartValue
-      separator: UiPartValue
-    }>
-  }>(),
+  defineProps<
+    {
+      /** Number of cells, and the maximum code length. @default 6 */
+      length?: number
+      /** Restricts input to digits or to alphanumeric characters. @default 'numeric' */
+      type?: 'numeric' | 'alphanumeric'
+      /** Shows a bullet instead of the entered character in every filled cell, and keeps screen readers from reading the code. @default false */
+      mask?: boolean
+      /** Disables the input and blocks interaction. A disabled parent Field also disables it. @default false */
+      disabled?: boolean
+      /** Standalone override; ORed with the nearest Field's `error` state. @default false */
+      invalid?: boolean
+      /** Control size. @default 'md' */
+      size?: 'sm' | 'md' | 'lg'
+      /** `'field'` draws one box around the whole code, like a phone's verification field, instead of a box per cell. @default 'cells' */
+      variant?: 'cells' | 'field'
+      /** One character shown in each empty cell, such as `0` or `•`. */
+      placeholder?: string
+      /** Native `name` on the input, for plain `<form>` submission. */
+      name?: string
+      /** Splits the cells into groups with a separator between them: a group size (`3` for `123-456`), or each group's size (`[3, 4]`). */
+      groups?: number | number[]
+      /** Animates its states, like a shake when the code is wrong: `{ states: { invalid: { root: { x: [0, -6, 6, -3, 0] } } } }`. */
+      motion?: OtpInputMotion
+      /** Class and style overrides for each part. */
+      ui?: Partial<{
+        root: UiPartValue
+        input: UiPartValue
+        /** The row that holds the cells and separators; set `gap` or `justifyContent` here. */
+        cells: UiPartValue
+        cell: UiPartValue
+        separator: UiPartValue
+      }>
+    } & {
+      /** Entered code. @default '' */
+      modelValue?: string
+      /** Read to tell a `v-model` from a starting value. */
+      'onUpdate:modelValue'?: (value: string) => void
+    } & /* @vue-ignore */ FormControlAttrs<'disabled' | 'name' | 'placeholder' | 'size' | 'type'>
+  >(),
   {
     length: 6,
     type: 'numeric',
@@ -158,11 +168,19 @@ const rawProps = withDefaults(
     motion: undefined,
   },
 )
+const modelValue = useModelProp<string>(
+  rawProps,
+  'modelValue',
+  (value) => emit('update:modelValue', value),
+  () => '',
+)
 const props = withProviderDefaults(rawProps, { size: 'md' })
 
 const emit = defineEmits<{
   /** Fires with the code each time it changes to a full `length` characters, not on every re-render. */
   complete: [code: string]
+  /** Fires when `modelValue` changes (`v-model`). */
+  'update:modelValue': [value: string]
 }>()
 
 defineSlots<{
@@ -211,6 +229,7 @@ const rootAttrs = computed(() =>
     'onFocus',
     'onBlur',
     'required',
+    'form',
   ]),
 )
 const describedBy = computed(() => fieldControl.describedBy())
@@ -280,19 +299,14 @@ onScopeDispose(() => {
 })
 
 // No native maxlength: it would cut a pasted "123-456" before the dash is
-// stripped. Past the length, new characters overwrite the ones after the caret.
+// stripped. New characters overwrite the ones after the caret, in a partial code or a full one.
 function onNativeInput(event: Event) {
   const target = event.target as HTMLInputElement
   const caret = target.selectionStart ?? target.value.length
   const before = strip(target.value.slice(0, caret))
   const after = strip(target.value.slice(caret))
-  const overflow = before.length + after.length - props.length
-  const next =
-    overflow <= 0
-      ? before + after
-      : before.length >= props.length
-        ? before.slice(0, props.length)
-        : before + after.slice(overflow)
+  const added = before.length + after.length - displayValue.value.length
+  const next = (before + (added > 0 ? after.slice(added) : after)).slice(0, props.length)
   modelValue.value = next
   if (target.value !== next) {
     target.value = next
@@ -409,8 +423,15 @@ const rootPart = computed(() =>
     skipTransition.value && 'ui-otp--no-anim',
   ),
 )
-const inputPart = computed(() => resolveUiPart(cx, themedUi()?.input, 'ui-otp-input'))
-const separatorPart = computed(() => resolveUiPart(cx, themedUi()?.separator, 'ui-otp-separator'))
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    input: resolveUiPart(cx, ui?.input, 'ui-otp-input'),
+    cells: resolveUiPart(cx, ui?.cells, 'ui-otp-cells'),
+    separator: resolveUiPart(cx, ui?.separator, 'ui-otp-separator'),
+  }
+})
 const cellPart = computed(() =>
   resolveUiPart(cx, themedUi()?.cell, 'ui-otp-cell', hasCustomCell.value && 'ui-otp-cell--custom'),
 )

@@ -225,6 +225,25 @@ test('touchmove during a pull is preventDefaulted, so the container cannot scrol
   expect(notPrevented).toBe(false) // preventDefault() ran
 })
 
+test('a touch that starts on something that owns its drag (touch-action: none) is not a pull', async () => {
+  const onRefresh = vi.fn().mockResolvedValue(undefined)
+  await render(PullToRefreshFixture, { props: { onRefresh } })
+  await settle()
+
+  const handle = document.createElement('div')
+  handle.style.touchAction = 'none'
+  root().appendChild(handle)
+  const start = makeTouch(handle, 20)
+  fireTouch(handle, 'touchstart', [start], [start])
+  const move = makeTouch(handle, 90)
+  const notPrevented = fireTouch(handle, 'touchmove', [move], [move])
+  fireTouch(handle, 'touchend', [], [move])
+  handle.remove()
+
+  expect(notPrevented).toBe(true)
+  expect(state()).toBe('idle')
+})
+
 test('a touch that starts as an upward move at the top does not engage', async () => {
   const onRefresh = vi.fn().mockResolvedValue(undefined)
   await render(PullToRefreshFixture, { props: { onRefresh } })

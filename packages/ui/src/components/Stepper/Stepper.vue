@@ -8,8 +8,8 @@
   >
     <template v-for="(item, index) in items" :key="index">
       <li
-        :class="stepPart.class"
-        :style="stepPart.style"
+        :class="uiParts.step.class"
+        :style="uiParts.step.style"
         :data-state="stateOf(index)"
         :data-disabled="isDisabled(item) ? '' : undefined"
       >
@@ -17,16 +17,16 @@
           :is="nativeTag(clickable ? 'button' : 'div')"
           :type="clickable ? 'button' : undefined"
           :disabled="clickable && !isReachable(index, item) ? true : undefined"
-          :class="triggerPart.class"
-          :style="triggerPart.style"
+          :class="uiParts.trigger.class"
+          :style="uiParts.trigger.style"
           :aria-disabled="isDisabled(item) ? 'true' : undefined"
           :aria-current="index === modelValue ? 'step' : undefined"
           @click="onStepClick(index, item)"
         >
           <span
             :ref="(el) => setCircleEl(index, el)"
-            :class="circlePart.class"
-            :style="circlePart.style"
+            :class="uiParts.circle.class"
+            :style="uiParts.circle.style"
           >
             <slot
               name="indicator"
@@ -38,7 +38,7 @@
               :disabled="isDisabled(item)"
             >
               <!-- A fixed name: Vapor keeps a Transition's first props, so motion off is CSS. -->
-              <Transition name="ui-stepper-check">
+              <BaseTransition v-bind="transitionProps({ name: 'ui-stepper-check' })">
                 <svg
                   v-if="stateOf(index) === 'completed'"
                   key="check"
@@ -57,10 +57,10 @@
                   />
                 </svg>
                 <span v-else key="number">{{ index + 1 }}</span>
-              </Transition>
+              </BaseTransition>
             </slot>
           </span>
-          <span :class="contentPart.class" :style="contentPart.style">
+          <span :class="uiParts.content.class" :style="uiParts.content.style">
             <slot
               name="item"
               :item="item"
@@ -71,14 +71,14 @@
             >
               <span
                 :ref="(el) => setLabelEl(index, el)"
-                :class="labelPart.class"
-                :style="labelPart.style"
+                :class="uiParts.label.class"
+                :style="uiParts.label.style"
                 >{{ item.label }}</span
               >
               <span
                 v-if="item.description"
-                :class="descriptionPart.class"
-                :style="descriptionPart.style"
+                :class="uiParts.description.class"
+                :style="uiParts.description.style"
                 >{{ item.description }}</span
               >
             </slot>
@@ -109,12 +109,15 @@ export interface StepperItem {
 </script>
 
 <script setup lang="ts" generic="T extends StepperItem = StepperItem">
+import type { ElementAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
 import './Stepper.css'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
 import { nativeTag } from '../../composables/dom'
-import { computed, ref, shallowReactive, useTemplateRef, watch } from 'vue'
+import { BaseTransition, computed, ref, shallowReactive, useTemplateRef, watch } from 'vue'
+import { transitionProps } from '../../motion/transitionProps'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import { vScrollMask } from '../../directives/vScrollMask'
 import { useFocusableScroller } from '../../composables/useFocusableScroller'
@@ -124,49 +127,61 @@ import { useMessages, stepperMessages } from '../../messages'
 import { useStateMotion } from '../../motion/useStateMotion'
 import type { StepperMotion } from '../../motion/types'
 
-/** Index of the active step. @default 0 */
-const modelValue = defineModel<number>({ default: 0 })
-
 const rawProps = withDefaults(
-  defineProps<{
-    /** Steps to show, each with a `label` and optional `description` and `disabled`. */
-    items: ReadonlyArray<T>
-    /** Lays the steps out in a row or a column. @default 'horizontal' */
-    orientation?: 'horizontal' | 'vertical'
-    /**
-     * Blocks clicks on steps you haven't reached yet, so you can't skip ahead. Every step up to the
-     * furthest one reached stays clickable, even after stepping back.
-     * @default true
-     */
-    linear?: boolean
-    /** `false` renders a display-only progress indicator with no click handling. @default true */
-    clickable?: boolean
-    /**
-     * How it moves: its parts' appearance, step by step (`{ initial: { step: { opacity: 0, y: 4 } }, stagger: 0.06 }`),
-     * over `root`, `step`, `circle`, `connector` and `content`. The built-in transitions are the
-     * check swap, circle colors and connector fill; `false` makes them instant.
-     * @default true
-     */
-    motion?: StepperMotion
-    /** Class and style overrides for each part. */
-    ui?: Partial<{
-      root: UiPartValue
-      step: UiPartValue
-      trigger: UiPartValue
-      circle: UiPartValue
-      content: UiPartValue
-      label: UiPartValue
-      description: UiPartValue
-      connector: UiPartValue
-    }>
-  }>(),
+  defineProps<
+    {
+      /** Steps to show, each with a `label` and optional `description` and `disabled`. */
+      items: ReadonlyArray<T>
+      /** Lays the steps out in a row or a column. @default 'horizontal' */
+      orientation?: 'horizontal' | 'vertical'
+      /**
+       * Blocks clicks on steps you haven't reached yet, so you can't skip ahead. Every step up to the
+       * furthest one reached stays clickable, even after stepping back.
+       * @default true
+       */
+      linear?: boolean
+      /** `false` renders a display-only progress indicator with no click handling. @default true */
+      clickable?: boolean
+      /**
+       * How it moves: its parts' appearance, step by step (`{ initial: { step: { opacity: 0, y: 4 } }, stagger: 0.06 }`),
+       * over `root`, `step`, `circle`, `connector` and `content`. The built-in transitions are the
+       * check swap, circle colors and connector fill; `false` makes them instant.
+       * @default true
+       */
+      motion?: StepperMotion
+      /** Class and style overrides for each part. */
+      ui?: Partial<{
+        root: UiPartValue
+        step: UiPartValue
+        trigger: UiPartValue
+        circle: UiPartValue
+        content: UiPartValue
+        label: UiPartValue
+        description: UiPartValue
+        connector: UiPartValue
+      }>
+    } & {
+      /** Index of the active step. @default 0 */
+      modelValue?: number
+      /** Read to tell a `v-model` from a starting value. */
+      'onUpdate:modelValue'?: (value: number) => void
+    } & /* @vue-ignore */ ElementAttrs<'onChange'>
+  >(),
   { orientation: 'horizontal', linear: true, clickable: true, motion: undefined },
+)
+const modelValue = useModelProp<number>(
+  rawProps,
+  'modelValue',
+  (value) => emit('update:modelValue', value),
+  () => 0,
 )
 const props = withProviderDefaults(rawProps, { motion: true })
 
 const emit = defineEmits<{
   /** Fires when you click a step and it becomes active. */
   change: [index: number, item: T]
+  /** Fires when `modelValue` changes (`v-model`). */
+  'update:modelValue': [value: number]
 }>()
 
 defineSlots<{
@@ -283,14 +298,18 @@ const rootPart = computed(() =>
     !props.motion && 'ui-stepper--no-anim',
   ),
 )
-const stepPart = computed(() => resolveUiPart(cx, themedUi()?.step, 'ui-stepper-step'))
-const triggerPart = computed(() => resolveUiPart(cx, themedUi()?.trigger, 'ui-stepper-trigger'))
-const circlePart = computed(() => resolveUiPart(cx, themedUi()?.circle, 'ui-stepper-circle'))
-const contentPart = computed(() => resolveUiPart(cx, themedUi()?.content, 'ui-stepper-content'))
-const labelPart = computed(() => resolveUiPart(cx, themedUi()?.label, 'ui-stepper-label'))
-const descriptionPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.description, 'ui-stepper-description'),
-)
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    step: resolveUiPart(cx, ui?.step, 'ui-stepper-step'),
+    trigger: resolveUiPart(cx, ui?.trigger, 'ui-stepper-trigger'),
+    circle: resolveUiPart(cx, ui?.circle, 'ui-stepper-circle'),
+    content: resolveUiPart(cx, ui?.content, 'ui-stepper-content'),
+    label: resolveUiPart(cx, ui?.label, 'ui-stepper-label'),
+    description: resolveUiPart(cx, ui?.description, 'ui-stepper-description'),
+  }
+})
 const connectorPart = computed(() =>
   resolveUiPart(
     cx,

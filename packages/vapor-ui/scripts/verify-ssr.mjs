@@ -64,6 +64,7 @@ const NEEDS = {
   CascadeSelect: [{ items: [] }],
   CommandPalette: [{ items: [] }],
   Tree: [{ items: [] }],
+  TreeSelect: [{ items: [] }],
   Timeline: [{ items: [] }],
   DataTable: [{ data: [] }],
   Column: [{ field: 'name', label: 'Name' }, 'DataTable', { data: [] }],
@@ -71,8 +72,24 @@ const NEEDS = {
   AccordionItem: [{ value: 'a', title: 'A' }, 'Accordion'],
 }
 
+// States that run more on the server than the bare render: each is rendered too.
+const OPEN = { open: true }
+const STATES = {
+  Editable: { editing: true },
+  ...Object.fromEntries(
+    'BottomSheet CascadeSelect Collapsible ColorPicker Combobox CommandPalette ContextMenu DatePicker Dialog Drawer Menu Message Popover Select SpeedDial SplitButton SwipeToReveal Tooltip Tour TreeSelect'
+      .split(' ')
+      .map((name) => [name, OPEN]),
+  ),
+}
+
 const problems = []
 const rendered = {}
+// Work a component queues for after the render (a nextTick) fails here, not in the render.
+let current = ''
+process.on('unhandledRejection', (error) =>
+  problems.push(`${current}: ${String(error?.message ?? error).split('\n')[0]} after rendering`),
+)
 try {
   const { builds, motions, render, appear } = await vite.ssrLoadModule('virtual:verify-ssr')
   for (const [name, directive] of Object.entries(motions))
@@ -86,7 +103,13 @@ try {
     for (const name of components) {
       const [props, parent, parentProps] = NEEDS[name] ?? []
       try {
+        current = `${label} ${name}`
         await render(lib[name], props, parent && lib[parent], parentProps)
+        if (STATES[name]) {
+          current = `${label} ${name} ${JSON.stringify(STATES[name])}`
+          await render(lib[name], { ...props, ...STATES[name] }, parent && lib[parent], parentProps)
+        }
+        await new Promise((resolve) => setTimeout(resolve))
         rendered[label].add(name)
       } catch (error) {
         const message = String(error?.message ?? error).split('\n')[0]

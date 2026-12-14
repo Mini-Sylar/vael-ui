@@ -72,7 +72,7 @@ test('a provider on a named spring retimes the components and the v-animate insi
       withDirectives(h('div', { class: 'inside' }, 'Hi'), [
         [vAnimate, { initial: { opacity: 0, y: 8 } }],
       ]),
-      h(Accordion as never, { type: 'single', defaultValue: 'a' }, () =>
+      h(Accordion as never, { value: 'a' }, () =>
         h(AccordionItem as never, { value: 'a', title: 'A' }, () => 'Body'),
       ),
     ]),
@@ -85,7 +85,7 @@ test('a provider on a named spring retimes the components and the v-animate insi
 test('a ConfigProvider { spring } by name, as the app-wide spring', async () => {
   render(() =>
     h(ConfigProvider as never, { motion: { spring: 'bouncy' } }, () =>
-      h(Accordion as never, { type: 'single', defaultValue: 'a' }, () =>
+      h(Accordion as never, { value: 'a' }, () =>
         h(AccordionItem as never, { value: 'a', title: 'A' }, () => 'Body'),
       ),
     ),

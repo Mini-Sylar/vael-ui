@@ -126,12 +126,13 @@
                 <component :is="inputComponent" placeholder="you@example.com" />
               </component>
             </template>
+            <!-- `loading` shows a first load: no rows yet, so the table draws its placeholders. -->
             <template v-else-if="isDataTable">
               <component
                 :is="activeComponent"
                 :key="resetKey"
                 v-bind="boundProps"
-                :data="DATATABLE_PLACEHOLDER_ROWS"
+                :data="dataTableRows"
                 row-key="id"
               >
                 <template #columns="{ columnData }">
@@ -307,7 +308,9 @@
               <component :is="activeComponent" :key="resetKey" v-bind="boundProps">
                 <component :is="breadcrumbItemComponent" href="/">Home</component>
                 <component :is="breadcrumbSeparatorComponent" />
-                <component :is="breadcrumbItemComponent" href="/docs">Docs</component>
+                <component :is="breadcrumbItemComponent" href="/docs/getting-started/"
+                  >Docs</component
+                >
                 <component :is="breadcrumbSeparatorComponent" />
                 <component :is="breadcrumbItemComponent" current>Breadcrumb</component>
               </component>
@@ -978,8 +981,8 @@ const CONTROL_HELP: Record<string, string> = {
 
 // Where a hint's "?" leads, for the props a guide covers.
 const CONTROL_GUIDE: Record<string, string> = {
-  motion: '/docs/guides/animation-integration',
-  forceMount: '/docs/guides/animation-integration',
+  motion: '/docs/guides/animation-integration/',
+  forceMount: '/docs/guides/animation-integration/',
 }
 
 interface NamedControl {
@@ -1219,7 +1222,7 @@ const NUMBER_DEFAULT_OVERRIDES: Record<string, number> = {
 // Select/Combobox's `virtualize`: unset means automatic (on past 100 items), `true` forces it.
 // Button's `pressed`: any value, `false` too, makes the button a toggle, so a click in the stage
 // left it switched on with the pressed tint. Off is no toggle at all.
-const BOOLEAN_UNSET_WHEN_OFF = new Set(['filter', 'capture', 'virtualize', 'pressed'])
+const BOOLEAN_UNSET_WHEN_OFF = new Set(['filter', 'capture', 'virtualize', 'pressed', 'loading'])
 
 function setBooleanControl(name: string, checked: boolean) {
   values[name] = !checked && BOOLEAN_UNSET_WHEN_OFF.has(name) ? undefined : checked
@@ -1645,6 +1648,10 @@ watch(
   },
 )
 
+// DataTable's `loading` shows a first load: no rows yet, so its placeholders draw.
+const dataTableRows = computed(() =>
+  (boundProps.value as { loading?: boolean }).loading ? [] : DATATABLE_PLACEHOLDER_ROWS,
+)
 const boundProps = computed(() => ({
   // A cleared text control means unset; an empty string would render an empty aria-label.
   ...Object.fromEntries(Object.entries(values).filter(([, v]) => v !== '')),
@@ -2047,7 +2054,7 @@ const snippetParts = computed<{ extraAttrs?: string; children?: string[]; import
         children: [
           '<BreadcrumbItem href="/">Home</BreadcrumbItem>',
           '<BreadcrumbSeparator />',
-          '<BreadcrumbItem href="/docs">Docs</BreadcrumbItem>',
+          '<BreadcrumbItem href="/docs/getting-started/">Docs</BreadcrumbItem>',
           '<BreadcrumbSeparator />',
           '<BreadcrumbItem current>Breadcrumb</BreadcrumbItem>',
         ],

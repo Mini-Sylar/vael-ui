@@ -2,7 +2,7 @@ import '../src/style.css'
 import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { userEvent } from 'vitest/browser'
-import { h, nextTick, shallowRef } from 'vue'
+import { h, nextTick, shallowRef, withDirectives } from 'vue'
 import Accordion from '../src/components/Accordion/Accordion.vue'
 import AccordionItem from '../src/components/AccordionItem/AccordionItem.vue'
 import Button from '../src/components/Button/Button.vue'
@@ -15,8 +15,12 @@ import type {
   ButtonMotion,
   InputMotion,
   OtpInputMotion,
+  AnimateDirectiveValue,
 } from '../src/motion/types'
 import { catchAnimations, runsOn } from './utils/startedAnimations'
+import { vAnimate } from '../src/motion/vAnimate'
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 catchAnimations()
 
@@ -569,4 +573,27 @@ test('what a state plays can change while it is on: a loop that starts mid-press
   expect(Math.max(...before)).toBe(0)
   expect(Math.max(...during)).toBeGreaterThan(0.5)
   expect(after.at(-1)).toBe(0)
+})
+
+test('states.inView holds its look while in view, by its viewport', async () => {
+  const value: AnimateDirectiveValue = {
+    states: { inView: { opacity: 0.5 } },
+    viewport: { amount: 'all' },
+    duration: 50,
+  }
+  render(() =>
+    h('div', [
+      h('div', { style: 'height: 150vh' }),
+      withDirectives(h('div', { class: 'card', style: 'height: 100px' }, 'Card'), [
+        [vAnimate, value],
+      ]),
+    ]),
+  )
+  const card = () => document.querySelector<HTMLElement>('.card')!
+  await wait(300)
+  expect(getComputedStyle(card()).opacity).toBe('1')
+  card().scrollIntoView({ block: 'center' })
+  await vi.waitFor(() => expect(getComputedStyle(card()).opacity).toBe('0.5'), { timeout: 2000 })
+  scrollTo(0, 0)
+  await vi.waitFor(() => expect(getComputedStyle(card()).opacity).toBe('1'), { timeout: 2000 })
 })

@@ -6,10 +6,20 @@ import { render } from 'vitest-browser-vue'
 import ColorSchemeFixture from './fixtures/ColorSchemeFixture.vue'
 import ConfigProvider from '../src/components/ConfigProvider/ConfigProvider.vue'
 import { useColorScheme } from '../src/composables/useColorScheme'
+import type { ColorSchemeContext } from '../src/composables/useColorScheme'
 
-afterEach(() => {
-  delete document.documentElement.dataset.theme
+afterEach(async () => {
   for (const animation of document.getAnimations()) animation.finish()
+  // A switch still on screen would take the next test's call as a click mid-switch.
+  await vi.waitFor(() =>
+    expect(
+      document
+        .getAnimations()
+        .some((a) => String((a.effect as KeyframeEffect).pseudoElement).startsWith('::view-')),
+    ).toBe(false),
+  )
+  await new Promise((resolve) => setTimeout(resolve))
+  delete document.documentElement.dataset.theme
   document.getElementById('vt-author-css')?.remove()
 })
 
@@ -61,6 +71,9 @@ test('a reveal spreads the new scheme in a circle from the given point', async (
     expect(reveal).toBeDefined()
     const frames = (reveal!.effect as KeyframeEffect).getKeyframes()
     expect(frames[0]!.clipPath).toBe('circle(0px at 40px 30px)')
+    // Past the farthest corner, so the curve's slow tail doesn't leave the corners on the old scheme.
+    const far = Math.hypot(innerWidth - 40, innerHeight - 30)
+    expect(Number.parseFloat(String(frames[1]!.clipPath).slice(7))).toBeGreaterThan(far)
   })
   expect(document.documentElement.dataset.theme).toBe('dark')
 })
@@ -338,3 +351,206 @@ test('explicit duration and easing win over the tokens', async () => {
   expect(timing.duration).toBe(450)
   expect(timing.easing).toBe('ease-in')
 })
+
+const spreading = () =>
+  document
+    .getAnimations()
+    .find(
+      (animation) =>
+        (animation.effect as KeyframeEffect).pseudoElement === '::view-transition-new(root)',
+    )
+const switching = () =>
+  document
+    .getAnimations()
+    .some((animation) =>
+      String((animation.effect as KeyframeEffect).pseudoElement).startsWith('::view-transition'),
+    )
+
+test('a click mid-reveal turns the circle back from where it is, then switches back', async () => {
+  let api!: ReturnType<typeof useColorScheme>
+  await render({
+    setup() {
+      api = useColorScheme()
+      return () => null
+    },
+  })
+  api.setMode('light')
+  api.setMode('dark', { from: { x: 40, y: 30 }, duration: 600 })
+  await vi.waitFor(() => expect(spreading()?.playState).toBe('running'))
+  await new Promise((resolve) => setTimeout(resolve, 150))
+  const at = Number(spreading()!.currentTime)
+  api.setMode('light', { from: { x: 40, y: 30 } })
+  // The same circle, running back from where it was: no new switch, no jump. A rate change lands
+  // on the next frame.
+  await vi.waitFor(() => expect(spreading()!.playbackRate).toBe(-1))
+  // From about where it was (a frame or two either way), not from either end.
+  expect(Math.abs(Number(spreading()!.currentTime) - at)).toBeLessThan(60)
+  // The page holds the new scheme under it until the circle has closed.
+  expect(document.documentElement.dataset.theme).toBe('dark')
+  await vi.waitFor(() => expect(switching()).toBe(false), { timeout: 2000 })
+  expect(document.documentElement.dataset.theme).toBe('light')
+  expect(api.mode.value).toBe('light')
+})
+
+test('a third click sends it on again, and it ends on the scheme asked for last', async () => {
+  let api!: ReturnType<typeof useColorScheme>
+  await render({
+    setup() {
+      api = useColorScheme()
+      return () => null
+    },
+  })
+  api.setMode('light')
+  api.setMode('dark', { from: { x: 40, y: 30 }, duration: 600 })
+  await vi.waitFor(() => expect(spreading()?.playState).toBe('running'))
+  api.setMode('light')
+  api.setMode('dark')
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  expect(spreading()!.playbackRate).toBe(1)
+  await vi.waitFor(() => expect(switching()).toBe(false), { timeout: 2000 })
+  expect(document.documentElement.dataset.theme).toBe('dark')
+  expect(api.mode.value).toBe('dark')
+})
+
+test('setMode returns the switch: ready once it shows, finished once the scheme is settled', async () => {
+  const { api } = await mountScheme()
+  api.setMode('light')
+  const run = api.setMode('dark', { from: { x: 40, y: 30 }, duration: 300 })
+  await run.ready
+  expect(spreading()).toBeDefined()
+  await run.finished
+  expect(switching()).toBe(false)
+  expect(document.documentElement.dataset.theme).toBe('dark')
+  // Without a transition, both resolve at once.
+  const quiet = api.setMode('light', { motion: false })
+  await Promise.all([quiet.ready, quiet.finished])
+  expect(document.documentElement.dataset.theme).toBe('light')
+})
+
+test('motion.enter runs your code with a live layer, and the switch lasts until it finishes', async () => {
+  const { api } = await mountScheme()
+  api.setMode('light')
+  let context!: ColorSchemeContext
+  let release!: () => void
+  const run = api.setMode('dark', {
+    from: { x: 40, y: 30 },
+    duration: 200,
+    motion: {
+      enter(given) {
+        context = given
+        return new Promise<void>((done) => (release = done))
+      },
+    },
+  })
+  await vi.waitFor(() => expect(context).toBeDefined())
+  expect(context).toMatchObject({ from: { x: 40, y: 30 }, scheme: 'dark', duration: 200 })
+  expect(context.layer.isConnected).toBe(true)
+  expect(getComputedStyle(context.layer).viewTransitionName).toBe('ui-color-scheme-layer')
+  // Shown as you draw it: no crossfade on the layer, no circle, no crossfade on the page.
+  const layerRuns = document
+    .getAnimations()
+    .filter((a) => String((a.effect as KeyframeEffect).pseudoElement).includes('ui-color-scheme'))
+  expect(layerRuns).toHaveLength(0)
+  expect(circle()).toBeUndefined()
+  expect(onRoot().some((animation) => animation instanceof CSSAnimation)).toBe(false)
+  // Past its duration, still up while your code runs.
+  await new Promise((resolve) => setTimeout(resolve, 400))
+  expect(switching()).toBe(true)
+  release()
+  await run.finished
+  expect(switching()).toBe(false)
+  expect(context.layer.isConnected).toBe(false)
+  expect(document.documentElement.dataset.theme).toBe('dark')
+})
+
+test('motion.enter plays beside your values, such as a gradient mask sweeping the new scheme in', async () => {
+  const { api } = await mountScheme()
+  api.setMode('light')
+  let ran = false
+  const run = api.setMode('dark', {
+    duration: 300,
+    motion: {
+      initial: {
+        new: {
+          maskImage: 'linear-gradient(black 45%, transparent 55%)',
+          maskSize: '100% 300%',
+          maskPosition: ['0 85%', '0 15%'],
+        },
+      },
+      enter: ({ layer }) => {
+        ran = true
+        return layer.animate({ opacity: [1, 0] }, 500)
+      },
+    },
+  })
+  await run.ready
+  await vi.waitFor(() =>
+    expect(
+      onRoot().some((a) =>
+        (a.effect as KeyframeEffect).getKeyframes().some((frame) => 'maskPosition' in frame),
+      ),
+    ).toBe(true),
+  )
+  expect(ran).toBe(true)
+  await run.finished
+  expect(document.documentElement.dataset.theme).toBe('dark')
+})
+
+test('a click mid-switch aborts motion.enter, and it ends on the scheme asked for last', async () => {
+  const { api } = await mountScheme()
+  api.setMode('light')
+  let signal!: AbortSignal
+  const motion = {
+    enter: (context: ColorSchemeContext) => {
+      signal = context.signal
+      return new Promise<void>((done) => signal.addEventListener('abort', () => done()))
+    },
+  }
+  const run = api.setMode('dark', { duration: 300, motion })
+  await vi.waitFor(() => expect(signal).toBeDefined())
+  const again = api.setMode('light', { motion })
+  // The same switch, turned toward the last ask.
+  expect(again).toBe(run)
+  expect(signal.aborted).toBe(true)
+  await run.finished
+  expect(document.documentElement.dataset.theme).toBe('light')
+  expect(api.mode.value).toBe('light')
+})
+
+test.each([30, 120, 280, 480, 560])(
+  'spam-clicking every %i ms never starts a switch while one is still on screen',
+  async (gap) => {
+    let api!: ReturnType<typeof useColorScheme>
+    await render({
+      setup() {
+        api = useColorScheme()
+        return () => null
+      },
+    })
+    api.setMode('light')
+    const doc = document as Document & {
+      startViewTransition: (cb: () => unknown) => ViewTransition
+    }
+    const original = doc.startViewTransition.bind(doc)
+    let live = 0
+    let overlapped = 0
+    const spy = vi.spyOn(doc, 'startViewTransition').mockImplementation((cb) => {
+      if (live > 0) overlapped++
+      live++
+      const t = original(cb)
+      void t.finished.finally(() => live--)
+      return t
+    })
+    try {
+      for (let i = 0; i < 8; i++) {
+        api.setMode(i % 2 ? 'light' : 'dark', { from: { x: 40, y: 30 } })
+        await new Promise((r) => setTimeout(r, gap))
+      }
+      await vi.waitFor(() => expect(live).toBe(0), { timeout: 3000 })
+      expect(overlapped).toBe(0)
+      expect(api.mode.value).toBe('light')
+    } finally {
+      spy.mockRestore()
+    }
+  },
+)

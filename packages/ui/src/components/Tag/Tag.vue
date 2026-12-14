@@ -1,14 +1,19 @@
 <template>
   <span ref="root" :class="rootPart.class" :style="rootPart.style" v-bind="attrs">
-    <span v-if="$slots.icon" :class="iconPart.class" :style="iconPart.style" aria-hidden="true"
+    <span
+      v-if="$slots.icon"
+      :class="uiParts.icon.class"
+      :style="uiParts.icon.style"
+      aria-hidden="true"
       ><slot name="icon"
     /></span>
-    <span :class="labelPart.class" :style="labelPart.style"><slot /></span>
+    <span :class="uiParts.label.class" :style="uiParts.label.style"><slot /></span>
   </span>
 </template>
 
 <!-- Standalone status label (vs Badge's overlay counter). Soft tinted background; translateY correction for glyph centering. Comment outside <template> to prevent attrs fallthrough. -->
 <script setup lang="ts">
+import type { ElementAttrs } from '../../attrs'
 import './Tag.css'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
@@ -24,18 +29,20 @@ defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
 const rawProps = withDefaults(
-  defineProps<{
-    /** Color variant. @default 'muted' */
-    variant?: 'primary' | 'muted' | 'success' | 'warning' | 'danger' | 'info'
-    /** Text size and padding. @default 'md' */
-    size?: 'sm' | 'md'
-    /** Fully pill-rounded instead of the default small label corners. @default false */
-    pill?: boolean
-    /** Class and style overrides for each part. */
-    ui?: Partial<{ root: UiPartValue; icon: UiPartValue; label: UiPartValue }>
-    /** How it moves: its appearance (`{ initial: { root: { opacity: 0, scale: 0.9 } } }`) and its press states (`{ states: { active: { root: { scale: '0.96' } } } }`). `false` turns its own animation off. */
-    motion?: TagMotion
-  }>(),
+  defineProps<
+    {
+      /** Color variant. @default 'muted' */
+      variant?: 'primary' | 'muted' | 'success' | 'warning' | 'danger' | 'info'
+      /** Text size and padding. @default 'md' */
+      size?: 'sm' | 'md'
+      /** Fully pill-rounded instead of the default small label corners. @default false */
+      pill?: boolean
+      /** Class and style overrides for each part. */
+      ui?: Partial<{ root: UiPartValue; icon: UiPartValue; label: UiPartValue }>
+      /** How it moves: its appearance (`{ initial: { root: { opacity: 0, scale: 0.9 } } }`) and its press states (`{ states: { active: { root: { scale: '0.96' } } } }`). `false` turns its own animation off. */
+      motion?: TagMotion
+    } & /* @vue-ignore */ ElementAttrs<'size'>
+  >(),
   {
     variant: 'muted',
     pill: false,
@@ -80,8 +87,14 @@ const rootPart = computed(() =>
     props.pill && 'ui-tag--pill',
   ),
 )
-const iconPart = computed(() => resolveUiPart(cx, themedUi()?.icon, 'ui-tag-icon'))
-const labelPart = computed(() => resolveUiPart(cx, themedUi()?.label, 'ui-tag-label'))
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    icon: resolveUiPart(cx, ui?.icon, 'ui-tag-icon'),
+    label: resolveUiPart(cx, ui?.label, 'ui-tag-label'),
+  }
+})
 
 defineExpose({
   /** Root element. */
