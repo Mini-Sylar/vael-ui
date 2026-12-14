@@ -5,12 +5,12 @@
       Drag files from your desktop onto the box. <code>isDragOver</code> turns on while a drag is
       over it, and stays on as the pointer crosses the text inside. The composable passes every
       dropped file to <code>onFiles</code>; this demo keeps images and rejects the rest itself,
-      since validation is your job. The button opens a file picker for anyone who can't drag.
+      since validation is your job. The button calls <code>browse()</code>, which opens the file
+      picker for anyone who can't drag and passes the picked files to the same callback.
     </p>
     <div ref="zone" class="drop-zone" :data-over="isDragOver || undefined">
       <p>{{ isDragOver ? 'Drop to add' : 'Drop images here' }}</p>
-      <Button size="sm" variant="outline" @click="picker?.click()">Choose files</Button>
-      <input ref="picker" type="file" accept="image/*" multiple hidden @change="onPick" />
+      <Button size="sm" variant="outline" @click="browse">Choose files</Button>
     </div>
     <ul v-if="files.length > 0" class="drop-list">
       <li v-for="file in files" :key="file.name + file.size">
@@ -28,7 +28,6 @@ import { shallowRef, useTemplateRef } from 'vue'
 import { Button, useFileDrop } from 'vael-ui'
 
 const zone = useTemplateRef<HTMLElement>('zone')
-const picker = useTemplateRef<HTMLInputElement>('picker')
 const files = shallowRef<File[]>([])
 const rejected = shallowRef(0)
 
@@ -38,13 +37,7 @@ function add(incoming: File[]) {
   files.value = [...files.value, ...images]
 }
 
-const { isDragOver } = useFileDrop(zone, { onFiles: add })
-
-function onPick(event: Event) {
-  const input = event.target as HTMLInputElement
-  add(Array.from(input.files ?? []))
-  input.value = ''
-}
+const { isDragOver, browse } = useFileDrop(zone, { onFiles: add, accept: 'image/*' })
 </script>
 
 <style scoped>

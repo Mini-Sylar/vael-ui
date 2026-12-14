@@ -1,6 +1,7 @@
 import { effectScope, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
-import { useEventListener, useResizeObserver } from '@vueuse/core'
+import { useEventListener } from '@vueuse/core'
+import { watchResize } from './watchResize'
 import type { ElRef } from './dom'
 import { prefersReducedMotion } from './dom'
 import { createVelocityTracker, dampen, DRAG_THRESHOLD } from './gesture'
@@ -8,8 +9,11 @@ import { flingTiming } from '../motion/fling'
 
 export interface SheetSnapPoint {
   id: string
-  /** Fraction of dvh, e.g. `0.6` for 60% of the viewport height. */
-  height: number
+  /**
+   * Fraction of the viewport's height (`0.6` for 60%), or `'fit'`: as tall as the sheet's content,
+   * following it as it grows or shrinks, up to 92% (past that the content scrolls).
+   */
+  height: number | 'fit'
 }
 
 export interface UseSheetDragOptions {
@@ -63,6 +67,8 @@ const NESTED_DISPLACEMENT = 16 // px — Vaul's own recede distance for stacked 
 const VELOCITY_WINDOW = 80 // ms
 // Shifted-log curve (Vaul); viewport-scale range.
 const RUBBER_BAND_DAMPEN = 60
+// A `fit` stop's ceiling, the default large stop's height: the page behind still shows above it.
+const FIT_MAX = 0.92
 
 function reducedMotion(): boolean {
   return prefersReducedMotion()
@@ -96,9 +102,37 @@ export function useSheetDrag(
     return toValue(options.snapPoints)
   }
 
+  // The content's own height: from the panel's top to the last row's bottom, plus what closes
+  // the panel below it. The body grows to fill the panel, so its box can't say.
+  function fitHeight(): number {
+    const panel = options.panelEl.value
+    const content = options.contentEl?.value
+    if (!panel || !content) return Infinity
+    const last = content.lastElementChild
+    const contentTop = content.getBoundingClientRect().top
+    const inner = last
+      ? last.getBoundingClientRect().bottom +
+        Number.parseFloat(getComputedStyle(last).marginBlockEnd) -
+        contentTop +
+        content.scrollTop
+      : 0
+    const below = (style: CSSStyleDeclaration) =>
+      Number.parseFloat(style.paddingBlockEnd) + Number.parseFloat(style.borderBlockEndWidth)
+    const panelRect = panel.getBoundingClientRect()
+    // Measured mid-entrance the panel may be scaled: screen sizes back to layout sizes.
+    const scale = panel.offsetHeight > 0 ? panelRect.height / panel.offsetHeight : 1
+    return (
+      (contentTop - panelRect.top + inner) / scale +
+      below(getComputedStyle(content)) +
+      below(getComputedStyle(panel))
+    )
+  }
+
   function offsetFor(point: SheetSnapPoint): number {
     const height = areaHeight()
-    return height - point.height * height
+    const visible =
+      point.height === 'fit' ? Math.min(fitHeight(), height * FIT_MAX) : point.height * height
+    return height - visible
   }
 
   function offsets(): number[] {
@@ -163,6 +197,14 @@ export function useSheetDrag(
   }
 
   /** `timing`: a release's own spring, starting at the finger's speed (`flingTiming`). */
+  // Only the transform's transition is the drag's: a reopen mid-exit keeps the engine's fade going.
+  function setTransformTransition(panel: HTMLElement, transform: string) {
+    const others = panel.style.transition
+      .split(/,(?![^(]*\))/)
+      .map((part) => part.trim())
+      .filter((part) => part && part !== 'none' && !/^(transform|all)\b/.test(part))
+    panel.style.transition = [...others, transform].join(', ')
+  }
   function moveTo(
     offset: number,
     animate: boolean,
@@ -172,11 +214,14 @@ export function useSheetDrag(
     const panel = options.panelEl.value
     if (!panel) return
     const animated = animate && !reducedMotion()
-    panel.style.transition = !animated
-      ? 'none'
-      : timing
-        ? `transform ${timing.duration}ms ${timing.easing}`
-        : TRANSITION
+    setTransformTransition(
+      panel,
+      !animated
+        ? 'transform 0s'
+        : timing
+          ? `transform ${timing.duration}ms ${timing.easing}`
+          : TRANSITION,
+    )
     panel.style.transform = `translateY(${offset}px)`
     lastAppliedOffset = offset
     if (dragging) {
@@ -264,11 +309,25 @@ export function useSheetDrag(
     event.preventDefault()
   }
 
+  // How far the content under the pointer is scrolled: the body, or any scroller inside it (a
+  // ScrollArea, a list) from the touched element up. Only at 0 can a pull down drag the sheet.
+  function scrolledAbove(target: EventTarget | null): number {
+    const content = options.contentEl?.value
+    if (!content) return 0
+    let el: Element | null =
+      target instanceof Element && content.contains(target) ? target : content
+    for (; el; el = el.parentElement) {
+      if (el.scrollTop > 0) return el.scrollTop
+      if (el === content) break
+    }
+    return 0
+  }
+
   function onContentPointerDown(event: PointerEvent) {
     dragSource = 'content'
     dragStartX = event.clientX
     dragStartY = event.clientY
-    dragStartScrollTop = options.contentEl?.value?.scrollTop ?? 0
+    dragStartScrollTop = scrolledAbove(event.target)
   }
 
   // Touch: the content is a native scroller, so a drag that belongs to the sheet would also scroll
@@ -277,6 +336,8 @@ export function useSheetDrag(
   // down from the top is the sheet's, for the whole touch; anything else is the content's.
   let touchStartX = 0
   let touchStartY = 0
+  // A number, not the touched element: a row removed mid-gesture isn't held on to.
+  let touchStartScrolled = 0
   let touchOwner: 'sheet' | 'content' | null = null
   let nestedClaimed = false
 
@@ -285,6 +346,7 @@ export function useSheetDrag(
     if (!touch || event.touches.length > 1) return
     touchStartX = touch.clientX
     touchStartY = touch.clientY
+    touchStartScrolled = scrolledAbove(event.target)
     touchOwner = null
     nestedClaimed = false
   }
@@ -296,7 +358,7 @@ export function useSheetDrag(
       const dx = touch.clientX - touchStartX
       const dy = touch.clientY - touchStartY
       if (dx === 0 && dy === 0) return
-      const atTop = (options.contentEl?.value?.scrollTop ?? 0) <= 0
+      const atTop = touchStartScrolled <= 0
       touchOwner = atTop && dy > 0 && Math.abs(dy) > Math.abs(dx) ? 'sheet' : 'content'
     }
     // A nested horizontal gesture claimed it after all (see onPointerMove): hand it back.
@@ -426,17 +488,17 @@ export function useSheetDrag(
     const offset = offsetFor(point)
     // Origin at top edge (not center) to avoid swallowing the shift.
     panel.style.transformOrigin = '50% 0'
-    panel.style.transition = reducedMotion() ? 'none' : TRANSITION
+    setTransformTransition(panel, reducedMotion() ? 'transform 0s' : TRANSITION)
     const width = areaWidth()
     panel.style.transform = receded
       ? `translateY(${offset - NESTED_DISPLACEMENT}px) scale(${(width - NESTED_DISPLACEMENT) / width})`
       : `translateY(${offset}px)`
   }
 
-  // The area changed size: a phone's toolbars hid or showed (Samsung Internet and Chrome collapse
-  // them on scroll), the keyboard opened, or the container resized. Refit the panel and glide back
-  // to the same snap point, so the sheet doesn't drift off it or leave a toolbar-tall strip with
-  // no content at the bottom. Mid-drag the finger owns the position; the release settles it.
+  // The area changed size: a phone's toolbars hid or showed, the keyboard opened or closed, or the
+  // container resized. Refit the panel and stay on the same snap point at once: the browser already
+  // animates its keyboard and toolbars, and a glide after it replays the sheet's own slide. Mid-drag
+  // the finger owns the position; the release settles it.
   // The area's size as the sheet opened: an observer's first report, the same size, isn't a resize
   // and mustn't cut the opening slide short.
   let area = ''
@@ -447,7 +509,13 @@ export function useSheetDrag(
     applyFixedHeight()
     if (isDragging.value) return
     const point = currentPoint()
-    if (point) moveTo(offsetFor(point), true)
+    if (point) moveTo(offsetFor(point), false)
+  }
+  // The content grew or shrank (a section came or went): a sheet resting on a `fit` stop follows.
+  function onContentResize() {
+    if (!active.value || isDragging.value) return
+    const point = currentPoint()
+    if (point?.height === 'fit') moveTo(offsetFor(point), true)
   }
   // Its listeners and watchers start with the first panel: a sheet never opened sets up none.
   const live = effectScope()
@@ -486,9 +554,36 @@ export function useSheetDrag(
         'resize',
         onAreaResize,
       )
-      useResizeObserver(
+      watchResize(
         () => (active.value ? (toValue(options.bounds) ?? undefined) : undefined),
         onAreaResize,
+      )
+      // Only with a `fit` stop, and only while open: each of the content's children as it resizes,
+      // and children that come or go.
+      watch(
+        () =>
+          active.value && points().some((point) => point.height === 'fit')
+            ? options.contentEl?.value
+            : undefined,
+        (content, _, onCleanup) => {
+          if (!content) return
+          const sizes = new ResizeObserver(onContentResize)
+          const observeChildren = () => {
+            sizes.disconnect()
+            for (const child of content.children) sizes.observe(child)
+          }
+          const children = new MutationObserver(() => {
+            observeChildren()
+            onContentResize()
+          })
+          observeChildren()
+          children.observe(content, { childList: true })
+          onCleanup(() => {
+            sizes.disconnect()
+            children.disconnect()
+          })
+        },
+        { immediate: true },
       )
     })
   }

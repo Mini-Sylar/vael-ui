@@ -5,6 +5,9 @@ import { render } from 'vitest-browser-vue'
 import { h, nextTick, shallowRef, withDirectives } from 'vue'
 import { vAnimate } from '../src/motion/vAnimate'
 
+const frame = () => new Promise(requestAnimationFrame)
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
 const opacity = (el: Element) => Number(getComputedStyle(el).opacity)
 
 test("a stamp waits for the tag's shudder that's already under way", async () => {
@@ -37,4 +40,39 @@ test("a stamp waits for the tag's shudder that's already under way", async () =>
     await new Promise(requestAnimationFrame)
   }
   await vi.waitFor(() => expect(opacity(stamp)).toBe(1), { timeout: 1500 })
+})
+
+test('`after` waits on a layoutId slide under the same name', async () => {
+  const where = shallowRef<'a' | 'b'>('a')
+  const screen = await render(() => [
+    h('div', { style: 'display: flex; justify-content: space-between; inline-size: 600px' }, [
+      where.value === 'a'
+        ? withDirectives(
+            h('div', { key: 'a', class: 'agent', style: 'inline-size: 40px; block-size: 40px' }),
+            [[vAnimate, { layoutId: 'agent', duration: 300 }, 'agent']],
+          )
+        : h('span', { key: 'a-gap' }),
+      where.value === 'b'
+        ? withDirectives(
+            h('div', { key: 'b', class: 'agent', style: 'inline-size: 40px; block-size: 40px' }),
+            [[vAnimate, { layoutId: 'agent', duration: 300 }, 'agent']],
+          )
+        : h('span', { key: 'b-gap' }),
+    ]),
+    where.value === 'b'
+      ? withDirectives(h('p', { class: 'note' }, 'Moved'), [
+          [vAnimate, { initial: { opacity: 0 }, after: 'agent:60%', duration: 50 }],
+        ])
+      : null,
+  ])
+  await frame()
+  where.value = 'b'
+  await nextTick()
+  const note = await vi.waitFor(() => screen.container.querySelector('.note')!)
+  await sleep(60)
+  // 60 ms in, well before 60% of a 300 ms slide: still unseen.
+  expect(Number(getComputedStyle(note).opacity)).toBeLessThan(0.05)
+  await vi.waitFor(() => expect(Number(getComputedStyle(note).opacity)).toBe(1), {
+    timeout: 1500,
+  })
 })

@@ -9,8 +9,19 @@
       <div v-for="skill in skills" :key="skill.name" class="skill-row">
         <dt>
           <code>{{ skill.name }}</code>
+          <small v-if="skill.experimental" class="skill-flag"
+            >({{ t('skill.experimental') }})</small
+          >
         </dt>
-        <dd>{{ t(`skill.${skill.body}`) }}</dd>
+        <dd>
+          {{ t(`skill.${skill.body}`) }}
+          <RouterLink
+            v-if="skill.experimental"
+            :to="{ name: 'agent-overview' }"
+            class="skill-guide"
+            >{{ t('skill.agentGuide') }}</RouterLink
+          >
+        </dd>
       </div>
     </dl>
 
@@ -20,7 +31,8 @@
       lang="bash"
       code="/plugin marketplace add Mini-Sylar/vael-ui-skills
 /plugin install vael-ui@vael-ui-skills
-/plugin install vael-form@vael-ui-skills"
+/plugin install vael-form@vael-ui-skills
+/plugin install vael-agent@vael-ui-skills"
     />
 
     <h2 id="other-agents">{{ t('skill.otherAgentsTitle') }}</h2>
@@ -60,6 +72,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useHead } from '@unhead/vue'
+import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { SelectButton } from 'vael-ui'
 import CodeBlock from '../../components/CodeBlock.vue'
@@ -86,6 +99,8 @@ const skills = [
   { name: 'vael-ui', body: 'uiBody' },
   { name: 'vael-motion', body: 'motionBody' },
   { name: 'vael-form', body: 'formBody' },
+  { name: 'vael-theme', body: 'themeBody' },
+  { name: 'vael-agent', body: 'agentBody', experimental: true },
 ]
 const skillsAddNamedCode = computed(() =>
   skills
@@ -116,6 +131,14 @@ const tocLinks = computed(() => [
   gap: 0.25rem 1rem;
   padding-block: 0.75rem;
   border-block-end: 1px solid var(--ui-border);
+}
+.skill-flag {
+  display: block;
+  color: var(--ui-text-muted);
+}
+.skill-guide {
+  display: block;
+  margin-block-start: 0.25rem;
 }
 .skill-row dd {
   margin: 0;

@@ -14,7 +14,9 @@
       :loading="loading"
       :ui="mainUi"
     >
+      <template v-if="$slots.leading" #leading><slot name="leading" /></template>
       <slot />
+      <template v-if="$slots.trailing" #trailing><slot name="trailing" /></template>
     </Button>
     <Menu
       ref="menuRef"
@@ -28,7 +30,7 @@
       :close-on-outside="closeOnOutside"
       :before-close="beforeClose"
       :force-mount="forceMount"
-      :motion="motion"
+      :motion="menuMotion"
       :teleport-to="teleportTo"
       :scroll-fade="scrollFade"
       :ui="{
@@ -53,7 +55,9 @@
           :ui="triggerUi"
           :aria-label="resolvedTriggerLabel"
         >
+          <slot v-if="$slots.chevron" name="chevron" />
           <svg
+            v-else
             :class="chevronPart.class"
             :style="chevronPart.style"
             viewBox="0 0 16 16"
@@ -78,6 +82,9 @@
       <template v-if="$slots.label" #label="slotProps">
         <slot name="label" v-bind="slotProps" />
       </template>
+      <template v-if="$slots['group-label']" #group-label="slotProps">
+        <slot name="group-label" v-bind="slotProps" />
+      </template>
       <template v-if="$slots.footer" #footer>
         <slot name="footer" />
       </template>
@@ -97,8 +104,11 @@ export type { MenuAlign as SplitButtonAlign, MenuSide as SplitButtonSide }
 </script>
 
 <script setup lang="ts" generic="T extends MenuItemData = MenuItemData">
+import type { LinkAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
 import type { PopoverCloseReason } from '../../composables/usePopover'
 import type { BeforeClose, MenuMotion } from '../../motion/types'
+import { overStyleKey, useMotionStyle } from '../../motion/context'
 import './SplitButton.css'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
@@ -108,75 +118,81 @@ import type { ComponentExposed } from 'vue-component-type-helpers'
 import Button from '../Button/Button.vue'
 import type { ButtonSize, ButtonVariant } from '../Button/Button.vue'
 import Menu from '../Menu/Menu.vue'
-import type { MenuEntry, MenuItemData } from '../Menu/Menu.vue'
+import type { MenuEntry, MenuGroup, MenuItemData } from '../Menu/Menu.vue'
 import type { PopoverOpenChangeDetails } from '../../composables/usePopover'
 import { useMessages, splitButtonMessages } from '../../messages'
 import { useClassMerge, resolveUiPart, splitUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'
+import { useOwnerScope } from '../../composables/ownerScope'
 
 defineOptions({ inheritAttrs: false })
 
-/** Whether the dropdown menu is open. @default false */
-const open = defineModel<boolean>('open', { default: false })
-
 const rawProps = withDefaults(
-  defineProps<{
-    /** Dropdown rows, in the same shape as Menu's `items`. */
-    items: ReadonlyArray<MenuEntry<T>>
-    /** Visual style of both buttons. @default 'primary' */
-    variant?: ButtonVariant
-    /** Size of both buttons. @default 'md' */
-    size?: ButtonSize
-    /** Joins the two buttons into one surface, without the thin line between them. @default false */
-    unified?: boolean
-    /** Disables both buttons and blocks interaction. @default false */
-    disabled?: boolean
-    /** Forwarded to the main action Button only. @default 'auto' */
-    loading?: boolean | 'auto'
-    /** `aria-label` for the chevron button; uses the localized "More actions" when unset. */
-    triggerLabel?: string
-    /** Which side of the trigger the panel opens on. */
-    side?: MenuSide
-    /** How the panel aligns against the trigger along that side. */
-    align?: MenuAlign
-    /** Gap between the trigger and the panel, in pixels. */
-    sideOffset?: number
-    /** Shifts the panel along the alignment axis, in pixels. */
-    alignOffset?: number
-    /** Escape key closes the panel. */
-    closeOnEsc?: boolean
-    /** Clicking outside the panel closes it. */
-    closeOnOutside?: boolean
-    /** Runs before the menu closes. Return `true` to close it, `false` to keep it open, or a promise of either, like `() => confirmAction(…).result`. The menu stays open while the promise is pending. */
-    beforeClose?: BeforeClose<PopoverCloseReason>
-    /** Keeps the panel mounted while closed, toggled with `v-show`, so its content keeps its state.
-     * vael-ui then leaves its motion to you. */
-    forceMount?: boolean
-    /**
-     * How the menu moves, like Menu's. `false` opens and closes it at once. An object moves it your
-     * way: values for the `panel` part, `{ spring }`, or `enter` / `leave` hooks. Unset, it follows
-     * the nearest ConfigProvider's style.
-     */
-    motion?: MenuMotion
-    /** Teleport target: a CSS selector or element. */
-    teleportTo?: string | HTMLElement
-    /** Masks the panel's top/bottom edge as its content scrolls under it, signaling there's more. */
-    scrollFade?: boolean
-    /** Class and style overrides for each part. */
-    ui?: Partial<{
-      root: UiPartValue
-      main: UiPartValue
-      trigger: UiPartValue
-      positioner: UiPartValue
-      panel: UiPartValue
-      header: UiPartValue
-      footer: UiPartValue
-      /** The chevron inside the menu trigger. */
-      chevron: UiPartValue
-    }>
-  }>(),
+  defineProps<
+    {
+      /** Dropdown rows, in the same shape as Menu's `items`. */
+      items: ReadonlyArray<MenuEntry<T>>
+      /** Visual style of both buttons. @default 'primary' */
+      variant?: ButtonVariant
+      /** Size of both buttons. @default 'md' */
+      size?: ButtonSize
+      /** Joins the two buttons into one surface, without the thin line between them. @default false */
+      unified?: boolean
+      /** Disables both buttons and blocks interaction. @default false */
+      disabled?: boolean
+      /** Forwarded to the main action Button only. @default 'auto' */
+      loading?: boolean | 'auto'
+      /** `aria-label` for the chevron button; uses the localized "More actions" when unset. */
+      triggerLabel?: string
+      /** Which side of the trigger the panel opens on. */
+      side?: MenuSide
+      /** How the panel aligns against the trigger along that side. */
+      align?: MenuAlign
+      /** Gap between the trigger and the panel, in pixels. */
+      sideOffset?: number
+      /** Shifts the panel along the alignment axis, in pixels. */
+      alignOffset?: number
+      /** Escape key closes the panel. */
+      closeOnEsc?: boolean
+      /** Clicking outside the panel closes it. */
+      closeOnOutside?: boolean
+      /** Runs before the menu closes. Return `true` to close it, `false` to keep it open, or a promise of either, like `() => confirmAction(…).result`. The menu stays open while the promise is pending. */
+      beforeClose?: BeforeClose<PopoverCloseReason>
+      /** Keeps the panel mounted while closed, toggled with `v-show`, so its content keeps its state.
+       * It opens and closes with its own motion, as without it. */
+      forceMount?: boolean
+      /**
+       * How the menu moves, like Menu's. `false` opens and closes it at once. An object moves it your
+       * way: values for the `panel` part, `{ spring }`, or `enter` / `leave` hooks. Unset, it follows
+       * the nearest ConfigProvider's style.
+       */
+      motion?: MenuMotion
+      /** Teleport target: a CSS selector or element. */
+      teleportTo?: string | HTMLElement
+      /** Masks the panel's top/bottom edge as its content scrolls under it, signaling there's more. */
+      scrollFade?: boolean
+      /** Class and style overrides for each part. */
+      ui?: Partial<{
+        root: UiPartValue
+        main: UiPartValue
+        trigger: UiPartValue
+        positioner: UiPartValue
+        panel: UiPartValue
+        header: UiPartValue
+        footer: UiPartValue
+        /** The chevron inside the menu trigger. */
+        chevron: UiPartValue
+      }>
+    } & {
+      /** Whether the dropdown menu is open. @default false */
+      open?: boolean
+      /** Read to tell a `v-model:open` from a starting value. */
+      'onUpdate:open'?: (value: boolean) => void
+    } & /* @vue-ignore */ LinkAttrs<'disabled' | 'onSelect' | 'size'>
+  >(),
   {
+    open: undefined,
     variant: 'primary',
     unified: false,
     disabled: false,
@@ -187,24 +203,48 @@ const rawProps = withDefaults(
     motion: undefined,
   },
 )
+const open = useModelProp<boolean>(
+  rawProps,
+  'open',
+  (value) => emit('update:open', value),
+  () => false,
+)
+// Hands a consumer's scoped CSS on to the teleported panel inside.
+useOwnerScope()
+
 const props = withProviderDefaults(rawProps, { size: 'md' })
+// A style's `splitButton` key, under your own `motion`: its menu styled apart from the `menu` key.
+const motionStyle = useMotionStyle()
+const menuMotion = computed(() =>
+  overStyleKey<MenuMotion>(motionStyle?.value?.splitButton, props.motion),
+)
 
 const emit = defineEmits<{
   /** Fires before the menu closes; `details` has the `reason` and a `cancel()` that keeps it open. */
   'open-change': [value: boolean, details: PopoverOpenChangeDetails]
   /** Fires when a dropdown item is chosen. */
   select: [item: T]
+  /** Fires when `open` changes (`v-model:open`). */
+  'update:open': [value: boolean]
 }>()
 
 defineSlots<{
   /** Main action button content. */
   default(): unknown
+  /** Icon before the main button's label, as Button's `#leading`. */
+  leading(): unknown
+  /** Icon after the main button's label, as Button's `#trailing`. */
+  trailing(): unknown
+  /** Replaces the dropdown button's arrow. */
+  chevron(): unknown
   /** Forwarded to the dropdown Menu's own `#header`. */
   header(): unknown
   /** Custom content for one dropdown row, keeping its behavior; forwarded to Menu's own `#item`. */
   item(props: { item: T }): unknown
   /** Override a row's text only; its icon and shortcut stay. Forwarded to Menu's own `#label`. */
   label(props: { item: T }): unknown
+  /** A group's label content. Forwarded to Menu's own `#group-label`. */
+  'group-label'(props: { group: MenuGroup<T> }): unknown
   /** Forwarded to the dropdown Menu's own `#footer`. */
   footer(): unknown
 }>()

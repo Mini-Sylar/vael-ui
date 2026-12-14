@@ -6,6 +6,7 @@
       label-key="label"
       :group="board"
       :preview-mode="previewMode"
+      :restrict-to-list="restrictToList"
       group-id="todo"
       style="width: 160px; min-block-size: 200px"
     >
@@ -19,6 +20,7 @@
       label-key="label"
       :group="board"
       :preview-mode="previewMode"
+      :restrict-to-list="restrictToList"
       group-id="doing"
       style="width: 160px; min-block-size: 200px"
     >
@@ -42,15 +44,31 @@ const props = withDefaults(
     canDrop?: (d: GroupDropDetails) => boolean
     beforeDrop?: (d: GroupDropDetails) => boolean | Promise<boolean>
     previewMode?: 'element' | 'clone'
+    restrictToList?: boolean
+    /** More cards in the second column, as on a real board. */
+    fullDoing?: boolean
   }>(),
-  { canDrop: undefined, beforeDrop: undefined, previewMode: undefined },
+  {
+    canDrop: undefined,
+    beforeDrop: undefined,
+    previewMode: undefined,
+    restrictToList: false,
+    fullDoing: false,
+  },
 )
 
 const todo = ref([
   { id: 'a', label: 'Alpha' },
   { id: 'b', label: 'Bravo' },
 ])
-const doing = ref([{ id: 'c', label: 'Charlie' }])
+const doing = ref(
+  [
+    { id: 'c', label: 'Charlie' },
+    { id: 'd', label: 'Delta' },
+    { id: 'e', label: 'Echo' },
+    { id: 'f', label: 'Foxtrot' },
+  ].slice(0, props.fullDoing ? 4 : 1),
+)
 const lists = { todo, doing }
 
 const board = useSortableGroup({

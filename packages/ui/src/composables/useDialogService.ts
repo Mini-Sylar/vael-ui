@@ -10,6 +10,7 @@ import {
   watch,
 } from 'vue'
 import { isClient } from '@vueuse/core'
+import { callerScopeIds } from './ownerScope'
 import type { ComponentProps } from 'vue-component-type-helpers'
 import type { DialogProps } from '../components/Dialog/Dialog.vue'
 import type { DialogOpenChangeDetails } from './useDialog'
@@ -75,6 +76,8 @@ export interface DynamicDialogEntry {
   close: (result?: unknown) => void
   /** Called on `after-leave`: the exit has finished, so the entry can go. */
   left?: () => void
+  /** The opener's scoped-CSS id, when opened in its setup: its `ui` classes reach the panel. */
+  scopeIds?: readonly string[]
 }
 
 // Only if `after-leave` never comes: the entry goes once its exit has finished, not on a guess.
@@ -129,6 +132,7 @@ export function openDialog<
     id,
     component: markRaw(component),
     componentProps,
+    scopeIds: callerScopeIds(),
     footer: footer ? markRaw(footer) : undefined,
     footerProps,
     dialogProps,

@@ -48,5 +48,6 @@ export function clearFocusVisible(event: FocusEvent): void {
 
 /** Keydown handler: keyboard use after a click shows the ring. */
 export function showFocusVisible(event: KeyboardEvent): void {
-  ;(event.currentTarget as HTMLElement | null)?.setAttribute('data-focus-visible', '')
+  const el = event.currentTarget as HTMLElement | null
+  if (el && !el.hasAttribute('data-focus-visible')) el.setAttribute('data-focus-visible', '')
 }

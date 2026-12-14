@@ -6,22 +6,22 @@
     :data-motion="props.motion ? undefined : 'off'"
     :data-rows="flatRows.length > STATIC_CONTROLS_ROWS && !virtual ? 'many' : undefined"
   >
-    <div v-if="filterable" :class="filterPart.class" :style="filterPart.style">
+    <div v-if="filterable" :class="uiParts.filter.class" :style="uiParts.filter.style">
       <Input
         ref="filterInputRef"
         autocapitalize="off"
         autocorrect="off"
         spellcheck="false"
         v-model="query"
-        :placeholder="filterPlaceholder"
+        :placeholder="searchText"
         size="sm"
-        :aria-label="filterPlaceholder"
+        :aria-label="searchText"
         @keydown.down.prevent="focusFirstRow"
       >
         <template #start>
           <svg
-            :class="filterIconPart.class"
-            :style="filterIconPart.style"
+            :class="uiParts.filterIcon.class"
+            :style="uiParts.filterIcon.style"
             viewBox="0 0 16 16"
             width="14"
             height="14"
@@ -52,8 +52,8 @@
       :data-drop-pending="isDropPending ? '' : undefined"
       :data-sticky="stickyScroll ? '' : undefined"
       :aria-multiselectable="selectionMode !== 'single' || undefined"
-      :class="listPart.class"
-      :style="listPart.style"
+      :class="uiParts.list.class"
+      :style="uiParts.list.style"
       v-scroll-mask="scrollFade"
       @keydown="onTreeKeydown"
     >
@@ -65,11 +65,11 @@
       />
       <div
         v-if="visibleRootNodes.length === 0"
-        :class="emptyPart.class"
-        :style="emptyPart.style"
+        :class="uiParts.empty.class"
+        :style="uiParts.empty.style"
         role="presentation"
       >
-        <slot name="empty">{{ emptyText }}</slot>
+        <slot name="empty">{{ emptyLabel }}</slot>
       </div>
       <!-- Small trees nest each folder's rows in its own block. A large one is a flat list that
            renders only the rows in view, with the folders scrolled past pinned on top. -->
@@ -119,9 +119,9 @@
               :remove-node="scope.removeNode"
             >
               <span
-                v-if="scope.node.children && scope.node.children.length > 0"
-                :class="chevronPart.class"
-                :style="chevronPart.style"
+                v-if="scope.node.children?.length"
+                :class="uiParts.chevron.class"
+                :style="uiParts.chevron.style"
                 aria-hidden="true"
                 :data-state="scope.expanded ? 'open' : 'closed'"
                 @click="scope.toggleExpand"
@@ -149,7 +149,16 @@
                 :aria-label="scope.node.label"
                 @update:model-value="scope.toggleSelect"
               />
-              <span :class="labelPart.class" :style="labelPart.style">{{ scope.node.label }}</span>
+              <span :class="uiParts.label.class" :style="uiParts.label.style"
+                ><slot
+                  name="label"
+                  :node="scope.node as T"
+                  :depth="scope.depth"
+                  :expanded="scope.expanded"
+                  :checked="scope.checked"
+                  >{{ scope.node.label }}</slot
+                ></span
+              >
               <svg
                 v-if="selectionMode === 'single' && scope.checked"
                 class="ui-tree-check ui-tick"
@@ -257,11 +266,15 @@ export interface TreeRowContext {
   onRowClick: (node: TreeNode, event: MouseEvent) => void
   isVisible: (node: TreeNode) => boolean
   nodePart: (node: TreeNode, selected: boolean) => { class: string; style: UiPartStyle | undefined }
+  branchPart: { class: string; style: UiPartStyle | undefined }
+  groupPart: { class: string; style: UiPartStyle | undefined }
   findNode: (value: string | number) => TreeNode | undefined
   findParent: (value: string | number) => TreeNode | null
   removeNode: (value: string | number) => boolean
   forceMount: boolean
   reorderable: boolean
+  /** Role description of a row you can drag, from the `tree.roleDescription` message. */
+  roleDescription: string
   dragValue: string | number | null
   /** Whole dragged block: a folder hides its descendants with it. */
   draggedValues: ReadonlySet<string | number>
@@ -280,6 +293,10 @@ export const treeRowContextKey: InjectionKey<TreeRowContext> = Symbol('treeRowCo
      recursive TreeNodeRow tree (not a flat list) so stickyScroll can use native `position: sticky`; a
      folder folds open and shut by its rows block's height (useFold), so everything below follows in layout. -->
 <script setup lang="ts" generic="T extends TreeNode = TreeNode">
+import type { ElementAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
+import { onElement, useListeners } from '../../composables/listen'
+import { watchRendered } from '../../composables/watchRendered'
 import './Tree.css'
 import '../shared/tick.css'
 import { defaultsKey, withProviderDefaults } from '../../config'
@@ -311,24 +328,28 @@ import type { TreeMotion } from '../../motion/types'
 import Input from '../Input/Input.vue'
 import Checkbox from '../Checkbox/Checkbox.vue'
 import TreeNodeRow from './TreeNodeRow.vue'
-import { useMessages, sortableMessages } from '../../messages'
+import { useMessages, sortableMessages, treeMessages } from '../../messages'
 import { normalizeText } from '../../composables/normalizeText'
-import { useHoverIndicator } from '../../composables/useHoverIndicator'
+import { toggleTreeCheck, treeCheckStates } from '../../composables/treeCheck'
+import { flattenTree } from '../../composables/treeFlatten'
+import type { FlatTreeRow } from '../../composables/treeFlatten'
+import type { NodeCheckState } from '../../composables/treeCheck'
+import { useHoverIndicator, usePageHandoff } from '../../composables/useHoverIndicator'
 import '../shared/indicator.css'
 import { useEasedHeight } from '../../composables/useEasedHeight'
 import { createFoldScheduler } from '../../composables/useFold'
 import { loadVirtualTree, loadedVirtualTree } from '../../composables/lazyVirtualTree'
 import type { useVirtualTree } from '../../composables/useVirtualTree'
-import { useEventListener } from '@vueuse/core'
-import { inlineKey, prefersReducedMotion } from '../../composables/dom'
+import { INNER_CONTROL, inlineKey, prefersReducedMotion, revealRow } from '../../composables/dom'
 import { vScrollMask } from '../../directives/vScrollMask'
 import type { FoldScheduler, FoldSpring } from '../../composables/useFold'
 import { DEFAULT_FOLD_SPRING } from '../../composables/useFold'
 import { useMotionStyle } from '../../motion/context'
 import { timingOf } from '../../composables/tourGlide'
 import type { Spring } from '../../motion/types'
-import { moveTreeNode } from '../../composables/sortableTree'
+import { moveTreeNode, positionAmongShown } from '../../composables/sortableTree'
 import { useLazySortable } from '../../composables/useLazySortable'
+import { onFreshFrame } from '../../motion/freshFrame'
 import type {
   DropPosition,
   FlatSortableRow,
@@ -337,118 +358,141 @@ import type {
 
 defineOptions({ inheritAttrs: false })
 
-/**
- * Selected value: one value in `'single'` mode, an array in `'multiple'`, leaf values in `'checkbox'`.
- * @default null
- */
-const model = defineModel<string | number | (string | number)[] | null>({ default: null })
-/** Filter box text. @default '' */
-const query = defineModel<string>('query', { default: '' })
-
 const rawProps = withDefaults(
-  defineProps<{
-    /** Tree data: `TreeNode` objects (`value`, `label`, optional `children`) or your own extension of them. */
-    items: readonly T[]
-    /**
-     * `'single'`: a click replaces the selection. `'multiple'`: a click toggles that node only. `'checkbox'`: checkboxes with cascading parent/child toggles.
-     * @default 'single'
-     */
-    selectionMode?: TreeSelectionMode
-    /** `false` makes folders unselectable, so only leaves can become the value. No effect in
-     * `selectionMode="checkbox"`, which only puts leaves in the model.
-     * @default true
-     */
-    selectableFolders?: boolean
-    /**
-     * Shows a built-in label search box above the tree and expands the ancestors of any match.
-     * @default true
-     */
-    filterable?: boolean
-    /** Placeholder and accessible label for the filter box. @default 'Search...' */
-    filterPlaceholder?: string
-    /**
-     * Text shown when no rows are visible (empty `items` or no filter matches).
-     * @default 'No results found'
-     */
-    emptyText?: string
-    /**
-     * How it moves: its appearance, row by row (`{ initial: { node: { opacity: 0, x: -4 } }, stagger: 0.03 }`),
-     * over `list`, `node`, `chevron` and `label`. `false` skips all built-in motion (row
-     * transitions, chevron rotation, cross-folder moves and the list easing to its new height as
-     * you search).
-     * @default true
-     */
-    motion?: TreeMotion
-    /** Keeps collapsed folders' children mounted (`v-show` plus `data-state`) so you can animate
-     * expand/collapse yourself instead of using the built-in transition.
-     * @default false
-     */
-    forceMount?: boolean
-    /**
-     * Lets you drag rows to reorder and nest them, VS Code style. Drop on a row's middle to move into it, or on an edge to place beside it.
-     * @default false
-     */
-    reorderable?: boolean
-    /** Which rows accept dropped children. Unset, any row that already has children does; pass your own to let empty folders take drops. */
-    canNestInto?: (node: T) => boolean
-    /** `false` turns off sibling reordering, so dragging only moves rows into a folder. Rows that
-     * can't hold children show no indicator.
-     * @default true
-     */
-    reorderSiblings?: boolean
-    /** Structural check that runs as you drag; returning `false` marks the target invalid. */
-    canDrop?: (details: SortableDropDetails) => boolean
-    /** Async check at drop time; return `false` (or a promise of it) to cancel. Works with `confirmAction().result`. */
-    beforeDrop?: (details: SortableDropDetails) => boolean | Promise<boolean>
-    /** How long, in ms, you hover a collapsed row mid-drag before it opens. @default 600 */
-    autoExpandDelay?: number
-    /** Drag preview: `'clone'` shows a floating copy while the real row hides until drop;
-     * `'element'` moves the real row itself.
-     * @default 'clone'
-     */
-    previewMode?: 'element' | 'clone'
-    /** How long, in ms, a touch pointer must hold a row still before a drag starts. The hold tells a
-     * drag apart from a tap to select or expand. Mouse and pen are unaffected.
-     * @default 150
-     */
-    touchDragDelay?: number
-    /** Clicking anywhere on a folder row toggles it, as well as the chevron. The click still
-     * selects the folder unless `selectableFolders` is `false`.
-     * @default false
-     */
-    expandOnRowClick?: boolean
-    /** Pins each expanded ancestor row to the top of the list while its children scroll past,
-     * VS Code-style.
-     * @default false
-     */
-    stickyScroll?: boolean
-    /**
-     * Fades the list's top and bottom edges while there are more rows past them. With
-     * `stickyScroll`, only the bottom fades, so pinned rows stay solid.
-     * @default true
-     */
-    scrollFade?: boolean
-    /** Id for the `role="tree"` list element. Auto-generated when omitted. */
-    id?: string
-    /** Class and style overrides for each part. */
-    ui?: Partial<{
-      list: UiPartValue
-      node: UiPartValue
-      filter: UiPartValue
-      empty: UiPartValue
-      chevron: UiPartValue
-      label: UiPartValue
-      /** The search icon at the start of the filter box. */
-      filterIcon: UiPartValue
-    }>
-  }>(),
+  defineProps<
+    {
+      /** Tree data: `TreeNode` objects (`value`, `label`, optional `children`) or your own extension of them. */
+      items: readonly T[]
+      /**
+       * `'single'`: a click replaces the selection. `'multiple'`: a click toggles that node only. `'checkbox'`: checkboxes with cascading parent/child toggles.
+       * @default 'single'
+       */
+      selectionMode?: TreeSelectionMode
+      /** `false` makes folders unselectable, so only leaves can become the value. No effect in
+       * `selectionMode="checkbox"`, which only puts leaves in the model.
+       * @default true
+       */
+      selectableFolders?: boolean
+      /**
+       * Shows a built-in label search box above the tree and expands the ancestors of any match.
+       * @default true
+       */
+      filterable?: boolean
+      /** Placeholder and accessible name of the filter box. Translated as `tree.search`. @default 'Search…' */
+      filterPlaceholder?: string
+      /**
+       * Text shown when no rows are visible (empty `items` or no filter matches).
+       * Translated as `tree.empty`.
+       * @default 'No results found'
+       */
+      emptyText?: string
+      /**
+       * How it moves: its appearance, row by row (`{ initial: { node: { opacity: 0, x: -4 } }, stagger: 0.03 }`),
+       * over `list`, `node`, `chevron` and `label`. `false` skips all built-in motion (row
+       * transitions, chevron rotation, cross-folder moves and the list easing to its new height as
+       * you search).
+       * @default true
+       */
+      motion?: TreeMotion
+      /** Lists with the same name share one highlight: hover and the selected row glide from one list into the next. By default Trees share one with each other; give MenuLists the same name to join a sidebar's lists, or `false` to keep the highlight in this tree.
+       * @default 'tree'
+       */
+      indicatorGroup?: string | false
+      /** Keeps collapsed folders' children mounted (`v-show` plus `data-state`) so you can animate
+       * expand/collapse yourself instead of using the built-in transition.
+       * @default false
+       */
+      forceMount?: boolean
+      /**
+       * Lets you drag rows to reorder and nest them, VS Code style. Drop on a row's middle to move into it, or on an edge to place beside it.
+       * @default false
+       */
+      reorderable?: boolean
+      /** Which rows accept dropped children. Unset, any row that already has children does; pass your own to let empty folders take drops. */
+      canNestInto?: (node: T) => boolean
+      /** `false` turns off sibling reordering, so dragging only moves rows into a folder. Rows that
+       * can't hold children show no indicator.
+       * @default true
+       */
+      reorderSiblings?: boolean
+      /** Structural check that runs as you drag; returning `false` marks the target invalid. */
+      canDrop?: (details: SortableDropDetails) => boolean
+      /** Async check at drop time; return `false` (or a promise of it) to cancel. Works with `confirmAction().result`. */
+      beforeDrop?: (details: SortableDropDetails) => boolean | Promise<boolean>
+      /** How long, in ms, you hover a collapsed row mid-drag before it opens. @default 600 */
+      autoExpandDelay?: number
+      /** Drag preview: `'clone'` shows a floating copy while the real row hides until drop;
+       * `'element'` moves the real row itself.
+       * @default 'clone'
+       */
+      previewMode?: 'element' | 'clone'
+      /** How long, in ms, a touch pointer must hold a row still before a drag starts. The hold tells a
+       * drag apart from a tap to select or expand. Mouse and pen are unaffected.
+       * @default 150
+       */
+      touchDragDelay?: number
+      /** Clicking anywhere on a folder row toggles it, as well as the chevron. The click still
+       * selects the folder unless `selectableFolders` is `false`.
+       * @default false
+       */
+      expandOnRowClick?: boolean
+      /** Pins each expanded ancestor row to the top of the list while its children scroll past,
+       * VS Code-style.
+       * @default false
+       */
+      stickyScroll?: boolean
+      /**
+       * Fades the list's top and bottom edges while there are more rows past them. With
+       * `stickyScroll`, only the bottom fades, so pinned rows stay solid.
+       * @default true
+       */
+      scrollFade?: boolean
+      /** Id for the `role="tree"` list element. Auto-generated when omitted. */
+      id?: string
+      /** Class and style overrides for each part. */
+      ui?: Partial<{
+        list: UiPartValue
+        /** Each row. Set `--ui-tree-selected-bg` here or on `list` to recolour the selected row's tint. */
+        node: UiPartValue
+        /** The wrapper around each row and, for an open folder, its children. Leaves have one too. */
+        branch: UiPartValue
+        /** The block that holds a folder's children, under its row. */
+        group: UiPartValue
+        filter: UiPartValue
+        empty: UiPartValue
+        chevron: UiPartValue
+        label: UiPartValue
+        /** The search icon at the start of the filter box. */
+        filterIcon: UiPartValue
+      }>
+    } & {
+      /**
+       * Selected value: one value in `'single'` mode, an array in `'multiple'`, leaf values in `'checkbox'`.
+       * @default null
+       */
+      modelValue?: string | number | (string | number)[] | null
+      /** Read to tell a `v-model` from a starting value. */
+      'onUpdate:modelValue'?: (value: string | number | (string | number)[] | null) => void
+      /** Filter box text. @default '' */
+      query?: string
+      /** Read to tell a `v-model:query` from a starting value. */
+      'onUpdate:query'?: (value: string) => void
+      /** Selected node object(s), resolved from `v-model` against `items`. Read-only in effect: the
+       * value model overwrites any writes. @default null */
+      // TreeNode, not T: a generic `node` prop breaks vue-tsc's template check; the emit keeps T.
+      node?: TreeNode | TreeNode[] | null
+      /** Read to look nodes up only for a `v-model:node`. */
+      'onUpdate:node'?: (node: T | T[] | null) => void
+    } & /* @vue-ignore */ ElementAttrs<'id' | 'onChange' | 'onSelect'>
+  >(),
   {
     selectionMode: 'single',
     selectableFolders: true,
     filterable: true,
-    filterPlaceholder: 'Search...',
-    emptyText: 'No results found',
+    filterPlaceholder: undefined,
+    emptyText: undefined,
     motion: undefined,
+    indicatorGroup: 'tree',
     forceMount: false,
     reorderable: false,
     canNestInto: undefined,
@@ -464,6 +508,18 @@ const rawProps = withDefaults(
     id: undefined,
     ui: undefined,
   },
+)
+const model = useModelProp<string | number | (string | number)[] | null>(
+  rawProps,
+  'modelValue',
+  (value) => emit('update:modelValue', value),
+  () => null,
+)
+const query = useModelProp<string>(
+  rawProps,
+  'query',
+  (value) => emit('update:query', value),
+  () => '',
 )
 const props = withProviderDefaults(rawProps, { motion: true })
 
@@ -493,6 +549,12 @@ const emit = defineEmits<{
   reorder: [value: string | number, to: DropPosition]
   /** Fires when `beforeDrop` throws or rejects, after the move is reverted. */
   'drop-error': [error: unknown, details: SortableDropDetails]
+  /** Fires when `modelValue` changes (`v-model`). */
+  'update:modelValue': [value: string | number | (string | number)[] | null]
+  /** Fires when `query` changes (`v-model:query`). */
+  'update:query': [value: string]
+  /** Fires when the selected node objects change (`v-model:node`). */
+  'update:node': [node: T | T[] | null]
 }>()
 
 defineSlots<{
@@ -512,43 +574,19 @@ defineSlots<{
     findParent: (value: string | number) => T | null
     removeNode: (value: string | number) => boolean
   }): unknown
+  /** Replaces a row's text only; its chevron, checkbox, indent and check mark stay. */
+  label(props: { node: T; depth: number; expanded: boolean; checked: boolean }): unknown
   /** Replaces the empty-state row shown when no rows are visible. */
   empty(): unknown
 }>()
 
 // Model holds only leaf values; parent checked/indeterminate is derived.
-interface NodeCheckState {
-  checked: boolean
-  indeterminate: boolean
-}
 const checkedValueSet = computed(() => new Set(Array.isArray(model.value) ? model.value : []))
-const stateByValue = computed(() => {
-  const map = new Map<string | number, NodeCheckState>()
-  function visit(node: TreeNode): NodeCheckState {
-    let state: NodeCheckState
-    if (!node.children || node.children.length === 0) {
-      state = { checked: checkedValueSet.value.has(node.value), indeterminate: false }
-    } else {
-      // Disabled children excluded from parent aggregate.
-      const participants = node.children.filter((child) => !child.disabled)
-      const relevant = participants.length > 0 ? participants : node.children
-      let checkedCount = 0
-      let touchedCount = 0
-      for (const child of relevant) {
-        const childState = visit(child)
-        if (childState.checked) checkedCount++
-        if (childState.checked || childState.indeterminate) touchedCount++
-      }
-      if (checkedCount === relevant.length) state = { checked: true, indeterminate: false }
-      else if (touchedCount > 0) state = { checked: false, indeterminate: true }
-      else state = { checked: false, indeterminate: false }
-    }
-    map.set(node.value, state)
-    return state
-  }
-  if (props.selectionMode === 'checkbox') for (const node of props.items) visit(node)
-  return map
-})
+const stateByValue = computed(() =>
+  props.selectionMode === 'checkbox'
+    ? treeCheckStates(props.items, checkedValueSet.value)
+    : new Map<string | number, NodeCheckState>(),
+)
 
 // Called once per row on every selection change, so lookups stay O(1).
 function isCheckedNode(node: TreeNode): boolean {
@@ -561,41 +599,21 @@ function isIndeterminateNode(node: TreeNode): boolean {
   return stateByValue.value.get(node.value)?.indeterminate ?? false
 }
 
-function collectLeaves(node: TreeNode, out: TreeNode[]) {
-  if (!node.children || node.children.length === 0) {
-    out.push(node)
-    return
-  }
-  for (const child of node.children) collectLeaves(child, out)
+function commit(node: TreeNode, value: string | number | (string | number)[]) {
+  model.value = value
+  emit('change', value)
+  emit('select', node as T)
 }
 function toggleCheckbox(node: TreeNode) {
   const turningOn = !stateByValue.value.get(node.value)?.checked
-  const leaves: TreeNode[] = []
-  collectLeaves(node, leaves)
-  const next = new Set(checkedValueSet.value)
-  for (const leaf of leaves) {
-    if (leaf.disabled) continue
-    if (turningOn) next.add(leaf.value)
-    else next.delete(leaf.value)
-  }
-  const arr = Array.from(next)
-  model.value = arr
-  emit('change', arr)
-  emit('select', node as T)
+  commit(node, Array.from(toggleTreeCheck(node, checkedValueSet.value, turningOn)))
 }
 function toggleMultiple(node: TreeNode) {
   const current = Array.isArray(model.value) ? [...model.value] : []
   const index = current.indexOf(node.value)
   if (index === -1) current.push(node.value)
   else current.splice(index, 1)
-  model.value = current
-  emit('change', current)
-  emit('select', node as T)
-}
-function selectSingle(node: TreeNode) {
-  model.value = node.value
-  emit('change', node.value)
-  emit('select', node as T)
+  commit(node, current)
 }
 function activateNode(node: TreeNode) {
   if (node.disabled) return
@@ -605,10 +623,9 @@ function activateNode(node: TreeNode) {
     toggleCheckbox(node)
     return
   }
-  const hasChildren = !!node.children && node.children.length > 0
-  if (!props.selectableFolders && hasChildren) return
+  if (!props.selectableFolders && node.children?.length) return
   if (props.selectionMode === 'multiple') toggleMultiple(node)
-  else selectSingle(node)
+  else commit(node, node.value)
 }
 
 // Replaced whole on every change, never mutated in place.
@@ -619,13 +636,13 @@ const isFiltering = computed(() => normalizedQuery.value.length > 0)
 // list's height still eases); folder animations come back for the next click. Arrow keys swap at
 // once too: someone arrowing through a tree shouldn't wait on motion.
 const instantSwap = shallowRef(false)
-watch(
-  normalizedQuery,
+watchRendered(
+  () => normalizedQuery.value,
   () => {
     instantSwap.value = true
     nextTick(() => (instantSwap.value = false))
+    virtualTree.value?.finishAll()
   },
-  { flush: 'pre' },
 )
 function nodeMatches(node: TreeNode): boolean {
   return normalizeText(node.label).includes(normalizedQuery.value)
@@ -653,13 +670,7 @@ function isExpanded(node: TreeNode): boolean {
   return expandedKeys.value.has(node.value)
 }
 function toggleExpand(node: TreeNode) {
-  if (!node.children || node.children.length === 0) return
-  const next = new Set(expandedKeys.value)
-  const nowExpanded = !next.has(node.value)
-  if (nowExpanded) next.add(node.value)
-  else next.delete(node.value)
-  expandedKeys.value = next
-  emit('expand-change', node.value, nowExpanded)
+  if (node.children?.length) setExpanded(node.value, !expandedKeys.value.has(node.value))
 }
 function toggleExpandInstantly(node: TreeNode) {
   instantSwap.value = true
@@ -687,7 +698,7 @@ function expandAll() {
   const next = new Set<string | number>()
   function visit(nodes: readonly TreeNode[]) {
     for (const node of nodes) {
-      if (node.children && node.children.length > 0) {
+      if (node.children?.length) {
         next.add(node.value)
         visit(node.children)
       }
@@ -708,33 +719,56 @@ const visibleRootNodes = computed(() => props.items.filter(isVisible))
 // Roving tabindex + keyboard nav (own copy due to tree semantics).
 const treeRoot = useTemplateRef<HTMLElement>('treeRoot')
 const listEl = useTemplateRef<HTMLElement>('listEl')
-// Single selection: the new row's highlight slides in from where the last one was, or fades in
-// when that's more than a few rows away. CSS owns the motion; this only measures the distance.
-let highlightFrom: number | null = null
+// Single selection: the new row's highlight slides in from where the last one was, at any distance.
+// CSS owns the motion; this only measures the distance.
+let highlightFrom: DOMRect | null = null
 const highlightEl = () =>
   listEl.value?.querySelector<HTMLElement>('[role="treeitem"] > .ui-tree-row-highlight') ?? null
+const pageHandoff = usePageHandoff(
+  () => props.indicatorGroup,
+  () => props.motion,
+  listEl,
+  highlightEl,
+)
+// One watcher: where the highlight was before the rows update, then the glide once they have.
 watch(
   model,
   () => {
     if (props.selectionMode === 'single')
-      highlightFrom = highlightEl()?.getBoundingClientRect().top ?? null
+      highlightFrom = highlightEl()?.getBoundingClientRect() ?? null
+    void nextTick(glideHighlight)
   },
   { flush: 'pre' },
 )
-watch(
-  model,
-  () => {
-    const from = highlightFrom
-    highlightFrom = null
-    const el = highlightEl()
-    if (from === null || !el) return
-    const { top, height } = el.getBoundingClientRect()
-    if (Math.abs(from - top) < 0.5) return
-    el.style.setProperty('--ui-tree-highlight-from', `${from - top}px`)
-    el.dataset.from = Math.abs(from - top) > height * 4 ? 'far' : 'near'
-  },
-  { flush: 'post' },
-)
+function glideHighlight() {
+  const from = highlightFrom
+  highlightFrom = null
+  const el = highlightEl()
+  // To or from a neighbouring list in its group (a MenuList, another Tree): it glides across.
+  if (from && !el) pageHandoff.leave(from)
+  else if (el && !from) pageHandoff.arrive()
+  // A page opened from elsewhere: its row comes into view as the highlight glides there.
+  // Its row, not the highlight: the highlight starts the glide where it was.
+  const reveal = () =>
+    revealRow(el?.parentElement, props.motion === false ? 'jump' : 'glide', { el, from })
+  if (from === null || !el || props.motion === false || prefersReducedMotion()) return reveal()
+  const to = el.getBoundingClientRect()
+  const dy = from.top - to.top
+  const left = from.left - to.left
+  const right = to.right - from.right
+  if (Math.abs(dy) < 0.5 && Math.abs(left) < 0.5 && Math.abs(right) < 0.5) return reveal()
+  el.style.setProperty('--ui-tree-highlight-from', `${dy}px`)
+  el.style.setProperty('--ui-tree-highlight-left', `${left}px`)
+  el.style.setProperty('--ui-tree-highlight-right', `${right}px`)
+  // Held in place until a fresh frame: a page mounting in this task would use up its time.
+  Object.assign(el.style, { translate: `0 ${dy}px`, left: `${left}px`, right: `${right}px` })
+  onFreshFrame(() => {
+    Object.assign(el.style, { translate: '', left: '', right: '' })
+    el.dataset.from = ''
+    // From the frame the glide starts in, so the two move together.
+    reveal()
+  })
+}
 // Searching eases the list to its new height, the same as Select's and Combobox's lists. TreeSelect
 // gets it from here.
 useEasedHeight({
@@ -787,46 +821,24 @@ function initRoving() {
     ) ?? rows[0],
   )
 }
-// Opens the folders above the row, then focuses it.
-function focusNode(value: string | number) {
+// Opens the folders above the row, then focuses it; `focus: false` only scrolls to it and makes it the tab stop.
+function focusNode(value: string | number, options?: { focus?: boolean }) {
   instantSwap.value = true
   for (let parent = findParent(value); parent; parent = findParent(parent.value))
     setExpanded(parent.value, true)
   void nextTick(() => {
     instantSwap.value = false
-    focusValue(value)
+    if (options?.focus !== false) return focusValue(value)
+    const index = virtual.value ? virtualTree.value!.indexOf(value) : -1
+    if (index !== -1) virtualTree.value!.scrollToIndex(index)
+    const row = treeRowElement(value) ?? undefined
+    if (!virtual.value) row?.scrollIntoView({ block: 'nearest' })
+    setRoving(row)
   })
 }
 
-// Depth-first flatten of currently VISIBLE rows, used only for keyboard-nav
-// index math (ArrowUp/Down/Left/Right, Home/End) — rendering itself goes
-// through TreeNodeRow's own recursion, not this list.
-interface FlatNode {
-  node: TreeNode
-  depth: number
-  parentValue: string | number | null
-  hasChildren: boolean
-}
-function flatten(
-  nodes: readonly TreeNode[],
-  depth: number,
-  parentValue: string | number | null,
-  out: FlatNode[],
-) {
-  for (const node of nodes) {
-    if (!isVisible(node)) continue
-    const hasChildren = !!node.children && node.children.length > 0
-    out.push({ node, depth, parentValue, hasChildren })
-    if (hasChildren && isExpanded(node)) {
-      flatten(node.children!, depth + 1, node.value, out)
-    }
-  }
-}
-const flatRows = computed<FlatNode[]>(() => {
-  const out: FlatNode[] = []
-  flatten(props.items, 0, null, out)
-  return out
-})
+// Visible rows depth first, for keyboard index math; nested rendering recurses in TreeNodeRow.
+const flatRows = computed(() => flattenTree(props.items, isVisible, isExpanded))
 
 // --- reorder -----------------------------------------------------------------
 // Runs on the same engine as Sortable, so a Tree drop and a list drop resolve
@@ -837,7 +849,9 @@ function treeRowElement(value: string | number): HTMLElement | null {
     null
   )
 }
-const messages = useMessages({ sortable: sortableMessages })
+const messages = useMessages({ sortable: sortableMessages, tree: treeMessages })
+const searchText = computed(() => props.filterPlaceholder ?? messages.value.tree.search)
+const emptyLabel = computed(() => props.emptyText ?? messages.value.tree.empty)
 const sortableRows = computed<FlatSortableRow[]>(() =>
   flatRows.value.map((row) => ({
     value: row.node.value,
@@ -897,7 +911,9 @@ const {
         .replace('{position}', String(event.position))
         .replace('{total}', String(event.total))
         .replace('{depth}', String(event.depth + 1)),
-    onCommit: (value, to) => {
+    onCommit: (value, drop) => {
+      // A filtered tree counts the drop among the rows it shows.
+      const to = isFiltering.value ? positionAmongShown(props.items, value, drop, isVisible) : drop
       // Same shared function Sortable commits through.
       if (!moveTreeNode(props.items as T[], value, to)) return
       emit('reorder', value, to)
@@ -915,8 +931,8 @@ const { style: hoverStyle } = useHoverIndicator(listEl, {
   enabled: () => !isReordering.value,
   motion: () => props.motion !== false,
   indicatorEl: hoverEl,
-  // Trees stacked as sections (an explorer's) share one highlight.
-  group: 'tree',
+  group: () => props.indicatorGroup,
+  rendered: true,
 })
 
 const parts = useStateMotion({
@@ -1096,25 +1112,29 @@ function onRowClick(node: TreeNode, event: MouseEvent) {
   }
   const target = event.target as HTMLElement
   // A control inside the row (the chevron, a checkbox, your own button or link) keeps its click.
-  const control = target.closest(
-    '.ui-tree-chevron, .ui-checkbox, button, a[href], input, select, textarea, [role="button"]',
-  )
+  const control = target.closest(`.ui-tree-chevron, .ui-checkbox, ${INNER_CONTROL}`)
   if (control && control !== event.currentTarget) return
-  const hasChildren = !!node.children && node.children.length > 0
-  if (props.expandOnRowClick && hasChildren) toggleExpand(node)
+  if (props.expandOnRowClick) toggleExpand(node)
   activateNode(node)
 }
 
 // Keep one row tabbable; reseed when row leaves DOM.
-watch(flatRows, () => {
-  nextTick(() => {
-    const rows = rowEls()
-    if (rows.length === 0) return
-    if (!rows.some((el) => el.tabIndex === 0)) setRoving(rows[0])
-  })
-})
+watchRendered(
+  () => flatRows.value,
+  () =>
+    nextTick(() => {
+      const rows = rowEls()
+      if (rows.length === 0) return
+      if (!rows.some((el) => el.tabIndex === 0)) setRoving(rows[0])
+    }),
+)
 // Self-initializing: first row tabbable on mount.
-onMounted(() => initRoving())
+onMounted(() => {
+  initRoving()
+  // Opened on a page deep in the list: its row is already in view. After the other mount work,
+  // which can lay the list out before it holds its scroll.
+  queueMicrotask(() => revealRow(highlightEl()?.parentElement, 'mount'))
+})
 
 // Above this many rendered rows a folder opens and closes at once: re-laying out that many rows
 // every frame would cost more than the motion is worth. Measured with checkboxes and sticky rows on a
@@ -1145,20 +1165,24 @@ const LOADING_ROWS = 60
 // and below kept as room, so the scrollbar and the place you were stay put.
 const LOADING_PITCH = 33
 const loadingStart = shallowRef(0)
-watch(loadingFlat, (on) => {
-  if (on) loadingStart.value = Math.floor((listEl.value?.scrollTop ?? 0) / LOADING_PITCH)
-})
+watchRendered(
+  () => loadingFlat.value,
+  (on) => {
+    if (on) loadingStart.value = Math.floor((listEl.value?.scrollTop ?? 0) / LOADING_PITCH)
+  },
+)
+const loadingFrom = () =>
+  Math.max(0, Math.min(loadingStart.value, flatRows.value.length - LOADING_ROWS))
 const loadingEntries = computed<RenderEntry[]>(() => {
-  const rows = flatRows.value
-  const start = Math.max(0, Math.min(loadingStart.value, rows.length - LOADING_ROWS))
-  return rows.slice(start, start + LOADING_ROWS).map((row) => ({
+  const start = loadingFrom()
+  return flatRows.value.slice(start, start + LOADING_ROWS).map((row) => ({
     key: String(row.node.value),
     node: row.node,
     depth: row.depth,
   }))
 })
 const loadingRoom = computed(() => {
-  const start = Math.max(0, Math.min(loadingStart.value, flatRows.value.length - LOADING_ROWS))
+  const start = loadingFrom()
   const after = Math.max(0, flatRows.value.length - start - LOADING_ROWS)
   return {
     paddingBlockStart: `${start * LOADING_PITCH}px`,
@@ -1191,38 +1215,14 @@ onMounted(() => {
 })
 // A folder folding shut in the flat list keeps its rows until it has.
 const closingKeys = shallowRef(new Set<string | number>())
-interface DisplayRow extends FlatNode {
-  value: string | number
-  setSize: number
-  posInSet: number
-}
-function flattenDisplay(
-  nodes: readonly TreeNode[],
-  depth: number,
-  parentValue: string | number | null,
-  out: DisplayRow[],
-) {
-  const shown = nodes.filter(isVisible)
-  shown.forEach((node, index) => {
-    const hasChildren = !!node.children && node.children.length > 0
-    out.push({
-      node,
-      value: node.value,
-      depth,
-      parentValue,
-      hasChildren,
-      setSize: shown.length,
-      posInSet: index + 1,
-    })
-    if (hasChildren && (isExpanded(node) || closingKeys.value.has(node.value)))
-      flattenDisplay(node.children!, depth + 1, node.value, out)
-  })
-}
+type DisplayRow = FlatTreeRow<TreeNode>
 const displayRows = computed<DisplayRow[]>(() => {
   if (!virtual.value) return []
-  const out: DisplayRow[] = []
-  flattenDisplay(props.items, 0, null, out)
-  return out
+  return flattenTree(
+    props.items,
+    isVisible,
+    (node) => isExpanded(node) || closingKeys.value.has(node.value),
+  )
 })
 // Folders follow the motion system's timing the way every component's own motion does: this tree's
 // `motion`, then the style's `tree` key, then the app's spring (a provider's `{ spring }` or its
@@ -1242,13 +1242,50 @@ const treeFoldSpring = computed<FoldSpring>(() => {
 const rowsEl = useTemplateRef<HTMLElement>('rowsEl')
 // The focused row stays rendered while the list scrolls, so focus isn't dropped.
 const focusedValue = shallowRef<string | number | null>(null)
-useEventListener(listEl, 'focusin', (event: FocusEvent) => {
-  const row = (event.target as HTMLElement | null)?.closest<HTMLElement>('[role="treeitem"]')
-  const index = row ? rowIndexByValue.value.get(row.dataset.treeValue ?? '') : undefined
-  focusedValue.value = index === undefined ? null : flatRows.value[index]!.node.value
+useListeners(listEl, {
+  focusin: (event: FocusEvent) => {
+    const row = (event.target as HTMLElement | null)?.closest<HTMLElement>('[role="treeitem"]')
+    const index = row ? rowIndexByValue.value.get(row.dataset.treeValue ?? '') : undefined
+    focusedValue.value = index === undefined ? null : flatRows.value[index]!.node.value
+  },
+  focusout: (event: FocusEvent) => {
+    if (!listEl.value?.contains(event.relatedTarget as Node | null)) focusedValue.value = null
+  },
 })
-useEventListener(listEl, 'focusout', (event: FocusEvent) => {
-  if (!listEl.value?.contains(event.relatedTarget as Node | null)) focusedValue.value = null
+// Sticky rows: only one that's stuck, with rows passing under it, needs a fill. The rest stay
+// clear, so the hover and selected highlights slide under them like any row.
+let stuckFrame = 0
+function markStuck() {
+  stuckFrame = 0
+  for (const row of listEl.value?.querySelectorAll<HTMLElement>(
+    '.ui-tree-row--sticky:not([data-tree-pinned])',
+  ) ?? []) {
+    const natural = row.parentElement?.getBoundingClientRect().top ?? 0
+    row.toggleAttribute('data-stuck', row.getBoundingClientRect().top - natural > 0.5)
+  }
+}
+const queueStuck = () => {
+  if (!props.stickyScroll || stuckFrame || typeof requestAnimationFrame === 'undefined') return
+  stuckFrame = requestAnimationFrame(markStuck)
+}
+useListeners(() => (props.stickyScroll ? document : null), {
+  scroll: [queueStuck, { capture: true, passive: true }],
+})
+// A fold or a new row moves rows without a scroll.
+let stuckObserver: ResizeObserver | undefined
+onElement(
+  () => (props.stickyScroll ? rowsEl.value : null),
+  (el) => {
+    stuckObserver?.disconnect()
+    stuckObserver = undefined
+    if (!el || typeof ResizeObserver === 'undefined') return
+    stuckObserver = new ResizeObserver(queueStuck)
+    stuckObserver.observe(el as Element)
+  },
+)
+onBeforeUnmount(() => {
+  cancelAnimationFrame(stuckFrame)
+  stuckObserver?.disconnect()
 })
 // Its effects live in their own scope, stopped with the tree.
 const virtualScope = effectScope()
@@ -1272,9 +1309,18 @@ function startVirtualTree(module: { useVirtualTree: typeof useVirtualTree }) {
       }),
     ) ?? null
 }
-watch(
-  wantsVirtual,
-  (on) => {
+// Switching between nested and flat rows replaces them: the focused row gets its focus back.
+let refocusValue: string | null = null
+watchRendered(
+  () => wantsVirtual.value,
+  (on, was) => {
+    if (was !== undefined) {
+      const row =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement.closest<HTMLElement>('[role="treeitem"]')
+          : null
+      refocusValue = row && listEl.value?.contains(row) ? (row.dataset.treeValue ?? null) : null
+    }
     if (!on || virtualTree.value || typeof window === 'undefined') return
     // Loaded already (another tree, or fetched while idle): switch in this same update.
     const module = loadedVirtualTree()
@@ -1284,10 +1330,10 @@ watch(
   { immediate: true },
 )
 // One folder opened or closed by a click folds; many at once, a search, or keys swap at once.
-watch(
-  expandedKeys,
+watchRendered(
+  () => expandedKeys.value,
   (next, previous) => {
-    if (!virtual.value) return
+    if (!virtual.value || !previous) return
     const opened = [...next].filter((value) => !previous.has(value))
     const closed = [...previous].filter((value) => !next.has(value))
     if (opened.some((value) => closingKeys.value.has(value))) {
@@ -1308,9 +1354,7 @@ watch(
       tree.fold(closed[0]!, false)
     } else tree.fold(opened[0]!, true)
   },
-  { flush: 'pre' },
 )
-watch(normalizedQuery, () => virtualTree.value?.finishAll())
 
 interface RenderEntry {
   key: string
@@ -1348,8 +1392,8 @@ const renderEntries = computed<RenderEntry[]>(() => {
   return [...pins, ...rows]
 })
 // Rows a large tree re-renders as it scrolls come back with the tabbable one where it was.
-watch(
-  renderEntries,
+watchRendered(
+  () => renderEntries.value,
   () => {
     if (!virtual.value) return
     const rows = rowEls()
@@ -1358,21 +1402,8 @@ watch(
   },
   { flush: 'post' },
 )
-// Switching between nested and flat rows replaces them: the focused row gets its focus back.
-let refocusValue: string | null = null
-watch(
-  wantsVirtual,
-  () => {
-    const row =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement.closest<HTMLElement>('[role="treeitem"]')
-        : null
-    refocusValue = row && listEl.value?.contains(row) ? (row.dataset.treeValue ?? null) : null
-  },
-  { flush: 'pre' },
-)
-watch(
-  virtual,
+watchRendered(
+  () => virtual.value,
   () => {
     const value = refocusValue
     refocusValue = null
@@ -1394,6 +1425,8 @@ const cx = useClassMerge()
 const themedUi = useThemedUi<{
   list: UiPartValue
   node: UiPartValue
+  branch: UiPartValue
+  group: UiPartValue
   filter: UiPartValue
   empty: UiPartValue
   chevron: UiPartValue
@@ -1407,14 +1440,20 @@ const themedUi = useThemedUi<{
 const internalId = useId()
 const listId = computed(() => props.id ?? internalId)
 
-const filterPart = computed(() => resolveUiPart(cx, themedUi()?.filter, 'ui-tree-filter'))
-const listPart = computed(() => resolveUiPart(cx, themedUi()?.list, 'ui-tree-list'))
-const emptyPart = computed(() => resolveUiPart(cx, themedUi()?.empty, 'ui-tree-empty'))
-const chevronPart = computed(() => resolveUiPart(cx, themedUi()?.chevron, 'ui-tree-chevron'))
-const labelPart = computed(() => resolveUiPart(cx, themedUi()?.label, 'ui-tree-label'))
-const filterIconPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.filterIcon, 'ui-tree-search-icon'),
-)
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    filter: resolveUiPart(cx, ui?.filter, 'ui-tree-filter'),
+    list: resolveUiPart(cx, ui?.list, 'ui-tree-list'),
+    empty: resolveUiPart(cx, ui?.empty, 'ui-tree-empty'),
+    chevron: resolveUiPart(cx, ui?.chevron, 'ui-tree-chevron'),
+    label: resolveUiPart(cx, ui?.label, 'ui-tree-label'),
+    branch: resolveUiPart(cx, ui?.branch, 'ui-tree-node'),
+    group: resolveUiPart(cx, ui?.group, 'ui-tree-rows'),
+    filterIcon: resolveUiPart(cx, ui?.filterIcon, 'ui-tree-search-icon'),
+  }
+})
 function nodePart(node: TreeNode, selected: boolean) {
   return resolveUiPart(
     cx,
@@ -1438,22 +1477,24 @@ function removeNode(value: string | number): boolean {
   return removeTreeNode(props.items as T[], value)
 }
 
-/** Selected node object(s), resolved from `v-model` against `items`. Read-only in effect: the value
- * model overwrites any writes.
- * @default null
- */
-const nodeModel = defineModel<T | T[] | null>('node', { default: null })
-watch(
-  [model, () => props.items],
-  ([value]) => {
-    nodeModel.value = Array.isArray(value)
-      ? value.map((v) => findNode(v)).filter((n): n is T => n != null)
-      : value == null
-        ? null
-        : (findNode(value) ?? null)
-  },
-  { immediate: true },
-)
+// Nodes are looked up only for a `v-model:node`: an unbound tree keeps no watcher for them.
+if (rawProps['onUpdate:node']) {
+  let local = rawProps.node ?? null
+  watch(
+    [model, () => props.items],
+    ([value]) => {
+      const nodes = Array.isArray(value)
+        ? value.map((v) => findNode(v)).filter((n): n is T => n != null)
+        : value == null
+          ? null
+          : (findNode(value) ?? null)
+      if (Object.is(nodes, rawProps.node === undefined ? local : rawProps.node)) return
+      local = nodes
+      emit('update:node', nodes)
+    },
+    { immediate: true },
+  )
+}
 
 provide<TreeRowContext>(
   treeRowContextKey,
@@ -1475,11 +1516,18 @@ provide<TreeRowContext>(
     onRowClick,
     isVisible,
     nodePart,
+    get branchPart() {
+      return uiParts.value.branch
+    },
+    get groupPart() {
+      return uiParts.value.group
+    },
     findNode,
     findParent,
     removeNode,
     forceMount: computed(() => props.forceMount),
     reorderable: computed(() => props.reorderable),
+    roleDescription: computed(() => messages.value.tree.roleDescription),
     dragValue: computed(() => dragValue.value),
     draggedValues: computed(() => draggedValues.value),
     dropIntoValue: computed(() => dropIntoValue.value),
@@ -1505,7 +1553,7 @@ defineExpose({
   focusFirstRow,
   /** Makes the first selected row, or else the first visible row, the tab stop without focusing it. */
   initRoving,
-  /** Expands the folders above the row with this value and focuses it. */
+  /** Expands the folders above the row with this value and focuses it; `{ focus: false }` scrolls it into view instead. */
   focusNode,
   /** Expands every folder. */
   expandAll,

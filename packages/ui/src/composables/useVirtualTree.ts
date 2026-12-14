@@ -1,6 +1,8 @@
 import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 import type { ComputedRef } from 'vue'
-import { defaultWindow, useEventListener, useResizeObserver } from '@vueuse/core'
+import { defaultWindow } from '@vueuse/core'
+import { useListeners } from './listen'
+import { watchResize } from './watchResize'
 import {
   DEFAULT_FOLD_SPRING,
   foldFrameTime,
@@ -341,7 +343,9 @@ export function useVirtualTree<R extends VirtualTreeRow>(options: UseVirtualTree
     const p = pitch.value
     const rowTop = index * p
     const rowBottom = rowTop + p - gap.value
-    const pins = options.sticky() ? (options.rows()[index]?.depth ?? 0) * p : 0
+    // Its ancestors pin above it, but no more than the stack holds.
+    const depth = Math.min(options.rows()[index]?.depth ?? 0, options.maxStickyDepth)
+    const pins = options.sticky() ? depth * p : 0
     const { top, bottom } = region.value
     const delta =
       rowTop < top + pins ? rowTop - top - pins : rowBottom > bottom ? rowBottom - bottom : 0
@@ -353,15 +357,19 @@ export function useVirtualTree<R extends VirtualTreeRow>(options: UseVirtualTree
   }
 
   // Any scroll in the page may move the rows; read where they show at once, before the frame paints.
-  useEventListener(defaultWindow, 'scroll', readRegion, { capture: true, passive: true })
-  useEventListener(defaultWindow, 'resize', readRegion, { passive: true })
-  useResizeObserver(() => options.rowsEl() ?? null, readRegion)
+  useListeners(defaultWindow, {
+    scroll: [readRegion, { capture: true, passive: true }],
+    resize: [readRegion, { passive: true }],
+  })
+  watchResize(() => options.rowsEl() ?? null, readRegion)
   watch(
     () => options.enabled() && options.rowsEl(),
     (block) => {
       if (!block) return
       findClippers(block)
       readRegion()
+      // The first rows are in: measure them even if the region read rendered no new ones.
+      measure()
     },
     { immediate: true, flush: 'post' },
   )

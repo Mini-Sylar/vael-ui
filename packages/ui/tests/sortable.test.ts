@@ -2,11 +2,14 @@ import '../src/style.css'
 import { userEvent } from 'vitest/browser'
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { ref } from 'vue'
+import { ref, h, nextTick } from 'vue'
 import type { RenderResult } from 'vitest-browser-vue'
 import SortableFixture from './fixtures/SortableFixture.vue'
 import Sortable from '../src/components/Sortable/Sortable.vue'
 import type { SortableDropDetails } from '../src/composables/useSortable'
+
+const frame = () => new Promise(requestAnimationFrame)
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 function handles(screen: RenderResult<unknown>): HTMLButtonElement[] {
   return Array.from(screen.container.querySelectorAll<HTMLButtonElement>('.ui-sortable-handle'))
@@ -749,4 +752,250 @@ test('with a copy, the original is the placeholder: it moves to the drop slot, a
   expect(getComputedStyle(source).opacity).toBe('1')
   // It landed where the placeholder showed it would.
   expect(Math.abs(source.getBoundingClientRect().top - placeholder.top)).toBeLessThan(1)
+})
+
+test('Sortable: ui.content reaches the element around each row', async () => {
+  const screen = await render(() =>
+    h(Sortable as never, {
+      items: [
+        { value: 'a', label: 'A' },
+        { value: 'b', label: 'B' },
+      ],
+      ui: { content: 'row-content' },
+    }),
+  )
+  const contents = screen.container.querySelectorAll('.ui-sortable-content')
+  expect(contents).toHaveLength(2)
+  contents.forEach((el) => expect(el).toHaveClass('row-content'))
+})
+
+test('Sortable handle="item": the row is focusable and draggable, a click inside reaches its button, drag events fire', async () => {
+  const items = ref([
+    { value: 'a', label: 'Alpha' },
+    { value: 'b', label: 'Bravo' },
+  ])
+  const clicked = vi.fn()
+  const started = vi.fn()
+  const ended = vi.fn()
+  const screen = await render(() =>
+    h(
+      Sortable as never,
+      {
+        items: items.value,
+        'onUpdate:items': (next: typeof items.value) => (items.value = next),
+        handle: 'item',
+        variant: 'plain',
+        onDragStart: started,
+        onDragEnd: ended,
+      },
+      {
+        item: ({ item }: { item: { label: string } }) =>
+          h('button', { type: 'button', class: 'open', onClick: clicked }, item.label),
+      },
+    ),
+  )
+  const root = screen.container.querySelector('.ui-sortable')!
+  expect(root).toHaveClass('ui-sortable--plain')
+  expect(root.querySelector('.ui-sortable-handle')).toBeNull()
+  const rows = root.querySelectorAll<HTMLElement>('.ui-sortable-item')
+  expect(rows[0]!.tabIndex).toBe(0)
+  expect(getComputedStyle(rows[0]!).borderTopWidth).toBe('0px')
+  // A press that doesn't move is a click on the content.
+  await userEvent.click(root.querySelector('.open')!)
+  expect(clicked).toHaveBeenCalledTimes(1)
+  // Enter opens the row, as a click does.
+  rows[1]!.focus()
+  await userEvent.keyboard('{Enter}')
+  expect(clicked).toHaveBeenCalledTimes(2)
+  // The keyboard moves the row itself.
+  rows[0]!.focus()
+  await userEvent.keyboard(' ')
+  await vi.waitFor(() => expect(started).toHaveBeenCalledWith('a'))
+  await userEvent.keyboard('{ArrowDown}')
+  await userEvent.keyboard(' ')
+  await vi.waitFor(() => expect(items.value.map((i) => i.value)).toEqual(['b', 'a']))
+  expect(ended).toHaveBeenCalledWith('a')
+})
+
+test('Sortable axis x lines items up at the top', async () => {
+  const screen = await render(() =>
+    h(Sortable as never, { items: [{ value: 'a', label: 'A' }], axis: 'x' }),
+  )
+  // Newer Chromium reports `flex-start` as `flow-start`.
+  expect(['flex-start', 'flow-start']).toContain(
+    getComputedStyle(screen.container.querySelector('.ui-sortable')!).alignItems,
+  )
+})
+
+test('Sortable: Escape while beforeDrop is deciding cancels the move, even when it then says yes', async () => {
+  let approve!: (ok: boolean) => void
+  const items = ref([
+    { value: 'a', label: 'Alpha' },
+    { value: 'b', label: 'Bravo' },
+  ])
+  const beforeDrop = vi.fn(() => new Promise<boolean>((resolve) => (approve = resolve)))
+  const screen = await render(() =>
+    h(Sortable as never, {
+      items: items.value,
+      'onUpdate:items': (next: typeof items.value) => (items.value = next),
+      beforeDrop,
+      motion: false,
+    }),
+  )
+  const handle = screen.container.querySelector<HTMLElement>('.ui-sortable-handle')!
+  handle.focus()
+  await userEvent.keyboard(' ')
+  await userEvent.keyboard('{ArrowDown}')
+  await userEvent.keyboard(' ')
+  await vi.waitFor(() => expect(beforeDrop).toHaveBeenCalledTimes(1))
+  // A second drop key while it's pending doesn't ask again.
+  await userEvent.keyboard('{Enter}')
+  expect(beforeDrop).toHaveBeenCalledTimes(1)
+  await userEvent.keyboard('{Escape}')
+  approve(true)
+  await sleep(50)
+  expect(items.value.map((i) => i.value)).toEqual(['a', 'b'])
+})
+
+test('Sortable virtualize: only rows near the screen render content; rows keep their size; reordering works', async () => {
+  const items = ref(Array.from({ length: 500 }, (_, i) => ({ value: `r${i}`, label: `Row ${i}` })))
+  const screen = await render(() =>
+    h('div', { class: 'scroller', style: 'block-size: 300px; overflow: auto' }, [
+      h(
+        Sortable as never,
+        {
+          items: items.value,
+          'onUpdate:items': (next: typeof items.value) => (items.value = next),
+          virtualize: 40,
+          motion: false,
+        },
+        {
+          item: ({ item }: { item: { label: string } }) => h('span', { class: 'cell' }, item.label),
+        },
+      ),
+    ]),
+  )
+  const scroller = screen.container.querySelector<HTMLElement>('.scroller')!
+  await frame()
+  await frame()
+  const rendered = () => screen.container.querySelectorAll('.cell').length
+  expect(rendered()).toBeLessThan(80)
+  // The whole list still takes its room, so the scrollbar is right.
+  expect(scroller.scrollHeight).toBeGreaterThan(500 * 30)
+  scroller.scrollTop = scroller.scrollHeight
+  await vi.waitFor(() =>
+    expect(
+      [...screen.container.querySelectorAll('.cell')].some((c) => c.textContent === 'Row 499'),
+    ).toBe(true),
+  )
+  expect(rendered()).toBeLessThan(120)
+  // Keyboard reorder of a row on screen.
+  scroller.scrollTop = 0
+  await vi.waitFor(() => expect(screen.container.querySelector('.cell')?.textContent).toBe('Row 0'))
+  const handle = screen.container.querySelector<HTMLElement>('.ui-sortable-handle')!
+  handle.focus()
+  await userEvent.keyboard(' ')
+  await userEvent.keyboard('{ArrowDown}')
+  await userEvent.keyboard(' ')
+  await vi.waitFor(() => expect(items.value.slice(0, 2).map((i) => i.value)).toEqual(['r1', 'r0']))
+})
+
+test('Sortable clone preview keeps the card look outside the list', async () => {
+  const screen = await render(() =>
+    h(Sortable as never, {
+      items: [
+        { value: 'a', label: 'Alpha' },
+        { value: 'b', label: 'Bravo' },
+      ],
+      previewMode: 'clone',
+      motion: false,
+    }),
+  )
+  const handle = screen.container.querySelector<HTMLElement>('.ui-sortable-handle')!
+  const b = handle.getBoundingClientRect()
+  handle.dispatchEvent(
+    new PointerEvent('pointerdown', {
+      bubbles: true,
+      pointerId: 51,
+      button: 0,
+      clientX: b.left + 4,
+      clientY: b.top + 4,
+    }),
+  )
+  window.dispatchEvent(
+    new PointerEvent('pointermove', {
+      bubbles: true,
+      pointerId: 51,
+      clientX: b.left + 4,
+      clientY: b.top + 40,
+    }),
+  )
+  const copy = await vi.waitFor(() =>
+    document.querySelector<HTMLElement>('[data-sortable-preview]')!,
+  )
+  const style = getComputedStyle(copy)
+  expect(style.borderTopWidth).toBe('1px')
+  expect(style.backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
+  window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 51 }))
+})
+
+test("Sortable clone: the slot a card left behind doesn't take the held look", async () => {
+  const screen = await render(() =>
+    h(Sortable as never, {
+      items: [
+        { value: 'a', label: 'Alpha' },
+        { value: 'b', label: 'Bravo' },
+      ],
+      previewMode: 'clone',
+      variant: 'plain',
+      motion: false,
+    }),
+  )
+  const row = screen.container.querySelector<HTMLElement>('.ui-sortable-item')!
+  const handle = row.querySelector<HTMLElement>('.ui-sortable-handle')!
+  const b = handle.getBoundingClientRect()
+  handle.dispatchEvent(
+    new PointerEvent('pointerdown', {
+      bubbles: true,
+      pointerId: 81,
+      button: 0,
+      clientX: b.left + 4,
+      clientY: b.top + 4,
+    }),
+  )
+  window.dispatchEvent(
+    new PointerEvent('pointermove', {
+      bubbles: true,
+      pointerId: 81,
+      clientX: b.left + 4,
+      clientY: b.top + 40,
+    }),
+  )
+  await vi.waitFor(() => expect(row.hasAttribute('data-sortable-source')).toBe(true))
+  const style = getComputedStyle(row)
+  expect(style.boxShadow).toBe('none')
+  expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)')
+  window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 81 }))
+})
+
+test('Sortable virtualize: a row added later renders its content at once', async () => {
+  const items = ref(Array.from({ length: 200 }, (_, i) => ({ value: `r${i}`, label: `Row ${i}` })))
+  const screen = await render(() =>
+    h('div', { style: 'block-size: 200px; overflow: auto' }, [
+      h(
+        Sortable as never,
+        { items: items.value, virtualize: 40, motion: false },
+        {
+          item: ({ item }: { item: { label: string } }) => h('span', { class: 'cell' }, item.label),
+        },
+      ),
+    ]),
+  )
+  await frame()
+  // Dropped in at the top, as a card from another column is.
+  items.value = [{ value: 'new', label: 'New row' }, ...items.value]
+  await nextTick()
+  const first = screen.container.querySelector<HTMLElement>('.ui-sortable-item')!
+  expect(first.querySelector('.cell')?.textContent).toBe('New row')
+  expect(first.hasAttribute('data-sortable-resting')).toBe(false)
 })

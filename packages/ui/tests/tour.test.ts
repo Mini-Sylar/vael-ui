@@ -595,6 +595,52 @@ test('a step asking for a side with no room in a narrow contained frame goes bel
   expect(r.top).toBeGreaterThanOrEqual(card.bottom - 0.5)
 })
 
+test('below the fold, a contained callout keeps the side its frame has room for', async () => {
+  const frame = shallowRef<HTMLElement | null>(null)
+  const steps: TourStep[] = [{ target: '#fold-card', title: 'Fold step', side: 'bottom' }]
+  await render({
+    setup: () => () =>
+      h('div', [
+        h('div', { style: 'height: 1600px' }),
+        h(
+          'div',
+          {
+            ref: frame,
+            'data-testid': 'frame',
+            style: 'position: relative; width: 360px; height: 640px; overflow: hidden',
+          },
+          [
+            h('div', { id: 'fold-card', style: 'margin: 40px 12px 0; height: 80px' }, 'Card'),
+            frame.value ? h(Tour as never, { open: true, steps, container: frame.value }) : null,
+          ],
+        ),
+      ]),
+  })
+  await vi.waitFor(() => expect(page.getByText('Fold step').element()).toBeTruthy())
+  await new Promise((r) => setTimeout(r, 400))
+  const card = document.getElementById('fold-card')!.getBoundingClientRect()
+  const box = document.querySelector('[data-testid="frame"]')!.getBoundingClientRect()
+  const r = page
+    .getByText('Fold step')
+    .element()
+    .closest('[role="dialog"]')!
+    .getBoundingClientRect()
+  expect(r.top).toBeGreaterThanOrEqual(card.bottom - 0.5)
+  expect(r.bottom).toBeLessThanOrEqual(box.bottom + 0.5)
+  // Scrolled to, it's still below the card.
+  document.querySelector('[data-testid="frame"]')!.scrollIntoView({ block: 'center' })
+  await new Promise((r) => setTimeout(r, 300))
+  const after = page
+    .getByText('Fold step')
+    .element()
+    .closest('[role="dialog"]')!
+    .getBoundingClientRect()
+  expect(after.top).toBeGreaterThanOrEqual(
+    document.getElementById('fold-card')!.getBoundingClientRect().bottom - 0.5,
+  )
+  window.scrollTo(0, 0)
+})
+
 test('a right-side step near the top of the window stays on the right instead of dropping below', async () => {
   // A desktop window: room beside the row, as in an app's sidebar.
   await page.viewport(1100, 700)

@@ -1,6 +1,7 @@
-import { toValue, watch } from 'vue'
+import { getCurrentScope, isRef, onScopeDispose, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
-import { useMutationObserver, useResizeObserver } from '@vueuse/core'
+import { onElement } from './listen'
+import { watchResize } from './watchResize'
 import type { ElRef } from './dom'
 
 const TABBABLE =
@@ -41,14 +42,24 @@ export function useFocusableScroller(
     }
   }
 
-  useResizeObserver(el, update)
-  useMutationObserver(el, update, {
-    childList: true,
-    subtree: true,
-    attributes: true,
-    attributeFilter: ['tabindex', 'disabled', 'href', 'hidden'],
+  // The resize observer, the mutation observer and a new element share one watcher.
+  watchResize(el, update)
+  let observer: MutationObserver | undefined
+  onElement(el, (node) => {
+    observer?.disconnect()
+    if (node && typeof MutationObserver !== 'undefined') {
+      observer ??= new MutationObserver(update)
+      observer.observe(node as Node, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['tabindex', 'disabled', 'href', 'hidden'],
+      })
+    }
+    update()
   })
-  watch([el, () => toValue(enabled)], update, { flush: 'post' })
+  if (getCurrentScope()) onScopeDispose(() => observer?.disconnect())
+  if (typeof enabled === 'function' || isRef(enabled)) watch(enabled, update, { flush: 'post' })
 
   return { update }
 }

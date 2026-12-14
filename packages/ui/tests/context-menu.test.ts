@@ -3,6 +3,8 @@ import { page, userEvent } from 'vitest/browser'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import ContextMenuFixture from './fixtures/ContextMenuFixture.vue'
+import { h } from 'vue'
+import ContextMenu from '../src/components/ContextMenu/ContextMenu.vue'
 
 beforeEach(() => {
   // Teleported positioners can outlive a fixture torn down mid-transition —
@@ -113,3 +115,39 @@ test('native browser context menu is suppressed (preventDefault on contextmenu)'
   target.dispatchEvent(event)
   expect(event.defaultPrevented).toBe(true)
 })
+
+test('ContextMenu: the menu is named by your aria-label, never by its hidden anchor', async () => {
+  render(() =>
+    h(
+      ContextMenu as never,
+      { items: [{ label: 'Copy', value: 'copy' }], 'aria-label': 'Note actions' },
+      () => h('div', { class: 'area', style: 'block-size: 80px' }, 'Right-click me'),
+    ),
+  )
+  await userEvent.click(document.querySelector('.area')!, { button: 'right' })
+  const menu = await vi.waitFor(() => document.querySelector('[role="menu"]')!)
+  expect(menu.getAttribute('aria-label')).toBe('Note actions')
+  expect(menu.getAttribute('aria-labelledby')).toBeNull()
+})
+
+test.each([['{Shift>}{F10}{/Shift}'], ['{ContextMenu}']])(
+  '%s on a focused element opens the menu below it, on every OS',
+  async (keys) => {
+    const screen = await render(ContextMenu, {
+      props: { items: [{ label: 'Rename', value: 'rename' }] },
+      slots: { default: () => h('button', { type: 'button' }, 'File') },
+    })
+    const file = screen.getByRole('button', { name: 'File' })
+    await file.click()
+    await userEvent.keyboard(keys)
+    await expect.element(page.getByRole('menu')).toBeInTheDocument()
+    await vi.waitFor(() => expect(document.activeElement?.textContent?.trim()).toBe('Rename'))
+    const panel = document.querySelector<HTMLElement>('.ui-menu-panel')!.getBoundingClientRect()
+    const button = file.element().getBoundingClientRect()
+    expect(Math.abs(panel.left - button.left)).toBeLessThan(10)
+    expect(Math.abs(panel.top - button.bottom)).toBeLessThan(10)
+
+    await userEvent.keyboard('{Escape}')
+    await vi.waitFor(() => expect(document.activeElement).toBe(file.element()))
+  },
+)

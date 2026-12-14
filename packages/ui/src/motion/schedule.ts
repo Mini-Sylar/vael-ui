@@ -25,6 +25,8 @@ export interface Moments {
   arrive: Deferred
   settle: Deferred
   span: Deferred<number>
+  /** `Date.now()` when it started, so a share is timed from then. */
+  at?: number
 }
 export function createMoments(): Moments {
   return { start: deferred(), arrive: deferred(), settle: deferred(), span: deferred<number>() }
@@ -32,6 +34,7 @@ export function createMoments(): Moments {
 
 /** Starts a moment set: `span` lets `'name:60%'` wait 60% of the way to arrival. */
 export function startMoments(m: Moments, span: number): void {
+  m.at = Date.now()
   m.start.resolve()
   m.span.resolve(span)
   setTimeout(m.arrive.resolve, span)
@@ -132,13 +135,17 @@ export async function runTargets(
   if (looped.size)
     warn(`circular \`after\` between ${[...looped].join(', ')}; they start together.`)
 
-  const waitFor = (moment: string): Promise<void> => {
+  // `lead`: seconds, negative, met that much early where the moment is known ahead (an arrival, a share).
+  const waitFor = (moment: string, lead = 0): Promise<void> => {
     const [name, when] = moment.split(':') as [string, string | undefined]
     const m = moments.get(name)
     if (!m) return alreadyThere(name, moment, when)
-    if (when?.endsWith('%')) {
-      const share = Number.parseFloat(when) / 100
-      return m.span.promise.then((span) => sleep(Math.max(0, span * share)))
+    if (when?.endsWith('%') || (!when && lead < 0)) {
+      const share = when ? Number.parseFloat(when) / 100 : 1
+      // Timed from its start, however late this began waiting; never before that start.
+      return m.span.promise.then((span) =>
+        sleep(Math.max(0, m.at! + Math.max(0, span * share + lead * 1000) - Date.now())),
+      )
     }
     return when === 'start'
       ? m.start.promise
@@ -152,16 +159,22 @@ export async function runTargets(
       const m = moments.get(target.name)!
       const { motion, els } = target
       const own = (i: number) => target.each?.[i] ?? motion
-      if (!looped.has(target.name)) await Promise.all(toList(motion.after).map(waitFor))
-      // The earliest delay is the name's; each element waits the rest of its own.
-      const delays = els.map((_, i) => Math.max(0, own(i).delay ?? 0))
+      const after = looped.has(target.name) ? [] : toList(motion.after)
+      // The earliest delay is the name's; each element waits the rest of its own. Negative overlaps
+      // what it waits on, so with nothing to wait on it's 0.
+      const delays = els.map((_, i) => {
+        const delay = own(i).delay ?? 0
+        return after.length ? delay : Math.max(0, delay)
+      })
       const shared = delays.length ? Math.min(...delays) : 0
+      await Promise.all(after.map((moment) => waitFor(moment, Math.min(0, shared))))
       if (shared > 0) await sleep(shared * 1000)
       if (options.signal.aborted) return
       const first = els[0]
       if (!first) {
-        for (const d of [m.start, m.arrive, m.settle]) d.resolve()
-        m.span.resolve(0)
+        startMoments(m, 0)
+        m.arrive.resolve()
+        m.settle.resolve()
         return
       }
       const timing = resolveTiming(first, motion, options.spring)
@@ -187,7 +200,7 @@ async function playTarget(
   motion: TargetMotion,
   delay: number,
   options: { spring?: Spring; signal: AbortSignal },
-  waitFor: (moment: string) => Promise<void>,
+  waitFor: (moment: string, lead?: number) => Promise<void>,
   index = 0,
   count = 1,
 ): Promise<void> {
@@ -214,7 +227,8 @@ async function playTarget(
   started(el)
   let from: MotionValues = initial
   for (const [i, step] of motion.steps.entries()) {
-    await Promise.all(toList(step.after).map(waitFor))
+    const lead = Math.min(0, step.delay ?? 0)
+    await Promise.all(toList(step.after).map((moment) => waitFor(moment, lead)))
     if (step.delay && step.delay > 0) await sleep(step.delay * 1000)
     if (options.signal.aborted) return
     const last = i === motion.steps.length - 1

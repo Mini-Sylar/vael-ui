@@ -10,6 +10,8 @@ import Chip from '../src/components/Chip/Chip.vue'
 import ConfigProvider from '../src/components/ConfigProvider/ConfigProvider.vue'
 import Field from '../src/components/Field/Field.vue'
 import Input from '../src/components/Input/Input.vue'
+import Select from '../src/components/Select/Select.vue'
+import Combobox from '../src/components/Combobox/Combobox.vue'
 import InputNumber from '../src/components/InputNumber/InputNumber.vue'
 import Pagination from '../src/components/Pagination/Pagination.vue'
 import Progress from '../src/components/Progress/Progress.vue'
@@ -193,6 +195,20 @@ test('an input without clearable, a display or a Field sets up only what it uses
       .sort(),
   )
   expect(observed).toBe(0)
+})
+
+test('a clearable field with nothing to clear mounts no transition for its button', async () => {
+  const items = [{ label: 'A', value: 'a' }]
+  await mount(
+    () => [
+      h(Input, { clearable: true, modelValue: '' }),
+      h(Select as never, { clearable: true, items }),
+      h(Combobox as never, { clearable: true, items }),
+    ],
+    { transition: false },
+  )
+  await settled()
+  expect(named('BaseTransition')).toHaveLength(0)
 })
 
 test('clearable added later still enters its clear button', async () => {

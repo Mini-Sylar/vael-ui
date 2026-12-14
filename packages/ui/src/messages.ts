@@ -43,12 +43,16 @@ export interface UiMessages {
   }
   select: {
     empty: string
+    /** Shown instead when a search matches nothing; `{query}` is replaced with it. */
+    emptyFor: string
     clear: string
     /** `{count}` is replaced with the number of selected items — the
      * `display="count"` trigger summary in `multiple` mode. */
     selectedCount: string
     /** Read out while options load (Select, Combobox and the other pickers). */
     loading: string
+    /** Placeholder and accessible name of the search box. */
+    search: string
   }
   combobox: {
     empty: string
@@ -71,13 +75,32 @@ export interface UiMessages {
   cascadeSelect: {
     empty: string
     clear: string
+    /** Placeholder and accessible name of the search box. */
+    search: string
     /** `{count}` is replaced with the number of selected leaves, for `display="count"`. */
     selectedCount: string
   }
   treeSelect: {
     clear: string
+    /** Placeholder and accessible name of the search box. */
+    search: string
+    /** Shown when no node matches the search, or there are none. */
+    empty: string
     /** `{count}` is replaced with the number of selected nodes, for `display="count"`. */
     selectedCount: string
+  }
+  tree: {
+    /** Placeholder and accessible name of the search box. */
+    search: string
+    /** Shown when no row matches the search, or there are none. */
+    empty: string
+    /** Role description of a row you can drag to reorder or move. */
+    roleDescription: string
+  }
+
+  editable: {
+    /** Shown in the preview when the text is empty, and in the input. */
+    placeholder: string
   }
   speedDial: {
     /** The actions menu's name, when no `ariaLabel` prop is given. */
@@ -125,6 +148,8 @@ export interface UiMessages {
     loading: string
   }
   colorPicker: {
+    /** Accessible name of the swatch and the panel. */
+    label: string
     /** aria-label of the saturation and brightness plane. */
     saturationAndBrightness: string
     saturation: string
@@ -189,9 +214,13 @@ export interface UiMessages {
     sortedDescending: string
     /** Read after a header click clears the sort; `{label}` is the column. */
     sortCleared: string
+    /** Role description of a header you can drag to reorder its column. */
+    columnRoleDescription: string
   }
   /** Drag-to-reorder. These carry `{label}`, `{position}`, `{total}` and `{depth}` placeholders rather than being functions, so a consumer's own `t()` can return them as plain strings like every other entry here. */
   sortable: {
+    /** Role description of a row you can reorder. */
+    roleDescription: string
     /** Announced on grab, and used as the handle's accessible description. */
     instructions: string
     grabbed: string
@@ -209,6 +238,43 @@ export interface UiMessages {
   slider: {
     minimum: string
     maximum: string
+  }
+  /** Words inside charts: tooltip rows, legend items and labels a chart type draws. */
+  chart: {
+    /** Role description of the chart's figure. */
+    roleDescription: string
+    value: string
+    count: string
+    total: string
+    share: string
+    shareOfParent: string
+    ofPrevious: string
+    ofFirst: string
+    median: string
+    q1: string
+    q3: string
+    min: string
+    max: string
+    /** How many values a box, violin or ridge describes. */
+    n: string
+    change: string
+    runningTotal: string
+    increase: string
+    decrease: string
+    open: string
+    high: string
+    low: string
+    close: string
+    start: string
+    end: string
+    duration: string
+    /** `{n}` is replaced with the number of days. */
+    days: string
+    difference: string
+    in: string
+    out: string
+    connections: string
+    noData: string
   }
   /** Calendar header arrows. In the month grid they step a year, in the year grid 12 years. */
   calendar: {
@@ -255,9 +321,11 @@ export const passwordInputMessages: UiMessages['passwordInput'] = {
 }
 export const selectMessages: UiMessages['select'] = {
   empty: 'No options',
+  emptyFor: 'No results for "{query}"',
   clear: 'Clear selection',
   selectedCount: '{count} selected',
   loading: 'Loading…',
+  search: 'Search…',
 }
 export const comboboxMessages: UiMessages['combobox'] = {
   empty: 'No results',
@@ -277,12 +345,21 @@ export const fileUploadMessages: UiMessages['fileUpload'] = {
 export const cascadeSelectMessages: UiMessages['cascadeSelect'] = {
   empty: 'No options',
   clear: 'Clear selection',
+  search: 'Search…',
   selectedCount: '{count} selected',
 }
 export const treeSelectMessages: UiMessages['treeSelect'] = {
   clear: 'Clear selection',
+  search: 'Search…',
+  empty: 'No results found',
   selectedCount: '{count} selected',
 }
+export const treeMessages: UiMessages['tree'] = {
+  search: 'Search…',
+  empty: 'No results found',
+  roleDescription: 'draggable tree item',
+}
+export const editableMessages: UiMessages['editable'] = { placeholder: 'Click to edit' }
 export const speedDialMessages: UiMessages['speedDial'] = { label: 'Actions' }
 export const toolbarMessages: UiMessages['toolbar'] = { more: 'More' }
 export const stepperMessages: UiMessages['stepper'] = { completed: 'Completed' }
@@ -303,6 +380,7 @@ export const commandPaletteMessages: UiMessages['commandPalette'] = {
   loading: 'Loading…',
 }
 export const colorPickerMessages: UiMessages['colorPicker'] = {
+  label: 'Color',
   saturationAndBrightness: 'Saturation and brightness',
   saturation: 'saturation',
   brightness: 'brightness',
@@ -348,8 +426,10 @@ export const dataTableMessages: UiMessages['dataTable'] = {
   sortedAscending: 'Sorted by {label}, ascending',
   sortedDescending: 'Sorted by {label}, descending',
   sortCleared: 'Sort cleared',
+  columnRoleDescription: 'draggable column',
 }
 export const sortableMessages: UiMessages['sortable'] = {
+  roleDescription: 'sortable item',
   instructions:
     'Press Space or Enter to start reordering. Use the arrow keys to move, Space to drop, Escape to cancel.',
   grabbed: 'Grabbed {label}. Position {position} of {total}.',
@@ -370,6 +450,40 @@ export const calendarMessages: UiMessages['calendar'] = {
   nextYears: 'Next years',
 }
 
+export const chartMessages: UiMessages['chart'] = {
+  roleDescription: 'chart',
+  value: 'Value',
+  count: 'Count',
+  total: 'Total',
+  share: 'Share',
+  shareOfParent: 'Share of parent',
+  ofPrevious: 'Of previous',
+  ofFirst: 'Of first',
+  median: 'Median',
+  q1: 'Q1',
+  q3: 'Q3',
+  min: 'Min',
+  max: 'Max',
+  n: 'n',
+  change: 'Change',
+  runningTotal: 'Running total',
+  increase: 'Increase',
+  decrease: 'Decrease',
+  open: 'Open',
+  high: 'High',
+  low: 'Low',
+  close: 'Close',
+  start: 'Start',
+  end: 'End',
+  duration: 'Duration',
+  days: '{n} days',
+  difference: 'Difference',
+  in: 'In',
+  out: 'Out',
+  connections: 'Connections',
+  noData: 'No data',
+}
+
 export const defaultMessages: UiMessages = {
   button: buttonMessages,
   dialog: dialogMessages,
@@ -384,6 +498,8 @@ export const defaultMessages: UiMessages = {
   fileUpload: fileUploadMessages,
   cascadeSelect: cascadeSelectMessages,
   treeSelect: treeSelectMessages,
+  tree: treeMessages,
+  editable: editableMessages,
   speedDial: speedDialMessages,
   toolbar: toolbarMessages,
   stepper: stepperMessages,
@@ -403,6 +519,7 @@ export const defaultMessages: UiMessages = {
   rating: ratingMessages,
   slider: sliderMessages,
   calendar: calendarMessages,
+  chart: chartMessages,
 }
 
 /** What a `ConfigProvider` hands down: its own strings, and an i18n to look the rest up in. */

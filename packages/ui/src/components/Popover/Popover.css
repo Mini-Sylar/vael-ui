@@ -34,6 +34,8 @@
   }
   .ui-popover-body {
     padding: 1rem;
+    /* A popover that scrolls keeps its scroll to itself: the page behind doesn't move at its end. */
+    overscroll-behavior: contain;
   }
   /* Enter and leave are played by the CSS engine (motion/css.ts) from Popover's built-in look. A
      closing popover lets clicks through to what's under it. */

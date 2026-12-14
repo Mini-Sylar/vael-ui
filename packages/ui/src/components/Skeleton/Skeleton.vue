@@ -49,6 +49,7 @@
 </template>
 
 <script setup lang="ts">
+import type { ElementAttrs } from '../../attrs'
 import './Skeleton.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
@@ -73,26 +74,28 @@ defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
 const props = withDefaults(
-  defineProps<{
-    /**
-     * `'text'`: a `1em`-tall rounded line. `'circle'`: round, with `aspect-ratio: 1`. `'rect'`: `--ui-radius` corners; content or `ui.root` sets its size.
-     * @default 'text'
-     */
-    variant?: 'text' | 'rect' | 'circle'
-    /**
-     * Wraps your content and draws it as bones of itself while `true`: each line of text a bar,
-     * images, icons, avatars, buttons and fields blocks of their own shape, the rest (a card's
-     * border and background) as it is. `false` brings the content in. Unset, it's one shape
-     * (`variant`), as before.
-     */
-    loading?: boolean
-    /** Shows the shimmer animation. @default true */
-    animated?: boolean
-    /** How it moves: its appearance (`{ initial: { root: { opacity: 0 } } }`). `false` turns its appearance and the pulse off. */
-    motion?: SkeletonMotion
-    /** Class and style overrides for each part. `bone` is each shape drawn while `loading`. */
-    ui?: Partial<{ root: UiPartValue; bone: UiPartValue }>
-  }>(),
+  defineProps<
+    {
+      /**
+       * `'text'`: a `1em`-tall rounded line. `'circle'`: round, with `aspect-ratio: 1`. `'rect'`: `--ui-radius` corners; content or `ui.root` sets its size.
+       * @default 'text'
+       */
+      variant?: 'text' | 'rect' | 'circle'
+      /**
+       * Wraps your content and draws it as bones of itself while `true`: each line of text a bar,
+       * images, icons, avatars, buttons and fields blocks of their own shape, the rest (a card's
+       * border and background) as it is. `false` brings the content in. Unset, it's one shape
+       * (`variant`), as before.
+       */
+      loading?: boolean
+      /** Shows the shimmer animation. @default true */
+      animated?: boolean
+      /** How it moves: its appearance (`{ initial: { root: { opacity: 0 } } }`). `false` turns its appearance and the pulse off. */
+      motion?: SkeletonMotion
+      /** Class and style overrides for each part. `bone` is each shape drawn while `loading`. */
+      ui?: Partial<{ root: UiPartValue; bone: UiPartValue }>
+    } & /* @vue-ignore */ ElementAttrs
+  >(),
   {
     variant: 'text',
     // Absent must read as unset: it's the single-shape skeleton then, not a loaded one.

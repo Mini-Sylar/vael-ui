@@ -1,8 +1,9 @@
 <template>
-  <nav
+  <component
+    :is="nativeTag(props.as)"
     ref="list"
-    :class="rootPart.class"
-    :style="rootPart.style"
+    :class="uiParts.root.class"
+    :style="uiParts.root.style"
     :data-indicator-placed="indicatorPlaced || undefined"
     @keydown="onKeydown"
     v-bind="attrs"
@@ -10,8 +11,8 @@
     <div
       v-if="hasActiveMatch"
       ref="pageIndicatorEl"
-      class="ui-menu-list-indicator"
-      :style="indicatorStyle"
+      :class="uiParts.indicator.class"
+      :style="[uiParts.indicator.style, indicatorStyle]"
       aria-hidden="true"
     />
     <div
@@ -24,8 +25,8 @@
       <div
         v-if="row.kind === 'separator'"
         role="separator"
-        :class="separatorPart.class"
-        :style="separatorPart.style"
+        :class="uiParts.separator.class"
+        :style="uiParts.separator.style"
       />
       <!-- Group labels lack data-menu-item, so useMenu skips them automatically. -->
       <div
@@ -34,11 +35,14 @@
         :style="[indentStyle(row.depth), itemPart.style]"
       >
         <slot name="item" :item="row.entry as T" :is-group="true">
-          <span v-if="row.entry.icon" :class="iconPart.class" :style="iconPart.style">
+          <span v-if="row.entry.icon" :class="uiParts.icon.class" :style="uiParts.icon.style">
             <component :is="row.entry.icon" />
           </span>
           <span class="ui-menu-list-item-label">
-            <slot name="label" :item="row.entry as T" :is-group="true">{{ row.entry.label }}</slot>
+            <slot v-if="$slots.label" name="label" :item="row.entry as T" :is-group="true">{{
+              row.entry.label
+            }}</slot>
+            <template v-else>{{ row.entry.label }}</template>
           </span>
         </slot>
       </div>
@@ -53,14 +57,17 @@
         :data-menu-index="i"
         :aria-current="isActive(row.entry) ? 'page' : undefined"
         :style="[indentStyle(row.depth), itemPart.style]"
-        v-bind="row.entry.attrs"
+        v-bind="safeAttrs(row.entry.attrs)"
       >
         <slot name="item" :item="row.entry as T" :is-group="false">
-          <span v-if="row.entry.icon" :class="iconPart.class" :style="iconPart.style">
+          <span v-if="row.entry.icon" :class="uiParts.icon.class" :style="uiParts.icon.style">
             <component :is="row.entry.icon" />
           </span>
           <span class="ui-menu-list-item-label">
-            <slot name="label" :item="row.entry as T" :is-group="false">{{ row.entry.label }}</slot>
+            <slot v-if="$slots.label" name="label" :item="row.entry as T" :is-group="false">{{
+              row.entry.label
+            }}</slot>
+            <template v-else>{{ row.entry.label }}</template>
           </span>
           <span v-if="row.entry.shortcut" class="ui-menu-list-item-shortcut">
             {{ row.entry.shortcut }}
@@ -68,7 +75,7 @@
         </slot>
       </component>
     </template>
-  </nav>
+  </component>
 </template>
 
 <script lang="ts">
@@ -87,6 +94,12 @@ export interface MenuListProps<T extends MenuItemData = MenuItemData> {
   items?: ReadonlyArray<MenuEntry<T>>
   /** `value` of the current page; the matching row gets `aria-current="page"`. */
   active?: string | number | null
+  /**
+   * Root tag. A `<nav>` landmark by default: give it an `aria-label` when the page has more than one,
+   * and set `'div'` when the list already sits inside your own `<nav>`.
+   * @default 'nav'
+   */
+  as?: string
   /** Class and style overrides for each part. */
   ui?: Partial<{
     root: UiPartValue
@@ -94,9 +107,15 @@ export interface MenuListProps<T extends MenuItemData = MenuItemData> {
     separator: UiPartValue
     /** The icon at the start of an item or group label. */
     icon: UiPartValue
+    /** The current page's fill, sliding between rows. Set `--ui-menu-list-current-bg` and `--ui-menu-list-current-color` on `root` to recolour it and the current row's text. */
+    indicator: UiPartValue
   }>
   /** How it moves: its appearance, row by row (`{ initial: { item: { opacity: 0, x: -4 } }, stagger: 0.03 }`), over `root`, `item` and the current page's `indicator`. `spring` retimes the indicator; `move` hands its moves to your own animation. `false` turns its own animation off. */
   motion?: MenuListMotion
+  /** Lists with the same name share one highlight: hover and the current page glide from one list into the next. By default MenuLists share one with each other; give Trees the same name to join a sidebar's lists, or `false` to keep the highlight in this list.
+   * @default 'menu-list'
+   */
+  indicatorGroup?: string | false
 }
 </script>
 
@@ -106,27 +125,35 @@ export interface MenuListProps<T extends MenuItemData = MenuItemData> {
   Nested items are inert group labels (pair with Collapsible for collapsible groups).
 -->
 <script setup lang="ts" generic="T extends MenuItemData = MenuItemData">
+import type { ElementAttrs } from '../../attrs'
 import './MenuList.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { nativeTag } from '../../composables/dom'
-import { computed, useAttrs, useTemplateRef } from 'vue'
+import { nativeTag, revealRow } from '../../composables/dom'
+import { computed, onMounted, useAttrs, useTemplateRef, watch } from 'vue'
+import type { Component } from 'vue'
 import { useMenu } from '../../composables/useMenu'
 import { useTabIndicator } from '../../composables/useTabIndicator'
-import { useHoverIndicator } from '../../composables/useHoverIndicator'
+import { useHoverIndicator, usePageHandoff } from '../../composables/useHoverIndicator'
 import '../shared/indicator.css'
 import { useClassMerge, resolveUiPart, splitUiPart } from '../../classes'
 import { useThemedUi } from '../../theme'
 import { useStateMotion } from '../../motion/useStateMotion'
 import { useIndicatorMotion } from '../../composables/useIndicatorMotion'
+import { safeAttrs, safeTag } from '../../composables/safeAttrs'
 
 defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
-const props = withDefaults(defineProps<MenuListProps<T>>(), {
-  // Absent must read as unset, not `false` (Vue's boolean casting would turn motion off).
-  motion: undefined,
-})
+const props = withDefaults(
+  defineProps<MenuListProps<T> & /* @vue-ignore */ ElementAttrs<'onSelect'>>(),
+  {
+    as: 'nav',
+    // Absent must read as unset, not `false` (Vue's boolean casting would turn motion off).
+    motion: undefined,
+    indicatorGroup: 'menu-list',
+  },
+)
 
 const emit = defineEmits<{
   /** Fires on click, or Enter/Space on a focused row. */
@@ -160,8 +187,8 @@ interface FlatSeparator {
 
 // Row tag: 'button' by default (existing behavior, unaffected), or the
 // consumer's own `as` for a real link — see MenuItemData.
-function tagOf(entry: MenuItemData): string {
-  return entry.as ?? 'button'
+function tagOf(entry: MenuItemData): string | Component {
+  return safeTag(entry.as ?? 'button', 'button')
 }
 
 // Depth-first flatten: group entries become rows followed by children at depth+1 (always expanded).
@@ -176,11 +203,13 @@ function flatten(
       out.push({ key: `s${out.length}`, kind: 'separator' })
       continue
     }
-    if (entry.items && entry.items.length > 0) {
-      out.push({ key: `g${out.length}`, depth, kind: 'group', entry })
-      flatten(entry.items, depth + 1, out)
+    // A Menu group (`type: 'group'`) is a label here too, so one array serves both.
+    const row = entry as MenuItemData
+    if (row.items && row.items.length > 0) {
+      out.push({ key: `g${out.length}`, depth, kind: 'group', entry: row })
+      flatten(row.items, depth + 1, out)
     } else {
-      out.push({ key: `i${out.length}`, depth, kind: 'item', entry })
+      out.push({ key: `i${out.length}`, depth, kind: 'item', entry: row })
     }
   }
 }
@@ -235,17 +264,58 @@ const { style: indicatorStyle, placed: indicatorPlaced } = useTabIndicator(
     indicatorEl: pageIndicatorEl,
     position: 'translate',
     indicator: indicatorMotion.spring,
+    // The current page can sit outside this list for a while (a project, say): coming back, the highlight lands on its row instead of sliding in from where it last stood.
+    maxGlide: Number.POSITIVE_INFINITY,
     motion: () => (indicatorMotion.handsOff() || props.motion === false ? false : undefined),
   },
 )
+
+// The current page moving to a neighbouring list in its group: the highlight glides across.
+// Not while your own animation moves the indicator (`motion.move`).
+const pageHandoff = usePageHandoff(
+  () => props.indicatorGroup,
+  () => (indicatorMotion.handsOff() ? false : props.motion),
+  list,
+  () => (hasActiveMatch.value ? pageIndicatorEl.value : null),
+)
+watch(
+  hasActiveMatch,
+  (now, was) => {
+    const el = pageIndicatorEl.value
+    if (was && !now && el) pageHandoff.leave(el.getBoundingClientRect())
+  },
+  { flush: 'pre' },
+)
+watch(hasActiveMatch, (now, was) => now && !was && pageHandoff.arrive(), { flush: 'post' })
+// A page opened from elsewhere: its row comes into view as the highlight glides there.
+const currentRow = () => list.value?.querySelector<HTMLElement>('[aria-current="page"]')
+let indicatorFrom: DOMRect | undefined
+watch(
+  () => props.active,
+  () => (indicatorFrom = currentRow() ? pageIndicatorEl.value?.getBoundingClientRect() : undefined),
+  { flush: 'pre' },
+)
+watch(
+  () => props.active,
+  () =>
+    revealRow(
+      currentRow(),
+      props.motion === false || indicatorMotion.handsOff() ? 'jump' : 'glide',
+      { el: pageIndicatorEl.value, from: indicatorFrom },
+    ),
+  { flush: 'post' },
+)
+// Opened on a page deep in the list: its row is already in view. After the other mount work,
+// which can lay the list out before it holds its scroll.
+onMounted(() => queueMicrotask(() => revealRow(currentRow(), 'mount')))
 
 // The hover and keyboard highlight slides between rows, under the current page's own indicator.
 const hoverEl = useTemplateRef<HTMLElement>('hoverEl')
 const { style: hoverStyle } = useHoverIndicator(list, {
   itemSelector: '.ui-menu-list-item:not(.ui-menu-list-item--group)',
   indicatorEl: hoverEl,
-  // Two nav lists one above the other share one highlight.
-  group: 'menu-list',
+  group: () => props.indicatorGroup,
+  rendered: true,
 })
 
 const cx = useClassMerge()
@@ -254,11 +324,16 @@ const themedUi = useThemedUi(
   () => props.ui,
 )
 
-const rootPart = computed(() => resolveUiPart(cx, themedUi()?.root, 'ui-menu-list'))
-const iconPart = computed(() => resolveUiPart(cx, themedUi()?.icon, 'ui-menu-list-item-icon'))
-const separatorPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.separator, 'ui-menu-list-separator'),
-)
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    root: resolveUiPart(cx, ui?.root, 'ui-menu-list'),
+    icon: resolveUiPart(cx, ui?.icon, 'ui-menu-list-item-icon'),
+    indicator: resolveUiPart(cx, ui?.indicator, 'ui-menu-list-indicator'),
+    separator: resolveUiPart(cx, ui?.separator, 'ui-menu-list-separator'),
+  }
+})
 const itemPart = computed(() => splitUiPart(themedUi()?.item))
 function rowClass(row: FlatRow, kind: 'item' | 'group'): string {
   return cx(

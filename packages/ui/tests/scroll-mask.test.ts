@@ -1,8 +1,30 @@
 import '../src/style.css'
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { defineComponent, h, nextTick, shallowRef, withDirectives } from 'vue'
+import { Transition, defineComponent, h, nextTick, shallowRef, withDirectives } from 'vue'
 import { vScrollMask } from '../src/directives/vScrollMask'
+
+const frame = () => new Promise(requestAnimationFrame)
+// The fade comes from the observer's first report, after layout: read it in the next frame.
+const firstReport = () => frame().then(frame)
+
+// A screenshot of the element, read pixel by pixel in CSS pixels.
+async function pixelsOf(el: HTMLElement) {
+  const { page } = await import('vitest/browser')
+  const base64 = await page.screenshot({ element: el, save: false })
+  const image = new Image()
+  image.src = `data:image/png;base64,${base64}`
+  await image.decode()
+  const canvas = document.createElement('canvas')
+  canvas.width = image.width
+  canvas.height = image.height
+  const context = canvas.getContext('2d')!
+  context.drawImage(image, 0, 0)
+  const scale = image.width / el.offsetWidth
+  return (x: number, y: number) => [
+    ...context.getImageData(Math.round(x * scale), Math.round(y * scale), 1, 1).data,
+  ]
+}
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -39,26 +61,88 @@ function mountScroller(
 test('without scroll-driven animation support, the fade follows scroll position via inline variables', async () => {
   vi.spyOn(CSS, 'supports').mockReturnValue(false)
   const screen = await mountScroller('x')
+  await firstReport()
   await nextTick()
   const el = screen.container.querySelector<HTMLElement>('[data-testid="scroller"]')!
 
   expect(el.classList.contains('scroll-fade-x')).toBe(true)
   expect(el.classList.contains('scroll-fade-manual')).toBe(true)
-  expect(el.style.getPropertyValue('--fade-left-end')).toBe('0%')
-  expect(el.style.getPropertyValue('--fade-right-start')).toBe('91%')
+  expect(el.style.getPropertyValue('--fade-left-end')).toBe('calc(var(--fade-size) * 0)')
+  expect(el.style.getPropertyValue('--fade-right-start')).toBe('calc(100% - var(--fade-size) * 1)')
 
   el.scrollLeft = el.scrollWidth
   el.dispatchEvent(new Event('scroll'))
-  expect(el.style.getPropertyValue('--fade-left-end')).toBe('9%')
-  expect(el.style.getPropertyValue('--fade-right-start')).toBe('100%')
+  expect(el.style.getPropertyValue('--fade-left-end')).toBe('calc(var(--fade-size) * 1)')
+  expect(el.style.getPropertyValue('--fade-right-start')).toBe('calc(100% - var(--fade-size) * 0)')
 
+  // Unmounted, it keeps its look for a leaving panel, but stops following the scroll.
   screen.unmount()
-  expect(el.style.getPropertyValue('--fade-left-end')).toBe('')
+  el.scrollLeft = 0
+  el.dispatchEvent(new Event('scroll'))
+  expect(el.style.getPropertyValue('--fade-left-end')).toBe('calc(var(--fade-size) * 1)')
+})
+
+test('turned off, the fade and its variables are cleared', async () => {
+  vi.spyOn(CSS, 'supports').mockReturnValue(false)
+  const on = shallowRef<'x' | false>('x')
+  const Scroller = defineComponent({
+    setup: () => () =>
+      withDirectives(
+        h(
+          'div',
+          {
+            'data-testid': 'scroller',
+            style: 'width: 200px; overflow-x: auto; white-space: nowrap',
+          },
+          h('div', { style: 'display: inline-block; width: 1000px; height: 20px' }),
+        ),
+        [[vScrollMask, on.value]],
+      ),
+  })
+  const screen = await render(Scroller)
+  await firstReport()
+  const el = screen.container.querySelector<HTMLElement>('[data-testid="scroller"]')!
+  expect(el.classList.contains('scroll-fade-x')).toBe(true)
+  on.value = false
+  await nextTick()
+  expect(el.classList.contains('scroll-fade-x')).toBe(false)
   expect(el.classList.contains('scroll-fade-manual')).toBe(false)
+  expect(el.style.getPropertyValue('--fade-left-end')).toBe('')
+})
+
+test('a panel leaving through a transition keeps its fade until it is gone', async () => {
+  const open = shallowRef(true)
+  const Panel = defineComponent({
+    setup: () => () =>
+      h(Transition, { duration: 300 }, () =>
+        open.value
+          ? withDirectives(
+              h(
+                'div',
+                { 'data-testid': 'scroller', style: 'height: 100px; overflow-y: auto' },
+                h('div', { style: 'height: 1000px' }),
+              ),
+              [[vScrollMask, 'y']],
+            )
+          : null,
+      ),
+  })
+  const screen = await render(Panel, { global: { stubs: { transition: false } } })
+  await firstReport()
+  const el = screen.container.querySelector<HTMLElement>('[data-testid="scroller"]')!
+  expect(el.classList.contains('scroll-fade')).toBe(true)
+  open.value = false
+  await nextTick()
+  await frame()
+  // Still on screen for its exit, still faded.
+  expect(el.isConnected).toBe(true)
+  expect(el.classList.contains('scroll-fade')).toBe(true)
+  screen.unmount()
 })
 
 test('with scroll-driven animation support, no scroll listener or inline variables are used', async () => {
   const screen = await mountScroller('y')
+  await firstReport()
   await nextTick()
   const el = screen.container.querySelector<HTMLElement>('[data-testid="scroller"]')!
   expect(el.classList.contains('scroll-fade')).toBe(true)
@@ -81,6 +165,7 @@ test('content that grows inside a child component turns the fade on, and off aga
       ),
   })
   const screen = await render(Scroller)
+  await firstReport()
   const el = screen.container.querySelector<HTMLElement>('[data-testid="scroller"]')!
   expect(el.classList.contains('scroll-fade')).toBe(false)
 
@@ -101,6 +186,7 @@ test('a child that grows through its style turns the fade on', async () => {
       ),
   })
   const screen = await render(Scroller)
+  await firstReport()
   const el = screen.container.querySelector<HTMLElement>('[data-testid="scroller"]')!
   expect(el.classList.contains('scroll-fade')).toBe(false)
   // Past the ResizeObserver's first callback, which would otherwise catch the change by chance.
@@ -111,32 +197,57 @@ test('a child that grows through its style turns the fade on', async () => {
   await vi.waitFor(() => expect(el.classList.contains('scroll-fade')).toBe(true))
 })
 
-test("the scrollbar's strip stays out of the fade: its own width, none when hidden, on the left right to left", async () => {
-  const scroller = (screen: { container: Element }) =>
-    screen.container.querySelector<HTMLElement>('[data-testid="scroller"]')!
-  {
-    // A border is not a scrollbar.
-    const bordered = await mountScroller('y', {
-      style: '; border: 30px solid; scrollbar-width: thin',
+test('the box keeps its border solid where its content fades, left to right and right to left', async () => {
+  for (const dir of ['ltr', 'rtl']) {
+    const screen = await mountScroller('y', {
+      dir,
+      style: '; width: 200px; border: 10px solid rgb(255 0 0); background: rgb(0 0 255)',
     })
-    await nextTick()
-    const own = scroller(bordered)
-    const bar = own.offsetWidth - own.clientWidth - 60
-    // An overlay scrollbar (0 here) takes no room, so content runs under it: no strip.
-    expect(own.style.getPropertyValue('--ui-scroll-bar-y')).toBe(`${bar}px`)
-    bordered.unmount()
-    expect(own.style.getPropertyValue('--ui-scroll-bar-y')).toBe('')
+    await firstReport()
+    const el = screen.container.querySelector<HTMLElement>('[data-testid="scroller"]')!
+    const pixels = await pixelsOf(el)
+    const at = (x: number, y: number) => pixels(x, y).join()
+    // The bottom border, and the sides beside the fading edge: as drawn.
+    expect(at(110, el.offsetHeight - 3)).toBe('255,0,0,255')
+    expect(at(3, el.offsetHeight - 14)).toBe('255,0,0,255')
+    expect(at(el.offsetWidth - 3, el.offsetHeight - 14)).toBe('255,0,0,255')
+    // The blue content just inside it fades out to the white page.
+    expect(pixels(110, el.offsetHeight - 12)[0]).toBeGreaterThan(100)
+    screen.unmount()
+  }
+})
 
-    const hidden = await mountScroller('x', { style: '; scrollbar-width: none' })
-    await nextTick()
-    expect(scroller(hidden).style.getPropertyValue('--ui-scroll-bar-x')).toBe('0px')
-    hidden.unmount()
+test("a rounded box keeps its corners' border solid while its top edge fades", async () => {
+  const screen = await mountScroller('y', {
+    style: '; width: 200px; border: 4px solid rgb(255 0 0); border-radius: 24px',
+  })
+  const el = screen.container.querySelector<HTMLElement>('[data-testid="scroller"]')!
+  el.scrollTop = 100
+  await firstReport()
+  await firstReport()
+  const pixels = await pixelsOf(el)
+  // On the border's curve, inside the padding box's square corner.
+  expect(pixels(8, 8).join()).toBe('255,0,0,255')
+  expect(pixels(el.offsetWidth - 9, 8).join()).toBe('255,0,0,255')
+  screen.unmount()
+})
 
-    // Right to left, the vertical scrollbar (and its strip) sits on the left.
-    const rtl = await mountScroller('y', { dir: 'rtl' })
-    await nextTick()
-    expect(getComputedStyle(scroller(rtl)).maskPosition).toBe('100% 0%, 0% 0%')
-    rtl.unmount()
+test('a small box fades at least 2rem of each edge; a tall one 9% of it', async () => {
+  for (const [height, band] of [
+    [128, 32],
+    [600, 54],
+  ] as const) {
+    const screen = await mountScroller('y', {
+      style: `; height: ${height}px; background: rgb(0 0 255)`,
+    })
+    const el = screen.container.querySelector<HTMLElement>('[data-testid="scroller"]')!
+    ;(el.firstElementChild as HTMLElement).style.height = '5000px'
+    await firstReport()
+    const pixels = await pixelsOf(el)
+    // The bottom fade starts `band` px from the edge: solid just above it, partly faded inside it.
+    expect(pixels(50, height - band - 2)[0]).toBe(0)
+    expect(pixels(50, height - band / 2)[0]).toBeGreaterThan(40)
+    screen.unmount()
   }
 })
 
@@ -180,6 +291,7 @@ test('x: a child moved past the edge by a transform is not content to scroll to;
       box([h('p', { style: 'margin: 0; white-space: nowrap; width: 100%' }, 'x'.repeat(200))]),
     ]),
   )
+  await firstReport()
   const [moved, wide, text] = screen.container.querySelectorAll<HTMLElement>('.box')
   await frames()
   // A tab dragged out past the right edge, sliding back: no fade, nothing masked off.
@@ -189,4 +301,65 @@ test('x: a child moved past the edge by a transform is not content to scroll to;
   expect(moved!.classList.contains('scroll-fade-x')).toBe(false)
   await vi.waitFor(() => expect(wide!.classList.contains('scroll-fade-x')).toBe(true))
   await vi.waitFor(() => expect(text!.classList.contains('scroll-fade-x')).toBe(true))
+})
+
+test('v-scroll-mask.x reads as the axis', async () => {
+  const screen = await render(() =>
+    withDirectives(
+      h('div', { style: 'inline-size: 100px; overflow: auto; white-space: nowrap' }, [
+        h('span', { style: 'display: inline-block; inline-size: 400px' }),
+      ]),
+      [[vScrollMask, undefined, '', { x: true }]],
+    ),
+  )
+  await firstReport()
+  await vi.waitFor(() => expect(screen.container.firstElementChild).toHaveClass('scroll-fade-x'))
+})
+
+test('v-scroll-mask: content growing inside a fixed box fades in the same frame it overflows', async () => {
+  const screen = await render(() =>
+    withDirectives(
+      h('div', { style: 'block-size: 100px; overflow: auto' }, [
+        h('div', { class: 'grow', style: 'block-size: 50px' }),
+      ]),
+      [[vScrollMask, undefined]],
+    ),
+  )
+  await firstReport()
+  const box = screen.container.firstElementChild as HTMLElement
+  await frame()
+  expect(box).not.toHaveClass('scroll-fade')
+  // Grows without a mutation the observer sees as new content: a height easing in.
+  box
+    .querySelector<HTMLElement>('.grow')!
+    .animate([{ blockSize: '50px' }, { blockSize: '300px' }], {
+      duration: 1,
+      fill: 'forwards',
+    })
+  await frame()
+  await frame()
+  expect(box).toHaveClass('scroll-fade')
+})
+
+test('a box that only clips (overflow: hidden) gets no fade, however tall', async () => {
+  const screen = await mountScroller('y', { style: ';overflow-y: hidden; height: 400px' })
+  await firstReport()
+  await frame()
+  const el = screen.getByTestId('scroller').element() as HTMLElement
+  expect(el.scrollHeight).toBeGreaterThan(el.clientHeight)
+  expect(el.classList.contains('scroll-fade')).toBe(false)
+})
+
+test('a long list keeps its bottom fade until its last 40px, however long it is', async () => {
+  const screen = await mountScroller('y', { style: ';height: 200px; background: rgb(0 0 255)' })
+  await firstReport()
+  const el = screen.getByTestId('scroller').element() as HTMLElement
+  ;(el.firstElementChild as HTMLElement).style.height = '20000px'
+  await frame()
+  const bottomRed = async () => (await pixelsOf(el))(50, el.clientHeight - 4)[0]!
+  // 1,000px from the end, within the old "last tenth": rows still lie below, so the fade shows.
+  el.scrollTop = el.scrollHeight - el.clientHeight - 1000
+  await vi.waitFor(async () => expect(await bottomRed()).toBeGreaterThan(100))
+  el.scrollTop = el.scrollHeight
+  await vi.waitFor(async () => expect(await bottomRed()).toBe(0))
 })

@@ -1,12 +1,12 @@
 <template>
   <Teleport to="body">
-    <Transition name="ui-tooltip" v-bind="tooltipTransition">
+    <BaseTransition v-bind="transitionProps({ name: 'ui-tooltip' }, tooltipTransition)">
       <div
         v-if="forceMount || open"
         v-show="open"
         ref="positioner"
-        :class="positionerPart.class"
-        :style="[positionerStyle, positionerPart.style]"
+        :class="uiParts.positioner.class"
+        :style="[positionerStyle, uiParts.positioner.style]"
         :data-ui-theme="themeScope"
         :data-state="isClosing ? 'closing' : 'open'"
         :data-side="resolvedSide"
@@ -18,8 +18,8 @@
           :id="tooltipId"
           ref="panel"
           role="tooltip"
-          :class="panelPart.class"
-          :style="[{ transformOrigin }, panelStyle, panelPart.style]"
+          :class="uiParts.panel.class"
+          :style="[{ transformOrigin }, panelStyle, uiParts.panel.style]"
           v-bind="$attrs"
         >
           <span class="ui-tooltip-content">
@@ -36,7 +36,7 @@
           </span>
         </div>
       </div>
-    </Transition>
+    </BaseTransition>
   </Teleport>
 </template>
 
@@ -71,6 +71,7 @@ export interface TooltipHostProps {
 
 <!-- Singleton behind v-tooltip; document delegation to every target -->
 <script setup lang="ts">
+import type { ElementAttrs } from '../../attrs'
 import { useTooltipMotion } from '../../composables/useTooltipMotion'
 import type { TooltipCloseReason } from '../../composables/useTooltip'
 import type { BeforeClose, TooltipMotion } from '../../motion/types'
@@ -78,6 +79,7 @@ import '../shared/tooltip.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
 import {
+  BaseTransition,
   computed,
   inject,
   onBeforeUnmount,
@@ -87,8 +89,9 @@ import {
   useTemplateRef,
   watch,
 } from 'vue'
+import { transitionProps } from '../../motion/transitionProps'
 import type { Component } from 'vue'
-import { useEventListener } from '@vueuse/core'
+import { useListeners } from '../../composables/listen'
 import { ssrDocument } from '../../ssr'
 import { repeatsName, setDescribedBy, useTooltipCore } from '../../composables/useTooltip'
 import { TOOLTIP_ATTR, tooltipTargetListeners, tooltipTargets } from '../../directives/vTooltip'
@@ -96,10 +99,18 @@ import Kbd from '../Kbd/Kbd.vue'
 import type { TooltipDirectiveOptions } from '../../directives/vTooltip'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import { themeScopeKey, useThemedUi } from '../../theme'
+import {
+  elementScopeIds,
+  stampScope,
+  unstampScope,
+  useOwnerScope,
+} from '../../composables/ownerScope'
 
 defineOptions({ inheritAttrs: false })
 
-const props = withDefaults(defineProps<TooltipHostProps>(), { motion: undefined })
+const props = withDefaults(defineProps<TooltipHostProps & /* @vue-ignore */ ElementAttrs>(), {
+  motion: undefined,
+})
 
 defineSlots<{
   /** Custom tooltip body; defaults to the text `content`, then the `keys` as `Kbd`s. */
@@ -150,7 +161,6 @@ const tooltipTransition = useTooltipMotion({
   positioner: () => positionerEl.value,
   panel: () => panelEl.value,
   trigger: () => currentEl.value,
-  forceMount: () => forceMount.value,
   instant: () => instant.value,
   placed: () => positionerStyle.value.visibility === 'visible',
 })
@@ -177,42 +187,39 @@ onMounted(() => tooltipTargetListeners.add(onTargetChange))
 onBeforeUnmount(() => tooltipTargetListeners.delete(onTargetChange))
 
 // pointerover/out bubble (enter/leave don't) — that's what makes delegation work.
-useEventListener(ssrDocument, 'pointerover', (event: PointerEvent) => {
-  const target = findTarget(event.target)
-  if (!target) return
-  adopt(target)
-  core.pointerEnter(event)
-})
-
-useEventListener(ssrDocument, 'pointerout', (event: PointerEvent) => {
-  const target = findTarget(event.target)
-  if (!target || target !== currentEl.value) return
-  const next = event.relatedTarget
-  if (next instanceof Node && (target.contains(next) || positionerEl.value?.contains(next))) return
-  core.pointerLeave(event)
-})
-
-useEventListener(ssrDocument, 'focusin', (event: FocusEvent) => {
-  const target = findTarget(event.target)
-  if (!target) return
-  adopt(target)
-  core.focusEnter()
-})
-
-useEventListener(ssrDocument, 'focusout', (event: FocusEvent) => {
-  const target = findTarget(event.target)
-  if (target && target === currentEl.value) core.focusLeave(event)
-})
-
-useEventListener(
-  ssrDocument,
-  'pointerdown',
-  (event: PointerEvent) => {
+useListeners(ssrDocument, {
+  pointerover: (event: PointerEvent) => {
     const target = findTarget(event.target)
-    if (target && target === currentEl.value) core.press(event)
+    if (!target) return
+    adopt(target)
+    core.pointerEnter(event)
   },
-  true,
-)
+  pointerout: (event: PointerEvent) => {
+    const target = findTarget(event.target)
+    if (!target || target !== currentEl.value) return
+    const next = event.relatedTarget
+    if (next instanceof Node && (target.contains(next) || positionerEl.value?.contains(next)))
+      return
+    core.pointerLeave(event)
+  },
+  focusin: (event: FocusEvent) => {
+    const target = findTarget(event.target)
+    if (!target) return
+    adopt(target)
+    core.focusEnter()
+  },
+  focusout: (event: FocusEvent) => {
+    const target = findTarget(event.target)
+    if (target && target === currentEl.value) core.focusLeave(event)
+  },
+  pointerdown: [
+    (event: PointerEvent) => {
+      const target = findTarget(event.target)
+      if (target && target === currentEl.value) core.press(event)
+    },
+    true,
+  ],
+})
 
 const tooltipId = useId()
 
@@ -238,11 +245,35 @@ const themedUi = () => {
   return own ? { ...hostUi(), ...own } : hostUi()
 }
 const themeScope = inject(themeScopeKey, undefined)
-
-const positionerPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.positioner, 'ui-tooltip-positioner'),
+// Scoped CSS from the host's owner, and from the shown target's template (its `v-tooltip` ui).
+const ownerScope = useOwnerScope(
+  () => positionerEl.value,
+  () => panelEl.value,
 )
-const panelPart = computed(() => resolveUiPart(cx, themedUi()?.panel, 'ui-tooltip-panel'))
+let targetScope: readonly string[] = []
+watch(
+  [currentEl, positionerEl, panelEl],
+  ([target, ...els]) => {
+    const next = target ? elementScopeIds(target) : []
+    const keep = [...ownerScope(), ...next]
+    for (const el of els) {
+      if (!el) continue
+      unstampScope(el, targetScope, keep)
+      stampScope(el, next)
+    }
+    targetScope = next
+  },
+  { flush: 'sync' },
+)
+
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    positioner: resolveUiPart(cx, ui?.positioner, 'ui-tooltip-positioner'),
+    panel: resolveUiPart(cx, ui?.panel, 'ui-tooltip-panel'),
+  }
+})
 const resolvedSide = computed(() => placement.value.split('-')[0] as Side)
 
 defineExpose({

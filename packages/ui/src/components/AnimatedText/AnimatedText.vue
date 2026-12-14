@@ -6,11 +6,15 @@
     :data-motion="props.motion ? undefined : 'off'"
     v-bind="attrs"
   >
-    <Transition
-      :name="props.motion ? 'ui-animated-text' : undefined"
-      :css="!!props.motion"
-      @before-leave="keepWidth"
-      @after-leave="releaseWidth"
+    <BaseTransition
+      v-bind="
+        transitionProps({
+          name: props.motion ? 'ui-animated-text' : undefined,
+          css: !!props.motion,
+          onBeforeLeave: keepWidth,
+          onAfterLeave: releaseWidth,
+        })
+      "
     >
       <span
         :key="value"
@@ -38,7 +42,7 @@
         </template>
         <template v-else>{{ value }}</template>
       </span>
-    </Transition>
+    </BaseTransition>
   </span>
 </template>
 
@@ -46,10 +50,12 @@
   A new value rises in as the old one fades out, and the box eases to the new width.
 -->
 <script setup lang="ts">
+import type { ElementAttrs } from '../../attrs'
 import './AnimatedText.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { computed, shallowRef, Transition, useAttrs, useTemplateRef, watch } from 'vue'
+import { BaseTransition, computed, shallowRef, useAttrs, useTemplateRef, watch } from 'vue'
+import { transitionProps } from '../../motion/transitionProps'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'
@@ -61,23 +67,25 @@ defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
 const rawProps = withDefaults(
-  defineProps<{
-    /** The text to show. Changing it crossfades to the new text. */
-    value: string
-    /**
-     * How it moves: its appearance (`{ initial: { root: { opacity: 0, y: 4 } } }`). `false` swaps
-     * the text at once. Unset, it follows the nearest `ConfigProvider`.
-     * @default true
-     */
-    motion?: AnimatedTextMotion
-    /**
-     * A new value comes in a word or a letter at a time, each after the one before. Screen readers
-     * still read it whole. Animate the pieces yourself with `motion: { initial: { piece: … } }`.
-     */
-    split?: 'words' | 'letters'
-    /** Class and style overrides for each part. */
-    ui?: Partial<{ root: UiPartValue }>
-  }>(),
+  defineProps<
+    {
+      /** The text to show. Changing it crossfades to the new text. */
+      value: string
+      /**
+       * How it moves: its appearance (`{ initial: { root: { opacity: 0, y: 4 } } }`). `false` swaps
+       * the text at once. Unset, it follows the nearest `ConfigProvider`.
+       * @default true
+       */
+      motion?: AnimatedTextMotion
+      /**
+       * A new value comes in a word or a letter at a time, each after the one before. Screen readers
+       * still read it whole. Animate the pieces yourself with `motion: { initial: { piece: … } }`.
+       */
+      split?: 'words' | 'letters'
+      /** Class and style overrides for each part. */
+      ui?: Partial<{ root: UiPartValue }>
+    } & /* @vue-ignore */ ElementAttrs<'value'>
+  >(),
   { motion: undefined, split: undefined },
 )
 const props = withProviderDefaults(rawProps, { motion: true })
@@ -122,12 +130,27 @@ const parts = useStateMotion({
   states: () => ({}),
 })
 
-// Hold the old width for one frame, then ease to the new one.
+// Hold the old width for one frame, then ease to the new one. The width is kept as the browser
+// reports it, so a change reads no layout of the page it's leaving (a route swap's title).
+let width = 0
 let fromWidth = 0
+watch(
+  () => (typeof ResizeObserver === 'undefined' ? null : root.value),
+  (el, _, onCleanup) => {
+    if (!el) return
+    const observer = new ResizeObserver(([entry]) => {
+      width = entry!.borderBoxSize?.[0]?.inlineSize ?? entry!.contentRect.width
+    })
+    observer.observe(el)
+    onCleanup(() => observer.disconnect())
+  },
+  { immediate: true },
+)
 watch(
   () => props.value,
   () => {
-    fromWidth = root.value?.getBoundingClientRect().width ?? 0
+    // Read once only if it changes before its first report (right after mounting).
+    fromWidth = width || (root.value?.getBoundingClientRect().width ?? 0)
   },
   { flush: 'pre' },
 )

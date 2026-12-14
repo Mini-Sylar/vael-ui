@@ -7,6 +7,7 @@
     ref="dlg"
     v-model:open="open"
     force-mount
+    :motion="false"
     :before-close="beforeClose"
     aria-label="Imperative dialog"
   >
@@ -26,8 +27,8 @@ const exitRan = shallowRef(false)
 const dlg = useTemplateRef('dlg')
 
 /**
- * The imperative exit fallback: forceMount disables the internal Transition, and beforeClose
- * holds the model open until the WAAPI animation finishes, then allows the close.
+ * The imperative exit fallback: motion off hands the exit to you, and beforeClose holds the
+ * model open until the WAAPI animation finishes, then allows the close.
  * (Same shape works with GSAP or motion's animate().)
  */
 async function beforeClose() {

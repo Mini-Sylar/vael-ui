@@ -281,9 +281,130 @@ test("Safari's pinch past the largest scale gives, then settles back at the larg
   expect(pz.scale.value).toBeCloseTo(3, 1)
 })
 
+const frames = (n: number) =>
+  new Promise<void>((resolve) => {
+    const next = (left: number) => (left ? requestAnimationFrame(() => next(left - 1)) : resolve())
+    next(n)
+  })
+
+test('a tap that catches a pull coming back from past an edge still lets it back inside', async () => {
+  const { el, pz } = setup()
+  pz.zoomTo(2, { at: { x: 0, y: 0 }, animate: false })
+  down(el, 1, 50, 50)
+  for (let i = 1; i <= 20; i++) move(el, 1, 50 + i * 5, 50)
+  up(el, 1, 150, 50)
+  await frames(2)
+  // Past the left edge, on its way back.
+  expect(pz.x.value).toBeGreaterThan(1)
+  down(el, 2, 120, 50)
+  up(el, 2, 120, 50)
+  await rest()
+  expect(pz.x.value).toBeLessThan(0.01)
+})
+
+test('a tap that catches a pinch giving back from past the largest scale still lands on it', async () => {
+  const { el, pz } = setup({ maxScale: 2 })
+  down(el, 1, 95, 50)
+  down(el, 2, 105, 50)
+  for (let i = 1; i <= 10; i++) {
+    move(el, 1, 95 - i * 8, 50)
+    move(el, 2, 105 + i * 8, 50)
+  }
+  up(el, 2, 185, 50)
+  up(el, 1, 15, 50)
+  await frames(2)
+  expect(pz.scale.value).toBeGreaterThan(2.01)
+  down(el, 3, 100, 50)
+  up(el, 3, 100, 50)
+  await rest()
+  expect(Math.round(pz.scale.value * 100) / 100).toBe(2)
+})
+
 test('a disabled pan zoom ignores the pinch', () => {
   const { el, pz } = setup({ disabled: true })
   gesture(el, 'gesturestart', 1, { x: 100, y: 50 })
   gesture(el, 'gesturechange', 3, { x: 100, y: 50 })
   expect(pz.scale.value).toBe(1)
+})
+
+test('zoomToElement brings an element of the content to the middle, at the scale asked for', () => {
+  const { pz, inner } = setup({ minScale: 0.5, maxScale: 4 }, { w: 800, h: 400 })
+  inner.style.position = 'relative'
+  const card = document.createElement('div')
+  card.style.cssText = 'position: absolute; left: 500px; top: 200px; width: 100px; height: 50px'
+  inner.append(card)
+  pz.zoomToElement(card, { scale: 1, animate: false })
+  expect(pz.scale.value).toBe(1)
+  // Its centre (550, 225) lands on the box's centre (100, 50).
+  const r = card.getBoundingClientRect()
+  const host = inner.parentElement!.getBoundingClientRect()
+  expect(Math.round(r.left + r.width / 2 - host.left)).toBe(100)
+  expect(Math.round(r.top + r.height / 2 - host.top)).toBe(50)
+})
+
+test('zoomToElement fits the element by default, kept inside the content', () => {
+  const { pz, inner } = setup({ minScale: 0.25, maxScale: 4 }, { w: 800, h: 400 })
+  inner.style.position = 'relative'
+  const card = document.createElement('div')
+  card.style.cssText = 'position: absolute; left: 0; top: 0; width: 400px; height: 100px'
+  inner.append(card)
+  pz.zoomToElement(card, { animate: false })
+  // 400 wide fits a 200 box at 0.5 (with a little room around it, so below that).
+  expect(pz.scale.value).toBeLessThan(0.5)
+  expect(pz.scale.value).toBeGreaterThan(0.4)
+  // At the content's corner: it can't be pulled past the edge to centre it.
+  expect(pz.x.value).toBeLessThanOrEqual(0)
+  expect(pz.y.value).toBeLessThanOrEqual(0)
+})
+
+test('with wheelPan, a plain wheel pans the content instead of scrolling the page', () => {
+  const { el, pz } = setup({ wheelPan: true }, { w: 800, h: 400 })
+  const wheel = new WheelEvent('wheel', { deltaX: 30, deltaY: 40, cancelable: true, bubbles: true })
+  el.dispatchEvent(wheel)
+  expect(wheel.defaultPrevented).toBe(true)
+  expect(pz.x.value).toBe(-30)
+  expect(pz.y.value).toBe(-40)
+  // Ctrl and the wheel still zooms.
+  const zoom = new WheelEvent('wheel', {
+    deltaY: -100,
+    ctrlKey: true,
+    cancelable: true,
+    bubbles: true,
+  })
+  el.dispatchEvent(zoom)
+  expect(pz.scale.value).toBeGreaterThan(1)
+})
+
+test('a new content element (a :key swap) gets the origin, and the zoom stays centred', () => {
+  const { el, inner, pz } = setup({}, { w: 100, h: 50 })
+  inner.style.cssText += '; position: absolute; left: 50px; top: 25px'
+  pz.zoomTo(1.5, { animate: false })
+  const next = inner.cloneNode() as HTMLElement
+  next.style.translate = ''
+  next.style.scale = ''
+  next.style.transformOrigin = ''
+  inner.replaceWith(next)
+  pz.reset({ animate: false })
+  pz.zoomTo(2, { animate: false })
+  expect(next.style.transformOrigin).toBe('0px 0px')
+  const r = next.getBoundingClientRect()
+  const box = el.getBoundingClientRect()
+  expect(Math.round(r.left + r.width / 2 - box.left)).toBe(100)
+  expect(Math.round(r.top + r.height / 2 - box.top)).toBe(50)
+})
+
+test('it measures the layout box, not one a layout flight or a scaled ancestor has moved', () => {
+  const { el, inner, pz } = setup({}, { w: 100, h: 50 })
+  inner.style.cssText += '; position: absolute; left: 50px; top: 25px'
+  // A flight half-way, on the content's own transform, and a dialog scaling in around the box.
+  inner.style.transform = 'translate(30px, 10px) scale(0.5)'
+  const host = document.createElement('div')
+  host.style.scale = '0.8'
+  el.replaceWith(host)
+  host.append(el)
+  pz.zoomTo(2, { animate: false })
+  // 200 x 100 at scale 2 fills the box exactly: moved back by its own place, 50 and 25.
+  expect([pz.x.value, pz.y.value]).toEqual([-50, -25])
+  pz.reset({ animate: false })
+  expect([pz.x.value + 0, pz.y.value + 0]).toEqual([0, 0])
 })

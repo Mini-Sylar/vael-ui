@@ -1,8 +1,8 @@
 import '../src/style.css'
 import { userEvent } from 'vitest/browser'
-import { expect, test, vi } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { h, nextTick, shallowRef } from 'vue'
+import { h, nextTick, onMounted, shallowRef } from 'vue'
 import Popover from '../src/components/Popover/Popover.vue'
 import PopoverFixture from './fixtures/PopoverFixture.vue'
 import PopoverOpenAtMountFixture from './fixtures/PopoverOpenAtMountFixture.vue'
@@ -244,4 +244,167 @@ test('Tab steps from the trigger into the panel, and past its last element close
   await userEvent.keyboard('{Tab}{Tab}')
   expect(focused()).toBe('after')
   await vi.waitFor(() => expect(document.querySelector('.ui-popover-positioner')).toBeNull())
+})
+
+test('Popover: ui.body reaches the element around your content', async () => {
+  render(() =>
+    h(
+      Popover as never,
+      { open: true, motion: false, ui: { body: { class: 'tight', style: { padding: '4px' } } } },
+      { default: () => 'Body' },
+    ),
+  )
+  await vi.waitFor(() => expect(document.querySelector('.ui-popover-body')).not.toBeNull())
+  const body = document.querySelector<HTMLElement>('.ui-popover-body')!
+  expect(body).toHaveClass('tight')
+  expect(getComputedStyle(body).padding).toBe('4px')
+})
+
+test('Popover: the panel is a non-modal dialog named by its trigger, with data-state', async () => {
+  const open = shallowRef(false)
+  const screen = await render(() =>
+    h(
+      Popover as never,
+      { open: open.value, 'onUpdate:open': (v: boolean) => (open.value = v), motion: false },
+      {
+        trigger: ({ setTriggerEl }: { setTriggerEl: (el: unknown) => void }) =>
+          h('button', { ref: setTriggerEl, onClick: () => (open.value = !open.value) }, 'Filters'),
+        default: () => h('button', 'Apply'),
+      },
+    ),
+  )
+  await screen.getByRole('button', { name: 'Filters' }).click()
+  await expect.element(screen.getByRole('dialog', { name: 'Filters' })).toBeVisible()
+  const panel = document.querySelector<HTMLElement>('.ui-popover-panel')!
+  expect(panel).toHaveAttribute('aria-modal', 'false')
+  expect(panel).toHaveAttribute('data-state', 'open')
+})
+
+test('Popover: your own role and name win, and a closed force-mounted panel says closed', async () => {
+  render(() =>
+    h(
+      Popover as never,
+      { open: false, forceMount: true, role: 'region', 'aria-label': 'Help' },
+      { default: () => 'Help' },
+    ),
+  )
+  await vi.waitFor(() => expect(document.querySelector('.ui-popover-panel')).not.toBeNull())
+  const panel = document.querySelector<HTMLElement>('.ui-popover-panel')!
+  expect(panel).toHaveAttribute('role', 'region')
+  expect(panel).not.toHaveAttribute('aria-modal')
+  expect(panel).not.toHaveAttribute('aria-labelledby')
+  expect(panel).toHaveAttribute('data-state', 'closed')
+})
+
+describe('openOnTriggerHover', () => {
+  const panel = () => document.querySelector<HTMLElement>('.ui-popover-panel')
+  const shown = () =>
+    !!panel() && panel()!.closest<HTMLElement>('.ui-popover-positioner')!.style.display !== 'none'
+  async function hoverCard(extra: Record<string, unknown> = {}) {
+    const changes: string[] = []
+    const screen = await render({
+      render: () =>
+        h(
+          Popover,
+          {
+            openOnTriggerHover: true,
+            openDelay: 60,
+            closeDelay: 60,
+            'onOpen-change': (value: boolean, details: { reason: string }) =>
+              changes.push(`${value}:${details.reason}`),
+            ...extra,
+          },
+          {
+            trigger: () => h('a', { href: '#', class: 'who' }, 'Alex'),
+            default: () => h('p', { class: 'card' }, 'Alex Morgan, Design'),
+          },
+        ),
+    })
+    return { screen, changes, trigger: screen.container.querySelector<HTMLElement>('.who')! }
+  }
+
+  test('resting on the trigger opens it after the delay, not before', async () => {
+    const { trigger } = await hoverCard()
+    await userEvent.hover(trigger)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(shown()).toBe(false)
+    await vi.waitFor(() => expect(shown()).toBe(true))
+  })
+
+  test('moving onto the panel keeps it; leaving both closes it, as a hover close', async () => {
+    const { trigger, changes } = await hoverCard()
+    await userEvent.hover(trigger)
+    await vi.waitFor(() => expect(shown()).toBe(true))
+    await userEvent.hover(panel()!)
+    await new Promise((r) => setTimeout(r, 150))
+    expect(shown()).toBe(true)
+    await userEvent.hover(document.body)
+    await vi.waitFor(() => expect(changes).toContain('false:hover'))
+  })
+
+  test('keyboard focus opens it at once, and focus leaving closes it', async () => {
+    const { trigger } = await hoverCard()
+    await userEvent.tab()
+    expect(document.activeElement).toBe(trigger)
+    await vi.waitFor(() => expect(shown()).toBe(true))
+    await userEvent.tab({ shift: true })
+    await vi.waitFor(() => expect(shown()).toBe(false))
+  })
+
+  test('a hover in the same tick as mount still opens it, its timers not loaded yet', async () => {
+    const pointer = { bubbles: false, pointerType: 'mouse' }
+    render({
+      setup() {
+        const root = shallowRef<HTMLElement>()
+        onMounted(() =>
+          root
+            .value!.querySelector('.ui-popover-trigger')!
+            .dispatchEvent(new PointerEvent('pointerenter', pointer)),
+        )
+        return () =>
+          h('div', { ref: root }, [
+            h(
+              Popover,
+              { openOnTriggerHover: true, openDelay: 30 },
+              {
+                trigger: () => h('a', { href: '#' }, 'Alex'),
+                default: () => h('p', 'Alex Morgan'),
+              },
+            ),
+          ])
+      },
+    })
+    await vi.waitFor(() => expect(shown()).toBe(true))
+  })
+
+  test('turned on later, the first hover opens it', async () => {
+    const on = shallowRef(false)
+    const screen = await render({
+      render: () =>
+        h(
+          Popover,
+          { openOnTriggerHover: on.value, openDelay: 30 },
+          {
+            trigger: () => h('a', { href: '#', class: 'who' }, 'Alex'),
+            default: () => h('p', 'Alex Morgan'),
+          },
+        ),
+    })
+    on.value = true
+    await nextTick()
+    const trigger = screen.container.querySelector('.ui-popover-trigger')!
+    trigger.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
+    await vi.waitFor(() => expect(shown()).toBe(true))
+    trigger.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }))
+    await vi.waitFor(() => expect(shown()).toBe(false))
+  })
+
+  test('a click does not toggle a hover-only popover', async () => {
+    const { trigger, changes } = await hoverCard({ openDelay: 5000 })
+    trigger.addEventListener('click', (event) => event.preventDefault())
+    trigger.click()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(shown()).toBe(false)
+    expect(changes).toEqual([])
+  })
 })

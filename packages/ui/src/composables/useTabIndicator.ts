@@ -1,7 +1,9 @@
 import type { IndicatorStretch, Spring } from '../motion/types'
 import {
+  getCurrentInstance,
   nextTick,
   onBeforeUnmount,
+  onBeforeUpdate,
   onMounted,
   onScopeDispose,
   shallowRef,
@@ -9,7 +11,6 @@ import {
   watch,
 } from 'vue'
 import type { MaybeRefOrGetter, Ref, ShallowRef, WatchSource } from 'vue'
-import { useResizeObserver } from '@vueuse/core'
 import type { ElRef } from './dom'
 import { injectDefaults, isOutside } from '../config'
 import type { SpringHandle } from '../motion/useSpringValue'
@@ -26,6 +27,47 @@ let loadingStretch: Promise<unknown> | undefined
 const loadStretch = () =>
   (loadingStretch ??= import('./indicatorStretch').then((m) => (stretch$ = m)))
 import { isRtl, prefersReducedMotion } from './dom'
+import { watchResize } from './watchResize'
+import { followShared } from '../motion/followShared'
+import { watchRendered } from './watchRendered'
+
+// Indicators that measure in the same tick or frame read first and write after, all together:
+// one at a time, each read forced the layout of the write before it.
+let deferring = false
+let writes: (() => void)[] = []
+function runBatch(measures: Set<() => void>) {
+  const run = [...measures]
+  measures.clear()
+  deferring = true
+  try {
+    for (const measure of run) measure()
+  } finally {
+    deferring = false
+    const queued = writes
+    writes = []
+    for (const write of queued) write()
+  }
+}
+const inTick = new Set<() => void>()
+const inFrame = new Set<() => void>()
+let tickQueued = false
+let frameQueued = 0
+function measureInTick(measure: () => void) {
+  inTick.add(measure)
+  if (tickQueued) return
+  tickQueued = true
+  queueMicrotask(() => {
+    tickQueued = false
+    runBatch(inTick)
+  })
+}
+function measureInFrame(measure: () => void) {
+  inFrame.add(measure)
+  frameQueued ||= requestAnimationFrame(() => {
+    frameQueued = 0
+    runBatch(inFrame)
+  })
+}
 
 /**
  * How a sliding indicator moves: `'glide'` (a CSS transition, the default), `'instant'`, or a
@@ -40,12 +82,18 @@ export interface UseTabIndicatorOptions {
   listEl: ElRef<HTMLElement | null>
   /** @internal Refs to write into instead of its own: a highlight that starts late keeps the ones handed out. */
   into?: { style: ShallowRef<Record<string, string | undefined>>; placed: ShallowRef<boolean> }
+  /** @internal Runs once when `placed` first turns true, with the batch's writes. */
+  onPlaced?: () => void
+  /** @internal Already shown hidden once: its first measure fades it in, as a later appearance does. */
+  measured?: boolean
   /** Must match the `Tabs` instance's own `orientation` — same axis, same keys. */
   orientation?: MaybeRefOrGetter<'horizontal' | 'vertical'>
   /** The active element to measure inside `listEl`. Defaults to Tabs' own shape; SelectButton passes `'[data-checked]'` to reuse the same sliding technique for its single-select indicator. */
   selector?: MaybeRefOrGetter<string>
   /** Default `'bounds'`: sets real `insetInlineStart`/`inlineSize` (or the block equivalents) in px — a small layout cost on measure, but border-radius computes against the indicator's true size and it renders identically regardless of the display's pixel ratio. `'transform'` instead does compositor-only `translate`+`scale` off a 1px CSS baseline — cheaper, but a border-radius on the SCALED axis is computed against that pre-transform 1px box (clamped to ~0.5px per the spec's own corner-radius-vs-edge-length rule) and only THEN stretched, so any indicator needing a real two-axis rounded pill renders a flattened/sharp corner on that axis instead of a proper curve, and on a fractional device-pixel-ratio display (common on Windows) the scale can round unevenly enough to look visibly misaligned. Only reach for `'transform'` when the indicator has no rounded corners on the scaled axis and the extra compositor-only cheapness genuinely matters. */
   sizing?: MaybeRefOrGetter<'transform' | 'bounds'>
+  /** @internal The caller's template renders `active`: a regular-build component follows it as it updates, with no watcher. */
+  rendered?: boolean
   /** `listEl` scrolls and the indicator scrolls inside it (a listbox): positions are measured in its scrolled coordinates. `'bounds'` sizing only. */
   scroller?: boolean
   /** Also match the active element on the cross axis (a list row inset by the list's padding). `'bounds'` sizing only. */
@@ -74,6 +122,14 @@ export interface UseTabIndicatorReturn {
   style: Ref<Record<string, string | undefined>>
   /** Re-measures before the next paint; several calls in one go measure once. */
   update: () => void
+  /**
+   * Holds the indicator where a drag puts it, for a thumb you slide between items. `from` and
+   * `size` are viewport px along the list's axis, such as a pointer's `clientX` minus half the
+   * width. While held, a resize or a selection change waits. `null` lets go, and the indicator
+   * glides or springs from where it is to the selection. `'bounds'` sizing and `'inset'`
+   * position only; elsewhere it does nothing.
+   */
+  follow: (at: { from: number; size: number } | null) => void
   /**
    * True once it has been placed on a selection. Server-rendered, nothing has measured it yet:
    * until then the selected item draws the same look itself (`data-indicator-placed` CSS).
@@ -105,40 +161,73 @@ export function useTabIndicator(
   // glides). Not in setup: a component may set this up before its own props exist.
   // Outside a component (a directive), its element is already in the page.
   const whenMounted = (fn: () => void) => (isOutside() ? fn() : onMounted(fn))
-  whenMounted(() =>
-    watch(
-      () => lead() && [lead(), toValue(options.stretch)],
-      // Arrived: measured once more, so its springs start where it rests and the next move glides.
-      (now) =>
-        !!now &&
-        void Promise.all([
-          loadSprings(),
-          (toValue(options.stretch) || toValue(options.squash) !== undefined) && loadStretch(),
-        ]).then(() => update()),
-      { immediate: true },
-    ),
-  )
+  const springSet = () => lead() && [lead(), toValue(options.stretch)]
+  // Arrived: measured once more, so its springs start where it rests and the next move glides.
+  const loadFor = (now: unknown) =>
+    !!now &&
+    void Promise.all([
+      loadSprings(),
+      (toValue(options.stretch) || toValue(options.squash) !== undefined) && loadStretch(),
+    ]).then(() => update())
+  // A vdom component re-renders when its props change, so it checks then and at mount, and follows
+  // its provider through one shared watcher: no watcher of its own. Vapor and directives keep one.
+  if (!isOutside() && getCurrentInstance()) {
+    let seen: string | undefined
+    const check = () => {
+      const now = springSet()
+      const key = now ? JSON.stringify(now) : undefined
+      if (key === seen) return
+      seen = key
+      loadFor(now)
+    }
+    onMounted(check)
+    onBeforeUpdate(check)
+    if (provided) followShared(provided, check)
+  } else whenMounted(() => watch(springSet, loadFor, { immediate: true }))
   // One spring per measured property, writing it straight to the element.
   const springs = new Map<string, SpringHandle>()
   let springKey = ''
-  let measuredOnce = false
+  // A new indicator element (a menu reopened) starts with no springs: checked where they're read.
+  let springEl: HTMLElement | null | undefined
+  function springsOn(el = options.indicatorEl?.value) {
+    if (el !== springEl) {
+      springEl = el
+      dropSprings()
+      springKey = ''
+    }
+    return springs
+  }
+  let measuredOnce = options.measured ?? false
   let fontsLoaded: Promise<void> | undefined
   // Tracks whether a real match has ever been positioned, separately from
   // measuredOnce — lets the first real selection (from "nothing selected")
   // skip only the position/size transition, not the opacity fade.
   let hasAppeared = false
   let lastStart: number | undefined
+  // The item it last stood on, to tell a row that's gone from one that's only no longer active.
+  let lastTab: HTMLElement | null = null
+
+  // Held by a drag: a resize or a selection change waits for it to let go.
+  let following = false
 
   function measure() {
+    if (following) return
     const list = options.listEl.value
     const selector = toValue(options.selector) ?? '[role="tab"][aria-selected="true"]'
     const tab = list?.querySelector<HTMLElement>(selector)
     if (!list) return
+    // Hidden (v-show, a force-mounted drawer closed): nothing to measure, and a zero-size read would
+    // collapse it, to grow back in on reopening. It keeps its place until the list shows again.
+    if (!list.getClientRects().length) return
     // Asked once a list exists: each read of fonts.ready forces a style and layout pass.
-    fontsLoaded ??= document.fonts?.ready.then(() => {
-      measuredOnce = false
-      measure()
-    })
+    // Already loaded (the usual case after the first paint): nothing will change the widths.
+    fontsLoaded ??=
+      document.fonts?.status === 'loaded'
+        ? Promise.resolve()
+        : document.fonts?.ready.then(() => {
+            measuredOnce = false
+            measure()
+          })
     // Only an indicator about to appear can be inside an ancestor that is still animating in.
     if (!hasAppeared) remeasureAfterAncestorTransitions(list)
     if (!tab) {
@@ -147,11 +236,20 @@ export function useTabIndicator(
         lastStart = undefined
         hasAppeared = false
       }
-      write({ ...current(), opacity: '0' })
+      if (lastTab && !lastTab.isConnected) {
+        // Its item is gone (the list's content changed): it goes at once, back at the start. Left
+        // fading where the item was, its translate would still stretch the list's scroll area, and
+        // a list emptied while scrolled stayed scrolled past what's left.
+        lastTab = null
+        lastStart = undefined
+        hasAppeared = false
+        dropSprings()
+        write({ opacity: '0', transition: 'none' })
+      } else write({ ...current(), opacity: '0' })
       measuredOnce = true
       return
     }
-    remeasureAfterOwnAnimations(tab, list)
+    lastTab = tab
     const listRect = list.getBoundingClientRect()
     const tabRect = tab.getBoundingClientRect()
     // Undo any ancestor scale (e.g. a Dialog still animating in) so px values match layout size.
@@ -167,6 +265,8 @@ export function useTabIndicator(
     // Where the row rests: a translate on it or between it and the list (rising in, a FLIP slide, a
     // GSAP tween) is left out, so the highlight is in place from the start and never moves after.
     const moved = restOffset(tab, list)
+    // Only a moved row can be mid-slide; getAnimations scans the whole page's animations.
+    if (moved.moving) remeasureAfterOwnAnimations(tab, list)
     const left =
       (tabRect.left - listRect.left) / scaleX - moved.x + (options.scroller ? list.scrollLeft : 0)
     const top =
@@ -181,7 +281,13 @@ export function useTabIndicator(
     const firstAppearance = !hasAppeared
     measuredOnce = true
     hasAppeared = true
-    placed.value = true
+    if (!placed.value) {
+      placed.value = true
+      // With the batch's writes: after every indicator in it has read the layout.
+      const onPlaced = options.onPlaced
+      if (onPlaced && deferring) writes.push(onPlaced)
+      else onPlaced?.()
+    }
     if (toValue(options.sizing) === 'transform') {
       const transitionDuration = firstPaint ? '0ms' : firstAppearance ? '0ms, 0ms' : undefined
       apply(
@@ -312,6 +418,7 @@ export function useTabIndicator(
       `${config.damping ?? ''}/${config.response ?? ''}` +
       (trail ? `/${trail.damping ?? ''}/${trail.response ?? ''}` : '') +
       (stretcher ? '/s' : '')
+    springsOn(el)
     const fresh = key !== springKey
     if (fresh) {
       dropSprings()
@@ -360,6 +467,44 @@ export function useTabIndicator(
     write({ transitionProperty: 'opacity' }, owned)
   }
 
+  function follow(at: { from: number; size: number } | null) {
+    const list = options.listEl.value
+    const el = options.indicatorEl?.value
+    if (!at) {
+      if (!following) return
+      following = false
+      // Transitions back on before it moves: it glides from where the drag left it.
+      if (!springsOn().size) write({ ...current(), transitionDuration: undefined })
+      update()
+      return
+    }
+    if (!list || toValue(options.sizing) === 'transform' || options.position === 'translate') return
+    following = true
+    const vertical = toValue(options.orientation) === 'vertical'
+    const listRect = list.getBoundingClientRect()
+    const scale = vertical
+      ? list.offsetHeight && listRect.height / list.offsetHeight
+      : list.offsetWidth && listRect.width / list.offsetWidth
+    const s = scale || 1
+    const { borderInlineStart, borderBlockStart } = bordersOf(list)
+    const start = vertical
+      ? (at.from - listRect.top) / s - borderBlockStart
+      : (isRtl(list) ? listRect.right - (at.from + at.size) : at.from - listRect.left) / s -
+        borderInlineStart
+    const geometry: Record<string, number> = vertical
+      ? { 'inset-block-start': start, 'block-size': at.size / s }
+      : { 'inset-inline-start': start, 'inline-size': at.size / s }
+    const mode = lead()
+    if (springsOn(el).size && mode && el) return spring(el, mode, geometry, true)
+    const next: Record<string, string | undefined> = {
+      // Opacity and the press scale keep their own timing.
+      transitionDuration: '0ms, 0ms, var(--ui-duration-press), var(--ui-duration-press)',
+    }
+    for (const [property, value] of Object.entries(geometry))
+      next[camelCase(property)] = `${value}px`
+    write(next)
+  }
+
   // A stretch or squash, once its springs have loaded.
   let stretcher: ReturnType<NonNullable<typeof stretch$>['createIndicatorStretch']> | undefined
   let lastShape = ''
@@ -384,6 +529,7 @@ export function useTabIndicator(
   let written: Record<string, string | undefined> = {}
   // The element `written` was written to: a new one (a menu opened again) starts bare.
   let writtenTo: HTMLElement | undefined
+  let wroteOnce = false
   function current(): Record<string, string | undefined> {
     const el = options.indicatorEl?.value
     return el ? (el === writtenTo ? written : {}) : style.value
@@ -395,17 +541,32 @@ export function useTabIndicator(
       return
     }
     if (el !== writtenTo) {
-      written = {}
+      // An element hidden before it starts (v-hover-indicator's) shows with the first placement.
+      written = el.style.opacity === '0' ? { opacity: '0' } : {}
       writtenTo = el
+      // Started late, on a hover: it shows hidden for a style pass first, so its placement fades in.
+      if (options.measured && !wroteOnce) {
+        el.style.transitionDuration = '0s'
+        el.style.opacity = '0'
+        void getComputedStyle(el).opacity
+        written = { opacity: '0', transitionDuration: '0s' }
+      }
+      wroteOnce = true
     }
     if (Object.keys(style.value).length) style.value = {}
     const css = el.style as unknown as Record<string, string>
+    const changes: [string, string][] = []
     for (const key of new Set([...Object.keys(written), ...Object.keys(next)])) {
       if (keep.includes(key)) continue
       const value = next[key] ?? ''
-      if ((written[key] ?? '') !== value) css[key] = value
+      if ((written[key] ?? '') !== value) changes.push([key, value])
     }
     written = { ...next }
+    const flush = () => {
+      for (const [key, value] of changes) css[key] = value
+    }
+    if (deferring) writes.push(flush)
+    else flush()
   }
 
   // Border widths change only with a resize, which the ResizeObserver below reports.
@@ -431,34 +592,18 @@ export function useTabIndicator(
 
   // In a frame callback the measure rides the browser's own style pass instead of forcing one in
   // the pointer event. A hidden page gets no frames, so there a microtask runs it.
-  let frame = 0
-  let queued = false
   function update() {
-    if (frame || queued) return
-    if (typeof requestAnimationFrame === 'undefined' || document.hidden) {
-      queued = true
-      queueMicrotask(() => {
-        queued = false
-        measure()
-      })
-      return
-    }
-    frame = requestAnimationFrame(() => {
-      frame = 0
-      measure()
-    })
+    if (typeof requestAnimationFrame === 'undefined' || document.hidden) measureInTick(measure)
+    else measureInFrame(measure)
   }
 
-  watch(active, () => nextTick(measure), { immediate: true, flush: 'post' })
-  // A new indicator element (a menu reopened) starts with no springs; a getter, as Tabs passes no ref.
-  if (options.indicatorEl)
-    watch(
-      () => options.indicatorEl!.value,
-      () => {
-        dropSprings()
-        springKey = ''
-      },
-    )
+  const remeasure = () => nextTick(() => measureInTick(measure))
+  if (options.rendered)
+    watchRendered(() => toValue(active as MaybeRefOrGetter<unknown>), remeasure, {
+      immediate: true,
+      flush: 'post',
+    })
+  else watch(active, remeasure, { immediate: true, flush: 'post' })
 
   // An ancestor still animating in can make measure() run mid-transition, so re-measure when it ends.
   const awaited = new WeakSet<Animation>()
@@ -484,8 +629,11 @@ export function useTabIndicator(
   function restOffset(tab: HTMLElement, list: HTMLElement) {
     let x = 0
     let y = 0
+    let moving = false
     for (let el: Element | null = tab; el && el !== list; el = el.parentElement) {
       const style = getComputedStyle(el)
+      if (style.translate !== 'none' || style.transform !== 'none' || style.scale !== 'none')
+        moving = true
       if (style.translate !== 'none') {
         const [tx = '0', ty = '0'] = style.translate.split(' ')
         x += Number.parseFloat(tx) || 0
@@ -497,7 +645,7 @@ export function useTabIndicator(
         y += matrix.m42
       }
     }
-    return { x, y }
+    return { x, y, moving }
   }
 
   // A row measured mid-slide (a FLIP after a delete) is measured again where it comes to rest.
@@ -511,19 +659,20 @@ export function useTabIndicator(
       }
   }
 
-  useResizeObserver(options.listEl, (entries) => {
+  watchResize(options.listEl, (entries) => {
     for (const entry of entries) borders.delete(entry.target as HTMLElement)
     measure()
   })
 
   const teardown = () => {
-    if (frame) cancelAnimationFrame(frame)
+    inTick.delete(measure)
+    inFrame.delete(measure)
     dropSprings()
   }
   if (isOutside()) onScopeDispose(teardown)
   else onBeforeUnmount(teardown)
 
-  return { style, update, placed }
+  return { style, update, placed, follow }
 }
 
 function reducedMotion(): boolean {

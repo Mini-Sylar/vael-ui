@@ -313,3 +313,20 @@ test('a ring segment tooltip follows the pointer along the ring', async () => {
     })
   }
 })
+
+test.each(['ltr', 'rtl'])(
+  'the fill slides in at full width, so a pattern on it keeps its size (%s)',
+  async (dir) => {
+    const screen = await render({
+      render: () =>
+        h('div', { dir, style: 'inline-size: 200px' }, h(Progress, { value: 25, motion: false })),
+    })
+    const track = screen.container.querySelector('.ui-progress-track')!.getBoundingClientRect()
+    const fill = fills(screen.container)[0]!.getBoundingClientRect()
+    expect(fill.width).toBeCloseTo(track.width, 0)
+    // A quarter shows, from the side the bar starts at.
+    const start = dir === 'ltr' ? fill.right - track.left : track.right - fill.left
+    expect(start).toBeCloseTo(track.width / 4, 0)
+    await screen.unmount()
+  },
+)

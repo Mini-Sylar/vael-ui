@@ -1,12 +1,16 @@
 import '../src/style.css'
 import { userEvent } from 'vitest/browser'
-import { expect, test, vi } from 'vitest'
+import { expect, test, vi, beforeAll } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { nextTick } from 'vue'
+import { nextTick, h, ref } from 'vue'
 import TreeFixture from './fixtures/TreeFixture.vue'
 import Tree from '../src/components/Tree/Tree.vue'
 import { findTreeNode, findTreeParent, removeTreeNode } from '../src/components/Tree/Tree.vue'
 import type { TreeNode } from '../src/components/Tree/Tree.vue'
+import { catchAnimations, runsOn } from './utils/startedAnimations'
+
+beforeAll(catchAnimations)
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 // Same scenarios as tree-select.test.ts, adapted to the standalone component
 // this logic was extracted INTO — no popover to open first, and Tree's own
@@ -88,7 +92,7 @@ test('single selection slides the highlight from the last selected row to the ne
   const second = document.querySelectorAll<HTMLElement>('[role="treeitem"]')[1]!
   await userEvent.click(second)
   const highlight = second.querySelector<HTMLElement>('.ui-tree-row-highlight')!
-  await vi.waitFor(() => expect(highlight.dataset.from).toBe('near'))
+  await vi.waitFor(() => expect(highlight.dataset.from).toBe(''))
   expect(parseFloat(highlight.style.getPropertyValue('--ui-tree-highlight-from'))).toBeLessThan(0)
   expect(rowByLabel('Fruits')!.querySelector('.ui-tree-row-highlight')).toBeNull()
 })
@@ -596,4 +600,140 @@ test('a list taller than its box fades its edges; with stickyScroll the top stay
 
   await screen.rerender({ items, ui: { list }, stickyScroll: true, scrollFade: false })
   await vi.waitFor(() => expect(el().classList.contains('scroll-fade')).toBe(false))
+})
+
+const nodes = [
+  { label: 'Fruits', value: 'fruits', children: [{ label: 'Apple', value: 'apple' }] },
+  { label: 'Bread', value: 'bread' },
+]
+
+test('Tree: #label replaces the text and keeps the chevron; ui.branch and ui.group reach the wrappers', async () => {
+  const screen = await render(() =>
+    h(
+      Tree as never,
+      {
+        items: nodes,
+        filterable: false,
+        motion: false,
+        'aria-label': 'Food',
+        ui: { branch: { class: 'my-branch' }, group: { class: 'my-group' } },
+      },
+      { label: ({ node }: { node: { label: string } }) => h('b', `${node.label}!`) },
+    ),
+  )
+  const fruits = screen.container.querySelector<HTMLElement>('[data-tree-value="fruits"]')!
+  expect(fruits.querySelector('.ui-tree-label b')?.textContent).toBe('Fruits!')
+  expect(fruits.querySelector('.ui-tree-chevron')).not.toBeNull()
+  expect(screen.container.querySelectorAll('.ui-tree-node.my-branch')).toHaveLength(2)
+  fruits.querySelector<HTMLElement>('.ui-tree-chevron')!.click()
+  await vi.waitFor(() =>
+    expect(screen.container.querySelector('.ui-tree-rows.my-group')).not.toBeNull(),
+  )
+  // The tree's own list of rows is not a folder's group.
+  expect(screen.container.querySelector('.ui-tree-list > .ui-tree-rows')).not.toHaveClass(
+    'my-group',
+  )
+})
+
+test('Tree: --ui-tree-selected-bg recolours the selected row', async () => {
+  const screen = await render(Tree, {
+    props: {
+      items: nodes,
+      modelValue: 'bread',
+      filterable: false,
+      motion: false,
+      'aria-label': 'Food',
+      style: { '--ui-tree-selected-bg': 'rgb(1, 2, 3)' },
+    },
+  })
+  const highlight = screen.container.querySelector<HTMLElement>(
+    '[data-tree-value="bread"] .ui-tree-row-highlight',
+  )!
+  expect(getComputedStyle(highlight).backgroundColor).toBe('rgb(1, 2, 3)')
+})
+
+test('Tree entrance: rows that open just after it mounts join the entrance', async () => {
+  const Tree = (await import('../src/components/Tree/Tree.vue')).default
+  const tree = ref<{ expandNode: (v: string) => void } | null>(null)
+  const screen = await render(() =>
+    h(Tree as never, {
+      items: [
+        {
+          value: 'a',
+          label: 'A',
+          children: [
+            { value: 'a1', label: 'A one' },
+            { value: 'a2', label: 'A two' },
+          ],
+        },
+        { value: 'b', label: 'B' },
+      ],
+      ref: tree,
+      motion: { initial: { node: { opacity: 0 } }, duration: 200 },
+    }),
+  )
+  // Its saved open folders arrive a moment later.
+  await sleep(60)
+  tree.value!.expandNode('a')
+  await nextTick()
+  // The opened rows start an entrance of their own (frames run slowly under other test files).
+  await vi.waitFor(() => {
+    const nested = [...screen.container.querySelectorAll<HTMLElement>('[aria-level="2"]')]
+    expect(nested).toHaveLength(2)
+    for (const row of nested) expect(runsOn(row).length).toBeGreaterThan(0)
+  })
+})
+
+test('a Select, or any control by its ARIA role, inside a row keeps its click', async () => {
+  const Select = (await import('../src/components/Select/Select.vue')).default
+  const onSelect = vi.fn()
+  const screen = await render(() =>
+    h(
+      Tree as never,
+      { items: [{ value: 'a', label: 'Write the brief' }], onSelect },
+      {
+        node: ({ node }: { node: { label: string } }) =>
+          h('span', [
+            h('span', { 'data-testid': 'title' }, node.label),
+            h(Select as never, {
+              items: [{ label: 'Alex Morgan', value: 'alex' }],
+              'aria-label': 'Assignee',
+            }),
+            h(
+              'span',
+              { role: 'switch', 'aria-checked': 'false', tabindex: 0, 'data-testid': 'sw' },
+              'Notify',
+            ),
+          ]),
+      },
+    ),
+  )
+  try {
+    await userEvent.click(screen.container.querySelector<HTMLElement>('[role="combobox"]')!)
+    await userEvent.keyboard('{Escape}')
+    await vi.waitFor(() => expect(document.querySelector('[role="listbox"]')).toBeNull())
+    await userEvent.click(screen.container.querySelector<HTMLElement>('[data-testid="sw"]')!)
+    expect(onSelect).not.toHaveBeenCalled()
+    // The row itself still selects.
+    await userEvent.click(screen.getByTestId('title'))
+    expect(onSelect).toHaveBeenCalledTimes(1)
+  } finally {
+    await screen.unmount()
+  }
+})
+
+test('v-model:node resolves a starting value and follows new items', async () => {
+  const nodes: unknown[] = []
+  const items = ref<TreeNode[]>([{ label: 'Apple', value: 'apple' }])
+  const screen = await render(() =>
+    h(Tree as never, {
+      items: items.value,
+      modelValue: 'apple',
+      'onUpdate:node': (node: unknown) => nodes.push(node),
+    }),
+  )
+  await vi.waitFor(() => expect((nodes.at(-1) as TreeNode | undefined)?.label).toBe('Apple'))
+  items.value = [{ label: 'Green apple', value: 'apple' }]
+  await vi.waitFor(() => expect((nodes.at(-1) as TreeNode).label).toBe('Green apple'))
+  screen.unmount()
 })

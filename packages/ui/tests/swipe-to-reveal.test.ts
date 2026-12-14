@@ -1,10 +1,13 @@
 import '../src/style.css'
 import { userEvent } from 'vitest/browser'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import type { RenderResult } from 'vitest-browser-vue'
 import SwipeToRevealFixture from './fixtures/SwipeToRevealFixture.vue'
 import { resolveSwipeCommit } from '../src/composables/useSwipeReveal'
+import { h, nextTick, shallowRef } from 'vue'
+import Dialog from '../src/components/Dialog/Dialog.vue'
+import SwipeToReveal from '../src/components/SwipeToReveal/SwipeToReveal.vue'
 
 function testId(screen: RenderResult<unknown>, id: string): HTMLElement {
   const el = screen.container.querySelector<HTMLElement>(`[data-testid="${id}"]`)
@@ -274,4 +277,162 @@ test('dual edges: both action panels are in the DOM from the start (accessibilit
   expect(testId(screen, 'archive')).not.toBeNull()
   expect(testId(screen, 'delete')).not.toBeNull()
   expect(screen.container.querySelectorAll('.ui-swipe-reveal-actions').length).toBe(2)
+})
+
+const down = (el: Element, clientX: number) =>
+  el.dispatchEvent(new PointerEvent('pointerdown', { clientX, pointerId, bubbles: true }))
+
+const move = (clientX: number) =>
+  window.dispatchEvent(new PointerEvent('pointermove', { clientX, pointerId, bubbles: true }))
+
+const up = (clientX: number) =>
+  window.dispatchEvent(new PointerEvent('pointerup', { clientX, pointerId, bubbles: true }))
+
+const frames = async (n = 3) => {
+  for (let i = 0; i < n; i++) await new Promise(requestAnimationFrame)
+}
+
+test('right to left: dragging left reveals the leading actions, on the right', async () => {
+  const side = shallowRef<string | null>(null)
+  const screen = await render(() =>
+    h('div', { dir: 'rtl', style: 'width: 300px' }, [
+      h(
+        SwipeToReveal,
+        { motion: false, onChange: (_: boolean, s: string | null) => (side.value = s) },
+        {
+          default: () => 'Row',
+          'leading-actions': () => h('button', { style: 'width: 80px' }, 'Pin'),
+        },
+      ),
+    ]),
+  )
+  const content = screen.container.querySelector<HTMLElement>('.ui-swipe-reveal-content')!
+  const actions = screen.container.querySelector<HTMLElement>('.ui-swipe-reveal-actions')!
+  down(content, 200)
+  move(190)
+  move(100)
+  up(100)
+  await frames()
+  expect(side.value).toBe('leading')
+  // The content moved left, uncovering the panel on the right.
+  expect(content.getBoundingClientRect().right).toBeCloseTo(actions.getBoundingClientRect().left, 0)
+  expect(getComputedStyle(actions).transformOrigin.startsWith('80px')).toBe(true)
+})
+
+test('Escape in an open row inside a Dialog closes the row, not the dialog', async () => {
+  const open = shallowRef(true)
+  const row = shallowRef(true)
+  await render(() =>
+    h(
+      Dialog as never,
+      { open: open.value, 'onUpdate:open': (v: boolean) => (open.value = v), title: 'Rows' },
+      () =>
+        h(
+          SwipeToReveal,
+          { open: row.value, 'onUpdate:open': (v: boolean) => (row.value = v), motion: false },
+          {
+            default: () => 'Row',
+            'trailing-actions': () => h('button', { class: 'act' }, 'Delete'),
+          },
+        ),
+    ),
+  )
+  await vi.waitFor(() => expect(document.querySelector('.act')).toBeTruthy())
+  document.querySelector<HTMLElement>('.act')!.focus()
+  await userEvent.keyboard('{Escape}')
+  await nextTick()
+  expect(row.value).toBe(false)
+  expect(open.value).toBe(true)
+  await userEvent.keyboard('{Escape}')
+  await vi.waitFor(() => expect(open.value).toBe(false))
+})
+
+test('an open row follows its actions panel when it resizes', async () => {
+  const width = shallowRef(80)
+  const screen = await render(() =>
+    h(
+      SwipeToReveal,
+      { open: true, motion: false },
+      {
+        default: () => 'Row',
+        'trailing-actions': () => h('button', { style: `width: ${width.value}px` }, 'Delete'),
+      },
+    ),
+  )
+  const content = screen.container.querySelector<HTMLElement>('.ui-swipe-reveal-content')!
+  const x = () => new DOMMatrix(getComputedStyle(content).transform).m41
+  await vi.waitFor(() => expect(x()).toBe(-80))
+  width.value = 120
+  await vi.waitFor(() => expect(x()).toBe(-120))
+})
+
+// A closed row hides its actions outright: a sub-pixel or rounded edge of the row let a hairline of
+// them show through. Revealed, they're back.
+test('a closed row shows nothing of its actions', async () => {
+  const row = shallowRef<{ reveal: (side?: 'leading' | 'trailing') => void } | null>(null)
+  const screen = await render({
+    setup: () => () =>
+      h(
+        SwipeToReveal,
+        { ref: row, motion: false },
+        {
+          default: () => h('div', { style: 'block-size: 40px' }, 'Row'),
+          'trailing-actions': () => h('button', { style: 'inline-size: 80px' }, 'Archive'),
+        },
+      ),
+  })
+  const actions = screen.container.querySelector<HTMLElement>('[data-side="trailing"]')!
+  expect(getComputedStyle(actions).opacity).toBe('0')
+  row.value!.reveal('trailing')
+  await vi.waitFor(() => expect(getComputedStyle(actions).opacity).toBe('1'))
+})
+
+// At rest the row is see-through, so a list's hover highlight or selection behind it shows.
+test('a closed row is see-through and an open one covers its actions', async () => {
+  const row = shallowRef<{
+    reveal: (side?: 'leading' | 'trailing') => void
+    close: () => void
+  } | null>(null)
+  const screen = await render({
+    setup: () => () =>
+      h(
+        SwipeToReveal,
+        { ref: row, motion: false },
+        {
+          default: () => h('div', { style: 'block-size: 40px' }, 'Row'),
+          'trailing-actions': () => h('button', { style: 'inline-size: 80px' }, 'Archive'),
+        },
+      ),
+  })
+  const content = screen.container.querySelector<HTMLElement>('.ui-swipe-reveal-content')!
+  const bg = () => getComputedStyle(content).backgroundColor
+  expect(bg()).toBe('rgba(0, 0, 0, 0)')
+  row.value!.reveal('trailing')
+  await vi.waitFor(() => expect(bg()).not.toBe('rgba(0, 0, 0, 0)'))
+  row.value!.close()
+  await vi.waitFor(() => expect(bg()).toBe('rgba(0, 0, 0, 0)'))
+})
+
+test('a press outside an open row closes it, so one row is open at a time', async () => {
+  const rows = [shallowRef<{ reveal: () => void } | null>(null), shallowRef(null)]
+  const screen = await render({
+    setup: () => () =>
+      ['Alex Morgan', 'Sam Taylor'].map((name, i) =>
+        h(
+          SwipeToReveal,
+          { key: name, ref: rows[i] },
+          {
+            default: () => h('div', { style: 'block-size: 40px' }, name),
+            'trailing-actions': () => h('button', { style: 'inline-size: 80px' }, 'Delete'),
+          },
+        ),
+      ),
+  })
+  const [first, second] = screen.container.querySelectorAll<HTMLElement>('.ui-swipe-reveal')
+  rows[0]!.value!.reveal()
+  await vi.waitFor(() => expect(first!.dataset.openSide).toBe('trailing'))
+  // Pressing the next row closes the first one.
+  pointerdown(second!.querySelector('.ui-swipe-reveal-content')!, 10, 60)
+  pointerup(10, 60)
+  await vi.waitFor(() => expect(first!.dataset.openSide).toBeUndefined())
 })

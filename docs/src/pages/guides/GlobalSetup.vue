@@ -36,7 +36,7 @@
     <i18n-t keypath="globalSetup.toasterIntro" tag="p" scope="global">
       <template #code><code>toast()</code></template>
       <template #link>
-        <RouterLink to="/components/Toaster">{{ t('globalSetup.toasterIntroLink') }}</RouterLink>
+        <RouterLink to="/components/Toaster/">{{ t('globalSetup.toasterIntroLink') }}</RouterLink>
       </template>
     </i18n-t>
     <CodeBlock
@@ -49,7 +49,7 @@
     <h2 id="all-together">{{ t('globalSetup.allTogetherTitle') }}</h2>
     <p v-html="t('globalSetup.allTogetherIntro')" />
     <CodeBlock
-      code="<script setup lang=&quot;ts&quot;>
+      code="&lt;script setup lang=&quot;ts&quot;>
 import { DialogHost, PopoverHost, Toaster, TooltipHost } from 'vael-ui'
 </script>
 
@@ -63,7 +63,7 @@ import { DialogHost, PopoverHost, Toaster, TooltipHost } from 'vael-ui'
     />
     <p v-html="t('globalSetup.allTogetherProvider')" />
     <CodeBlock
-      code="<script setup lang=&quot;ts&quot;>
+      code="&lt;script setup lang=&quot;ts&quot;>
 import { ConfigProvider, DialogHost, PopoverHost, Toaster, TooltipHost } from 'vael-ui'
 </script>
 

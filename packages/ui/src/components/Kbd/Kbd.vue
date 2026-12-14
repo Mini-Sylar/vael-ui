@@ -11,6 +11,7 @@
   Comment stays outside <template> — see Button.vue for why.
 -->
 <script setup lang="ts">
+import type { ElementAttrs } from '../../attrs'
 import './Kbd.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
@@ -25,12 +26,14 @@ defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
 const props = withDefaults(
-  defineProps<{
-    /** How it moves: its appearance (`{ initial: { root: { opacity: 0, y: 2 } } }`). `false` turns its own animation off. */
-    motion?: KbdMotion
-    /** Class and style overrides for each part. */
-    ui?: Partial<{ root: UiPartValue }>
-  }>(),
+  defineProps<
+    {
+      /** How it moves: its appearance (`{ initial: { root: { opacity: 0, y: 2 } } }`). `false` turns its own animation off. */
+      motion?: KbdMotion
+      /** Class and style overrides for each part. */
+      ui?: Partial<{ root: UiPartValue }>
+    } & /* @vue-ignore */ ElementAttrs
+  >(),
   {
     // Absent must read as unset, not `false` (Vue's boolean casting would turn motion off).
     motion: undefined,

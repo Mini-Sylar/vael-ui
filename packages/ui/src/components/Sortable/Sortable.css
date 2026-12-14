@@ -37,9 +37,9 @@
     gap: 0.5rem;
     border-radius: var(--ui-radius);
     transition:
-      box-shadow var(--ui-duration-press) ease,
-      border-color var(--ui-duration-press) ease,
-      background-color var(--ui-duration-press) ease;
+      box-shadow var(--ui-color-fade, var(--ui-duration-press)) ease,
+      border-color var(--ui-color-fade, var(--ui-duration-press)) ease,
+      background-color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   /* variant="card" (the default): each row is a card. */
   .ui-sortable-item.ui-sortable-item--card {
@@ -126,8 +126,8 @@
     cursor: grab;
     touch-action: none;
     transition:
-      color var(--ui-duration-press) ease,
-      background-color var(--ui-duration-press) ease,
+      color var(--ui-color-fade, var(--ui-duration-press)) ease,
+      background-color var(--ui-color-fade, var(--ui-duration-press)) ease,
       transform var(--ui-duration-press) var(--ui-ease-out);
   }
   @media (hover: hover) and (pointer: fine) {
@@ -138,8 +138,16 @@
   }
   /* The press shrinks what's in the handle, not the handle: its box stays under the pointer, so a
      release at the edge still lands on it and a click on content inside it still reaches that. */
+  .ui-sortable-handle > * {
+    transition: scale
+      var(--ui-press-timing, var(--ui-duration-press-release) var(--ui-ease-press-release));
+  }
   .ui-sortable-handle:active:not(:disabled) > * {
+    --ui-press-timing: var(--ui-duration-press) var(--ui-ease-out);
     scale: 0.94;
+  }
+  [data-motion='off'] .ui-sortable-handle:active > * {
+    scale: 1;
   }
   /* `disabled` stops the dragging, not the rows: the grips read as off, the content stays as is. */
   .ui-sortable-handle:disabled {
@@ -155,6 +163,11 @@
   }
 
   /* virtualize: a row off the screen keeps its measured size, border and padding included. */
+  /* virtualize: a run of rows away from the screen, as the room they take. */
+  .ui-sortable-spacer {
+    flex: none;
+    pointer-events: none;
+  }
   .ui-sortable-item[data-sortable-resting] {
     box-sizing: border-box;
     overflow: hidden;
@@ -188,6 +201,9 @@
 
   .ui-sortable-status {
     position: absolute;
+    /* Heard, never seen: at its box's corner, so wide scrolled content can't widen the page. */
+    inset-block-start: 0;
+    inset-inline-start: 0;
     inline-size: 1px;
     block-size: 1px;
     padding: 0;

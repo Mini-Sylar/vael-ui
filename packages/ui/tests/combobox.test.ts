@@ -301,9 +301,7 @@ test('multiple + tabBehavior="select": Tab adds the highlighted row but never re
   await input.click()
   await userEvent.type(input, 'ban')
   await vi.waitFor(() => expect(activeOptionText()).toBe('Banana'))
-  expect(
-    document.querySelector('[role="option"][data-active] .ui-select-option-check'),
-  ).toBeTruthy()
+  expect(document.querySelector('[role="option"][data-active][data-selected]')).toBeTruthy()
   await userEvent.tab()
   await expect.element(screen.getByTestId('model')).toHaveTextContent('["banana"]')
 })
@@ -468,8 +466,7 @@ test('a preselected value deep in a long list opens centered, not flush against 
     expect(active?.textContent).toContain('Item 100')
   })
 
-  // Rows are positioned via `translate` (useVirtualizer.ts), not `top` —
-  // `offsetTop` never reflects that, only getBoundingClientRect() does.
+  // Measured on screen, relative to the list's own box.
   await vi.waitFor(() => {
     const list = document.querySelector<HTMLElement>('.ui-select-body')!
     const activeRow = document.querySelector<HTMLElement>('[role="option"][data-active]')!
@@ -655,6 +652,28 @@ test('multiple without maxLabels wraps its chips inside the field', async () => 
   expect(new Set(chips.map((chip) => Math.round(chip.top))).size).toBeGreaterThan(1)
 })
 
+test('multiple keeps one chip, the text and the chevron on one line when they fit', async () => {
+  const items = [{ label: 'Alex Morgan', value: 'a' }]
+  const screen = await render(() =>
+    h('div', { style: 'inline-size: 18rem' }, [
+      h(Combobox as never, {
+        items,
+        multiple: true,
+        size: 'sm',
+        modelValue: ['a'],
+        placeholder: 'Choose staff',
+      }),
+    ]),
+  )
+  const top = (selector: string) =>
+    screen.container.querySelector<HTMLElement>(selector)!.getBoundingClientRect()
+  const chip = top('.ui-chip')
+  const chevron = top('.ui-combobox-chevron')
+  const input = top('.ui-input-el')
+  expect(Math.abs(chevron.top + chevron.height / 2 - (chip.top + chip.height / 2))).toBeLessThan(2)
+  expect(Math.abs(input.top + input.height / 2 - (chip.top + chip.height / 2))).toBeLessThan(2)
+})
+
 test('the keyboard key reads Enter by default, so a phone sends Enter to pick the match', async () => {
   const items = [{ label: 'Apple', value: 'apple' }]
   const screen = await render(Combobox, { props: { items } })
@@ -733,6 +752,30 @@ test('the first pick crossfades in from the empty field too', async () => {
   )
 })
 
+test('with no placeholder and no value, nothing is drawn over the field, and the first pick still fades in', async () => {
+  const items = [
+    { label: 'Apple', value: 'apple' },
+    { label: 'Cranberry', value: 'cranberry' },
+  ]
+  const screen = await render(Combobox, {
+    props: { items, 'aria-label': 'Fruit' },
+    global: { stubs: { transition: false } },
+  })
+  // Nothing to show: no overlay to mount or measure.
+  expect(document.querySelector('.ui-input-display')).toBeNull()
+  const input = screen.getByRole('combobox')
+  await input.click()
+  await screen.getByRole('option', { name: 'Cranberry' }).click()
+  await vi.waitFor(() =>
+    expect(
+      document.querySelector('.ui-input-display .ui-animated-text-enter-active'),
+    ).not.toBeNull(),
+  )
+  await vi.waitFor(() =>
+    expect(document.querySelector('.ui-input-display')?.textContent).toContain('Cranberry'),
+  )
+})
+
 test('with motion off a pick writes the label straight into the field', async () => {
   const items = [
     { label: 'Apple', value: 'apple' },
@@ -761,6 +804,8 @@ test('nothing matching what you typed says what: "No results for …"; no query,
       'No results for "kiwi"',
     ),
   )
+  // Closed first: its empty row now covers the next field.
+  screen.unmount()
   const none = await render(Combobox, { props: { items: [], 'aria-label': 'Empty' } })
   await none.getByRole('combobox', { name: 'Empty' }).click()
   await vi.waitFor(() =>
@@ -768,4 +813,26 @@ test('nothing matching what you typed says what: "No results for …"; no query,
       [...document.querySelectorAll('.ui-select-empty')].map((el) => el.textContent?.trim()),
     ).toContain('No results'),
   )
+})
+
+test('a Combobox a Drawer focuses on open stays closed, so the first Escape closes the drawer', async () => {
+  const { default: Drawer } = await import('../src/components/Drawer/Drawer.vue')
+  const open = shallowRef(false)
+  await render({
+    setup: () => () =>
+      h(
+        Drawer,
+        { open: open.value, 'onUpdate:open': (v: boolean) => (open.value = v), title: 'Filters' },
+        {
+          default: () => h(Combobox as never, { items: ['Accra', 'Lagos'], 'aria-label': 'City' }),
+        },
+      ),
+  })
+  open.value = true
+  await vi.waitFor(() => expect(document.activeElement?.getAttribute('role')).toBe('combobox'))
+  await new Promise((r) => setTimeout(r, 100))
+  expect(document.activeElement!.getAttribute('aria-expanded')).toBe('false')
+
+  await userEvent.keyboard('{Escape}')
+  await vi.waitFor(() => expect(open.value).toBe(false))
 })

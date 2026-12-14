@@ -1,8 +1,8 @@
 <template>
   <div
     ref="root"
-    :class="[rootPart.class, $attrs.class]"
-    :style="[rootPart.style, $attrs.style as never]"
+    :class="[uiParts.root.class, $attrs.class]"
+    :style="[uiParts.root.style, $attrs.style as never]"
     :data-side="inlineSide"
     :data-align="inlineAlign"
   >
@@ -11,6 +11,7 @@
       v-model="modelValue"
       :type="visible ? 'text' : 'password'"
       :size="props.size"
+      :variant="props.variant"
       :disabled="isDisabled"
       :readonly="readonly"
       :invalid="isInvalid"
@@ -64,21 +65,25 @@
       </template>
     </Input>
 
-    <Transition
+    <BaseTransition
       v-if="hintPlacement === 'inline' && hasHintContent"
-      :name="props.motion ? 'ui-field-error' : undefined"
+      v-bind="transitionProps({ name: props.motion ? 'ui-field-error' : undefined })"
     >
       <div :class="hintPart.class" :style="hintPart.style">
         <slot name="hint" :value="modelValue" :results="ruleResults">
-          <ul :id="hintListId" :class="hintListPart.class" :style="hintListPart.style">
+          <ul :id="hintListId" :class="uiParts.hintList.class" :style="uiParts.hintList.style">
             <li
               v-for="result in ruleResults"
               :key="result.label"
-              :class="hintItemPart.class"
-              :style="hintItemPart.style"
+              :class="uiParts.hintItem.class"
+              :style="uiParts.hintItem.style"
               :data-passed="result.passed || undefined"
             >
-              <span :class="hintIconPart.class" :style="hintIconPart.style" aria-hidden="true">
+              <span
+                :class="uiParts.hintIcon.class"
+                :style="uiParts.hintIcon.style"
+                aria-hidden="true"
+              >
                 <svg v-if="result.passed" viewBox="0 0 12 12" width="10" height="10" fill="none">
                   <path
                     d="M2.5 6.5l2.5 2.5 4.5-5"
@@ -97,13 +102,14 @@
           </ul>
         </slot>
       </div>
-    </Transition>
+    </BaseTransition>
     <!-- One polite announcement per change, not the whole list on every keystroke. -->
     <span v-if="resolvedRules.length" class="ui-password-input-status" aria-live="polite">{{
       announcement
     }}</span>
   </div>
 
+  <!-- The hint describes the input; `role` unset keeps the panel from being a dialog. -->
   <Popover
     v-if="hintPlacement === 'popover' && hasHintContent"
     ref="popoverRef"
@@ -117,19 +123,24 @@
     :force-mount="forceMount"
     :before-close="beforeClose"
     :teleport-to="teleportTo"
+    :role="undefined"
     :ui="{ panel: hintPart }"
   >
     <template #default>
       <slot name="hint" :value="modelValue" :results="ruleResults">
-        <ul :id="hintListId" :class="hintListPart.class" :style="hintListPart.style">
+        <ul :id="hintListId" :class="uiParts.hintList.class" :style="uiParts.hintList.style">
           <li
             v-for="result in ruleResults"
             :key="result.label"
-            :class="hintItemPart.class"
-            :style="hintItemPart.style"
+            :class="uiParts.hintItem.class"
+            :style="uiParts.hintItem.style"
             :data-passed="result.passed || undefined"
           >
-            <span :class="hintIconPart.class" :style="hintIconPart.style" aria-hidden="true">
+            <span
+              :class="uiParts.hintIcon.class"
+              :style="uiParts.hintIcon.style"
+              aria-hidden="true"
+            >
               <svg v-if="result.passed" viewBox="0 0 12 12" width="10" height="10" fill="none">
                 <path
                   d="M2.5 6.5l2.5 2.5 4.5-5"
@@ -173,13 +184,25 @@ export interface PasswordRuleResult {
 </script>
 
 <script setup lang="ts">
+import type { InputAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
 import type { PopoverCloseReason } from '../../composables/usePopover'
 import type { BeforeClose } from '../../motion/types'
 import './PasswordInput.css'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { computed, shallowRef, useAttrs, useId, useSlots, useTemplateRef, watch } from 'vue'
+import {
+  BaseTransition,
+  computed,
+  shallowRef,
+  useAttrs,
+  useId,
+  useSlots,
+  useTemplateRef,
+  watch,
+} from 'vue'
+import { transitionProps } from '../../motion/transitionProps'
 import { useSlotPresence } from '../../composables/dom'
 import type { ComponentExposed } from 'vue-component-type-helpers'
 import Input from '../Input/Input.vue'
@@ -191,86 +214,100 @@ import { useClassMerge, resolveUiPart } from '../../classes'
 import { useThemedUi } from '../../theme'
 import { useStateMotion } from '../../motion/useStateMotion'
 import type { PasswordInputMotion } from '../../motion/types'
+import { useOwnerScope, useRootScope } from '../../composables/ownerScope'
 
 defineOptions({ inheritAttrs: false })
 
-/** Password value. @default '' */
-const modelValue = defineModel<string>({ default: '' })
-/** Whether the password is shown as plain text. @default false */
-const visible = defineModel<boolean>('visible', { default: false })
-
 const rawProps = withDefaults(
-  defineProps<{
-    /** Control size. @default 'md' */
-    size?: 'sm' | 'md' | 'lg'
-    /** Disables the input and reveal toggle. A disabled parent Field also disables it. @default false */
-    disabled?: boolean
-    /** Makes the value read-only while keeping it focusable and selectable. @default false */
-    readonly?: boolean
-    /** Standalone override; ORed with the nearest Field's `error` state. @default false */
-    invalid?: boolean
-    /** Text shown while the input is empty. */
-    placeholder?: string
-    /** Native `name` on the input, for plain `<form>` submission. */
-    name?: string
-    /** Tells password managers what this field is. Defaults to `'new-password'` when the field
-     * shows requirements (`rules` or `#hint`), so the phone offers a strong password, and to
-     * `'current-password'` otherwise, so a saved one fills in. Set it for a case that reads
-     * otherwise, like a sign-up form without rules. */
-    autocomplete?: string
-    /** `false` hides the reveal toggle, for forms that must never show the password in plain text.
-     * @default true
-     */
-    revealable?: boolean
-    /** Requirement checks (`{ label, test }`) for the hint checklist and the `#hint` slot's `results`.
-     * There are no built-in rules; without `rules` or `#hint`, the hint doesn't render. */
-    rules?: PasswordRule[]
-    /** Where the requirements hint renders. `'none'` disables it outright. @default 'popover' */
-    hintPlacement?: 'inline' | 'popover' | 'none'
-    /**
-     * How it moves: its appearance (`{ initial: { root: { opacity: 0, y: 4 } } }`) and its states
-     * (`{ states: { invalid: { root: { x: [0, -6, 6, 0] } } } }`). The inline `hint` is a part;
-     * the popover one is not. `false` skips the inline hint's enter/exit transition. @default true
-     */
-    motion?: PasswordInputMotion
-    /** Which side of the input the hint appears on, in both `'popover'` and `'inline'` mode.
-     * Inline defaults to `'bottom'`. */
-    side?: PopoverSide
-    /** How the hint aligns against the input along that side, in both `'popover'` and `'inline'` mode.
-     * Inline defaults to `'start'`. */
-    align?: PopoverAlign
-    /** Gap between the input and the hint popover, in pixels. Popover mode only. */
-    sideOffset?: number
-    /** Shifts the hint popover along the alignment axis, in pixels. Popover mode only. */
-    alignOffset?: number
-    /**
-     * The hint popover's width: `'trigger'` for at least the input's width, or a width in px or any
-     * CSS length (`'20rem'`). Unset, it fits its rules, up to 16rem. Popover mode only.
-     */
-    panelWidth?: PanelWidth
-    /** Teleport target for the hint popover: a CSS selector or element. Popover mode only. */
-    teleportTo?: string | HTMLElement
-    /** Keeps the hint popover mounted (toggled with `v-show`) and skips the built-in transition.
-     * Popover mode only.
-     * @default false
-     */
-    forceMount?: boolean
-    /** Runs before the hint closes. Return `true` to close it, `false` to keep it open, or a promise of either, like `() => confirmAction(…).result`. The hint stays open while the promise is pending. Popover mode only. */
-    beforeClose?: BeforeClose<PopoverCloseReason>
-    /** Class and style overrides for each part. */
-    ui?: Partial<{
-      root: UiPartValue
-      frame: UiPartValue
-      input: UiPartValue
-      toggle: UiPartValue
-      hint: UiPartValue
-      hintList: UiPartValue
-      hintItem: UiPartValue
-      /** The mark before each rule in the hint list, a check once the rule passes. */
-      hintIcon: UiPartValue
-    }>
-  }>(),
+  defineProps<
+    {
+      /** Control size. @default 'md' */
+      size?: 'sm' | 'md' | 'lg'
+      /** `'ghost'` drops the field's border and background, like Input's, for a field inline in a row
+       * or toolbar. `'plain'` drops the whole frame, for a field inside your own frame.
+       * @default 'outline' */
+      variant?: 'outline' | 'ghost' | 'plain'
+      /** Disables the input and reveal toggle. A disabled parent Field also disables it. @default false */
+      disabled?: boolean
+      /** Makes the value read-only while keeping it focusable and selectable. @default false */
+      readonly?: boolean
+      /** Standalone override; ORed with the nearest Field's `error` state. @default false */
+      invalid?: boolean
+      /** Text shown while the input is empty. */
+      placeholder?: string
+      /** Native `name` on the input, for plain `<form>` submission. */
+      name?: string
+      /** Tells password managers what this field is. Defaults to `'new-password'` when the field
+       * shows requirements (`rules` or `#hint`), so the phone offers a strong password, and to
+       * `'current-password'` otherwise, so a saved one fills in. Set it for a case that reads
+       * otherwise, like a sign-up form without rules. */
+      autocomplete?: string
+      /** `false` hides the reveal toggle, for forms that must never show the password in plain text.
+       * @default true
+       */
+      revealable?: boolean
+      /** Requirement checks (`{ label, test }`) for the hint checklist and the `#hint` slot's `results`.
+       * There are no built-in rules; without `rules` or `#hint`, the hint doesn't render. */
+      rules?: PasswordRule[]
+      /** Where the requirements hint renders. `'none'` disables it outright. @default 'popover' */
+      hintPlacement?: 'inline' | 'popover' | 'none'
+      /**
+       * How it moves: its appearance (`{ initial: { root: { opacity: 0, y: 4 } } }`) and its states
+       * (`{ states: { invalid: { root: { x: [0, -6, 6, 0] } } } }`). The inline `hint` is a part;
+       * the popover one is not. `false` skips the inline hint's enter/exit transition. @default true
+       */
+      motion?: PasswordInputMotion
+      /** Which side of the input the hint appears on, in both `'popover'` and `'inline'` mode.
+       * Inline defaults to `'bottom'`. */
+      side?: PopoverSide
+      /** How the hint aligns against the input along that side, in both `'popover'` and `'inline'` mode.
+       * Inline defaults to `'start'`. */
+      align?: PopoverAlign
+      /** Gap between the input and the hint popover, in pixels. Popover mode only. */
+      sideOffset?: number
+      /** Shifts the hint popover along the alignment axis, in pixels. Popover mode only. */
+      alignOffset?: number
+      /**
+       * The hint popover's width: `'trigger'` for at least the input's width, or a width in px or any
+       * CSS length (`'20rem'`). Unset, it fits its rules, up to 16rem. Popover mode only.
+       */
+      panelWidth?: PanelWidth
+      /** Teleport target for the hint popover: a CSS selector or element. Popover mode only. */
+      teleportTo?: string | HTMLElement
+      /** Keeps the hint popover mounted (toggled with `v-show`) and skips the built-in transition.
+       * Popover mode only.
+       * @default false
+       */
+      forceMount?: boolean
+      /** Runs before the hint closes. Return `true` to close it, `false` to keep it open, or a promise of either, like `() => confirmAction(…).result`. The hint stays open while the promise is pending. Popover mode only. */
+      beforeClose?: BeforeClose<PopoverCloseReason>
+      /** Class and style overrides for each part. */
+      ui?: Partial<{
+        root: UiPartValue
+        frame: UiPartValue
+        input: UiPartValue
+        toggle: UiPartValue
+        hint: UiPartValue
+        hintList: UiPartValue
+        hintItem: UiPartValue
+        /** The mark before each rule in the hint list, a check once the rule passes. */
+        hintIcon: UiPartValue
+      }>
+    } & {
+      /** Password value. @default '' */
+      modelValue?: string
+      /** Read to tell a `v-model` from a starting value. */
+      'onUpdate:modelValue'?: (value: string) => void
+      /** Whether the password is shown as plain text. @default false */
+      visible?: boolean
+      /** Read to tell a `v-model:visible` from a starting value. */
+      'onUpdate:visible'?: (value: boolean) => void
+    } & /* @vue-ignore */ InputAttrs<
+        'autocomplete' | 'disabled' | 'name' | 'placeholder' | 'readonly' | 'size'
+      >
+  >(),
   {
+    visible: undefined,
     disabled: false,
     readonly: false,
     invalid: false,
@@ -280,6 +317,27 @@ const rawProps = withDefaults(
     forceMount: false,
   },
 )
+const emit = defineEmits<{
+  /** Fires when `modelValue` changes (`v-model`). */
+  'update:modelValue': [value: string]
+  /** Fires when `visible` changes (`v-model:visible`). */
+  'update:visible': [value: boolean]
+}>()
+const modelValue = useModelProp<string>(
+  rawProps,
+  'modelValue',
+  (value) => emit('update:modelValue', value),
+  () => '',
+)
+const visible = useModelProp<boolean>(
+  rawProps,
+  'visible',
+  (value) => emit('update:visible', value),
+  () => false,
+)
+// Hands a consumer's scoped CSS on to the teleported panel inside.
+useOwnerScope()
+
 const props = withProviderDefaults(rawProps, { size: 'md', motion: true })
 
 defineSlots<{
@@ -342,6 +400,7 @@ const inlineAlign = computed(() =>
 )
 
 const root = useTemplateRef<HTMLElement>('root')
+useRootScope(() => root.value)
 const inputRef = useTemplateRef<ComponentExposed<typeof Input>>('inputRef')
 const el = computed(() => root.value)
 const inputEl = computed(() => inputRef.value?.inputEl ?? null)
@@ -380,14 +439,31 @@ const innerUi = computed(() => ({ root: themedUi()?.frame, input: themedUi()?.in
 const attrs = useAttrs()
 // The requirements list describes the input, after your own description.
 const hintListId = useId()
+// Named only while the list is on the page: never with 'none', in popover mode while it's open.
+const hintListShown = computed(
+  () =>
+    hasHintContent.value &&
+    !hasSlot('hint') &&
+    (props.hintPlacement === 'inline' ||
+      (props.hintPlacement === 'popover' && (hintOpen.value || props.forceMount))),
+)
 const inputAttrs = computed(() => ({
   ...omitAttrs(attrs, ['class', 'style']),
   'aria-describedby':
-    [attrs['aria-describedby'], hasHintContent.value && !hasSlot('hint') ? hintListId : undefined]
+    [attrs['aria-describedby'], hintListShown.value ? hintListId : undefined]
       .filter(Boolean)
       .join(' ') || undefined,
 }))
-const rootPart = computed(() => resolveUiPart(cx, themedUi()?.root, 'ui-password-input'))
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    root: resolveUiPart(cx, ui?.root, 'ui-password-input'),
+    hintList: resolveUiPart(cx, ui?.hintList, 'ui-password-input-hint-list'),
+    hintItem: resolveUiPart(cx, ui?.hintItem, 'ui-password-input-hint-item'),
+    hintIcon: resolveUiPart(cx, ui?.hintIcon, 'ui-password-input-hint-icon'),
+  }
+})
 const togglePart = computed(() =>
   resolveUiPart(
     cx,
@@ -403,15 +479,6 @@ const hintPart = computed(() =>
     'ui-password-input-hint',
     `ui-password-input-hint--${props.hintPlacement}`,
   ),
-)
-const hintListPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.hintList, 'ui-password-input-hint-list'),
-)
-const hintItemPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.hintItem, 'ui-password-input-hint-item'),
-)
-const hintIconPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.hintIcon, 'ui-password-input-hint-icon'),
 )
 
 defineExpose({

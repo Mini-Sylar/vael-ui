@@ -27,7 +27,7 @@ import './style.css'  // your base layer, loads first"
     <i18n-t keypath="stylingLayers.overrideNote" tag="p" scope="global">
       <template #code><code>ui</code></template>
       <template #link>
-        <RouterLink to="/docs/guides/tailwind">{{
+        <RouterLink to="/docs/guides/tailwind/">{{
           t('stylingLayers.overrideNoteLink')
         }}</RouterLink>
       </template>
@@ -164,10 +164,34 @@ import 'vael-ui/style.css' // every component's CSS at once"
       <div class="advanced-body">
         <p v-html="t('stylingLayers.joinIntro')" />
         <CodeBlock
-          code='<Field label="Handle">
-  <template #prepend>@</template>
-  <input class="my-input" data-ui-frame="md" />
-</Field>'
+          code='<!-- MyInput.vue -->
+&lt;script setup lang="ts"&gt;
+import { useTemplateRef } from "vue"
+import { useFieldControl } from "vael-ui"
+
+const box = useTemplateRef&lt;HTMLInputElement&gt;("box")
+const field = useFieldControl({ frame: { el: () => box.value, size: () => "md" } })
+&lt;/script&gt;
+
+&lt;template&gt;
+  &lt;input
+    :id="field.id"
+    ref="box"
+    class="my-input"
+    data-ui-frame
+    :aria-describedby="field.describedBy()"
+    @focus="field.onFocus"
+    @blur="field.onBlur"
+  /&gt;
+&lt;/template&gt;'
+        />
+        <CodeBlock
+          code='<template>
+  <Field label="Handle">
+    <template #prepend>@</template>
+    <MyInput />
+  </Field>
+</template>'
         />
         <p
           v-html="t('stylingLayers.joinLayerNote', { layer: '<code>@layer ui-components</code>' })"
@@ -370,6 +394,16 @@ const motionRows = computed<TokenRow[]>(() => [
     name: '--ui-duration-press',
     value: '160ms',
     description: t('stylingLayers.rows.durationPress'),
+  },
+  {
+    name: '--ui-duration-press-release',
+    value: '300ms',
+    description: t('stylingLayers.rows.durationPressRelease'),
+  },
+  {
+    name: '--ui-ease-press-release',
+    value: 'linear(…)',
+    description: t('stylingLayers.rows.easePressRelease'),
   },
   {
     name: '--ui-duration-enter',

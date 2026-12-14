@@ -34,7 +34,7 @@
     "guardsIntro": "<code>beforeClose</code> はガードです。閉じるなら <code>true</code>、開いたままにするなら <code>false</code>、またはそのどちらかの Promise を返します。Promise が保留中の間、オーバーレイは開いたまま静止しています。確認なら 1 行で書けます:",
     "guardsExit": "ガードには閉じる理由 <code>reason</code> が渡されます。退場アニメーションは実行しないので、それは <code>motion.leave</code> に書いてください。<code>done()</code> コールバックはなくなりました。",
     "forceMountTitle": "forceMount",
-    "forceMountIntro": "<code>forceMount</code> は、閉じている間もコンテンツをマウントしたままにし、<code>v-show</code> で切り替えます。状態を保ちたい、サイズを測りたいなど、コンテンツを DOM に残す必要があるときに使います。この方法で残したコンテンツでは組み込みのモーションは再生されず、すぐに表示・非表示になります。アニメーションさせるには <code>motion</code> フックを使ってください。",
+    "forceMountIntro": "<code>forceMount</code> は、閉じている間もコンテンツをマウントしたままにし、<code>v-show</code> で切り替えます。状態を保ちたい、サイズを測りたいなど、コンテンツを DOM に残す必要があるときに使います。開閉のモーションは、使わないときと同じです。すぐに表示・非表示にするには <code>:motion=\"false\"</code> を渡してください。",
     "appWideTitle": "アプリ全体で 1 つのスタイル",
     "appWideIntro": "<code>ConfigProvider</code> にスタイルを渡すと、モーションを一度で設定できます。<code>overlay</code> や <code>list</code> などのロールキーは、その種類のすべてのコンポーネントに適用されます。<code>dialog</code> や <code>toaster</code> などのコンポーネントキーは、ロールの設定を上書きします。コンポーネント自身の <code>motion</code> prop はその両方より優先されます。<code>version: 1</code> は形式を示すもので、保存したスタイルが今後のリリースでも使えるようにします。",
     "vAnimateTitle": "v-animate で独自の要素をアニメーションする",
@@ -52,6 +52,15 @@
     "copy": "コピー",
     "events": "イベント",
     "examples": "例",
+    "providerGuides": "ConfigProvider のガイド",
+    "providerTheming": {
+      "title": "テーマ",
+      "body": "色、ダークモード、角丸、フォント、各コンポーネントの見た目を、型付きのオブジェクト 1 つで指定します。"
+    },
+    "providerMotion": {
+      "title": "モーション",
+      "body": "組み込みのアニメーションを 1 つのスプリングで調整したり、オフにしたり、部品を自分のライブラリでアニメーションさせたりできます。"
+    },
     "exposed": "露出",
     "install": "インストール",
     "noEvents": "イベントはありません。",
@@ -97,6 +106,7 @@
     "ContextMenu": "右クリック、またはタッチ画面での長押しでポインターの位置に開くメニュー。ポインターの下にある項目へのアクションに使います。",
     "Tour": "要素を 1 つずつハイライトし、その横にコールアウトを表示するガイド付きウォークスルー。オンボーディングや製品ツアーに使います。",
     "DataTable": "並べ替え、選択、列のリサイズ、仮想化に対応したデータグリッド。Column コンポーネントで構成します。並べ替え、選択、比較するレコードに使います。",
+    "Chart": "棒、折れ線、面、円グラフに加え、散布図からサンキー、地図まで 24 種類を、ひとつの chart オブジェクトから、アプリの色とフォントで描画します。ツールチップ、クリック、モーション付き。傾向、比較、分布、流れ、全体に占める割合に使えます。",
     "DatePicker": "日付、範囲、時刻を選ぶカレンダーポップオーバー付きのテキストフィールド。日付を入力したり選んだりするフォームで使います。",
     "Dial": "回して数値を変えるホイール。min や max を設定しない限り終端はありません。上限のない値や細かい調整に使います。",
     "Dialog": "応答するか閉じるまで待つ、ページの上のモーダルウィンドウ。先に答えが必要なタスクや判断に使います。",
@@ -160,7 +170,7 @@
     "darkModeRevealLink": "useColorScheme のページ",
     "appearanceHeadIntro": "カラーモードやアプリ全体のフォントサイズを <code>localStorage</code> に保存する場合は、このスクリプトを HTML の <code>&lt;head&gt;</code> の、アプリのバンドルより前に置きます。両方を初回表示前に復元します。<code>13px</code> や <code>1rem</code> などの CSS フォントサイズを <code>app-font-size</code> に保存してください。スコープ付きの <code>theme.fontSize</code> を指定しない限り、コンポーネントはその値を継承します。",
     "darkModeTitle": "ダークモード",
-    "directivesIntro": "<code>v-tooltip</code>、<code>v-scroll-mask</code>、<code>v-hover-indicator</code> は、デフォルトではグローバル登録されていません。いずれかを複数のコンポーネントで使う場合は、一度だけ登録してください:",
+    "directivesIntro": "<code>v-tooltip</code>、<code>v-scroll-mask</code>、<code>v-truncate</code>、<code>v-hover-indicator</code> は、デフォルトではグローバル登録されていません。いずれかを複数のコンポーネントで使う場合は、一度だけ登録してください:",
     "directivesNote": "<code>v-tooltip</code> を使うには、アプリに <code>&lt;TooltipHost /&gt;</code> を 1 つマウントしておく必要もあります。Vapor アプリでは、両方のディレクティブを <code>vael-ui/vapor</code> からインポートしてください。",
     "ssrTitle": "サーバーレンダリング",
     "ssrIntro": "どちらのビルドもサーバーでレンダリングでき、ブラウザでハイドレートされます。{link}を使えば、以下の設定はすべて自動で行われます。",
@@ -184,9 +194,13 @@
     "vaporAppIntro": "Vapor アプリは <code>createVaporApp</code> で始め、コンポーネント・コンポーザブル・ディレクティブを <code>'vael-ui/vapor'</code> からインポートします。自分のコンポーネントは <code>&lt;script setup vapor&gt;</code> で Vapor にします:",
     "vaporLibrariesIntro": "アイコンセットなど、Vapor 向けに作られていないライブラリのコンポーネントは、そのままでは Vapor アプリに何も描画されません。Vue の <code>vaporInteropPlugin</code> もインストールしてください：<code>createVaporApp(App).use(vaporInteropPlugin)</code>。",
     "vaporForceIntro": "すべてのファイルに <code>vapor</code> 属性を書かずに済ませるには、<code>{'@'}vitejs/plugin-vue</code> 6.0.8 以降で <code>features.vapor</code> を有効にします。アプリ内のすべての <code>&lt;script setup&gt;</code> コンポーネントが Vapor としてコンパイルされます:",
+    "vaporForceTypes": "vue-tsc 3.4 以降にも <code>tsconfig.json</code> で伝えると、コンポーネントを Vapor として型チェックします：",
     "vaporMixTitle": "両方のビルドを併用する",
     "vaporMixIntro": "VDOM アプリの中で Vapor コンポーネントを使うこともできるので、既存のアプリを少しずつ Vapor に移せます。<code>createApp</code> はそのままにして Vue の <code>vaporInteropPlugin</code> を登録し、<code>vapor</code> を付けたコンポーネントでは <code>'vael-ui/vapor'</code> からインポートします。新しいアプリでは、どちらか一方のビルドを選んでください。<code>vapor</code> を付けたコンポーネントでは、<code>vTooltip</code> などのディレクティブも <code>'vael-ui/vapor'</code> からインポートします。<code>app.directive</code> で登録したディレクティブは VDOM コンポーネントにしか届かないためです。",
-    "vaporTitle": "Vue Vapor のサポート"
+    "vaporTitle": "Vue Vapor のサポート",
+    "darkModeSection": "1 つのセクションだけ独自の配色にもできます。<code>useColorScheme({'{'} local: true {'}'})</code> は同じように切り替え、リビールと保存も含みます。その <code>mode</code> は、そのセクションの <code>&lt;ConfigProvider :color-scheme=\"mode\"&gt;</code> に渡します。<code>'system'</code> のときはページに従います。",
+    "promptTab": "プロンプト",
+    "promptIntro": "コーディングエージェントに貼り付けてください。vael-ui のスキルを入れてから、アプリを設定します。"
   },
   "globalSetup": {
     "allTogetherIntro": "4 つすべてを、アプリのルートテンプレートに一度だけマウントします。<code>ConfigProvider</code> を使わない場合:",
@@ -209,6 +223,7 @@
     "colorScheme": "カラースキームを切り替えます",
     "defaultMode": "デフォルトのデモモード",
     "locale": "言語",
+    "siteTheme": "テーマ",
     "primaryColor": "原色",
     "radius": "コーナー半径",
     "radiusDefault": "デフォルト",
@@ -239,26 +254,91 @@
     "fontSize": "文字サイズ"
   },
   "home": {
-    "tagline": "Vue 3 向けの 60 以上のコンポーネント。モーションシステムを 1 つ内蔵しています。1 つのソースから VDOM ビルドと Vue Vapor の両方にコンパイルされます。",
-    "browseComponents": "コンポーネントを参照する",
+    "tagline": "Vue 3 向けの 71 のコンポーネント。モーションシステムを 1 つ内蔵しています。1 つのソースから VDOM ビルドと Vue Vapor の両方にコンパイルされます。",
     "eyebrow": "Vue 3 コンポーネント ライブラリ",
-    "featureAnimationBody": "すべてのコンポーネントが独自のモーションを備えています。motion prop とスプリングで調整するか、GSAP や motion で任意のパーツをアニメーションできます。",
-    "featureAnimationTitle": "1 つのモーションシステム",
-    "featureI18nBody": "すべての組み込み文字列は、独自の i18n インスタンスを通じて変換されます。",
-    "featureI18nTitle": "翻訳を内蔵",
-    "featurePrimitivesBody": "組み立てる複合コンポーネントも、配線する隠れたコンテキストもありません。",
-    "featurePrimitivesTitle": "プリミティブごとに 1 つのコンポーネント",
-    "featureSsrBody": "各コンポーネントは window や document に触れる前にブラウザかどうかを確認するので、Nuxt、サーバーレンダリングのアプリ、静的サイトジェネレーターでも描画できます。このドキュメントサイトも、同じコンポーネントを使って Vite SSG で構築されています。",
-    "featureSsrTitle": "サーバーレンダリング対応",
-    "featureVaporBody": "すべてのコンポーネントは、同じソースから Vue 3.6 の Vapor モードでコンパイルされます。",
-    "featureVaporTitle": "シムではなく本物の Vapor ビルド",
     "headline": "Vapor を中心にコンパイルするのではなく、Vapor に直接コンパイルするコンポーネント。",
-    "featureSkillBody": "Claude Code、GitHub Copilot、Codex などのエージェントに、全コンポーネントの実際の API、適切な道具を選ぶモーションガイド、vael-form を提供する付属スキルです。手書きではなく、ライブラリ自身の型から生成されます。",
-    "featureSkillTitle": "AIエージェント用スキル",
     "themeLabel": "カラーを試す:",
-    "newTag": "新着",
-    "newText": "{version}：長いリストがより速く、ポップアップがより軽く",
-    "showcaseLabel": "vael-ui で作ったライブデモ"
+    "newText": "{version}：チャート、テーマなど",
+    "showcaseLabel": "vael-ui で作ったライブデモ",
+    "copyPrompt": "プロンプトをコピー",
+    "copied": "コピーしました",
+    "bento": {
+      "kicker": "含まれるもの",
+      "title": "アプリ全体をひとつのライブラリで",
+      "lede": "Vue 3 向けのコンポーネント、コンポーザブル、チャート、モーション。ひとつのソースから通常の Vue 版と Vapor 版をビルドし、ひとつのテーマオブジェクトですべてをスタイルします。",
+      "statComponents": "コンポーネント",
+      "statComposables": "コンポーザブル",
+      "statDirectives": "ディレクティブ",
+      "statCharts": "チャートの種類",
+      "statBuilds": "ビルド",
+      "componentsTitle": "すぐ使える 71 のコンポーネント",
+      "componentsBody": "入力欄、オーバーレイ、テーブル、ボード、カレンダー、ピッカー。それぞれがキーボード、フォーカス、モーションを自分で扱います。",
+      "componentsLink": "コンポーネントを見る",
+      "motionTitle": "つかめるモーション",
+      "motionBody": "カードを投げ、ホイールを回し、順位の並び替えを見てください。どの動きもスプリングなので、途中でつかめます。",
+      "motionLink": "モーションガイドを読む",
+      "deckLabel": "カードをスワイプ",
+      "deckPass": "パス",
+      "deckKeep": "キープ",
+      "wheelLabel": "ホイールを回す",
+      "boardLabel": "並び替わる行",
+      "chartsTitle": "ひとつのオブジェクトでチャート",
+      "chartsBody": "種類、行、x と y のキーを渡すだけ。27 種類すべてがテーマの色、ツールチップ、矢印キー、モーションを使います。",
+      "chartsLink": "チャートを見る",
+      "composablesTitle": "ダイアログもトーストも一回の呼び出しで",
+      "composablesBody": "テンプレートに何も足さず、どの関数からでも呼べます。押してみてください。",
+      "composablesLink": "すべてのコンポーザブル",
+      "themeTitle": "ひとつのテーマで全コンポーネントを",
+      "themeBody": "ConfigProvider にテーマを渡すと、ライトもダークもそれに従います。",
+      "themeLink": "テーマギャラリーを開く",
+      "agentTitle": "あなたのコンポーネントで答える",
+      "agentBody": "vael-agent を使うと、アシスタントは文章ではなくアプリの画面で返答します。",
+      "agentLink": "vael-agent を見る",
+      "agentAsk": "今週の登録数はどうだった？",
+      "agentAnswer": "先週より 18% 増、ほとんどが金曜日です。",
+      "agentCard": "登録数",
+      "anatomyTitle": "同じコードで、仮想 DOM なし",
+      "anatomyBody": "Vapor ビルドに切り替えると、各コンポーネントは DOM を直接更新するコードにコンパイルされます。import、props、スロット、コンポーザブルは同じです。",
+      "anatomyLink": "Vapor アプリを設定する",
+      "run": "実行",
+      "ssrTitle": "サーバーレンダリング",
+      "ssrBody": "Nuxt、Vite SSR、静的サイトで動きます。",
+      "i18nTitle": "あなたの翻訳",
+      "i18nBody": "組み込みの文言はすべてあなたの i18n を通ります。",
+      "formsTitle": "vael-form",
+      "formsBody": "スキーマと v-model で入力を検証します。",
+      "a11yTitle": "アクセシブル",
+      "a11yBody": "キーボードとスクリーンリーダーは WAI-ARIA のパターンに従います。",
+      "tailwindTitle": "Tailwind",
+      "tailwindBody": "ui プロップで、どのパーツも Tailwind のクラスでスタイルできます。",
+      "toastSaved": "下書きに保存しました",
+      "toastSavedBody": "toast() はコンポーネントの外でも、どの関数からでも使えます。",
+      "confirmTitle": "このプロジェクトをアーカイブしますか？",
+      "confirmBody": "confirmAction() はあなたの答えを返す Promise を返します。",
+      "confirmOk": "アーカイブ",
+      "archived": "プロジェクトをアーカイブしました",
+      "picked": "{name} を選びました",
+      "saving": "保存中…",
+      "promptTitle": "コーディングエージェントで設定する",
+      "promptBody": "このプロンプトを Claude Code、Codex、Cursor にコピーしてください。エージェントはまず vael-ui のスキルを入れ、本物の API でアプリを設定します。",
+      "orRun": "スキルを自分で入れる場合",
+      "demoEmail": "メール",
+      "demoDigest": "週間ダイジェスト",
+      "demoNotifications": "通知",
+      "demoVolume": "音量",
+      "demoCancel": "キャンセル",
+      "demoSave": "保存",
+      "deckNights": "{n}泊",
+      "stillVdom": "vael-ui: Button で作ったカウンターは、12 個の DOM ノードと並んで 13 個の vnode を保持し、クリックのたびに render() を再実行します。",
+      "stillVapor": "vael-ui/vapor: 同じカウンターは vnode を保持せず、クリックしても render() は実行されません。",
+      "stillLabel": "蒸留装置。フラスコには vael-ui がカウンターのために保持する 13 個の vnode が入っています。vael-ui/vapor に切り替えるとバーナーに火がつき、すべて蒸発します。",
+      "measuredTitle": "計測結果",
+      "measuredBody": "同じシナリオを他の {n} つのコンポーネントライブラリと比べました。計測方法も公開しています。",
+      "measuredLink": "すべてのベンチマークを見る",
+      "startTitle": "1分で始める",
+      "startBody": "インストールしてコンポーネントを import すると、スタイル・テーマ・アニメーション付きで動きます。各コンポーネントが自分の CSS を読み込むからです。アプリ全体に効く設定（テーマ、モーション、言語）は、ルートの ConfigProvider 1 つにまとめます。",
+      "startLink": "「はじめに」を読む"
+    }
   },
   "i18nKeys": {
     "copyIntro": "これをロケールファイルの uiKit キーの下にコピーし、値を翻訳してください。",
@@ -293,7 +373,7 @@
     "composables": "コンポーザブル",
     "autoImportGuide": "自動インポート",
     "nuxtGuide": "ナクスト",
-    "skillGuide": "AIエージェント用スキル",
+    "skillGuide": "コーディングエージェント用スキル",
     "directives": "ディレクティブ",
     "previous": "前へ",
     "next": "次へ",
@@ -302,7 +382,8 @@
     "sidebarNav": "ドキュメント",
     "searchShort": "検索",
     "support": "サポート",
-    "searchAll": "コンポーネント、Props、ガイドを検索…"
+    "searchAll": "コンポーネント、Props、ガイドを検索…",
+    "benchmarksGuide": "ベンチマーク"
   },
   "pageNotes": {
     "Resizable": "このサイトのサイドバーは Resizable で構築されています。右端をドラッグして試してください。",
@@ -340,6 +421,8 @@
       "easeIndicator": "ホバーハイライトのイージング。",
       "indicatorBg": "ホバーハイライトの色。行の :hover 背景はハイライトの上に描かれるため、代わりにこれを設定してください。",
       "durationPress": "押したときのフィードバックの時間。",
+      "durationPressRelease": "離したあと、押した状態が戻るまでの時間。",
+      "easePressRelease": "押した状態が戻るときのスプリング。跳ね返りはほぼなく、素早いクリックがひとつの丸い押下として感じられます。",
       "durationToast": "トーストが現れるときの時間。",
       "durationToastExit": "トーストが消えるときの時間。",
       "durationTooltip": "ツールチップが開くときの時間。",
@@ -369,7 +452,7 @@
       "zPopover": "ポップオーバー、メニュー、セレクトの重なり順。",
       "zToast": "トーストの重ね順。",
       "zTooltip": "ツールチップの重なり順（最前面）。",
-      "joinFrame": "Field ではなく、独自コントロールの枠線付き要素に付けます。値は任意で sm・md・lg。",
+      "joinFrame": "Field ではなく、コントロールの枠線付き要素に付けます。コントロールはその要素を <code>useFieldControl({ frame })</code> でも登録します。",
       "joinStart": "セルまたは結合ラベルがコントロールの開始側にあるとき。",
       "joinEnd": "セルまたは結合ラベルがコントロールの終了側にあるとき。",
       "joinFocused": "コントロールにフォーカスがあるとき。",
@@ -382,7 +465,7 @@
     "shapeTitle": "形",
     "variable": "変数",
     "joinTitle": "独自のコントロールを Field に結合する",
-    "joinIntro": "Field の <code>attached</code> ラベルと <code>#prepend</code>・<code>#append</code> のセルは、コントロールの枠線付きフレームに結合します。vael-ui のコントロールはそのフレームに <code>data-ui-frame</code> を付けています。独自のコントロールにも同じ属性を付ければ結合されます。値にコントロールのサイズ（<code>sm</code>・<code>md</code>・<code>lg</code>）を指定すると、セルの角丸とフォントサイズがそれに合わせて変わります。",
+    "joinIntro": "Field の <code>attached</code> ラベルと <code>#prepend</code>・<code>#append</code> のセルは、コントロールの枠線付きフレームに結合します。vael-ui のコントロールはそのフレームを <code>useFieldControl({ frame })</code> で登録し、<code>data-ui-frame</code> を付けています。独自のコントロールでも両方を行えば結合されます。<code>frame.size</code>（<code>sm</code>・<code>md</code>・<code>lg</code>）でセルの角の丸みと文字サイズがそろいます。属性だけでは Field はフレームを見つけられず、セルはただのテキストとして表示されます。",
     "joinLayerNote": "Field の結合ルールは {layer} にあるため、コントロール自身のレイヤー外のスタイルがそちらより優先されます。その場合は、Field がルート要素に付ける属性を使って、角を平らにし、枠線の色を自分で変えてください:",
     "joinCellNote": "セル内のコントロールには専用の <code>aria-label</code> を付けてください。独立しているため、Field のラベルでは名前が付きません。",
     "attributesTitle": "Field の属性",
@@ -400,6 +483,419 @@
     "mergingIntro": "すべてのコンポーネントは、パーツごとのクラスを指定する <code>ui</code> prop を受け取ります（例：<code>:ui=\"{'{'} root: 'my-class' {'}'}\"</code>）。そこで競合する Tailwind ユーティリティを <code>tailwind-merge</code> と同じ方法（プロパティごとに最後の指定が優先）で解決するには、一度だけ設定します:",
     "mergingNote": "これで、ツリー内のすべての <code>ui.*</code> パーツクラスが <code>twMerge</code> を通るようになります。",
     "mergingTitle": "tailwind-merge を使用したクラスのマージ"
+  },
+  "theming": {
+    "nav": {
+      "theming": "テーマ",
+      "overview": "概要",
+      "colours": "色",
+      "darkMode": "ダークモード",
+      "components": "コンポーネント",
+      "gallery": "ギャラリー",
+      "builder": "ビルダー",
+      "reference": "リファレンス"
+    },
+    "mode": "色、ダークモード、コンポーネントのスタイル",
+    "overview": {
+      "eyebrow": "ConfigProvider のテーマ",
+      "title": "アプリにテーマを付ける",
+      "lede": "<code>ConfigProvider</code> にオブジェクトを 1 つ渡すと、アプリの色、ダークモード、どのコンポーネントの見た目も設定できます。TypeScript がすべてのキーをチェックし、値はすべて素の CSS です。",
+      "startTitle": "テーマを追加する",
+      "startBody": "テーマを素のオブジェクトとして書き、アプリのルートにある <code>ConfigProvider</code> に渡します。<code>satisfies UiTheme</code> を付けると、TypeScript がキーのスペルミスを報告し、エディターが有効なキーを候補に出します。",
+      "startResult": "これで、プロバイダー内のすべてのコンポーネントがテーマを使います。このプレビューは実際に動いています。",
+      "startFull": "このテーマは基本キーだけを使うので、JavaScript は増えません。テーマの書き方は、使うキーとアプリの描画場所で決まります。",
+      "writeTheme": "テーマ",
+      "writeAs": "書き方",
+      "writeCost": "追加の JavaScript",
+      "write": {
+        "seeds": {
+          "theme": "7 つの基本キーだけ：<code>primary</code>、<code>danger</code>、<code>success</code>、<code>warning</code>、<code>info</code>、<code>radius</code>、<code>fontSize</code>",
+          "as": "<code>satisfies UiTheme</code> を付けた普通のオブジェクト",
+          "cost": "なし"
+        },
+        "server": {
+          "theme": "ほかのキーあり、サーバーで描画するアプリ",
+          "as": "<code>satisfies UiTheme</code> を付けた普通のオブジェクト",
+          "cost": "約 12 KB、最初の描画のあとに読み込み"
+        },
+        "browser": {
+          "theme": "ほかのキーあり、ブラウザーだけで描画するアプリ",
+          "as": "<code>defineTheme()</code>",
+          "cost": "約 12 KB、アプリと一緒に読み込み"
+        }
+      },
+      "configTitle": "テーマを ConfigProvider に渡す",
+      "configBody": "<code>ConfigProvider</code> は、テーマのオブジェクトをスタイルに変えるコンポーネントです。その内側にあるすべての vael-ui コンポーネントに適用され、ページの別の場所に描画されるダイアログ、メニュー、トーストにも適用されます。<code>ConfigProvider</code> に渡していないテーマは効果がありません。",
+      "configRoot": "ほとんどのアプリでは、ルートですべてを囲むプロバイダーが 1 つあれば十分です。",
+      "nestedTitle": "一部のセクションだけテーマを変える",
+      "nestedBody": "あるセクションだけ見た目を変えるには、そのセクションを 2 つ目の <code>ConfigProvider</code> で囲みます。セクションは外側のテーマを引き継ぎ、内側のプロバイダーで設定したキーが外側のキーを置き換えます。",
+      "nestedApp": "外側のテーマのアプリ",
+      "nestedSection": "キーを 2 つ置き換えたセクション",
+      "configMore": "サイズ、モーション、ロケールなど、プロバイダーが設定するほかの項目は{link}にあります。",
+      "configMoreLink": "ConfigProvider のページ",
+      "tourTitle": "ガイド",
+      "card": {
+        "colours": "ブランドカラー、ページと面の色、角丸、フォント。",
+        "darkMode": "vael-ui が反転してくれる色と、自分で設定する色。",
+        "components": "どのコンポーネントも、パーツ、状態、バリアント、サイズごとにスタイルを付けます。",
+        "gallery": "11 個のテーマを、それぞれすべてのコンポーネントで表示します。",
+        "builder": "ギャラリーのどのテーマからでも始めて、コンポーネントの一つのパーツまで何でもスタイルを変えられます。",
+        "reference": "すべてのコンポーネントのパーツ、状態、バリアント、サイズ。"
+      },
+      "fitsTitle": "テーマ、ui プロップ、CSS 変数の使い分け",
+      "fitsBody": "テーマはプロバイダー内のすべてのコンポーネントに適用されます。もっと狭い範囲を変えるときは、この表の方法を使います。",
+      "want": "変えたいもの",
+      "reach": "使うもの",
+      "fits": {
+        "rebrand": {
+          "want": "アプリ全体の色、角丸、フォント",
+          "reach": "色のキー、<code>radius</code>、<code>fontFamily</code>。"
+        },
+        "component": {
+          "want": "すべてのボタン、フィールド、カード",
+          "reach": "テーマでのそのコンポーネントのパーツ。"
+        },
+        "section": {
+          "want": "アプリの 1 つのセクション",
+          "reach": "セクションを囲む 2 つ目の <code>ConfigProvider</code>。外側のテーマを引き継ぎ、自身のキーが優先されます。"
+        },
+        "instance": {
+          "want": "コンポーネントの 1 つのインスタンス",
+          "reach": "そのインスタンスの <code>ui</code> プロップ、またはクラス。"
+        },
+        "classes": {
+          "want": "すべてのインスタンスのユーティリティクラス",
+          "reach": "<code>theme.button.ui</code>。<code>ui</code> プロップと同じ形です。"
+        },
+        "variable": {
+          "want": "素の CSS から 1 つの変数",
+          "reach": "<code>--ui-*</code> 変数。"
+        }
+      },
+      "fitsVariablesLink": "スタイルとカスケードレイヤー",
+      "fitsVariablesNote": "すべての変数は{link}にあります。"
+    },
+    "colours": {
+      "title": "色、角丸、フォントを設定する",
+      "intro": "ほとんどのテーマは、このページのキーだけで足ります。まずブランドカラーを設定し、デザインに必要ならページ、面、テキストの色を変えます。",
+      "brandTitle": "ブランドカラーから始める",
+      "brandBody": "<code>primary</code> にブランドカラーを設定します。ボタン、フォーカスリング、選択中の項目がこれを使います。vael-ui はホバー時の色と、その上で読みやすいテキスト色も自動で求めます。",
+      "brandOthers": "<code>danger</code>、<code>success</code>、<code>warning</code>、<code>info</code> も同じように、エラー、確認、警告、お知らせに使われます。<code>radius</code> は角の丸さ、<code>fontSize</code> は基本の文字サイズを設定します。",
+      "brandCost": "この 7 つのキーだけのテーマは JavaScript を増やしません。ほかのキーは約 12 KB 増え、テーマが初めて使うときに読み込まれます。ブラウザーだけで描画するアプリでは、そのテーマを <code>defineTheme()</code> で包んでください。コードがアプリと一緒に届き、最初の描画からテーマが適用されます。サーバーレンダリングでは不要です。テーマのスタイルは HTML に含まれます。",
+      "neutralTitle": "ページ、面、テキストの色を変える",
+      "neutralBody": "各キーは CSS 変数名から <code>--ui-</code> を除いて camelCase にしたものです。たとえば <code>textMuted</code> は <code>--ui-text-muted</code> を設定します。値には CSS の色なら何でも使えます。16 進数の値、<code>oklch()</code>、<code>var()</code> で参照する自分の変数などです。",
+      "key": "キー",
+      "used": "使われる場所",
+      "keys": {
+        "background": "コンテンツの背後にあるページ。vael-ui のコンポーネントは使わないので、自分で適用します。",
+        "primary": "ブランドカラー。メインのボタン、フォーカスリング、選択中の項目で使われます。",
+        "text": "本文のテキスト。",
+        "textMuted": "キャプション、プレースホルダー、ヒントなどの補助テキスト。",
+        "surface": "カード、ダイアログ、ポップオーバー、メニュー、フィールドの塗り。",
+        "muted": "セカンダリボタン、タブのストリップ、ホバー中の行、バッジに使う淡い塗り。",
+        "border": "枠線と区切り線。",
+        "danger": "破壊的な操作のボタンとエラーメッセージ。",
+        "mutedHover": "ホバー中の muted の塗り。省略すると vael-ui が muted から求めます。",
+        "borderStrong": "コントロールとカードに使う濃い枠線。省略すると vael-ui が border から求めます。",
+        "panelShadow": "カード、ダイアログ、ポップオーバーの下の影。",
+        "fontFamily": "プロバイダー内のすべてに使うフォント。"
+      },
+      "varsTitle": "自分の色を追加する",
+      "varsBody": "<code>vars</code> はプロバイダー内に自分の CSS 変数を設定するので、パーツとアプリの CSS で 1 つの値を共有できます。名前はそれぞれ <code>--</code> で始めます。",
+      "varsDark": "vael-ui はダークモードで自分の変数を反転しません。それぞれに <code>dark.vars</code> でダーク用の値を設定するか、<code>color-mix(in oklab, var(--ui-surface) 90%, black)</code> のように、変化するキーから作ります。",
+      "backgroundTitle": "ページの背景は自分で適用する",
+      "backgroundBody": "vael-ui のコンポーネントは <code>background</code> を使わないので、キーを適用するまでページは元の色のままです。プロバイダー内の要素に <code>background: var(--ui-background)</code> を設定してください。この変数はプロバイダーの外では定義されていません。",
+      "boxText": "<code>text</code> と <code>textMuted</code> は、ほとんどのコンポーネントが置かれるボックス用です。ページに別の文字色が必要な場合は、ページに直接置くコンポーネントに独自の <code>--ui-text</code> と <code>--ui-text-muted</code> を指定します。その中はすべてその色になります："
+    },
+    "dark": {
+      "title": "ダークモードに対応する",
+      "intro": "テーマはライトモード用に書きます。ダークモードでは、vael-ui が <code>background</code>、<code>surface</code>、<code>muted</code>、<code>text</code>、<code>textMuted</code>、<code>border</code> の明度を反転し、色相はそのまま保ちます。",
+      "brandTitle": "ダークモードのブランドカラーを設定する",
+      "brandBody": "適切な明度はブランドによって違うので、vael-ui はダークモードで <code>primary</code>、<code>danger</code>、<code>success</code>、<code>warning</code>、<code>info</code> を変えません。ダーク用の値は <code>dark</code> に設定します。同じ色のキーを受け取り、その値が反転した値を置き換えます。",
+      "tryIt": "プレビューの変化を見るには、ヘッダーのボタンでこのサイトをダークモードに切り替えてください。",
+      "switchTitle": "ダークモードにするタイミングを選ぶ",
+      "switchBody": "ダークモードは OS の設定に従います。アプリに独自の切り替えがある場合は、<code>html</code> 要素に <code>data-theme=\"dark\"</code> または <code>data-theme=\"light\"</code> を設定します。",
+      "fixedTitle": "1 つの配色だけを使う",
+      "fixedBody": "1 つの配色向けにデザインしたテーマなら、<code>colorScheme</code> を <code>'dark'</code> か <code>'light'</code> に設定します。するとページの配色に関係なく、その配色で表示されます。自分の色は書いたとおりに、設定していない色はその配色の vael-ui 標準の色になり、ネイティブのスクロールバーや入力欄もそれに合わせます。"
+    },
+    "components": {
+      "title": "コンポーネントにスタイルを付ける",
+      "intro": "色のキーで足りないときは、コンポーネントに直接スタイルを付けます。コンポーネント名、そのパーツの 1 つ、そして camelCase の CSS プロパティの順に書きます。",
+      "partsTitle": "パーツにスタイルを付ける",
+      "partsBody": "パーツはコンポーネントを構成する要素の 1 つで、ボタンの <code>root</code> やタブのストリップの <code>indicator</code> などです。パーツの名前は、そのコンポーネントの <code>ui</code> プロップと同じです。",
+      "partsReference": "すべてのコンポーネントのパーツは{link}にあります。円形のプログレスのトラックである <code>progress.ringTrack</code> のように、テーマにしかないパーツもいくつかあります。これは <code>progress.track</code> ではスタイルが付きません。",
+      "partsReferenceLink": "リファレンス",
+      "typed": "TypeScript がすべての名前をチェックします。コンポーネント、パーツ、状態、バリアント、サイズのスペルミスは <code>vue-tsc</code> でエラーになり、エディターが有効な名前を候補に出します。",
+      "variables": "パーツの中では、16 進数の値を繰り返さずに <code>var(--ui-primary)</code> のような変数を使います。そうすると、パーツもテーマのほかの部分と同じようにダークモードで変わります。",
+      "buttonFill": "ボタンは塗りと枠線を <code>::before</code> に描きます。テーマで <code>button.root</code> に指定した <code>background</code> と <code>borderColor</code> は <code>--ui-button-bg</code> と <code>--ui-button-border</code> を設定するので、これらの変数を設定する自分のクラスがあれば、そちらが優先されます。",
+      "statesTitle": "状態にスタイルを付ける",
+      "statesBody": "パーツの中に状態を追加すると、パーツがその状態のときのスタイルを付けられます。状態は HTML と ARIA の名前を使います。",
+      "state": "状態",
+      "when": "適用されるとき",
+      "states": {
+        "hover": "ポインターがパーツの上にある。",
+        "active": "パーツを押している。",
+        "focus": "パーツにキーボードフォーカスがある。",
+        "disabled": "コントロールが無効になっている。",
+        "checked": "チェックボックス、ラジオ、スイッチ、セグメントがオン。",
+        "indeterminate": "チェックボックスが一部だけチェックされている。",
+        "selected": "タブ、オプション、行が選択されている。",
+        "pressed": "トグルボタンがオン。",
+        "current": "その項目が現在のページまたはステップ。",
+        "open": "トリガーのパネルが開いている。",
+        "invalid": "フィールドがバリデーションに失敗した。",
+        "highlighted": "リスト内のオプションにキーボードまたはポインターがある。",
+        "dragging": "要素をドラッグしている。"
+      },
+      "statesEnvironment": "どのパーツの中でも使えるキーがあと 4 つあります。<code>dark</code>、<code>reducedMotion</code>、<code>reducedTransparency</code>、<code>highContrast</code> です。それぞれ、そのモードやシステム設定がオンの間に適用されます。後ろの 3 つは <code>hover: {'{'} reducedMotion: {'{'} translate: 'none' {'}'} {'}'}</code> のように状態の中でも使えます。状態は書いた順序に関係なく、常に同じ順序で適用されます。そのため、選択中のタブはホバーしても選択中のままで、無効なコントロールは常に無効に見えます。",
+      "pseudoTitle": "::before と ::after にスタイルを付ける",
+      "pseudoBody": "パーツの中では、<code>'::before'</code> と <code>'::after'</code> でパーツの疑似要素にスタイルを付けます。名前は CSS と同じです。パーツと同じプロパティを受け取り、状態の中でも、上の 4 つのキーの中でも使えます。vael-ui が <code>content: ''</code> を設定するので、スタイルを付けるとすぐに要素が表示されます。テキストを表示するには <code>content</code> を自分で設定します。",
+      "pseudoDemo": "このテーマはフィールドの下に線を引きます。フィールドにフォーカスがある間、線は中央から伸びます。",
+      "pseudoAnimate": "疑似要素をアニメーションさせるには、そこに <code>transition</code> を書き、デモのように状態で値を変えます。ループさせるには、テーマの <code>keyframes</code> でステップに名前を付け、その名前を <code>animation</code> で使います。キーフレームはプロバイダーごとに独立しているので、2 つのテーマがどちらも <code>shine</code> を持てます。コンポーネントの <code>motion</code> は、同じ <code>'::after'</code> キーでテーマが描いたものを動かし、<code>animate()</code> は <code>pseudoElement: '::after'</code> を受け取ります。",
+      "pseudoTakenIntro": "いくつかのパーツはすでに疑似要素を使っています。自分のスタイルは vael-ui のスタイルに追加されるので、使う前に確認してください。",
+      "pseudoTaken": {
+        "p1": "<strong>Button の <code>::before</code></strong> は、ボタンの見た目の箱です。<code>button.root</code> の <code>background</code>、<code>border</code>、<code>boxShadow</code> は自動でそこに描かれ、<code>'::before'</code> も同じ箱にスタイルを付けます。<code>::after</code> は自由に使えます。アイコンボタンでも同じです。",
+        "p2": "<strong>クリックできる Card の <code>::after</code></strong> は、押している間カードを覆います。そのため、カードが縮んでも押した操作が届きます。位置を固定したい装飾には <code>'::before'</code> を使ってください。"
+      },
+      "variantsTitle": "バリアントやサイズにスタイルを付ける",
+      "variantsBody": "<code>variant</code> と <code>size</code> の下には、そのコンポーネントのプロップが受け取る値を使います。その中は同じようにパーツにスタイルを付けます。",
+      "useTitle": "パーツでコードを実行する",
+      "useBody": "このプレビューのリップルのように、JavaScript が必要な効果もあります。<code>use</code> は関数を受け取り、要素が現れたときに vael-ui がパーツの要素を渡して呼び出します。関数が別の関数を返すと、要素が削除されたときに vael-ui がそれを呼び出します。あるバリアントで使わないときは、そこで <code>use: false</code> を設定します。",
+      "limitsTitle": "テーマでできないこと",
+      "limits": {
+        "l1": "値は素の CSS の値である必要があります。vael-ui は波かっこ、HTML タグ、<code>url()</code> を含む値をスキップし、開発時に警告を出します。",
+        "l2": "<code>radius</code> はすべてのコンポーネントに適用されます。1 つのコンポーネントだけ角丸を変えるには、そのパーツに <code>borderRadius</code> を設定します。"
+      }
+    },
+    "gallery": {
+      "title": "テーマギャラリー",
+      "lede": "11 個のテーマを、それぞれが合うアプリの形で紹介します。決済、メール、ショップ、アシスタント、ウェルネスボード、スマートフォン。どれも ConfigProvider に渡すオブジェクト 1 つです。1 つ選んでアプリを試し、すべてのコンポーネントを確認してください。",
+      "ledeGuide": "テーマは ConfigProvider に渡すオブジェクト 1 つです。すべてのキーの説明は{link}にあります。",
+      "ledeLink": "テーマのガイド",
+      "theme": "テーマ",
+      "scheme": "ウィンドウの配色を切り替える",
+      "dark": "ダーク用の色",
+      "auto": "反転",
+      "themeOwn": "テーマ独自",
+      "view": "表示",
+      "names": {
+        "standard": "デフォルト",
+        "ledger": "Ledger",
+        "candy": "Candy",
+        "material": "Material",
+        "google": "Google",
+        "metro": "Metro",
+        "skeuomorphic": "Skeuomorphic",
+        "soft": "Soft",
+        "brutalist": "Brutalist",
+        "github": "GitHub",
+        "android": "Android",
+        "classic": "Classic",
+        "vaelOs": "Vael OS"
+      },
+      "usedTitle": "各色が使われる場所",
+      "usedHint": "キーにポインターを合わせると、それが使われている場所がすべてピンクになります。押すとピンクのままになります。",
+      "sourceTitle": "テーマのソース",
+      "sourceBody": "これがテーマのファイル全体です。アプリにコピーして、必要なところを変えてください。",
+      "app": "アプリ",
+      "components": "すべてのコンポーネント"
+    },
+    "builder": {
+      "title": "テーマビルダー",
+      "lede": "ブラウザで vael-ui のテーマを作れます。ギャラリーのテーマか白紙から始め、色、文字、どのコンポーネントのどのパーツでも変更して、テーマオブジェクトをコピーしてください。",
+      "controls": "テーマの設定",
+      "editing": "編集する配色",
+      "light": "ライト",
+      "dark": "ダーク",
+      "startFrom": "元にするテーマ",
+      "edited": "編集済み",
+      "undo": "元に戻す",
+      "redo": "やり直す",
+      "resetTo": "{name} に戻す",
+      "inspect": "検査：プレビューのパーツをクリックしてスタイルを付ける",
+      "inspectShort": "検査",
+      "inspectHint": "コンポーネントをクリックしてスタイルを付けます。Alt を押しながらで正確なパーツを選びます。Esc で終了。",
+      "code": "コード",
+      "share": "共有",
+      "linkCopied": "リンクをコピーしました",
+      "codeBody": "アプリのルートの <code>ConfigProvider</code> に渡してください。",
+      "tabs": {
+        "tokens": "トークン",
+        "components": "コンポーネント",
+        "advanced": "詳細"
+      },
+      "preview": {
+        "label": "プレビュー",
+        "app": "アプリ",
+        "components": "すべてのコンポーネント",
+        "component": "選択中",
+        "none": "このコンポーネントにはここでのプレビューがありません。ルールは使われる場所すべてに適用されます。",
+        "loading": "プレビューを読み込み中"
+      },
+      "note": {
+        "light": "ライトの値です。ダークモードではニュートラルな色がここから自動で反転します。",
+        "dark": "ダークの値です。反転した色が合わない場合にだけ設定してください。"
+      },
+      "brand": "ブランド",
+      "neutrals": "ページと文字",
+      "shape": "形",
+      "type": "文字",
+      "depth": "奥行き",
+      "radius": "角の丸み",
+      "fontSize": "文字サイズ",
+      "font": "フォント",
+      "fonts": {
+        "system": "システム",
+        "humanist": "ヒューマニスト",
+        "geometric": "ジオメトリック",
+        "rounded": "丸ゴシック",
+        "serif": "明朝",
+        "mono": "等幅",
+        "custom": "カスタム"
+      },
+      "shadows": {
+        "flat": "フラット",
+        "soft": "ソフト",
+        "raised": "浮き上がり",
+        "hard": "ハード",
+        "default": "ライブラリ標準"
+      },
+      "keys": {
+        "success": "確認、成功タグ、進捗。",
+        "warning": "警告と警告タグ。",
+        "info": "お知らせと情報タグ。",
+        "radius": "すべての角。小さな形はここから自分の段階を保ちます。"
+      },
+      "reset": "{key} をリセット",
+      "contrastOn": "{on} に対するコントラスト",
+      "tokens": {
+        "pick": "テーマの変数を使う",
+        "own": "このテーマの変数",
+        "colour": "色",
+        "shape": "形",
+        "motion": "モーション"
+      },
+      "properties": {
+        "colour": "色",
+        "border": "枠線とアウトライン",
+        "depth": "奥行き",
+        "type": "文字",
+        "space": "余白とサイズ",
+        "motion": "モーション",
+        "other": "その他"
+      },
+      "rule": {
+        "find": "コンポーネントを探す",
+        "part": "パーツ",
+        "scope": "適用先",
+        "state": "状態",
+        "layer": "レイヤー",
+        "always": "すべてのバリアントとサイズ",
+        "variant": "バリアント",
+        "size": "サイズ",
+        "rest": "通常時",
+        "states": "状態",
+        "settings": "ユーザー設定",
+        "element": "要素",
+        "emptyHere": "まだ何も設定されていません。下でプロパティを追加してください。",
+        "empty": "プロパティはまだありません。",
+        "add": "プロパティを追加",
+        "valueHint": "任意の CSS の値",
+        "remove": "{name} を削除",
+        "inComponent": "{name} で設定済み",
+        "start": "上でコンポーネントを選ぶか、<strong>検査</strong>を押してプレビューの任意の場所をクリックしてください。",
+        "styled": "このテーマでスタイル済み"
+      },
+      "scheme": {
+        "title": "配色",
+        "follow": "ページに合わせる",
+        "hint": "ライトかダークを選ぶと、ページの配色に関係なくその配色だけで表示します。一方の配色向けに描いたデザインに。"
+      },
+      "vars": {
+        "title": "変数",
+        "hint": {
+          "light": "テーマ独自の値。パーツから var() で参照します。",
+          "dark": "テーマ独自の変数のダークの値。自動では反転しないので、ここでそれぞれ設定してください。"
+        },
+        "add": "変数を追加（--name）",
+        "empty": "変数はまだありません。"
+      },
+      "keyframes": {
+        "title": "キーフレーム",
+        "hint": "パーツの <code>animation</code> で使う名前付きアニメーション。名前は provider ごとに独立しています。",
+        "remove": "{name} を削除",
+        "step": "ステップ：from、to、50% など",
+        "name": "名前（例：shine）"
+      },
+      "add": "追加",
+      "tour": {
+        "replay": "ツアーを見る",
+        "start": {
+          "title": "テーマから始める",
+          "body": "ギャラリーのテーマか、標準のままの vael-ui を選びます。その後の変更はすべて元に戻せます。"
+        },
+        "tabs": {
+          "title": "トークン、コンポーネント、詳細",
+          "body": "トークンは色、形、文字、奥行き。コンポーネントでは、どのコンポーネントのどのパーツでも、どの状態でもスタイルを付けられます。詳細には独自の変数とキーフレームがあります。"
+        },
+        "inspect": {
+          "title": "指して選ぶ",
+          "body": "検査（I キー）を押してプレビューの任意の場所をクリックすると、そのルールが開きます。Alt を押すと正確なパーツを選べます。"
+        },
+        "scheme": {
+          "title": "ライトとダーク",
+          "body": "このスイッチで、プレビューの配色と変更の書き込み先を選びます。ダークではニュートラルな色が自動で反転するので、合わない所だけ設定してください。"
+        },
+        "code": {
+          "title": "テーマはコード",
+          "body": "変更はすべて一つの型付きオブジェクトに入ります。アプリの ConfigProvider にコピーしてください。"
+        },
+        "share": {
+          "title": "共有する",
+          "body": "リンクにはテーマ全体が入っているので、開いた人も同じテーマをそのまま編集できます。"
+        },
+        "shuffle": {
+          "title": "出発点",
+          "body": "配色をシャッフルは、編集も含めて今の見た目を保ち、ブランドカラーだけを変えます（R）。ランダムなスタイルは、配色から角までまったく新しいテーマを作ります（Shift R）。元にするテーマにはギャラリーのテーマとスタイルがすべて並びます。"
+        }
+      },
+      "shuffle": {
+        "label": "配色をシャッフル",
+        "done": "新しい{style}テーマ",
+        "undo": "もう一度シャッフルするか、{keys} で戻せます。",
+        "styles": {
+          "soft": "ソフト",
+          "crisp": "クリスプ",
+          "editorial": "エディトリアル",
+          "playful": "プレイフル",
+          "brutalist": "ブルータリスト",
+          "terminal": "ターミナル"
+        },
+        "group": "スタイルをシャッフル",
+        "random": "ランダム：{style}",
+        "colourTip": "見た目はそのまま、配色だけ新しく",
+        "style": "ランダムなスタイル",
+        "styleTip": "新しいスタイルと配色",
+        "recoloured": "{name} に新しい配色"
+      },
+      "editor": {
+        "label": "theme.ts（編集可）",
+        "error": "{line} 行目：{message}",
+        "hint": "で候補を表示。入力するとすぐ反映されます。"
+      },
+      "startGallery": "ギャラリーのテーマ",
+      "editComponent": "{name} をスタイル"
+    },
+    "reference": {
+      "title": "テーマリファレンス",
+      "intro": "このページには、テーマで各コンポーネントのどこにスタイルを付けられるかを載せています。パーツ、状態、バリアントとサイズの値です。コンポーネントのキーは、<code>datePicker</code> のように名前を camelCase にしたものです。",
+      "filter": "コンポーネントやパーツで絞り込む",
+      "empty": "「{query}」に一致するコンポーネントやパーツはありません。",
+      "parts": "パーツ",
+      "states": "状態",
+      "variants": "バリアント",
+      "sizes": "サイズ"
+    }
   },
   "taxonomy": {
     "actions": "アクション",
@@ -440,6 +936,8 @@
     "usePopoverService": "マークアップではなくコードから、任意のコンポーネントを固定表示のポップオーバーとして開きます。結果の Promise は、ポップオーバーが閉じたときの値で解決されます。関数から開くポップオーバーに使います。",
     "useToast": "アプリ内のどこからでもトースト通知を表示します。バリアントのショートカットと、ローディング中のトーストを成功またはエラーに切り替える Promise ヘルパーを備えています。ページを中断すべきでないフィードバックに使います。",
     "useTour": "Tour の背後にあるステップとグループのナビゲーションを、DOM も描画も持たないヘッドレスな状態として提供します。独自のツアーを作るのに使います。",
+    "useOverlayState": "vael-ui のオーバーレイが開いているか、モーダルのものがページを覆っているかを返します。独自のキーボードショートカットを止めたり、背景の下でブラウザのバーの色を変えたりするのに使います。",
+    "useHistoryEntry": "戻るジェスチャーでページを離れずに独自のパネルを閉じます。オーバーレイと同じスタックを使います。スマートフォンでの独自のリストやパネルに使います。",
     "useAsyncLoading": "これを通して実行した非同期タスクをすべて追跡し、すべてが完了するまでローディング状態を保ちます。複数のリクエストに 1 つのローディング状態を使うときに使います。",
     "useNumberFormat": "同じオプションでロケールに応じて数値を書式化・解析するので、入力テキストと書式化された表示が常に一致します。独自の数値フィールドや、AnimatedNumber に同じ書式を与えるのに使います。",
     "useColorScheme": "ライト、ダーク、システムのモードを切り替えます。クリックした位置から新しい配色を円状に広げることもできます。テーマの切り替えに使い、選択を記憶するには独自のストレージ関数を渡します。",
@@ -462,7 +960,17 @@
     "usePanZoom": "ボックス内のコンテンツ（画像、地図、図）を、パン、ピンチ、ズームします。指やマウスでドラッグ、2 本指でピンチ、ダブルタップで拡大します。",
     "useDragSelect": "ボックス内の空いた場所をドラッグして、バンドが触れたものを選択します。Shift で追加、Ctrl または Cmd で切り替え、バンドはバネで伸びることもできます。",
     "useDrag": "離したときに行き先を決めるドラッグです。要素はポインターに追従し、離すと指定した位置へ、投げた速さを保つスプリングで移動します。カードの山やスワイプで閉じる操作に。",
-    "useScrollLength": "ページまたはコンテナがスクロールできる距離 (px) を ref として返します。コンテンツの増減に追従します。"
+    "useScrollLength": "ページまたはコンテナがスクロールできる距離 (px) を ref として返します。コンテンツの増減に追従します。",
+    "useScrollVelocity": "ページまたはコンテナのスクロール速度（px/秒）を ref で返します。スクロールが止まると 0 に戻ります。",
+    "useSlider": "ドラッグや矢印キーをトラック上の値や範囲に変えます。Slider では描けないスクラバーや範囲ピッカーを自作するときに使います。",
+    "useListbox": "フォーカスをトリガーや入力欄に置いたまま、アクティブな選択肢を追跡します。Select と同じキーボード操作の独自の select や combobox に使います。",
+    "useResizable": "ドラッグハンドルや矢印キーでパネルをリサイズします。ハンドルがパネルと離れたサイドバー、分割ビュー、ウィンドウに使います。",
+    "useDock": "ポインターに近い項目を拡大し、隣の項目を押し広げます。独自マークアップの拡大ドックやツールバーに使います。",
+    "useSwipeReveal": "行を横にドラッグして背後のアクションを表示します。独自マークアップのスワイプで削除・アーカイブする行に使います。",
+    "useSheetDrag": "パネルをスナップポイント間でドラッグし、下へのフリックで閉じます。独自のボトムシートに使います。",
+    "useCollapse": "任意の要素を内容の高さまで開閉し、タイミングは独自の CSS トランジションに従います。",
+    "usePopover": "自分で開くパネルを配置し、Escape や外側の押下で閉じます。独自マークアップのアンカー付きパネルに使います。",
+    "usePullToRefresh": "リストを先頭から引き下げ、離すと更新処理を実行します。独自のインジケーターを持つプルして更新に使います。"
   },
   "autoImport": {
     "bundlersIntro": "unplugin-vue-components は Vite、Webpack、Rollup、esbuild、Rspack に対応しています。リゾルバーはただの関数なので、どれでも同じように動作します。",
@@ -496,7 +1004,7 @@
     "appSetupIntro": "モジュールはホストをマウントしません。使うホストを app.vue に一度だけマウントしてください。各ホストの役割は {link} で説明しています。",
     "appSetupIntroLink": "グローバル設定",
     "composablesIntro": "<code>toast()</code> や <code>openDialog()</code> などのコンポーザブルは自動インポートされません。<code>'vael-ui'</code> から、Vapor バリアントでは <code>'vael-ui/vapor'</code> からインポートしてください:",
-    "directivesIntro": "モジュールは <code>v-animate</code> を登録しますが、<code>v-tooltip</code>、<code>v-scroll-mask</code>、<code>v-hover-indicator</code> は登録しません。これらはプラグインで登録してください。Vapor バリアントでは <code>'vael-ui/vapor'</code> からインポートします:",
+    "directivesIntro": "モジュールは <code>v-animate</code> を登録しますが、<code>v-tooltip</code>、<code>v-scroll-mask</code>、<code>v-truncate</code>、<code>v-hover-indicator</code> は登録しません。これらはプラグインで登録してください。Vapor バリアントでは <code>'vael-ui/vapor'</code> からインポートします:",
     "setupTitle": "設定",
     "title": "ナクスト",
     "vaporIntro": "<code>variant: 'vapor'</code> を設定すると <code>vael-ui/vapor</code> を使います。<code>vael-ui/resolver</code> と同じオプションです。モジュールが Nuxt の <code>vue.vapor</code> を自動で有効にします。Nuxt 4.6 以降と Vue 3.6 が必要です。Vue は「はじめに」に記載の正確なバージョンに固定してください。",
@@ -516,13 +1024,18 @@
     "otherAgentsTitle": "その他のエージェント",
     "sourceIntro": "スキルのソースは {link} にあり、vael-ui のリリースサイクルとは別に更新する手順もあります。",
     "sourceTitle": "ソース",
-    "title": "AIエージェント用スキル",
+    "title": "コーディングエージェント用スキル",
     "whatsIncludedIntro": "コンパクトなトップレベルガイドと完全なリファレンス。このドキュメントサイトと同じデータから生成されています。",
     "whatsIncludedTitle": "含まれるもの",
     "skillsTitle": "スキル一覧",
     "skillsIntro": "使うものをインストールしてください。それぞれ 1 つの役割を担います。",
     "uiBody": "セットアップ（VDOM と Vapor のビルド、自動インポート、Nuxt、SSR）、全コンポーネントの props、スロット、イベント、テーマ設定、命令的なコンポーザブル。",
     "motionBody": "動くもののすべて。アニメーションさせるべきかを判断し、道具を選びます。コンポーネントの motion prop、v-animate、ライブ値、useDrag や useWheel などのジェスチャー、または独自のアニメーションライブラリです。vael-ui と一緒にインストールしてください。",
+    "themeBody": "テーマの作成と変更：ConfigProvider に型付きオブジェクトを渡し、ブランドカラー、ダークモード、各コンポーネントのパーツを設定します。製品や言葉で説明されたスタイルを再現し、デフォルトテーマのアプリには手を加えません。",
+    "experimentalTitle": "実験的",
+    "experimental": "実験的",
+    "agentGuide": "Agent UI ガイド",
+    "agentBody": "vael-agent で AI アシスタントがアプリ内に作る画面：セットアップ、共有の画面定義、サーバーのツール、元に戻せる操作、チャット内の画面。",
     "formBody": "vael-form によるフォーム。スキーマ、入力へのバインド、エラー、リストとステップ、サーバーエラー、翻訳済みメッセージ、テスト。",
     "otherAgentsPick": "一覧から選ぶか、名前を指定して 1 つインストールします:",
     "includedForms": "vael-form の完全な API と、リスト、ステップ、サーバーエラー、vee-validate からの移行のガイド"
@@ -623,7 +1136,9 @@
       "useScrollProgress": "スクロール連動のための 0〜1 の進み具合。",
       "settled": "テストで、動きが終わるまで待ちます。",
       "useHoverIndicator": "スライドするホバーハイライトを独自のリストに。",
-      "useTabIndicator": "Tabs と SelectButton の裏にあるスライドするインジケーター。"
+      "useTabIndicator": "Tabs と SelectButton の裏にあるスライドするインジケーター。",
+      "useScrollLength": "スクロールできる距離（px）。",
+      "useScrollVelocity": "スクロール速度（px/秒）。"
     },
     "nav": {
       "motion": "モーション",
@@ -849,6 +1364,10 @@
           "title": "アニメーションできるもの",
           "body": "<code>x</code>、<code>y</code>、<code>scale</code>、<code>rotate</code>、3D 回転、<code>opacity</code> のほか、アニメーション可能な CSS プロパティならどれでも使えます：<code>color</code>、ぼかしなどの <code>filter</code>、ワイプ用の <code>clipPath</code>、独自のカスタムプロパティ。単なる数値は px、<code>rotate</code> では度です。移動は transform と opacity で行い、色・ぼかし・クリップは小さな演出に留めます。"
         },
+        "pseudo": {
+          "title": "疑似要素",
+          "body": "<code>'::before'</code> と <code>'::after'</code> は要素の <code>::before</code> と <code>::after</code> を動かします。<code>v-animate</code> の <code>animate</code>・<code>states</code>・<code>progress</code> と、コンポーネントの <code>states</code> のパートの中で使えます。モーションは疑似要素を動かすだけなので、描くのは別の場所です。要素やコンポーネントに付けたクラスを使って自分の CSS で描くか、コンポーネントのすべてのインスタンスならテーマの <code>'::after'</code> で描きます。下の例では、ボタンを押すたびにそのクラスが描いた <code>::after</code> にパルスが再生されます。ライブの値もそのまま使え、正確に、またはスプリングで追従します。カードのスポットライトはポインターを追いかけます。グラデーションの中心のように独立したプロパティでない値は、要素に CSS 変数を置き、疑似要素の CSS でそれを読みます。登場・退場とレイアウトの移動は疑似要素には届きません。"
+        },
         "turn": {
           "title": "3D で回す",
           "body": "<code>rotateX</code> と <code>rotateY</code> は要素を手前や奥へ回転させ、<code>perspective</code> で奥行きの見え方を決めます。カードをめくるなら <code>animate: {'{'} rotateY: flipped ? 180 : 0, perspective: 800 {'}'}</code> です。<code>skewX</code> と <code>skewY</code> は傾け、<code>scaleX</code> と <code>scaleY</code> は片方の軸だけを拡大縮小します。根元から伸びるバーなどに使えます。<code>scaleZ</code> は奥行きだけを拡大縮小し、<code>perspective</code> の下で見えます。"
@@ -863,7 +1382,7 @@
         },
         "fromCode": {
           "title": "コードから",
-          "body": "誤ったコードやカートへの追加のように、イベントがきっかけで動かすときは、<code>animate(el, values, options)</code> が <code>v-animate</code> と同じ値とタイミングをコードから再生し、終わりを要素自身のスタイルとして残します。await で待つことも、<code>pause()</code>、<code>reverse()</code>、<code>time</code>、<code>speed</code> で操作することもできます。<code>useAnimate(useTemplateRef('row'))</code> はセレクターを一つの要素の中に限定し、コンポーネントのアンマウント時に始めたものを止めます。アプリのスプリング、<code>motion: false</code>、視差効果を減らす設定に従います。複数を順番に再生するには、ステップのリストを渡します（コレオグラフィーを参照）。"
+          "body": "誤ったコードやカートへの追加のように、イベントがきっかけで動かすときは、<code>animate(el, values, options)</code> が <code>v-animate</code> と同じ値とタイミングをコードから再生し、終わりを要素自身のスタイルとして残します。await で待つことも、<code>pause()</code>、<code>reverse()</code>、<code>time</code>、<code>speed</code> で操作することもできます。<code>useAnimate(useTemplateRef('row'))</code> はセレクターを一つの要素の中に限定し、コンポーネントのアンマウント時に始めたものを止めます。アプリのスプリング、<code>motion: false</code>、視差効果を減らす設定に従います。要素の <code>::before</code> や <code>::after</code> を動かすには <code>pseudoElement: '::after'</code> を加えます。疑似要素の画面上の値から始まり、終わりの値は次の呼び出しで置き換えるまで残ります。複数を順番に再生するには、ステップのリストを渡します（コレオグラフィーを参照）。"
         },
         "tween": {
           "title": "数値をトゥイーンする",
@@ -891,7 +1410,7 @@
         },
         "shake": {
           "title": "チェックの失敗",
-          "body": "配列は状態がオンになったときに一度だけ再生されます。<code>invalid: {'{'} root: {'{'} x: [0, -8, 8, -4, 4, 0] {'}'} {'}'}</code> は、フィールドが無効になるたびにそれを揺らします。"
+          "body": "配列は状態がオンになると再生され、状態がオフになるまで最後のフレームのまま止まり、その後なめらかに戻ります。必ず最後まで再生されるので、短いタップでも全体が見えます。<code>invalid: {'{'} root: {'{'} x: [0, -8, 8, -4, 4, 0] {'}'} {'}'}</code> は、フィールドが無効になるたびにそれを揺らします。"
         },
         "toggle": {
           "title": "開く、チェック、押下",
@@ -1066,7 +1585,7 @@
         },
         "filters": {
           "title": "フィルター",
-          "body": "<code>filters</code> は <code>ConfigProvider</code> がページに置く SVG フィルターに名前を付けます。内側の要素は <code>filter: url(#名前)</code> で使えます。goo（<code>{'{'} blur: 8, contrast: [18, -7] {'}'}</code>）は、形が触れ合う所で溶け合わせます。"
+          "body": "<code>filters</code> は <code>ConfigProvider</code> がページに置く SVG フィルターに名前を付けます。内側の要素は <code>filter: url(#名前)</code> で使えます。goo（<code>{'{'} blur: 8, contrast: [18, -7] {'}'}</code>）は、形が触れ合う所で溶け合わせます。 <code>crisp: true</code> にすると要素をその上に描き直すので、形は溶け合ったまま、中のアイコンや文字はくっきり残ります。"
         },
         "parse": {
           "title": "コードの外から来るスタイル",
@@ -1612,6 +2131,670 @@
       }
     }
   },
+  "agentDocs": {
+    "nav": {
+      "agent": "Agent UI",
+      "overview": "概要"
+    },
+    "mode": "ユーザーが頼んだ画面を表示する",
+    "eyebrow": "vael-agent",
+    "title": "Agent UI",
+    "lede": "vael-agent を使うと、Vue アプリの AI アシスタントが、ユーザーが操作できる画面で応えます。並べ替えられるテーブル、ドラッグできるカレンダー、保存できる設定フォームなどです。モデルは各画面を JSON として書きます。vael-agent は vael-ui と自分のコンポーネントでそれを描画し、自分の API を通じてデータを読み込み、クリックされたら自分のコードを実行します。",
+    "stepsTitle": "リクエストが画面になるまで",
+    "steps": [
+      "ユーザーがアシスタントに「今週の保留中の予約を表示して」などと頼みます。",
+      "モデルが <code>render_a2ui</code> ツールを呼び出し、画面を JSON で渡します。JSON には、表示するコンポーネントと、各コンポーネントが必要とする行データが含まれます。",
+      "vael-agent が JSON を検証します。問題があれば、モデルは同じターンで修正します。",
+      "<code>AgentScreen</code> は、JSON がストリームで届く間に画面を描画し、自分の API 呼び出しで取得した行データを画面に入れます。モデルは行データを見ません。",
+      "ボタンがクリックされたりバーがドラッグされたりすると、自分のコードが変更を保存し、画面が更新されます。"
+    ],
+    "quickTitle": "モデルが書いた画面を見る",
+    "quickBody": "この画面は、モデルが小さなホテル向けに書いたものです。このページは、モデルの JSON を <code>AgentScreen</code> にストリームで渡し、サンプルの予約データを渡しています。バーをドラッグすると、宿泊者の日付が変わります。ページが変更を保存し、トーストに Undo が表示されます。",
+    "setup": {
+      "title": "セットアップする",
+      "intro": "追加するのは、共有ファイル 1 つ、サーバー側のツール 1 つ、ページ上のコンポーネント 1 つです。",
+      "install": "vael-agent をインストールします。vael-ui 0.6 以降が必要です。",
+      "shared": "データとアクションを 1 つのファイルに記述し、サーバーとページの両方からインポートします。",
+      "server": "モデルにツールとプロンプトを渡します。",
+      "page": "各画面を <code>AgentScreen</code> で描画します。ページがすでに読み込んでいる行データを渡し、アクションは自分のコードで保存します。"
+    },
+    "why": {
+      "title": "vael-agent でできること",
+      "items": [
+        "<strong>自分のコンポーネント</strong>: カレンダーなど、すでに作ったビューを登録すると、モデルは機能も権限チェックもそのままに、画面へ配置できます。",
+        "<strong>データはアプリに残る</strong>: モデルは、ソース名とフィルターで行データを要求します。<code>AgentScreen</code> は、自分の API 呼び出しで行データを取得します。その API 呼び出しが実行する権限チェックもそのまま使われます。",
+        "<strong>検証済みの画面</strong>: すべての画面は、表示前に検証されます。タイトルは 1 つ、プライマリボタンは 1 つ、入力前にエラーを出さないといったデザインルールも確認します。失敗した場合、モデルは同じターンで修正します。",
+        "<strong>型付き</strong>: ソース名やアクション名を間違えると、型チェックが失敗します。",
+        "<strong>生成コードなし</strong>: 画面は、既知のコンポーネントが描画する JSON です。ブラウザーで実行されるのは自分のコードだけです。",
+        "<strong>オープンな標準</strong>: 画面は <code>render_a2ui</code> ツールが返す A2UI メッセージです。どのモデルやエージェントライブラリでも生成できます。レンダラーは VDOM アプリでも Vapor アプリでも動作します。"
+      ]
+    },
+    "tourTitle": "ガイドの章",
+    "card": {
+      "start": "アプリを記述し、モデルにツールを渡して、モデルが書いた画面を描画します。",
+      "data": "データを記述し、ページがすでに読み込んでいる行データを渡します。",
+      "actions": "画面上で行われた変更を保存し、Undo を表示するトーストを出します。",
+      "components": "自分のコンポーネントを、モデルが画面に配置できるようにします。",
+      "chat": "チャットに画面を表示します。古い画面は折りたたまれ、どの画面もフルスクリーンに展開できます。",
+      "api": "defineCatalog と AgentScreen のすべてのオプション。",
+      "how": "vael-agent が何を検証し、コンポーネントをどう描画し、何を対象外にしているかを説明します。"
+    },
+    "chapters": {
+      "eyebrow": "Agent UI ガイド · {n} / {total}",
+      "start": {
+        "title": "はじめに",
+        "intro": "セットアップは 3 つの手順です。アプリを記述し、モデルにツールを渡し、モデルが書いた画面を描画します。",
+        "install": {
+          "title": "パッケージをインストールする",
+          "body": "vael-ui 0.6 以降を使うアプリに vael-agent をインストールします。"
+        },
+        "describe": {
+          "title": "アプリを記述する",
+          "body": "<code>defineCatalog</code> に、データソースと、ユーザーが実行できるアクションを列挙します。このファイルは、サーバーとページの両方でインポートします。"
+        },
+        "server": {
+          "title": "モデルにツールを渡す",
+          "body": "<code>catalog.tool</code> をエージェントのツールに追加し、そのハンドラーに <code>catalog.check</code> を指定します。<code>catalog.prompt()</code> をシステムプロンプトに追加します。これにより、モデルはコンポーネント、ソース、アクションを理解します。"
+        },
+        "page": {
+          "title": "画面を描画する",
+          "body": "ツール呼び出しごとに 1 つの <code>AgentScreen</code> を描画します。ストリームで届く呼び出しの引数、各ソースの行データ、アクションのハンドラーを渡します。"
+        },
+        "vapor": {
+          "title": "Vapor アプリで使う",
+          "body": "Vapor アプリでは <code>vael-agent/vapor</code> からインポートします。vael-ui の Vapor セットアップのように <code>vapor</code> 条件でパッケージを解決するアプリなら、<code>vael-agent</code> が自動で Vapor ビルドを選びます。"
+        },
+        "lazy": {
+          "title": "アプリに加わるもの",
+          "body": "vael-agent をインポートしても、アプリにはほとんど何も加わりません。サーバーも同じファイルをインポートできます。レンダラーと A2UI ライブラリ（gzip で約 140 KB）は、最初に画面が表示されたときにダウンロードされます。画面が使う vael-ui の各コンポーネントは初めて必要になったときにダウンロードされ、アプリがすでに読み込んでいるコンポーネントは再ダウンロードされません。"
+        }
+      },
+      "data": {
+        "title": "データ",
+        "intro": "モデルは行データを見ません。ソース名で、フィルター、グループ化、並べ替えを指定して要求し、<code>AgentScreen</code> は、渡された行データから答えます。",
+        "sources": {
+          "title": "ソースを記述する",
+          "body": "各ソースに 1 行の説明とフィールドを付けます。フィールドの kind は <code>text</code>、<code>number</code>、<code>boolean</code>、<code>date</code>、<code>money</code>、<code>percent</code> のいずれかです。値が少数のリストに限られるフィールドは、kind の代わりに値を列挙します。モデルはその値でフィルターできます。"
+        },
+        "rows": {
+          "title": "行データを渡す",
+          "body": "<code>AgentScreen</code> に、各ソースの行データを渡します。ページがすでに読み込んだ配列でも、読み込む関数でも構いません。ユーザーが何を見られるかは、自分の API が決めます。<code>AgentScreen</code> は、行データのフィルター、グループ化、集計、並べ替えをブラウザーで行い、行データが変わると画面を更新します。"
+        },
+        "live": {
+          "title": "クエリを再実行するフィルター",
+          "body": "コントロールがクエリの <code>where</code> が読むパスに書き込むと、画面はそのクエリを再実行します。部屋を選ぶと、テーブルがフィルターされます。"
+        },
+        "large": {
+          "title": "大きなテーブル",
+          "body": "関数は、クエリのフィルターを <code>where</code> として受け取ります。それを自分の API に送ると、一致する行データだけを読み込めます。"
+        }
+      },
+      "actions": {
+        "title": "保存",
+        "intro": "画面上のボタン、ドラッグ、スイッチはアクションを送ります。自分のコードが変更を保存し、画面が更新されます。",
+        "define": {
+          "title": "アクションを列挙する",
+          "body": "<code>defineCatalog</code> に各アクションの名前と、受け取る値を記述します。モデルは、列挙されたアクションだけを使います。"
+        },
+        "handler": {
+          "title": "アクションを処理する",
+          "body": "<code>AgentScreen</code> は、アクションの名前と値を付けて、自分の <code>&#64;action</code> ハンドラーを呼び出します。既存のコードで変更を保存します。ハンドラーが完了すると、画面は行データを再読み込みします。"
+        },
+        "undo": {
+          "title": "元に戻せる変更に Undo を付ける",
+          "body": "予約を確定すると、変更はすぐに保存され、トーストに Undo が表示されます。danger ボタンには引き続き確認ダイアログが必要で、vael-agent の検証もそれを要求します。"
+        },
+        "settings": {
+          "title": "設定を変更のたびに保存する",
+          "body": "Switch、SelectButton、Rating は、値が変わった後に、新しい値を付けてアクションを送ります。"
+        }
+      },
+      "components": {
+        "title": "自分のコンポーネント",
+        "intro": "すでに作った画面は、リクエストへの最良の答えになることが多くあります。コンポーネントを登録すると、モデルはそれを画面に配置できます。データの読み込み、編集、権限チェックは変わりません。",
+        "define": {
+          "title": "コンポーネントを記述する",
+          "body": "<code>defineCatalog</code> に、各コンポーネントを列挙します。モデルがそれを使う場面を書き、props は、フィールドと同じ kind で記述します。"
+        },
+        "pass": {
+          "title": "Vue コンポーネントを渡す",
+          "body": "<code>AgentScreen</code> に、同じ名前でコンポーネントを渡します。"
+        },
+        "live": {
+          "title": "画面上の登録済みコンポーネント",
+          "body": "<code>RoomCard</code> は、このページにある通常の Vue コンポーネントです。画面がコンポーネントと部屋を選び、残りはコンポーネントが読み込んで表示します。"
+        },
+        "props": {
+          "title": "props を小さく保つ",
+          "body": "モデルは props を JSON として書くので、ID とオプションだけにしてください。コンポーネントは、アプリのほかの場所と同じように、自分でデータを読み込みます。"
+        }
+      },
+      "charts": {
+        "title": "チャートとタイムライン",
+        "intro": "グラフを頼むと、モデルは vael-ui の <code>Chart</code> で描きます。縦棒、折れ線、面、横棒、ドーナツに対応し、ホバー、矢印キー、ツールチップ付きで、テーマの色を使います。タイムラインやスケジュールは <code>Canvas</code> に描きます。必要なのは記述済みのソースだけですが、グラフにはアプリへの <code>{'@'}tanstack/charts</code> のインストールも必要です。",
+        "setup": {
+          "title": "モデルに必要なもの",
+          "body": "チャートは <code>date</code>、<code>number</code>、<code>money</code> 型のフィールドから作られます。モデルは行をフィールドごと、または日付の週や月ごとにまとめ、件数や合計を出して描きます。行のデータがモデルに渡ることはありません。"
+        },
+        "columns": {
+          "title": "縦棒",
+          "body": "週・月・カテゴリーごとの量：グループ化したクエリ 1 つと、type が <code>bar</code> の <code>Chart</code> 1 つ。列にホバーするか矢印キーで値を読めます。"
+        },
+        "lines": {
+          "title": "折れ線",
+          "body": "推移、または同じ週にわたる複数の指標：type は <code>line</code>。<code>y</code> にフィールドを並べ、<code>names</code> で名前を付けます。2 本以上で凡例が付きます。"
+        },
+        "ranking": {
+          "title": "横棒",
+          "body": "大きい順のランキング：type <code>bar</code> に <code>horizontal</code> を付け、クエリの並び順で表示します。"
+        },
+        "timeline": {
+          "title": "タイムライン",
+          "body": "日付が上部に並び、項目ごとまたは名前ごとに 1 行です。日付はその日全体を占め、期日だけのタスクはマイルストーンになり、<code>onChange</code> を持つ棒はドラッグして日付を変えられます。"
+        },
+        "colours": {
+          "title": "色",
+          "body": "系列が 1 つなら、テーマの主色に色相があればその色、グレーなら青を使います。複数の系列は固定順の 8 色を使い、ライトとダークの両方で色覚多様性に配慮して確認済みです。独自の色にするには <code>--ui-chart-1</code> から <code>--ui-chart-8</code> を設定します。タイムラインのバーは <code>--a2-accent</code> を使います。"
+        }
+      },
+      "chat": {
+        "title": "チャットで使う",
+        "intro": "画面は、たいてい会話の中に表示されます。各画面を、それを頼んだメッセージの下に表示し、ウィンドウ全体に展開できるようにします。",
+        "inline": {
+          "title": "最新の画面は開き、古い画面は折りたたむ",
+          "body": "最新の画面はインラインで表示されます。古い画面はタイトルだけに折りたたまれてアンマウントされ、開くと最新のデータで再び描画されます。Expand を押すと、カードがフルスクリーンのダイアログで開きます。"
+        },
+        "expand": {
+          "title": "画面をウィンドウ全体に展開する",
+          "body": "展開した表示は、最大化した <code>Dialog</code> です。カードには <code>v-animate</code> の <code>layoutId</code> があり、チャット内の位置とダイアログの間でアニメーションします。ルートは変わらず、チャットはダイアログの背後で開いたままです。"
+        },
+        "fold": {
+          "title": "古い画面をアンマウントする理由",
+          "body": "各画面は、コンポーネントで構成された 1 ページ分です。最新の 1 つだけをマウントしておくと、長い会話でも応答性を保てます。"
+        }
+      },
+      "api": {
+        "title": "API リファレンス",
+        "intro": "vael-agent には関数が 1 つとコンポーネントが 1 つあり、どちらも <code>vael-agent</code>（Vapor アプリでは <code>vael-agent/vapor</code>）からインポートします。サーバーからもインポートできます。<code>AgentScreen</code> がレンダラーを読み込むのは、最初に画面が表示されたときだけです。",
+        "defineCatalog": {
+          "title": "defineCatalog()",
+          "body": "アプリを記述します。データソース、アクション、自分のコンポーネント、モデル向けの追加の指示を含みます。<code>catalog</code> を返し、サーバーとページがそれを使います。"
+        },
+        "tool": {
+          "title": "catalog.tool",
+          "body": "<code>render_a2ui</code> ツールの定義です。名前、モデル向けの説明、JSON Schema を持ちます。使っているエージェントライブラリに登録します。TanStack AI、OpenAI SDK、Anthropic SDK はいずれも JSON Schema を受け付けます。"
+        },
+        "check": {
+          "title": "catalog.check()",
+          "body": "ツール呼び出しを、コンポーネントとデザインルールに照らして検証します。ツールのハンドラーとして使うと、モデルがエラーを読んで画面を修正します。"
+        },
+        "prompt": {
+          "title": "catalog.prompt()",
+          "body": "システムプロンプトを返します。画面のルール、コンポーネント、ソース、アクションを含みます。<code>locale</code> は、画面上のラベルの言語を指定します。"
+        },
+        "AgentScreen": {
+          "title": "AgentScreen",
+          "body": "1 つの画面を描画します。<code>args</code> は、ツール呼び出しの引数を、ストリーム中はテキストで、完了後はオブジェクトで受け取ります。<code>data</code> は、各ソースの行データか、それを読み込む関数を受け取ります。<code>components</code> は自分の Vue コンポーネントを受け取り、<code>&#64;action</code> は各アクションの名前と値を受け取ります。"
+        }
+      },
+      "how": {
+        "title": "しくみ",
+        "intro": "この章では、vael-agent が何を基盤にしているか、何を検証するか、何をアプリに任せるかを説明します。",
+        "standards": {
+          "title": "A2UI と AG-UI が基盤",
+          "body": "画面は <a href=\"https://a2ui.org\">A2UI</a> 1.0 のメッセージで、A2UI のリファレンスライブラリが処理します。ツールは AG-UI の <code>render_a2ui</code> に従います。vael-agent は、アプリに必要な次の機能を加えます。",
+          "items": [
+            "VDOM アプリと Vapor アプリ向けの Vue レンダラー。すべてのコンポーネントを 1 つのブリッジで扱います",
+            "vael-ui から生成されるカタログ。すべての props、スロット、イベントが最新に保たれます",
+            "クエリ。行データは自分のアプリから取得します",
+            "vael-ui のコンポーネントと並べて使える、自分のコンポーネント",
+            "すべての画面が通過する必要があるデザインチェック"
+          ]
+        },
+        "catalog": {
+          "title": "コンポーネントカタログ",
+          "body": "カタログには、すべての vael-ui コンポーネントが載っています。props は値またはデータパス、v-model は双方向バインディング、イベントはアクションとして扱われます。vael-agent は、ページ用のパーツとして Page、Panes、Stat を加え、タイムラインやヒートマップ用に Canvas と、Bar、Label、Line を加えます。"
+        },
+        "checks": {
+          "title": "デザインチェック",
+          "body": "vael-agent は、まずカタログに照らして各画面の構造を検証し、次にデザインルールを適用します。失敗にはすべて、修正方法が示されます。ルールには次のものがあります。",
+          "items": [
+            "画面ごとにタイトルは 1 つ、プライマリボタンは 1 つ",
+            "フォームと設定は幅を狭くする",
+            "ユーザーが入力する前にエラーを出さない",
+            "danger ボタンは確認ダイアログの中だけに置く",
+            "カードの中にカードを置かない",
+            "選択が必要なアクションは、選択があるまで無効のままにする"
+          ]
+        },
+        "render": {
+          "title": "コンポーネントが描画されるしくみ",
+          "body": "<code>AgentScreen</code> は各コンポーネントを読み取り、その値を画面のデータに照らして解決します。双方向の値は v-model で、アクションはリスナーとしてバインドします。その後、子要素をスロットに入れて vael-ui コンポーネントを描画します。すべてのコンポーネントを同じブリッジで描画します。"
+        },
+        "limits": {
+          "title": "vael-agent が対象外にするもの",
+          "body": "次のものは、意図的に画面の外に置いています。",
+          "items": [
+            "コードの実行: 画面は、既知のコンポーネントが描画するデータです",
+            "パスワード、コード、ファイルの収集: これらは自分のフォームで扱ってください",
+            "モデルが作った数値の表示: すべての数値はクエリから取得します"
+          ]
+        }
+      }
+    }
+  },
+  "chartDocs": {
+    "nav": {
+      "charts": "チャート",
+      "overview": "概要"
+    },
+    "mode": "棒、折れ線、面、円グラフ",
+    "eyebrow": "Chart",
+    "title": "チャート",
+    "lede": "<code>Chart</code> は、手元にある行データから棒グラフ、折れ線グラフ、面グラフ、円グラフ、ドーナツグラフを描画します。何を描くかは 1 つの chart オブジェクトで指定し、そのキーはデータから補完されます。色、フォント、モーションはテーマから取得され、ツールチップはホバーとフォーカスに追従し、データが変わるとすべてのマークが新しい位置へ移動します。",
+    "howTitle": "仕組み",
+    "steps": [
+      "行データを <code>data</code> として渡します。x の値ごとに 1 つのオブジェクトです。例: &#123; day: 'Mon', nights: 14 &#125;。",
+      "<code>type</code> を選び、描画するキーを指定します。棒、折れ線、面には <code>x</code> と <code>y</code>、円グラフには <code>name</code> と <code>value</code> を使います。エディターは行データからキーを候補として表示し、入力ミスを指摘します。",
+      "TanStack Charts がスケール、軸、マークを配置します。Chart はそれを vael-ui の色とスプリングで描画し、凡例、ツールチップ、キーボードフォーカスを加えます。"
+    ],
+    "setup": {
+      "title": "セットアップする",
+      "install": "vael-ui と、各チャートをレイアウトする TanStack Charts をインストールします。チャートを使わないアプリは vael-ui だけで足ります。",
+      "first": "<code>Chart</code> をインポートし、chart オブジェクトを 1 つ渡します。指定するのは、タイプ、行データ、描画するキーです。<code>aria-label</code> は、スクリーンリーダー向けにチャートの名前を付けます。"
+    },
+    "exampleTitle": "ダッシュボード",
+    "exampleBody": "同じ行データを使った 2 つのチャートと 2 つの合計です。期間を変えると、棒と線が新しい位置へ移動し、数値が新しい合計までカウントします。",
+    "why": {
+      "title": "Chart でできること",
+      "items": [
+        "<strong>オブジェクト 1 つ</strong>: 棒、折れ線、面、円、ドーナツを、グループ化でも積み上げでも、型付きの chart オブジェクト 1 つで描きます。フィールドはタイプに応じて変わります。",
+        "<strong>自分のテーマ</strong>: 系列は順に <code>--ui-chart-1</code> から <code>--ui-chart-8</code> を使います。<code>--ui-chart-1</code> はブランドカラーに従い、ダークモードはアプリに従います。",
+        "<strong>データに沿ったモーション</strong>: チャートが画面に入ると棒が伸び上がります。新しいデータが来ると、各マークが現在の位置から移動先へスプリングで動きます。",
+        "<strong>標準でアクセシブル</strong>: プロット領域はラベル付きの画像で、矢印キーでポイント間を移動でき、ツールチップは変わるたびに読み上げられます。",
+        "<strong>拡張の余地</strong>: props で表現できないチャートは、TanStack Charts の <code>definition</code> を渡せば、同じ見た目とモーションのまま描けます。"
+      ]
+    },
+    "tourTitle": "ガイド",
+    "card": {
+      "types": "縦棒、グループ、積み上げ、横棒、折れ線、面、円、ドーナツ。",
+      "data": "行データ、系列の名前と色、値の書式。",
+      "tooltip": "デフォルトのツールチップ、独自のコンテンツ、キーボード。",
+      "style": "ブランドカラー、系列の色、パーツ、テーマ。",
+      "motion": "登場、新しいデータ、静止した描画。",
+      "extreme": "ライブフィード、レース、1 年分のデータ、最悪のデータ。",
+      "definition": "TanStack Charts で記述できるあらゆるチャート。",
+      "api": "props、スロット、モーションオプション、パーツ、CSS 変数。"
+    },
+    "chapters": {
+      "eyebrow": "チャートガイド · {n} / {total}",
+      "types": {
+        "title": "チャートの種類",
+        "intro": "<code>type</code> フィールドでチャートを選び、ほかのフィールドはそれに従います。棒、折れ線、面は <code>x</code> と <code>y</code>、円とドーナツは <code>name</code> と <code>value</code> を使います。",
+        "columns": {
+          "title": "縦棒",
+          "body": "<code>type: 'bar'</code> で <code>y</code> にキーを 1 つ指定すると、行ごとに 1 本の縦棒を描きます。"
+        },
+        "grouped": {
+          "title": "グループ化した縦棒",
+          "body": "<code>y</code> に複数のキーを指定すると、各グループに横並びで表示され、プロットの上に凡例が付きます。"
+        },
+        "stacked": {
+          "title": "積み上げ縦棒",
+          "body": "<code>stacked: true</code> は系列を積み重ねるため、各縦棒の上端が合計になります。"
+        },
+        "across": {
+          "title": "横棒",
+          "body": "<code>horizontal: true</code> は棒を左から伸ばします。名前の長いランキングに向いています。"
+        },
+        "lines": {
+          "title": "折れ線",
+          "body": "<code>type: 'line'</code> は <code>y</code> のキーごとに 1 本の線を描きます。<code>x</code> に <code>Date</code> を使うと時間軸に、数値を使うと線形軸になります。"
+        },
+        "area": {
+          "title": "面",
+          "body": "<code>type: 'area'</code> は線の下を塗りつぶします。1 つの指標の時間推移に使います。"
+        },
+        "stackedArea": {
+          "title": "積み上げ面",
+          "body": "<code>stacked: true</code> を指定すると、各面が前の面の上に重なり、上端が合計になります。"
+        },
+        "donut": {
+          "title": "円とドーナツ",
+          "body": "<code>type: 'pie'</code> または <code>'donut'</code> は行ごとに 1 つのスライスを描きます。<code>name</code> がラベル、<code>value</code> が大きさです。0 以下の行は除外されます。スライスは行の順に <code>--ui-chart-1</code> から <code>--ui-chart-8</code> を使います。スライスにホバーまたはフォーカスすると、ほかのスライスが暗くなります。"
+        }
+      },
+      "points": {
+        "title": "ポイント",
+        "intro": "各値を位置に置くチャートです。行ごとの点、カテゴリの組ごとのセル、まとまりごとの六角形で表します。",
+        "scatter": {
+          "title": "散布図",
+          "body": "<code>type: 'scatter'</code> を指定し、<code>x</code> に数値または日付、<code>y</code> に数値を渡します。<code>by</code> は各グループに独自の色と凡例項目を与え、<code>trend</code> は各グループに最小二乗法の直線を引きます。"
+        },
+        "bubble": {
+          "title": "バブル",
+          "body": "<code>size</code> を加えると、各点を 3 つ目の値で拡大縮小します。点の面積が値に従うため、2 倍の大きさのバブルは 2 倍の量を表します。"
+        },
+        "heatmap": {
+          "title": "ヒートマップ",
+          "body": "<code>type: 'heatmap'</code> を指定し、<code>x</code> と <code>y</code> にカテゴリ、<code>value</code> に数値を渡します。各セルはチャートの 1 番目の色の濃淡をとり、低い値は淡く、高い値は濃くなります。凡例は各濃淡がどこから始まるかを示します。"
+        },
+        "hexbin": {
+          "title": "ヘックスビン",
+          "body": "点が多すぎて 1 つずつ描けないときは、<code>type: 'hexbin'</code> を指定し、<code>x</code> と <code>y</code> に数値を渡します。各六角形が内側の点を数え、その濃淡で数を示します。"
+        }
+      },
+      "distributions": {
+        "title": "分布",
+        "intro": "値の散らばり方を示すチャートです。大半がどこに集まるか、どこまで広がるか、グループ同士がどう違うかを表します。",
+        "histogram": {
+          "title": "ヒストグラム",
+          "body": "<code>type: 'histogram'</code> を指定し、<code>value</code> に数値を渡します。Chart は値を等しい幅の区間に分けてそれぞれを数えます。<code>bins</code> はおおよその区間数を指定し、<code>by</code> は各区間にグループごとの色を積み上げます。"
+        },
+        "box": {
+          "title": "箱ひげ図",
+          "body": "<code>type: 'box'</code> を指定し、<code>value</code> に数値、<code>by</code> にグループを渡します。各箱は値の中央の半分にまたがり、中央値に線が引かれます。ひげはその幅の 1.5 倍まで伸び、それを超える値は点で示されます。<code>horizontal</code> は箱を横向きに並べます。"
+        },
+        "violin": {
+          "title": "バイオリン図",
+          "body": "<code>type: 'violin'</code> に <code>value</code> と <code>by</code> を指定すると、2 つの山のように箱では隠れる形が見えます。各高さでの幅はそこにある値の数に従い、目盛りが中央値を示します。"
+        },
+        "ridgeline": {
+          "title": "リッジライン",
+          "body": "<code>type: 'ridgeline'</code> に <code>value</code> と <code>by</code> を指定すると、多くのグループを 1 つの軸で比較できます。各グループは <code>data</code> に最初に現れた順に 1 行を持ち、その曲線は上の行へ少しはみ出します。"
+        },
+        "density": {
+          "title": "密度",
+          "body": "<code>type: 'density'</code> を指定し、<code>x</code> と <code>y</code> に数値を渡します。点の上に重ねた濃淡の輪が、点が密集する場所を示し、各まとまりの中心ほど濃くなります。<code>format</code> は <code>y</code> の値を、<code>xFormat</code> は <code>x</code> の値を書式化します。"
+        }
+      },
+      "ranges": {
+        "title": "範囲と変化",
+        "intro": "値がどこで始まりどこで終わるか、合計がどう積み上がるか、2 つの系列の差を示すチャートです。",
+        "waterfall": {
+          "title": "ウォーターフォール",
+          "body": "<code>x</code> ごとに 1 本の棒が、前の棒の終わりから始まり、その <code>value</code> の分だけ動きます。増加は緑、減少は赤です。最後の棒は合計を示します。<code>total</code> で名前を変え、<code>false</code> で省きます。"
+        },
+        "candlestick": {
+          "title": "ローソク足",
+          "body": "<code>x</code> ごとに 1 本のローソク足を描きます。実体は <code>open</code> から <code>close</code> まで、ひげは <code>low</code> から <code>high</code> までです。期間が上昇して終われば緑、下落して終われば赤になります。"
+        },
+        "range": {
+          "title": "範囲",
+          "body": "<code>y</code> で名付けた行に、<code>start</code> から <code>end</code> までの範囲を数値または日付で描きます。1 つの行に複数の範囲を置けます。<code>by</code> はそれらを色分けし、凡例を加えます。"
+        },
+        "difference": {
+          "title": "差分",
+          "body": "<code>y</code> の 2 つのキーを <code>x</code> に沿った線として描き、その間をそのとき高い方の色で塗ります。ツールチップは両方の値と差を表示します。"
+        }
+      },
+      "radial": {
+        "title": "放射状チャート",
+        "intro": "中心の周りに描くチャートです。プロファイル、目標への進捗、方向ごとの割合、単一の測定値を表します。",
+        "radar": {
+          "title": "レーダー",
+          "body": "行ごとに <code>name</code> で名付けた 1 本の軸、<code>y</code> の系列ごとに 1 つの閉じた形を描きます。<code>max</code> で外側の輪を固定します。評価なら <code>100</code> などです。"
+        },
+        "radialBar": {
+          "title": "放射状の棒",
+          "body": "行ごとに 1 つの輪を描きます。<code>name</code> が始点にラベルを付け、<code>value</code> が弧の長さを決めます。<code>max</code> はトラック全体で、すべての輪に共通の数値か、行ごとの目標を表すキーを指定します。"
+        },
+        "rose": {
+          "title": "ローズ",
+          "body": "<code>name</code> ごとに 1 つ、円の周りに等しい角度のくさびを描き、それぞれ <code>value</code> で大きさを決めて縁に名前を付けます。半径は値の平方根に従うため各くさびの面積は比例を保ち、大きなくさびほど 1 つの色の濃い色合いになります。"
+        },
+        "gauge": {
+          "title": "ゲージ",
+          "body": "<code>max</code> を上限として <code>min</code> から <code>value</code> まで塗った目盛り盤で、中央に測定値を表示します。複数の行はそれぞれ 1 つの目盛り盤を、内側に重ねて描きます。"
+        }
+      },
+      "hierarchies": {
+        "title": "全体の内訳",
+        "intro": "1 つの合計を部分に分けるチャートです。グループごとに入れ子にするか、段階ごとに絞り込みます。",
+        "treemap": {
+          "title": "ツリーマップ",
+          "body": "<code>value</code> で大きさを決めたタイルを、外側のグループから末端まで <code>path</code> のキーでまとめます。各グループが 1 つの色をとり、そのタイルは大きい順にその色の明るい段階になります。"
+        },
+        "sunburst": {
+          "title": "サンバースト",
+          "body": "同じ <code>path</code> と <code>value</code> を輪で描きます。最初のキーが内側、次のキーごとに 1 つ外側の輪になります。"
+        },
+        "waffle": {
+          "title": "ワッフル",
+          "body": "10 × 10 のグリッドを <code>value</code> で分け、<code>name</code> ごとに 1 色を割り当てます。各マスは合計の 1% です。<code>per</code> を使うと 1 マスが表す量を指定できます。"
+        },
+        "funnel": {
+          "title": "ファネル",
+          "body": "<code>name</code> ごとに中央揃えの棒を行の順に並べ、<code>value</code> で大きさを決めます。各段階の横にはその数と前の段階に対する割合が表示され、ツールチップには最初の段階に対する割合が加わります。"
+        }
+      },
+      "flows": {
+        "title": "フローと地図",
+        "intro": "もの同士の間を移動する量、つながり方、地図上で値がどこにあるかを示すチャートです。",
+        "sankey": {
+          "title": "サンキー",
+          "body": "各行が 1 つのフローです。<code>source</code> と <code>target</code> が両端を名付け、<code>value</code> が帯の幅を決めます。両端が同じ行は合算され、各帯はソースの色をとります。前の段階へ戻る行はループになるため省かれます。"
+        },
+        "network": {
+          "title": "ネットワーク",
+          "body": "各行が <code>source</code> と <code>target</code> を結び、<code>value</code> が線の太さを決めます。<code>nodes</code> を渡すと、各ノードに <code>label</code> と <code>group</code> を付けられます。グループは点を色分けし、凡例に並びます。"
+        },
+        "map": {
+          "title": "地図",
+          "body": "GeoJSON を <code>shapes</code> として渡します。各行の <code>id</code> がフィーチャーの id、または <code>match</code> で指定したプロパティと照合され、<code>value</code> が 1 つのカラーランプで塗ります。行のない形は「データなし」と表示されます。実際の地図には d3-geo の <code>projection</code> を渡します。 地域にフォーカスすると輪郭が付き、ほかの地域は色を保つため、スケールが読み取りやすいままです。"
+        }
+      },
+      "data": {
+        "title": "データと系列",
+        "intro": "Chart は手元にある行データをそのまま読み取ります。各行が 1 つの x の値で、<code>y</code> の各キーが 1 つの系列です。",
+        "shape": {
+          "title": "データの形",
+          "body": "<code>x</code> はカテゴリ軸のキーで、テキスト、数値、<code>Date</code> のいずれかです。<code>y</code> は計測するキー、またはキーのリストで、キーごとに 1 つの系列になります。行にはほかのキーがあってもよく、Chart はそれを無視します。すべてのキーは行データの型に照らしてチェックされます。欠けている値は描かれないため、線はゼロに落ちずにその点を飛ばします。"
+        },
+        "series": {
+          "title": "名前と色",
+          "body": "<code>y</code> の要素には、凡例とツールチップ用の <code>label</code> と <code>color</code> を持つオブジェクトも使えます。テーマに従うには名前付きの色 (<code>primary</code>、<code>success</code>、<code>warning</code>、<code>danger</code>、<code>info</code>) を、それ以外には任意の CSS カラーを指定します。"
+        },
+        "byValue": {
+          "title": "値による色分け",
+          "body": "<code>color</code> には、各値とその行を受け取る関数も指定できます。この例では、0 を下回る月を danger の色で、それ以外を success の色で描きます。ツールチップの色見本は、ホバーしている棒に合わせて変わります。線と面は系列ごとに 1 色のままです。"
+        },
+        "format": {
+          "title": "値の書式",
+          "body": "<code>format</code> は値軸とツールチップの各値を書式化します。<code>xFormat</code> は軸上の各 x の値とツールチップのタイトルを書式化します。<code>xFormat</code> は行の元の値を受け取るため、日付は <code>Date</code> のままです。"
+        },
+        "reference": {
+          "title": "参照線",
+          "body": "<code>referenceLines</code> は大事な値ごとに破線を引き、その端に名前を添えます。<code>{'{'} y: 50, label: '目標' {'}'}</code> はある値で図を横切り、<code>{'{'} x: 'Thu', label: '今日' {'}'}</code> はカテゴリ、数値、<code>Date</code> の位置に立ちます。系列と同じように <code>color</code> を指定できます。ホバーや矢印キーの対象にはなりません。系列全体を破線にするなら、そのキーで選びます：<code>.ui-chart-line[data-series='forecast']</code>。"
+        },
+        "chrome": {
+          "title": "凡例とグリッド",
+          "body": "系列が 2 つ以上になると凡例が表示され、グリッド線が値の目盛りごとに引かれます。どちらも <code>legend: false</code> または <code>grid: false</code> で非表示にできます。"
+        }
+      },
+      "tooltip": {
+        "title": "ツールチップ",
+        "intro": "ポイントにホバーまたはフォーカスすると、ツールチップがその名前とそこにある各系列を表示します。列や最も高いポイントの上に表示され、ポイント間をなめらかに移動します。箱ひげやローソク足のような形では、形が隠れないよう横に表示されます。円グラフ、ドーナツ、地図ではポインターに追従し、キーボード操作ではマークの上に表示されます。形の横に出すときは、ほかのマークをいちばん隠さない側と高さを選びます。",
+        "default": {
+          "title": "デフォルトのツールチップ",
+          "body": "系列が 1 つなら、名前と値を 1 行で表示します。系列が複数なら、x の値をタイトルにして、凡例の順に系列ごとの行を色見本付きで表示します。0 を下回る棒では、ツールチップは棒の先端の下に表示されます。ツールチップはニュートラルな面の上に表示されるため、ブランドカラーを含めてどの色見本も読み取れます。"
+        },
+        "slot": {
+          "title": "独自のコンテンツ",
+          "body": "<code>#tooltip</code> スロットは、配置とモーションはそのままにコンテンツを置き換えます。受け取るのは <code>title</code>、<code>rows</code> (それぞれ <code>label</code>、<code>value</code>、<code>formatted</code>、<code>color</code> を持つ)、生の <code>points</code> です。中では <code>AnimatedNumber</code> や <code>Badge</code> など、どのコンポーネントも使えます。"
+        },
+        "keyboard": {
+          "title": "キーボード",
+          "body": "プロット領域は Tab でフォーカスを受け取り、フォーカスすると最初のポイントが表示されます。",
+          "items": [
+            "矢印キーで前後の x の値に移動します。横棒では上下の矢印キーも同じ動作をします。",
+            "Home と End で最初と最後に移動します。",
+            "円グラフ、ドーナツ、ローズ、レーダーでは、矢印キーが 12 時の位置から時計回りに進みます。",
+            "Enter または Space で、クリックと同じようにフォーカス中のマークを選択します。",
+            "Escape でツールチップを閉じます。"
+          ]
+        },
+        "words": {
+          "title": "ツールチップの文言",
+          "body": "中央値、合計、割合などの文言は既定で英語です。ほかの組み込みテキストと同じく、ConfigProvider の <code>messages</code> の <code>chart</code>、または i18n インスタンスの <code>uiKit.chart</code> で翻訳できます。"
+        },
+        "label": {
+          "title": "チャートの名前",
+          "body": "すべてのチャートに、何を表しているかを示す <code>aria-label</code> を付けます。スクリーンリーダーはそれをプロット領域の名前として読み上げ、フォーカスの移動に合わせてツールチップも読み上げます。"
+        }
+      },
+      "interaction": {
+        "title": "インタラクション",
+        "intro": "チャートはクリックとキーボードに応え、ページのほかの部分が指しているものに合わせることもできます。",
+        "select": {
+          "title": "マークをクリックする",
+          "body": "<code>select</code> イベントは、マークをクリックしたとき、またはフォーカス中のマークで Enter か Space を押したときに発生します。ツールチップの内容（<code>title</code>、<code>rows</code>、<code>points</code>）と、<code>data</code> から型付けされたあなた自身の行 <code>row</code> を渡します。ヒストグラムのビンやツリーマップのグループのように複数の行をまとめたマークには単一の行がないため、<code>row</code> は undefined になります。"
+        },
+        "active": {
+          "title": "リストと連動させる",
+          "body": "<code>v-model:active</code> は、マークがフォーカスされている行です。ホバーと矢印キーで変わり、自分で設定するとその行のマークが強調されてツールチップが表示されます。これにより、チャートの横のリストや表からチャートを指し、チャートからリストを指し返せます。<code>undefined</code> にすると解除されます。"
+        }
+      },
+      "style": {
+        "title": "スタイル",
+        "intro": "Chart はテーマの色、フォント、角丸を使います。CSS 変数、<code>ui</code> prop、<code>ConfigProvider</code> のテーマでスタイルを変えられます。",
+        "palette": {
+          "title": "ブランドカラー",
+          "body": "最初の系列はブランドカラーで描きます。既定のテーマでは黒、ダークモードでは白になります。ブランドを変えると、チャートもすぐに追従します。"
+        },
+        "dither": {
+          "title": "ディザ",
+          "body": "<code>fill: 'dither'</code> は、棒、面、スライスを規則的なディザで描きます。上部は密で、ベースラインに向かって薄くなります。線はその上にソリッドのまま描かれます。面が重なる部分でも各系列は自分のドットを保つため、両方の色を読み取れます。 <code>fill</code> の既定値は <code>'solid'</code> です。<code>'dither'</code> は TanStack Charts ではなく Chart 独自の機能で、各マークの色のドットをマスクとして重ねます。そのため系列の <code>color</code> や <code>--ui-chart-1</code>〜<code>--ui-chart-8</code> が、塗りつぶしと同じように色を決めます。"
+        },
+        "ownFill": {
+          "title": "独自の塗り",
+          "body": "マークの色は SVG の <code>fill</code> 属性なので、どの CSS でも上書きできます。<code>fill: url(#stripes)</code> は独自のパターンで塗り、<code>mask: url(#striped)</code> は系列の色を残したままパターンで切り抜きます。<code>&lt;pattern&gt;</code>、グラデーション、<code>&lt;mask&gt;</code> は自分の非表示の <code>&lt;svg&gt;</code> に置き、<code>ui.bar</code> のクラスや <code>[data-series]</code> セレクターで対象のマークを選びます。"
+        },
+        "series": {
+          "title": "系列の色",
+          "body": "系列は順に <code>--ui-chart-1</code> から <code>--ui-chart-8</code> を使います。チャートにクラスを付けて設定し、カラースキームごとに <code>light-dark()</code> を使います。<code>--ui-chart-bar-radius</code> は各棒の角を設定します。"
+        },
+        "parts": {
+          "title": "パーツ",
+          "body": "<code>ui</code> prop は、各パーツにクラスやスタイルを追加します。対象は <code>root</code>、<code>plot</code>、<code>grid</code>、<code>bar</code>、<code>line</code>、<code>area</code> (面と円グラフのスライス)、<code>dot</code>、<code>tick</code>、<code>label</code>、<code>band</code>、<code>tooltip</code>、<code>legend</code> です。"
+        },
+        "oneMark": {
+          "title": "ひとつのマークにスタイルを付ける",
+          "body": "すべてのマークには <code>data-series</code>（系列のキー。どの言語でも同じ）と <code>data-x</code>（円グラフではスライスの名前）が付き、フォーカス中は <code>data-active</code> も付きます。パーツに Tailwind の <code>data-[x=Fri]:</code> クラスを付けるか、通常の CSS 属性セレクターでひとつを狙えます。"
+        },
+        "theme": {
+          "title": "すべてのチャートをまとめて",
+          "body": "テーマの chart の下に同じパーツを指定すると、アプリ内のすべてのチャートのスタイルが変わります。"
+        }
+      },
+      "motion": {
+        "title": "モーション",
+        "intro": "棒が順に伸び上がり、線が描かれ、新しいデータが来ると各マークが現在の位置から移動先へ動きます。すべての動きはスプリングなので、途中で向きを変えられます。",
+        "entrance": {
+          "title": "登場",
+          "body": "登場アニメーションは、チャートが画面に入ったときに再生されます。<code>spring</code> で動きの感触を、<code>stagger</code> で棒と棒の間の秒数を設定し (線とスライスはその倍数の間隔で表示されます)、<code>replay</code> を変えるともう一度再生されます。"
+        },
+        "update": {
+          "title": "新しいデータ",
+          "body": "新しい行データを渡すと、各棒やポイントが新しい位置へ移動します。行は x の値で対応付けられるため、ある日の棒はその日のまま保たれます。消える棒はベースラインへ沈んでフェードアウトし、軸の目盛りも一緒に動きます。"
+        },
+        "parts": {
+          "title": "パーツごとの登場",
+          "body": "<code>initial</code> は、<code>ui</code> の名前でパーツに独自の登場を与えます：<code>bar</code>、<code>line</code>、<code>area</code>、<code>dot</code>、<code>label</code>、<code>tick</code>、<code>grid</code>。そのパーツ標準の伸びやフェードの代わりに、マークごとに再生されます。<code>stagger</code> は他のコンポーネントと同じです（数値、または <code>'center'</code>、<code>'end'</code>、<code>'random'</code>）。関数を渡すと各マークの <code>index</code> と <code>count</code> を受け取ります。テーマの <code>motion.chart</code> はすべてのチャートに適用されます。"
+        },
+        "oneMark": {
+          "title": "ひとつのマークを動かす",
+          "body": "登場のあとは、Chart のスプリングが各マークの形を担います。不透明度とフィルターは自由に使えます。<code>[data-active]</code> への CSS トランジションでフォーカスに応え、チャートに付けた <code>v-animate</code> は他の要素と同じくチャート全体を動かします。"
+        },
+        "still": {
+          "title": "静止した描画",
+          "body": "<code>:motion=\"false\"</code> はチャートをその場で描き、新しいデータを動きなしで切り替えます。システムが視差効果を減らす設定を求めている場合も、Chart は同じように動作します。"
+        }
+      },
+      "extreme": {
+        "title": "極端な例",
+        "intro": "負荷をかけた同じコンポーネントです。止まらないデータ、入れ替わる順位、1 年分のポイント、空、負、極端に大きいデータを扱います。",
+        "live": {
+          "title": "ライブフィード",
+          "body": "900 ms ごとに新しい 1 分が届き、最も古いものが左から消えます。軸ラベルが収まるように間引かれる間、各棒は 1 つずつ横へ移動します。"
+        },
+        "race": {
+          "title": "レース",
+          "body": "行は毎月並べ替えられます。ある部屋タイプが別のタイプを追い抜くと、軸のスケールが変わる間にその横を滑らかに追い越します。"
+        },
+        "year": {
+          "title": "1 年分",
+          "body": "同じ年の 365 日分の日次データと週平均です。切り替えると、面がある形から別の形へ変形します。"
+        },
+        "worst": {
+          "title": "最悪のデータ",
+          "body": "0 を下回る損失、すべて 0、10 億倍離れた値、1 行だけ、長い名前、行がまったくないデータ。どの場合も読み取れるチャートを描きます。"
+        }
+      },
+      "definition": {
+        "title": "完全な制御",
+        "intro": "chart オブジェクトで表現できないチャートは、代わりに TanStack Charts の <code>definition</code> を渡します。Chart はそれを同じ色、ツールチップ、モーションで描画します。凡例と <code>fill</code> は <code>chart</code> オブジェクトに属するため、凡例が必要な場合は定義側で描画します。",
+        "dots": {
+          "title": "ほかのマーク",
+          "body": "散布図用の <code>dot</code> など、TanStack Charts が提供するマークはすべて使えます。"
+        },
+        "scales": {
+          "title": "スケールと軸",
+          "body": "定義では、目盛りの書式を含め、各スケールと軸を自分で設定します。"
+        },
+        "domain": {
+          "title": "固定範囲と非表示の軸",
+          "body": "スケールに固定の <code>domain</code> を指定するか、<code>axis: false</code> を設定してスケールを保ったまま軸を非表示にします。"
+        }
+      },
+      "api": {
+        "title": "API",
+        "intro": "chart オブジェクト、そのほかの props、イベント、スロット、モーションのオプション、パーツ、CSS 変数です。",
+        "props": {
+          "title": "Props",
+          "body": "必須なのは chart (または <code>definition</code>) だけで、ほかはデフォルト値があります。",
+          "items": [
+            "chart: タイプ、行データ、描画するキー。下の chart オブジェクトを参照してください。",
+            "<code>definition</code>: TanStack Charts の定義。chart の代わりに使います。",
+            "<code>height</code>: ピクセル単位、デフォルトは 260。幅はコンテナに従います。",
+            "<code>motion</code>: <code>true</code>、<code>false</code>、または下のオプション。",
+            "<code>v-model:active</code>：マークがフォーカスされている行。下のイベントを参照してください。",
+            "<code>ui</code>: 各パーツのクラスとスタイル。"
+          ]
+        },
+        "config": {
+          "title": "chart オブジェクト",
+          "body": "<code>type</code> によってほかに使えるフィールドが決まり、各キーは行データに対して型チェックされます。棒、折れ線、面、円以外の種類は、チャートが初めて使ったときに読み込まれます。"
+        },
+        "slot": {
+          "title": "スロット",
+          "body": "<code>#tooltip</code> はツールチップのコンテンツを置き換えます。"
+        },
+        "events": {
+          "title": "イベント",
+          "body": "<code>select</code> はクリック時、またはフォーカス中のマークで Enter か Space を押したときに発生し、ツールチップの内容とあなたの <code>row</code> を渡します。<code>update:active</code> は <code>v-model:active</code> をフォーカスと同期させます。"
+        },
+        "motionOptions": {
+          "title": "モーションオプション",
+          "body": "タイミングを変えるには、<code>motion</code> にオブジェクトを渡します。"
+        },
+        "parts": {
+          "title": "パーツ",
+          "body": "<code>root</code>、<code>plot</code>、<code>grid</code>、<code>bar</code>、<code>line</code>、<code>area</code> (面と円グラフのスライス)、<code>dot</code>、<code>tick</code>、<code>label</code>、<code>band</code> (ホバー時のハイライト)、<code>tooltip</code>、<code>legend</code>。"
+        },
+        "vars": {
+          "title": "CSS 変数",
+          "body": "チャートにクラスを付けて設定します。",
+          "items": [
+            "<code>--ui-chart-1</code> から <code>--ui-chart-8</code>: 系列の色 (順番どおり)。",
+            "<code>--ui-chart-bar-radius</code>: 各棒の角。"
+          ]
+        }
+      }
+    },
+    "playgroundHint": "Chart は 28 種類を描画します。チャートガイドで、クリック、スタイル、モーションとともにすべて紹介しています",
+    "moreTypes": "ほかに 23 種類"
+  },
   "formKit": {
     "required": "{field}は必須です",
     "invalidType": {
@@ -1658,5 +2841,96 @@
     "email": "メールアドレス",
     "age": "年齢",
     "submit": "確認"
+  },
+  "benchmarks": {
+    "intro": "vael-ui の描画速度、アプリに加わるサイズ、アクセシビリティの結果を、よく比較されるライブラリと並べて示します。このページの数値はすべて同じマシンで計測したもので、最後の計測方法で再現できます。",
+    "inPractice": "各数値は、CPU を {throttle} 倍に減速した環境 (ミドルレンジのスマートフォン程度) で、コンポーネント 100 個を一度に、または 1 回の操作を計測したものです。vael-ui は長いリストとページの初回読み込みで最も速く、多くのコンポーネントのマウントとポップアップを開く速度では遅れます。開く時間の差は最大 {gap} で、16 ms の 1 フレームに十分収まります。Checkbox 100 個にチェックを入れるような、アニメーションを伴う更新もコストが大きくなります。",
+    "creditLine": "計測環境は {link} です (MIT ライセンス)。Vapor の構成、アクセシビリティのチェック、独自のテストページを追加しました。",
+    "creditLink": "vase-ui のオープンなベンチマーク",
+    "speedTitle": "速度",
+    "speedIntro": "操作から次の描画までの時間。",
+    "groups": {
+      "mount": "100個を一度にマウント",
+      "open": "ポップアップを開く",
+      "long": "長いリスト（1,000件）",
+      "hydrate": "初回読み込み",
+      "update": "100 個を一度に更新"
+    },
+    "scenario": "シナリオ",
+    "metrics": {
+      "mount": "{name} を100個マウント",
+      "open": "{name} を開く",
+      "openLong": "1,000件の {name} を開く",
+      "highlight": "{name} で矢印キー（1,000件）",
+      "filter": "{name} を絞り込む（1,000件）",
+      "hydrate": "10 個すべてのコンポーネントを含むページのハイドレーション"
+    },
+    "speedNote": "閉じる操作は載せていません。ほかのライブラリは次のフレーム（約16 ms）で閉じ、vael-ui の時間は退場アニメーションの長さだからです。Base UI は React のライブラリで、専用の React アプリで動かしています。",
+    "vaporTitle": "Vapor ビルド",
+    "vaporIntro": "同じシナリオを、Vue {vue} 上の vael-ui/vapor と通常ビルドで比べたものです。Vapor の強みは更新にあります。変更は再レンダリングなしで、バインドされた DOM だけに反映されます。ここではすべての更新が速く、{memoryTotal} 個中 {memoryLess} 個のコンポーネントでメモリも少なくなります。初回マウントは一般的なコンポーネントで {mount}、最大で {mountMax} 長くかかります。増えた時間は各コンポーネントを準備する Vue の Vapor ランタイムによるもので、vael-ui のコードではありません。ほかのライブラリには Vapor ビルドがありません。",
+    "sizeTitle": "サイズ",
+    "sizeIntro": "空のアプリに対してアプリが増やす gzip 後のバイト数。vael-ui には2つの値があります。最初に読み込む量と、ビルドが書き出す全ファイルの量で、後者は他のライブラリと同じ測り方です。",
+    "app": "アプリ",
+    "upFront": "vael-ui（初回読み込み）",
+    "sizeNote": "vael-ui は CSS とモーションを含み、位置計算や長いリストの描画などは使うときにだけ読み込みます。全ファイルの値にはそれらも含まれるため、大きいほうの値になります。スタイルなしのライブラリはほぼすべてを最初に読み込むので、2つの値は近くなります。",
+    "a11yTitle": "アクセシビリティ",
+    "a11yIntro": "axe-core の WCAG 2.2 A・AA ルールを、すべてのテストページで閉じた状態とポップアップを開いた状態の両方に適用し、Chromium でキーボード、フォーカス、スクリーンリーダーの一連の確認も行いました。",
+    "axe": "axe-core の違反ルール",
+    "behaviour": "合格した動作チェック",
+    "a11yNote": "各チェックは、すべてのケースがすべての計測で合格したときに合格とします。チェック対象のコンポーネントがないライブラリは、そのチェックに数えません。",
+    "behindTitle": "遅れている項目",
+    "behindIntro": "他のライブラリが 5% 以上速いシナリオをすべて挙げます。",
+    "behindRow": "{ours}（{lib} は {best}）",
+    "methodTitle": "計測方法",
+    "methodSpeed": "各シナリオは Playwright で新しいページを開いて実行し、DevTools プロトコルで CPU を {throttle} 倍に減速しています。1ラウンドで各ライブラリを順に1回ずつ実行し、各値は {rounds} ラウンドの中央値です。vael-ui の数値は、最後の速度改善のあとに同じマシン・同じ設定で行った {vaelRounds} ラウンドの2回目の計測から取っています。",
+    "methodFixtures": "各ライブラリは、それぞれのドキュメントどおりの書き方と既定の設定で同じものを描画し、Vite の本番モードでビルドしています。既定値が1つだけ異なります。vael-ui の Select は 100 件を超えると見えている行だけを描画するため、他のライブラリのように 1,000 件すべては描画しません。Combobox ではこれを切っているので、Combobox の値は同じ条件で比べられます。",
+    "methodSize": "サイズは各アプリを Vite でビルドし、書き出されたすべてのファイルを gzip して、空のアプリの分を差し引いた値です。vael-ui の「最初に読み込む量」は、エントリーファイルとそれが直接読み込むものだけを数えます。",
+    "methodA11y": "axe-core では wcag2a、wcag2aa、wcag21a、wcag21aa、wcag22aa のルールを実行します。動作チェックでは各コンポーネントで開く、入力する、Tab、Escape を操作し、ロール、名前、フォーカスを確認します。さらにドロワー、トースト、サイズ変更できるパネルをドラッグやスワイプで操作し、カレンダーと日付フィールドをキーで移動し、ポップアップの開閉をフレームごとに記録します。",
+    "methodVersions": "バージョン：{versions}、Vue {vue}。",
+    "windowedNote": "vael-ui の Select は 100 件を超えると見えている行だけを描画します。他のライブラリは 1,000 件すべてを描画します。",
+    "openNote": "vael-ui はスタイルとモーション付きのパネルを vael-ui の Button から開きます。他のライブラリはスタイルのないパネルを素のボタンから開きます。vael-ui を含むどのライブラリも、クリック後の最初のフレームでポップアップを表示します。",
+    "chipThrottle": "CPU {n} 倍減速",
+    "chipRounds": "{n} ラウンドの中央値",
+    "testPages": "テストページ",
+    "versions": "バージョン",
+    "allFiles": "vael-ui（遅延読み込みを含む）",
+    "library": "ライブラリ",
+    "shipsTitle": "あえて同条件ではない比較",
+    "shipsBody": "vael-ui は独自の CSS とモーションエンジンを含み、すべてのパネルが最初からスタイルとアニメーション付きです。ここにある他のライブラリはスタイルなしのため、描画も読み込みも少なくなります。下の数値はすべてその分を含んでおり、サイズやポップアップの描画と開く速度など、それが不利に働く箇所もこのページに載せています。",
+    "reproduceTitle": "自分で実行する",
+    "reproduceBody": "計測ツール、すべてのテストページ、アクセシビリティのスクリプトは専用のリポジトリにあります。クローンしてインストールすれば、1つのコマンドで手元のマシンですべて実行できます。",
+    "reproduceLink": "ベンチマークのリポジトリ",
+    "creditTitle": "クレジット",
+    "credit": "計測ツールは vase-ui の公開ベンチマーク（MIT ライセンス）をもとにしています。本物の Vapor 構成、アクセシビリティのスクリプト、独自のテストページを加えましたが、シナリオと計測方法は元のものです。",
+    "speedCaption": "ミリ秒。小さいほど良く、点は各行で最速の値です。",
+    "sizeCaption": "gzip 後の KB。小さいほど良く、点は各行で最小の値です。",
+    "verdictTitle": "他の最良との比較",
+    "fasterShort": "{x} 速い",
+    "slowerShort": "{x} 遅い",
+    "smallerShort": "{x} 小さい",
+    "largerShort": "{x} 大きい",
+    "tie": "ほぼ同じ",
+    "a11yCaption": "違反ルールは少ないほど、合格したチェックは多いほど良い。点は各列で最良の値です。",
+    "everyComponent": "10 個すべてのコンポーネント",
+    "eyebrow": "速度・サイズ・アクセシビリティ",
+    "updates": {
+      "Checkbox": "100 個の Checkbox をチェック",
+      "Tabs": "100 個の Tabs でタブを切り替え",
+      "Accordion": "100 個の Accordion で項目を開く",
+      "Slider": "100 個の Slider で矢印キー"
+    },
+    "vaporMemoryTitle": "メモリ",
+    "vaporMemoryCaption": "100 個をマウントした後のヒープ。小さいほど良い。",
+    "vaporNote": "vael-ui のみ、各ビルド {rounds} ラウンド。通常ビルドは Vue {vue} で動作します。"
+  },
+  "footer": {
+    "tagline": "本物の Vapor ビルド、1つのモーションシステム、チャートとテーマを備えた Vue 3 コンポーネント。",
+    "licence": "MIT ライセンス · v{version}",
+    "builtWith": "このサイトは vael-ui で作られています。",
+    "docs": "ドキュメント",
+    "more": "ガイド",
+    "project": "プロジェクト",
+    "changelog": "変更履歴",
+    "bug": "不具合を報告"
   }
 }

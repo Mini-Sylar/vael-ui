@@ -33,8 +33,8 @@
         spellcheck="false"
         aria-autocomplete="list"
         aria-expanded="true"
-        :class="inputPart.class"
-        :style="inputPart.style"
+        :class="uiParts.input.class"
+        :style="uiParts.input.style"
         :placeholder="placeholder ?? messages.commandPalette.placeholder"
         :aria-label="messages.commandPalette.label"
         :aria-controls="listId"
@@ -45,15 +45,15 @@
       <TransitionGroup
         :id="listId"
         :ref="registerListEl"
-        tag="ul"
+        tag="div"
         role="listbox"
         :aria-busy="loading || undefined"
         v-scroll-mask
-        :class="listPart.class"
-        :style="listPart.style"
+        :class="uiParts.list.class"
+        :style="uiParts.list.style"
         v-bind="rowsTransition"
       >
-        <li
+        <div
           key="indicator"
           ref="indicatorEl"
           role="none"
@@ -61,23 +61,23 @@
           class="ui-indicator ui-command-palette-indicator"
           :style="indicatorStyle"
         />
-        <li
+        <div
           v-if="filteredItems.length === 0 && loading"
           key="loading"
-          :class="[emptyPart.class, 'ui-command-palette-loading']"
-          :style="emptyPart.style"
+          :class="[uiParts.empty.class, 'ui-command-palette-loading']"
+          :style="uiParts.empty.style"
         >
           <slot name="loading"><LoaderMark /></slot>
-        </li>
-        <li
+        </div>
+        <div
           v-else-if="filteredItems.length === 0"
           key="empty"
-          :class="emptyPart.class"
-          :style="emptyPart.style"
+          :class="uiParts.empty.class"
+          :style="uiParts.empty.style"
         >
           <slot name="empty">{{ messages.commandPalette.empty }}</slot>
-        </li>
-        <li
+        </div>
+        <div
           v-for="row in rows"
           :id="row.kind === 'item' ? optionId(row.index) : undefined"
           :key="row.key"
@@ -88,8 +88,8 @@
           :aria-owns="row.kind === 'group' ? row.owns : undefined"
           :data-active="(row.kind === 'item' && row.index === activeIndex) || undefined"
           :data-disabled="(row.kind === 'item' && row.item.disabled) || undefined"
-          :class="row.kind === 'item' ? itemPart.class : groupLabelPart.class"
-          :style="row.kind === 'item' ? itemPart.style : groupLabelPart.style"
+          :class="row.kind === 'item' ? uiParts.item.class : uiParts.groupLabel.class"
+          :style="row.kind === 'item' ? uiParts.item.style : uiParts.groupLabel.style"
           @mousemove="row.kind === 'item' && point(row.index)"
           @click="row.kind === 'item' && selectItem(row.item, close)"
         >
@@ -111,8 +111,8 @@
               :is="row.item.icon"
               v-if="row.item.icon"
               aria-hidden="true"
-              :class="iconPart.class"
-              :style="iconPart.style"
+              :class="uiParts.icon.class"
+              :style="uiParts.icon.style"
             />
             <span class="ui-command-palette-item-body">
               <span class="ui-command-palette-item-label">{{ row.item.label }}</span>
@@ -124,10 +124,10 @@
               <Kbd v-for="key in row.item.shortcut" :key="key">{{ key }}</Kbd>
             </span>
           </slot>
-        </li>
+        </div>
       </TransitionGroup>
       <span role="status" :style="visuallyHidden">{{ resultsText }}</span>
-      <div v-if="$slots.footer" :class="footerPart.class" :style="footerPart.style">
+      <div v-if="$slots.footer" :class="uiParts.footer.class" :style="uiParts.footer.style">
         <slot name="footer" :active-item="activeItem" :query="query" />
       </div>
     </template>
@@ -154,6 +154,8 @@ export interface CommandPaletteItem {
 </script>
 
 <script setup lang="ts" generic="T extends CommandPaletteItem = CommandPaletteItem">
+import type { ElementAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
 import type { DialogCloseReason } from '../../composables/useDialog'
 import type { BeforeClose } from '../../motion/types'
 import './CommandPalette.css'
@@ -170,6 +172,7 @@ import type { DialogExposed } from '../Dialog/Dialog.vue'
 import type { DialogPosition, DialogSize } from '../Dialog/Dialog.vue'
 import type { DialogOpenChangeDetails } from '../../composables/useDialog'
 import { scrollIntoContainer } from '../../composables/dom'
+import { normalizeText } from '../../composables/normalizeText'
 import type { DOMTarget } from '../../composables/dom'
 import Kbd from '../Kbd/Kbd.vue'
 import LoaderMark from '../internal/LoaderMark.vue'
@@ -181,86 +184,93 @@ import { vScrollMask } from '../../directives/vScrollMask'
 import { useComponentList } from '../../motion/useMotion'
 import { useMotionStyle } from '../../motion/context'
 import type { CommandPaletteMotion } from '../../motion/types'
+import { useOwnerScope } from '../../composables/ownerScope'
 
 interface CommandPaletteGroupView {
   group: string | undefined
   entries: { item: T; index: number }[]
 }
 
-/** Whether the palette is open. @default false */
-const open = defineModel<boolean>('open', { default: false })
-/** Search text. Resets to empty each time the palette opens. @default '' */
-const query = defineModel<string>('query', { default: '' })
-
 const rawProps = withDefaults(
-  defineProps<{
-    /** Commands to search and run. */
-    items: ReadonlyArray<T>
-    /** Search input placeholder. Falls back to the localized message. */
-    placeholder?: string
-    /** Custom filter function; replaces the default label/keywords match. Omit to use the built-in filter. */
-    filter?: (item: T, query: string) => boolean
-    /** Global shortcut that toggles `open`, such as `'mod+k'` (`mod` is Cmd on Mac, Ctrl elsewhere). Nothing listens until you set it. */
-    shortcut?: string
-    /** Closes the palette after an item is selected. @default true */
-    closeOnSelect?: boolean
-    /** Results are on their way (a server search): shows a spinner instead of "No results" while the list is empty. @default false */
-    loading?: boolean
-    /** Panel width, as in Dialog. @default 'lg' */
-    size?: DialogSize
-    /**
-     * Where the panel anchors in the viewport. `'top'` matches the Spotlight/Raycast convention; `'center'` feels more like a Dialog.
-     * @default 'top'
-     */
-    position?: DialogPosition
-    /**
-     * `false` turns off the overlay, scroll lock, focus trap and the inert page behind it. Escape-to-close and layer stacking still apply.
-     * @default true
-     */
-    modal?: boolean
-    /** Escape key closes the panel. @default true */
-    closeOnEsc?: boolean
-    /**
-     * Clicking the overlay closes the panel. Has no effect when `modal` is `false`, since there's no overlay.
-     * @default true
-     */
-    closeOnOverlay?: boolean
-    /** Runs before the palette closes. Return `true` to close it, `false` to keep it open, or a promise of either, like `() => confirmAction(…).result`. The palette stays open while the promise is pending. CommandPalette passes it to its Dialog. */
-    beforeClose?: BeforeClose<DialogCloseReason>
-    /**
-     * Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. vael-ui
-     * then leaves its motion to you. Forwarded to the underlying Dialog.
-     * @default false
-     */
-    forceMount?: boolean
-    /**
-     * How it moves. `false` skips all of it: opening, closing, and the results easing to their new
-     * height as you type (rows change at once). An object moves the dialog your way, like Dialog's:
-     * values for its parts, `{ spring }`, or `enter` / `leave` hooks. `items` animates the rows
-     * (`{ items: { initial: { item: { opacity: 0 } } } }`).
-     * @default true
-     */
-    motion?: CommandPaletteMotion
-    /** Teleport target: a CSS selector. Takes precedence over `container`. */
-    teleportTo?: string
-    /** Scopes the palette to one element instead of the viewport. Forwarded to the underlying Dialog. */
-    container?: DOMTarget
-    /** Element whose scrolling locks while the palette is open, if different from `container`. Forwarded to the underlying Dialog. */
-    scrollTarget?: DOMTarget
-    /** Class and style overrides for each part. */
-    ui?: Partial<{
-      panel: UiPartValue
-      input: UiPartValue
-      list: UiPartValue
-      groupLabel: UiPartValue
-      item: UiPartValue
-      empty: UiPartValue
-      footer: UiPartValue
-      /** The icon at the start of an item. */
-      icon: UiPartValue
-    }>
-  }>(),
+  defineProps<
+    {
+      /** Commands to search and run. */
+      items: ReadonlyArray<T>
+      /** Search input placeholder. Falls back to the localized message. */
+      placeholder?: string
+      /** Custom filter function; replaces the default label/keywords match. Omit to use the built-in filter. */
+      filter?: (item: T, query: string) => boolean
+      /** Global shortcut that toggles `open`, such as `'mod+k'` (`mod` is Cmd on Mac, Ctrl elsewhere). Nothing listens until you set it. */
+      shortcut?: string
+      /** Closes the palette after an item is selected. @default true */
+      closeOnSelect?: boolean
+      /** Results are on their way (a server search): shows a spinner instead of "No results" while the list is empty. @default false */
+      loading?: boolean
+      /** Panel width, as in Dialog. @default 'lg' */
+      size?: DialogSize
+      /**
+       * Where the panel anchors in the viewport. `'top'` matches the Spotlight/Raycast convention; `'center'` feels more like a Dialog.
+       * @default 'top'
+       */
+      position?: DialogPosition
+      /**
+       * `false` turns off the overlay, scroll lock, focus trap and the inert page behind it. Escape-to-close and layer stacking still apply.
+       * @default true
+       */
+      modal?: boolean
+      /** Escape key closes the panel. @default true */
+      closeOnEsc?: boolean
+      /**
+       * Clicking the overlay closes the panel. Has no effect when `modal` is `false`, since there's no overlay.
+       * @default true
+       */
+      closeOnOverlay?: boolean
+      /** Runs before the palette closes. Return `true` to close it, `false` to keep it open, or a promise of either, like `() => confirmAction(…).result`. The palette stays open while the promise is pending. CommandPalette passes it to its Dialog. */
+      beforeClose?: BeforeClose<DialogCloseReason>
+      /**
+       * Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. It opens and closes with its own motion, as without it. Forwarded to the underlying Dialog.
+       * @default false
+       */
+      forceMount?: boolean
+      /**
+       * How it moves. `false` skips all of it: opening, closing, and the results easing to their new
+       * height as you type (rows change at once). An object moves the dialog your way, like Dialog's:
+       * values for its parts, `{ spring }`, or `enter` / `leave` hooks. `items` animates the rows
+       * (`{ items: { initial: { item: { opacity: 0 } } } }`).
+       * @default true
+       */
+      motion?: CommandPaletteMotion
+      /** Teleport target: a CSS selector. Takes precedence over `container`. */
+      teleportTo?: string
+      /** Scopes the palette to one element instead of the viewport. Forwarded to the underlying Dialog. */
+      container?: DOMTarget
+      /** Element whose scrolling locks while the palette is open, if different from `container`. Forwarded to the underlying Dialog. */
+      scrollTarget?: DOMTarget
+      /** Class and style overrides for each part. */
+      ui?: Partial<{
+        panel: UiPartValue
+        input: UiPartValue
+        list: UiPartValue
+        groupLabel: UiPartValue
+        item: UiPartValue
+        empty: UiPartValue
+        footer: UiPartValue
+        /** The icon at the start of an item. */
+        icon: UiPartValue
+      }>
+    } & {
+      /** Whether the palette is open. @default false */
+      open?: boolean
+      /** Read to tell a `v-model:open` from a starting value. */
+      'onUpdate:open'?: (value: boolean) => void
+      /** Search text. Resets to empty each time the palette opens. @default '' */
+      query?: string
+      /** Read to tell a `v-model:query` from a starting value. */
+      'onUpdate:query'?: (value: string) => void
+    } & /* @vue-ignore */ ElementAttrs<'onSelect' | 'placeholder' | 'size'>
+  >(),
   {
+    open: undefined,
     closeOnSelect: true,
     loading: false,
     size: 'lg',
@@ -272,6 +282,23 @@ const rawProps = withDefaults(
     motion: undefined,
   },
 )
+const open = useModelProp<boolean>(
+  rawProps,
+  'open',
+  (value) => emit('update:open', value),
+  () => false,
+)
+const query = useModelProp<string>(
+  rawProps,
+  'query',
+  (value) => emit('update:query', value),
+  () => '',
+)
+// Hands a consumer's scoped CSS on to the teleported panel inside, and to its parts there.
+useOwnerScope(
+  '.ui-command-palette-input,.ui-command-palette-list,.ui-command-palette-group-label,.ui-command-palette-item,.ui-command-palette-item-icon,.ui-command-palette-empty,.ui-command-palette-footer',
+)
+
 const props = withProviderDefaults(rawProps, { motion: true })
 
 const emit = defineEmits<{
@@ -279,6 +306,10 @@ const emit = defineEmits<{
   select: [item: T]
   /** Fires before the palette closes, with the reason; `details.cancel()` keeps it open. */
   'open-change': [value: boolean, details: DialogOpenChangeDetails]
+  /** Fires when `open` changes (`v-model:open`). */
+  'update:open': [value: boolean]
+  /** Fires when `query` changes (`v-model:query`). */
+  'update:query': [value: string]
 }>()
 
 // Yours (an object, or a shared style): rows come and go on the motion system, which eases the
@@ -327,9 +358,11 @@ defineSlots<{
 
 const messages = useMessages({ commandPalette: commandPaletteMessages })
 
+// Read as Select reads letters: É is an e, Ł an l, ß an ss.
 function defaultFilter(item: T, q: string): boolean {
-  if (item.label.toLowerCase().includes(q)) return true
-  return item.keywords?.some((k) => k.toLowerCase().includes(q)) ?? false
+  const query = normalizeText(q)
+  if (normalizeText(item.label).includes(query)) return true
+  return item.keywords?.some((k) => normalizeText(k).includes(query)) ?? false
 }
 
 // Matches, gathered by group in first-seen order: the order rows show in, so arrow keys and
@@ -445,7 +478,6 @@ const { style: indicatorStyle } = useTabIndicator(() => [activeIndex.value, rows
 // The list eases its own height (with a soft edge): the panel mustn't ease the same change too.
 // The dialog gets yours without `items`, which the rows read.
 const dialogMotion = computed(() => {
-  if (props.forceMount) return undefined
   if (props.motion === false) return false
   if (typeof props.motion !== 'object') return { resize: false }
   const { items: _items, ...dialog } = props.motion
@@ -590,17 +622,19 @@ const dialogUi = computed(() => ({
   panel: resolveUiPart(cx, themedUi()?.panel, 'ui-command-palette-panel'),
   body: 'ui-command-palette-body',
 }))
-const inputPart = computed(() => resolveUiPart(cx, themedUi()?.input, 'ui-command-palette-input'))
-const listPart = computed(() => resolveUiPart(cx, themedUi()?.list, 'ui-command-palette-list'))
-const groupLabelPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.groupLabel, 'ui-command-palette-group-label'),
-)
-const itemPart = computed(() => resolveUiPart(cx, themedUi()?.item, 'ui-command-palette-item'))
-const iconPart = computed(() => resolveUiPart(cx, themedUi()?.icon, 'ui-command-palette-item-icon'))
-const emptyPart = computed(() => resolveUiPart(cx, themedUi()?.empty, 'ui-command-palette-empty'))
-const footerPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.footer, 'ui-command-palette-footer'),
-)
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    input: resolveUiPart(cx, ui?.input, 'ui-command-palette-input'),
+    list: resolveUiPart(cx, ui?.list, 'ui-command-palette-list'),
+    groupLabel: resolveUiPart(cx, ui?.groupLabel, 'ui-command-palette-group-label'),
+    item: resolveUiPart(cx, ui?.item, 'ui-command-palette-item'),
+    icon: resolveUiPart(cx, ui?.icon, 'ui-command-palette-item-icon'),
+    empty: resolveUiPart(cx, ui?.empty, 'ui-command-palette-empty'),
+    footer: resolveUiPart(cx, ui?.footer, 'ui-command-palette-footer'),
+  }
+})
 
 const inputEl = useTemplateRef<HTMLInputElement>('inputEl')
 

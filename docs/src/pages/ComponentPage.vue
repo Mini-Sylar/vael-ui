@@ -35,11 +35,33 @@
       <p v-if="description" class="description">{{ description }}</p>
       <p v-if="note" class="page-note">{{ note }}</p>
       <!-- A form control: one quiet line toward vael-form, which wires it to a schema. -->
+      <!-- Chart: the page shows a few types; the guide has all 28, events and styling. -->
+      <RouterLink v-if="name === 'Chart'" :to="{ name: 'charts-overview' }" class="form-hint">
+        <PhChartBar :size="14" class="form-hint-icon" aria-hidden="true" />
+        <span>{{ t('chartDocs.playgroundHint') }}</span>
+        <PhArrowRight :size="12" aria-hidden="true" class="form-hint-arrow" />
+      </RouterLink>
       <RouterLink v-if="formHint" :to="{ name: 'forms-overview' }" class="form-hint">
         <PhTextbox :size="14" class="form-hint-icon" aria-hidden="true" />
         <span>{{ t('formsDocs.hint') }}</span>
         <PhArrowRight :size="12" aria-hidden="true" class="form-hint-arrow" />
       </RouterLink>
+
+      <!-- ConfigProvider's two big jobs each have a guide of their own. -->
+      <nav
+        v-if="name === 'ConfigProvider'"
+        class="provider-guides"
+        :aria-label="t('component.providerGuides')"
+      >
+        <Card
+          v-for="guide in PROVIDER_GUIDES"
+          :key="guide.key"
+          :as="RouterLink"
+          :to="{ name: guide.route }"
+          :title="t(`component.${guide.key}.title`)"
+          :description="t(`component.${guide.key}.body`)"
+        />
+      </nav>
 
       <section id="install" class="install">
         <h2>{{ t('component.install') }}</h2>
@@ -51,6 +73,7 @@
         <ConfigProviderPlayground v-if="name === 'ConfigProvider'" />
         <ToasterPlayground v-else-if="name === 'Toaster'" />
         <TimelinePlayground v-else-if="name === 'Timeline'" />
+        <ChartPlayground v-else-if="name === 'Chart'" />
         <PropsPlayground v-else :name="name" />
       </section>
 
@@ -153,6 +176,16 @@
           :code="paired.exampleCode"
           class="paired-example"
         />
+        <template v-for="topic in paired.sections" :key="topic.id">
+          <h3 :id="`${paired.id}-${topic.id}`">{{ topic.title }}</h3>
+          <p class="description"><RichText :text="topic.text" /></p>
+          <CodeBlock
+            v-if="topic.code"
+            :lang="topic.code.trimStart().startsWith('<') ? 'vue' : 'typescript'"
+            :code="topic.code"
+            class="paired-example"
+          />
+        </template>
         <MetaTable
           :id="`${paired.id}-parameters`"
           :title="t('composable.parameters')"
@@ -177,9 +210,9 @@
 import { computed, defineAsyncComponent, shallowRef, watchEffect, type Component } from 'vue'
 import { useHead } from '@unhead/vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute } from 'vue-router'
-import { SelectButton } from 'vael-ui'
-import { PhArrowRight, PhTextbox } from '@phosphor-icons/vue'
+import { RouterLink, useRoute } from 'vue-router'
+import { Card, SelectButton } from 'vael-ui'
+import { PhArrowRight, PhChartBar, PhTextbox } from '@phosphor-icons/vue'
 import { layoutNext } from '../layoutNext'
 import componentMeta from '../generated/component-meta.json'
 import demoManifest from '../generated/demo-manifest.json'
@@ -198,8 +231,10 @@ import PropsPlayground from '../playground/PropsPlayground.vue'
 import ConfigProviderPlayground from '../playground/ConfigProviderPlayground.vue'
 import ToasterPlayground from '../playground/ToasterPlayground.vue'
 import TimelinePlayground from '../playground/TimelinePlayground.vue'
+import ChartPlayground from '../playground/ChartPlayground.vue'
 import type { ComponentMetaEntry, DemoManifestEntry } from '../types'
 import { categoryOf } from '../taxonomy'
+import { importCode } from '../importCode'
 import { pairedComposables } from '../pairedComposables'
 import { pairedComponentOf } from '../composablesTaxonomy'
 import { defaultVariant } from '../preferences'
@@ -271,6 +306,10 @@ const category = computed(() => {
   return key ? t(`taxonomy.${key}`) : undefined
 })
 const description = computed(() => describe(name.value))
+const PROVIDER_GUIDES = [
+  { key: 'providerTheming', route: 'theming-overview' },
+  { key: 'providerMotion', route: 'motion-overview' },
+] as const
 // Form fields only: not a calendar or a tree, which are rarely a form's value.
 const formHint = computed(
   () =>
@@ -331,7 +370,7 @@ const manifestEntry = computed(
 )
 const installCode = computed(() => {
   const pkg = defaultVariant.value === 'vapor' ? 'vael-ui/vapor' : 'vael-ui'
-  return `import { ${name.value} } from '${pkg}'`
+  return importCode([name.value], pkg)
 })
 
 // Cached per example id (already a unique path, e.g. "Sortable/DragToReorder"
@@ -509,6 +548,13 @@ const tocLinks = computed(() => [
 .component-page-layout--next .description,
 .component-page-layout--next .page-note {
   max-inline-size: 46rem;
+}
+
+.provider-guides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0.75rem;
+  margin-block: 0.75rem 1.5rem;
 }
 
 /* A form control's pointer to vael-form: its own line, a quiet pill, so it reads as a way out

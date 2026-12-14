@@ -45,6 +45,9 @@ const isOn = (value: unknown) => value === true || value === 'true' || value ===
 /** Whether `required` was set on the control itself (not a Field's), so a native submit checks it. */
 export const nativeRequired = (attrs: Record<string, unknown>) => isOn(attrs.required)
 
+/** The `form` attribute set on the control, for the native inputs that post or check it. */
+export const formAttr = (attrs: Record<string, unknown>) => attrs.form as string | undefined
+
 export function useFieldControl(options: UseFieldControlOptions = {}): UseFieldControlReturn {
   const ctx = inject(fieldKey, undefined)
   const ownId = useId()

@@ -17,8 +17,11 @@ import { computed, nextTick, onMounted, provide, reactive, useTemplateRef, watch
 import Dialog from '../Dialog/Dialog.vue'
 import { dialogRefKey, forgetIfRefused } from '../../composables/useDialogService'
 import type { DynamicDialogEntry } from '../../composables/useDialogService'
+import { provideOwnerScope } from '../../composables/ownerScope'
 
 const props = defineProps<{ entry: DynamicDialogEntry }>()
+// Only this opener's scoped CSS reaches the panel: the host is shared.
+provideOwnerScope(() => props.entry.scopeIds)
 
 const dialogInstance = useTemplateRef('dialog')
 const panelEl = computed(() => dialogInstance.value?.panelEl ?? null)

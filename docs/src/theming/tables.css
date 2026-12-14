@@ -1,0 +1,23 @@
+/* The Theming chapters' tables, as the other guides draw theirs. */
+.theming-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  margin-top: 1rem;
+  margin-bottom: 2rem;
+}
+.theming-table th,
+.theming-table td {
+  text-align: left;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--ui-border);
+  vertical-align: top;
+}
+.theming-table thead th {
+  color: var(--ui-text-muted);
+  font-weight: 600;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  background: var(--ui-muted);
+}

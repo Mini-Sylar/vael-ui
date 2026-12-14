@@ -135,3 +135,33 @@ test('a trigger slot that swaps to a different button gets aria-expanded and ari
     expect(b.getAttribute('aria-controls')).toBeTruthy()
   })
 })
+
+test('Collapsible with no trigger slot renders no trigger element', async () => {
+  const screen = await render(Collapsible, { props: { open: true }, slots: { default: 'Body' } })
+  expect(screen.container.querySelector('.ui-collapsible-trigger')).toBeNull()
+  expect(screen.container.querySelector('.ui-collapsible-body')!.textContent).toBe('Body')
+})
+
+test('a trigger whose label never changes still follows open and disabled', async () => {
+  const open = ref(false)
+  const disabled = ref(false)
+  await render(() =>
+    h(
+      Collapsible as never,
+      {
+        open: open.value,
+        'onUpdate:open': (value: boolean) => (open.value = value),
+        disabled: disabled.value,
+      },
+      { trigger: () => h('button', { type: 'button' }, 'Details'), default: () => 'Body' },
+    ),
+  )
+  const trigger = page.getByRole('button', { name: 'Details' })
+  await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
+  open.value = true
+  await expect.element(trigger).toHaveAttribute('aria-expanded', 'true')
+  await trigger.click()
+  await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
+  disabled.value = true
+  await expect.element(trigger).toHaveAttribute('aria-disabled', 'true')
+})

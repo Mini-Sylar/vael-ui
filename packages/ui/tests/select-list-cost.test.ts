@@ -33,7 +33,14 @@ for (const [name, Component] of [
     // Its label and nothing else: no placing style, no comment or anchor nodes, no tick.
     expect(plain.filter((option) => option.childNodes.length !== 1)).toEqual([])
     expect(plain.filter((option) => option.getAttribute('style'))).toEqual([])
-    expect(document.querySelectorAll('.ui-select-option-check')).toHaveLength(1)
+    // The one tick is CSS on the picked row; a row a pick can't reach styles none.
+    const tick = (option: Element) => getComputedStyle(option, '::after')
+    expect(tick(options()[3]!).opacity).toBe('1')
+    const reachable = (option: Element) => option.matches(':hover, [data-tick]')
+    expect(plain.filter((option) => !reachable(option) && tick(option).content !== 'none')).toEqual(
+      [],
+    )
+    expect(plain.filter((option) => reachable(option) && tick(option).opacity !== '0')).toEqual([])
   })
 
   test(`${name}: a closed one mounts no Teleport`, async () => {
@@ -167,20 +174,60 @@ test('a tick shows at once on open, draws in on a pick, and fades on an unpick',
   )
   await screen.getByRole('combobox').click()
   await vi.waitFor(() => expect(options()).toHaveLength(8))
-  const tick = (index: number) => options()[index]!.querySelector('.ui-select-option-check')
+  const tick = (index: number) => getComputedStyle(options()[index]!, '::after')
+  const moving = (index: number) =>
+    document
+      .getAnimations()
+      .some(
+        (a) =>
+          (a.effect as KeyframeEffect).target === options()[index] &&
+          (a.effect as KeyframeEffect).pseudoElement === '::after',
+      )
   // There as the list opens: no entrance.
-  expect(tick(1)).not.toBeNull()
-  expect(tick(1)!.classList.contains('ui-tick-enter-active')).toBe(false)
+  expect(tick(1).opacity).toBe('1')
+  expect(moving(1)).toBe(false)
   // Picked on a row already showing: it draws in.
-  options()[4]!.click()
-  await nextTick()
-  expect(tick(4)!.classList.contains('ui-tick-enter-active')).toBe(true)
-  await vi.waitFor(() => expect(tick(4)!.classList.contains('ui-tick-enter-active')).toBe(false))
+  await userEvent.click(options()[4]!)
+  await frames()
+  expect(moving(4)).toBe(true)
+  await vi.waitFor(() => expect(moving(4)).toBe(false))
+  expect(tick(4).opacity).toBe('1')
   // Unpicked: it fades out before it goes.
-  options()[4]!.click()
-  await nextTick()
-  expect(tick(4)!.classList.contains('ui-tick-leave-active')).toBe(true)
-  await vi.waitFor(() => expect(tick(4)).toBeNull())
+  await userEvent.click(options()[4]!)
+  await frames()
+  expect(moving(4)).toBe(true)
+  expect(Number(tick(4).opacity)).toBeGreaterThan(0)
+  await vi.waitFor(() => expect(tick(4).opacity).toBe('0'))
+})
+
+test('a pick from the keyboard draws the tick in, and the highlight styles no tick', async () => {
+  const value = shallowRef<number[]>([])
+  const screen = await render(() =>
+    h(Select as never, {
+      items: items.slice(0, 8),
+      multiple: true,
+      modelValue: value.value,
+      'onUpdate:modelValue': (next: number[]) => (value.value = next),
+      'aria-label': 'x',
+    }),
+  )
+  await screen.getByRole('combobox').click()
+  await vi.waitFor(() => expect(options()).toHaveLength(8))
+  await userEvent.keyboard('{ArrowDown}{ArrowDown}')
+  const row = document.querySelector('[role="option"][data-active]')!
+  expect(row.matches(':hover')).toBe(false)
+  expect(getComputedStyle(row, '::after').content).toBe('none')
+  await userEvent.keyboard('{Enter}')
+  await frames()
+  expect(
+    document
+      .getAnimations()
+      .some(
+        (a) =>
+          (a.effect as KeyframeEffect).target === row &&
+          (a.effect as KeyframeEffect).pseudoElement === '::after',
+      ),
+  ).toBe(true)
 })
 
 for (const [name, Component, selector] of [

@@ -230,7 +230,7 @@ export interface ToastFn extends ToastCall {
 }
 
 // Sonner-style imperative API: callable anywhere, no context needed.
-export const toast = Object.assign(
+export const toast = /* @__PURE__ */ Object.assign(
   (title: string, options?: ToastOptions) => pushToast(title, options),
   {
     success: (title: string, options?: ToastOptions) =>

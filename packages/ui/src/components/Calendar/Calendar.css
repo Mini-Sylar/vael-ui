@@ -9,7 +9,8 @@
     /* Border-box, so max-inline-size: 100% includes the padding: a narrow panel or phone screen
        can't push the calendar, and its last arrow, past the edge. */
     box-sizing: border-box;
-    inline-size: max-content;
+    /* Fit-content, not max-content: in a grid column the months wrap instead of widening it. */
+    inline-size: fit-content;
     max-inline-size: 100%;
   }
   /* Several months: each labels itself, and the arrows sit on that label row at the outer edges. */
@@ -104,8 +105,8 @@
     cursor: pointer;
     transition:
       transform var(--ui-duration-press) var(--ui-ease-out),
-      background-color var(--ui-duration-press) ease,
-      color var(--ui-duration-press) ease;
+      background-color var(--ui-color-fade, var(--ui-duration-press)) ease,
+      color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   @media (hover: hover) and (pointer: fine) {
     .ui-calendar-nav:hover:not([aria-disabled='true']) {
@@ -151,7 +152,7 @@
     cursor: pointer;
     transition:
       transform var(--ui-duration-press) var(--ui-ease-out),
-      background-color var(--ui-duration-press) ease;
+      background-color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   @media (hover: hover) and (pointer: fine) {
     .ui-calendar-label--button:hover {
@@ -233,8 +234,8 @@
     font-size: calc(var(--ui-font-size) * 0.8125);
     cursor: pointer;
     transition:
-      background-color var(--ui-duration-press) ease,
-      color var(--ui-duration-press) ease,
+      background-color var(--ui-color-fade, var(--ui-duration-press)) ease,
+      color var(--ui-color-fade, var(--ui-duration-press)) ease,
       transform var(--ui-duration-press) var(--ui-ease-out),
       border-radius var(--ui-duration-press) var(--ui-ease-out);
   }
@@ -398,8 +399,8 @@
     font-size: calc(var(--ui-font-size) * 0.8125);
     cursor: pointer;
     transition:
-      background-color var(--ui-duration-press) ease,
-      color var(--ui-duration-press) ease;
+      background-color var(--ui-color-fade, var(--ui-duration-press)) ease,
+      color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   .ui-calendar-month-cell:focus-visible,
   .ui-calendar-year-cell:focus-visible {

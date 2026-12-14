@@ -4,6 +4,7 @@
     ref="speedDialRef"
     v-model:open="open"
     aria-label="Actions"
+    style="margin: 240px"
     :items="items"
     :direction="direction"
     :open-on="openOn"

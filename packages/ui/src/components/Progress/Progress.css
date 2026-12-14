@@ -24,7 +24,7 @@
   .ui-progress-track {
     position: relative;
     overflow: hidden;
-    border-radius: 9999px;
+    border-radius: calc(var(--ui-radius) * 1000);
     background: var(--ui-muted);
   }
   .ui-progress--sm .ui-progress-track {
@@ -33,7 +33,7 @@
   .ui-progress--md .ui-progress-track {
     block-size: 0.5rem;
   }
-  /* One value scales a full-width fill, so a change costs no layout. Stacked segments are flex
+  /* One value slides a full-width fill in, so a change costs no layout and a pattern isn't stretched. Stacked segments are flex
      boxes instead, so a gap between them and pill ends are a plain `ui` override; they shrink to fit it. Segments without
      a color step down from the bar's. */
   /* --ui-progress-paint, so a segment's own `color` (set inline) reaches a bar's background and a
@@ -53,13 +53,13 @@
     inset-inline-start: 0;
     inline-size: 100%;
     border-radius: inherit;
-    transform-origin: 0 50%;
-    scale: calc(var(--ui-progress-scale, 0)) 1;
+    translate: calc((var(--ui-progress-scale, 0) - 1) * var(--ui-progress-dir, 100%)) 0;
 
-    transition: scale var(--ui-duration-press) var(--ui-ease-out);
+    transition: translate var(--ui-duration-press) var(--ui-ease-out);
   }
-  .ui-progress-track:dir(rtl) .ui-progress-fill {
-    transform-origin: 100% 50%;
+  /* From the other side, through a variable so a ring's or a stacked bar's `translate: none` still wins. */
+  .ui-progress-track:dir(rtl) {
+    --ui-progress-dir: -100%;
   }
   .ui-progress--stacked .ui-progress-track {
     display: flex;
@@ -70,7 +70,7 @@
     flex: 0 1 auto;
     min-inline-size: 0;
     inline-size: calc(var(--ui-progress-scale, 0) * 100%);
-    scale: none;
+    translate: none;
     border-radius: 0;
     transition: inline-size var(--ui-duration-press) var(--ui-ease-out);
   }
@@ -81,7 +81,7 @@
   }
   .ui-progress[data-state='indeterminate'] .ui-progress-fill {
     inline-size: 40%;
-    scale: 1 1;
+    translate: 0 0;
     transition: none;
 
     animation: ui-progress-sweep 1.5s linear infinite;
@@ -136,7 +136,7 @@
   .ui-progress--ring .ui-progress-fill {
     position: static;
     inline-size: auto;
-    scale: none;
+    translate: none;
     background: none;
     stroke: var(--ui-progress-paint);
     stroke-dasharray: calc(var(--ui-progress-scale, 0) * 100) 200;
@@ -240,7 +240,6 @@
     }
     .ui-progress[data-state='indeterminate'] .ui-progress-fill {
       inline-size: 100%;
-      scale: 1 1;
       translate: 0 0;
       animation: ui-pulse var(--ui-duration-pulse) ease-in-out infinite;
     }

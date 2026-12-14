@@ -1,6 +1,7 @@
 import { computed, shallowRef, toValue, watch } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { ElRef } from './dom'
+import { stepFrom } from './stepMath'
 
 /** 15deg-per-step mirrors mechanical mouse wheel detent; consumer-overridable. */
 export const DIAL_DEFAULT_DEGREES_PER_STEP = 15
@@ -53,21 +54,12 @@ export function useDial(model: Ref<number>, options: UseDialOptions): UseDialRet
     return toValue(options.disabled) ?? false
   }
 
-  function decimalsOf(s: number): number {
-    return (s.toString().split('.')[1] ?? '').length
-  }
-
-  function setValue(raw: number) {
-    const s = step()
-    let next = raw
+  function setValue(next: number) {
     const lo = min()
     const hi = max()
     if (lo !== undefined) next = Math.max(lo, next)
     if (hi !== undefined) next = Math.min(hi, next)
-    // Fix float drift (0.1 + 0.2).
-    const decimals = decimalsOf(s)
-    const clean = decimals > 0 ? Number(next.toFixed(decimals)) : next
-    if (clean !== model.value) model.value = clean
+    if (next !== model.value) model.value = next
   }
 
   const fraction = computed<number | undefined>(() => {
@@ -118,7 +110,7 @@ export function useDial(model: Ref<number>, options: UseDialOptions): UseDialRet
     const wholeSteps = Math.trunc(pendingStepFraction)
     if (wholeSteps !== 0) {
       pendingStepFraction -= wholeSteps
-      setValue(model.value + wholeSteps * step())
+      setValue(stepFrom(model.value, wholeSteps, step()))
     }
   }
 
@@ -174,7 +166,7 @@ export function useDial(model: Ref<number>, options: UseDialOptions): UseDialRet
   )
 
   function stepValue(steps: number) {
-    setValue(model.value + steps * step())
+    setValue(stepFrom(model.value, steps, step()))
     // Keep visual rotation synced with value.
     rotationDeg.value += steps * degreesPerStep()
     options.onCommit?.()

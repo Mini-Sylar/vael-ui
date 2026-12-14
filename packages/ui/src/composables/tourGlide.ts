@@ -39,13 +39,3 @@ export function glideOf(
   const { duration, easing } = resolveTiming(el, timing)
   return { duration, easing }
 }
-
-/** Eases 0–1 progress by any CSS easing (springs' `linear()` included), via a paused animation. */
-export function easingFn(easing: string): (p: number) => number {
-  const effect = new KeyframeEffect(null, null, { duration: 1000, easing, fill: 'both' })
-  const clock = new Animation(effect, document.timeline)
-  return (p) => {
-    clock.currentTime = p * 1000
-    return effect.getComputedTiming().progress ?? p
-  }
-}

@@ -93,8 +93,8 @@
       inset-block-start var(--ui-duration-press) var(--ui-ease-out),
       translate var(--ui-duration-press) var(--ui-ease-out),
       scale var(--ui-duration-press) var(--ui-ease-out),
-      color var(--ui-duration-press) ease,
-      background-color var(--ui-duration-press) ease;
+      color var(--ui-color-fade, var(--ui-duration-press)) ease,
+      background-color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   /* Anchored to the control's top edge (inset 0 + -50% translate), not a fixed rem offset — the label's midline lands exactly on the border for every control height, sm through lg. */
   .ui-field[data-placement='float'][data-focused] .ui-field-label,
@@ -241,7 +241,7 @@
     color: var(--ui-field-cell-color, var(--ui-text-muted));
     font-size: var(--ui-field-cell-font-size, calc(var(--ui-font-size) * 0.875));
     white-space: nowrap;
-    transition: border-color var(--ui-duration-press) ease;
+    transition: border-color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   .ui-field[data-joined]:has(.ui-textarea) :is(.ui-field-prepend, .ui-field-append),
   .ui-field[data-attached]:has(.ui-textarea) .ui-field-label {

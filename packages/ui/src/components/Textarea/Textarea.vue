@@ -9,7 +9,7 @@
     :data-multiline="isMultiline || undefined"
     @mousedown="onFrameMousedown"
   >
-    <span v-if="$slots.start" :class="startPart.class" :style="startPart.style"
+    <span v-if="$slots.start" :class="uiParts.start.class" :style="uiParts.start.style"
       ><slot name="start"
     /></span>
     <!-- Vapor bug: :readonly="readonly || undefined" prevents `false` from rendering as attribute -->
@@ -17,8 +17,8 @@
       ref="textareaEl"
       :id="fieldControl.id"
       v-bind="restAttrs"
-      :class="textareaPart.class"
-      :style="[textareaStyle, textareaPart.style]"
+      :class="uiParts.textarea.class"
+      :style="[textareaStyle, uiParts.textarea.style]"
       :value="modelValue"
       :placeholder="placeholder"
       :disabled="isDisabled"
@@ -35,6 +35,7 @@
     />
     <span
       v-if="$slots.display"
+      :ref="overlay.track"
       class="ui-textarea-display"
       :style="overlay.style.value"
       aria-hidden="true"
@@ -51,15 +52,20 @@
         />{{ '\u200b' }}</span
       >
     </span>
-    <span v-if="$slots.end" :class="endPart.class" :style="endPart.style"><slot name="end" /></span>
+    <span v-if="$slots.end" :class="uiParts.end.class" :style="uiParts.end.style"
+      ><slot name="end"
+    /></span>
     <div v-if="$slots['bottom-start'] || $slots['bottom-end']" :class="bottomClass">
       <span
         v-if="$slots['bottom-start']"
-        :class="bottomStartPart.class"
-        :style="bottomStartPart.style"
+        :class="uiParts.bottomStart.class"
+        :style="uiParts.bottomStart.style"
         ><slot name="bottom-start"
       /></span>
-      <span v-if="$slots['bottom-end']" :class="bottomEndPart.class" :style="bottomEndPart.style"
+      <span
+        v-if="$slots['bottom-end']"
+        :class="uiParts.bottomEnd.class"
+        :style="uiParts.bottomEnd.style"
         ><slot name="bottom-end"
       /></span>
     </div>
@@ -71,6 +77,8 @@
   with JavaScript fallback (Firefox); no style conflicts with fallback blockSize.
 -->
 <script setup lang="ts">
+import type { TextareaAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
 import './Textarea.css'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
@@ -90,46 +98,57 @@ import type { TextareaMotion } from '../../motion/types'
 
 defineOptions({ inheritAttrs: false })
 
-/** Textarea value. Supports the `.trim` and `.lazy` modifiers. @default '' */
-const [modelValue, modifiers] = defineModel<string>({ default: '' })
-
 const rawProps = withDefaults(
-  defineProps<{
-    /** Control size. @default 'md' */
-    size?: 'sm' | 'md' | 'lg'
-    /**
-     * Disables the textarea and blocks interaction. A disabled parent Field also disables it.
-     * @default false
-     */
-    disabled?: boolean
-    /** Makes the value read-only while keeping it focusable and selectable. @default false */
-    readonly?: boolean
-    /** Standalone override; ORed with the nearest Field's `error` state. @default false */
-    invalid?: boolean
-    /** Text shown while the textarea is empty. */
-    placeholder?: string
-    /** Native `rows` attribute; also sets the auto-grow minimum. @default 3 */
-    rows?: number
-    /** Grows the textarea to fit its content. @default false */
-    autoGrow?: boolean
-    /** Maximum rows `autoGrow` grows to; unset means no cap. */
-    maxRows?: number
-    /**
-     * How it moves: its appearance (`{ initial: { root: { opacity: 0, y: 4 } } }`) and its states
-     * (`{ states: { invalid: { root: { x: [0, -6, 6, 0] } } } }`). `false` turns its own animation
-     * off.
-     */
-    motion?: TextareaMotion
-    /** Class and style overrides for each part. */
-    ui?: Partial<{
-      root: UiPartValue
-      textarea: UiPartValue
-      start: UiPartValue
-      end: UiPartValue
-      bottomStart: UiPartValue
-      bottomEnd: UiPartValue
-    }>
-  }>(),
+  defineProps<
+    {
+      /** Control size. @default 'md' */
+      size?: 'sm' | 'md' | 'lg'
+      /** `'ghost'` drops the frame's border and background, like Input's, for a field inline in a row
+       * or card; hover fills it and focus brings the border back. `'plain'` drops the whole frame
+       * (border, background, padding, hover and focus ring), for a field inside your own frame;
+       * keyboard focus still rings the textarea itself. @default 'outline' */
+      variant?: 'outline' | 'ghost' | 'plain'
+      /**
+       * Disables the textarea and blocks interaction. A disabled parent Field also disables it.
+       * @default false
+       */
+      disabled?: boolean
+      /** Makes the value read-only while keeping it focusable and selectable. @default false */
+      readonly?: boolean
+      /** Standalone override; ORed with the nearest Field's `error` state. @default false */
+      invalid?: boolean
+      /** Text shown while the textarea is empty. */
+      placeholder?: string
+      /** Native `rows` attribute; also sets the auto-grow minimum. @default 3 */
+      rows?: number
+      /** Grows the textarea to fit its content. @default false */
+      autoGrow?: boolean
+      /** Maximum rows `autoGrow` grows to; unset means no cap. */
+      maxRows?: number
+      /**
+       * How it moves: its appearance (`{ initial: { root: { opacity: 0, y: 4 } } }`) and its states
+       * (`{ states: { invalid: { root: { x: [0, -6, 6, 0] } } } }`). `false` turns its own animation
+       * off.
+       */
+      motion?: TextareaMotion
+      /** Class and style overrides for each part. */
+      ui?: Partial<{
+        root: UiPartValue
+        textarea: UiPartValue
+        start: UiPartValue
+        end: UiPartValue
+        bottomStart: UiPartValue
+        bottomEnd: UiPartValue
+      }>
+    } & {
+      /** Textarea value. Supports the `.trim` and `.lazy` modifiers. @default '' */
+      modelValue?: string
+      /** Read to tell a `v-model` from a starting value. */
+      'onUpdate:modelValue'?: (value: string) => void
+      /** Set by `v-model.trim` and `v-model.lazy`. */
+      modelModifiers?: { trim?: true; lazy?: true }
+    } & /* @vue-ignore */ TextareaAttrs<'disabled' | 'placeholder' | 'readonly' | 'rows' | 'size'>
+  >(),
   {
     disabled: false,
     readonly: false,
@@ -140,6 +159,17 @@ const rawProps = withDefaults(
     motion: undefined,
   },
 )
+const emit = defineEmits<{
+  /** Fires when `modelValue` changes (`v-model`). */
+  'update:modelValue': [value: string]
+}>()
+const modelValue = useModelProp<string>(
+  rawProps,
+  'modelValue',
+  (value) => emit('update:modelValue', value),
+  () => '',
+)
+const modifiers = rawProps.modelModifiers ?? {}
 const props = withProviderDefaults(rawProps, { size: 'md' })
 
 defineSlots<{
@@ -294,7 +324,7 @@ const parts = useStateMotion({
 })
 const slots = useSlots()
 const hasSlot = useSlotPresence(slots)
-const overlay = useTextOverlay(textareaEl, root, () => hasSlot('display'), { multiline: true })
+const overlay = useTextOverlay(textareaEl, root, { multiline: true })
 const cx = useClassMerge()
 const themedUi = useThemedUi(
   (theme) => theme.textarea,
@@ -307,6 +337,7 @@ const rootClass = computed(() =>
   cx(
     'ui-textarea',
     `ui-textarea--${props.size}`,
+    `ui-textarea--${props.variant ?? 'outline'}`,
     isDisabled.value && 'ui-textarea--disabled',
     props.autoGrow && 'ui-textarea--auto-grow',
     rootSplit.value.class,
@@ -314,16 +345,18 @@ const rootClass = computed(() =>
   ),
 )
 const rootStyle = computed(() => rootSplit.value.style)
-const textareaPart = computed(() => resolveUiPart(cx, themedUi()?.textarea, 'ui-textarea-el'))
-const startPart = computed(() => resolveUiPart(cx, themedUi()?.start, 'ui-textarea-start'))
-const endPart = computed(() => resolveUiPart(cx, themedUi()?.end, 'ui-textarea-end'))
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    textarea: resolveUiPart(cx, ui?.textarea, 'ui-textarea-el'),
+    start: resolveUiPart(cx, ui?.start, 'ui-textarea-start'),
+    end: resolveUiPart(cx, ui?.end, 'ui-textarea-end'),
+    bottomStart: resolveUiPart(cx, ui?.bottomStart, 'ui-textarea-bottom-start'),
+    bottomEnd: resolveUiPart(cx, ui?.bottomEnd, 'ui-textarea-bottom-end'),
+  }
+})
 const bottomClass = computed(() => cx('ui-textarea-bottom'))
-const bottomStartPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.bottomStart, 'ui-textarea-bottom-start'),
-)
-const bottomEndPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.bottomEnd, 'ui-textarea-bottom-end'),
-)
 
 defineExpose({
   /** Root element (the frame around the textarea). */

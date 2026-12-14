@@ -179,3 +179,15 @@ test('Escape closes the submenu first, then the parent menu on a second press', 
   await userEvent.keyboard('{Escape}')
   await expect.element(screen.getByTestId('open-state')).toHaveTextContent('closed')
 })
+
+test('a submenu opened by hover leaves focus on its row; the keyboard still moves in with ArrowRight', async () => {
+  const screen = await render(MenuSubmenuFixture)
+  await screen.getByTestId('trigger').click()
+  await vi.waitFor(() => expect(focusedText()).toBe('Cut'))
+  await screen.getByRole('menuitem', { name: 'Share' }).hover()
+  await vi.waitFor(() => expect(menuItemByText('Copy Link')).not.toBeNull(), { timeout: 1000 })
+  await new Promise((r) => setTimeout(r, 300))
+  expect(focusedText()).toBe('Share')
+  await userEvent.keyboard('{ArrowRight}')
+  await vi.waitFor(() => expect(focusedText()).toBe('Copy Link'))
+})

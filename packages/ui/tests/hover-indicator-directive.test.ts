@@ -96,3 +96,51 @@ test("a ConfigProvider's motion off moves it at once, as in vael-ui's own lists"
   await vi.waitFor(() => expect(indicator()!.style.translate).toBe('0px 64px'))
   expect(indicator()!.style.transitionDuration).toBe('0ms')
 })
+
+test('mounting a list reads no style: whether it scrolls is asked on the first highlight', async () => {
+  const original = window.getComputedStyle
+  const asked: Element[] = []
+  window.getComputedStyle = function (el: Element, pseudo?: string | null) {
+    if ((el as HTMLElement).classList?.contains('mount-list')) asked.push(el)
+    return original.call(window, el, pseudo)
+  } as typeof window.getComputedStyle
+  try {
+    await render({
+      render: () =>
+        withDirectives(
+          h('ul', { class: 'mount-list' }, [
+            h('li', { class: 'row' }, 'One'),
+            h('li', { class: 'row' }, 'Two'),
+          ]),
+          [[vHoverIndicator, '.row']],
+        ),
+    })
+    await nextTick()
+    expect(asked).toEqual([])
+  } finally {
+    window.getComputedStyle = original
+  }
+})
+
+test('rows glide as long as a MenuList’s; items side by side keep the short glide', async () => {
+  const screen = await render(listOf(() => '.row'))
+  const duration = () => getComputedStyle(indicator()!).transitionDuration.split(', ')[0]
+  expect(duration()).toBe('0.2s')
+  screen.unmount()
+  await render(listOf(() => ({ itemSelector: '.row', orientation: 'horizontal' })))
+  expect(list().classList.contains('ui-hover-list--inline')).toBe(true)
+  expect(duration()).toBe('0.12s')
+})
+
+test('the highlight stays hidden until the first hover, so a ring of your own never shows as a dot', async () => {
+  // Off where the rows will be: an earlier test leaves the pointer over its list.
+  const away = document.body.appendChild(document.createElement('div'))
+  away.style.cssText = 'position: fixed; right: 0; bottom: 0; width: 20px; height: 20px'
+  await userEvent.hover(away)
+  away.remove()
+  const screen = await render(listOf(() => ({ itemSelector: '.row', class: 'ring' })))
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  expect(getComputedStyle(indicator()!).opacity).toBe('0')
+  await userEvent.hover(screen.getByText('Two'))
+  await vi.waitFor(() => expect(getComputedStyle(indicator()!).opacity).toBe('1'))
+})

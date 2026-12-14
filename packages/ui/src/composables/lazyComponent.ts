@@ -19,6 +19,7 @@ const parts = new Map<string, LazyComponent<unknown>>()
 /**
  * @internal `create` makes the async wrapper, in the component's own file: `defineAsyncComponent`
  * there is Vapor's in the Vapor build. `name` keeps one per build; every instance gets the same one.
+ * Its loader must come from module scope: one made in a setup keeps that instance alive for good.
  */
 export function lazyComponent<T>(name: string, create: () => T): LazyComponent<T> {
   const known = parts.get(name)

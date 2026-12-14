@@ -18,9 +18,9 @@ test('SSR renders the theme <style> in place, with nothing teleported to <head>'
   const ctx: SSRContext = {}
   const html = await renderToString(createSSRApp(Root), ctx)
 
-  expect(html).toMatch(/<style>\[data-ui-theme~='[^']+'\] \{ --ui-primary: #6366f1;/)
+  expect(html).toMatch(/<style[^>]*>\[data-ui-theme~='[^']+'\] \{ --ui-primary: #6366f1;/)
   // The style sits before the scope wrapper, inside the app's own markup.
-  expect(html.indexOf('<style>')).toBeLessThan(html.indexOf('data-ui-theme='))
+  expect(html.indexOf('<style')).toBeLessThan(html.indexOf('data-ui-theme='))
   expect(ctx.teleports ?? {}).toEqual({})
 })
 
@@ -52,4 +52,19 @@ test('the server markup hydrates without mismatches and the theme applies', asyn
   const button = host.querySelector('[data-testid="ssr-button"]')!
   // The box is painted by the button's ::before layer.
   expect(getComputedStyle(button, '::before').backgroundColor).toBe('rgb(99, 102, 241)')
+})
+
+test('hydrating keeps the server’s part styles until their chunk has loaded', async () => {
+  const Parts = () =>
+    h(ConfigProvider, { theme: { button: { root: { borderRadius: '999px' } } } }, () =>
+      h(Button, { 'data-testid': 'ssr-button' }, () => 'Save'),
+    )
+  host = document.createElement('div')
+  host.innerHTML = await renderToString(createSSRApp(Parts))
+  document.body.append(host)
+  const button = host.querySelector('[data-testid="ssr-button"]')!
+  expect(getComputedStyle(button).borderRadius).toBe('999px')
+  createSSRApp(Parts).mount(host)
+  // Straight after hydration, before the chunk's promise can settle.
+  expect(getComputedStyle(button).borderRadius).toBe('999px')
 })

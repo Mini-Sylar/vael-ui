@@ -24,6 +24,11 @@
     border-radius: inherit;
     overflow: hidden;
   }
+  /* Fully under the row: nothing of it shows, not even the hairline a sub-pixel row edge or a
+     rounded corner lets through. Still there for focus, which reveals it. */
+  .ui-swipe-reveal-actions[data-shut] {
+    opacity: 0;
+  }
   .ui-swipe-reveal-actions[data-side='trailing'] {
     inset-inline-end: 0;
     border-start-start-radius: 0;
@@ -59,9 +64,12 @@
   .ui-swipe-reveal-content {
     position: relative;
     z-index: 1;
-    background: var(--ui-surface);
     touch-action: pan-y;
     cursor: grab;
+  }
+  /* Opaque only while moved, to cover the actions; at rest the host's hover or selection shows. */
+  .ui-swipe-reveal[data-revealed] > .ui-swipe-reveal-content {
+    background: var(--ui-surface);
   }
   .ui-swipe-reveal[data-dragging] .ui-swipe-reveal-content {
     cursor: grabbing;

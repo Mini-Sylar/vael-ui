@@ -42,6 +42,7 @@ const importLine = (names) =>
   fence(
     importCode(names)
       .replace(/'vael-ui'$/gm, "'vael-ui' // or 'vael-ui/vapor'")
+      .replace(/'vael-ui\/chart'$/gm, "'vael-ui/chart' // or 'vael-ui/vapor/chart'")
       .replace(/(\{ vAnimate \} from 'vael-ui\/motion')$/m, '$1 // Vapor: vAnimateVapor'),
     'ts',
   )
@@ -92,6 +93,15 @@ function composableMarkdown(name, content, summary, level = 1) {
       ? stripDemoProse(readFileSync(demo, 'utf8'))
       : undefined)
   if (example) parts.push(`${h}# Example`, fence(example, sfcOrTs(example)))
+  for (const topic of content.sections ?? []) {
+    // Its snippet, else the source of the demos the page shows for it.
+    const demos = (topic.examples ?? [])
+      .map((id) => join(DEMOS_DIR, `${id}.vue`))
+      .filter((file) => existsSync(file))
+      .map((file) => stripDemoProse(readFileSync(file, 'utf8')))
+    const code = topic.code ? [topic.code] : demos
+    parts.push(`${h}# ${topic.title}`, topic.text, ...code.map((c) => fence(c, sfcOrTs(c))))
+  }
   parts.push(`${h}# Parameters`, table(content.params, { withDefault: true }).trim())
   parts.push(`${h}# Returns`, table(content.returns).trim())
   return parts.filter(Boolean).join('\n\n')
@@ -154,6 +164,11 @@ function proseMarkdown(html, origin) {
       .replace(/\n{3,}/g, '\n\n')
       .trim()
       .split('\n\n')
+      // A page starts at its title: an eyebrow or a hero's art above it isn't content.
+      .filter((block, i, blocks) => {
+        const title = blocks.findIndex((b) => b.startsWith('# '))
+        return title < 0 || i >= title
+      })
       // A heading whose section was only a live widget: nothing under it before the next one.
       .filter((block, i, blocks) => {
         const level = block.match(/^(#{2,6}) /)?.[1].length
@@ -174,7 +189,8 @@ function routesUnder(dist, dir, first) {
     const next = readFileSync(html(route), 'utf8').match(
       /<a href="([^"]+)" class="docs-pager-link docs-pager-link--next/,
     )?.[1]
-    route = next?.startsWith(`/${dir}`) ? next : undefined
+    // Without its trailing slash, as the folder walk below names it.
+    route = next?.startsWith(`/${dir}`) ? next.replace(/\/$/, '') : undefined
   }
   const rest = []
   const walk = (path, route) => {
@@ -206,10 +222,15 @@ export function writeLlms(site) {
   const add = (section, title, route, markdown, summary = summaryOf(markdown)) =>
     pages.push({ section, title, route, summary: cell(summary), markdown })
 
-  // Prose first, in reading order: getting started, the guides, then the motion guide.
+  // Prose first, in reading order: getting started, the guides, then motion, theming, forms
+  // (vael-form) and Agent UI (vael-agent).
   for (const [section, dir, first] of [
     ['Docs', 'docs', '/docs/getting-started'],
     ['Motion', 'motion', '/motion'],
+    ['Charts', 'charts', '/charts'],
+    ['Theming', 'theming', '/theming'],
+    ['Forms', 'forms', '/forms'],
+    ['Agent UI', 'agent', '/agent'],
   ])
     for (const route of routesUnder(dist, dir, first)) {
       if (SKIP.has(route)) continue
@@ -263,7 +284,7 @@ export function writeLlms(site) {
   const intro = [
     '# vael-ui',
     `> ${messages.home.tagline}`,
-    "Import from `'vael-ui'` (VDOM) or `'vael-ui/vapor'` (Vapor); the props are the same. Motion imports from `'vael-ui/motion'` in both, with `vAnimateVapor` as the Vapor form of `v-animate`. Every page below is Markdown.",
+    "Import from `'vael-ui'` (VDOM) or `'vael-ui/vapor'` (Vapor); the props are the same. Motion imports from `'vael-ui/motion'` in both, with `vAnimateVapor` as the Vapor form of `v-animate`. Chart imports from `'vael-ui/chart'` (`'vael-ui/vapor/chart'`) and needs `@tanstack/charts` installed. Every page below is Markdown.",
   ].join('\n\n')
   const index = [intro]
   for (const section of new Set(pages.map((page) => page.section))) {

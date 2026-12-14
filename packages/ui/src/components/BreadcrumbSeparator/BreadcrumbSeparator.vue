@@ -1,9 +1,15 @@
 <template>
-  <li ref="root" aria-hidden="true" :class="rootPart.class" :style="rootPart.style" v-bind="attrs">
+  <li
+    ref="root"
+    aria-hidden="true"
+    :class="uiParts.root.class"
+    :style="uiParts.root.style"
+    v-bind="attrs"
+  >
     <slot>
       <svg
-        :class="iconPart.class"
-        :style="iconPart.style"
+        :class="uiParts.icon.class"
+        :style="uiParts.icon.style"
         viewBox="0 0 16 16"
         width="14"
         height="14"
@@ -22,6 +28,7 @@
 </template>
 
 <script setup lang="ts">
+import type { ElementAttrs } from '../../attrs'
 import './BreadcrumbSeparator.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
@@ -33,14 +40,16 @@ import { useThemedUi } from '../../theme'
 defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
-const props = defineProps<{
-  /** Class and style overrides for each part. */
-  ui?: Partial<{
-    root: UiPartValue
-    /** The built-in chevron icon. */
-    icon: UiPartValue
-  }>
-}>()
+const props = defineProps<
+  {
+    /** Class and style overrides for each part. */
+    ui?: Partial<{
+      root: UiPartValue
+      /** The built-in chevron icon. */
+      icon: UiPartValue
+    }>
+  } & /* @vue-ignore */ ElementAttrs
+>()
 
 defineSlots<{
   /** Replaces the default chevron icon. */
@@ -53,8 +62,14 @@ const themedUi = useThemedUi(
   (theme) => theme.breadcrumbSeparator,
   () => props.ui,
 )
-const rootPart = computed(() => resolveUiPart(cx, themedUi()?.root, 'ui-breadcrumb-separator'))
-const iconPart = computed(() => resolveUiPart(cx, themedUi()?.icon, 'ui-breadcrumb-separator-icon'))
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    root: resolveUiPart(cx, ui?.root, 'ui-breadcrumb-separator'),
+    icon: resolveUiPart(cx, ui?.icon, 'ui-breadcrumb-separator-icon'),
+  }
+})
 
 defineExpose({
   /** Root element. */

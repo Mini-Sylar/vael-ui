@@ -5,7 +5,7 @@ import type { ComputedRef } from 'vue'
 import { resolveMotion, useMotionStyle } from './context'
 import { stepOut } from './stepOut'
 import type { ResolvedMotion } from './context'
-import type { MotionStyle, MotionTiming, MotionValues, MotionWhere } from './types'
+import type { MotionStyle, MotionTiming, MotionValues, MotionWhere, Spring } from './types'
 import { loading, motionSettingsKey } from './styleKey'
 
 let swapKit: Promise<typeof import('./swap')> | undefined
@@ -53,6 +53,7 @@ export function useSwapMotion(options: SwapMotionOptions): SwapMotionReturn {
       instance: options.motion() as never,
       style: style?.value,
       providerOff: provider?.value.motion === false,
+      appSpring: provider?.value.spring as Spring | undefined,
     }),
     direction: options.direction(),
   }))

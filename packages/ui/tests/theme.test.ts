@@ -207,12 +207,113 @@ test('a scoped theme still reaches a Dialog opened from inside it, despite Dialo
   expect(panelRadius).toBe('4px')
 })
 
-test('theme.button.ui applies app-wide; a local ui prop overrides it per-instance', async () => {
+test('theme.button.ui applies app-wide; a local ui prop adds to it per part', async () => {
   const screen = await render(ThemedUiDefaultsFixture)
 
   await expect.element(screen.getByTestId('inherits')).toHaveClass('from-theme')
   await expect.element(screen.getByTestId('overrides')).toHaveClass('local-override')
-  await expect.element(screen.getByTestId('overrides')).not.toHaveClass('from-theme')
+  await expect.element(screen.getByTestId('overrides')).toHaveClass('from-theme')
+})
+
+test('theme ui and a local ui merge per part: classes through classMerge, styles per property', async () => {
+  const { default: ConfigProvider } =
+    await import('../src/components/ConfigProvider/ConfigProvider.vue')
+  const { default: Button } = await import('../src/components/Button/Button.vue')
+  const { h } = await import('vue')
+  // Drops an earlier `p-*` class, as a Tailwind merger would.
+  const classMerge = (classes: string) =>
+    classes
+      .split(' ')
+      .filter(
+        (c, i, all) => !(c.startsWith('p-') && all.slice(i + 1).some((n) => n.startsWith('p-'))),
+      )
+      .join(' ')
+  const theme = {
+    button: {
+      ui: {
+        root: { class: 'p-2 themed', style: 'color: red; outline-offset: 3px' },
+        label: { style: { color: 'blue', letterSpacing: '1px' } },
+      },
+    },
+  }
+  const screen = await render(() =>
+    h(ConfigProvider, { theme, classMerge }, () => [
+      h(
+        Button,
+        {
+          'data-testid': 'merged',
+          ui: { root: { class: 'p-4', style: { color: 'green' } }, label: 'local-label' },
+        },
+        () => 'Save',
+      ),
+    ]),
+  )
+  const button = screen.getByTestId('merged').element() as HTMLElement
+  expect(button.classList.contains('themed')).toBe(true)
+  expect(button.classList.contains('p-4')).toBe(true)
+  expect(button.classList.contains('p-2')).toBe(false)
+  expect(button.style.color).toBe('green')
+  expect(button.style.outlineOffset).toBe('3px')
+  const label = button.querySelector<HTMLElement>('.ui-button-label')!
+  expect(label.classList.contains('local-label')).toBe(true)
+  expect(label.style.color).toBe('blue')
+  expect(label.style.letterSpacing).toBe('1px')
+})
+
+test('useThemedUi hands back the local ui untouched without a theme, and merges once one is set', async () => {
+  const { useThemedUi, themeKey } = await import('../src/theme')
+  const { classMergerKey } = await import('../src/classes')
+  const { computed, defineComponent, h, provide, shallowRef } = await import('vue')
+  const local = { root: 'mine', label: { class: ['a', { b: true }], style: 'color: red' } }
+  const theme = shallowRef<{ button: { ui: Record<string, unknown> } } | undefined>()
+  let plain!: () => unknown
+  let themed!: () => unknown
+  const Probe = defineComponent({
+    setup() {
+      themed = useThemedUi(
+        (t) => t.button,
+        () => local as never,
+      )
+      return () => null
+    },
+  })
+  const Plain = defineComponent({
+    setup() {
+      plain = useThemedUi(
+        (t) => t.button,
+        () => local as never,
+      )
+      return () => null
+    },
+  })
+  await render(() => h(Plain))
+  await render(
+    defineComponent({
+      setup() {
+        provide(
+          themeKey,
+          computed(() => theme.value as never),
+        )
+        provide(classMergerKey, (classes: string) => `${classes} merged`)
+        return () => h(Probe)
+      },
+    }),
+  )
+  expect(plain()).toBe(local)
+  expect(themed()).toBe(local)
+  theme.value = {
+    button: { ui: { root: { class: 'theirs', style: { margin: '1px' } }, inner: 'x' } },
+  }
+  expect(themed()).toEqual({
+    root: { class: 'theirs mine merged', style: { margin: '1px' } },
+    inner: 'x',
+    label: local.label,
+  })
+  theme.value = { button: { ui: { label: { style: { color: 'blue', padding: '2px' } } } } }
+  expect(themed()).toEqual({
+    root: 'mine',
+    label: { class: 'a b merged', style: { color: 'red', padding: '2px' } },
+  })
 })
 
 test('the seed color survives dark mode instead of reverting to the library default', async () => {
@@ -267,4 +368,39 @@ test('native parts follow the theme: color-scheme is dark with the dark tokens, 
   } finally {
     root.removeAttribute('data-theme')
   }
+})
+
+test('theme contrast colours parse without the DOM, the same on server and client, oklch included', async () => {
+  const { resolveRgb } = await import('../src/theme')
+  expect(resolveRgb('#fc0')).toEqual([255, 204, 0])
+  expect(resolveRgb('rgb(10 20 30)')).toEqual([10, 20, 30])
+  expect(resolveRgb('hsl(0 100% 50%)').map(Math.round)).toEqual([255, 0, 0])
+  // oklch(0.9 0.18 100) is a light yellow; read as rgb it would be near black.
+  const [r, g, b] = resolveRgb('oklch(0.9 0.18 100)')
+  expect(r).toBeGreaterThan(200)
+  expect(g).toBeGreaterThan(200)
+  expect(b).toBeLessThan(120)
+  expect(resolveRgb('rebeccapurple')).toEqual([102, 51, 153])
+})
+
+test('a seed gets whichever ink reads better on it, mid-light colours included', async () => {
+  const { generateThemeCss } = await import('../src/theme')
+  const inkOn = (primary: string) =>
+    /--ui-primary-contrast: (#\w+)/.exec(generateThemeCss({ primary }))?.[1]
+  // White on these is under 3:1; dark ink is over 6:1.
+  expect(inkOn('#818cf8')).toBe('#18181b')
+  expect(inkOn('#c4b5fd')).toBe('#18181b')
+  expect(inkOn('#6366f1')).toBe('#fafafa')
+  expect(inkOn('#18181b')).toBe('#fafafa')
+})
+
+test('success, warning and info are seeds: each brings its hover and its ink', async () => {
+  const { generateThemeCss } = await import('../src/theme')
+  const css = generateThemeCss({ success: '#15803d', warning: '#fbbf24', info: '#1d4ed8' })
+  expect(css).toContain('--ui-success: #15803d;')
+  expect(css).toContain('--ui-success-contrast: #fafafa;')
+  expect(css).toContain('--ui-success-hover: color-mix(in oklch, #15803d 85%, black);')
+  expect(css).toContain('--ui-warning-contrast: #18181b;')
+  // The dark preset's own darker info fill gives way to the seed.
+  expect(css).toContain('--ui-info-solid: #1d4ed8;')
 })

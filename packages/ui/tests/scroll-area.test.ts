@@ -78,9 +78,25 @@ test('orientation both fades on both axes at once, not only the last one', async
       h('div', { style: 'width: 400px; height: 400px' }),
     ),
   )
+  // The fade comes from the observer's first report, after layout.
+  await new Promise(requestAnimationFrame)
+  await new Promise(requestAnimationFrame)
   const faded = document.querySelector<HTMLElement>('.scroll-fade.scroll-fade-x')!
   const style = getComputedStyle(faded)
   // Two fades, plus the two solid strips that keep the scrollbars out of them.
   expect(style.maskImage.match(/linear-gradient/g)).toHaveLength(4)
   expect(style.maskComposite).toContain('intersect')
+})
+
+test('an overflowing viewport is a tab stop until its content gains one of its own', async () => {
+  const screen = await render(ScrollArea, {
+    props: { ui: { viewport: { style: 'block-size: 40px' } } },
+    slots: { default: '<div class="body" style="block-size: 400px">tall content</div>' },
+  })
+  const viewport = screen.container.querySelector<HTMLElement>('.ui-scroll-area-viewport')!
+  await vi.waitFor(() => expect(viewport.getAttribute('tabindex')).toBe('0'))
+  viewport.querySelector('.body')!.append(document.createElement('button'))
+  await vi.waitFor(() => expect(viewport.hasAttribute('tabindex')).toBe(false))
+  viewport.querySelector('button')!.setAttribute('disabled', '')
+  await vi.waitFor(() => expect(viewport.getAttribute('tabindex')).toBe('0'))
 })

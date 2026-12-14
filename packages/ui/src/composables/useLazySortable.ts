@@ -1,7 +1,8 @@
-import { effectScope, onScopeDispose, shallowRef, toRef, toValue, watch } from 'vue'
+import { effectScope, onScopeDispose, shallowRef, toRef, toValue } from 'vue'
 import type { Ref } from 'vue'
 import { isClient } from '@vueuse/core'
 import type { UseSortableOptions, UseSortableReturn } from './useSortable'
+import { watchRendered } from './watchRendered'
 
 export type LazySortableReturn = {
   [K in keyof UseSortableReturn]: UseSortableReturn[K] extends Ref<infer V>
@@ -88,7 +89,8 @@ export function useLazySortable(
 
   if (isClient) {
     let loading = false
-    const stop = watch(
+    // Both callers pass a prop, so a regular-build component checks it as it updates.
+    const stop = watchRendered(
       enabled,
       async (on) => {
         if (!on || loading) return

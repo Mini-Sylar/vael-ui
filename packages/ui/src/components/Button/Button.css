@@ -10,6 +10,8 @@
     padding-inline: round(calc(var(--ui-btn-px) + 1px), 1px);
     border: 0;
     font: inherit;
+    /* As a link (`as="a"`), no underline; the link variant adds one on hover. */
+    text-decoration: none;
     font-weight: 500;
     line-height: 1;
     cursor: pointer;
@@ -21,6 +23,10 @@
        Its own stacking context keeps the box layer behind the label and above the page. */
     background: none;
     isolation: isolate;
+    /* Pressing goes down at once; letting go rises on a spring. Every layer reads this. */
+    --ui-press-timing: var(--ui-duration-press-release) var(--ui-ease-press-release);
+    /* `--ui-button-press-scale` sets how far a press shrinks the button, less on a `block` one so a wide button moves only a few pixels. */
+    --ui-button-press-scale: 0.97;
   }
   .ui-button::before {
     content: '';
@@ -31,9 +37,9 @@
     border-radius: inherit;
     background: var(--ui-button-bg, transparent);
     transition:
-      scale var(--ui-duration-press) var(--ui-ease-out),
-      background-color var(--ui-duration-press) ease,
-      border-color var(--ui-duration-press) ease;
+      scale var(--ui-press-timing),
+      background-color var(--ui-color-fade, var(--ui-duration-press)) ease,
+      border-color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
 
   /* A label rarely comes to a whole number of pixels, and while the press scales a box of a
@@ -52,7 +58,7 @@
      sub-pixel phase of what it moves, and an icon visibly jumps as the press starts and ends.
      The first declaration of each pair is the fallback where round() is unsupported. */
   .ui-button--sm {
-    --ui-btn-px: 0.75rem;
+    --ui-btn-px: calc(var(--ui-button-px, calc(0.75rem + 1px)) - 1px);
     block-size: 1.75rem;
     block-size: round(1.75rem, 2px);
     font-size: calc(var(--ui-font-size) * 0.8125);
@@ -60,7 +66,7 @@
     border-radius: calc(var(--ui-radius) - 4px);
   }
   .ui-button--md {
-    --ui-btn-px: 1rem;
+    --ui-btn-px: calc(var(--ui-button-px, calc(1rem + 1px)) - 1px);
     block-size: 2.25rem;
     block-size: round(2.25rem, 2px);
     font-size: calc(var(--ui-font-size) * 0.875);
@@ -68,7 +74,7 @@
     border-radius: calc(var(--ui-radius) - 2px);
   }
   .ui-button--lg {
-    --ui-btn-px: 1.25rem;
+    --ui-btn-px: calc(var(--ui-button-px, calc(1.25rem + 1px)) - 1px);
     block-size: 2.5rem;
     block-size: round(2.5rem, 2px);
     font-size: var(--ui-font-size);
@@ -76,6 +82,7 @@
     border-radius: var(--ui-radius);
   }
 
+  /* `--ui-button-px` sets the padding on a label's side; an icon's side gets 2px less, as its glyph's own inset reads as space. */
   .ui-button--has-leading {
     padding-inline-start: calc(var(--ui-btn-px) - 1px);
     padding-inline-start: round(calc(var(--ui-btn-px) - 1px), 1px);
@@ -83,6 +90,11 @@
   .ui-button--has-trailing {
     padding-inline-end: calc(var(--ui-btn-px) - 1px);
     padding-inline-end: round(calc(var(--ui-btn-px) - 1px), 1px);
+  }
+  /* A lone leading icon (no label, no trailing) is centred: even padding both sides. */
+  .ui-button--has-leading:not(.ui-button--has-trailing):has(.ui-button-label:empty) {
+    padding-inline-start: calc(var(--ui-btn-px) + 1px);
+    padding-inline-start: round(calc(var(--ui-btn-px) + 1px), 1px);
   }
 
   .ui-button--icon {
@@ -101,11 +113,16 @@
     inline-size: round(2.5rem, 2px);
   }
 
-  .ui-button--icon::after {
+  /* The hit area sits on the inner layer, so the root's ::after stays free for a theme. */
+  .ui-button--icon .ui-button-inner {
+    position: relative;
+  }
+  .ui-button--icon .ui-button-inner::after {
     content: '';
     position: absolute;
     inset-block-start: 50%;
-    inset-inline-start: 50%;
+    /* Physical, like translate: centred in either direction. */
+    left: 50%;
     translate: -50% -50%;
     inline-size: max(100%, 2.5rem);
     block-size: max(100%, 2.5rem);
@@ -114,6 +131,8 @@
   .ui-button--block {
     display: flex;
     inline-size: 100%;
+    /* A wide button moves the same few pixels a small one does, not a squeeze across its width. */
+    --ui-button-press-scale: 0.985;
   }
 
   .ui-button--pill {
@@ -193,23 +212,32 @@
     }
   }
 
-  /* The press: the box layer and the contents layer scale together from the centre. */
-  .ui-button:active:not(:disabled):not(.ui-button--disabled):not(.ui-button--loading)::before,
-  .ui-button:active:not(:disabled):not(.ui-button--disabled):not(.ui-button--loading)
+  /* The press: the box layer and the contents layer scale together from the centre; `motion: false` keeps it still. */
+  .ui-button:active:not(:disabled):not(.ui-button--disabled):not(.ui-button--loading):not(
+      [data-motion='off']
+    )::before,
+  .ui-button:active:not(:disabled):not(.ui-button--disabled):not(.ui-button--loading):not(
+      [data-motion='off']
+    )
     .ui-button-inner,
-  .ui-button:active:not(:disabled):not(.ui-button--disabled):not(.ui-button--loading)
+  .ui-button:active:not(:disabled):not(.ui-button--disabled):not(.ui-button--loading):not(
+      [data-motion='off']
+    )
     .ui-button-hold,
-  .ui-button[data-hold='holding']::before,
-  .ui-button[data-hold='holding'] .ui-button-inner,
-  .ui-button[data-hold='holding'] .ui-button-hold {
-    scale: 0.96;
+  .ui-button[data-hold='holding']:not([data-motion='off'])::before,
+  .ui-button[data-hold='holding']:not([data-motion='off']) .ui-button-inner,
+  .ui-button[data-hold='holding']:not([data-motion='off']) .ui-button-hold {
+    scale: var(--ui-button-press-scale);
+  }
+  .ui-button:active:not(:disabled):not(.ui-button--disabled):not(.ui-button--loading),
+  .ui-button[data-hold='holding'] {
+    --ui-press-timing: var(--ui-duration-press) var(--ui-ease-out);
   }
 
   /* hold: a fill sweeps across while you hold, linear so it reads as time, and snaps back on release. */
   .ui-button[data-hold] {
     -webkit-touch-callout: none;
     touch-action: manipulation;
-    user-select: none;
   }
   .ui-button-hold {
     position: absolute;
@@ -222,7 +250,7 @@
     pointer-events: none;
     transition:
       clip-path 200ms var(--ui-ease-out),
-      scale var(--ui-duration-press) var(--ui-ease-out);
+      scale var(--ui-press-timing);
   }
   .ui-button-hold:dir(rtl) {
     clip-path: inset(0 0 0 100%);
@@ -241,7 +269,7 @@
   .ui-button[data-hold='holding'] .ui-button-hold {
     transition:
       clip-path var(--ui-hold-duration) linear,
-      scale var(--ui-duration-press) var(--ui-ease-out);
+      scale var(--ui-press-timing);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -276,7 +304,10 @@
   .ui-button-content {
     display: inline-flex;
     align-items: center;
-    gap: 0.5em;
+    /* As tall as the button, so a clipped label keeps its descenders. */
+    align-self: stretch;
+    /* Holds the leading icon with the label (its margin spaces them), so `justify-between`
+       keeps them together. */
     transition:
       opacity var(--ui-duration-press) ease,
       filter var(--ui-duration-press) ease;
@@ -288,17 +319,51 @@
   .ui-button-inner {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
+    /* The root's own value, so `justify-start` or `justify-between` on the button places its parts. */
+    justify-content: inherit;
     /* Fills the content box, so this layer starts on a whole pixel (the border edge) and the label
        is centred inside it; a layer that itself sat on a fraction of a pixel lost that phase as
        the button scaled. */
     align-self: stretch;
+    flex: 1;
     min-inline-size: 0;
     will-change: transform;
-    transition: scale var(--ui-duration-press) var(--ui-ease-out);
+    transition: scale var(--ui-press-timing);
+  }
+  /* `truncate` (or overflow + text-overflow) on the button reaches the label. */
+  .ui-button-inner,
+  .ui-button-content,
+  .ui-button-label {
+    overflow: inherit;
+    text-overflow: inherit;
+  }
+  /* The label's room for accents and descenders, kept by the parts that clip around it too: a
+     one-line button (block-size: auto) is no taller than its text. */
+  .ui-button-inner,
+  .ui-button-content,
+  .ui-button-label {
+    padding-block: 0.35em;
+    margin-block: -0.35em;
   }
   .ui-button-label {
     display: inline-block;
+  }
+  /* An icon, image or avatar in the label is centred on the capitals, at any size; the label stays
+     one line of text, so it still truncates. */
+  .ui-button-label > :is(svg, img, picture, canvas, video, .ui-avatar, .ui-loader) {
+    translate: 0 calc(0.5ex - 0.5cap);
+  }
+  .ui-button-label > :is(.ui-avatar, .ui-loader) {
+    vertical-align: middle;
+  }
+  /* An icon button's label has no text to trim or truncate: its icon sits in the box's centre. */
+  .ui-button--icon .ui-button-label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .ui-button--icon .ui-button-label > * {
+    translate: none;
   }
   @supports (text-box-trim: trim-both) {
     .ui-button-label {
@@ -332,6 +397,10 @@
     margin-inline-start: 0.5em;
     margin-inline-start: round(0.5em, 1px);
   }
+  /* No label: no gap after the icon, so a lone icon sits in the centre. */
+  .ui-button-leading:has(+ .ui-button-label:empty) {
+    margin-inline-end: 0;
+  }
 
   .ui-button-loader {
     display: inline-grid;
@@ -339,42 +408,102 @@
     opacity: 0;
     pointer-events: none;
   }
-  /* The spinner is always mounted for the crossfade; idle, it has no animation at all. */
-  .ui-button:not(.ui-button--loading) .ui-button-loader :is(.ui-loader, .ui-loader-part) {
+  /* Never loaded: no box at all. Hidden by opacity and scale, each idle wrapper still cost the page a
+     paint layer of its own, and a list of a few hundred rows of buttons lagged on every hover. */
+  .ui-button-loader[data-idle] {
+    display: none;
+  }
+  /* The spinner stays mounted for the crossfade once it has loaded; idle, it has no animation.
+     Leaving, it spins on until it has faded: stopped, it would freeze mid-fade. */
+  .ui-button:not(.ui-button--loading):not([data-loader-leaving])
+    .ui-button-loader
+    :is(.ui-loader, .ui-loader-part) {
     animation: none;
   }
 
+  /* The loader leaves quicker than it came, so the button is back before the eye settles on it. */
   .ui-button--loader-overlay .ui-button-loader {
     position: absolute;
     inset: 0;
     scale: 0.6;
     transition:
-      opacity var(--ui-duration-press) ease,
-      scale var(--ui-duration-press) var(--ui-ease-out);
+      opacity calc(var(--ui-duration-press) * 0.5) var(--ui-ease-out),
+      scale calc(var(--ui-duration-press) * 0.5) var(--ui-ease-out);
   }
+  /* One after the other, never both in the same spot: what leaves is gone (a quick, strong
+     ease-out) before what arrives starts, so the label never shows over the spinner. */
   .ui-button--loader-overlay.ui-button--loading .ui-button-loader {
     opacity: 1;
     scale: 1;
+    transition:
+      opacity var(--ui-duration-press) ease calc(var(--ui-duration-press) * 0.5),
+      scale var(--ui-duration-press) var(--ui-ease-out) calc(var(--ui-duration-press) * 0.5);
   }
   .ui-button--loader-overlay.ui-button--loading
     :is(.ui-button-content, .ui-button-leading, .ui-button-trailing) {
     opacity: 0;
     filter: blur(2px);
+    transition:
+      opacity calc(var(--ui-duration-press) * 0.5) var(--ui-ease-out),
+      filter calc(var(--ui-duration-press) * 0.5) var(--ui-ease-out);
+  }
+  .ui-button--loader-overlay:not(.ui-button--loading)
+    :is(.ui-button-content, .ui-button-leading, .ui-button-trailing) {
+    transition-delay: calc(var(--ui-duration-press) * 0.5);
   }
 
+  /* Its room opens and closes at once; the button eases to its new width as a whole (Button.vue),
+     so the width moves once instead of jumping with the label and sliding after the spinner. */
   .ui-button--loader-inline .ui-button-loader {
+    position: relative;
     inline-size: 0;
     margin-inline-end: 0;
     overflow: hidden;
+    scale: 0.6;
     transition:
-      opacity var(--ui-duration-press) ease,
-      inline-size var(--ui-duration-press) var(--ui-ease-out),
-      margin-inline-end var(--ui-duration-press) var(--ui-ease-out);
+      opacity calc(var(--ui-duration-press) * 0.75) ease,
+      scale calc(var(--ui-duration-press) * 0.75) var(--ui-ease-out);
   }
   .ui-button--loader-inline.ui-button--loading .ui-button-loader {
     inline-size: var(--ui-loader-size, 1em);
     margin-inline-end: 0.5em;
     opacity: 1;
+    scale: 1;
+    /* In order: the label slides aside first (Button.vue), then the spinner takes the room, so it
+       never shows over the label's first letters. */
+    transition:
+      opacity var(--ui-duration-press) ease calc(var(--ui-duration-press) * 0.3),
+      scale var(--ui-duration-press) var(--ui-ease-out) calc(var(--ui-duration-press) * 0.3);
+  }
+  /* Its first load starts from the hidden look, as later ones do (same selectors: a starting style
+     cascades with the rest, so a weaker one loses to the loading look). */
+  @starting-style {
+    .ui-button--loader-overlay.ui-button--loading .ui-button-loader,
+    .ui-button--loader-inline.ui-button--loading .ui-button-loader {
+      opacity: 0;
+      scale: 0.6;
+    }
+  }
+  /* Leaving: its room has closed, so the spinner fades just before the label, never cut off. */
+  .ui-button--loader-inline[data-loader-leaving] .ui-button-loader {
+    overflow: visible;
+  }
+  .ui-button--loader-inline[data-loader-leaving] .ui-button-loader > * {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: 0.5em;
+    translate: 0 -50%;
+  }
+  /* `motion: false`: the loader and the content switch at once. */
+  .ui-button[data-motion='off']
+    :is(.ui-button-loader, .ui-button-content, .ui-button-leading, .ui-button-trailing) {
+    transition: none;
+  }
+  /* The leading icon gives its room to the spinner at once too, and fades. */
+  .ui-button--loader-inline .ui-button-leading {
+    transition:
+      opacity var(--ui-duration-press) ease,
+      filter var(--ui-duration-press) ease;
   }
   .ui-button--loader-inline.ui-button--loading .ui-button-leading {
     inline-size: 0;
@@ -450,5 +579,14 @@
     inset-block-end: 0;
     inset-inline-end: 0;
     translate: 50% 50%;
+  }
+}
+
+/* In the resets' own layer (Tailwind's `base`): beats their `svg { display: block }`, which would
+   break the line, and loses to your classes, `v-show` and `hidden`. */
+@layer base {
+  .ui-button-label > :is(svg, img, picture, canvas, video):not([hidden]) {
+    display: inline-block;
+    vertical-align: middle;
   }
 }

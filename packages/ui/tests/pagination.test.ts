@@ -1,7 +1,9 @@
 import '../src/style.css'
 import { userEvent } from 'vitest/browser'
-import { expect, test, vi } from 'vitest'
+import { expect, onTestFinished, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
+import { nextTick } from 'vue'
+import Pagination from '../src/components/Pagination/Pagination.vue'
 import PaginationFixture from './fixtures/PaginationFixture.vue'
 
 function pageButtons(container: HTMLElement): HTMLElement[] {
@@ -183,4 +185,58 @@ test('hovering the current page keeps it clear, so the indicator and its label s
   await userEvent.hover(active)
   await settled()
   expect(box(active)).toBe('rgba(0, 0, 0, 0)')
+})
+
+test('a ui.button that sets a size keeps every contrast label over its own button', async () => {
+  const screen = await render(Pagination, {
+    props: { total: 50, pageSize: 10, ui: { button: { style: { minWidth: '3rem' } } } },
+  })
+  await nextTick()
+  const list = screen.container.querySelector('.ui-pagination-list')!
+  const labels = [...list.querySelectorAll(':scope > .ui-pagination-indicator-labels > span')]
+  const items = [...list.querySelectorAll(':scope > li')].filter(
+    (li) => !li.matches('.ui-indicator, .ui-pagination-indicator, .ui-pagination-indicator-labels'),
+  )
+  expect(labels.length).toBe(items.length)
+  labels.forEach((label, i) => {
+    const at = label.getBoundingClientRect()
+    const own = items[i]!.getBoundingClientRect()
+    expect(Math.abs(at.left - own.left), `label ${i}`).toBeLessThan(1)
+    expect(Math.abs(at.width - own.width), `label ${i}`).toBeLessThan(1)
+  })
+})
+
+test('the arrow buttons sit on the same line as the page numbers', async () => {
+  // A roomy page line-height used to drop the number buttons below the arrows.
+  document.body.style.lineHeight = '1.75'
+  onTestFinished(() => void document.body.style.removeProperty('line-height'))
+  const screen = await render(Pagination, { props: { total: 50, pageSize: 10 } })
+  await nextTick()
+  const first = navButtons(screen.container)[0]!.getBoundingClientRect()
+  const page = pageButtons(screen.container)[0]!.getBoundingClientRect()
+  expect(Math.abs(first.top - page.top)).toBeLessThan(0.5)
+  expect(Math.abs(first.bottom - page.bottom)).toBeLessThan(0.5)
+})
+
+test('a row too wide for its container shows fewer pages beside the current one, and more once it fits', async () => {
+  const host = document.createElement('div')
+  host.style.inlineSize = '358px'
+  document.body.append(host)
+  onTestFinished(() => host.remove())
+  const screen = await render(Pagination, {
+    props: { total: 200, pageSize: 10, page: 10, siblingCount: 2 },
+    container: host,
+  })
+  const list = screen.container.querySelector<HTMLElement>('.ui-pagination-list')!
+  await vi.waitFor(() => expect(list.scrollWidth).toBeLessThanOrEqual(358))
+  expect(pageButtons(screen.container).map((b) => b.textContent?.trim())).toEqual([
+    '1',
+    '9',
+    '10',
+    '11',
+    '20',
+  ])
+
+  host.style.inlineSize = '600px'
+  await vi.waitFor(() => expect(pageButtons(screen.container)).toHaveLength(7))
 })

@@ -3,6 +3,7 @@
 // re-renders your component.
 import { onScopeDispose, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
+import { createVelocityTracker } from './velocity'
 
 type Target = MaybeRefOrGetter<Element | null | undefined>
 
@@ -46,6 +47,23 @@ function watchContent(root: Element, extra: Element | null | undefined, schedule
   }
 }
 
+// One frame for every instance: all of them measure before any of them writes, so the page lays
+// out once however many elements follow the scroll.
+const pending = new Set<() => () => void>()
+let frame = 0
+function flush() {
+  frame = 0
+  // Emptied first: one queued while this frame runs waits for the next.
+  const measures = [...pending]
+  pending.clear()
+  const writes = measures.map((measure) => measure())
+  for (const write of writes) write()
+}
+function queue(measure: () => () => void) {
+  pending.add(measure)
+  frame ||= requestAnimationFrame(flush)
+}
+
 /**
  * The scroll position, from 0 to 1. With no target: the page (or `container`) from top to bottom.
  * With a target: its way through the viewport, by `offset`.
@@ -57,10 +75,8 @@ export function useScrollProgress(
   const progress = shallowRef(0)
   if (typeof window === 'undefined') return progress
   const vertical = options.axis !== 'x'
-  let frame = 0
 
   function measure() {
-    frame = 0
     const box = toValue(options.container) ?? null
     const scroller = box ?? document.scrollingElement ?? document.documentElement
     const scroll = vertical ? scroller.scrollTop : scroller.scrollLeft
@@ -93,9 +109,10 @@ export function useScrollProgress(
       to = at(last)
     }
     const span = to - from
-    progress.value = span ? Math.min(1, Math.max(0, (scroll - from) / span)) : scroll >= to ? 1 : 0
+    const next = span ? Math.min(1, Math.max(0, (scroll - from) / span)) : scroll >= to ? 1 : 0
+    return () => (progress.value = next)
   }
-  const schedule = () => (frame ||= requestAnimationFrame(measure))
+  const schedule = () => queue(measure)
 
   let stop: (() => void) | undefined
   watch(
@@ -111,13 +128,13 @@ export function useScrollProgress(
         window.removeEventListener('resize', schedule)
         unwatch()
       }
-      measure()
+      measure()()
     },
     { immediate: true, flush: 'post' },
   )
   onScopeDispose(() => {
     stop?.()
-    if (frame) cancelAnimationFrame(frame)
+    pending.delete(measure)
   })
   return progress
 }
@@ -166,4 +183,51 @@ export function useScrollLength(
     if (frame) cancelAnimationFrame(frame)
   })
   return length
+}
+
+/**
+ * How fast it scrolls, in px per second: the page, or a scrolling `container`, along `axis`.
+ * Positive toward the end, negative back; it settles to 0 once the scroll stops.
+ */
+export function useScrollVelocity(
+  container?: Target,
+  options: { axis?: 'x' | 'y' } = {},
+): Readonly<Ref<number>> {
+  const velocity = shallowRef(0)
+  if (typeof window === 'undefined') return velocity
+  const vertical = options.axis !== 'x'
+  const tracker = createVelocityTracker()
+  let frame = 0
+  const position = () => {
+    const box = toValue(container) ?? null
+    const scroller = box ?? document.scrollingElement ?? document.documentElement
+    return vertical ? scroller.scrollTop : scroller.scrollLeft
+  }
+  // Read once a frame while it moves; with no new scroll the tracker's line goes flat, so it ends at 0.
+  function read() {
+    const next = Math.round(tracker.velocity() * 1000)
+    velocity.value = next
+    frame = next ? requestAnimationFrame(read) : 0
+  }
+  function onScroll() {
+    tracker.add(position())
+    frame ||= requestAnimationFrame(read)
+  }
+  let stop: (() => void) | undefined
+  watch(
+    () => toValue(container),
+    (box) => {
+      stop?.()
+      const source: EventTarget = box ?? window
+      tracker.reset(position())
+      source.addEventListener('scroll', onScroll, { passive: true })
+      stop = () => source.removeEventListener('scroll', onScroll)
+    },
+    { immediate: true, flush: 'post' },
+  )
+  onScopeDispose(() => {
+    stop?.()
+    if (frame) cancelAnimationFrame(frame)
+  })
+  return velocity
 }

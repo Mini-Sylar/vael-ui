@@ -18,7 +18,8 @@ export function useBreadcrumbSchema(items: () => BreadcrumbItem[]) {
               '@type': 'ListItem',
               position: index + 1,
               name: item.name,
-              item: item.url,
+              // The folder address (/forms/), matching the canonical.
+              item: item.url.replace(/\/?$/, '/'),
             })),
           }),
       },

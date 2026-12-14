@@ -83,7 +83,7 @@ const emit = defineEmits<{ tour: [] }>()
 const { t } = useI18n()
 const labelId = useId()
 const open = shallowRef(false)
-const seen = useLocalStorage('vael-ui-docs-motion-seen', false)
+const seen = useLocalStorage('vael-ui-docs-motion-seen', false, { initOnMounted: true })
 watch(open, (now) => now && (seen.value = true))
 function startTour() {
   open.value = false

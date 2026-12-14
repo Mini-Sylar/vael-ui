@@ -84,9 +84,10 @@ export function useNumberFormat(options: UseNumberFormatOptions = {}): UseNumber
     // Map locale digit glyphs to ASCII equivalents.
     const digitMap = new Map<string, string>()
     for (let d = 0; d <= 9; d++) {
-      const glyph = nf.formatToParts(d).find((p) => p.type === 'integer')?.value?.[0]
-      if (glyph) digitMap.set(glyph, String(d))
+      digitMap.set(nf.formatToParts(d).find((p) => p.type === 'integer')!.value[0]!, String(d))
     }
+    // Longest first, so a space inside "$ US" isn't taken out before the currency is.
+    literals.sort((a, b) => b.length - a.length)
     return { group, decimal, minusSign, literals, digitMap }
   })
 
@@ -96,13 +97,14 @@ export function useNumberFormat(options: UseNumberFormatOptions = {}): UseNumber
       .join('')
   }
 
+  // Compared trimmed, as the text is: "Σ " typed alone is the prefix.
   function stripAffixes(text: string): string {
-    let s = text
-    const prefix = toValue(options.prefix)
-    const suffix = toValue(options.suffix)
+    let s = text.trim()
+    const prefix = toValue(options.prefix)?.trim()
+    const suffix = toValue(options.suffix)?.trim()
     if (prefix && s.startsWith(prefix)) s = s.slice(prefix.length)
     if (suffix && s.endsWith(suffix)) s = s.slice(0, s.length - suffix.length)
-    return s
+    return s.trim()
   }
 
   function format(value: number | null): string {
@@ -114,61 +116,60 @@ export function useNumberFormat(options: UseNumberFormatOptions = {}): UseNumber
 
   function parse(text: string): number | null {
     const { group, decimal, minusSign, literals, digitMap } = structure.value
-    let s = stripAffixes(text.trim())
-    if (s === '') return null
+    let s = translateDigits(stripAffixes(text), digitMap)
+    for (const literal of literals) s = s.split(literal).join('')
 
-    s = translateDigits(s, digitMap)
-    for (const literal of literals) {
-      if (literal) s = s.split(literal).join('')
-    }
-
-    let negative = false
-    if (minusSign && s.includes(minusSign)) {
-      negative = true
-      s = s.split(minusSign).join('')
-    }
-    // Accept ASCII minus regardless of locale
-    if (s.includes('-')) {
-      negative = true
-      s = s.split('-').join('')
-    }
+    // Spaces and bidi marks a person or the locale puts in ("1 234", "‏-١٢").
+    s = s.replace(/[\s\p{Cf}]/gu, '')
+    // One leading minus, the locale's or ASCII: "1-2" and "--5" aren't numbers.
+    const minus = [minusSign.replace(/\p{Cf}/gu, ''), '-'].find((m) => m && s.startsWith(m))
+    const negative = !!minus
+    if (minus) s = s.slice(minus.length)
 
     if (group === '.' && decimal !== '.') {
       // Locale group char is ASCII decimal point (de-DE, etc.): treat single . as decimal
       const parts = s.split('.')
-      s = parts.length === 2 && /^\d{1,2}$/.test(parts[1] ?? '') ? parts.join('.') : parts.join('')
-    } else if (group) {
+      if (parts.length === 2 && /^\d{1,2}$/.test(parts[1]!)) s = parts.join('.')
+      // Otherwise every dot starts a group of three: "1.000.0" isn't a number.
+      else if (parts.slice(1).every((part) => /^\d{3}(?!\d)/.test(part))) s = parts.join('')
+      else return null
+    } else {
       s = s.split(group).join('')
     }
-    if (decimal !== '.') s = s.split(decimal).join('.')
-    // Safety net: drop stray characters (accepts ASCII digits/. fallback)
-    s = s.replace(/[^0-9.]/g, '')
-    if (s === '' || s === '.') return null
+    s = s.split(decimal).join('.')
+    // Anything left but digits and one point isn't a number ("12a", "12e3").
+    if (!/^\d*\.?\d*$/.test(s) || !/\d/.test(s)) return null
 
-    let n = Number(s)
-    if (Number.isNaN(n)) return null
-    if (negative) n = -n
-    if ((toValue(options.mode) ?? 'decimal') === 'percent') n = n / 100
-    return n
+    // A percent moves the point rather than dividing: 1.1% is 0.011, not 0.011000000000000001.
+    const n = Number((toValue(options.mode) ?? 'decimal') === 'percent' ? `${s}e-2` : s)
+    return negative ? -n : n
   }
 
   function isPartial(text: string): boolean {
     const { group, decimal, minusSign, literals, digitMap } = structure.value
-    let s = stripAffixes(text.trim())
-    if (s === '') return true
+    let body = translateDigits(stripAffixes(text), digitMap)
+    for (const literal of literals) body = body.split(literal).join('')
+    body = body.replace(/[\s\p{Cf}]/gu, '')
+    // A literal being typed, before or after the number: "C" and "CH" on the way to "CHF".
+    const begun = (end: boolean) =>
+      Math.max(
+        0,
+        ...literals.map((literal) => {
+          const word = literal.replace(/[\s\p{Cf}]/gu, '')
+          for (let k = word.length; k > 0; k--) {
+            const start = word.slice(0, k)
+            if (end ? body.endsWith(start) : body.startsWith(start)) return k
+          }
+          return 0
+        }),
+      )
+    body = body.slice(begun(false))
+    body = body.slice(0, body.length - begun(true))
 
-    s = translateDigits(s, digitMap)
-    for (const literal of literals) {
-      if (literal) s = s.split(literal).join('')
-    }
-
-    let body = s
-    if (minusSign && body.startsWith(minusSign)) body = body.slice(minusSign.length)
+    if (body.startsWith(minusSign)) body = body.slice(minusSign.length)
     else if (body.startsWith('-')) body = body.slice(1)
 
-    if (group) body = body.split(group).join('')
-    if (decimal !== '.') body = body.split(decimal).join('.')
-
+    body = body.split(group).join('').split(decimal).join('.')
     return /^\d*\.?\d*$/.test(body)
   }
 

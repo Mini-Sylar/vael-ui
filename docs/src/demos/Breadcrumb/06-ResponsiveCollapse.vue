@@ -16,13 +16,9 @@
                 @select="(item) => (lastHiddenPick = item.label)"
               >
                 <template #trigger>
-                  <button
-                    type="button"
-                    class="breadcrumb-ellipsis-trigger"
-                    aria-label="Show hidden breadcrumb items"
-                  >
+                  <Button size="sm" variant="ghost" icon aria-label="Show hidden breadcrumb items">
                     <PhDotsThree weight="bold" />
-                  </button>
+                  </Button>
                 </template>
               </Menu>
             </li>
@@ -46,7 +42,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
-import { Breadcrumb, BreadcrumbItem, BreadcrumbSeparator, Menu, Resizable } from 'vael-ui'
+import { Breadcrumb, BreadcrumbItem, BreadcrumbSeparator, Button, Menu, Resizable } from 'vael-ui'
 import type { BreadcrumbItemData } from 'vael-ui'
 import { PhDotsThree } from '@phosphor-icons/vue'
 
@@ -115,16 +111,5 @@ const lastHiddenPick = shallowRef<string | null>(null)
 }
 .breadcrumb-collapse-container {
   min-inline-size: 0;
-}
-.breadcrumb-ellipsis-trigger {
-  display: grid;
-  place-items: center;
-  inline-size: 1.5rem;
-  block-size: 1.5rem;
-  border: 0;
-  border-radius: calc(var(--ui-radius) - 6px);
-  background: var(--ui-muted);
-  color: var(--ui-text-muted);
-  cursor: pointer;
 }
 </style>

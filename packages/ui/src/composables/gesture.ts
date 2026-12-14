@@ -83,7 +83,7 @@ export function limitOvershoot(past: number, speed: number, response: number, ma
   }
   if (peak(speed) <= max) return speed
   // Already beyond `max`: no more outward speed than lets it come straight back.
-  if (past > max) return -w * past
+  if (past > max) return Math.min(speed, -w * past)
   let lo = -w * 100
   let hi = speed
   for (let i = 0; i < 30; i++) {

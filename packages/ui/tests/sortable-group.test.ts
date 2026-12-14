@@ -2,7 +2,7 @@ import '../src/style.css'
 import { userEvent } from 'vitest/browser'
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { ref } from 'vue'
+import { ref, nextTick } from 'vue'
 import type { RenderResult } from 'vitest-browser-vue'
 import SortableGroupFixture from './fixtures/SortableGroupFixture.vue'
 import Sortable from '../src/components/Sortable/Sortable.vue'
@@ -604,4 +604,117 @@ test('with a copy, the original stays in its own slot while the copy is over ano
   await vi.waitFor(() => expect(order(screen, 'doing-order')).toBe('c,a'))
   await vi.waitFor(() => expect(document.querySelector('[data-sortable-preview]')).toBeNull())
   expect(order(screen, 'todo-order')).toBe('b')
+})
+
+test('useSortable: lists outside a component (a directive) get distinct group ids', async () => {
+  const { useSortable } = await import('../src/composables/useSortable')
+  const { useSortableGroup } = await import('../src/composables/useSortableGroup')
+  const { effectScope } = await import('vue')
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const group = useSortableGroup({ onTransfer: () => {} })
+  const register = vi.spyOn(group, '__register')
+  const scope = effectScope()
+  scope.run(() => {
+    for (let i = 0; i < 2; i++)
+      useSortable({ rows: [], getElement: () => null, onCommit: () => {}, group })
+  })
+  await nextTick()
+  scope.stop()
+  warn.mockRestore()
+  const ids = register.mock.calls.map(([id]) => id)
+  expect(ids).toHaveLength(2)
+  expect(new Set(ids).size).toBe(2)
+  expect(ids).not.toContain('')
+})
+
+test('an async beforeDrop: the preview waits under dialogs, and an approved card lands where it was dropped', async () => {
+  let approve!: (ok: boolean) => void
+  const screen = await render(SortableGroupFixture, {
+    props: { beforeDrop: () => new Promise<boolean>((resolve) => (approve = resolve)) },
+  })
+  const handle = handles(screen)[0]!
+  const doingBox = rowFor(screen, 'c').getBoundingClientRect()
+  // Above Gamma: the top of the other column.
+  const release = drag(handle, doingBox.left + 10, doingBox.top + 2)
+  release()
+  await vi.waitFor(() => expect(approve).toBeTypeOf('function'))
+  const preview = rowFor(screen, 'a')
+  expect(preview.style.position).toBe('fixed')
+  // Out of the top layer: a drawer opened to decide (z-index 50+) covers it.
+  expect(preview.matches(':popover-open')).toBe(false)
+  expect(getComputedStyle(preview).zIndex).toBe('45')
+  approve(true)
+  await vi.waitFor(() => expect(order(screen, 'doing-order')).toBe('a,c'))
+  expect(order(screen, 'todo-order')).toBe('b')
+})
+
+test('a board card (clone preview, restricted to its list) dropped mid-column lands there, not at the end', async () => {
+  const screen = await render(SortableGroupFixture, {
+    props: { previewMode: 'clone', restrictToList: true, fullDoing: true },
+  })
+  const handle = handles(screen)[0]!
+  const start = handle.getBoundingClientRect()
+  const between = rowFor(screen, 'd').getBoundingClientRect()
+  const pointerId = 41
+  const at = (x: number, y: number) =>
+    window.dispatchEvent(
+      new PointerEvent('pointermove', { bubbles: true, pointerId, clientX: x, clientY: y }),
+    )
+  handle.dispatchEvent(
+    new PointerEvent('pointerdown', {
+      bubbles: true,
+      pointerId,
+      button: 0,
+      clientX: start.left + start.width / 2,
+      clientY: start.top + start.height / 2,
+    }),
+  )
+  // Across in steps, as a hand moves, to just above Delta.
+  const toX = between.left + 10
+  const toY = between.top + 2
+  for (let i = 1; i <= 8; i++) {
+    at(start.left + ((toX - start.left) * i) / 8, start.top + ((toY - start.top) * i) / 8)
+    await new Promise(requestAnimationFrame)
+  }
+  window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId }))
+  await vi.waitFor(() => expect(order(screen, 'todo-order')).toBe('b'))
+  expect(order(screen, 'doing-order')).toBe('c,a,d,e,f')
+})
+
+test('a card taller than the first one in the other column can still land at its top', async () => {
+  const screen = await render(SortableGroupFixture, {
+    props: { previewMode: 'clone', restrictToList: true, fullDoing: true },
+  })
+  // Alpha is a tall card: its centre can't get above Charlie's while the preview stays inside.
+  rowFor(screen, 'a').style.minBlockSize = '140px'
+  const handle = handles(screen)[0]!
+  const start = handle.getBoundingClientRect()
+  const top = rowFor(screen, 'c').getBoundingClientRect()
+  const pointerId = 43
+  handle.dispatchEvent(
+    new PointerEvent('pointerdown', {
+      bubbles: true,
+      pointerId,
+      button: 0,
+      clientX: start.left + start.width / 2,
+      clientY: start.top + start.height / 2,
+    }),
+  )
+  // Over to the other column, then up past its top edge.
+  const toX = top.left + 10
+  const toY = top.top - 40
+  for (let i = 1; i <= 8; i++) {
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        pointerId,
+        clientX: start.left + ((toX - start.left) * i) / 8,
+        clientY: start.top + ((toY - start.top) * i) / 8,
+      }),
+    )
+    await new Promise(requestAnimationFrame)
+  }
+  window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId }))
+  await vi.waitFor(() => expect(order(screen, 'todo-order')).toBe('b'))
+  expect(order(screen, 'doing-order')).toBe('a,c,d,e,f')
 })

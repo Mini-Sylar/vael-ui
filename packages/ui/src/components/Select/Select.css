@@ -11,8 +11,8 @@
     user-select: none;
     /* Colors only. */
     transition:
-      border-color var(--ui-duration-press) ease,
-      outline-color var(--ui-duration-press) ease;
+      border-color var(--ui-color-fade, var(--ui-duration-press)) ease,
+      outline-color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   .ui-select-trigger--sm {
     block-size: 1.75rem;
@@ -49,6 +49,20 @@
   .ui-select-trigger--disabled {
     opacity: 0.5;
     cursor: not-allowed;
+  }
+  /* ghost: no border or background, for a select inline in a row or toolbar; hover fills it. */
+  .ui-select-trigger--ghost {
+    border-color: transparent;
+    background: transparent;
+    transition:
+      border-color var(--ui-color-fade, var(--ui-duration-press)) ease,
+      background-color var(--ui-color-fade, var(--ui-duration-press)) ease,
+      outline-color var(--ui-color-fade, var(--ui-duration-press)) ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ui-select-trigger--ghost:hover:not(.ui-select-trigger--disabled) {
+      background: var(--ui-muted);
+    }
   }
   /* Chips clip horizontally within fixed-height trigger. */
   .ui-select-chips {

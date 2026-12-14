@@ -6,6 +6,7 @@ import type { ResolvedTiming } from './timing'
 import type { MotionEngine, MotionValues } from './types'
 import { runHook } from './hook'
 import {
+  cssName,
   groupValues,
   plainValues,
   reducePresence,
@@ -15,6 +16,7 @@ import {
   toKeyframe,
   toKeyframes,
 } from './values'
+import { additive, splitAxis, translateOf } from './translate'
 import { repeating } from './repeatPlan'
 
 export { resolveTiming, track } from './timing'
@@ -28,8 +30,6 @@ const EXIT_CAP = 200
 const FADE_CAP = 250
 
 // ─── Playing a state ─────────────────────────────────────────────────────────
-
-const cssName = (key: string): string => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
 
 const canAnimate = (el: Element): el is HTMLElement =>
   typeof (el as HTMLElement).animate === 'function'
@@ -163,11 +163,14 @@ export function playValues(el: Element, values: MotionValues, options: PlayOptio
   const style = getComputedStyle(el)
   const rtl = style.direction === 'rtl'
   const out = options.direction === 'out'
-  // x and y share `translate`; a group timing one of them on its own moves through `transform`.
+  // x and y share `translate`; a group timing one of them on its own adds onto it, so no scale
+  // or rotate of the element's turns it (`transform`, where adding is unsupported).
   let translateTaken = false
   const groups = groupValues(state).map((group) => {
     const moves = 'x' in group.values || 'y' in group.values
-    const axis: 'translate' | 'transform' = moves && translateTaken ? 'transform' : 'translate'
+    const added = moves && translateTaken && additive
+    const axis: 'translate' | 'transform' =
+      moves && translateTaken && !additive ? 'transform' : 'translate'
     if (moves) translateTaken = true
     // Keyframe arrays play through on their own; the rest go to or from the element's style.
     const listed = Object.entries(group.values).filter(([, v]) => Array.isArray(v))
@@ -176,6 +179,7 @@ export function playValues(el: Element, values: MotionValues, options: PlayOptio
     )
     return {
       ...group,
+      added,
       // How far it moves, so a long one's spring settles to the pixel.
       far: Math.max(
         Math.abs(Number.parseFloat(String(plain.x)) || 0),
@@ -190,6 +194,16 @@ export function playValues(el: Element, values: MotionValues, options: PlayOptio
         : undefined,
     }
   })
+  // Timed apart, each axis moves on its own timing only: the first run leaves the other axis
+  // where it is, and the added one covers the way from there.
+  if (groups.some((group) => group.added)) {
+    const at = translateOf(style.translate)
+    for (const group of groups) {
+      if (group.frame.translate == null) continue
+      const { held, added } = splitAxis(group.frame, group.values, at)
+      group.frame.translate = group.added ? added : held
+    }
+  }
   // Interrupted mid-way, or leaving: start from what's on screen (a height of `auto` measured).
   const interrupted = el.getAnimations().some((a) => a.id === PRESENCE_ID)
   const current = groups.map(({ frame }) => {
@@ -240,6 +254,11 @@ export function playValues(el: Element, values: MotionValues, options: PlayOptio
       const start = interrupted || out ? from : frame
       return out ? [start, frame] : [start, rest(frame)]
     }
+    // Added onto the first: from or to nothing of its own. Caught mid-way, the first carries
+    // where it is.
+    const ZERO = { translate: '0px 0px' }
+    const addedFrames = (frame: Keyframe) =>
+      out ? [ZERO, frame] : [interrupted ? ZERO : frame, ZERO]
     // A value timed on its own keeps its curve; shared values split: moves spring, fades ease.
     const own = !!group.timing
     if (Object.keys(moves).length) {
@@ -248,12 +267,13 @@ export function playValues(el: Element, values: MotionValues, options: PlayOptio
           ? resolveTiming(el, { spring: options.timing.spring }, undefined, group.far)
           : undefined
       runs.push(
-        el.animate(frames(moves, live.moves), {
+        el.animate(group.added ? addedFrames(moves) : frames(moves, live.moves), {
           id: PRESENCE_ID,
           duration: out && !own ? exitMs : (sprung?.duration ?? duration),
           easing: out && !own ? EASE_OUT : (sprung?.easing ?? easing),
           delay,
           fill,
+          composite: group.added ? 'add' : 'replace',
         }).finished,
       )
     }
@@ -305,8 +325,6 @@ export function playKeyframes(
 }
 
 // ─── Slides (lists) ──────────────────────────────────────────────────────────
-
-const additive = typeof KeyframeEffect !== 'undefined' && 'composite' in KeyframeEffect.prototype
 
 /**
  * Moves an element from where it was (`dx`, `dy` from its new place) to where it now is. Offsets add, so rapid

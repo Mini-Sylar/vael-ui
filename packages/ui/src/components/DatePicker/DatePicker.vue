@@ -7,6 +7,7 @@
     :model-value="inputText"
     :placeholder="placeholder"
     :size="props.size"
+    :variant="props.variant"
     :disabled="isDisabled"
     :invalid="isInvalid || typedInvalid"
     :animated="!!props.motion && valueSwap()"
@@ -16,18 +17,27 @@
     :aria-controls="panelId"
     :aria-required="fieldControl.required() || undefined"
     :ui="innerUi"
+    :clearable="props.clearable"
+    @clear="onInputClear"
     @update:model-value="onType"
     @blur="commitDraft"
     @click="onTriggerClick"
     @keydown="onTriggerKeydown"
-    @pointerenter="prefetchCalendar"
-    @focusin="prefetchCalendar"
+    @pointerenter="warmPanel"
+    @focusin="warmPanel"
   >
+    <template v-if="$slots.start" #start>
+      <slot name="start" />
+    </template>
+    <template v-if="$slots.display" #display="displayProps">
+      <slot name="display" v-bind="displayProps" :selected="model" />
+    </template>
     <template #end>
+      <slot name="end" />
       <button
         type="button"
-        :class="iconPart.class"
-        :style="iconPart.style"
+        :class="uiParts.icon.class"
+        :style="uiParts.icon.style"
         tabindex="-1"
         :aria-label="messages.datePicker.chooseDate"
         :disabled="isDisabled"
@@ -56,13 +66,13 @@
   </Input>
 
   <Teleport v-if="panelMounted" :to="teleportTo">
-    <Transition name="ui-select" appear v-bind="panelTransition">
+    <BaseTransition v-bind="transitionProps({ name: 'ui-select', appear: true }, panelTransition)">
       <div
         v-if="forceMount || shown"
         v-show="shown"
         ref="positioner"
-        :class="positionerPart.class"
-        :style="[positionerStyle, { zIndex }, positionerPart.style]"
+        :class="uiParts.positioner.class"
+        :style="[positionerStyle, { zIndex }, uiParts.positioner.style]"
         :data-ui-theme="themeScope"
         :data-state="isClosing ? 'closing' : 'open'"
         :data-side="resolvedSide"
@@ -75,8 +85,13 @@
           role="dialog"
           aria-modal="false"
           :aria-label="messages.datePicker.chooseDate"
-          :class="panelPart.class"
-          :style="[{ transformOrigin }, panelWidthStyle(props.panelWidth), panelPart.style]"
+          :class="uiParts.panel.class"
+          :style="[
+            { transformOrigin },
+            panelMaxHeightStyle,
+            panelWidthStyle(props.panelWidth),
+            uiParts.panel.style,
+          ]"
           v-bind="panelAttrs"
         >
           <!-- v-memo: placing the panel re-renders this component; the calendar only with its own inputs. -->
@@ -125,8 +140,8 @@
           </Calendar>
           <div
             v-if="(showTime || timeOnly) && selectionMode !== 'range'"
-            :class="timePart.class"
-            :style="timePart.style"
+            :class="uiParts.time.class"
+            :style="uiParts.time.style"
           >
             <TimeField
               ref="hourFieldRef"
@@ -163,8 +178,8 @@
           </div>
           <div
             v-if="showButtonBar || $slots.footer"
-            :class="footerPart.class"
-            :style="footerPart.style"
+            :class="uiParts.footer.class"
+            :style="uiParts.footer.style"
           >
             <slot name="footer">
               <Button
@@ -183,21 +198,34 @@
           </div>
         </div>
       </div>
-    </Transition>
+    </BaseTransition>
   </Teleport>
 
   <template v-if="name">
     <template v-if="isRangeModel(model)">
       <input
         type="hidden"
+        :form="formAttr(attrs)"
         :name="`${name}[start]`"
         :value="model.start ? isoDate(model.start) : ''"
       />
-      <input type="hidden" :name="`${name}[end]`" :value="model.end ? isoDate(model.end) : ''" />
+      <input
+        type="hidden"
+        :form="formAttr(attrs)"
+        :name="`${name}[end]`"
+        :value="model.end ? isoDate(model.end) : ''"
+      />
     </template>
-    <input v-else type="hidden" :name="name" :value="model ? isoDate(model) : ''" />
+    <input
+      v-else
+      type="hidden"
+      :form="formAttr(attrs)"
+      :name="name"
+      :value="model ? isoDate(model) : ''"
+    />
   </template>
   <RequiredInput
+    :form="formAttr(attrs)"
     v-if="nativeRequired(attrs)"
     :filled="isRangeModel(model) ? !!(model.start && model.end) : !!model"
     :control="() => inputEl"
@@ -219,6 +247,9 @@ export type DatePickerAlign = Align
 
 <!-- Wraps Calendar in Select's popover chrome; the input takes typed dates too (composables/dateText). -->
 <script setup lang="ts">
+import type { InputAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
+import { watchRendered } from '../../composables/watchRendered'
 import type { PopoverCloseReason } from '../../composables/usePopover'
 import type { BeforeClose, DatePickerMotion } from '../../motion/types'
 import './DatePicker.css'
@@ -227,6 +258,7 @@ import '../shared/tokens.css'
 import '../../motion/timing.css'
 import '../shared/select-panel.css'
 import {
+  BaseTransition,
   computed,
   defineAsyncComponent,
   inject,
@@ -239,16 +271,19 @@ import {
   useTemplateRef,
   watch,
 } from 'vue'
+import { transitionProps } from '../../motion/transitionProps'
 import { useAttrListeners } from '../../composables/forwardedListeners'
 import { usePopover } from '../../composables/usePopover'
+import { createLater } from '../../motion/later'
 import { useSelectPanelMotion } from '../../composables/useSelectPanelMotion'
 import type { PopoverOpenChangeDetails } from '../../composables/usePopover'
-import { nativeRequired, useFieldControl } from '../../composables/useFieldControl'
+import { formAttr, nativeRequired, useFieldControl } from '../../composables/useFieldControl'
 import RequiredInput from '../internal/RequiredInput.vue'
 import { useFormReset } from '../../composables/useFormReset'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { themeScopeKey, useThemedUi } from '../../theme'
+import { useOwnerScope, useRootScope } from '../../composables/ownerScope'
 import { useMessages, datePickerMessages } from '../../messages'
 import { loadDateText } from '../../composables/lazyParts'
 import Input from '../Input/Input.vue'
@@ -271,7 +306,9 @@ const isTriggerAttr = (key: string) =>
   key === 'id' || key.startsWith('aria-') || key.startsWith('data-')
 const panelOwnAttrs = computed(() =>
   Object.fromEntries(
-    Object.entries(attrs).filter(([key]) => !isTriggerAttr(key) && key !== 'required'),
+    Object.entries(attrs).filter(
+      ([key]) => !isTriggerAttr(key) && key !== 'required' && key !== 'form',
+    ),
   ),
 )
 // Your `required` is checked on the date (below), not on the typed text.
@@ -285,134 +322,149 @@ const panelAttrs = useAttrListeners(
 )
 const messages = useMessages({ datePicker: datePickerMessages })
 
-/** Selected date, or `{ start, end }` in `range` mode. @default null */
-const model = defineModel<Date | CalendarRange | null>({ default: null })
-/** Whether the panel is open. @default false */
-const open = defineModel<boolean>('open', { default: false })
-
 function isRangeModel(value: Date | CalendarRange | null): value is CalendarRange {
   return value != null && typeof value === 'object' && 'start' in value
 }
 
 const rawProps = withDefaults(
-  defineProps<{
-    /**
-     * `'range'` picks a start then an end; clicking before the start restarts the range.
-     * @default 'single'
-     */
-    selectionMode?: CalendarSelectionMode
-    /** What a click selects: a day, a month (its 1st) or a year (January 1st). @default 'date' */
-    view?: CalendarView
-    /** Text shown in the input when nothing is selected. */
-    placeholder?: string
-    /**
-     * Disables the input and keeps the panel from opening. A disabled parent Field also disables it.
-     * @default false
-     */
-    disabled?: boolean
-    /** Standalone override; ORed with the nearest Field's `error` state. @default false */
-    invalid?: boolean
-    /** Input size. @default 'md' */
-    size?: 'sm' | 'md' | 'lg'
-    /** Earliest selectable date (inclusive); the calendar disables earlier days, months and years. */
-    minDate?: Date
-    /** Latest selectable date (inclusive); the calendar disables later days, months and years. */
-    maxDate?: Date
-    /** List of unavailable dates, or a predicate function. Matching compares calendar days and ignores time. */
-    disabledDates?: CalendarDisabledDates
-    /**
-     * BCP-47 locale for the input text, month and weekday names, and the week start day. Typed
-     * dates read in its order too: month/day/year in `en-US`, day/month/year in `de`.
-     */
-    locale?: string
-    /** `0` (Sunday) to `6` (Saturday). Unset, it derives from `locale` and falls back to Monday. */
-    firstDayOfWeek?: number
-    /** How many months the panel shows side by side, for picking a range at a glance. @default 1 */
-    months?: number
-    /**
-     * Closes the panel once a date (or a range's end) is picked. `false` keeps it open, for an
-     * apply button in `#footer` or trying a few dates; outside clicks and Escape still close it.
-     * @default true
-     */
-    closeOnSelect?: boolean
-    /** `Intl.DateTimeFormat` options for the input text. Unset, the format follows `view`, `showTime` and `timeOnly`. */
-    formatOptions?: Intl.DateTimeFormatOptions
-    /** Renders a hidden `<input>` that mirrors the selection for form posts: `YYYY-MM-DD`, or
-     * `YYYY-MM-DDTHH:mm` with `showTime`, `HH:mm` with `timeOnly`, `YYYY-MM` or `YYYY` for a
-     * month or year `view`. */
-    name?: string
-    /** Which side of the trigger the panel opens on. @default 'bottom' */
-    side?: DatePickerSide
-    /** How the panel aligns against the trigger along that side. @default 'start' */
-    align?: DatePickerAlign
-    /** Gap between the trigger and the panel, in pixels. @default 8 */
-    sideOffset?: number
-    /** Shifts the panel along the alignment axis, in pixels. @default 0 */
-    alignOffset?: number
-    /**
-     * The panel's width. Unset, it is the calendar's own; `'trigger'` makes it at least the field's
-     * width, and a width in px or any CSS length (`'20rem'`) sets it. The calendar fills it and its
-     * days grow.
-     */
-    panelWidth?: PanelWidth
-    /** Escape key closes the panel. @default true */
-    closeOnEsc?: boolean
-    /** Clicking outside the panel closes it. @default true */
-    closeOnOutside?: boolean
-    /** Runs before the panel closes. Return `true` to close it, `false` to keep it open, or a promise of either, like `() => confirmAction(…).result`. The panel stays open while the promise is pending. */
-    beforeClose?: BeforeClose<PopoverCloseReason>
-    /** Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. vael-ui then leaves its motion to you. @default false */
-    forceMount?: boolean
-    /** Teleport target: a CSS selector or element. @default 'body' */
-    teleportTo?: string | HTMLElement
-    /**
-     * How the panel moves, like Popover's: `false` opens and closes it at once, and skips Calendar's
-     * month slide. An object retimes it (`{ spring }`), or gives values for the `panel` part or
-     * `enter` / `leave` hooks for your own library.
-     * @default true
-     */
-    motion?: DatePickerMotion
-    /** Shows built-in Today (`single` mode only) and Clear buttons below the calendar.
-     * Has no effect once you provide the `#footer` slot, which renders instead.
-     * @default false
-     */
-    showButtonBar?: boolean
-    /** Adds « and » beside the month arrows to jump a year at a time. See Calendar's `showYearButtons`. @default false */
-    showYearButtons?: boolean
-    /** Shows each week's number (ISO 8601) at the start of its row. @default false */
-    showWeekNumbers?: boolean
-    /** Adds an hour/minute row below the calendar (`single` mode only). Picking a date then keeps
-     * the panel open so you can set the time.
-     * @default false
-     */
-    showTime?: boolean
-    /** Hides the calendar and shows only the time row. Implies `showTime`. @default false */
-    timeOnly?: boolean
-    /** `'12'` adds an AM/PM toggle; `'24'` doesn't. Unset, it follows `locale` (or the runtime
-     * default) through `Intl`'s `hour12` resolution. */
-    hourFormat?: '12' | '24'
-    /** Minute increment for the arrow-key and stepper-button adjustments. @default 1 */
-    minuteStep?: number
-    /** Class and style overrides for each part. */
-    ui?: Partial<{
-      root: UiPartValue
-      input: UiPartValue
-      positioner: UiPartValue
-      panel: UiPartValue
-      header: UiPartValue
-      navButton: UiPartValue
-      label: UiPartValue
-      weekdays: UiPartValue
-      weekday: UiPartValue
-      grid: UiPartValue
-      cell: UiPartValue
-      time: UiPartValue
-      footer: UiPartValue
-      /** The calendar button at the end of the field. */
-      icon: UiPartValue
-    }>
-  }>(),
+  defineProps<
+    {
+      /**
+       * `'range'` picks a start then an end; clicking before the start restarts the range.
+       * @default 'single'
+       */
+      selectionMode?: CalendarSelectionMode
+      /** What a click selects: a day, a month (its 1st) or a year (January 1st). @default 'date' */
+      view?: CalendarView
+      /** Text shown in the input when nothing is selected. */
+      placeholder?: string
+      /**
+       * Disables the input and keeps the panel from opening. A disabled parent Field also disables it.
+       * @default false
+       */
+      disabled?: boolean
+      /** Standalone override; ORed with the nearest Field's `error` state. @default false */
+      invalid?: boolean
+      /** Input size. @default 'md' */
+      size?: 'sm' | 'md' | 'lg'
+      /** `'ghost'` drops the field's border and background, like Input's, for a field inline in a row
+       * or toolbar. `'plain'` drops the whole frame, for a field inside your own frame.
+       * @default 'outline' */
+      variant?: 'outline' | 'ghost' | 'plain'
+      /** Earliest selectable date (inclusive); the calendar disables earlier days, months and years. */
+      minDate?: Date
+      /** Latest selectable date (inclusive); the calendar disables later days, months and years. */
+      maxDate?: Date
+      /** List of unavailable dates, or a predicate function. Matching compares calendar days and ignores time. */
+      disabledDates?: CalendarDisabledDates
+      /**
+       * BCP-47 locale for the input text, month and weekday names, and the week start day. Typed
+       * dates read in its order too: month/day/year in `en-US`, day/month/year in `de`.
+       */
+      locale?: string
+      /** `0` (Sunday) to `6` (Saturday). Unset, it derives from `locale` and falls back to Monday. */
+      firstDayOfWeek?: number
+      /** How many months the panel shows side by side, for picking a range at a glance. @default 1 */
+      months?: number
+      /**
+       * Closes the panel once a date (or a range's end) is picked. `false` keeps it open, for an
+       * apply button in `#footer` or trying a few dates; outside clicks and Escape still close it.
+       * @default true
+       */
+      closeOnSelect?: boolean
+      /** `Intl.DateTimeFormat` options for the input text. Unset, the format follows `view`, `showTime` and `timeOnly`. */
+      formatOptions?: Intl.DateTimeFormatOptions
+      /** Renders a hidden `<input>` that mirrors the selection for form posts: `YYYY-MM-DD`, or
+       * `YYYY-MM-DDTHH:mm` with `showTime`, `HH:mm` with `timeOnly`, `YYYY-MM` or `YYYY` for a
+       * month or year `view`. */
+      name?: string
+      /** Which side of the trigger the panel opens on. @default 'bottom' */
+      side?: DatePickerSide
+      /** How the panel aligns against the trigger along that side. @default 'start' */
+      align?: DatePickerAlign
+      /** Gap between the trigger and the panel, in pixels. @default 8 */
+      sideOffset?: number
+      /** Shifts the panel along the alignment axis, in pixels. @default 0 */
+      alignOffset?: number
+      /**
+       * The panel's width. Unset, it is the calendar's own; `'trigger'` makes it at least the field's
+       * width, and a width in px or any CSS length (`'20rem'`) sets it. The calendar fills it and its
+       * days grow.
+       */
+      panelWidth?: PanelWidth
+      /** Escape key closes the panel. @default true */
+      closeOnEsc?: boolean
+      /** Clicking outside the panel closes it. @default true */
+      closeOnOutside?: boolean
+      /** A back gesture closes the panel instead of leaving the page. Opening adds a history entry, and any other close removes it. @default false */
+      closeOnHistoryBack?: boolean
+      /** Runs before the panel closes. Return `true` to close it, `false` to keep it open, or a promise of either, like `() => confirmAction(…).result`. The panel stays open while the promise is pending. */
+      beforeClose?: BeforeClose<PopoverCloseReason>
+      /** Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. It opens and closes with its own motion, as without it. @default false */
+      forceMount?: boolean
+      /** Teleport target: a CSS selector or element. @default 'body' */
+      teleportTo?: string | HTMLElement
+      /**
+       * How the panel moves, like Popover's: `false` opens and closes it at once, and skips Calendar's
+       * month slide. An object retimes it (`{ spring }`), or gives values for the `panel` part or
+       * `enter` / `leave` hooks for your own library.
+       * @default true
+       */
+      motion?: DatePickerMotion
+      /** Shows built-in Today (`single` mode only) and Clear buttons below the calendar.
+       * Has no effect once you provide the `#footer` slot, which renders instead.
+       * @default false
+       */
+      showButtonBar?: boolean
+      /** Shows a × button in the field while a date is set, which clears it, as Input's `clearable`. @default false */
+      clearable?: boolean
+      /** Adds « and » beside the month arrows to jump a year at a time. See Calendar's `showYearButtons`. @default false */
+      showYearButtons?: boolean
+      /** Shows each week's number (ISO 8601) at the start of its row. @default false */
+      showWeekNumbers?: boolean
+      /** Adds an hour/minute row below the calendar (`single` mode only). Picking a date then keeps
+       * the panel open so you can set the time.
+       * @default false
+       */
+      showTime?: boolean
+      /** Hides the calendar and shows only the time row. Implies `showTime`. @default false */
+      timeOnly?: boolean
+      /** `'12'` adds an AM/PM toggle; `'24'` doesn't. Unset, it follows `locale` (or the runtime
+       * default) through `Intl`'s `hour12` resolution. */
+      hourFormat?: '12' | '24'
+      /** Minute increment for the arrow-key and stepper-button adjustments. @default 1 */
+      minuteStep?: number
+      /** Class and style overrides for each part. */
+      ui?: Partial<{
+        root: UiPartValue
+        input: UiPartValue
+        positioner: UiPartValue
+        panel: UiPartValue
+        header: UiPartValue
+        navButton: UiPartValue
+        label: UiPartValue
+        weekdays: UiPartValue
+        weekday: UiPartValue
+        grid: UiPartValue
+        cell: UiPartValue
+        time: UiPartValue
+        footer: UiPartValue
+        /** The calendar button at the end of the field. */
+        icon: UiPartValue
+      }>
+    } & {
+      /** Selected date, or `{ start, end }` in `range` mode. @default null */
+      modelValue?: Date | CalendarRange | null
+      /** Read to tell a `v-model` from a starting value. */
+      'onUpdate:modelValue'?: (value: Date | CalendarRange | null) => void
+      /** Whether the panel is open. @default false */
+      open?: boolean
+      /** Read to tell a `v-model:open` from a starting value. */
+      'onUpdate:open'?: (value: boolean) => void
+    } & /* @vue-ignore */ InputAttrs<'disabled' | 'name' | 'onChange' | 'placeholder' | 'size'>
+  >(),
   {
+    open: undefined,
     selectionMode: 'single',
     view: 'date',
     placeholder: undefined,
@@ -433,11 +485,13 @@ const rawProps = withDefaults(
     alignOffset: 0,
     closeOnEsc: true,
     closeOnOutside: true,
+    closeOnHistoryBack: false,
     beforeClose: undefined,
     forceMount: false,
     teleportTo: 'body',
     motion: undefined,
     showButtonBar: false,
+    clearable: false,
     showYearButtons: false,
     showWeekNumbers: false,
     showTime: false,
@@ -446,6 +500,18 @@ const rawProps = withDefaults(
     minuteStep: 1,
     ui: undefined,
   },
+)
+const model = useModelProp<Date | CalendarRange | null>(
+  rawProps,
+  'modelValue',
+  (value) => emit('update:modelValue', value),
+  () => null,
+)
+const open = useModelProp<boolean>(
+  rawProps,
+  'open',
+  (value) => emit('update:open', value),
+  () => false,
 )
 const props = withProviderDefaults(rawProps, { size: 'md', motion: true, locale: undefined })
 const valueSwap = useValueSwap(() => props.motion)
@@ -492,9 +558,28 @@ const emit = defineEmits<{
   change: [value: Date | CalendarRange | null]
   /** Fires when the calendar's displayed month changes. */
   'month-change': [value: Date]
+  /** Fires when `modelValue` changes (`v-model`). */
+  'update:modelValue': [value: Date | CalendarRange | null]
+  /** Fires when `open` changes (`v-model:open`). */
+  'update:open': [value: boolean]
 }>()
 
 defineSlots<{
+  /** Content at the start of the field, such as an icon. */
+  start(): unknown
+  /** Content after the clear button and before the calendar button. */
+  end(): unknown
+  /**
+   * Draws the field's text yourself over its own text, as Input's `#display`, so the date can be
+   * styled while typing still works. `value` is the text in the field, `selected` the picked date
+   * or range.
+   */
+  display(props: {
+    value: string
+    placeholder: string
+    focused: boolean
+    selected: Date | CalendarRange | null
+  }): unknown
   /** Custom content inside each day cell, the same as Calendar's `#day`. The cell keeps its own
    * click, keyboard and aria wiring. */
   day(props: {
@@ -516,6 +601,12 @@ function todayClick() {
   model.value = value
   emit('change', value)
   close()
+}
+// The field's × button: the value goes, and focus stays in the field.
+function onInputClear() {
+  resetDraft()
+  model.value = null
+  emit('change', null)
 }
 function clearClick() {
   model.value = null
@@ -556,24 +647,26 @@ const resolvedHour12 = computed(() => {
 // `dateStyle`/`timeStyle` can't be combined with individual `hour`/`minute`/`hour12` in one
 // Intl.DateTimeFormat (throws) — so date and time are two separate formatters, concatenated,
 // rather than one options object trying to do both.
+// Every date in the Gregorian calendar the grid shows (th, fa, ar-SA too), unless the options name one.
+const gregory = (options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat(props.locale, { calendar: 'gregory', ...options })
 const explicitFormatter = computed(() =>
-  props.formatOptions ? new Intl.DateTimeFormat(props.locale, props.formatOptions) : null,
+  props.formatOptions ? gregory(props.formatOptions) : null,
 )
 const dateFormatter = computed(() => {
   if (explicitFormatter.value) return explicitFormatter.value
-  if (props.view === 'year') return new Intl.DateTimeFormat(props.locale, { year: 'numeric' })
+  if (props.view === 'year') return gregory({ year: 'numeric' })
   if (props.view === 'month') {
-    return new Intl.DateTimeFormat(props.locale, { month: 'long', year: 'numeric' })
+    return gregory({ month: 'long', year: 'numeric' })
   }
-  return new Intl.DateTimeFormat(props.locale, { dateStyle: 'medium' })
+  return gregory({ dateStyle: 'medium' })
 })
-const timeFormatter = computed(
-  () =>
-    new Intl.DateTimeFormat(props.locale, {
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: resolvedHour12.value,
-    }),
+const timeFormatter = computed(() =>
+  gregory({
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: resolvedHour12.value,
+  }),
 )
 function formatOne(date: Date): string {
   if (explicitFormatter.value) return explicitFormatter.value.format(date)
@@ -600,47 +693,26 @@ let dateText: Awaited<ReturnType<typeof loadDateText>> | undefined
 const parser = () => loadDateText().then((module) => (dateText = module))
 // An entry that didn't read as an available date: the value stays, the field shows invalid.
 const typedInvalid = shallowRef(false)
+function resetDraft() {
+  draft.value = null
+  typedInvalid.value = false
+}
 const inputText = computed(() => draft.value ?? displayValue.value)
 // A date picked from the calendar crossfades in, as Select's label does, focused too; what you type
 // stays plain until it's committed.
 provide(inputPickedKey, () => draft.value === null)
-function readOne(text: string): Date | null {
-  const { parseDateText, isDateUnavailable } = dateText!
-  const date = parseDateText(text, {
-    locale: props.locale,
-    view: props.view,
-    time: timeOnlyEffective.value ? 'only' : props.showTime && props.selectionMode !== 'range',
-    base: isRangeModel(model.value) ? null : model.value,
-  })
-  if (!date || timeOnlyEffective.value) return date
-  return isDateUnavailable(date, props.view, props.minDate, props.maxDate, props.disabledDates)
-    ? null
-    : date
-}
 // `undefined` when the text isn't a date the picker would accept.
 function readTyped(text: string): Date | CalendarRange | null | undefined {
-  if (!text.trim()) return null
-  if (props.selectionMode !== 'range') return readOne(text) ?? undefined
-  const [startText = '', endText = '', ...extra] = dateText!.splitDateRange(text.trim())
-  if (extra.length) return undefined
-  const start = readOne(startText)
-  // A missing end, or the "…" shown while it's unset, leaves the range open.
-  const openEnd = /^(…|\.\.\.)?$/.test(endText.trim())
-  const end = openEnd ? null : readOne(endText)
-  if (!start || (!openEnd && !end)) return undefined
-  return end && end < start ? { start: end, end: start } : { start, end }
-}
-function sameValue(a: Date | CalendarRange | null, b: Date | CalendarRange | null): boolean {
-  const time = (d: Date | null | undefined) => d?.getTime() ?? null
-  if (isRangeModel(a) || isRangeModel(b)) {
-    return (
-      isRangeModel(a) &&
-      isRangeModel(b) &&
-      time(a.start) === time(b.start) &&
-      time(a.end) === time(b.end)
-    )
-  }
-  return time(a) === time(b)
+  return dateText!.readTypedValue(text, {
+    locale: props.locale,
+    view: props.view,
+    range: props.selectionMode === 'range',
+    time: timeOnlyEffective.value ? 'only' : props.showTime && props.selectionMode !== 'range',
+    model: model.value,
+    minDate: props.minDate,
+    maxDate: props.maxDate,
+    disabledDates: props.disabledDates,
+  }) as Date | CalendarRange | null | undefined
 }
 function onType(text: string) {
   draft.value = text
@@ -653,8 +725,7 @@ function commitDraft(): boolean {
   const text = draft.value
   if (text === null) return true
   if (text === displayValue.value) {
-    draft.value = null
-    typedInvalid.value = false
+    resetDraft()
     return true
   }
   // Committed before the parser arrived (a paste, then Enter): commit once it's here.
@@ -667,19 +738,15 @@ function commitDraft(): boolean {
     typedInvalid.value = true
     return false
   }
-  draft.value = null
-  typedInvalid.value = false
-  if (!sameValue(next, model.value)) {
+  resetDraft()
+  if (!dateText.sameDateValue(next, model.value)) {
     model.value = next
     emit('change', next)
   }
   return true
 }
 // A value set from anywhere else replaces what was typed.
-watch(model, () => {
-  draft.value = null
-  typedInvalid.value = false
-})
+watch(model, resetDraft)
 
 // Time state reads/writes straight off `model` — a JS Date already carries hour/minute, so
 // there's no separate time model to keep in sync, just this Date's own setHours.
@@ -748,12 +815,18 @@ useFormReset(
   model,
   () => inputEl.value,
   () => {
-    draft.value = null
-    typedInvalid.value = false
+    resetDraft()
   },
 )
 const positionerEl = useTemplateRef<HTMLElement>('positioner')
 const panelEl = useTemplateRef<HTMLElement>('panel')
+// The panel's positioning, motion and dismissal watchers start at the first touch or open, not at mount.
+const panelSetup = createLater()
+const warmPanel = () => {
+  panelSetup.start()
+  prefetchCalendar()
+}
+if (props.forceMount) panelSetup.start()
 const panelTransition = useSelectPanelMotion({
   name: 'DatePicker',
   key: 'datePicker',
@@ -761,8 +834,8 @@ const panelTransition = useSelectPanelMotion({
   positioner: () => positionerEl.value,
   panel: () => panelEl.value,
   trigger: () => el.value,
-  forceMount: () => props.forceMount,
   placed: () => positionerStyle.value.visibility === 'visible',
+  later: panelSetup,
 })
 const calendarRef = useTemplateRef<InstanceType<typeof CalendarType>>('calendarRef')
 const hourFieldRef = useTemplateRef<InstanceType<typeof TimeFieldType>>('hourFieldRef')
@@ -779,6 +852,13 @@ const themedUi = useThemedUi(
   () => props.ui,
 )
 const themeScope = inject(themeScopeKey, undefined)
+// A consumer's scoped CSS reaches the teleported panel.
+useOwnerScope(
+  () => positionerEl.value,
+  () => panelEl.value,
+  '.ui-select-header,.ui-select-filter,.ui-select-search-icon,.ui-select-body,.ui-select-empty,.ui-select-group,.ui-select-group-label,.ui-select-option,.ui-select-footer,.ui-date-picker-time',
+)
+useRootScope(() => el.value)
 
 // Opened before the calendar has loaded (the first open, often), the panel waits for it and comes
 // in with it, so its entrance plays on the whole panel rather than on an empty one.
@@ -786,9 +866,10 @@ const shown = computed({
   get: () => open.value && (timeOnlyEffective.value || calendarReady.value),
   set: (value: boolean) => (open.value = value),
 })
-watch(
-  open,
+watchRendered(
+  () => open.value,
   (isOpen) => {
+    if (isOpen) panelSetup.start()
     if (isOpen && !calendarReady.value && !timeOnlyEffective.value) void loadCalendar()
   },
   { immediate: true },
@@ -798,21 +879,36 @@ watch(
 let everShown = false
 const panelMounted = computed(() => (everShown ||= open.value || props.forceMount))
 
-const { positionerStyle, placement, transformOrigin, isClosing, close, cancelClose, layerIndex } =
-  usePopover(shown, {
-    triggerEl: el,
-    positionerEl,
-    side: () => props.side,
-    align: () => props.align,
-    sideOffset: () => props.sideOffset,
-    alignOffset: () => props.alignOffset,
-    // Calendar grid width is content-driven, not trigger-width-dependent like Select/TreeSelect.
-    matchReferenceWidth: () => props.panelWidth === 'trigger',
-    closeOnEsc: () => props.closeOnEsc,
-    closeOnOutside: () => props.closeOnOutside,
-    beforeClose: () => props.beforeClose,
-    onOpenChange: (value, details) => emit('open-change', value, details),
-  })
+const {
+  positionerStyle,
+  placement,
+  transformOrigin,
+  maxHeight,
+  isClosing,
+  close,
+  cancelClose,
+  layerIndex,
+} = usePopover(shown, {
+  triggerEl: el,
+  positionerEl,
+  side: () => props.side,
+  align: () => props.align,
+  sideOffset: () => props.sideOffset,
+  alignOffset: () => props.alignOffset,
+  // Calendar grid width is content-driven, not trigger-width-dependent like Select/TreeSelect.
+  matchReferenceWidth: () => props.panelWidth === 'trigger',
+  closeOnEsc: () => props.closeOnEsc,
+  closeOnOutside: () => props.closeOnOutside,
+  closeOnHistoryBack: () => props.closeOnHistoryBack,
+  beforeClose: () => props.beforeClose,
+  onOpenChange: (value, details) => emit('open-change', value, details),
+  later: panelSetup,
+})
+
+// Taller than the room on screen (two months on a phone), the panel scrolls instead of leaving it.
+const panelMaxHeightStyle = computed(() =>
+  maxHeight.value != null ? { maxHeight: `${maxHeight.value}px`, overflowY: 'auto' as const } : {},
+)
 
 // Same shared-layer-stack stacking as Popover.vue/Dialog.vue - see Popover's own comment.
 const zIndex = computed(() => `calc(var(--ui-z-dialog, 50) + ${Math.max(0, layerIndex())})`)
@@ -852,8 +948,7 @@ function onTriggerKeydown(event: KeyboardEvent) {
     // An open panel takes the first Escape; the next one drops what was typed.
     if (event.defaultPrevented || draft.value === null) return
     event.preventDefault()
-    draft.value = null
-    typedInvalid.value = false
+    resetDraft()
     return
   }
   if (event.key === 'Enter') {
@@ -889,14 +984,16 @@ function focusPanel() {
   void loadCalendar().then(() => nextTick(() => calendarRef.value?.focusDay(anchor)))
 }
 // Focus panel once positioner is visible; wait for floating-ui's computePosition() to resolve.
-watch(
-  () => open.value && positionerStyle.value.visibility === 'visible',
-  (ready) => {
-    if (!ready) return
-    const moveFocus = focusOnOpen
-    focusOnOpen = true
-    if (moveFocus) focusPanel()
-  },
+panelSetup.add(() =>
+  watch(
+    () => open.value && positionerStyle.value.visibility === 'visible',
+    (ready) => {
+      if (!ready) return
+      const moveFocus = focusOnOpen
+      focusOnOpen = true
+      if (moveFocus) focusPanel()
+    },
+  ),
 )
 const innerUi = computed(() => ({
   root: themedUi()?.root,
@@ -911,17 +1008,22 @@ const calendarUi = computed(() => ({
   grid: themedUi()?.grid,
   cell: themedUi()?.cell,
 }))
-const positionerPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.positioner, 'ui-select-positioner', 'ui-date-picker-positioner'),
-)
-const panelPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.panel, 'ui-select-panel', 'ui-date-picker-panel'),
-)
-const footerPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.footer, 'ui-select-footer', 'ui-date-picker-footer'),
-)
-const timePart = computed(() => resolveUiPart(cx, themedUi()?.time, 'ui-date-picker-time'))
-const iconPart = computed(() => resolveUiPart(cx, themedUi()?.icon, 'ui-date-picker-icon'))
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    positioner: resolveUiPart(
+      cx,
+      ui?.positioner,
+      'ui-select-positioner',
+      'ui-date-picker-positioner',
+    ),
+    panel: resolveUiPart(cx, ui?.panel, 'ui-select-panel', 'ui-date-picker-panel'),
+    footer: resolveUiPart(cx, ui?.footer, 'ui-select-footer', 'ui-date-picker-footer'),
+    time: resolveUiPart(cx, ui?.time, 'ui-date-picker-time'),
+    icon: resolveUiPart(cx, ui?.icon, 'ui-date-picker-icon'),
+  }
+})
 
 const resolvedSide = computed(() => placement.value.split('-')[0] as DatePickerSide)
 const resolvedAlign = computed<DatePickerAlign>(() => {

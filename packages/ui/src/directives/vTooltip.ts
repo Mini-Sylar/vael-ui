@@ -5,6 +5,8 @@ import type { Align } from '../composables/useFloatingPosition'
 import type { TooltipCloseReason } from '../composables/useTooltip'
 import type { BeforeClose } from '../motion/types'
 import type { UiPartValue } from '../classes'
+// After the render, as vdom's `updated`: a `v-if` above stops this before a stale value is read.
+const POST = { flush: 'post' } as const
 
 export interface TooltipDirectiveOptions {
   /** The text, or a component for markup (a status dot, dates, a progress bar), given `props`. */
@@ -199,6 +201,6 @@ export function vTooltipVapor(
       return
     }
     apply(el, current, picked)
-  })
+  }, POST)
   return () => teardown(el)
 }

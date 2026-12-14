@@ -3,6 +3,13 @@
     transition: padding var(--ui-duration-enter) var(--ui-ease-in-out);
   }
 
+  /* In CSS, not inline, so a theme's `dialog.overlay` background wins. */
+  .ui-dialog-overlay {
+    position: absolute;
+    inset: 0;
+    background: var(--ui-overlay, rgb(0 0 0 / 0.4));
+  }
+
   .ui-dialog-panel {
     display: flex;
     flex-direction: column;
@@ -62,6 +69,8 @@
   }
 
   .ui-dialog-title {
+    /* A one-line title (v-truncate in #title) is cut inside the panel, not widening it. */
+    min-inline-size: 0;
     margin: 0;
     font-size: calc(var(--ui-font-size) * 1.0625);
     font-weight: 600;
@@ -114,19 +123,26 @@
     border-radius: calc(var(--ui-radius) - 6px);
     background: transparent;
     color: inherit;
-    opacity: 0.6;
     cursor: pointer;
     transition:
       transform var(--ui-duration-press) var(--ui-ease-out),
-      opacity var(--ui-duration-press) ease,
-      background-color var(--ui-duration-press) ease;
+      background-color var(--ui-color-fade, var(--ui-duration-press)) ease;
+  }
+  /* Dimmed through its icon: the button's own opacity is left to motion (a panel's content fade). */
+  .ui-dialog-close > svg,
+  .ui-dialog-maximize > svg {
+    opacity: 0.6;
+    transition: opacity var(--ui-duration-press) ease;
   }
 
   @media (hover: hover) and (pointer: fine) {
     .ui-dialog-close:hover,
     .ui-dialog-maximize:hover {
-      opacity: 1;
       background: color-mix(in srgb, currentColor 8%, transparent);
+    }
+    .ui-dialog-close:hover > svg,
+    .ui-dialog-maximize:hover > svg {
+      opacity: 1;
     }
   }
 
@@ -134,9 +150,12 @@
   .ui-dialog-maximize:active {
     transform: scale(0.94);
   }
+  .ui-dialog-close:focus-visible > svg,
+  .ui-dialog-maximize:focus-visible > svg {
+    opacity: 1;
+  }
   .ui-dialog-close:focus-visible,
   .ui-dialog-maximize:focus-visible {
-    opacity: 1;
     outline: 2px solid var(--ui-primary);
     outline-offset: 1px;
   }

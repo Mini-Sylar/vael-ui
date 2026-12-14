@@ -6,14 +6,15 @@
     :data-dragging="isDragging || undefined"
     :data-bounded="isBounded || undefined"
     :data-invalid="isInvalid || undefined"
+    :data-motion="motionOff() ? 'off' : undefined"
     :aria-disabled="isDisabled || undefined"
     v-bind="rootAttrs"
   >
     <div
       ref="dialEl"
       :id="fieldControl.id"
-      :class="dialPart.class"
-      :style="dialPart.style"
+      :class="uiParts.dial.class"
+      :style="uiParts.dial.style"
       role="slider"
       :tabindex="isDisabled ? -1 : 0"
       :data-active="isDragging || undefined"
@@ -33,8 +34,8 @@
     >
       <svg class="ui-dial-arc" viewBox="0 0 100 100" aria-hidden="true">
         <circle
-          :class="trackPart.class"
-          :style="trackPart.style"
+          :class="uiParts.track.class"
+          :style="uiParts.track.style"
           cx="50"
           cy="50"
           r="42"
@@ -42,8 +43,8 @@
         />
         <circle
           v-if="isBounded"
-          :class="fillPart.class"
-          :style="fillPart.style"
+          :class="uiParts.fill.class"
+          :style="uiParts.fill.style"
           cx="50"
           cy="50"
           r="42"
@@ -51,7 +52,7 @@
         />
       </svg>
       <svg class="ui-dial-ticks-svg" viewBox="0 0 100 100" aria-hidden="true">
-        <g ref="ticksEl" :class="ticksPart.class" :style="ticksPart.style">
+        <g ref="ticksEl" :class="uiParts.ticks.class" :style="uiParts.ticks.style">
           <path
             v-for="(tick, i) in DIAL_TICKS"
             :key="i"
@@ -60,11 +61,11 @@
           />
         </g>
       </svg>
-      <span :class="facePart.class" :style="facePart.style">
+      <span :class="uiParts.face.class" :style="uiParts.face.style">
         <span v-if="showValue" class="ui-dial-value">{{ displayValue }}</span>
       </span>
     </div>
-    <input v-if="name" type="hidden" :name="name" :value="modelValue" />
+    <input v-if="name" type="hidden" :form="formAttr(attrs)" :name="name" :value="modelValue" />
   </div>
 </template>
 
@@ -113,11 +114,14 @@ export const DIAL_TICKS = Array.from({ length: DIAL_TICK_COUNT }, (_, i) => {
 </script>
 
 <script setup lang="ts">
+import type { FormControlAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
 import './Dial.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { computed, nextTick, useAttrs, useTemplateRef } from 'vue'
-import { useFieldControl } from '../../composables/useFieldControl'
+import { computed, inject, nextTick, useAttrs, useTemplateRef } from 'vue'
+import { defaultsKey } from '../../config'
+import { formAttr, useFieldControl } from '../../composables/useFieldControl'
 import { useFormReset } from '../../composables/useFormReset'
 import { omitAttrs } from '../../composables/forwardedListeners'
 import {
@@ -126,6 +130,7 @@ import {
   showFocusVisible,
 } from '../../composables/useFocusVisible'
 import { useDial } from '../../composables/useDial'
+import { decimalsOf } from '../../composables/stepMath'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'
@@ -135,51 +140,60 @@ import type { DialMotion } from '../../motion/types'
 defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
-/** Current value. @default 0 */
-const modelValue = defineModel<number>({ default: 0 })
 
 const emit = defineEmits<{
   /** Fires with the final value when you release the dial or press a key, like a native range input's `change`. `v-model` updates on every move. */
   change: [value: number]
+  /** Fires when `modelValue` changes (`v-model`). */
+  'update:modelValue': [value: number]
 }>()
 
 const props = withDefaults(
-  defineProps<{
-    /** Lowest allowed value. Omit for no lower bound. */
-    min?: number
-    /** Highest allowed value. Omit for no upper bound; the progress ring shows only when both are set. */
-    max?: number
-    /**
-     * Value change per arrow key or per `degreesPerStep` of rotation. Page Up/Down move ten steps.
-     * @default 1
-     */
-    step?: number
-    /** Degrees of pointer rotation per `step` of value change. Unset, uses 15. */
-    degreesPerStep?: number
-    /** Shows the current value in the center of the dial. @default true */
-    showValue?: boolean
-    /** Control size. @default 'md' */
-    size?: 'sm' | 'md' | 'lg'
-    /** Disables the dial and blocks interaction. @default false */
-    disabled?: boolean
-    /** Shows the invalid state. A surrounding `Field` in error sets it too. @default false */
-    invalid?: boolean
-    /** Native `name` for form submission, via a hidden input. */
-    name?: string
-    /** Drives `aria-valuetext`, e.g. `(v) => \`${v} dB\`` for a gain dial. */
-    valueText?: (value: number) => string
-    /** Class and style overrides for each part. */
-    ui?: Partial<{
-      root: UiPartValue
-      dial: UiPartValue
-      track: UiPartValue
-      fill: UiPartValue
-      ticks: UiPartValue
-      face: UiPartValue
-    }>
-    /** How it moves: its appearance (`{ initial: { root: { opacity: 0, scale: 0.9 } } }`) and its states, like `active` while you turn it (`{ states: { active: { face: { scale: '0.97' } } } }`). `false` turns its own animation off. */
-    motion?: DialMotion
-  }>(),
+  defineProps<
+    {
+      /** Lowest allowed value. Omit for no lower bound. */
+      min?: number
+      /** Highest allowed value. Omit for no upper bound; the progress ring shows only when both are set. */
+      max?: number
+      /**
+       * Value change per arrow key or per `degreesPerStep` of rotation. Page Up/Down move ten steps.
+       * @default 1
+       */
+      step?: number
+      /** Degrees of pointer rotation per `step` of value change. Unset, uses 15. */
+      degreesPerStep?: number
+      /** Shows the current value in the center of the dial. @default true */
+      showValue?: boolean
+      /** Control size. @default 'md' */
+      size?: 'sm' | 'md' | 'lg'
+      /** Disables the dial and blocks interaction. @default false */
+      disabled?: boolean
+      /** Shows the invalid state. A surrounding `Field` in error sets it too. @default false */
+      invalid?: boolean
+      /** Native `name` for form submission, via a hidden input. */
+      name?: string
+      /** Drives `aria-valuetext`, e.g. `(v) => \`${v} dB\`` for a gain dial. */
+      valueText?: (value: number) => string
+      /** Class and style overrides for each part. */
+      ui?: Partial<{
+        root: UiPartValue
+        dial: UiPartValue
+        track: UiPartValue
+        fill: UiPartValue
+        ticks: UiPartValue
+        face: UiPartValue
+      }>
+      /** How it moves: its appearance (`{ initial: { root: { opacity: 0, scale: 0.9 } } }`) and its states, like `active` while you turn it (`{ states: { active: { face: { scale: '0.97' } } } }`). `false` turns its own animation off. */
+      motion?: DialMotion
+    } & {
+      /** Current value. @default 0 */
+      modelValue?: number
+      /** Read to tell a `v-model` from a starting value. */
+      'onUpdate:modelValue'?: (value: number) => void
+    } & /* @vue-ignore */ FormControlAttrs<
+        'disabled' | 'max' | 'min' | 'name' | 'onChange' | 'size' | 'step'
+      >
+  >(),
   {
     min: undefined,
     max: undefined,
@@ -193,6 +207,12 @@ const props = withDefaults(
     motion: undefined,
   },
 )
+const modelValue = useModelProp<number>(
+  props,
+  'modelValue',
+  (value) => emit('update:modelValue', value),
+  () => 0,
+)
 
 const fieldControl = useFieldControl({ filled: () => true })
 const isDisabled = computed(() => props.disabled || fieldControl.disabled())
@@ -200,7 +220,7 @@ const isInvalid = computed(() => props.invalid || fieldControl.invalid())
 
 // The label and description name the focusable dial, so the wrapper doesn't get them.
 const rootAttrs = computed(() =>
-  omitAttrs(attrs, ['aria-label', 'aria-labelledby', 'aria-describedby']),
+  omitAttrs(attrs, ['aria-label', 'aria-labelledby', 'aria-describedby', 'form']),
 )
 const labelledBy = computed(
   () => (attrs['aria-labelledby'] as string | undefined) ?? fieldControl.labelledBy(),
@@ -209,7 +229,8 @@ const describedBy = computed(() => fieldControl.describedBy())
 const isBounded = computed(() => props.min !== undefined && props.max !== undefined)
 
 const displayValue = computed(() => {
-  const decimals = (String(props.step).split('.')[1] ?? '').length
+  // The step's decimals, or the value's own when it holds more (0.25 on a 0.1 step).
+  const decimals = Math.max(decimalsOf(props.step), decimalsOf(modelValue.value))
   return decimals > 0 ? modelValue.value.toFixed(decimals) : String(modelValue.value)
 })
 
@@ -223,6 +244,9 @@ const root = useTemplateRef<HTMLElement>('root')
 useFormReset(modelValue, () => root.value)
 const dialEl = useTemplateRef<HTMLElement>('dialEl')
 const ticksEl = useTemplateRef<SVGGElement>('ticksEl')
+// Its own `motion: false`, or a ConfigProvider's: the face doesn't press either.
+const providerDefaults = inject(defaultsKey, undefined)
+const motionOff = () => props.motion === false || providerDefaults?.value.motion === false
 const parts = useStateMotion({
   key: 'dial',
   mainPart: 'root',
@@ -268,11 +292,17 @@ const rootPart = computed(() =>
     isDisabled.value && 'ui-dial--disabled',
   ),
 )
-const dialPart = computed(() => resolveUiPart(cx, themedUi()?.dial, 'ui-dial-dial'))
-const trackPart = computed(() => resolveUiPart(cx, themedUi()?.track, 'ui-dial-track'))
-const fillPart = computed(() => resolveUiPart(cx, themedUi()?.fill, 'ui-dial-fill'))
-const ticksPart = computed(() => resolveUiPart(cx, themedUi()?.ticks, 'ui-dial-ticks'))
-const facePart = computed(() => resolveUiPart(cx, themedUi()?.face, 'ui-dial-face'))
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    dial: resolveUiPart(cx, ui?.dial, 'ui-dial-dial'),
+    track: resolveUiPart(cx, ui?.track, 'ui-dial-track'),
+    fill: resolveUiPart(cx, ui?.fill, 'ui-dial-fill'),
+    ticks: resolveUiPart(cx, ui?.ticks, 'ui-dial-ticks'),
+    face: resolveUiPart(cx, ui?.face, 'ui-dial-face'),
+  }
+})
 
 defineExpose({
   /** Root element. */

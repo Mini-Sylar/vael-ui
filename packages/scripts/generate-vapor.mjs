@@ -12,7 +12,7 @@ import {
 } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, relative, resolve } from 'node:path'
-import { COMPONENTS } from './component-names.mjs'
+import { COMPONENTS, OWN_ENTRY } from './component-names.mjs'
 import { collectBarrelEntries } from './collect-barrel-entries.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -31,20 +31,45 @@ const SHARED_MODULES = new Set([
 ])
 // Stateless helpers each build may bundle on its own.
 const PER_BUILD_MODULES = new Set([
+  'motion/transitionProps',
+  'components/internal/statusIcons',
+  'motion/ids',
+  'themeParts',
+  'themeExtras',
+  'themeExtrasLazy',
   'composables/useLazySortable',
   'composables/panelWidth',
+  'composables/safeAttrs',
+  'cssSafety',
   'composables/valueSwap',
   'composables/useFocusableScroller',
   'composables/selectGroups',
   'composables/useRememberedSelection',
   'composables/useVirtualTree',
   'composables/lazyVirtualTree',
+  'composables/lazyVirtualizer',
   'composables/indicatorStretch',
   'composables/dateText',
+  'composables/stepMath',
+  'composables/tableSort',
+  'composables/tableState',
+  'composables/treeCheck',
+  'composables/treeFlatten',
+  'composables/cascadePaths',
   'composables/useFormReset',
   'motion/springNames',
+  'motion/freshFrame',
   'composables/useEasedHeight',
+  'composables/listen',
+  'composables/watchRendered',
+  'composables/useModelProp',
+  'motion/later',
+  'composables/useSegmentDrag',
   'composables/useFold',
+  'components/Dialog/dialogTypes',
+  'components/Menu/menuTypes',
+  'components/Popover/popoverTypes',
+  'components/Tooltip/tooltipTypes',
   'composables/tourGlide',
   'composables/useChipRowWidth',
   'composables/useChipTransition',
@@ -58,11 +83,15 @@ const PER_BUILD_MODULES = new Set([
   'composables/sortableSettle',
   'composables/sortableAutoScroll',
   'composables/useActiveDescendant',
+  'composables/buttonGroup',
   'composables/loaderType',
   'composables/numberParts',
   'composables/useTextOverlay',
+  'composables/watchResize',
   'motion/styleHolder',
   'motion/hook',
+  'components/Chart/chartData',
+  'components/Chart/types/index',
 ])
 const OUT_DIR = join(__dirname, '../vapor-ui/src/generated')
 
@@ -167,6 +196,8 @@ const NON_COMPONENT_EXPORTS_EXCLUDED = new Set([
   'vAnimateVapor',
   'vHoverIndicator',
   'vHoverIndicatorVapor',
+  'vTruncate',
+  'vTruncateVapor',
   'confirmAction',
 ])
 
@@ -202,7 +233,7 @@ function collectNonComponentExports(indexSource) {
 // the importing module's own id (e.g. 'Message/Message' or 'Select') so
 // './' and '../' specifiers resolve against its real directory — a
 // folder-nested component reaching a top-level internal/ helper writes
-// '../internal/StatusIcon.vue', not './internal/StatusIcon.vue'.
+// '../internal/LoaderMark.vue', not './internal/LoaderMark.vue'.
 function findSiblingModuleIds(source, fromId) {
   const ids = new Set()
   // Static (`from './X.vue'`) and lazy (`import('./X.vue')`) alike: a lazy one still ships.
@@ -265,9 +296,91 @@ function copyCss(absSrc) {
   return absOut
 }
 
+// vdom skips <Transition>'s functional instance with BaseTransition; Vapor compiles <Transition> itself.
+function restoreTransition(source) {
+  return source
+    .replace(/<BaseTransition\b/g, '<Transition')
+    .replace(/<\/BaseTransition>/g, '</Transition>')
+    .replace(/\btransitionProps\(/g, 'mergeTransitionProps(')
+    .replace(/import \{ transitionProps \} from/, 'import { mergeTransitionProps } from')
+    .replace(/(import \{[^}]*?)\bBaseTransition,\s*/, '$1')
+}
+
 // Vapor ignores v-memo and warns about it at build time, so the copies drop it.
 function stripVMemo(source) {
   return source.replace(/\s+v-memo="[^"]*"/g, '')
+}
+
+// vdom skips a slot's fragment with `<slot v-if="$slots.x">…</slot><template v-else>…</template>`;
+// in Vapor that v-if costs more memory than the slot's own fallback, so the copies keep the slot.
+function collapseSlotFallbacks(source) {
+  return source.replace(
+    /<slot\s+v-if="\$slots(?:\.[\w]+|\['[\w-]+'\])"(\s[^>]*?)?>((?:(?!<\/?slot)[\s\S])*?)<\/slot\s*>\s*<(template|span|svg)\s+v-else\b[\s\S]*?<\/\3>/g,
+    (_full, attrs = '', fallback) => `<slot${attrs}>${fallback}</slot>`,
+  )
+}
+
+// The usual tag of each `<component :is>`, by file and `:is` expression: [tag, when it's that tag].
+const NATIVE_TAGS = {
+  'Button/Button': { 'nativeTag(as)': ['button', "as === 'button'"] },
+  'Card/Card': { 'nativeTag(as)': ['div', "as === 'div'"] },
+  'BreadcrumbItem/BreadcrumbItem': { 'nativeTag(as)': ['a', "as === 'a'"] },
+  'MenuList/MenuList': {
+    'nativeTag(props.as)': ['nav', "props.as === 'nav'"],
+    'nativeTag(tagOf(row.entry))': ['button', "tagOf(row.entry) === 'button'"],
+  },
+  'Menu/MenuPanel': { 'nativeTag(tagOf(entry))': ['button', "tagOf(entry) === 'button'"] },
+  'Stepper/Stepper': { "nativeTag(clickable ? 'button' : 'div')": ['button', 'clickable'] },
+  'AccordionItem/AccordionItem': { 'headingTag()': ['h3', "headingTag() === 'H3'"] },
+}
+
+// Vapor mounts `<component :is>` through its component path even for a plain tag: the copies give
+// the usual tag its own static branch and keep `<component>` for the rest.
+function splitNativeTags(source, moduleId) {
+  const tags = NATIVE_TAGS[moduleId]
+  if (!tags) return source
+  const used = new Set()
+  const split = (source) => {
+    const open = /<component\s+(?:[^>"]|"[^"]*")*?:is="([^"]+)"(?:[^>"]|"[^"]*")*>/g
+    let out = ''
+    let last = 0
+    for (let m; (m = open.exec(source));) {
+      const entry = tags[m[1]]
+      if (!entry) continue
+      const [tag, when] = entry
+      used.add(m[1])
+      // Its closing tag, counting nested <component>s.
+      const re = /<component\b(?:[^>"]|"[^"]*")*?(\/?)>|<\/component\s*>/g
+      re.lastIndex = m.index + m[0].length
+      let depth = 1
+      let close
+      while (depth && (close = re.exec(source)))
+        depth += close[0][1] === '/' ? -1 : close[1] === '/' ? 0 : 1
+      if (depth) throw new Error(`${moduleId}: unclosed <component>`)
+      const inner = split(source.slice(m.index + m[0].length, close.index))
+      let attrs = m[0].slice('<component'.length, -1).replace(/\s+:is="[^"]*"/, '')
+      if (/\sv-for=/.test(attrs)) throw new Error(`${moduleId}: v-for on a split <component>`)
+      // A v-if / v-else on it moves to a wrapper around both branches.
+      let chain = ''
+      attrs = attrs.replace(/\s+(v-else-if="[^"]*"|v-if="[^"]*"|v-else)(?=[\s/>]|$)/, (_f, d) => {
+        chain = ` ${d}`
+        return ''
+      })
+      const branches =
+        `<${tag} v-if="${when}"${attrs}>${inner}</${tag}>` +
+        `<component :is="${m[1]}" v-else${attrs}>${inner}</component>`
+      out +=
+        source.slice(last, m.index) +
+        (chain ? `<template${chain}>${branches}</template>` : branches)
+      last = close.index + close[0].length
+      open.lastIndex = last
+    }
+    return out + source.slice(last)
+  }
+  const out = split(source)
+  for (const is of Object.keys(tags))
+    if (!used.has(is)) throw new Error(`${moduleId}: no <component :is="${is}"> to split`)
+  return out
 }
 
 // A VDOM async wrapper around a Vapor component renders nothing and hides its ref; Vapor has its own.
@@ -304,6 +417,7 @@ const VAPOR_ALIASES = {
   vDraggable: ['vDraggableVapor', 'directives/vDraggable'],
   vAnimate: ['vAnimateVapor', 'motion/vAnimate'],
   vHoverIndicator: ['vHoverIndicatorVapor', 'directives/vHoverIndicator'],
+  vTruncate: ['vTruncateVapor', 'directives/vTruncate'],
   // See useSlotRelay.ts: a plain functional component forwarding a captured
   // slot renders as [object Object] under vaporInteropPlugin
   // (https://github.com/vuejs/core/issues/15596) — the vapor build needs the
@@ -321,7 +435,10 @@ function relativeImportPath(specifier, fromDir = '') {
 function rewriteImports(source, moduleId) {
   const importLineRe = /^import\s+(type\s+)?\{([^}]+)\}\s+from\s+'([^']+)'\s*$/gm
   return source.replace(importLineRe, (full, typeOnly, namedClause, specifier) => {
-    if (!isRewritable(specifier)) return full // 'vue', third-party, and sibling ./ imports: untouched
+    // 'vue', third-party and sibling .vue/.css imports: untouched. A sibling module (Chart's
+    // chartData) points at the source, like the folders above.
+    const sibling = /^\.\.?\//.test(specifier) && !/\.(vue|css)$/.test(specifier)
+    if (!isRewritable(specifier) && !sibling) return full
 
     const names = namedClause
       .split(',')
@@ -428,7 +545,9 @@ function main() {
       const outPath = join(OUT_DIR, `${moduleId}.vue`)
       mkdirSync(dirname(outPath), { recursive: true }) // for internal/*.vue
       source = copyCssImports(source, dirname(srcPath), dirname(outPath))
-      source = useVaporAsync(stripVMemo(source))
+      source = useVaporAsync(
+        splitNativeTags(collapseSlotFallbacks(stripVMemo(restoreTransition(source))), moduleId),
+      )
       source = injectVaporMarker(source, moduleId)
       source = rewriteImports(source, moduleId)
       writeIfChanged(outPath, source)
@@ -456,7 +575,8 @@ function main() {
   }
 
   const extraComponentExports = collectComponentExtraExports(indexSource)
-  const barrelLines = COMPONENTS.flatMap((name) => {
+  // Components on an optional peer get their own entry (below), not the barrel.
+  const barrelLines = COMPONENTS.filter((name) => !OWN_ENTRY[name]).flatMap((name) => {
     const moduleId = resolveModuleId(name)
     const lines = [
       `export { default as ${name} } from './${moduleId}.vue'`,
@@ -471,6 +591,7 @@ function main() {
     `export { vScrollMaskVapor as vScrollMask } from '${relativeImportPath('directives/vScrollMask')}'`,
     `export { vDraggableVapor as vDraggable } from '${relativeImportPath('directives/vDraggable')}'`,
     `export { vHoverIndicatorVapor as vHoverIndicator } from '${relativeImportPath('directives/vHoverIndicator')}'`,
+    `export { vTruncateVapor as vTruncate } from '${relativeImportPath('directives/vTruncate')}'`,
     `export { confirmAction } from './composables/confirmAction'`,
     `export type { ConfirmActionHandle, ConfirmActionOptions } from './composables/confirmAction'`,
   )
@@ -507,6 +628,12 @@ function main() {
       motionLines.push(`export ${typeOnly ?? ''}{ ${names.join(', ')} } from '${path}'`)
   }
   writeIfChanged(join(OUT_DIR, 'motion.ts'), motionLines.join('\n') + '\n')
+  // vael-ui/vapor/chart and the like: the component on its own.
+  for (const [name, entry] of Object.entries(OWN_ENTRY))
+    writeIfChanged(
+      join(OUT_DIR, `${entry}.ts`),
+      `export { default as ${name} } from './${resolveModuleId(name)}.vue'\n`,
+    )
   removeStale(OUT_DIR)
   console.log(
     `\ngenerated src/generated/index.ts (${COMPONENTS.length} public component(s), ${toGenerate.size} file(s) total, ${composableCount} composable(s)/utilit(y/ies))`,

@@ -104,6 +104,24 @@ test('hintPlacement="none" renders no hint at all', async () => {
   expect(hintItems()).toHaveLength(0)
 })
 
+test('aria-describedby only names a hint that is on the page', async () => {
+  const dangling = (input: HTMLInputElement) =>
+    (input.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .filter((id) => id && !document.getElementById(id))
+  const none = await render(PasswordInputFixture, { props: { hintPlacement: 'none' } })
+  expect(dangling(basicInput(none))).toEqual([])
+  none.unmount()
+
+  const screen = await render(PasswordInputFixture, { props: { hintPlacement: 'popover' } })
+  const input = basicInput(screen)
+  expect(dangling(input)).toEqual([])
+  input.focus()
+  await expect.poll(() => hintItems().length).toBe(3)
+  expect(input.getAttribute('aria-describedby')).toBeTruthy()
+  expect(dangling(input)).toEqual([])
+})
+
 test('#hint slot override receives the correct results shape and replaces the default checklist', async () => {
   const screen = await render(PasswordInputFixture, { props: { customHint: true } })
   expect(hintItems()).toHaveLength(0)

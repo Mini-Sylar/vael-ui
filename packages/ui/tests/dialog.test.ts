@@ -3,12 +3,13 @@ import '../src/style.css'
 import { page, userEvent } from 'vitest/browser'
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { h, shallowRef } from 'vue'
+import { h, shallowRef, withDirectives } from 'vue'
 import DialogFixture from './fixtures/DialogFixture.vue'
 import DialogChromeFixture from './fixtures/DialogChromeFixture.vue'
 import DialogLongContentFixture from './fixtures/DialogLongContentFixture.vue'
 import DialogFooterEdgeFixture from './fixtures/DialogFooterEdgeFixture.vue'
 import Dialog from '../src/components/Dialog/Dialog.vue'
+import { vTruncate } from '../src/directives/vTruncate'
 import type { DialogExposed } from '../src/components/Dialog/Dialog.vue'
 
 function activeTestId() {
@@ -377,4 +378,49 @@ test('origin="trigger" grows the panel out of the element that opened it', async
   expect(Math.abs(parent.left + panel.offsetLeft + x - 40)).toBeLessThanOrEqual(1)
   expect(Math.abs(parent.top + panel.offsetTop + y - 40)).toBeLessThanOrEqual(1)
   open.value = false
+})
+
+test('Dialog: an unlayered class on ui.body overrides the padding under a header', async () => {
+  const DialogComponent = (await import('../src/components/Dialog/Dialog.vue')).default
+  const style = document.createElement('style')
+  style.textContent = '@layer app; .x-body { padding: 0 }'
+  document.head.append(style)
+  await render(() =>
+    h(
+      DialogComponent as never,
+      { open: true, title: 'T', ui: { header: 'x-header', body: 'x-body' } },
+      () => 'Body',
+    ),
+  )
+  const body = await vi.waitFor(() => document.querySelector<HTMLElement>('.x-body')!)
+  expect(getComputedStyle(body).paddingTop).toBe('0px')
+})
+
+test('a #title slot fills the heading, names the dialog, and a long one truncates in place', async () => {
+  const name = 'quarterly-report-final-version-with-every-appendix-and-the-board-notes.png'
+  await render(() =>
+    h(
+      // Dialog is generic over its motion targets, which `h` can't infer.
+      Dialog as never,
+      { open: true, motion: false },
+      {
+        title: () =>
+          withDirectives(h('span', { 'data-testid': 'name' }, name), [
+            [vTruncate, undefined, '', { marquee: true }],
+          ]),
+        default: () => 'Body',
+      },
+    ),
+  )
+  const dialog = page.getByRole('dialog')
+  await expect.element(dialog).toHaveAccessibleName(name)
+  const heading = document.querySelector<HTMLElement>('.ui-dialog-title')!
+  const text = heading.querySelector<HTMLElement>('[data-testid="name"]')!
+  const panel = heading.closest<HTMLElement>('[role="dialog"]')!
+  await vi.waitFor(() => expect(text.hasAttribute('data-ui-truncate')).toBe(true))
+  // One line, cut inside the panel: the heading doesn't grow past it.
+  expect(text.scrollWidth).toBeGreaterThan(text.clientWidth)
+  expect(heading.getBoundingClientRect().right).toBeLessThanOrEqual(
+    panel.getBoundingClientRect().right,
+  )
 })

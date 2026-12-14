@@ -22,6 +22,10 @@
     position: relative;
     isolation: isolate;
   }
+  /* Rows glide as MenuList's, Tree's and DataTable's do; items side by side keep the short one. */
+  :where(.ui-hover-list:not(.ui-hover-list--inline)) {
+    --ui-duration-indicator: var(--ui-duration-indicator-wide);
+  }
   /* Over rows with a solid background: a see-through tint on top, which the pointer passes
      through. Hidden while a SwipeToReveal row is swiped or open, so its actions show as they are. */
   .ui-indicator--over {

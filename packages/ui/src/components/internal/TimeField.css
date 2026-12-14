@@ -6,7 +6,7 @@
     border: 1px solid var(--ui-border);
     border-radius: calc(var(--ui-radius) - 4px);
     background: var(--ui-surface);
-    transition: border-color var(--ui-duration-press) ease;
+    transition: border-color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   .ui-time-field:focus-within {
     border-color: var(--ui-primary);
@@ -43,7 +43,7 @@
     color: var(--ui-text-muted);
     cursor: pointer;
     transition:
-      color var(--ui-duration-press) ease,
+      color var(--ui-color-fade, var(--ui-duration-press)) ease,
       transform var(--ui-duration-press) var(--ui-ease-out);
   }
   @media (hover: hover) and (pointer: fine) {

@@ -1,6 +1,6 @@
-import { nextTick, shallowRef, toValue, watch } from 'vue'
+import { customRef, nextTick, toValue } from 'vue'
+import { useListeners } from './listen'
 import type { MaybeRefOrGetter, Ref } from 'vue'
-import { useEventListener } from '@vueuse/core'
 import type { ElRef } from './dom'
 import { inlineKey } from './dom'
 
@@ -21,8 +21,28 @@ export interface UseTabsReturn<T> {
 }
 
 export function useTabs<T>(active: Ref<T>, options: UseTabsOptions<T>): UseTabsReturn<T> {
-  // Roving tabindex (diverges from active in manual mode).
-  const focused = shallowRef<T>(active.value)
+  // Roving tabindex (diverges from active in manual mode): set by focus and keys, and back to the
+  // active tab whenever that changes. Synced as it's read, so it costs no watcher.
+  const focused = customRef<T>((track, trigger) => {
+    let seen = active.value
+    let local = seen
+    const sync = () => {
+      const now = active.value
+      if (!Object.is(now, seen)) local = seen = now
+    }
+    return {
+      get() {
+        track()
+        sync()
+        return local
+      },
+      set(value) {
+        sync()
+        local = value
+        trigger()
+      },
+    }
+  })
 
   function select(item: T) {
     if (item === active.value) return
@@ -63,19 +83,20 @@ export function useTabs<T>(active: Ref<T>, options: UseTabsOptions<T>): UseTabsR
     return index === -1 ? undefined : items[index]
   }
 
-  useEventListener(options.listEl, 'focusin', (event: FocusEvent) => {
-    const target = event.target
-    if (!(target instanceof HTMLElement) || target.getAttribute('role') !== 'tab') return
-    const item = itemForEl(target, toValue(options.items))
-    if (item !== undefined) focused.value = item
+  useListeners(options.listEl, {
+    focusin: (event: FocusEvent) => {
+      const target = event.target
+      if (!(target instanceof HTMLElement) || target.getAttribute('role') !== 'tab') return
+      const item = itemForEl(target, toValue(options.items))
+      if (item !== undefined) focused.value = item
+    },
+    // Tabbing back into the list lands on the selected tab, as APG's manual tabs do.
+    focusout: (event: FocusEvent) => {
+      const next = event.relatedTarget
+      if (next instanceof Node && options.listEl.value?.contains(next)) return
+      focused.value = active.value
+    },
   })
-  // Tabbing back into the list lands on the selected tab, as APG's manual tabs do.
-  useEventListener(options.listEl, 'focusout', (event: FocusEvent) => {
-    const next = event.relatedTarget
-    if (next instanceof Node && options.listEl.value?.contains(next)) return
-    focused.value = active.value
-  })
-  watch(active, (item) => (focused.value = item))
 
   function step(from: number, delta: number, items: readonly T[]): number {
     for (let i = 1; i <= items.length; i++) {

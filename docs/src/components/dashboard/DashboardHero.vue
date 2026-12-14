@@ -21,6 +21,63 @@
               <PhMagnifyingGlass :size="16" />
             </template>
           </Input>
+          <!-- A few of the gallery's themes, tried on the dashboard itself; the link opens them all. -->
+          <Popover
+            v-model:open="themesOpen"
+            open-on-trigger-click
+            align="end"
+            :container="dashShell"
+            data-dash-overlay
+          >
+            <template #trigger>
+              <Button
+                id="dash-theme-trigger"
+                variant="ghost"
+                icon
+                pill
+                aria-label="Themes"
+                v-tooltip="'Themes'"
+              >
+                <PhPalette :size="18" />
+              </Button>
+            </template>
+            <div class="dash-themes">
+              <ButtonGroup
+                v-model="dashTheme"
+                :attached="false"
+                :allow-empty="false"
+                aria-label="Dashboard theme"
+                :ui="{ root: 'dash-themes-list' }"
+              >
+                <Button
+                  v-for="id in DASH_THEMES"
+                  :key="id"
+                  :value="id"
+                  variant="ghost"
+                  size="sm"
+                  :data-dash-theme="id"
+                  :ui="{ root: 'dash-theme-option' }"
+                  @click="pickTheme"
+                >
+                  <span class="dash-theme-chip" aria-hidden="true">
+                    <span v-for="(c, i) in chipOf(id)" :key="i" :style="{ background: c }" />
+                  </span>
+                  {{ t(`theming.gallery.names.${id}`) }}
+                </Button>
+              </ButtonGroup>
+              <Button
+                :as="RouterLink"
+                to="/theming/gallery/"
+                variant="ghost"
+                size="sm"
+                block
+                :ui="{ root: 'dash-themes-all' }"
+              >
+                All {{ THEME_IDS.length }} themes
+                <template #trailing><PhArrowRight :size="14" /></template>
+              </Button>
+            </div>
+          </Popover>
           <Button
             id="dash-tour-trigger"
             variant="ghost"
@@ -82,7 +139,12 @@
     />
     <Tour v-model:open="tourOpen" :steps="tourSteps" :container="dashShell" />
     <!-- The showcase's own toasts stay inside its frame, like its palette and tour. -->
-    <Toaster name="dashboard" aria-label="Showcase notifications" :container="dashShell" />
+    <Toaster
+      v-if="dashShell"
+      name="dashboard"
+      aria-label="Showcase notifications"
+      :container="dashShell"
+    />
   </div>
 </template>
 
@@ -92,17 +154,27 @@ import {
   Avatar,
   Breadcrumb,
   Button,
+  ButtonGroup,
   CommandPalette,
   Input,
   Menu,
+  Popover,
   Toaster,
   Tour,
   toast,
   vTooltip,
 } from 'vael-ui'
-import type { BreadcrumbItemData, CommandPaletteItem, MenuItemData, TourStep } from 'vael-ui'
+import type {
+  BreadcrumbItemData,
+  CommandPaletteItem,
+  MenuItemData,
+  TourStep,
+  UiTheme,
+} from 'vael-ui'
 import {
+  PhArrowRight,
   PhBell,
+  PhPalette,
   PhCompass,
   PhFolder,
   PhGitPullRequest,
@@ -114,7 +186,12 @@ import {
   PhUserCircle,
   PhUsers,
 } from '@phosphor-icons/vue'
+import { RouterLink } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import Logo from '../Logo.vue'
+import { THEME_IDS, THEMES } from '../../theming/themes'
+import type { ThemeId } from '../../theming/themes'
+import { DASH_THEMES, dashTheme } from './dashTheme'
 import DashboardSidebar from './DashboardSidebar.vue'
 import OverviewPage from './pages/OverviewPage.vue'
 import OrdersPage from './pages/OrdersPage.vue'
@@ -170,6 +247,20 @@ function onAccountSelect(item: MenuItemData) {
 }
 
 const paletteOpen = shallowRef(false)
+
+const { t } = useI18n()
+const themesOpen = shallowRef(false)
+// Each option's swatch: the theme's primary beside its surface.
+const chipOf = (id: ThemeId) => {
+  const theme = THEMES[id] as UiTheme
+  return [theme.primary ?? 'var(--ui-primary)', theme.surface ?? 'var(--ui-surface)']
+}
+// A pick shows on the dashboard behind the panel, then the panel gets out of the way.
+let themesTimer: ReturnType<typeof setTimeout> | undefined
+function pickTheme() {
+  clearTimeout(themesTimer)
+  themesTimer = setTimeout(() => (themesOpen.value = false), 700)
+}
 
 interface DashboardCommand extends CommandPaletteItem {
   kind: 'nav' | 'action' | 'customer'
@@ -412,6 +503,47 @@ defineExpose({
   align-items: center;
   gap: 0.5rem;
   flex-shrink: 0;
+}
+
+.dash-themes {
+  display: grid;
+  gap: 0.25rem;
+  inline-size: 13rem;
+  padding: 0.35rem;
+}
+
+.dash-themes :deep(.dash-themes-list) {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.dash-themes :deep(.dash-theme-option) {
+  justify-content: start;
+  gap: 0.6rem;
+}
+
+.dash-themes :deep(.dash-themes-all) {
+  justify-content: space-between;
+  border-block-start: 1px solid var(--ui-border);
+  border-radius: 0;
+  margin-block-start: 0.25rem;
+  color: var(--ui-text-muted);
+}
+
+.dash-theme-chip {
+  display: inline-flex;
+  flex-shrink: 0;
+  vertical-align: -0.2em;
+  margin-inline-end: 0.15rem;
+  overflow: hidden;
+  inline-size: 1rem;
+  block-size: 1rem;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px var(--ui-border);
+}
+
+.dash-theme-chip > span {
+  flex: 1;
 }
 
 .dash-search {

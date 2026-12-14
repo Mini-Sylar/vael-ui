@@ -32,21 +32,25 @@ const lastEntry = new WeakMap<Element, PresenceEntry>()
 /** What an element registered as, even once it has left its component's list. */
 export const entryOf = (el: Element): PresenceEntry | undefined => lastEntry.get(el)
 
-// Every named `v-animate` element, so `after` can wait on one that's already on the page.
-const byName = new Map<string, Set<Element>>()
+// Every named `v-animate` element, so `after` can wait on one that's already on the page. Held
+// weakly: a page that used a name (a view swap, a row) is let go as it unmounts.
+const byName = new Map<string, Set<WeakRef<Element>>>()
+const refs = new WeakMap<Element, WeakRef<Element>>()
 export function markNamed(el: Element, name: string): void {
-  const set = byName.get(name) ?? new Set()
-  // Rows that came and went (pages, filters) aren't kept alive by their name.
-  if (set.size > 64) for (const each of set) if (!each.isConnected) set.delete(each)
-  set.add(el)
-  byName.set(name, set)
+  let set = byName.get(name)
+  if (!set) byName.set(name, (set = new Set()))
+  // Rows that came and went (filters, pages) don't grow the list for good.
+  if (set.size > 64) namedOnPage(name)
+  let ref = refs.get(el)
+  if (!ref) refs.set(el, (ref = new WeakRef(el)))
+  set.add(ref)
 }
 // Exits still playing, by name: a newcomer with `swap: 'wait'` comes in once they're done.
 const leavingByName = new Map<string, Set<Promise<unknown>>>()
 export function markLeaving(name: string, done: Promise<unknown>): void {
-  const set = leavingByName.get(name) ?? new Set()
+  let set = leavingByName.get(name)
+  if (!set) leavingByName.set(name, (set = new Set()))
   set.add(done)
-  leavingByName.set(name, set)
   void done.finally(() => set.delete(done))
 }
 /** Once every exit under this name has played; nothing when none is playing. */
@@ -74,8 +78,13 @@ export const slidingUnder = (name: string): Sliding | undefined => slidingByName
 export function namedOnPage(name: string): Element[] {
   const set = byName.get(name)
   if (!set) return []
-  for (const el of set) if (!el.isConnected) set.delete(el)
-  return [...set]
+  const shown: Element[] = []
+  for (const ref of set) {
+    const el = ref.deref()
+    if (el?.isConnected) shown.push(el)
+    else set.delete(ref)
+  }
+  return shown
 }
 
 function createPresence(): Presence {

@@ -1,9 +1,15 @@
 import '../src/style.css'
-import { userEvent } from 'vitest/browser'
-import { expect, test, vi } from 'vitest'
+import { h } from 'vue'
+import ConfigProvider from '../src/components/ConfigProvider/ConfigProvider.vue'
+import type { Component } from 'vue'
+import { page, userEvent } from 'vitest/browser'
+import { beforeAll, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import type { RenderResult } from 'vitest-browser-vue'
 import SpeedDialFixture from './fixtures/SpeedDialFixture.vue'
+
+// Room on every side of the fixture's dial, so it opens the way each test asks.
+beforeAll(() => page.viewport(1000, 900))
 
 function trigger(screen: RenderResult<unknown>): HTMLButtonElement {
   return screen.container.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')!
@@ -195,6 +201,17 @@ test('Escape closes the dial and returns focus to the trigger', async () => {
   await userEvent.keyboard('{Escape}')
   await expect.element(screen.getByTestId('open-state')).toHaveTextContent('false')
   await vi.waitFor(() => expect(document.activeElement).toBe(trigger(screen)))
+})
+
+test('Tab from an action closes the dial, even when focus lands on its own trigger', async () => {
+  const screen = await render(SpeedDialFixture, {})
+  await userEvent.click(trigger(screen))
+  await vi.waitFor(() => expect(actionButtons(screen)).toHaveLength(4))
+  await vi.waitFor(() => expect(actionButtons(screen)).toContain(document.activeElement))
+
+  await userEvent.keyboard('{Tab}')
+  await expect.element(screen.getByTestId('open-state')).toHaveTextContent('false')
+  expect(trigger(screen).getAttribute('aria-expanded')).toBe('false')
 })
 
 test('a pointerdown outside the dial closes it', async () => {
@@ -398,4 +415,229 @@ test('the trigger icon sits exactly in the middle of the button', async () => {
   // Inline, the icon sat on the text baseline a pixel above centre.
   expect(icon.top + icon.height / 2).toBeCloseTo(box.top + box.height / 2, 1)
   expect(icon.left + icon.width / 2).toBeCloseTo(box.left + box.width / 2, 1)
+})
+
+const middle = (el: Element) => {
+  const r = el.getBoundingClientRect()
+  return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+}
+const twoFrames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+
+test.each([
+  ['up-left', -1, -1],
+  ['up-right', 1, -1],
+  ['down-left', -1, 1],
+  ['down-right', 1, 1],
+  ['quarter-circle', -1, -1],
+] as const)(
+  'direction="%s": the actions arc from straight up or down round to that side, centred on their spot',
+  async (direction, side, vertical) => {
+    const { default: SpeedDial } = await import('../src/components/SpeedDial/SpeedDial.vue')
+    const screen = await render(SpeedDial, {
+      props: {
+        items: [{ label: 'A' }, { label: 'B' }, { label: 'C' }],
+        direction,
+        radius: 100,
+        motion: false,
+        // Room on every side, so each corner opens as asked.
+        style: 'position: fixed; left: 180px; top: 180px',
+      },
+      global: { stubs: { 'transition-group': false } },
+    })
+    await userEvent.click(trigger(screen))
+    await vi.waitFor(() => expect(actionButtons(screen)).toHaveLength(3))
+    const from = middle(trigger(screen))
+    const at = actionButtons(screen).map((el) => {
+      const m = middle(el)
+      return { x: m.x - from.x, y: m.y - from.y }
+    })
+    expect(at[0]!.x).toBeCloseTo(0, 0)
+    expect(at[0]!.y).toBeCloseTo(vertical * 100, 0)
+    expect(at[1]!.x).toBeCloseTo(side * 70.71, 0)
+    expect(at[1]!.y).toBeCloseTo(vertical * 70.71, 0)
+    expect(at[2]!.x).toBeCloseTo(side * 100, 0)
+    expect(at[2]!.y).toBeCloseTo(0, 0)
+  },
+)
+
+test('direction="down-right": Right/Up walk the arc away from the bottom, Left/Down walk back', async () => {
+  const screen = await render(SpeedDialFixture, { props: { direction: 'down-right' } })
+  const buttons = await openWithKeyboardFocus(screen)
+  await userEvent.keyboard('{ArrowRight}')
+  expect(document.activeElement).toBe(buttons[1])
+  await userEvent.keyboard('{ArrowUp}')
+  expect(document.activeElement).toBe(buttons[2])
+  await userEvent.keyboard('{ArrowDown}')
+  expect(document.activeElement).toBe(buttons[1])
+  await userEvent.keyboard('{ArrowLeft}')
+  expect(document.activeElement).toBe(buttons[0])
+})
+
+test("on an arc, `--ui-speed-dial-home` is the move back onto the trigger's centre, in every corner", async () => {
+  const { default: SpeedDial } = await import('../src/components/SpeedDial/SpeedDial.vue')
+  for (const direction of ['quarter-circle', 'up-right', 'down-left', 'down-right'] as const) {
+    const screen = await render(SpeedDial, {
+      props: {
+        items: [{ label: 'A' }, { label: 'B' }],
+        direction,
+        radius: 100,
+        motion: {
+          initial: { action: { translate: 'var(--ui-speed-dial-home)' } },
+          duration: 4000,
+        },
+        style: 'position: fixed; left: 180px; top: 180px',
+      },
+      global: { stubs: { 'transition-group': false } },
+    })
+    await userEvent.click(trigger(screen))
+    await vi.waitFor(() => expect(actionButtons(screen)[1]?.getAnimations().length).toBeTruthy())
+    const action = actionButtons(screen)[1]!
+    action.getAnimations().forEach((run) => {
+      run.pause()
+      run.currentTime = 0
+    })
+    const from = middle(trigger(screen))
+    const start = middle(action)
+    expect(start.x - from.x).toBeCloseTo(0, 0)
+    expect(start.y - from.y).toBeCloseTo(0, 0)
+    screen.unmount()
+  }
+})
+
+test("motion states: the icon's turn is yours once a state moves it, and the trigger takes hover", async () => {
+  const { default: SpeedDial } = await import('../src/components/SpeedDial/SpeedDial.vue')
+  const screen = await render(SpeedDial, {
+    props: {
+      items: [{ label: 'Home' }],
+      motion: {
+        states: { open: { icon: { rotate: 135 } }, hover: { trigger: { scale: '1.1' } } },
+        duration: 60,
+      },
+    },
+  })
+  const icon = screen.container.querySelector<HTMLElement>('.ui-speed-dial-trigger-icon')!
+  await userEvent.click(trigger(screen))
+  await vi.waitFor(() => {
+    const turn = new DOMMatrix(getComputedStyle(icon).transform)
+    const own = Number.parseFloat(getComputedStyle(icon).rotate) || 0
+    // Only yours: 135, not 135 on top of the built-in 45.
+    expect(Math.atan2(turn.b, turn.a) * (180 / Math.PI) + own).toBeCloseTo(135, 0)
+  })
+  await userEvent.hover(trigger(screen))
+  await vi.waitFor(() => expect(getComputedStyle(trigger(screen)).scale).toBe('1.1'))
+})
+
+test('exposes its parts by name for your own animation', async () => {
+  const { default: SpeedDial } = await import('../src/components/SpeedDial/SpeedDial.vue')
+  let exposed: Record<string, HTMLElement | null> = {}
+  const screen = await render({
+    setup: () => () =>
+      h(SpeedDial as Component, {
+        items: [{ label: 'Home' }],
+        ref: (it: unknown) => {
+          if (it) exposed = (it as { parts: typeof exposed }).parts
+        },
+      }),
+  })
+  await twoFrames()
+  expect(exposed.root).toBe(root(screen))
+  expect(exposed.trigger).toBe(trigger(screen))
+  expect(exposed.icon?.classList.contains('ui-speed-dial-trigger-icon')).toBe(true)
+})
+
+test("an app-wide list entrance nudges an arc's actions from their spots", async () => {
+  const { default: ArcDial } = await import('../src/components/SpeedDial/SpeedDial.vue')
+  const screen = await render(
+    {
+      setup: () => () =>
+        h(
+          ConfigProvider,
+          {
+            motion: {
+              version: 1,
+              list: { initial: { opacity: 0, x: -8 } },
+              duration: 4000,
+            } as never,
+          },
+          () =>
+            h(ArcDial as Component, {
+              items: [{ label: 'A' }, { label: 'B' }],
+              direction: 'quarter-circle',
+              radius: 100,
+              style: 'margin: 200px',
+            }),
+        ),
+    },
+    { global: { stubs: { 'transition-group': false } } },
+  )
+  const trigger = screen.container.querySelector<HTMLElement>('[aria-haspopup="menu"]')!
+  await userEvent.click(trigger)
+  const actions = () => [...screen.container.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+  await vi.waitFor(() => expect(actions()[1]?.getAnimations().length).toBeTruthy())
+  const action = actions()[1]!
+  action.getAnimations().forEach((run) => {
+    run.pause()
+    run.currentTime = 0
+  })
+  const from = middle(trigger)
+  const start = middle(action)
+  // Its spot is (-100, 0): it starts 8px to the left of it.
+  expect(start.x - from.x).toBeCloseTo(-108, 0)
+  expect(start.y - from.y).toBeCloseTo(0, 0)
+})
+
+test.each([
+  ['up', 'left: 0; top: 0', 'down'],
+  ['up', 'left: 200px; top: 300px', 'up'],
+  ['left', 'left: 0; top: 0', 'right'],
+  ['up-left', 'left: 0; top: 0', 'down-right'],
+  ['quarter-circle', 'left: 0; top: 300px', 'up-right'],
+  ['quarter-circle', 'left: 200px; top: 300px', 'quarter-circle'],
+  ['down-right', 'right: 0; bottom: 0', 'up-left'],
+] as const)(
+  'direction="%s" at "%s" opens "%s": it turns away from an edge the actions would not fit against',
+  async (direction, place, facing) => {
+    const { default: SpeedDial } = await import('../src/components/SpeedDial/SpeedDial.vue')
+    const screen = await render(SpeedDial, {
+      props: {
+        items: [{ label: 'A' }, { label: 'B' }, { label: 'C' }],
+        direction,
+        motion: false,
+        style: `position: fixed; ${place}`,
+      },
+      global: { stubs: { 'transition-group': false } },
+    })
+    expect(root(screen).getAttribute('data-direction')).toBe(direction)
+    await userEvent.click(trigger(screen))
+    await vi.waitFor(() => expect(actionButtons(screen)).toHaveLength(3))
+    expect(root(screen).getAttribute('data-direction')).toBe(facing)
+    for (const action of actionButtons(screen)) {
+      const box = action.getBoundingClientRect()
+      expect(box.left).toBeGreaterThanOrEqual(0)
+      expect(box.top).toBeGreaterThanOrEqual(0)
+      expect(box.right).toBeLessThanOrEqual(window.innerWidth)
+      expect(box.bottom).toBeLessThanOrEqual(window.innerHeight)
+    }
+  },
+)
+
+test('a box that clips the dial counts as an edge: the arc turns to stay inside it', async () => {
+  const { default: SpeedDial } = await import('../src/components/SpeedDial/SpeedDial.vue')
+  const screen = await render({
+    setup: () => () =>
+      h(
+        'div',
+        {
+          style:
+            'position: fixed; left: 150px; top: 150px; width: 260px; height: 260px; overflow: hidden',
+        },
+        h(SpeedDial as Component, {
+          items: [{ label: 'A' }, { label: 'B' }],
+          direction: 'up-left',
+          motion: false,
+        }),
+      ),
+  })
+  await userEvent.click(trigger(screen))
+  await vi.waitFor(() => expect(root(screen).getAttribute('data-direction')).toBe('down-right'))
 })

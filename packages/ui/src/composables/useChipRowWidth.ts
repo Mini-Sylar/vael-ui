@@ -1,4 +1,5 @@
-import { nextTick, watch } from 'vue'
+import { nextTick } from 'vue'
+import { watchRendered } from './watchRendered'
 import { prefersReducedMotion } from './dom'
 
 export interface UseChipRowWidthOptions {
@@ -19,33 +20,30 @@ export interface UseChipRowWidthOptions {
  * filling it, and the placeholder slides in behind the chip's shrinking edge.
  */
 export function useChipRowWidth(options: UseChipRowWidthOptions): void {
-  watch(
-    options.empty,
-    async (empty) => {
-      const row = options.row()
-      if (!empty || !row || !options.active()) return
-      if (prefersReducedMotion()) return
-      // Measured before the DOM changes: the chip is still at full size.
-      const from = row.getBoundingClientRect().width
-      await nextTick()
-      const placeholder = row.querySelector<HTMLElement>(options.placeholder)
-      if (!placeholder || !row.isConnected) return
-      const to = placeholder.getBoundingClientRect().width
-      if (Math.abs(to - from) < 1) return
-      row.style.inlineSize = `${from}px`
-      void row.offsetWidth
-      row.style.transition = 'inline-size var(--ui-duration-exit) var(--ui-ease-out)'
-      row.style.inlineSize = `${to}px`
-      const clear = (event: TransitionEvent) => {
-        if (event.target !== row) return
-        row.style.inlineSize = ''
-        row.style.transition = ''
-        row.removeEventListener('transitionend', clear)
-        row.removeEventListener('transitioncancel', clear)
-      }
-      row.addEventListener('transitionend', clear)
-      row.addEventListener('transitioncancel', clear)
-    },
-    { flush: 'pre' },
-  )
+  // Its callers' templates read `empty`, so each change re-renders: followed with no watcher.
+  watchRendered(options.empty, async (empty) => {
+    const row = options.row()
+    if (!empty || !row || !options.active()) return
+    if (prefersReducedMotion()) return
+    // Measured before the DOM changes: the chip is still at full size.
+    const from = row.getBoundingClientRect().width
+    await nextTick()
+    const placeholder = row.querySelector<HTMLElement>(options.placeholder)
+    if (!placeholder || !row.isConnected) return
+    const to = placeholder.getBoundingClientRect().width
+    if (Math.abs(to - from) < 1) return
+    row.style.inlineSize = `${from}px`
+    void row.offsetWidth
+    row.style.transition = 'inline-size var(--ui-duration-exit) var(--ui-ease-out)'
+    row.style.inlineSize = `${to}px`
+    const clear = (event: TransitionEvent) => {
+      if (event.target !== row) return
+      row.style.inlineSize = ''
+      row.style.transition = ''
+      row.removeEventListener('transitionend', clear)
+      row.removeEventListener('transitioncancel', clear)
+    }
+    row.addEventListener('transitionend', clear)
+    row.addEventListener('transitioncancel', clear)
+  })
 }

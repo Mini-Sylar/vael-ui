@@ -17,6 +17,11 @@
   .ui-tabs:not(.ui-tabs--vertical)::-webkit-scrollbar {
     display: none;
   }
+  /* Each tab keeps its label on one line: the row scrolls, a label never wraps. */
+  .ui-tabs:not(.ui-tabs--vertical) .ui-tabs-item {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
   /* A row that fits shows a spring's overshoot past its ends; only a row that scrolls clips. Set once
      Tabs has measured, so a long row rendered on the server never spills out before then. */
   .ui-tabs[data-indicator-placed]:not(.ui-tabs--vertical):not(.scroll-fade-x) {
@@ -28,9 +33,8 @@
     align-items: stretch;
   }
 
-  /* Opt-in default look for a `role="tab"` button — Tabs renders none of its
-     own, so this exists for anyone who wants tabs to just look like tabs
-     without building the styling from scratch. Composes with `v-draggable`:
+  /* The built-in tabs' look, and opt-in for your own `role="tab"` buttons
+     through `itemProps(item)`. Composes with `v-draggable`:
      `[data-dragging]` hides the source while its floating preview follows
      the pointer, matching the same convention DataTable/Tree use. */
   .ui-tabs-item {
@@ -44,8 +48,8 @@
     color: var(--ui-text-muted);
     cursor: pointer;
     transition:
-      color var(--ui-duration-press) ease,
-      background-color var(--ui-duration-press) ease;
+      color var(--ui-color-fade, var(--ui-duration-press)) ease,
+      background-color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   .ui-tabs-item:disabled {
     cursor: not-allowed;

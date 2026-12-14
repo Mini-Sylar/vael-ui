@@ -4,6 +4,8 @@ import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import type { RenderResult } from 'vitest-browser-vue'
 import ResizableFixture from './fixtures/ResizableFixture.vue'
+import { h } from 'vue'
+import Resizable from '../src/components/Resizable/Resizable.vue'
 
 function rootEl(screen: RenderResult<unknown>, testId: string): HTMLElement {
   const el = screen.container.querySelector<HTMLElement>(`[data-testid="${testId}"]`)
@@ -172,8 +174,8 @@ test('each handle controls the box it resizes, by your id or its own', async () 
   const { default: Resizable } = await import('../src/components/Resizable/Resizable.vue')
   const screen = await render(() =>
     h('div', [
-      h(Resizable as never, { modelValue: 200, edge: 'both', 'data-testid': 'auto' }),
-      h(Resizable as never, { modelValue: 200, id: 'sidebar', 'data-testid': 'mine' }),
+      h(Resizable as never, { size: 200, edge: 'both', 'data-testid': 'auto' }),
+      h(Resizable as never, { size: 200, id: 'sidebar', 'data-testid': 'mine' }),
     ]),
   )
   const auto = rootEl(screen, 'auto')
@@ -184,4 +186,28 @@ test('each handle controls the box it resizes, by your id or its own', async () 
   const mine = rootEl(screen, 'mine')
   expect(mine.id).toBe('sidebar')
   expect(mine.querySelector('[role="separator"]')!.getAttribute('aria-controls')).toBe('sidebar')
+})
+
+test('Resizable: --ui-resizable-handle-color colours the handle line while it is active', async () => {
+  const screen = await render(() =>
+    h('div', { style: { display: 'flex', '--ui-resizable-handle-color': 'rgb(4, 5, 6)' } }, [
+      h(Resizable, { size: 200 }, () => 'Panel'),
+    ]),
+  )
+  const handle = screen.container.querySelector<HTMLElement>('.ui-resizable-handle')!
+  handle.setAttribute('data-active', '')
+  expect(getComputedStyle(handle, '::after').backgroundColor).toBe('rgb(4, 5, 6)')
+})
+
+test('the handle reads as the panel’s share of its container, while size stays in pixels', async () => {
+  const screen = await render(() =>
+    h('div', { style: 'display: flex; width: 400px' }, [
+      h(Resizable, { size: 200, min: 80, max: 320 }, () => 'Panel'),
+    ]),
+  )
+  const handle = screen.container.querySelector<HTMLElement>('[role="separator"]')!
+  await vi.waitFor(() => expect(handle.getAttribute('aria-valuenow')).toBe('50'))
+  expect(handle.getAttribute('aria-valuemin')).toBe('20')
+  expect(handle.getAttribute('aria-valuemax')).toBe('80')
+  expect(handle.getAttribute('aria-valuetext')).toMatch(/50\s?%/)
 })

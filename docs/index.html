@@ -5,12 +5,22 @@
     <link rel="expect" href="#painted" blocking="render" />
     <!-- Pins @layer order first, before Vite's chunked component CSS can establish it wrong. -->
     <link rel="stylesheet" href="/layer-order.css" />
-    <meta name="theme-color" content="#ffffff" />
     <!-- Restore saved appearance before the statically rendered app can paint. -->
     <script>
       var prefersDark = matchMedia('(prefers-color-scheme: dark)').matches
-      var themeColor = document.querySelector('meta[name="theme-color"]')
+      // Made here, not in the head above: unhead reorders those tags, and this script ran before
+      // the meta it looked for.
+      var themeColor = document.createElement('meta')
+      themeColor.name = 'theme-color'
+      document.head.appendChild(themeColor)
       themeColor.content = prefersDark ? '#1f1f23' : '#ffffff'
+      // A gallery link that names a theme: its window stays hidden until the app has shown that one.
+      if (
+        /\/theming\/gallery\/?$/.test(location.pathname) &&
+        /[?&](theme|scheme|dark)=/.test(location.search)
+      ) {
+        document.documentElement.setAttribute('data-gallery-wait', '')
+      }
       try {
         var storedTheme = localStorage.getItem('vael-ui-docs-theme')
         if (storedTheme === 'light' || storedTheme === 'dark') {
@@ -18,6 +28,17 @@
         }
         var darkMode = storedTheme === 'dark' || (storedTheme !== 'light' && prefersDark)
         themeColor.content = darkMode ? '#1f1f23' : '#ffffff'
+        // A saved site theme loads after the app starts: the page waits for it, not the default.
+        var siteTheme = localStorage.getItem('vael-ui-docs-site-theme')
+        if (siteTheme && siteTheme !== '"standard"' && siteTheme !== 'standard') {
+          document.documentElement.setAttribute('data-site-theme-wait', '')
+          var wait = document.createElement('style')
+          wait.textContent = ':root[data-site-theme-wait] body{visibility:hidden}'
+          document.head.appendChild(wait)
+          setTimeout(function () {
+            document.documentElement.removeAttribute('data-site-theme-wait')
+          }, 3000)
+        }
         var storedFontSize = Number(localStorage.getItem('vael-ui-docs-font-size'))
         if (Number.isInteger(storedFontSize) && storedFontSize >= 12 && storedFontSize <= 18) {
           document.documentElement.style.setProperty('--docs-font-size', storedFontSize + 'px')
@@ -39,7 +60,7 @@
           document.documentElement.style.setProperty('--ui-primary', storedPrimary)
           document.documentElement.style.setProperty(
             '--ui-primary-contrast',
-            luminance > 0.55 ? '#18181b' : '#fafafa',
+            (luminance + 0.05) / 0.059 > 1.005 / (luminance + 0.05) ? '#18181b' : '#fafafa',
           )
           document.documentElement.style.setProperty(
             '--ui-primary-hover',
@@ -75,6 +96,9 @@
           var shell = document.querySelector('.sidebar-shell')
           var box = shell && shell.querySelector('.sidebar-scroll')
           if (!box) return
+          // What this script sets differs from the app's first render on purpose: Vue keeps it.
+          shell.setAttribute('data-allow-mismatch', 'style')
+          box.setAttribute('data-allow-mismatch', 'class,style')
           var width = Number(localStorage.getItem('vael-ui-docs-sidebar-width'))
           if (width > 0) shell.style.inlineSize = width + 'px'
           var seen = JSON.parse(localStorage.getItem('vael-ui-docs-seen-new-components') || '[]')
@@ -127,6 +151,7 @@
             fill.style.translate = '0px ' + (rowBox.top - listRect.top - list.clientTop) + 'px'
             fill.style.transitionDuration = '0ms'
             fill.style.blockSize = rowBox.height + 'px'
+            fill.setAttribute('data-allow-mismatch', 'style')
           }
           // The bar, placed as useGlidingIndicator places it, without its fade.
           var bar = box.querySelector('.sidebar-indicator')
@@ -142,6 +167,7 @@
             }
             at = parent && box.contains(parent) ? parent : null
           }
+          bar.setAttribute('data-allow-mismatch', 'style')
           bar.style.transition = 'none'
           bar.style.opacity = '1'
           bar.style.left = left - 8 + 'px'

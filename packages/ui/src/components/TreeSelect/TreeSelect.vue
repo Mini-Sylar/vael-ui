@@ -8,13 +8,15 @@
     tabindex="-1"
     :data-state="open ? 'open' : 'closed'"
     :data-invalid="isInvalid || undefined"
+    :data-disabled="isDisabled || undefined"
     @click="onTriggerClick"
     @focus="focusControl"
-    @focusin="focusEvents.onFocusin"
+    @pointerenter="panelSetup.start"
+    @focusin="onTriggerFocusin"
     @focusout="focusEvents.onFocusout"
   >
     <!-- Start and end sit outside the combobox, so they don't join its accessible name. -->
-    <span v-if="$slots.start" :class="startPart.class" :style="startPart.style"
+    <span v-if="$slots.start" :class="uiParts.start.class" :style="uiParts.start.style"
       ><slot name="start"
     /></span>
     <div
@@ -36,7 +38,7 @@
       @focus="fieldControl.onFocus"
       @blur="fieldControl.onBlur"
     >
-      <span :class="valuePart.class" :style="valuePart.style">
+      <span :class="uiParts.value.class" :style="uiParts.value.style">
         <slot name="value" :selected="selectedNodes as T[]">
           <!-- The placeholder is the same text element, so the first choice crossfades in too. -->
           <LazyAnimatedText
@@ -47,19 +49,27 @@
         </slot>
       </span>
     </div>
-    <span v-if="$slots.end" :class="endPart.class" :style="endPart.style"><slot name="end" /></span>
-    <Transition
-      name="ui-clear"
-      :css="!!props.motion"
-      @enter="measureClearSpace"
-      @leave="startClearLeave"
-      @leave-cancelled="resetLeaveStyles"
+    <span v-if="$slots.end" :class="uiParts.end.class" :style="uiParts.end.style"
+      ><slot name="end"
+    /></span>
+    <BaseTransition
+      v-if="everClearable"
+      v-bind="
+        transitionProps({
+          name: 'ui-clear',
+          appear: clearableLater,
+          css: !!props.motion,
+          onEnter: measureClearSpace,
+          onLeave: startClearLeave,
+          onLeaveCancelled: resetLeaveStyles,
+        })
+      "
     >
       <button
         v-if="clearable && !isEmpty && !isDisabled"
         type="button"
-        :class="clearPart.class"
-        :style="clearPart.style"
+        :class="uiParts.clear.class"
+        :style="uiParts.clear.style"
         :aria-label="messages.treeSelect.clear"
         @click.stop="onClear"
         @mousedown.stop.prevent
@@ -73,8 +83,8 @@
           />
         </svg>
       </button>
-    </Transition>
-    <span :class="chevronPart.class" :style="chevronPart.style" aria-hidden="true">
+    </BaseTransition>
+    <span :class="uiParts.chevron.class" :style="uiParts.chevron.style" aria-hidden="true">
       <svg viewBox="0 0 16 16" width="14" height="14" fill="none">
         <path
           d="M4 6l4 4 4-4"
@@ -88,13 +98,13 @@
   </div>
 
   <Teleport v-if="panelMounted" :to="teleportTo">
-    <Transition name="ui-select" appear v-bind="panelTransition">
+    <BaseTransition v-bind="transitionProps({ name: 'ui-select', appear: true }, panelTransition)">
       <div
         v-if="forceMount || open"
         v-show="open"
         ref="positioner"
-        :class="positionerPart.class"
-        :style="[positionerStyle, { zIndex }, positionerPart.style]"
+        :class="uiParts.positioner.class"
+        :style="[positionerStyle, { zIndex }, uiParts.positioner.style]"
         :data-ui-theme="themeScope"
         :data-state="isClosing ? 'closing' : 'open'"
         :data-side="resolvedSide"
@@ -103,17 +113,17 @@
         <div
           ref="panel"
           data-ui-presence
-          :class="panelPart.class"
+          :class="uiParts.panel.class"
           :style="[
             { transformOrigin },
             panelMaxHeightStyle,
             panelWidthStyle(props.panelWidth),
-            panelPart.style,
+            uiParts.panel.style,
           ]"
           :data-motion="props.motion ? undefined : 'off'"
           v-bind="panelAttrs"
         >
-          <div v-if="$slots.header" :class="headerPart.class" :style="headerPart.style">
+          <div v-if="$slots.header" :class="uiParts.header.class" :style="uiParts.header.style">
             <slot name="header" />
           </div>
           <!-- v-memo: placing the panel re-renders this component; the tree only with its own inputs. -->
@@ -129,14 +139,15 @@
               selectionMode,
               selectableFolders,
               filterable,
-              filterPlaceholder,
-              emptyText,
+              searchText,
+              emptyLabel,
               !!props.motion,
               expandOnRowClick,
               stickyScroll,
               scrollFade,
               treeUi,
               $slots.node,
+              $slots.label,
               $slots.empty,
             ]"
             :id="treeId"
@@ -149,8 +160,8 @@
             :selection-mode="selectionMode"
             :selectable-folders="selectableFolders"
             :filterable="filterable"
-            :filter-placeholder="filterPlaceholder"
-            :empty-text="emptyText"
+            :filter-placeholder="searchText"
+            :empty-text="emptyLabel"
             :motion="!!props.motion"
             :expand-on-row-click="expandOnRowClick"
             :sticky-scroll="stickyScroll"
@@ -163,31 +174,42 @@
             <template #node="slotProps">
               <slot name="node" v-bind="slotProps" />
             </template>
+            <template #label="slotProps">
+              <slot name="label" v-bind="slotProps" />
+            </template>
             <template #empty>
               <slot name="empty" />
             </template>
           </Tree>
-          <div v-if="$slots.footer" :class="footerPart.class" :style="footerPart.style">
+          <div v-if="$slots.footer" :class="uiParts.footer.class" :style="uiParts.footer.style">
             <slot name="footer" />
           </div>
         </div>
       </div>
-    </Transition>
+    </BaseTransition>
   </Teleport>
 
   <template v-if="name">
-    <input v-if="selectionMode === 'single'" type="hidden" :name="name" :value="model ?? ''" />
+    <input
+      v-if="selectionMode === 'single'"
+      type="hidden"
+      :form="formAttr(attrs)"
+      :name="name"
+      :value="model ?? ''"
+    />
     <template v-else>
       <input
         v-for="value in Array.isArray(model) ? model : []"
         :key="value"
         type="hidden"
+        :form="formAttr(attrs)"
         :name="name"
         :value="value"
       />
     </template>
   </template>
   <RequiredInput
+    :form="formAttr(attrs)"
     v-if="nativeRequired(attrs)"
     :filled="Array.isArray(model) ? model.length > 0 : model != null && model !== ''"
     :control="() => controlEl"
@@ -212,6 +234,8 @@ export type TreeSelectSelectionMode = TreeSelectionMode
 </script>
 
 <script setup lang="ts" generic="T extends TreeSelectNode = TreeSelectNode">
+import type { FormControlAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
 import type { PopoverCloseReason } from '../../composables/usePopover'
 import type { BeforeClose, TreeSelectMotion } from '../../motion/types'
 import './TreeSelect.css'
@@ -222,19 +246,31 @@ import '../shared/clear-transition.css'
 import { measureClearSpace, resetLeaveStyles, startClearLeave } from '../../composables/dom'
 import '../shared/select-panel.css'
 import '../shared/select-value.css'
-import { computed, inject, nextTick, useAttrs, useId, useTemplateRef, watch } from 'vue'
+import {
+  BaseTransition,
+  computed,
+  inject,
+  nextTick,
+  useAttrs,
+  useId,
+  useTemplateRef,
+  watch,
+} from 'vue'
+import { transitionProps } from '../../motion/transitionProps'
 import { useAttrListeners, useFocusEvents } from '../../composables/forwardedListeners'
 import type { ComponentExposed } from 'vue-component-type-helpers'
 import { usePopover } from '../../composables/usePopover'
+import { createLater } from '../../motion/later'
 import { useSelectPanelMotion } from '../../composables/useSelectPanelMotion'
 import type { PopoverOpenChangeDetails } from '../../composables/usePopover'
-import { nativeRequired, useFieldControl } from '../../composables/useFieldControl'
+import { formAttr, nativeRequired, useFieldControl } from '../../composables/useFieldControl'
 import { useFormReset } from '../../composables/useFormReset'
 import { useMessages, treeSelectMessages } from '../../messages'
 import { useClassMerge, resolveUiPart, splitUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { themeScopeKey, useThemedUi } from '../../theme'
-import Tree from '../Tree/Tree.vue'
+import { useOwnerScope, useRootScope } from '../../composables/ownerScope'
+import Tree, { findTreeNode } from '../Tree/Tree.vue'
 import LazyAnimatedText from '../internal/LazyAnimatedText.vue'
 import RequiredInput from '../internal/RequiredInput.vue'
 
@@ -249,7 +285,7 @@ const isTriggerAttr = (key: string) =>
 const panelOwnAttrs = computed(() =>
   Object.fromEntries(
     Object.entries(attrs).filter(
-      ([key]) => !isTriggerAttr(key) && !['onFocus', 'onBlur', 'required'].includes(key),
+      ([key]) => !isTriggerAttr(key) && !['onFocus', 'onBlur', 'required', 'form'].includes(key),
     ),
   ),
 )
@@ -261,128 +297,139 @@ const triggerAttrs = computed(() =>
   fieldControl.own(Object.fromEntries(Object.entries(attrs).filter(([key]) => isTriggerAttr(key)))),
 )
 
-/** Selected value, or an array of values outside `'single'` mode. @default null */
-const model = defineModel<string | number | (string | number)[] | null>({ default: null })
-/** Whether the panel is open. @default false */
-const open = defineModel<boolean>('open', { default: false })
-/** Search box text. @default '' */
-const query = defineModel<string>('query', { default: '' })
-/**
- * Selected node object(s), shaped like the model. It mirrors the model, so writes to it don't stick.
- * @default null
- */
-const nodeModel = defineModel<T | T[] | null>('node', { default: null })
-
 const rawProps = withDefaults(
-  defineProps<{
-    /** Tree data: nodes with `value`, `label` and optional `children`. */
-    items: readonly T[]
-    /** Text shown in the trigger while nothing is selected. */
-    placeholder?: string
-    /**
-     * `'single'`: a click replaces the selection and closes the panel. `'multiple'`: a click toggles that node only. `'checkbox'`: checkboxes with cascading parent/child toggles.
-     * @default 'single'
-     */
-    selectionMode?: TreeSelectSelectionMode
-    /** `false` makes folders unselectable, so only leaves can become the value. No effect in
-     * `'checkbox'` mode, which puts only leaves in the model.
-     * @default true
-     */
-    selectableFolders?: boolean
-    /** Disables the trigger and blocks interaction. @default false */
-    disabled?: boolean
-    /** Shows a clear button once something is selected. @default false */
-    clearable?: boolean
-    /** Marks the field invalid. ORed with the nearest Field's `error` state. @default false */
-    invalid?: boolean
-    /** Trigger size. @default 'md' */
-    size?: 'sm' | 'md' | 'lg'
-    /**
-     * Shows the built-in label search box atop the panel, auto-expanding ancestors of any match. `false` removes it entirely.
-     * @default true
-     */
-    filterable?: boolean
-    /** Placeholder for the search box. @default 'Search...' */
-    filterPlaceholder?: string
-    /** Text shown when no nodes match the search or `items` is empty. @default 'No results found' */
-    emptyText?: string
-    /** Clicking a folder row also toggles its expansion, not only the chevron. The click still
-     * selects the row unless `selectableFolders` is `false`.
-     * @default false
-     */
-    expandOnRowClick?: boolean
-    /** Pins each expanded ancestor's row to the top of the panel while its children scroll past,
-     * VS Code-style. Nested rows keep their folder context in view.
-     * @default false
-     */
-    stickyScroll?: boolean
-    /**
-     * Fades the panel's top and bottom edges while there are more rows past them. With
-     * `stickyScroll`, only the bottom fades, so pinned rows stay solid.
-     * @default true
-     */
-    scrollFade?: boolean
-    /** Renders hidden `<input>`(s) so a plain `<form>` post carries the selection, repeating `name` outside `'single'` mode. */
-    name?: string
-    /** Which side of the trigger the panel opens on. @default 'bottom' */
-    side?: TreeSelectSide
-    /** How the panel aligns against the trigger along that side. @default 'start' */
-    align?: TreeSelectAlign
-    /** Gap between the trigger and the panel, in pixels. @default 8 */
-    sideOffset?: number
-    /** Shifts the panel along the alignment axis, in pixels. @default 0 */
-    alignOffset?: number
-    /** Escape key closes the panel. @default true */
-    closeOnEsc?: boolean
-    /** Clicking outside the panel closes it. @default true */
-    closeOnOutside?: boolean
-    /** Runs before the panel closes. Return `true` to close it, `false` to keep it open, or a promise of either, like `() => confirmAction(…).result`. The panel stays open while the promise is pending. */
-    beforeClose?: BeforeClose<PopoverCloseReason>
-    /** Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. vael-ui then leaves its motion to you. @default false */
-    forceMount?: boolean
-    /** Teleport target: a CSS selector or element. @default 'body' */
-    teleportTo?: string | HTMLElement
-    /**
-     * Caps the panel height in pixels; the tree scrolls past it. The viewport limits it too, so
-     * pass `Infinity` to fill the available space.
-     * @default 320
-     */
-    maxPanelHeight?: number
-    /**
-     * The panel's width. `'trigger'` matches the field (at least 18rem, room for nested rows); a
-     * width in px or any CSS length (`'20rem'`) sets it. @default 'trigger'
-     */
-    panelWidth?: PanelWidth
-    /**
-     * `false` skips all built-in motion: the panel opening, rows, the chevron, the list easing to a
-     * new height, and the clear button. An object moves the panel your way, like Popover's: values
-     * for the `panel` part, `{ spring }`, or `enter` / `leave` hooks for your own library.
-     * @default true
-     */
-    motion?: TreeSelectMotion
-    /** Class and style overrides for each part. */
-    ui?: Partial<{
-      trigger: UiPartValue
-      value: UiPartValue
-      positioner: UiPartValue
-      panel: UiPartValue
-      header: UiPartValue
-      filter: UiPartValue
-      list: UiPartValue
-      node: UiPartValue
-      empty: UiPartValue
-      footer: UiPartValue
-      /** Wraps the `#start` slot, before the value. */
-      start: UiPartValue
-      /** Wraps the `#end` slot, before the clear button and chevron. */
-      end: UiPartValue
-      /** The clear button. */
-      clear: UiPartValue
-      /** The chevron at the end of the trigger. */
-      chevron: UiPartValue
-    }>
-  }>(),
+  defineProps<
+    {
+      /** Tree data: nodes with `value`, `label` and optional `children`. */
+      items: readonly T[]
+      /** Text shown in the trigger while nothing is selected. */
+      placeholder?: string
+      /**
+       * `'single'`: a click replaces the selection and closes the panel. `'multiple'`: a click toggles that node only. `'checkbox'`: checkboxes with cascading parent/child toggles.
+       * @default 'single'
+       */
+      selectionMode?: TreeSelectSelectionMode
+      /** `false` makes folders unselectable, so only leaves can become the value. No effect in
+       * `'checkbox'` mode, which puts only leaves in the model.
+       * @default true
+       */
+      selectableFolders?: boolean
+      /** Disables the trigger and blocks interaction. @default false */
+      disabled?: boolean
+      /** Shows a clear button once something is selected. @default false */
+      clearable?: boolean
+      /** Marks the field invalid. ORed with the nearest Field's `error` state. @default false */
+      invalid?: boolean
+      /** Trigger size. @default 'md' */
+      size?: 'sm' | 'md' | 'lg'
+      /** `'ghost'` drops the trigger's border and background, for a select inline in a row or toolbar;
+       * the chevron stays (hide it with `ui.chevron`). @default 'outline' */
+      variant?: 'outline' | 'ghost'
+      /**
+       * Shows the built-in label search box atop the panel, auto-expanding ancestors of any match. `false` removes it entirely.
+       * @default true
+       */
+      filterable?: boolean
+      /** Placeholder and accessible name of the search box. Translated as `treeSelect.search`. @default 'Search…' */
+      filterPlaceholder?: string
+      /** Text shown when no nodes match the search or `items` is empty. Translated as `treeSelect.empty`. @default 'No results found' */
+      emptyText?: string
+      /** Clicking a folder row also toggles its expansion, not only the chevron. The click still
+       * selects the row unless `selectableFolders` is `false`.
+       * @default false
+       */
+      expandOnRowClick?: boolean
+      /** Pins each expanded ancestor's row to the top of the panel while its children scroll past,
+       * VS Code-style. Nested rows keep their folder context in view.
+       * @default false
+       */
+      stickyScroll?: boolean
+      /**
+       * Fades the panel's top and bottom edges while there are more rows past them. With
+       * `stickyScroll`, only the bottom fades, so pinned rows stay solid.
+       * @default true
+       */
+      scrollFade?: boolean
+      /** Renders hidden `<input>`(s) so a plain `<form>` post carries the selection, repeating `name` outside `'single'` mode. */
+      name?: string
+      /** Which side of the trigger the panel opens on. @default 'bottom' */
+      side?: TreeSelectSide
+      /** How the panel aligns against the trigger along that side. @default 'start' */
+      align?: TreeSelectAlign
+      /** Gap between the trigger and the panel, in pixels. @default 8 */
+      sideOffset?: number
+      /** Shifts the panel along the alignment axis, in pixels. @default 0 */
+      alignOffset?: number
+      /** Escape key closes the panel. @default true */
+      closeOnEsc?: boolean
+      /** Clicking outside the panel closes it. @default true */
+      closeOnOutside?: boolean
+      /** A back gesture closes the panel instead of leaving the page. Opening adds a history entry, and any other close removes it. @default false */
+      closeOnHistoryBack?: boolean
+      /** Runs before the panel closes. Return `true` to close it, `false` to keep it open, or a promise of either, like `() => confirmAction(…).result`. The panel stays open while the promise is pending. */
+      beforeClose?: BeforeClose<PopoverCloseReason>
+      /** Keeps it mounted while closed, toggled with `v-show`, so its content keeps its state. It opens and closes with its own motion, as without it. @default false */
+      forceMount?: boolean
+      /** Teleport target: a CSS selector or element. @default 'body' */
+      teleportTo?: string | HTMLElement
+      /**
+       * Caps the panel height in pixels; the tree scrolls past it. The viewport limits it too, so
+       * pass `Infinity` to fill the available space.
+       * @default 320
+       */
+      maxPanelHeight?: number
+      /**
+       * The panel's width. `'trigger'` matches the field (at least 18rem, room for nested rows); a
+       * width in px or any CSS length (`'20rem'`) sets it. @default 'trigger'
+       */
+      panelWidth?: PanelWidth
+      /**
+       * `false` skips all built-in motion: the panel opening, rows, the chevron, the list easing to a
+       * new height, and the clear button. An object moves the panel your way, like Popover's: values
+       * for the `panel` part, `{ spring }`, or `enter` / `leave` hooks for your own library.
+       * @default true
+       */
+      motion?: TreeSelectMotion
+      /** Class and style overrides for each part. */
+      ui?: Partial<{
+        trigger: UiPartValue
+        value: UiPartValue
+        positioner: UiPartValue
+        panel: UiPartValue
+        header: UiPartValue
+        filter: UiPartValue
+        list: UiPartValue
+        node: UiPartValue
+        empty: UiPartValue
+        footer: UiPartValue
+        /** Wraps the `#start` slot, before the value. */
+        start: UiPartValue
+        /** Wraps the `#end` slot, before the clear button and chevron. */
+        end: UiPartValue
+        /** The clear button. */
+        clear: UiPartValue
+        /** The chevron at the end of the trigger. */
+        chevron: UiPartValue
+      }>
+    } & {
+      /** Selected value, or an array of values outside `'single'` mode. @default null */
+      modelValue?: string | number | (string | number)[] | null
+      /** Read to tell a `v-model` from a starting value. */
+      'onUpdate:modelValue'?: (value: string | number | (string | number)[] | null) => void
+      /** Whether the panel is open. @default false */
+      open?: boolean
+      /** Read to tell a `v-model:open` from a starting value. */
+      'onUpdate:open'?: (value: boolean) => void
+      /** Search box text. @default '' */
+      query?: string
+      /** Read to tell a `v-model:query` from a starting value. */
+      'onUpdate:query'?: (value: string) => void
+    } & /* @vue-ignore */ FormControlAttrs<
+        'disabled' | 'name' | 'onChange' | 'onSelect' | 'placeholder' | 'size'
+      >
+  >(),
   {
+    open: undefined,
     placeholder: undefined,
     selectionMode: 'single',
     selectableFolders: true,
@@ -390,8 +437,8 @@ const rawProps = withDefaults(
     clearable: false,
     invalid: false,
     filterable: true,
-    filterPlaceholder: 'Search...',
-    emptyText: 'No results found',
+    filterPlaceholder: undefined,
+    emptyText: undefined,
     expandOnRowClick: false,
     stickyScroll: false,
     scrollFade: true,
@@ -402,6 +449,7 @@ const rawProps = withDefaults(
     alignOffset: 0,
     closeOnEsc: true,
     closeOnOutside: true,
+    closeOnHistoryBack: false,
     maxPanelHeight: 320,
     beforeClose: undefined,
     forceMount: false,
@@ -410,7 +458,34 @@ const rawProps = withDefaults(
     ui: undefined,
   },
 )
+const model = useModelProp<string | number | (string | number)[] | null>(
+  rawProps,
+  'modelValue',
+  (value) => emit('update:modelValue', value),
+  () => null,
+)
+const open = useModelProp<boolean>(
+  rawProps,
+  'open',
+  (value) => emit('update:open', value),
+  () => false,
+)
+const query = useModelProp<string>(
+  rawProps,
+  'query',
+  (value) => emit('update:query', value),
+  () => '',
+)
+/**
+ * Selected node object(s), shaped like the model. It mirrors the model, so writes to it don't stick.
+ * @default null
+ */
+const nodeModel = defineModel<T | T[] | null>('node', { default: null })
 const props = withProviderDefaults(rawProps, { size: 'md', motion: true })
+// The clear button's Transition mounts with the first `clearable`; added later, it enters as before.
+const clearableLater = !rawProps.clearable
+let clearableOnce = false
+const everClearable = computed(() => (clearableOnce ||= !!rawProps.clearable))
 const valueSwap = useValueSwap(() => props.motion)
 
 const emit = defineEmits<{
@@ -422,6 +497,12 @@ const emit = defineEmits<{
   select: [node: T]
   /** Fires when a node expands or collapses, except during filter-driven auto-expansion. */
   'expand-change': [value: string | number, expanded: boolean]
+  /** Fires when `modelValue` changes (`v-model`). */
+  'update:modelValue': [value: string | number | (string | number)[] | null]
+  /** Fires when `open` changes (`v-model:open`). */
+  'update:open': [value: boolean]
+  /** Fires when `query` changes (`v-model:query`). */
+  'update:query': [value: string]
 }>()
 
 defineSlots<{
@@ -447,35 +528,20 @@ defineSlots<{
     findParent: (value: string | number) => T | null
     removeNode: (value: string | number) => boolean
   }): unknown
+  /** Replaces a row's text only; its chevron, checkbox, indent and check mark stay. */
+  label(props: { node: T; depth: number; expanded: boolean; checked: boolean }): unknown
   /** Replaces `emptyText`. */
   empty(): unknown
   /** Content below the tree. */
   footer(): unknown
 }>()
 
-function findNode(nodes: readonly TreeSelectNode[], value: string | number): TreeSelectNode | null {
-  for (const node of nodes) {
-    if (node.value === value) return node
-    if (node.children) {
-      const found = findNode(node.children, value)
-      if (found) return found
-    }
-  }
-  return null
-}
-
-const selectedSingleNode = computed(() =>
-  props.selectionMode === 'single' && model.value != null
-    ? findNode(props.items, model.value as string | number)
-    : null,
-)
 const selectedNodes = computed<TreeSelectNode[]>(() => {
-  if (props.selectionMode === 'single')
-    return selectedSingleNode.value ? [selectedSingleNode.value] : []
-  const values = Array.isArray(model.value) ? model.value : []
+  const value = model.value
+  const values = props.selectionMode === 'single' ? (value == null ? [] : [value]) : value
   const out: TreeSelectNode[] = []
-  for (const value of values) {
-    const node = findNode(props.items, value)
+  for (const item of Array.isArray(values) ? values : []) {
+    const node = findTreeNode(props.items, item as string | number)
     if (node) out.push(node)
   }
   return out
@@ -512,6 +578,8 @@ function focusControl() {
 }
 const positionerEl = useTemplateRef<HTMLElement>('positioner')
 const panelEl = useTemplateRef<HTMLElement>('panel')
+// The panel's positioning, motion and dismissal watchers start at the first touch or open, not at mount.
+const panelSetup = createLater()
 const panelTransition = useSelectPanelMotion({
   name: 'TreeSelect',
   key: 'treeSelect',
@@ -519,8 +587,8 @@ const panelTransition = useSelectPanelMotion({
   positioner: () => positionerEl.value,
   panel: () => panelEl.value,
   trigger: () => triggerEl.value,
-  forceMount: () => props.forceMount,
   placed: () => positionerStyle.value.visibility === 'visible',
+  later: panelSetup,
 })
 
 function onExpandChange(value: string | number, expanded: boolean) {
@@ -537,6 +605,13 @@ const themedUi = useThemedUi(
   () => props.ui,
 )
 const themeScope = inject(themeScopeKey, undefined)
+// A consumer's scoped CSS reaches the teleported panel.
+useOwnerScope(
+  () => positionerEl.value,
+  () => panelEl.value,
+  '.ui-select-header,.ui-select-filter,.ui-select-search-icon,.ui-select-body,.ui-select-empty,.ui-select-group,.ui-select-group-label,.ui-select-option,.ui-select-footer',
+)
+useRootScope(() => triggerEl.value)
 
 const {
   positionerStyle,
@@ -557,9 +632,11 @@ const {
   matchReferenceWidth: true,
   closeOnEsc: () => props.closeOnEsc,
   closeOnOutside: () => props.closeOnOutside,
+  closeOnHistoryBack: () => props.closeOnHistoryBack,
   beforeClose: () => props.beforeClose,
   maxHeightCap: () => props.maxPanelHeight,
   onOpenChange: (value, details) => emit('open-change', value, details),
+  later: panelSetup,
 })
 
 // Same shared-layer-stack stacking as Popover.vue/Dialog.vue - see Popover's own comment.
@@ -571,6 +648,8 @@ const panelMounted = computed(() => (everShown ||= open.value || props.forceMoun
 const treeId = useId()
 
 const messages = useMessages({ treeSelect: treeSelectMessages })
+const searchText = computed(() => props.filterPlaceholder ?? messages.value.treeSelect.search)
+const emptyLabel = computed(() => props.emptyText ?? messages.value.treeSelect.empty)
 const fieldControl = useFieldControl({
   filled: () => !isEmpty.value,
   frame: { el: () => triggerEl.value, size: () => props.size },
@@ -608,7 +687,9 @@ watch(
       const tree = treeRef.value
       const selected = selectedNodes.value[0]
       if (props.filterable) {
-        tree?.initRoving()
+        // Focus stays in the filter; the selected row is still opened and scrolled to.
+        if (selected) tree?.focusNode(selected.value, { focus: false })
+        else tree?.initRoving()
         tree?.filterInputRef?.inputEl?.focus()
       } else if (selected) tree?.focusNode(selected.value)
       else tree?.focusFirstRow()
@@ -616,8 +697,13 @@ watch(
   },
 )
 // Only steal focus back to trigger if it was inside panel when closed (don't override outside click/Tab).
+if (open.value || props.forceMount) panelSetup.start()
+function onTriggerFocusin(event: FocusEvent) {
+  panelSetup.start()
+  focusEvents.onFocusin(event)
+}
 watch(open, (value) => {
-  if (value) return
+  if (value) return panelSetup.start()
   nextTick(() => {
     const active = document.activeElement
     if (active instanceof Node && positionerEl.value?.contains(active)) {
@@ -637,30 +723,30 @@ const triggerPart = computed(() =>
     'ui-tree-select-trigger',
     `ui-tree-select-trigger--${props.size}`,
     isDisabled.value && 'ui-tree-select-trigger--disabled',
+    props.variant === 'ghost' && 'ui-tree-select-trigger--ghost',
     attrs.class as string | undefined,
   ),
 )
-const valuePart = computed(() => resolveUiPart(cx, themedUi()?.value, 'ui-select-value'))
-const startPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.start, 'ui-select-start', 'ui-tree-select-start'),
-)
-const endPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.end, 'ui-select-end', 'ui-tree-select-end'),
-)
-const clearPart = computed(() => resolveUiPart(cx, themedUi()?.clear, 'ui-select-clear'))
-const chevronPart = computed(() => resolveUiPart(cx, themedUi()?.chevron, 'ui-select-chevron'))
-const positionerPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.positioner, 'ui-select-positioner', 'ui-tree-select-positioner'),
-)
-const panelPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.panel, 'ui-select-panel', 'ui-tree-select-panel'),
-)
-const headerPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.header, 'ui-select-header', 'ui-tree-select-header'),
-)
-const footerPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.footer, 'ui-select-footer', 'ui-tree-select-footer'),
-)
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    value: resolveUiPart(cx, ui?.value, 'ui-select-value'),
+    start: resolveUiPart(cx, ui?.start, 'ui-select-start', 'ui-tree-select-start'),
+    end: resolveUiPart(cx, ui?.end, 'ui-select-end', 'ui-tree-select-end'),
+    clear: resolveUiPart(cx, ui?.clear, 'ui-select-clear'),
+    chevron: resolveUiPart(cx, ui?.chevron, 'ui-select-chevron'),
+    positioner: resolveUiPart(
+      cx,
+      ui?.positioner,
+      'ui-select-positioner',
+      'ui-tree-select-positioner',
+    ),
+    panel: resolveUiPart(cx, ui?.panel, 'ui-select-panel', 'ui-tree-select-panel'),
+    header: resolveUiPart(cx, ui?.header, 'ui-select-header', 'ui-tree-select-header'),
+    footer: resolveUiPart(cx, ui?.footer, 'ui-select-footer', 'ui-tree-select-footer'),
+  }
+})
 // Deliver TreeSelect's classes to Tree as passengers alongside Tree's own classes.
 function withLegacyClass(legacyClass: string, override: UiPartValue | undefined): UiPartValue {
   const { class: overrideClass, style } = splitUiPart(override)

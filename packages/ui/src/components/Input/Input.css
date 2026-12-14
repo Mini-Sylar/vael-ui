@@ -11,8 +11,8 @@
     cursor: text;
     /* Colors only — text inputs are the touched-constantly tier: no scale, no slide. */
     transition:
-      border-color var(--ui-duration-press) ease,
-      outline-color var(--ui-duration-press) ease;
+      border-color var(--ui-color-fade, var(--ui-duration-press)) ease,
+      outline-color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   .ui-input--sm {
     block-size: 1.75rem;
@@ -73,11 +73,11 @@
   .ui-input-el[data-ui-display='value'] {
     color: transparent;
   }
-  /* WebKit paints its own yellow/blue fill behind autofilled inputs and ignores a plain `background` override — an opaque inset shadow the size of the whole field is the only thing that actually beats it. Tokens, not literal colors, so this still matches the surface in dark mode; the absurd transition-delay is the standard trick to stop Chrome flashing its own color for one frame before this rule's shadow paints over it. */
+  /* The browser's autofill fill is held off by the long transition, so the field keeps its own look: a theme's
+     inset or gradient field stays whole instead of being painted over. */
   .ui-input-el:-webkit-autofill,
   .ui-input-el:-webkit-autofill:hover,
   .ui-input-el:-webkit-autofill:focus {
-    box-shadow: 0 0 0 1000px var(--ui-surface) inset;
     -webkit-text-fill-color: var(--ui-text);
     caret-color: var(--ui-text);
     transition: background-color 999999s ease-in-out 0s;
@@ -97,6 +97,9 @@
   }
   .ui-input-status {
     position: absolute;
+    /* Heard, never seen: at its box's corner, so wide scrolled content can't widen the page. */
+    inset-block-start: 0;
+    inset-inline-start: 0;
     inline-size: 1px;
     block-size: 1px;
     overflow: hidden;
@@ -133,7 +136,7 @@
     inline-size: 1.5em;
     block-size: 1.5em;
     border-radius: 50%;
-    transition: background-color var(--ui-duration-press) ease;
+    transition: background-color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   .ui-input-clear svg {
     inline-size: 0.85em;
@@ -176,6 +179,36 @@
   .ui-input--disabled {
     opacity: 0.5;
     cursor: not-allowed;
+  }
+  /* ghost: no border or background, for an input inline in a row or toolbar; hover fills it. */
+  .ui-input--ghost {
+    border-color: transparent;
+    background: transparent;
+    transition:
+      border-color var(--ui-color-fade, var(--ui-duration-press)) ease,
+      background-color var(--ui-color-fade, var(--ui-duration-press)) ease,
+      outline-color var(--ui-color-fade, var(--ui-duration-press)) ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ui-input--ghost:hover:not(.ui-input--disabled) {
+      background: var(--ui-muted);
+    }
+  }
+  /* plain: no frame at all, for an input inside your own; keyboard focus rings the input itself. */
+  .ui-input--plain {
+    border: 0;
+    background: transparent;
+    padding-inline: 0;
+  }
+  .ui-input--plain[data-focus-visible] {
+    outline: none;
+  }
+  .ui-input--plain[data-focus-visible] .ui-input-el {
+    outline: 2px solid var(--ui-primary);
+    outline-offset: 2px;
+  }
+  .ui-input--plain[data-state='invalid'][data-focus-visible] .ui-input-el {
+    outline-color: var(--ui-danger);
   }
   .ui-input--disabled .ui-input-el {
     cursor: not-allowed;

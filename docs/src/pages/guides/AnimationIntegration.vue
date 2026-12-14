@@ -6,9 +6,11 @@
     <h2 id="built-in">{{ t('animation.builtInTitle') }}</h2>
     <p v-html="t('animation.builtInIntro')" />
     <CodeBlock
-      code='<Dialog v-model:open="open" :motion="false">
-  Opens and closes instantly.
-</Dialog>'
+      code='<template>
+  <Dialog v-model:open="open" :motion="false">
+    Opens and closes instantly.
+  </Dialog>
+</template>'
     />
     <p v-html="t('animation.builtInProvider')" />
 
@@ -154,11 +156,13 @@ const messageMotion: MessageMotion = {
     <p v-html="t('animation.listsIntro')" />
     <p v-html="t('animation.listsOptions')" />
     <CodeBlock
-      code='<FileUpload
-  v-model:files="files"
-  multiple
-  :motion="{ initial: { item: { opacity: 0, y: 6 } }, stagger: 0.04 }"
-/>'
+      code='<template>
+  <FileUpload
+    v-model:files="files"
+    multiple
+    :motion="{ initial: { item: { opacity: 0, y: 6 } }, stagger: 0.04 }"
+  />
+</template>'
     />
     <p v-html="t('animation.listsHooksIntro')" />
     <CodeBlock

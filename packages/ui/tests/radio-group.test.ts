@@ -1,7 +1,7 @@
 import '../src/style.css'
 import { h } from 'vue'
 import { userEvent } from 'vitest/browser'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import RadioGroupFixture from './fixtures/RadioGroupFixture.vue'
 import Field from '../src/components/Field/Field.vue'
@@ -81,4 +81,55 @@ test('a Radio passes id and aria-* to its native input', async () => {
   await expect.element(screen.getByRole('radio', { name: 'Starter' })).toBeInTheDocument()
   await expect.element(screen.getByRole('radio', { name: 'Pro' })).toHaveAttribute('id', 'pro')
   await expect.element(screen.getByTestId('root')).toHaveClass('ui-radio')
+})
+
+test('Radio: ui.frame and ui.dot reach the circle box and the dot, for a colour swatch', async () => {
+  const screen = await render(() =>
+    h(RadioGroup, { modelValue: 'red', 'aria-label': 'Colour' }, () =>
+      h(Radio, {
+        value: 'red',
+        'aria-label': 'Red',
+        ui: {
+          frame: { class: 'swatch', style: { inlineSize: '28px', blockSize: '28px' } },
+          control: { style: { background: 'rgb(220, 38, 38)' } },
+          dot: { style: { background: 'rgb(255, 255, 255)' } },
+        },
+      }),
+    ),
+  )
+  const frame = screen.container.querySelector<HTMLElement>('.ui-radio-frame')!
+  expect(frame).toHaveClass('swatch')
+  expect(frame.getBoundingClientRect().width).toBe(28)
+  const dot = screen.container.querySelector<HTMLElement>('.ui-radio-dot')!
+  expect(getComputedStyle(dot).backgroundColor).toBe('rgb(255, 255, 255)')
+})
+
+test('Radio: ui.text reaches the label-and-description wrapper', async () => {
+  const screen = await render(() =>
+    h(RadioGroup, { modelValue: 'a', 'aria-label': 'Plan' }, () =>
+      h(Radio, {
+        value: 'a',
+        label: 'Basic',
+        description: 'One seat',
+        ui: { text: { class: 'tile-text', style: { display: 'grid' } } },
+      }),
+    ),
+  )
+  const text = screen.container.querySelector<HTMLElement>('.ui-radio-text')!
+  expect(text.classList.contains('tile-text')).toBe(true)
+  expect(getComputedStyle(text).display).toBe('grid')
+  await screen.unmount()
+})
+
+test('Radio: a consumer @click fires once per click, with the MouseEvent', async () => {
+  const onClick = vi.fn()
+  const screen = await render(() =>
+    h(RadioGroup, { modelValue: 'a' }, () => [h(Radio, { value: 'a', label: 'Alpha', onClick })]),
+  )
+  await userEvent.click(screen.getByText('Alpha'))
+  expect(onClick).toHaveBeenCalledTimes(1)
+  expect(onClick.mock.calls[0]![0]).toBeInstanceOf(MouseEvent)
+  await userEvent.click(screen.container.querySelector('input')!)
+  expect(onClick).toHaveBeenCalledTimes(2)
+  await screen.unmount()
 })

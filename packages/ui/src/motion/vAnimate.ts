@@ -25,7 +25,7 @@ import {
 import type { LeavingPlace } from './layout'
 import { followSize } from './size'
 import { SHOWN_ON_SERVER, firstPaint, handOver } from './firstPaint'
-import { valuesAt } from './playable'
+import { ownTiming, valuesAt } from './playable'
 import { queueAppearance, scrolling, seen, unwatchView } from './appearance'
 import type {
   AnimateDirectiveValue,
@@ -34,18 +34,20 @@ import type {
   MotionStyle,
   MotionTiming,
   MotionValues,
+  PseudoValues,
+  Spring,
   TargetMotion,
 } from './types'
 import { motionWarn } from './warn'
 import { holdAround, motionOffAt, motionSpringAt, motionStyleAt } from './styleHolder'
 import { motionStyleKey } from './context'
 import { prefersReducedMotion } from '../composables/dom'
-import { preparePath, toKeyframe } from './values'
+import { cssName, preparePath, toKeyframe } from './values'
 import { followLive, splitLive } from './live'
-import { SPRINGS } from './springNames'
+import { SPRINGS, springOf } from './springNames'
 import type { SpringName } from './springNames'
 import { BUILTIN_PRESETS } from './presets'
-import { armEnter, entered, left, onceEntered } from './finish'
+import { armEnter, entered, entranceArmed, left, onceEntered } from './finish'
 import { loading, motionSettingsKey } from './styleKey'
 // `animate`'s player, loaded on first use, then kept so later elements start on it at once.
 let animateTarget: typeof import('./animateTarget') | undefined
@@ -81,9 +83,13 @@ type Marked = HTMLElement & {
   _uiStatesStop?: () => void
 }
 
+// The value when it's an object (not a preset name).
+const objectOf = (value: AnimateDirectiveValue | undefined) =>
+  typeof value === 'object' ? value : undefined
+
 /** `states`: hover, press and focus on this element, played as a component's (loaded when used). */
 function followStates(el: Marked, value: AnimateDirectiveValue | undefined) {
-  const states = typeof value === 'object' ? value.states : undefined
+  const states = objectOf(value)?.states
   if (el._uiStates) el._uiStates.value = states
   if (!states || el._uiStates) return
   const held = (el._uiStates = shallowRef(states))
@@ -97,20 +103,54 @@ function followStates(el: Marked, value: AnimateDirectiveValue | undefined) {
         () => held.value,
         () => timingOf(el._uiAnimateValue) ?? {},
         () => motionSpringAt(el),
-        () => {
-          const value = el._uiAnimateValue
-          return typeof value === 'object' ? value.viewport : undefined
-        },
+        () => objectOf(el._uiAnimateValue)?.viewport,
       )
     })
   onceEntered(el, begin)
 }
 
+// A pseudo-element's live values (`'::after': { x: () => drag.x }`): written into the rule that holds
+// its look (pseudoHold.ts), loaded with the first one. Returns the look without them.
+const PSEUDOS = { '::before': '::before', '::after': '::after' } as const
+let pseudoKit: typeof import('./pseudoHold') | undefined
+function followPseudoLive(
+  el: Marked,
+  animate: MotionValues | undefined,
+  instant: () => boolean,
+): MotionValues | undefined {
+  let out = animate
+  for (const [key, name] of Object.entries(PSEUDOS) as [keyof typeof PSEUDOS, string][]) {
+    const raw = (animate as PseudoValues | undefined)?.[key] as Record<string, unknown> | undefined
+    const { live, fixed } = splitLive(raw)
+    const follow = (kit: typeof import('./pseudoHold')) =>
+      followLive(el, live, Object.keys(fixed ?? {}), instant, {
+        name,
+        set: (prop, value) =>
+          value ? kit.holdPseudo(el, name, { [prop]: value }) : kit.releasePseudo(el, name, [prop]),
+      })
+    if (pseudoKit) follow(pseudoKit)
+    else if (Object.keys(live).length)
+      void import('./pseudoHold').then((kit) => {
+        pseudoKit = kit
+        if (el._uiAnimateValue === undefined || !el.isConnected) return
+        follow(kit)
+      })
+    if (raw && Object.keys(live).length) {
+      out = { ...out } as MotionValues & PseudoValues
+      if (fixed) (out as PseudoValues)[key] = fixed
+      else delete (out as PseudoValues)[key]
+    }
+  }
+  return out && Object.keys(out).length ? out : undefined
+}
+
 /** `animate`: the look it holds, moving to each new one as it changes (from the states player). */
 function followTarget(el: Marked, value: AnimateDirectiveValue | undefined, gone = false) {
   // Live values (a getter, a ref) are followed on their own; the rest is held or scrubbed.
-  const { live, fixed: animate } = splitLive(typeof value === 'object' ? value.animate : undefined)
-  followLive(el, live, Object.keys(animate ?? {}), () => motionOffAt(el) || prefersReducedMotion())
+  const { live, fixed: own } = splitLive(objectOf(value)?.animate)
+  const instant = () => motionOffAt(el) || prefersReducedMotion()
+  const animate = followPseudoLive(el, own, instant)
+  followLive(el, live, Object.keys(animate ?? {}), instant)
   el._uiProgressStop?.()
   el._uiProgressStop = undefined
   if (!animate) {
@@ -122,7 +162,7 @@ function followTarget(el: Marked, value: AnimateDirectiveValue | undefined, gone
   }
   const key = JSON.stringify(animate)
   // `progress`: the keyframes held at that point, moved every time it changes.
-  const progress = typeof value === 'object' ? value.progress : undefined
+  const progress = objectOf(value)?.progress
   if (progress !== undefined) {
     const rebuild = key !== el._uiTargetKey
     el._uiTargetKey = key
@@ -155,7 +195,7 @@ function followTarget(el: Marked, value: AnimateDirectiveValue | undefined, gone
     return
   }
   // `replay` changed: the same look plays its keyframes again from the start.
-  const replay = typeof value === 'object' ? value.replay : undefined
+  const replay = objectOf(value)?.replay
   const replayed = el._uiTargetKey !== undefined && !Object.is(replay, el._uiTargetReplay)
   el._uiTargetReplay = replay
   if (key === el._uiTargetKey && !replayed) return
@@ -163,37 +203,44 @@ function followTarget(el: Marked, value: AnimateDirectiveValue | undefined, gone
   const changed = el._uiTargetKey !== undefined || !!el._uiHeld
   el._uiTargetKey = key
   el._uiHeld = true
+  const play = (moving: boolean) =>
+    void loadAnimateTarget().then((module) => {
+      // Changed again before it loaded: the latest call puts the mount look back.
+      if (el._uiTargetKey !== key) return
+      el._uiTarget ??= module.holdTarget(el)
+      const off = motionOffAt(el)
+      el._uiTarget.update(
+        animate,
+        timingOf(value) ?? {},
+        motionSpringAt(el),
+        moving,
+        off,
+        call(el, 'onAfterMove'),
+      )
+      putBack(el)
+    })
+  if (changed) return play(true)
+  // Its own entrance first, as with `states`: the look moves on from where the entrance ends.
+  if (typeof value === 'object' && (value.initial || value.enter) && entranceArmed(el))
+    return onceEntered(el, () => void (el._uiTargetKey === key && play(true)))
   // Mounting: shown in that look at once, so nothing flashes while its player loads.
-  if (!changed) el._uiShown = showNow(el, animate)
-  void loadAnimateTarget().then((module) => {
-    // Changed again before it loaded: the latest call puts the mount look back.
-    if (el._uiTargetKey !== key) return
-    el._uiTarget ??= module.holdTarget(el)
-    const off = motionOffAt(el)
-    el._uiTarget.update(
-      animate,
-      timingOf(value) ?? {},
-      motionSpringAt(el),
-      changed,
-      off,
-      call(el, 'onAfterMove'),
-    )
-    putBack(el)
-  })
+  el._uiShown = showNow(el, animate)
+  play(false)
 }
 function putBack(el: Marked) {
   for (const [prop, before] of el._uiShown ?? []) put(el, prop, before)
   el._uiShown = undefined
 }
-const cssName = (key: string) =>
-  key.startsWith('--') ? key : key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
+const propOf = (key: string) => (key.startsWith('--') ? key : cssName(key))
 const put = (el: HTMLElement, prop: string, value: string) =>
   value ? el.style.setProperty(prop, value) : el.style.removeProperty(prop)
 /** Writes a look inline, returning what each property was before. */
 function showNow(el: HTMLElement, values: MotionValues): [string, string][] {
-  const frame = toKeyframe(values, getComputedStyle(el).direction === 'rtl')
+  // A pseudo-element's look has no inline style: its player shows it.
+  const { '::before': _b, '::after': _a, ...own } = values as MotionValues & PseudoValues
+  const frame = toKeyframe(own, getComputedStyle(el).direction === 'rtl')
   return Object.entries(frame).map(([key, value]) => {
-    const prop = cssName(key)
+    const prop = propOf(key)
     const before = el.style.getPropertyValue(prop)
     put(el, prop, String(value))
     return [prop, before]
@@ -287,10 +334,8 @@ const call =
     const value = el._uiAnimateValue
     if (typeof value === 'object') value[name]?.(el)
   }
-const timingOf = (value: AnimateDirectiveValue | undefined): MotionTiming | undefined =>
-  typeof value === 'object' ? value : undefined
-const layoutIdOf = (value: AnimateDirectiveValue | undefined) =>
-  typeof value === 'object' ? value.layoutId : undefined
+const timingOf = objectOf as (value: AnimateDirectiveValue | undefined) => MotionTiming | undefined
+const layoutIdOf = (value: AnimateDirectiveValue | undefined) => objectOf(value)?.layoutId
 
 // A leaving look of its own is quick: vael-ui's exit token, eased out.
 const EXIT: MotionTiming = { duration: 'var(--ui-duration-exit)', easing: 'var(--ui-ease-out)' }
@@ -302,8 +347,6 @@ function presetAround(el: Element | undefined, name: string): TargetMotion | und
   )
 }
 
-const timedBy = (t: TargetMotion | undefined) =>
-  !!t && (t.spring !== undefined || t.duration !== undefined || t.easing !== undefined)
 const timingKeys = (t: TargetMotion | undefined): MotionTiming =>
   !t
     ? {}
@@ -349,7 +392,7 @@ function withModifiers(
   delete merged.spring
   delete merged.duration
   delete merged.easing
-  Object.assign(merged, timedBy(own) ? timingKeys(own) : spring ? { spring } : timingKeys(base))
+  Object.assign(merged, ownTiming(own) ? timingKeys(own) : spring ? { spring } : timingKeys(base))
   merged.initial = over(base?.initial, own?.initial) as TargetMotion['initial']
   merged.exit = over(base?.exit, own?.exit) as TargetMotion['exit']
   for (const key of ['initial', 'exit', 'duration', 'easing', 'spring'])
@@ -375,7 +418,7 @@ function leaving(value: AnimateDirectiveValue | undefined) {
   // A function may decide, as it leaves, to leave at once.
   const exit = typeof value.exit === 'function' ? value.exit(where) : valuesAt(value.exit, where)
   if (exit === false) return undefined
-  if (exit) return { values: exit, timing: timedBy(value) ? (value as MotionTiming) : EXIT }
+  if (exit) return { values: exit, timing: ownTiming(value) ? (value as MotionTiming) : EXIT }
   const initial = valuesAt(value.initial, where)
   return initial ? { values: exitFrom(initial), timing: EXIT } : undefined
 }
@@ -646,13 +689,16 @@ const holderOf = (instance: ComponentInternalInstance) => {
   const provides = (instance as Instance).provides
   return holding(
     provides[motionStyleKey as symbol] as Provided<MotionStyle | undefined>,
-    provides[motionSettingsKey as symbol] as Provided<{ motion?: boolean }>,
+    provides[motionSettingsKey as symbol] as Provided<Settings>,
   )
 }
-const holding = (
-  style: Provided<MotionStyle | undefined>,
-  defaults: Provided<{ motion?: boolean }>,
-) => ({ style: () => style?.value, off: () => defaults?.value.motion === false })
+type Settings = { motion?: boolean; spring?: Spring }
+// As ConfigProvider holds it on its element: its style, `motion: false`, and its spring.
+const holding = (style: Provided<MotionStyle | undefined>, defaults: Provided<Settings>) => ({
+  style: () => style?.value,
+  off: () => defaults?.value.motion === false,
+  spring: () => springOf(style?.value?.spring ?? defaults?.value.spring) as Spring | undefined,
+})
 
 /** The component that holds `el` in its rendered tree, walked down from `owner`. One walk per
  * owner per task maps every element at once: a teleported list asked for each row in turn. */
@@ -722,7 +768,7 @@ export function vAnimateVapor(
   const provided = provides
     ? holding(
         provides[motionStyleKey as symbol] as Provided<MotionStyle | undefined>,
-        provides[motionSettingsKey as symbol] as Provided<{ motion?: boolean }>,
+        provides[motionSettingsKey as symbol] as Provided<Settings>,
       )
     : holding(inject(motionStyleKey, undefined), inject(motionSettingsKey, undefined))
   holdAround(el, () => provided)

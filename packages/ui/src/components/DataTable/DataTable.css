@@ -10,6 +10,9 @@
   .ui-datatable-status,
   .ui-datatable-sr-only {
     position: absolute;
+    /* Heard, never seen: at its box's corner, so wide scrolled content can't widen the page. */
+    inset-block-start: 0;
+    inset-inline-start: 0;
     inline-size: 1px;
     block-size: 1px;
     padding: 0;
@@ -31,7 +34,9 @@
   /* Frozen columns sit at the left edge, so only the right edge fades. */
   .ui-datatable-scroll-x[data-frozen].scroll-fade-x,
   .ui-datatable-head-scroll[data-frozen].scroll-fade-x {
-    mask-image: linear-gradient(to right, #000 var(--fade-right-start), transparent 99%);
+    mask-image:
+      linear-gradient(#000 0 0), linear-gradient(#000 0 0),
+      linear-gradient(to right, #000 var(--fade-right-start), transparent 99%);
   }
   .ui-datatable-scroll-x {
     overflow-x: auto;
@@ -82,7 +87,7 @@
     text-align: start;
     cursor: pointer;
     transition:
-      background-color var(--ui-duration-press) ease,
+      background-color var(--ui-color-fade, var(--ui-duration-press)) ease,
       transform var(--ui-duration-press) var(--ui-ease-out);
   }
   .ui-datatable-sort-button .ui-datatable-th-label {
@@ -195,6 +200,49 @@
   .ui-datatable-tr--spacer {
     pointer-events: none;
   }
+  /* Loading with rows already shown: they stay, dimmed and still, until the new ones land. */
+  .ui-datatable-tbody {
+    transition: opacity var(--ui-duration-press) ease;
+  }
+  .ui-datatable[data-refreshing] .ui-datatable-tbody {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+  /* Loading with nothing to show: a bar where each cell's text will be, as tall as a line of it. */
+  .ui-datatable-tr--placeholder {
+    pointer-events: none;
+  }
+  .ui-datatable-placeholder {
+    display: inline-block;
+    vertical-align: middle;
+    max-inline-size: 100%;
+    block-size: 0.75em;
+    border-radius: calc(var(--ui-radius) - 4px);
+    background: var(--ui-muted);
+    animation: ui-pulse var(--ui-duration-pulse) ease-in-out infinite;
+  }
+  .ui-datatable-placeholder--box {
+    inline-size: 1em;
+    block-size: 1em;
+  }
+  .ui-datatable-placeholder-room {
+    display: inline-block;
+    inline-size: 1.75rem;
+  }
+  /* A scrolling body fills its height with them; the ones past it are clipped, not scrolled to. */
+  .ui-datatable-scroll-y:has(> table > tbody > .ui-datatable-tr--placeholder) {
+    overflow: hidden;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ui-datatable-placeholder {
+      animation-duration: calc(var(--ui-duration-pulse) * 2);
+    }
+  }
+  @keyframes ui-pulse {
+    50% {
+      opacity: 0.4;
+    }
+  }
   .ui-datatable-td--spacer {
     padding: 0;
     border: none;
@@ -210,9 +258,30 @@
     inline-size: 2.75rem;
     padding-inline: 0.75rem;
     vertical-align: middle;
+    /* One control, never text: in a split table's fixed column it centres over the padding
+       instead of being cut to "…". */
+    overflow: visible;
+    text-overflow: clip;
   }
   .ui-datatable-td--expand {
     text-align: center;
+  }
+  /* An `expander` column: the row's toggle, then the cell's content, which can still truncate. */
+  .ui-datatable-cell-expander {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-inline-size: 0;
+    margin-inline-start: -0.375rem;
+  }
+  .ui-datatable-cell-expander > .ui-button {
+    flex: none;
+  }
+  .ui-datatable-cell-expander-content {
+    flex: 1;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   /* Split tables align their columns via fixed layout plus a shared <colgroup>. */
@@ -248,20 +317,14 @@
   .ui-datatable-head-scroll > .ui-datatable-table {
     overflow: clip;
   }
-  /* The fade would also hide the body's own scrollbars, so two solid layers sized to them keep
-     the scrollbars visible. Overlay scrollbars take no space, so the layers are 0px there. */
+  /* Both fades intersect over the padding box; the ring outside it (scrollbars) stays solid. */
   .ui-datatable .ui-datatable-scroll-y:is(.scroll-fade, .scroll-fade-x) {
     mask-image:
-      linear-gradient(#000, #000), linear-gradient(#000, #000), var(--ui-datatable-fade-y),
+      linear-gradient(#000 0 0), linear-gradient(#000 0 0), var(--ui-datatable-fade-y),
       var(--ui-datatable-fade-x);
-    mask-size:
-      var(--ui-datatable-scrollbar-w, 0px) 100%,
-      100% var(--ui-datatable-scrollbar-h, 0px),
-      100% 100%,
-      100% 100%;
-    mask-position: right, bottom, center, center;
-    mask-repeat: no-repeat;
-    mask-composite: add, add, intersect, add;
+    mask-origin: border-box, padding-box, padding-box, padding-box;
+    mask-clip: border-box, padding-box, padding-box, padding-box;
+    mask-composite: exclude, exclude, intersect, add;
   }
   .ui-datatable-scroll-y.scroll-fade {
     --ui-datatable-fade-y: linear-gradient(
@@ -389,7 +452,8 @@
     content: '';
     position: absolute;
     inset-block: 22%;
-    inset-inline-start: 50%;
+    /* Physical, like translate: centred in either direction. */
+    left: 50%;
     inline-size: 1px;
     background: var(--ui-border);
     translate: -50% 0;
@@ -416,7 +480,8 @@
   .ui-datatable-td--frozen {
     background: var(--ui-surface);
   }
-  .ui-datatable-thead .ui-datatable-th--frozen {
+  /* A pinned header cell matches the header it's in: grey only where the whole header is. */
+  .ui-datatable-table--split .ui-datatable-th--frozen {
     background: var(--ui-muted);
   }
   .ui-datatable-th--frozen-end,

@@ -20,14 +20,14 @@
         :key="part.key"
         :class="part.kind === 'digit' ? 'ui-animated-number-digit' : 'ui-animated-number-symbol'"
         :style="part.kind === 'digit' ? { '--ui-digit': seen ? part.digit : 0 } : undefined"
+        :data-glyph="part.kind === 'digit' ? undefined : part.text"
       >
         <template v-if="part.kind === 'digit'">
-          <span class="ui-animated-number-placeholder">{{ part.text }}</span>
+          <span class="ui-animated-number-placeholder" :data-glyph="part.text" />
           <span class="ui-animated-number-reel">
-            <span v-for="glyph in glyphs" :key="glyph">{{ glyph }}</span>
+            <span v-for="glyph in glyphs" :key="glyph" :data-glyph="glyph" />
           </span>
         </template>
-        <template v-else>{{ part.text }}</template>
       </span>
     </TransitionGroup>
   </span>
@@ -35,8 +35,12 @@
 
 <!--
   Each digit is a reel of 0–9 that rolls to its value; screen readers get the formatted text.
+  The glyphs you see are drawn by CSS from `data-glyph`, so the element's text, and a copy, is
+  just the value.
+  Right to left follows the nearest `dir` attribute.
 -->
 <script setup lang="ts">
+import type { ElementAttrs } from '../../attrs'
 import './AnimatedNumber.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
@@ -61,24 +65,26 @@ defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
 const rawProps = withDefaults(
-  defineProps<{
-    /** The number to show. Changing it rolls each changed digit to its new value. */
-    value: number
-    /** `Intl.NumberFormat` options: currency, percent, compact, fraction digits and so on. */
-    format?: Intl.NumberFormatOptions
-    /** BCP 47 locale for the digits and separators. Unset, it follows the nearest `ConfigProvider`, then the browser. */
-    locale?: string
-    /**
-     * How it moves: its appearance (`{ initial: { root: { opacity: 0, y: 4 } } }`).
-     * `{ when: 'visible' }` holds every digit at 0 until the number scrolls into view, then rolls
-     * them to the value. `false` swaps digits without rolling. Unset, it follows the nearest
-     * `ConfigProvider`.
-     * @default true
-     */
-    motion?: AnimatedNumberMotion
-    /** Class and style overrides for each part. */
-    ui?: Partial<{ root: UiPartValue }>
-  }>(),
+  defineProps<
+    {
+      /** The number to show. Changing it rolls each changed digit to its new value. */
+      value: number
+      /** `Intl.NumberFormat` options: currency, percent, compact, fraction digits and so on. */
+      format?: Intl.NumberFormatOptions
+      /** BCP 47 locale for the digits and separators. Unset, it follows the nearest `ConfigProvider`, then the browser. */
+      locale?: string
+      /**
+       * How it moves: its appearance (`{ initial: { root: { opacity: 0, y: 4 } } }`).
+       * `{ when: 'visible' }` holds every digit at 0 until the number scrolls into view, then rolls
+       * them to the value. `false` swaps digits without rolling. Unset, it follows the nearest
+       * `ConfigProvider`.
+       * @default true
+       */
+      motion?: AnimatedNumberMotion
+      /** Class and style overrides for each part. */
+      ui?: Partial<{ root: UiPartValue }>
+    } & /* @vue-ignore */ ElementAttrs<'value'>
+  >(),
   { motion: undefined },
 )
 const props = withProviderDefaults(rawProps, { motion: true, locale: undefined })
@@ -115,12 +121,16 @@ onScopeDispose(() => viewer?.disconnect())
 const formatter = computed(() => new Intl.NumberFormat(validLocale(props.locale), props.format))
 const glyphs = computed(() => digitGlyphs(formatter.value))
 const text = computed(() => formatter.value.format(props.value))
-const direction = () =>
-  root.value
-    ? getComputedStyle(root.value).direction
-    : typeof document === 'undefined'
-      ? 'ltr'
-      : document.documentElement.dir || 'ltr'
+// From `dir`, matched with `:dir()`: reading the computed `direction` forced a style recalc per update.
+function direction(): string {
+  const el = root.value
+  if (!el) return typeof document === 'undefined' ? 'ltr' : document.documentElement.dir || 'ltr'
+  try {
+    return el.matches(':dir(rtl)') ? 'rtl' : 'ltr'
+  } catch {
+    return el.closest('[dir]')?.getAttribute('dir') === 'rtl' ? 'rtl' : 'ltr'
+  }
+}
 const parts = computed(() =>
   visualOrder(numberParts(formatter.value, props.value, glyphs.value), direction()),
 )

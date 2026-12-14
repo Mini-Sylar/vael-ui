@@ -30,6 +30,8 @@ export const accordionKey: InjectionKey<AccordionContext> = Symbol('ui-accordion
 </script>
 
 <script setup lang="ts" generic="V extends string | string[] | null = string | string[] | null">
+import type { ElementAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
 import './Accordion.css'
 import { defaultsKey, withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
@@ -45,33 +47,43 @@ import { useMotionStyle } from '../../motion/context'
 defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
-/** Open item's `value` (a `string`, or a union of your item values), or an array of them with `multiple`. `V` takes the type you bind, and `@change` hands the same type back. @default null */
-const value = defineModel<V>('value')
 
 const rawProps = withDefaults(
-  defineProps<{
-    /** Lets several items be open at once; the model becomes an array. @default false */
-    multiple?: boolean
-    /** Whether the last open item can close, leaving none open. @default true */
-    collapsible?: boolean
-    /**
-     * `false` turns the transitions off, so you can animate each item's exposed `panelEl` and
-     * `chevronEl` yourself. An object animates each item's states, like a quarter-turn chevron:
-     * `{ states: { open: { chevron: { rotate: '90deg' } } } }`. @default true
-     */
-    motion?: AccordionMotion
-    /** Heading level wrapping each item's trigger; match it to the surrounding outline. @default 3 */
-    headingLevel?: 1 | 2 | 3 | 4 | 5 | 6
-    /** Class and style overrides for each part. */
-    ui?: Partial<{ root: UiPartValue }>
-  }>(),
+  defineProps<
+    {
+      /** Lets several items be open at once; the model becomes an array. @default false */
+      multiple?: boolean
+      /** Whether the last open item can close, leaving none open. @default true */
+      collapsible?: boolean
+      /**
+       * `false` turns the transitions off, so you can animate each item's exposed `panelEl` and
+       * `chevronEl` yourself. An object animates each item's states, like a quarter-turn chevron:
+       * `{ states: { open: { chevron: { rotate: '90deg' } } } }`. @default true
+       */
+      motion?: AccordionMotion
+      /** Heading level wrapping each item's trigger; match it to the surrounding outline. @default 3 */
+      headingLevel?: 1 | 2 | 3 | 4 | 5 | 6
+      /** Class and style overrides for each part. */
+      ui?: Partial<{ root: UiPartValue }>
+    } & {
+      /** Open item's `value` (a `string`, or a union of your item values), or an array of them with `multiple`. `V` takes the type you bind, and `@change` hands the same type back. @default null */
+      value?: V
+      /** Read to tell a `v-model:value` from a starting value. */
+      'onUpdate:value'?: (value: V) => void
+    } & /* @vue-ignore */ ElementAttrs<'multiple' | 'onChange' | 'value'>
+  >(),
   { multiple: false, collapsible: true, motion: undefined, headingLevel: 3 },
+)
+const value = useModelProp<V | undefined>(rawProps, 'value', (value) =>
+  emit('update:value', value as V),
 )
 const props = withProviderDefaults(rawProps, { motion: true })
 
 const emit = defineEmits<{
   /** Fires when an item opens or closes, with the new value. */
   change: [value: V]
+  /** Fires when `value` changes (`v-model:value`). */
+  'update:value': [value: V]
 }>()
 
 // Items report plain strings; the model's narrower type is the caller's to choose.
@@ -160,6 +172,7 @@ const springVars = computed(() => {
   const own = rawProps.motion
   const spring = springOf(
     ((typeof own === 'object' && own.spring) ||
+      motionStyle?.value?.accordion?.spring ||
       motionStyle?.value?.spring ||
       providerDefaults?.value.spring) as Spring | undefined,
   )

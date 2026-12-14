@@ -1,5 +1,7 @@
 @layer ui-components {
   .ui-animated-number {
+    /* Holds its read-out text: placed against a box outside a scroller, it widened the page. */
+    position: relative;
     display: inline-block;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
@@ -21,13 +23,21 @@
   .ui-animated-number-symbol {
     display: inline-block;
   }
-  /* The hidden glyph sets the column's width and baseline; the reel rolls over it. */
+  /* The hidden glyph sets the column's width and baseline; the reel rolls over it. Clipped by
+     paint containment: overflow would move WebKit's baseline to the bottom edge, and clip-path
+     left the reel's nine hidden rows in the scroll height of every box around it. */
   .ui-animated-number-digit {
     position: relative;
-    overflow: clip;
+    contain: paint;
   }
   .ui-animated-number-placeholder {
     visibility: hidden;
+  }
+  /* Drawn, not text: the element's text is only the value, for copying and for tools that read it. */
+  .ui-animated-number-symbol::before,
+  .ui-animated-number-placeholder::before,
+  .ui-animated-number-reel > ::before {
+    content: attr(data-glyph);
   }
   .ui-animated-number-reel {
     position: absolute;
@@ -36,8 +46,17 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    translate: 0 calc(var(--ui-digit) * -10%);
+    /* A whole-pixel row height, and so a whole-pixel roll: with a fractional one (12.64px, say) a 7 or a 9 came to rest a fraction off its neighbours, drawn a little high or low. */
+    --ui-cell: round(up, 1lh, 1px);
+    translate: 0 calc(var(--ui-digit) * var(--ui-cell) * -1);
     transition: translate var(--ui-duration-number) var(--ui-ease-number);
+  }
+  .ui-animated-number-reel > * {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    block-size: var(--ui-cell);
+    line-height: inherit;
   }
   .ui-animated-number-enter-active,
   .ui-animated-number-leave-active {

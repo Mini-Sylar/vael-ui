@@ -3,7 +3,7 @@ import { userEvent } from 'vitest/browser'
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import type { RenderResult } from 'vitest-browser-vue'
-import { nextTick } from 'vue'
+import { nextTick, h } from 'vue'
 import DialFixture from './fixtures/DialFixture.vue'
 import Dial from '../src/components/Dial/Dial.vue'
 import Field from '../src/components/Field/Field.vue'
@@ -269,4 +269,26 @@ test('aria-label, aria-labelledby and aria-describedby name the focusable dial, 
   expect(root.hasAttribute('aria-describedby')).toBe(false)
   await expect.element(screen.getByRole('slider', { name: 'Gain' })).toBeInTheDocument()
   await expect.element(screen.getByRole('slider', { name: 'Pan' })).toBeInTheDocument()
+})
+
+test('Dial: invalid sets aria-invalid on the slider', async () => {
+  render(() => h(Dial as never, { modelValue: 2, invalid: true, 'aria-label': 'Volume' }))
+  await vi.waitFor(() =>
+    expect(document.querySelector('[role="slider"]')!.getAttribute('aria-invalid')).toBe('true'),
+  )
+})
+
+test('the shown value keeps the decimals it holds, not just the step’s', async () => {
+  const screen = await render(Dial, {
+    props: { modelValue: 0.25, step: 0.1, min: 0.25, max: 0.97 },
+  })
+  const shown = () => screen.container.querySelector('.ui-dial-value')!.textContent
+  await vi.waitFor(() => expect(shown()).toBe('0.25'))
+  await screen.rerender({ modelValue: 0.35 })
+  await vi.waitFor(() => expect(shown()).toBe('0.35'))
+  // On the step's precision it stays padded to it.
+  await screen.rerender({ modelValue: 0.5 })
+  await vi.waitFor(() => expect(shown()).toBe('0.5'))
+  await screen.rerender({ step: 0.25, modelValue: 0.5 })
+  await vi.waitFor(() => expect(shown()).toBe('0.50'))
 })

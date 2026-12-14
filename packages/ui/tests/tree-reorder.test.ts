@@ -1,10 +1,13 @@
 import '../src/style.css'
 import { userEvent } from 'vitest/browser'
+import { reactive } from 'vue'
 import { beforeAll, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { loadSortableEngine } from '../src/composables/useLazySortable'
 import type { RenderResult } from 'vitest-browser-vue'
 import TreeReorderFixture from './fixtures/TreeReorderFixture.vue'
+import Tree from '../src/components/Tree/Tree.vue'
+import type { TreeNode } from '../src/components/Tree/Tree.vue'
 import type { SortableDropDetails } from '../src/composables/useSortable'
 
 // Tree loads the drag engine on demand. Loading it up front means a test can drag as soon as the
@@ -512,4 +515,87 @@ test('the reorder live region sits beside the tree, since a tree may only hold t
   const status = screen.container.querySelector('[role="status"]')!
   expect(status).not.toBeNull()
   expect(status.closest('[role="tree"]')).toBeNull()
+})
+
+// Dragged up past the tree's first row (into whatever sits above the tree), a row goes first. It
+// went last: the pointer was above every row, and that read as past the end.
+test('a row dragged above the tree lands first, not last', async () => {
+  const screen = await render(TreeReorderFixture)
+  const row = rowFor(screen, 'z')
+  const box = row.getBoundingClientRect()
+  const top = rowFor(screen, 'a').getBoundingClientRect().top
+  const x = box.left + 10
+  row.dispatchEvent(
+    new PointerEvent('pointerdown', {
+      bubbles: true,
+      pointerId: 9,
+      button: 0,
+      clientX: x,
+      clientY: box.top + box.height / 2,
+    }),
+  )
+  for (const y of [box.top, top + 4, top - 30, top - 60]) {
+    window.dispatchEvent(
+      new PointerEvent('pointermove', { bubbles: true, pointerId: 9, clientX: x, clientY: y }),
+    )
+    await new Promise(requestAnimationFrame)
+  }
+  window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 9 }))
+  await vi.waitFor(() => expect(shape(screen)).toBe('z,a,folder(f1,f2)'))
+})
+
+test('a filtered tree drops a row where it was shown, past a hidden sibling', async () => {
+  const items = reactive<TreeNode[]>([
+    { label: 'Beta notes', value: 'beta' },
+    { label: 'Alpha report', value: 'report' },
+    { label: 'Alpha plan', value: 'plan' },
+  ])
+  const screen = await render(Tree, { props: { items, reorderable: true } })
+  await userEvent.fill(screen.container.querySelector('input')!, 'alpha')
+  await vi.waitFor(() => expect(rowFor(screen, 'beta')).toBeNull())
+
+  rowFor(screen, 'report').focus()
+  await userEvent.keyboard(' {ArrowDown} ')
+  await vi.waitFor(() => expect(items.map((n) => n.value).join()).toBe('beta,plan,report'))
+})
+
+// Dropped "after" an expanded folder, a row lands past its children; the gap opened under the
+// folder row, between it and its first child.
+test('a row dropped after an expanded folder opens its gap past the children, where it lands', async () => {
+  const screen = await render(TreeReorderFixture)
+  rowFor(screen, 'folder').focus()
+  await userEvent.keyboard('{ArrowRight}')
+  await vi.waitFor(() => expect(rowFor(screen, 'f1')).not.toBeNull())
+  const row = rowFor(screen, 'a')
+  const box = row.getBoundingClientRect()
+  const folder = rowFor(screen, 'folder').getBoundingClientRect()
+  const pitch = rowFor(screen, 'f1').getBoundingClientRect().top - folder.top
+  const top = (value: string) => rowFor(screen, value).getBoundingClientRect().top
+  const x = box.left + 10
+  // The folder row's bottom tenth reads as "after" it.
+  const target = folder.top + folder.height * 0.9
+  row.dispatchEvent(
+    new PointerEvent('pointerdown', {
+      bubbles: true,
+      pointerId: 9,
+      button: 0,
+      clientX: x,
+      clientY: box.top + box.height / 2,
+    }),
+  )
+  for (const y of [box.top + box.height / 2 + 10, target - 10, target]) {
+    window.dispatchEvent(
+      new PointerEvent('pointermove', { bubbles: true, pointerId: 9, clientX: x, clientY: y }),
+    )
+    await new Promise(requestAnimationFrame)
+  }
+  // The children stay under the folder; the gap opens between f2 and z.
+  await vi.waitFor(() => {
+    expect(Math.round(top('f1') - top('folder'))).toBe(Math.round(pitch))
+    expect(Math.round(top('z') - top('f2'))).toBe(Math.round(2 * pitch))
+  })
+  window.dispatchEvent(
+    new PointerEvent('pointerup', { bubbles: true, pointerId: 9, clientX: x, clientY: target }),
+  )
+  await vi.waitFor(() => expect(shape(screen)).toBe('folder(f1,f2),a,z'))
 })

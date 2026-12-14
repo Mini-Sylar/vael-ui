@@ -5,7 +5,7 @@ import type { ComputedRef, ShallowRef } from 'vue'
 import { pageHidden, prefersReducedMotion } from '../composables/dom'
 import { springOf } from './springNames'
 import type { ResolvedMotion } from './context'
-import { isTimed, valuesAt } from './playable'
+import { isTimed, ownTiming, valuesAt } from './playable'
 import { presenceFor } from './presence'
 import { resolveTiming, track } from './timing'
 import type { MotionPhase, MotionTiming, MotionValues, Spring, TargetMotion } from './types'
@@ -28,9 +28,6 @@ export interface SwapHost {
   /** This swap's own mode (a label waits while its grid cross-fades). */
   swap?: 'sync' | 'wait'
 }
-
-const ownTiming = (t: MotionTiming | undefined) =>
-  !!t && (t.spring !== undefined || t.duration !== undefined || t.easing !== undefined)
 
 /** The look an element asked for under `v-animate`, or the quiet default. */
 function look(el: Element, host: SwapHost, field: 'initial' | 'exit') {
@@ -103,7 +100,9 @@ export function attachResize(
 ): void {
   let follow: FollowSize | undefined
   let followed: HTMLElement | undefined
+  let frame = 0
   const stop = () => {
+    cancelAnimationFrame(frame)
     follow?.stop()
     follow = followed = undefined
   }
@@ -119,7 +118,10 @@ export function attachResize(
       stop()
       if (open && el && !m.off) {
         followed = el
-        follow = followSize(el, () => calm(mainTiming(m)))
+        // From its first frame: nothing before it has a size to ease from.
+        frame = requestAnimationFrame(() => {
+          if (followed === el) follow = followSize(el, () => calm(mainTiming(m)))
+        })
       }
     },
     { immediate: true, flush: 'post' },

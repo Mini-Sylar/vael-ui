@@ -4,9 +4,10 @@
     :class="rootPart.class"
     :style="[rootPart.style, columnVars]"
     :data-stacked="stacked ? '' : undefined"
+    :data-refreshing="(loading && sortedData.length > 0) || undefined"
     v-bind="attrs"
   >
-    <div v-if="$slots.toolbar" :class="toolbarPart.class" :style="toolbarPart.style">
+    <div v-if="$slots.toolbar" :class="uiParts.toolbar.class" :style="uiParts.toolbar.style">
       <slot name="toolbar" :selected="selected" :count="sortedData.length" />
     </div>
 
@@ -50,11 +51,7 @@
           v-scroll-mask="scrollFade ? 'both' : false"
           class="ui-datatable-scroll-y"
           :data-frozen="frozenColumns > 0 || undefined"
-          :style="{
-            maxBlockSize: bodyMaxBlockSize,
-            '--ui-datatable-scrollbar-w': `${scrollbarWidth}px`,
-            '--ui-datatable-scrollbar-h': `${scrollbarHeight}px`,
-          }"
+          :style="{ maxBlockSize: bodyMaxBlockSize }"
         >
           <table
             role="presentation"
@@ -103,7 +100,7 @@
       />
     </div>
 
-    <div v-if="$slots.footer" :class="footerPart.class" :style="footerPart.style">
+    <div v-if="$slots.footer" :class="uiParts.footer.class" :style="uiParts.footer.style">
       <slot
         name="footer"
         :data="sortedData"
@@ -131,6 +128,18 @@
 
 <!-- Columns register via provide/inject. Tests must disable VTU's transition-group stub. -->
 <script setup lang="ts" generic="T extends Record<string, any>">
+import type { ElementAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
+import { sortRows } from '../../composables/tableSort'
+import {
+  clampPage,
+  moveField,
+  orderColumns,
+  pageCount,
+  pageRows,
+  selectAllState as readSelectAll,
+  toggleAll,
+} from '../../composables/tableState'
 import './DataTable.css'
 import '../shared/indicator.css'
 import { useHoverIndicator } from '../../composables/useHoverIndicator'
@@ -154,13 +163,14 @@ import {
   useTemplateRef,
   watch,
 } from 'vue'
+import { watchRendered } from '../../composables/watchRendered'
 import { inlineKey, useSlotPresence } from '../../composables/dom'
-import { useEventListener } from '@vueuse/core'
+import { useListeners } from '../../composables/listen'
 import ColumnImpl from '../Column.vue'
 import { radioGroupKey } from '../RadioGroup/RadioGroup.vue'
 import { provideDataTableContext } from '../../composables/useDataTableContext'
 import type { RegisteredColumn } from '../../composables/useDataTableContext'
-import { useVirtualizer } from '../../composables/useVirtualizer'
+import { useLazyVirtualizer } from '../../composables/lazyVirtualizer'
 import { loadColumnFollow, useLazySortable } from '../../composables/useLazySortable'
 import type { SortableDropDetails } from '../../composables/useSortable'
 import DataTableHead from './DataTableHead.vue'
@@ -180,86 +190,106 @@ defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
 const rawProps = withDefaults(
-  defineProps<{
-    /** Row objects. Each `<Column>` reads its content from them by `field`. */
-    data: T[]
-    /** Stable row identity: a key on `T`, or a function for composite or derived keys. */
-    rowKey: keyof T | ((row: T) => string | number)
-    /** Shows the `#loading` slot instead of the rows or empty state. @default false */
-    loading?: boolean
-    /** Adds a leading checkbox or radio column that tracks the selection. @default false */
-    selectable?: boolean
-    /** `'checkbox'` adds a selection column. `'row'` selects on row click, with arrow-key navigation. @default 'checkbox' */
-    selectionMode?: 'checkbox' | 'row'
-    /** Limits selection to one row, with Radio buttons in `'checkbox'` mode. @default false */
-    single?: boolean
-    /** CSS length, such as `'400px'` or `'60vh'`. When set, the body scrolls under a sticky header. */
-    scrollHeight?: string
-    /** CSS length, such as `'640px'`. Below this viewport width, rows switch to a stacked card layout. */
-    stackedBreakpoint?: string
-    /** Row-density variant. @default 'md' */
-    size?: 'sm' | 'md' | 'lg'
-    /** Alternates row backgrounds. Selected and hover backgrounds win over stripes. @default false */
-    stripedRows?: boolean
-    /** Adds an inline-end border to every cell. @default false */
-    showGridlines?: boolean
-    /** Adds a drag handle to every column header's edge for resizing. @default false */
-    resizableColumns?: boolean
-    /** Pins the first N columns to the left while the table scrolls horizontally. @default 0 */
-    frozenColumns?: number
-    /** Fades the edges that have more to scroll to, so it's clear the table scrolls. @default true */
-    scrollFade?: boolean
-    /** Rows per page. Pair it with `v-model:page`. Unset, all rows render. */
-    rows?: number
-    /** Marks `data` as sorted on the server; a header click only updates `v-model:sort`. @default false */
-    manualSort?: boolean
-    /** Marks `data` as the current page only. Pair it with `total`. @default false */
-    lazy?: boolean
-    /** Row count across all pages. Only used with `lazy`; unset, it falls back to `data.length`. */
-    total?: number
-    /** Renders only the visible rows. Requires `scrollHeight`. `itemSize` fixes the row height. */
-    virtualize?: boolean | { itemSize?: number; overscan?: number; estimateSize?: number }
-    /**
-     * Plays the built-in row and column-drag transitions; `false` changes them at once. An object
-     * animates the rows your way: values for the `row` part, or `enter` / `leave` hooks for your
-     * own library. Past 150 rows, changes are instant either way.
-     * @default true
-     */
-    motion?: DataTableMotion
-    /** Lets you drag column headers to reorder them. Pair with `v-model:columnOrder`. @default false */
-    reorderableColumns?: boolean
-    /** When a reorderable column's drag grip shows: `'always'`, or only on hover and focus (`'hover'`). @default 'always' */
-    columnGripVisibility?: 'hover' | 'always'
-    /** Runs while a column drags; return `false` to mark the target invalid. */
-    canDrop?: (details: SortableDropDetails) => boolean
-    /** Async check before a column drop. Return `false`, or a promise of it, to cancel. */
-    beforeDrop?: (details: SortableDropDetails) => boolean | Promise<boolean>
-    /** What follows the pointer in a column drag. Avoid `'element'` here. @default 'clone' */
-    previewMode?: 'element' | 'clone'
-    /** Ms a touch must hold a header before a column drag starts, so taps still sort. @default 150 */
-    touchDragDelay?: number
-    /** Class and style overrides for each part. */
-    ui?: Partial<{
-      root: UiPartValue
-      toolbar: UiPartValue
-      table: UiPartValue
-      thead: UiPartValue
-      th: UiPartValue
-      sortButton: UiPartValue
-      /** The sort direction chevron inside a sortable header. */
-      sortChevron: UiPartValue
-      grip: UiPartValue
-      resizeHandle: UiPartValue
-      tbody: UiPartValue
-      tr: UiPartValue
-      td: UiPartValue
-      expansionRow: UiPartValue
-      expansionContent: UiPartValue
-      /** The chevron on a row's expand button. */
-      expandChevron: UiPartValue
-      footer: UiPartValue
-    }>
-  }>(),
+  defineProps<
+    {
+      /** Row objects. Each `<Column>` reads its content from them by `field`. */
+      data: T[]
+      /** Stable row identity: a key on `T`, or a function for composite or derived keys. */
+      rowKey: keyof T | ((row: T) => string | number)
+      /**
+       * Rows are loading. With none to show yet, the table draws placeholder rows, a bar in each
+       * column, as many as a page (`rows`) or the `scrollHeight` holds, else 5; `#loading` replaces
+       * them. Rows already shown stay, dimmed, while more load, and the table is marked busy.
+       * @default false
+       */
+      loading?: boolean
+      /** Adds a leading checkbox or radio column that tracks the selection. @default false */
+      selectable?: boolean
+      /** `'checkbox'` adds a selection column. `'row'` selects on row click, with arrow-key navigation. @default 'checkbox' */
+      selectionMode?: 'checkbox' | 'row'
+      /** Limits selection to one row, with Radio buttons in `'checkbox'` mode. @default false */
+      single?: boolean
+      /** CSS length, such as `'400px'` or `'60vh'`. When set, the body scrolls under a sticky header. */
+      scrollHeight?: string
+      /** CSS length, such as `'640px'`. Below this viewport width, rows switch to a stacked card layout. */
+      stackedBreakpoint?: string
+      /** Row-density variant. @default 'md' */
+      size?: 'sm' | 'md' | 'lg'
+      /** Alternates row backgrounds. Selected and hover backgrounds win over stripes. @default false */
+      stripedRows?: boolean
+      /** Adds an inline-end border to every cell. @default false */
+      showGridlines?: boolean
+      /** Adds a drag handle to every column header's edge for resizing. @default false */
+      resizableColumns?: boolean
+      /** Pins the first N columns to the left while the table scrolls horizontally. @default 0 */
+      frozenColumns?: number
+      /** Fades the edges that have more to scroll to, so it's clear the table scrolls. @default true */
+      scrollFade?: boolean
+      /** Rows per page. Pair it with `v-model:page`. Unset, all rows render. */
+      rows?: number
+      /** Marks `data` as sorted on the server; a header click only updates `v-model:sort`. @default false */
+      manualSort?: boolean
+      /** Marks `data` as the current page only. Pair it with `total`. @default false */
+      lazy?: boolean
+      /** Row count across all pages. Only used with `lazy`; unset, it falls back to `data.length`. */
+      total?: number
+      /** Renders only the visible rows. Requires `scrollHeight`. `itemSize` fixes the row height. */
+      virtualize?: boolean | { itemSize?: number; overscan?: number; estimateSize?: number }
+      /**
+       * Plays the built-in row and column-drag transitions; `false` changes them at once. An object
+       * animates the rows your way: values for the `row` part, or `enter` / `leave` hooks for your
+       * own library. Past 150 rows, changes are instant either way.
+       * @default true
+       */
+      motion?: DataTableMotion
+      /** Lets you drag column headers to reorder them. Pair with `v-model:columnOrder`. @default false */
+      reorderableColumns?: boolean
+      /** When a reorderable column's drag grip shows: `'always'`, or only on hover and focus (`'hover'`). @default 'always' */
+      columnGripVisibility?: 'hover' | 'always'
+      /** Runs while a column drags; return `false` to mark the target invalid. */
+      canDrop?: (details: SortableDropDetails) => boolean
+      /** Async check before a column drop. Return `false`, or a promise of it, to cancel. */
+      beforeDrop?: (details: SortableDropDetails) => boolean | Promise<boolean>
+      /** What follows the pointer in a column drag. Avoid `'element'` here. @default 'clone' */
+      previewMode?: 'element' | 'clone'
+      /** Ms a touch must hold a header before a column drag starts, so taps still sort. @default 150 */
+      touchDragDelay?: number
+      /** Class and style overrides for each part. */
+      ui?: Partial<{
+        root: UiPartValue
+        toolbar: UiPartValue
+        table: UiPartValue
+        thead: UiPartValue
+        th: UiPartValue
+        sortButton: UiPartValue
+        /** The sort direction chevron inside a sortable header. */
+        sortChevron: UiPartValue
+        grip: UiPartValue
+        resizeHandle: UiPartValue
+        tbody: UiPartValue
+        tr: UiPartValue
+        td: UiPartValue
+        expansionRow: UiPartValue
+        expansionContent: UiPartValue
+        /** The chevron on a row's expand button. */
+        expandChevron: UiPartValue
+        footer: UiPartValue
+      }>
+    } & {
+      /** Current page, 1-based. Only used when `rows` is set; DataTable clamps it to the page count. @default 1 */
+      page?: number
+      /** Read to tell a `v-model:page` from a starting value. */
+      'onUpdate:page'?: (value: number) => void
+      /** Current sort field and direction. @default { field: null, dir: null } */
+      sort?: { field: keyof T | null; dir: 'asc' | 'desc' | null }
+      /** Read to tell a `v-model:sort` from a starting value. */
+      'onUpdate:sort'?: (value: { field: keyof T | null; dir: 'asc' | 'desc' | null }) => void
+      /** Column `field`s in display order. When empty, columns follow their `<Column>` order in the template. @default [] */
+      columnOrder?: (keyof T)[]
+      /** Read to tell a `v-model:columnOrder` from a starting value. */
+      'onUpdate:columnOrder'?: (value: (keyof T)[]) => void
+    } & /* @vue-ignore */ ElementAttrs<'rows' | 'size'>
+  >(),
   {
     loading: false,
     selectable: false,
@@ -281,6 +311,24 @@ const rawProps = withDefaults(
     touchDragDelay: 150,
   },
 )
+const page = useModelProp<number>(
+  rawProps,
+  'page',
+  (value) => emit('update:page', value),
+  () => 1,
+)
+const sort = useModelProp<{ field: keyof T | null; dir: 'asc' | 'desc' | null }>(
+  rawProps,
+  'sort',
+  (value) => emit('update:sort', value),
+  () => ({ field: null, dir: null }),
+)
+const columnOrder = useModelProp<(keyof T)[]>(
+  rawProps,
+  'columnOrder',
+  (value) => emit('update:columnOrder', value),
+  () => [],
+)
 const props = withProviderDefaults(rawProps, { size: 'md', motion: true })
 
 const emit = defineEmits<{
@@ -296,14 +344,13 @@ const emit = defineEmits<{
   'column-reorder': [order: (keyof T)[]]
   /** Fires when `beforeDrop` throws or rejects during a column reorder, after DataTable reverts the move. */
   'drop-error': [error: unknown, details: SortableDropDetails]
+  /** Fires when `page` changes (`v-model:page`). */
+  'update:page': [value: number]
+  /** Fires when `sort` changes (`v-model:sort`). */
+  'update:sort': [value: { field: keyof T | null; dir: 'asc' | 'desc' | null }]
+  /** Fires when `columnOrder` changes (`v-model:columnOrder`). */
+  'update:columnOrder': [value: (keyof T)[]]
 }>()
-
-/** Current page, 1-based. Only used when `rows` is set; DataTable clamps it to the page count. @default 1 */
-const page = defineModel<number>('page', { default: 1 })
-/** Current sort field and direction. @default { field: null, dir: null } */
-const sort = defineModel<{ field: keyof T | null; dir: 'asc' | 'desc' | null }>('sort', {
-  default: () => ({ field: null, dir: null }),
-})
 
 const slots = useSlots()
 const hasSlot = useSlotPresence(slots)
@@ -318,18 +365,10 @@ function unregisterColumn(col: RegisteredColumn<T>) {
   if (columns.value.includes(col)) columns.value = columns.value.filter((c) => c !== col)
 }
 
-/** Column `field`s in display order. When empty, columns follow their `<Column>` order in the template. @default [] */
-const columnOrder = defineModel<(keyof T)[]>('columnOrder', { default: () => [] })
-
-const orderedColumns = computed<RegisteredColumn<T>[]>(() => {
-  const order = columnOrder.value
-  if (order.length === 0) return columns.value
-  const byField = new Map(columns.value.map((column) => [column.field, column]))
-  const ordered = order.map((field) => byField.get(field)).filter(Boolean) as RegisteredColumn<T>[]
-  // Anything registered but not in the saved order keeps its DOM position.
-  for (const column of columns.value) if (!order.includes(column.field)) ordered.push(column)
-  return ordered
-})
+// Anything registered but not in the saved order keeps its DOM position.
+const orderedColumns = computed<RegisteredColumn<T>[]>(() =>
+  orderColumns(columns.value, columnOrder.value),
+)
 
 function resortColumnsByDom() {
   // A manual order is authoritative; re-deriving from the DOM would fight it.
@@ -351,7 +390,12 @@ const messages = useMessages({ dataTable: dataTableMessages, sortable: sortableM
 
 const selectColumnRendered = computed(() => props.selectable && props.selectionMode === 'checkbox')
 const selectableRows = computed(() => props.selectable && props.selectionMode === 'row')
-const expansionColumnRendered = computed(() => hasSlot('expansion') && !stacked.value)
+// Rows expand (an #expansion slot, outside the stacked layout): the toggle gets a column of its
+// own, unless a column takes it at the start of its cells (`expander`).
+const expandable = computed(() => hasSlot('expansion') && !stacked.value)
+const expansionColumnRendered = computed(
+  () => expandable.value && !columns.value.some((col) => col.expander),
+)
 // Selectable rows carry aria-selected, which only a grid allows.
 const multiselectable = computed(() => props.selectable && !props.single)
 const colCount = computed(() => {
@@ -387,40 +431,26 @@ function sortAriaValue(col: RegisteredColumn<T>): 'ascending' | 'descending' | u
   if (sort.value.field !== col.field || !sort.value.dir) return undefined
   return sort.value.dir === 'asc' ? 'ascending' : 'descending'
 }
-const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
-function compareValues(a: unknown, b: unknown): number {
-  if (a === b) return 0
-  if (a == null) return 1
-  if (b == null) return -1
-  if (typeof a === 'number' && typeof b === 'number') return a - b
-  if (typeof a === 'boolean' && typeof b === 'boolean') return a === b ? 0 : a ? 1 : -1
-  if (a instanceof Date && b instanceof Date) return a.getTime() - b.getTime()
-  return collator.compare(String(a), String(b))
-}
 const sortedData = computed(() => {
   if (props.manualSort) return props.data
   const { field, dir } = sort.value
   if (!field || !dir) return props.data
-  const direction = dir === 'asc' ? 1 : -1
-  return [...props.data].sort((a, b) => compareValues(a[field], b[field]) * direction)
+  return sortRows(props.data, field, dir)
 })
 
 // With `lazy`, `data` is already one page, so page math divides `total` instead.
 const resolvedTotal = computed(() =>
   props.lazy ? (props.total ?? sortedData.value.length) : sortedData.value.length,
 )
-const totalPages = computed(() =>
-  props.rows ? Math.max(1, Math.ceil(resolvedTotal.value / props.rows)) : 1,
-)
-const currentPage = computed(() => Math.min(Math.max(page.value, 1), totalPages.value))
+const totalPages = computed(() => pageCount(resolvedTotal.value, props.rows ?? 0))
+const currentPage = computed(() => clampPage(page.value, totalPages.value))
 
 watch(totalPages, (count) => {
   if (page.value > count) page.value = count
 })
 const pagedData = computed(() => {
-  if (props.lazy || !props.rows) return sortedData.value
-  const start = (currentPage.value - 1) * props.rows
-  return sortedData.value.slice(start, start + props.rows)
+  if (props.lazy) return sortedData.value
+  return pageRows(sortedData.value, props.rows ?? 0, currentPage.value)
 })
 
 function getRowKey(row: T): string | number {
@@ -457,25 +487,11 @@ function toggleSelect(row: T) {
 const sortedKeys = computed(() => new Set(sortedData.value.map(getRowKey)))
 // Keeps the previous object while nothing flips, so toggling one row doesn't re-render the header.
 const selectAllState = computed<{ all: boolean; some: boolean }>((previous) => {
-  const keys = sortedKeys.value
-  const chosen = selected.value
-  let count = 0
-  if (chosen.size <= keys.size) {
-    for (const key of chosen) if (keys.has(key)) count++
-  } else {
-    for (const key of keys) if (chosen.has(key)) count++
-  }
-  const all = keys.size > 0 && count === keys.size
-  const some = count > 0
-  return previous?.all === all && previous.some === some ? previous : { all, some }
+  const next = readSelectAll(sortedKeys.value, selected.value)
+  return previous?.all === next.all && previous.some === next.some ? previous : next
 })
 function toggleSelectAll() {
-  const shouldSelect = !selectAllState.value.all
-  const next = new Set(selected.value)
-  for (const key of sortedKeys.value) {
-    if (shouldSelect) next.add(key)
-    else next.delete(key)
-  }
+  const next = toggleAll(sortedKeys.value, selected.value)
   if (next.size !== selected.value.size) setSelection(next)
 }
 
@@ -537,17 +553,22 @@ const virtualizeActive = computed(() => !!props.virtualize)
 const virtualizeConfig = computed(() =>
   typeof props.virtualize === 'object' ? props.virtualize : {},
 )
-const virtualizer = useVirtualizer({
-  containerEl: bodyScrollEl,
-  count: () => (virtualizeActive.value ? tableRowEntries.value.length : 0),
-  itemSize: () => virtualizeConfig.value.itemSize,
-  overscan: () => virtualizeConfig.value.overscan,
-  // Rows can wrap or stack, so measure each one unless itemSize fixes the height.
-  dynamic: () => virtualizeConfig.value.itemSize === undefined,
-  estimateSize: () => virtualizeConfig.value.estimateSize,
-  onReachEnd: () => emit('reach-end'),
-  onReachStart: () => emit('reach-start'),
-})
+const virtualizer = useLazyVirtualizer(
+  {
+    containerEl: bodyScrollEl,
+    count: () => (virtualizeActive.value ? tableRowEntries.value.length : 0),
+    itemSize: () => virtualizeConfig.value.itemSize,
+    overscan: () => virtualizeConfig.value.overscan,
+    // Rows can wrap or stack, so measure each one unless itemSize fixes the height.
+    dynamic: () => virtualizeConfig.value.itemSize === undefined,
+    estimateSize: () => virtualizeConfig.value.estimateSize,
+    // Spacer rows: a kept row would leave a gap.
+    keepFocused: false,
+    onReachEnd: () => emit('reach-end'),
+    onReachStart: () => emit('reach-start'),
+  },
+  () => virtualizeActive.value,
+)
 const topSpacerHeight = computed(() => virtualizer.items.value[0]?.start ?? 0)
 const bottomSpacerHeight = computed(() => {
   const items = virtualizer.items.value
@@ -685,7 +706,7 @@ function syncStackedQuery() {
   stackedQuery.addEventListener('change', onStackedQueryChange)
 }
 onMounted(syncStackedQuery)
-watch(() => props.stackedBreakpoint, syncStackedQuery)
+watchRendered(() => props.stackedBreakpoint, syncStackedQuery)
 onBeforeUnmount(() => stackedQuery?.removeEventListener('change', onStackedQueryChange))
 
 const rootClasses = computed(() => [
@@ -702,11 +723,17 @@ const themedUi = useThemedUi(
 const rootPart = computed(() =>
   resolveUiPart(cx, themedUi()?.root, 'ui-datatable', ...rootClasses.value),
 )
-const toolbarPart = computed(() => resolveUiPart(cx, themedUi()?.toolbar, 'ui-datatable-toolbar'))
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    toolbar: resolveUiPart(cx, ui?.toolbar, 'ui-datatable-toolbar'),
+    footer: resolveUiPart(cx, ui?.footer, 'ui-datatable-footer'),
+  }
+})
 function tablePart(...extra: (string | false | undefined)[]) {
   return resolveUiPart(cx, themedUi()?.table, 'ui-datatable-table', ...extra)
 }
-const footerPart = computed(() => resolveUiPart(cx, themedUi()?.footer, 'ui-datatable-footer'))
 
 function isColumnResizable(col: RegisteredColumn<T>): boolean {
   return col.resizable ?? props.resizableColumns
@@ -897,12 +924,12 @@ async function onHeaderKeydown(col: RegisteredColumn<T>, event: KeyboardEvent) {
     focused.focus({ preventScroll: true })
 }
 function commitColumnMove(value: string | number, toIndex: number) {
-  const current = orderedColumns.value.map((column) => column.field)
-  const from = current.indexOf(value as keyof T)
-  if (from === -1) return
-  const next = [...current]
-  const [moved] = next.splice(from, 1)
-  next.splice(Math.min(Math.max(toIndex, 0), next.length), 0, moved!)
+  const next = moveField(
+    orderedColumns.value.map((column) => column.field),
+    value as keyof T,
+    toIndex,
+  )
+  if (!next) return
   columnOrder.value = next
   emit('column-reorder', next)
 }
@@ -928,7 +955,8 @@ const AUTO_COLUMN_MIN = '8rem'
 const splitWidth = computed(() => {
   const widths = colWidths.value
   const auto = widths.filter((w) => !w).length
-  if (!auto) return undefined
+  // Stacked rows are cards as wide as the box: a floor would push their values out of it.
+  if (!auto || stacked.value) return undefined
   const fixed = widths.flatMap((w) => (w ? [w.width] : []))
   return `max(100%, ${[...fixed, `${auto} * ${AUTO_COLUMN_MIN}`].join(' + ')})`
 })
@@ -1016,14 +1044,10 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
 // The body's scrollbar narrows its content box; padding the head strip by the same width
 // keeps columns aligned. Not on the table: collapsed borders ignore table padding.
 const scrollbarWidth = ref(0)
-// The fade masks the body's own scrollbars too, so both sizes keep them out of it.
-const scrollbarHeight = ref(0)
 function recomputeScrollbarWidth() {
   const el = bodyScrollEl.value
   const width = el ? el.offsetWidth - el.clientWidth : 0
-  const height = el ? el.offsetHeight - el.clientHeight : 0
   if (width !== scrollbarWidth.value) scrollbarWidth.value = width
-  if (height !== scrollbarHeight.value) scrollbarHeight.value = height
 }
 let bodyResizeObserver: ResizeObserver | undefined
 onMounted(() => {
@@ -1052,6 +1076,7 @@ const { style: hoverStyle } = useHoverIndicator(
     enabled: () => !stacked.value,
     motion: () => props.motion,
     indicatorEl: hoverEl,
+    rendered: true,
   },
 )
 // Each strip that can scroll takes a tab stop only while it holds nothing focusable.
@@ -1091,8 +1116,8 @@ function onHeadScroll() {
   if (Math.abs(head.scrollLeft - body.scrollLeft) >= 1)
     headWrittenLeft = mirrorScrollLeft(body, head)
 }
-useEventListener(bodyScrollEl, 'scroll', onBodyScroll, { passive: true })
-useEventListener(headScrollEl, 'scroll', onHeadScroll, { passive: true })
+useListeners(bodyScrollEl, { scroll: [onBodyScroll, { passive: true }] })
+useListeners(headScrollEl, { scroll: [onHeadScroll, { passive: true }] })
 const bodyMaxBlockSize = computed(() =>
   props.scrollHeight ? `calc(${props.scrollHeight} - ${headerHeight.value}px)` : undefined,
 )
@@ -1142,17 +1167,20 @@ const {
 // reorderable columns, before any drag).
 if (rawProps.reorderableColumns) void loadColumnFollow()
 let columnFollow: { start: () => void; stop: () => void } | undefined
-watch(draggingColumn, (value) => {
-  if (value == null) return
-  void loadColumnFollow().then((module) => {
-    columnFollow ??= module.createColumnFollow(
-      () => root.value,
-      () => headComponent.value?.rowEl,
-      () => (draggingColumn.value == null ? null : String(draggingColumn.value)),
-    )
-    columnFollow.start()
-  })
-})
+watchRendered(
+  () => draggingColumn.value,
+  (value) => {
+    if (value == null) return
+    void loadColumnFollow().then((module) => {
+      columnFollow ??= module.createColumnFollow(
+        () => root.value,
+        () => headComponent.value?.rowEl,
+        () => (draggingColumn.value == null ? null : String(draggingColumn.value)),
+      )
+      columnFollow.start()
+    })
+  },
+)
 onBeforeUnmount(() => columnFollow?.stop())
 
 const headProps = computed(() => ({
@@ -1220,7 +1248,11 @@ const bodyProps = computed(() => ({
   split: !!props.scrollHeight,
   colCount: colCount.value,
   columns: orderedColumns.value,
-  loading: props.loading,
+  // Rows already shown stay while more load (the table is busy); only an empty one gets placeholders.
+  loading: props.loading && sortedData.value.length === 0,
+  customLoading: hasSlot('loading'),
+  // A page's worth, or enough to fill a scrolling body (those past its height are clipped).
+  loadingRows: props.rows ?? (props.scrollHeight ? 20 : 5),
   isEmpty: sortedData.value.length === 0,
   virtualizeActive: virtualizeActive.value,
   tableRowEntries: tableRowEntries.value,
@@ -1230,6 +1262,7 @@ const bodyProps = computed(() => ({
   measureRow: virtualizer.measureRow,
   selectColumnRendered: selectColumnRendered.value,
   expansionColumnRendered: expansionColumnRendered.value,
+  expandable: expandable.value,
   selectableRows: selectableRows.value,
   frozenColumns: props.frozenColumns,
   single: props.single,
@@ -1278,7 +1311,7 @@ defineSlots<{
   columns(props: { Column: TypedColumn; columnData: T[] }): any
   /** Toolbar content (search, bulk actions, …). */
   toolbar(props: { selected: Set<string | number>; count: number }): any
-  /** Replaces the row area while `loading` is true. */
+  /** Replaces the placeholder rows while `loading` is true and there are no rows yet. */
   loading(): any
   /** Replaces the row area when `data` is empty and not loading. */
   empty(): any

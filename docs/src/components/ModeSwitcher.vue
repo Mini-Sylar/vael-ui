@@ -1,6 +1,10 @@
 <template>
   <div class="mode-switcher">
-    <Menu :items="items" @select="(item) => pick(item.value as DocsMode)">
+    <Menu
+      :items="grouped"
+      :ui="{ groupLabel: 'mode-group' }"
+      @select="(item) => pick(item.value as DocsMode)"
+    >
       <template #trigger="{ open }">
         <Button variant="outline" block class="mode-trigger" :data-open="open || undefined">
           <template #leading>
@@ -34,16 +38,21 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   PhCaretUpDown,
+  PhChartBar,
+  PhMagicWand,
   PhCheck,
+  PhFlask,
   PhFunction,
+  PhPalette,
   PhSquaresFour,
   PhTextbox,
   PhWaveSine,
 } from '@phosphor-icons/vue'
 import { Button, Menu } from 'vael-ui'
+import type { MenuEntry } from 'vael-ui'
 import type { DocsMode } from '../docsNav'
 
-// What the sidebar lists: components, composables or motion, each with what you'll find there.
+// What the sidebar lists: components, composables, motion, forms or theming, each with what you'll find there.
 const mode = defineModel<DocsMode>({ required: true })
 // Picked by you (not by landing on a page): the sidebar takes you to that section.
 const emit = defineEmits<{ switch: [mode: DocsMode] }>()
@@ -73,10 +82,38 @@ const items = computed(() => [
     description: t('motionDocs.mode.motion'),
   },
   {
+    label: t('chartDocs.nav.charts'),
+    value: 'charts',
+    icon: PhChartBar,
+    description: t('chartDocs.mode'),
+  },
+  {
     label: t('formsDocs.nav.forms'),
     value: 'forms',
     icon: PhTextbox,
     description: t('formsDocs.mode'),
+  },
+  {
+    label: t('theming.nav.theming'),
+    value: 'theming',
+    icon: PhPalette,
+    description: t('theming.mode'),
+  },
+  {
+    label: t('agentDocs.nav.agent'),
+    value: 'agent',
+    icon: PhMagicWand,
+    description: t('agentDocs.mode'),
+  },
+])
+// Agent UI is still experimental, so it sits under a heading of its own.
+const grouped = computed((): MenuEntry<(typeof items.value)[number]>[] => [
+  ...items.value.filter((item) => item.value !== 'agent'),
+  {
+    type: 'group',
+    label: t('skill.experimentalTitle'),
+    icon: PhFlask,
+    items: items.value.filter((item) => item.value === 'agent'),
   },
 ])
 const current = computed(() => items.value.find((item) => item.value === mode.value)!)
@@ -132,6 +169,11 @@ const current = computed(() => items.value.find((item) => item.value === mode.va
 .mode-trigger :deep(.ui-button-trailing) {
   margin-inline-start: auto;
   color: var(--ui-text-muted);
+}
+/* The heading's icon takes a row icon's box and gap, so its text starts where the rows' does. */
+.mode-group {
+  --ui-menu-icon-size: 18px;
+  gap: 0.65rem;
 }
 .mode-item {
   display: flex;

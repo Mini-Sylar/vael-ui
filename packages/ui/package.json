@@ -57,6 +57,58 @@
       "bun": "./dist/vapor-server/index.js",
       "default": "./dist/vapor/index.js"
     },
+    "./components/Column": {
+      "vapor": {
+        "types": "./dist/components/Column.d.ts",
+        "browser": "./dist/vapor/Column.js",
+        "node": "./dist/vapor-server/Column.js",
+        "workerd": "./dist/vapor-server/Column.js",
+        "worker": "./dist/vapor-server/Column.js",
+        "edge-light": "./dist/vapor-server/Column.js",
+        "deno": "./dist/vapor-server/Column.js",
+        "bun": "./dist/vapor-server/Column.js",
+        "default": "./dist/vapor/Column.js"
+      },
+      "types": "./dist/components/Column.d.ts",
+      "default": "./dist/components/Column.js"
+    },
+    "./components/*": {
+      "vapor": {
+        "types": "./dist/components/*/*.d.ts",
+        "browser": "./dist/vapor/*/*.js",
+        "node": "./dist/vapor-server/*/*.js",
+        "workerd": "./dist/vapor-server/*/*.js",
+        "worker": "./dist/vapor-server/*/*.js",
+        "edge-light": "./dist/vapor-server/*/*.js",
+        "deno": "./dist/vapor-server/*/*.js",
+        "bun": "./dist/vapor-server/*/*.js",
+        "default": "./dist/vapor/*/*.js"
+      },
+      "types": "./dist/components/*/*.d.ts",
+      "default": "./dist/components/*/*.js"
+    },
+    "./vapor/components/Column": {
+      "types": "./dist/components/Column.d.ts",
+      "browser": "./dist/vapor/Column.js",
+      "node": "./dist/vapor-server/Column.js",
+      "workerd": "./dist/vapor-server/Column.js",
+      "worker": "./dist/vapor-server/Column.js",
+      "edge-light": "./dist/vapor-server/Column.js",
+      "deno": "./dist/vapor-server/Column.js",
+      "bun": "./dist/vapor-server/Column.js",
+      "default": "./dist/vapor/Column.js"
+    },
+    "./vapor/components/*": {
+      "types": "./dist/components/*/*.d.ts",
+      "browser": "./dist/vapor/*/*.js",
+      "node": "./dist/vapor-server/*/*.js",
+      "workerd": "./dist/vapor-server/*/*.js",
+      "worker": "./dist/vapor-server/*/*.js",
+      "edge-light": "./dist/vapor-server/*/*.js",
+      "deno": "./dist/vapor-server/*/*.js",
+      "bun": "./dist/vapor-server/*/*.js",
+      "default": "./dist/vapor/*/*.js"
+    },
     "./motion": {
       "vapor": {
         "types": "./dist/vapor/motion.d.ts",
@@ -79,6 +131,32 @@
       "bun": "./dist/vapor-server/motion.js",
       "default": "./dist/motion/index.js"
     },
+    "./chart": {
+      "vapor": {
+        "types": "./dist/vapor/chart.d.ts",
+        "browser": "./dist/vapor/chart.js",
+        "node": "./dist/vapor-server/chart.js",
+        "workerd": "./dist/vapor-server/chart.js",
+        "worker": "./dist/vapor-server/chart.js",
+        "edge-light": "./dist/vapor-server/chart.js",
+        "deno": "./dist/vapor-server/chart.js",
+        "bun": "./dist/vapor-server/chart.js",
+        "default": "./dist/vapor/chart.js"
+      },
+      "types": "./dist/chart.d.ts",
+      "default": "./dist/chart.js"
+    },
+    "./vapor/chart": {
+      "types": "./dist/vapor/chart.d.ts",
+      "browser": "./dist/vapor/chart.js",
+      "node": "./dist/vapor-server/chart.js",
+      "workerd": "./dist/vapor-server/chart.js",
+      "worker": "./dist/vapor-server/chart.js",
+      "edge-light": "./dist/vapor-server/chart.js",
+      "deno": "./dist/vapor-server/chart.js",
+      "bun": "./dist/vapor-server/chart.js",
+      "default": "./dist/vapor/chart.js"
+    },
     "./resolver": {
       "types": "./dist/resolver/index.d.ts",
       "default": "./dist/resolver/index.js"
@@ -92,12 +170,12 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "gen": "node ../scripts/generate-resolver-manifest.mjs",
+    "gen": "node ../scripts/generate-resolver-manifest.mjs && node ../scripts/generate-theme-registry.mjs",
     "build": "pnpm gen && tsdown && node -e \"const fs = require('fs'); fs.copyFileSync('../../README.md', './README.md'); fs.copyFileSync('./src/layers.css', './dist/layers.css')\"",
     "dev": "pnpm gen && tsdown --watch --no-clean --no-report",
     "test": "pnpm gen && vitest run",
     "test:spikes": "vitest run --config vitest.spikes.config.ts",
-    "check:dts": "vue-tsc --noEmit -p dts-check/tsconfig.json",
+    "check:dts": "vue-tsc --noEmit -p dts-check/tsconfig.json && vue-tsc --noEmit -p dts-check/strict/tsconfig.json",
     "check:exports": "npx --yes @arethetypeswrong/cli@0.18.5 --pack . --profile esm-only --exclude-entrypoints style.css layers.css",
     "typecheck": "vue-tsc --noEmit"
   },
@@ -106,28 +184,35 @@
     "@vueuse/core": "^12.0.0 || ^13.0.0 || ^14.0.0 || ^15.0.0"
   },
   "devDependencies": {
-    "@nuxt/kit": "^4.6.4",
-    "@tsdown/css": "^0.23.7",
-    "@vitejs/plugin-vue": "^6.0.11",
-    "@vitest/browser-playwright": "^5.1.0",
-    "motion-v": "^2.12.0",
-    "playwright": "^1.65.1",
-    "tsdown": "^0.23.7",
+    "@nuxt/kit": "^4.7.1",
+    "@tanstack/charts": "^1.5.0",
+    "@tanstack/oracles": "^0.0.7",
+    "@tsdown/css": "^0.23.10",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "@vitest/browser-playwright": "^5.1.2",
+    "fast-check": "^4.11.0",
+    "motion-v": "^2.14.1",
+    "playwright": "^1.66.0",
+    "tsdown": "^0.23.10",
     "typescript": "^6.0.3",
     "unplugin-vue": "^8.0.1",
-    "vite": "^8.4.0",
-    "vitest": "^5.1.0",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2",
     "vitest-browser-vue": "^3.1.0",
-    "vue": "3.6.0-rc.16",
-    "vue-component-type-helpers": "3.3.11",
-    "vue-tsc": "3.3.11"
+    "vue": "3.6.0-rc.19",
+    "vue-component-type-helpers": "3.4.1",
+    "vue-tsc": "3.4.1"
   },
   "peerDependencies": {
     "@nuxt/kit": "^3.0.0 || ^4.0.0",
+    "@tanstack/charts": "^1.5.0",
     "vue": "^3.5.0 || ^3.6.0-0"
   },
   "peerDependenciesMeta": {
     "@nuxt/kit": {
+      "optional": true
+    },
+    "@tanstack/charts": {
       "optional": true
     }
   }

@@ -25,9 +25,10 @@
       :data-active="(isDragging && grabbed === side) || undefined"
       role="separator"
       :aria-orientation="direction === 'horizontal' ? 'vertical' : 'horizontal'"
-      :aria-valuenow="Math.round(modelValue)"
-      :aria-valuemin="min"
-      :aria-valuemax="valueMax"
+      :aria-valuenow="share(modelValue)"
+      :aria-valuemin="share(min)"
+      :aria-valuemax="share(valueMax)"
+      :aria-valuetext="shareText"
       :aria-label="labelOf(side)"
       :aria-controls="boxId"
       :tabindex="disabled ? -1 : 0"
@@ -42,6 +43,8 @@
 
 <!-- General-purpose resize primitive: wraps content + draggable handle, axis/edge-agnostic; no live-drag transitions -->
 <script setup lang="ts">
+import type { ElementAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
 import './Resizable.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
@@ -59,6 +62,7 @@ import type { Ref } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import { useMessages, resizableMessages } from '../../messages'
 import { useResizable } from '../../composables/useResizable'
+import { restingRect } from '../../composables/dom'
 import type { ResizeDirection, ResizeEdge } from '../../composables/useResizable'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
@@ -73,67 +77,77 @@ const attrs = useAttrs()
 const ownId = useId()
 const boxId = computed(() => (attrs.id as string | undefined) ?? ownId)
 
-/** Panel size in pixels along `direction`. Overshoots `min` or `max` elastically mid-drag, then settles within them. */
-const modelValue = defineModel<number>('size', { required: true })
-/**
- * Where a span starts, in pixels along `direction`, for a bar on a timeline: bind it and the
- * panel positions itself from this start (give its container `position: relative`). A handle on the
- * start edge moves the start and the size together, so the far end stays put. Bind it from the
- * start; it isn't read as a span if it begins unset.
- */
-const offsetModel = defineModel<number>('offset')
-
 const props = withDefaults(
-  defineProps<{
-    /** Smallest size in pixels. @default 0 */
-    min?: number
-    /** Largest size in pixels. @default Infinity */
-    max?: number
-    /**
-     * Axis the panel resizes along: `'horizontal'` sets its width, `'vertical'` its height.
-     * @default 'horizontal'
-     */
-    direction?: ResizeDirection
-    /**
-     * Which edge the handle sits on. `'start'` flips the drag so moving toward the panel grows it.
-     * `'both'` puts a handle on each edge, and pulling one moves only that side: the far end stays
-     * put. Add `v-model:offset` to give the start a position of your own, for a span.
-     * @default 'end'
-     */
-    edge?: ResizeEdge | 'both'
-    /**
-     * Resizes from the middle: the handle you pull follows the pointer and the opposite edge moves
-     * as far the other way, so the panel's centre stays put.
-     * @default false
-     */
-    centered?: boolean
-    /** With `offset`: the span stays between these, start and end, in pixels. */
-    bounds?: [number, number]
-    /** A scrolling container: near its edges it scrolls under the pointer during a drag, and the
-     * drag follows. Its `scroll-padding` marks what covers it, such as a sticky column. */
-    scrollEl?: HTMLElement | null
-    /**
-     * With `offset`: press on the panel and drag to move the whole span, and the arrow keys move
-     * it a step. A still press stays a click. Set `false` to resize only.
-     * @default true with `offset`
-     */
-    movable?: boolean
-    /** Snaps the size to a multiple of `step` on release, the drag itself staying smooth, and
-     * an arrow key resizes one step. Unset, a drag doesn't snap and an arrow key moves 16 px. */
-    step?: number
-    /** Disables dragging and keyboard resizing, and removes the handle from the tab order. @default false */
-    disabled?: boolean
-    /** Accessible label for the handle. With `edge="both"` the labels are the messages' `start` and `end`. @default 'Resize' */
-    ariaLabel?: string
-    /**
-     * How it moves: its appearance (`{ initial: { root: { opacity: 0 } } }`) and its states
-     * (`{ states: { dragging: { handle: { scale: '1.2' } } } }`). `false` turns its own animation
-     * off.
-     */
-    motion?: ResizableMotion
-    /** Class and style overrides for each part. */
-    ui?: Partial<{ root: UiPartValue; handle: UiPartValue }>
-  }>(),
+  defineProps<
+    {
+      /** Smallest size in pixels. @default 0 */
+      min?: number
+      /** Largest size in pixels. @default Infinity */
+      max?: number
+      /**
+       * Axis the panel resizes along: `'horizontal'` sets its width, `'vertical'` its height.
+       * @default 'horizontal'
+       */
+      direction?: ResizeDirection
+      /**
+       * Which edge the handle sits on. `'start'` flips the drag so moving toward the panel grows it.
+       * `'both'` puts a handle on each edge, and pulling one moves only that side: the far end stays
+       * put. Add `v-model:offset` to give the start a position of your own, for a span.
+       * @default 'end'
+       */
+      edge?: ResizeEdge | 'both'
+      /**
+       * Resizes from the middle: the handle you pull follows the pointer and the opposite edge moves
+       * as far the other way, so the panel's centre stays put.
+       * @default false
+       */
+      centered?: boolean
+      /** With `offset`: the span stays between these, start and end, in pixels. */
+      bounds?: [number, number]
+      /** A scrolling container: near its edges it scrolls under the pointer during a drag, and the
+       * drag follows. Its `scroll-padding` marks what covers it, such as a sticky column. */
+      scrollEl?: HTMLElement | null
+      /**
+       * With `offset`: press on the panel and drag to move the whole span, and the arrow keys move
+       * it a step. A still press stays a click. Set `false` to resize only.
+       * @default true with `offset`
+       */
+      movable?: boolean
+      /** Snaps the size to a multiple of `step` on release, the drag itself staying smooth, and
+       * an arrow key resizes one step. Unset, a drag doesn't snap and an arrow key moves 16 px. */
+      step?: number
+      /** Disables dragging and keyboard resizing, and removes the handle from the tab order. @default false */
+      disabled?: boolean
+      /** Accessible label for the handle. With `edge="both"` the labels are the messages' `start` and `end`. @default 'Resize' */
+      ariaLabel?: string
+      /**
+       * How it moves: its appearance (`{ initial: { root: { opacity: 0 } } }`) and its states
+       * (`{ states: { dragging: { handle: { scale: '1.2' } } } }`). `false` turns its own animation
+       * off.
+       */
+      motion?: ResizableMotion
+      /** Class and style overrides for each part. */
+      ui?: Partial<{
+        root: UiPartValue
+        /** The drag handle. Its line shows on hover and while dragging; set `--ui-resizable-handle-color` here or on `root` to recolour it. */
+        handle: UiPartValue
+      }>
+    } & {
+      /** Panel size in pixels along `direction`. Overshoots `min` or `max` elastically mid-drag, then settles within them. */
+      size: number
+      /** Read to tell a `v-model:size` from a starting value. */
+      'onUpdate:size'?: (value: number) => void
+      /**
+       * Where a span starts, in pixels along `direction`, for a bar on a timeline: bind it and the
+       * panel positions itself from this start (give its container `position: relative`). A handle on the
+       * start edge moves the start and the size together, so the far end stays put. Bind it from the
+       * start; it isn't read as a span if it begins unset.
+       */
+      offset?: number
+      /** Read to tell a `v-model:offset` from a starting value. */
+      'onUpdate:offset'?: (value: number) => void
+    } & /* @vue-ignore */ ElementAttrs<'disabled' | 'max' | 'min' | 'size' | 'step'>
+  >(),
   {
     min: 0,
     max: Infinity,
@@ -149,10 +163,18 @@ const props = withDefaults(
     motion: undefined,
   },
 )
+const modelValue = useModelProp<number>(props, 'size', (value) => emit('update:size', value))
+const offsetModel = useModelProp<number | undefined>(props, 'offset', (value) =>
+  emit('update:offset', value),
+)
 
 const emit = defineEmits<{
   /** Fires once per settled interaction: on pointer release, or after each key press. Save here instead of on every drag frame. */
   commit: []
+  /** Fires when `size` changes (`v-model:size`). */
+  'update:size': [value: number]
+  /** Fires when `offset` changes (`v-model:offset`). */
+  'update:offset': [value: number]
 }>()
 
 defineSlots<{
@@ -206,18 +228,16 @@ const grabbed = shallowRef<ResizeEdge | null>(null)
 let pin: { side: ResizeEdge | 'middle'; at: number } | null = null
 const drift = shallowRef(0)
 const isRtl = () => !!root.value && getComputedStyle(root.value).direction === 'rtl'
-function edgeAt(side: ResizeEdge | 'middle'): number {
-  const box = root.value!.getBoundingClientRect()
+function edgeAt(side: ResizeEdge | 'middle', box = root.value!.getBoundingClientRect()): number {
   if (side === 'middle')
     return props.direction === 'vertical' ? (box.top + box.bottom) / 2 : (box.left + box.right) / 2
   if (props.direction === 'vertical') return side === 'start' ? box.top : box.bottom
   return (side === 'start') !== isRtl() ? box.left : box.right
 }
 // How far the panel can grow on a side before it leaves its container (padding included).
-function roomOn(side: ResizeEdge): number {
+function roomOn(side: ResizeEdge, box: DOMRect): number {
   const parent = root.value?.parentElement
-  if (!parent || !root.value) return Infinity
-  const box = root.value.getBoundingClientRect()
+  if (!parent) return Infinity
   const room = parent.getBoundingClientRect()
   const style = getComputedStyle(parent)
   const edge = (name: 'Left' | 'Right' | 'Top' | 'Bottom') =>
@@ -233,11 +253,13 @@ function holdOther(side: ResizeEdge) {
   if (span || (props.edge !== 'both' && !props.centered) || !root.value) return
   // The centre when resizing from the middle, else the edge you aren't pulling.
   const held = props.centered ? 'middle' : side === 'start' ? 'end' : 'start'
-  pin = { side: held, at: edgeAt(held) }
-  const grown = Math.min(roomOn('start'), roomOn('end'))
+  // Where a release's glide lands, if it's still easing there.
+  const box = restingRect(root.value)
+  pin = { side: held, at: edgeAt(held, box) }
+  const grown = Math.min(roomOn('start', box), roomOn('end', box))
   reach = props.centered
     ? Math.max(modelValue.value, modelValue.value + 2 * grown)
-    : Math.max(modelValue.value, modelValue.value + roomOn(side))
+    : Math.max(modelValue.value, modelValue.value + roomOn(side, box))
 }
 // A step's snap on release lands a frame later: let go of the pin after that.
 function releasePin() {
@@ -324,6 +346,19 @@ useResizeObserver(
 // reaches its container's edge there's nothing past it to grab, and the outer half would only push
 // the page sideways: there, it tucks inside.
 const flushOf = reactive<Record<ResizeEdge, boolean>>({ start: false, end: false })
+// The handle reports the panel's share of its container, in percent, as a splitter's value is
+// read: "51 percent" tells a screen reader user the split, a pixel count doesn't. `size` stays px.
+const containerSize = shallowRef(0)
+const share = (px: number) =>
+  containerSize.value > 0 ? Math.round((px / containerSize.value) * 1000) / 10 : Math.round(px)
+const shareText = computed(() =>
+  containerSize.value > 0
+    ? new Intl.NumberFormat(document.documentElement.lang || undefined, {
+        style: 'percent',
+        maximumFractionDigits: 0,
+      }).format(modelValue.value / containerSize.value)
+    : undefined,
+)
 function measureFlush() {
   const panel = root.value
   const parent = panel?.parentElement
@@ -335,6 +370,9 @@ function measureFlush() {
   const rtl = horizontal && style.direction === 'rtl'
   const pad = (side: 'Left' | 'Right' | 'Top' | 'Bottom') =>
     Number.parseFloat(style[`padding${side}`]) + Number.parseFloat(style[`border${side}Width`])
+  containerSize.value = horizontal
+    ? room.width - pad('Left') - pad('Right')
+    : room.height - pad('Top') - pad('Bottom')
   for (const side of edges.value) {
     // The edge the handle is on, in screen terms, against the container's content edge there.
     const towardEnd = (side === 'end') !== rtl

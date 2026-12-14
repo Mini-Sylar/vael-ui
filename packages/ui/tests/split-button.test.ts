@@ -224,3 +224,22 @@ test('a thin line separates the two buttons; `unified` joins them into one surfa
   const unified = await render(SplitButton, { props: { items, unified: true } })
   expect(seam(unified.container)).toBe('rgba(0, 0, 0, 0)')
 })
+
+test('#leading and #trailing reach the main button, and #chevron replaces the arrow', async () => {
+  const { h } = await import('vue')
+  const screen = await render(SplitButton, {
+    props: { items: [{ label: 'Unstar', value: 'unstar' }] },
+    slots: {
+      default: () => 'Star',
+      leading: () => h('i', { 'data-testid': 'lead' }),
+      trailing: () => h('i', { 'data-testid': 'trail' }),
+      chevron: () => h('i', { 'data-testid': 'chev' }),
+    },
+  })
+  const main = screen.container.querySelector('.ui-split-button-main')!
+  expect(main.querySelector('.ui-button-leading [data-testid="lead"]')).not.toBeNull()
+  expect(main.querySelector('.ui-button-trailing [data-testid="trail"]')).not.toBeNull()
+  const trigger = screen.container.querySelector('.ui-split-button-trigger')!
+  expect(trigger.querySelector('[data-testid="chev"]')).not.toBeNull()
+  expect(trigger.querySelector('svg')).toBeNull()
+})

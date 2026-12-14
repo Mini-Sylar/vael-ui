@@ -6,36 +6,28 @@ on:
 
 concurrency: ${{ github.workflow }}-${{ github.ref }}
 
-permissions:
-  contents: write
-  pull-requests: write
-  id-token: write
+# Each job asks for its own: the tests run with read access only, so code in a dependency they run
+# can't publish or push. Only the release job, which runs no tests, holds the publish token.
+permissions: {}
 
 jobs:
-  release:
+  verify:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     # Playwright's image has Chromium and every library it needs, so nothing is downloaded or
     # apt-installed per run. Keep its tag at the lockfile's Playwright version (checked below).
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
     env:
       HUSKY: 0
     steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      # In the container the checkout belongs to another user, and git won't read a repository it
-      # doesn't own (changesets needs it to find where the branch left main).
-      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '24'
           cache: 'pnpm'
-          registry-url: 'https://registry.npmjs.org'
-
-      - run: npm install -g npm@latest
 
       - run: pnpm install
 
@@ -43,18 +35,46 @@ jobs:
       - name: Playwright image matches the lockfile
         run: |
           installed=$(node -p "require('./packages/ui/node_modules/playwright/package.json').version")
-          if [ "$installed" != "1.65.1" ]; then
+          if [ "$installed" != "1.66.0" ]; then
             echo "playwright is $installed: change the image tag in this workflow to v$installed-noble"
             exit 1
           fi
 
+      # The resolver test reads the Vapor build's generated index, which isn't committed.
+      - run: pnpm --filter vapor-ui gen
       - run: pnpm test
       - run: pnpm build
       - run: pnpm typecheck:only
+      - run: pnpm --filter vael-ui check:dts
       - run: pnpm test:vapor:only
       - run: pnpm test:vapor-interop:only
 
-      - uses: changesets/action@v2
+  release:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
+    env:
+      HUSKY: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+          registry-url: 'https://registry.npmjs.org'
+
+      # Trusted publishing needs npm 11.5 or later.
+      - run: npm install -g npm@latest
+
+      - run: pnpm install
+
+      - uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2
         with:
           publish-script: pnpm release
           version-script: pnpm version-packages

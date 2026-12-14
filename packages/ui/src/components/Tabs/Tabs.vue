@@ -6,6 +6,7 @@
     :class="listPart.class"
     :style="listPart.style"
     v-scroll-mask="props.orientation === 'vertical' ? false : 'x'"
+    data-scroll-fit
     @keydown="onKeydown"
     v-bind="attrs"
   >
@@ -17,6 +18,7 @@
       aria-hidden="true"
     />
     <slot
+      v-if="$slots.default"
       :active="active"
       :focused="focused"
       :select="select"
@@ -26,14 +28,36 @@
       :tab-id="tabId"
       :panel-id="panelId"
     />
+    <template v-else>
+      <div v-bind="indicatorProps(props.indicator)" />
+      <button
+        v-for="item in props.items"
+        :key="item"
+        type="button"
+        role="tab"
+        :id="tabId(item)"
+        :aria-controls="props.idBase ? panelId(item) : undefined"
+        :class="uiParts.item.class"
+        :style="uiParts.item.style"
+        :data-tab-value="item"
+        :aria-selected="active === item"
+        :tabindex="tabStop(item)"
+        @click="select(item)"
+      >
+        <slot v-if="$slots.tab" name="tab" :item="item" :active="active === item">{{ item }}</slot>
+        <template v-else>{{ item }}</template>
+      </button>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts" generic="T extends string">
+import type { ElementAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
 import './Tabs.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { computed, useAttrs, useId, useTemplateRef, watch } from 'vue'
+import { computed, normalizeStyle, useAttrs, useId, useTemplateRef } from 'vue'
 import type { ShallowRef } from 'vue'
 import { useTabs } from '../../composables/useTabs'
 import { useTabIndicator } from '../../composables/useTabIndicator'
@@ -51,44 +75,53 @@ defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
 
-/** Active tab value. */
-const active = defineModel<T>('active', { required: true })
-
 const props = withDefaults(
-  defineProps<{
-    /** Tab values, in order; drives keyboard navigation. */
-    items: T[]
-    /** Lays the tabs out in a row or a column; arrow keys follow the axis. @default 'horizontal' */
-    orientation?: 'horizontal' | 'vertical'
-    /**
-     * `'automatic'`: arrow keys select. `'manual'`: arrow keys move focus only, and `Enter` or `Space` selects.
-     * @default 'automatic'
-     */
-    activation?: 'automatic' | 'manual'
-    /**
-     * Prefix for the tab and panel ids. Set it when you render tab panels: each tab then gets
-     * `aria-controls="{idBase}-panel-{value}"`, so give each panel that id (or spread the exposed
-     * `panelProps(value)`). Values should be id-safe (no spaces).
-     */
-    idBase?: string
-    /** Class and style overrides for each part. */
-    ui?: Partial<{ list: UiPartValue; item: UiPartValue; indicator: UiPartValue }>
-    /** How it moves: its appearance, tab by tab (`{ initial: { item: { opacity: 0, y: 4 } } }`), over `list`, `item` and your `indicator`. `spring` retimes the indicator; `move` hands its moves to your own animation. `false` turns its own animation off. */
-    motion?: TabsMotion
-  }>(),
+  defineProps<
+    {
+      /** Tab values, in order: a tab for each, unless the default slot renders your own. Drives keyboard navigation. */
+      items: T[]
+      /** Lays the tabs out in a row or a column; arrow keys follow the axis. @default 'horizontal' */
+      orientation?: 'horizontal' | 'vertical'
+      /**
+       * `'automatic'`: arrow keys select. `'manual'`: arrow keys move focus only, and `Enter` or `Space` selects.
+       * @default 'automatic'
+       */
+      activation?: 'automatic' | 'manual'
+      /**
+       * Prefix for the tab and panel ids. Set it when you render tab panels: each tab then gets
+       * `aria-controls="{idBase}-panel-{value}"`, so give each panel that id (or spread the exposed
+       * `panelProps(value)`). Values should be id-safe (no spaces).
+       */
+      idBase?: string
+      /** The built-in tabs' selected look: a filled `'background'` or an `'underline'`. Your own tabs pick theirs with `indicatorProps()`. @default 'background' */
+      indicator?: 'background' | 'underline'
+      /** Class and style overrides for each part. */
+      ui?: Partial<{ list: UiPartValue; item: UiPartValue; indicator: UiPartValue }>
+      /** How it moves: its appearance, tab by tab (`{ initial: { item: { opacity: 0, y: 4 } } }`), over `list`, `item` and your `indicator`. `spring` retimes the indicator; `move` hands its moves to your own animation. `false` turns its own animation off. */
+      motion?: TabsMotion
+    } & {
+      /** Active tab value. */
+      active: T
+      /** Read to tell a `v-model:active` from a starting value. */
+      'onUpdate:active'?: (value: T) => void
+    } & /* @vue-ignore */ ElementAttrs<'onChange'>
+  >(),
   // `motion`: absent must read as unset, not `false` (Vue's boolean casting would turn it off).
   { orientation: 'horizontal', activation: 'automatic', motion: undefined },
 )
+const active = useModelProp<T>(props, 'active', (value) => emit('update:active', value))
 
 const emit = defineEmits<{
   /** Fires when you select a different tab. */
   change: [item: T]
+  /** Fires when `active` changes (`v-model:active`). */
+  'update:active': [value: T]
 }>()
 
 defineSlots<{
-  /** The tab buttons: bind `itemProps(item)` on each, and `indicatorProps()` on an optional sibling
-   * for the sliding highlight. */
-  default(props: {
+  /** Your own tabs, in place of the built-in ones: bind `itemProps(item)` on each, and
+   * `indicatorProps()` on an optional sibling for the sliding highlight. */
+  default?(props: {
     active: T
     focused: T
     select: (item: T) => void
@@ -113,6 +146,8 @@ defineSlots<{
     /** The id a tab's panel should carry for `aria-controls` to find it. */
     panelId: (item: T) => string
   }): unknown
+  /** The label of a built-in tab, in place of its value: a count, an icon. */
+  tab?(props: { item: T; active: boolean }): unknown
 }>()
 
 const listEl = useTemplateRef<HTMLElement>('list')
@@ -156,8 +191,14 @@ const listPart = computed(() =>
     props.orientation === 'vertical' && 'ui-tabs--vertical',
   ),
 )
-const itemPart = computed(() => resolveUiPart(cx, themedUi()?.item, 'ui-tabs-item'))
-const indicatorPart = computed(() => resolveUiPart(cx, themedUi()?.indicator, 'ui-tabs-indicator'))
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    item: resolveUiPart(cx, ui?.item, 'ui-tabs-item'),
+    indicator: resolveUiPart(cx, ui?.indicator, 'ui-tabs-indicator'),
+  }
+})
 
 // Always instantiated — cheap when unused (one ResizeObserver + a watcher),
 // and the alternative is calling a composable conditionally from inside a
@@ -178,6 +219,7 @@ const indicatorMotion = useIndicatorMotion({
 })
 const indicator = useTabIndicator(active, {
   listEl,
+  rendered: true,
   orientation: () => props.orientation,
   indicatorEl: selectedIndicatorEl,
   scroller: true,
@@ -185,11 +227,8 @@ const indicator = useTabIndicator(active, {
   motion: () => (indicatorMotion.handsOff() || props.motion === false ? false : undefined),
   stretch: () => (typeof props.motion === 'object' ? props.motion.stretch : undefined),
   squash: () => (typeof props.motion === 'object' ? props.motion.squash : undefined),
-})
-// Written on the element once placed: no re-render of the tabs for it.
-watch(indicator.placed, () => listEl.value?.setAttribute('data-indicator-placed', 'true'), {
-  flush: 'sync',
-  once: true,
+  // Written on the element once placed: no re-render of the tabs for it.
+  onPlaced: () => listEl.value?.setAttribute('data-indicator-placed', 'true'),
 })
 
 const generatedId = useId()
@@ -211,26 +250,34 @@ function panelProps(item: T) {
   }
 }
 
+// Roving tabindex: the selected tab, or the focused one under manual activation.
+function tabStop(item: T): 0 | -1 {
+  return (props.activation === 'manual' ? focused.value : active.value) === item ? 0 : -1
+}
+
 function itemProps(item: T) {
-  const isManual = props.activation === 'manual'
   return {
     role: 'tab' as const,
     id: tabId(item),
     // Only when panels are wired up, so a panel-less tab list has no dangling reference.
     'aria-controls': props.idBase ? panelId(item) : undefined,
-    class: itemPart.value.class,
-    style: itemPart.value.style,
+    class: uiParts.value.item.class,
+    style: uiParts.value.item.style,
     'data-tab-value': String(item),
     'aria-selected': active.value === item,
-    tabindex: ((isManual ? focused.value : active.value) === item ? 0 : -1) as 0 | -1,
+    tabindex: tabStop(item),
     onClick: () => select(item),
   }
 }
 
 function indicatorProps(variant: 'background' | 'underline' = 'background') {
   return {
-    class: cx(indicatorPart.value.class, `ui-tabs-indicator--${variant}`),
-    style: indicator.style.value,
+    class: cx(uiParts.value.indicator.class, `ui-tabs-indicator--${variant}`),
+    // Your `ui.indicator` style, then its placement on top.
+    style: normalizeStyle([uiParts.value.indicator.style, indicator.style.value]) as Record<
+      string,
+      string | undefined
+    >,
     // Decoration: nothing for a screen reader, and not content a scrolling row scrolls to.
     'aria-hidden': 'true' as const,
   }

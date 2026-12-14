@@ -24,8 +24,11 @@ import Popover from '../Popover/Popover.vue'
 import { popoverRefKey } from '../../composables/usePopoverService'
 import { forgetIfRefused } from '../../composables/useDialogService'
 import type { DynamicPopoverEntry } from '../../composables/usePopoverService'
+import { provideOwnerScope } from '../../composables/ownerScope'
 
 const props = defineProps<{ entry: DynamicPopoverEntry }>()
+// Only this opener's scoped CSS reaches the panel: the host is shared.
+provideOwnerScope(() => props.entry.scopeIds)
 
 // useFloatingPosition's own positioning watch only fires on a false->true
 // TRANSITION (no `immediate: true` — by design, so a Popover mounted

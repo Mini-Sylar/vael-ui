@@ -133,6 +133,7 @@ export type { PanelWidth } from './composables/panelWidth'
 export type {
   MenuAlign,
   MenuEntry,
+  MenuGroup,
   MenuItemData,
   MenuProps,
   MenuSeparator,
@@ -174,8 +175,85 @@ export { default as ConfigProvider } from './components/ConfigProvider/ConfigPro
 export { default as Toaster } from './components/Toaster/Toaster.vue'
 export type { ToasterPosition } from './components/Toaster/Toaster.vue'
 export { generateThemeCss, useThemedUi, themeKey, themeScopeKey } from './theme'
+export { defineTheme } from './defineTheme'
 export { ssrWindow, ssrDocument } from './ssr'
-export type { UiTheme } from './theme'
+export type { PartHook, PartStyle, UiThemeParts } from './themeParts'
+export type {
+  UiTheme,
+  UiThemeDark,
+  ButtonUi,
+  ButtonGroupUi,
+  SplitButtonUi,
+  LoaderUi,
+  SkeletonUi,
+  BadgeUi,
+  TagUi,
+  KbdUi,
+  AnimatedNumberUi,
+  AnimatedTextUi,
+  AvatarUi,
+  AvatarGroupUi,
+  CardUi,
+  DialogUi,
+  DrawerUi,
+  SeparatorUi,
+  ProgressUi,
+  MessageUi,
+  FieldUi,
+  InputUi,
+  InputNumberUi,
+  EditableUi,
+  ColorPickerUi,
+  OtpInputUi,
+  PasswordInputUi,
+  TextareaUi,
+  CheckboxUi,
+  SwitchUi,
+  RadioGroupUi,
+  RadioUi,
+  SelectButtonUi,
+  TabsUi,
+  StepperUi,
+  BreadcrumbUi,
+  BreadcrumbItemUi,
+  BreadcrumbSeparatorUi,
+  ToolbarUi,
+  AccordionUi,
+  AccordionItemUi,
+  CollapsibleUi,
+  BottomSheetUi,
+  PullToRefreshUi,
+  PopoverUi,
+  MenuUi,
+  MenuListUi,
+  TooltipUi,
+  KnobUi,
+  DialUi,
+  CascadeSelectUi,
+  SelectUi,
+  ComboboxUi,
+  SliderUi,
+  ChipUi,
+  FileUploadUi,
+  PaginationUi,
+  ResizableUi,
+  ScrollAreaUi,
+  TreeSelectUi,
+  TreeUi,
+  DockUi,
+  CalendarUi,
+  DatePickerUi,
+  ContextMenuUi,
+  SpeedDialUi,
+  SwipeToRevealUi,
+  CommandPaletteUi,
+  TourUi,
+  SortableUi,
+  RatingUi,
+  TimelineUi,
+  ToasterUi,
+  DataTableUi,
+} from './theme'
 
 export { useDialog } from './composables/useDialog'
 export type {
@@ -183,6 +261,9 @@ export type {
   DialogOpenChangeDetails,
   UseDialogOptions,
 } from './composables/useDialog'
+export { useHistoryEntry } from './composables/useHistoryEntry'
+export { useOverlayState } from './composables/useOverlayState'
+export type { UseOverlayStateReturn } from './composables/useOverlayState'
 export {
   dialogRefKey,
   openDialog,
@@ -421,9 +502,11 @@ export { preventFocusZoom } from './composables/preventFocusZoom'
 export { defaultsKey, validLocale, withProviderDefaults } from './config'
 export type { UiDefaults } from './config'
 export type {
+  ColorSchemeContext,
   ColorSchemeMode,
   ColorSchemeMotion,
   ColorSchemeRevealOptions,
+  ColorSchemeSwitch,
   UseColorSchemeOptions,
   UseColorSchemeReturn,
 } from './composables/useColorScheme'
@@ -465,6 +548,8 @@ export type { ClassMerger, ClassValue, UiPartValue, UiPartStyle } from './classe
 export { vDraggable, vDraggableVapor } from './directives/vDraggable'
 export type { DraggableOptions, DraggableValue } from './directives/vDraggable'
 export { vScrollMask, vScrollMaskVapor } from './directives/vScrollMask'
+export { vTruncate, vTruncateVapor, truncateTail } from './directives/vTruncate'
+export type { TruncateOptions, TruncateValue } from './directives/vTruncate'
 export { vHoverIndicator, vHoverIndicatorVapor } from './directives/vHoverIndicator'
 export type { HoverIndicatorOptions, HoverIndicatorValue } from './directives/vHoverIndicator'
 export { vTooltip, vTooltipVapor, tooltipTargets, TOOLTIP_ATTR } from './directives/vTooltip'
@@ -483,6 +568,7 @@ declare module 'vue' {
   interface GlobalDirectives {
     vTooltip: typeof import('./directives/vTooltip').vTooltip
     vScrollMask: typeof import('./directives/vScrollMask').vScrollMask
+    vTruncate: typeof import('./directives/vTruncate').vTruncate
     vDraggable: typeof import('./directives/vDraggable').vDraggable
     vAnimate: typeof import('./motion/vAnimate').vAnimate
     vHoverIndicator: typeof import('./directives/vHoverIndicator').vHoverIndicator
@@ -520,6 +606,7 @@ export type { DatePickerAlign, DatePickerSide } from './components/DatePicker/Da
 
 export { default as SpeedDial, quarterCirclePoint } from './components/SpeedDial/SpeedDial.vue'
 export type {
+  SpeedDialCorner,
   SpeedDialDirection,
   SpeedDialItem,
   SpeedDialProps,

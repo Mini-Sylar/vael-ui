@@ -12,13 +12,13 @@
       v-for="row in resolvedItems"
       :key="row.key"
       ref="stepEls"
-      :class="itemPart.class"
-      :style="itemPart.style"
+      :class="uiParts.item.class"
+      :style="uiParts.item.style"
       :data-completed="row.completed || undefined"
       :data-active="row.active || undefined"
       :aria-current="row.active ? 'step' : undefined"
     >
-      <div v-if="$slots.opposite" :class="oppositePart.class" :style="oppositePart.style">
+      <div v-if="$slots.opposite" :class="uiParts.opposite.class" :style="uiParts.opposite.style">
         <slot
           name="opposite"
           :item="row.item"
@@ -30,8 +30,8 @@
       <span :class="markerColPart.class" :style="markerColPart.style">
         <span
           ref="markerEls"
-          :class="markerPart.class"
-          :style="markerPart.style"
+          :class="uiParts.marker.class"
+          :style="uiParts.marker.style"
           aria-hidden="true"
         >
           <slot
@@ -45,15 +45,15 @@
           </slot>
         </span>
         <span
-          v-if="!row.isLast"
+          v-if="!row.isLast || continues"
           ref="connectorEls"
-          :class="connectorPart.class"
-          :style="connectorPart.style"
+          :class="uiParts.connector.class"
+          :style="uiParts.connector.style"
           aria-hidden="true"
           :data-filled="row.completed || undefined"
         />
       </span>
-      <div :class="contentPart.class" :style="contentPart.style">
+      <div :class="uiParts.content.class" :style="uiParts.content.style">
         <slot
           name="item"
           :item="row.item"
@@ -104,6 +104,7 @@
      TransitionGroup (not plain Transition, unlike Stepper's checkmark swap) because items is a
      real array a consumer can push/splice at runtime. -->
 <script setup lang="ts" generic="T = unknown">
+import type { ElementAttrs } from '../../attrs'
 import './Timeline.css'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
@@ -120,47 +121,52 @@ import { useMotionStyle } from '../../motion/context'
 import type { TimelineMotion, TimelinePart } from '../../motion/types'
 
 const rawProps = withDefaults(
-  defineProps<{
-    /** Entries to show; any shape, rendered through the `#item` slot. */
-    items: ReadonlyArray<T>
-    /** Lays the entries out in a row or a column. @default 'vertical' */
-    orientation?: 'horizontal' | 'vertical'
-    /**
-     * `false` turns off the connector fill and items coming and going. An object animates items your
-     * way: values for `item` or a step's own parts (`marker`, `connector`, `previousConnector`,
-     * `content`, `opposite`), `stagger`, or `enter` / `leave` hooks that get them all.
-     * @default true
-     */
-    motion?: TimelineMotion
-    /** Adds a looping pulse ring to the active marker. @default false */
-    pulse?: boolean
-    /**
-     * Stable key for each item. Pass it when items can be reordered or removed.
-     * @default (item, index) => index
-     */
-    itemKey?: (item: T, index: number) => string | number
-    /** Whether an item is done, which fills its dot and connector. Takes priority over `current`. */
-    completed?: (item: T, index: number) => boolean
-    /** Whether an item is the current one, which rings its marker (and pulses it with `pulse`).
-     * Independent of `completed`; takes priority over `current`. */
-    active?: (item: T, index: number) => boolean
-    /** Index of the current item: earlier items read as completed, this one as active. Not a v-model;
-     * Timeline never changes it. `completed`/`active` override it when given. */
-    current?: number
-    /** Class and style overrides for each part. */
-    ui?: Partial<{
-      root: UiPartValue
-      item: UiPartValue
-      opposite: UiPartValue
-      marker: UiPartValue
-      connector: UiPartValue
-      content: UiPartValue
-    }>
-  }>(),
+  defineProps<
+    {
+      /** Entries to show; any shape, rendered through the `#item` slot. */
+      items: ReadonlyArray<T>
+      /** Lays the entries out in a row or a column. @default 'vertical' */
+      orientation?: 'horizontal' | 'vertical'
+      /**
+       * `false` turns off the connector fill and items coming and going. An object animates items your
+       * way: values for `item` or a step's own parts (`marker`, `connector`, `previousConnector`,
+       * `content`, `opposite`), `stagger`, or `enter` / `leave` hooks that get them all.
+       * @default true
+       */
+      motion?: TimelineMotion
+      /** Adds a looping pulse ring to the active marker. @default false */
+      pulse?: boolean
+      /** Runs the line on past the last item, for a list that goes on (a feed with more below). @default false */
+      continues?: boolean
+      /**
+       * Stable key for each item. Pass it when items can be reordered or removed.
+       * @default (item, index) => index
+       */
+      itemKey?: (item: T, index: number) => string | number
+      /** Whether an item is done, which fills its dot and connector. Takes priority over `current`. */
+      completed?: (item: T, index: number) => boolean
+      /** Whether an item is the current one, which rings its marker (and pulses it with `pulse`).
+       * Independent of `completed`; takes priority over `current`. */
+      active?: (item: T, index: number) => boolean
+      /** Index of the current item: earlier items read as completed, this one as active. Not a v-model;
+       * Timeline never changes it. `completed`/`active` override it when given. */
+      current?: number
+      /** Class and style overrides for each part. */
+      ui?: Partial<{
+        root: UiPartValue
+        item: UiPartValue
+        opposite: UiPartValue
+        marker: UiPartValue
+        connector: UiPartValue
+        content: UiPartValue
+      }>
+    } & /* @vue-ignore */ ElementAttrs
+  >(),
   {
     orientation: 'vertical',
     motion: undefined,
     pulse: false,
+    continues: false,
     itemKey: (_item: T, index: number) => index,
   },
 )
@@ -261,7 +267,7 @@ const registerRootEl = transitionGroupRef(root, groupKey)
 
 // Per-item elements, not just the root — an external animation library needs real nodes to
 // stagger-reveal markers, scrub a "draw the line" effect across connectors, etc. `connectorEls`
-// has one fewer entry than `stepEls`/`markerEls` (the last item has no trailing connector).
+// has one fewer entry than `stepEls`/`markerEls` (the last item has no trailing connector, unless `continues`).
 const stepEls = useTemplateRef<HTMLElement[]>('stepEls')
 const markerEls = useTemplateRef<HTMLElement[]>('markerEls')
 const connectorEls = useTemplateRef<HTMLElement[]>('connectorEls')
@@ -282,14 +288,18 @@ const rootPart = computed(() =>
     !props.motion && 'ui-timeline--no-motion',
   ),
 )
-const itemPart = computed(() => resolveUiPart(cx, themedUi()?.item, 'ui-timeline-step'))
-const oppositePart = computed(() => resolveUiPart(cx, themedUi()?.opposite, 'ui-timeline-opposite'))
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    item: resolveUiPart(cx, ui?.item, 'ui-timeline-step'),
+    opposite: resolveUiPart(cx, ui?.opposite, 'ui-timeline-opposite'),
+    marker: resolveUiPart(cx, ui?.marker, 'ui-timeline-marker'),
+    connector: resolveUiPart(cx, ui?.connector, 'ui-timeline-connector'),
+    content: resolveUiPart(cx, ui?.content, 'ui-timeline-content'),
+  }
+})
 const markerColPart = computed(() => resolveUiPart(cx, undefined, 'ui-timeline-marker-col'))
-const markerPart = computed(() => resolveUiPart(cx, themedUi()?.marker, 'ui-timeline-marker'))
-const connectorPart = computed(() =>
-  resolveUiPart(cx, themedUi()?.connector, 'ui-timeline-connector'),
-)
-const contentPart = computed(() => resolveUiPart(cx, themedUi()?.content, 'ui-timeline-content'))
 
 defineExpose({
   /** Root element. */

@@ -1,4 +1,4 @@
-import { shallowRef, watch } from 'vue'
+import { onScopeDispose, shallowRef } from 'vue'
 import type { Ref } from 'vue'
 import type { ElRef } from './dom'
 
@@ -7,16 +7,17 @@ export interface UseTextOverlayReturn {
   style: Ref<Record<string, string>>
   /** The field's scroll, so overlaid text can follow it. */
   scroll: Ref<{ x: number; y: number }>
+  /** The overlay element's ref: it follows the input while it's there. */
+  track: (el: unknown) => void
 }
 
 /**
- * @internal Places an element exactly over an input's text, in its font, while `active()`.
+ * @internal Places an element exactly over an input's text, in its font, while it's mounted.
  * Rects stay fractional: offsetLeft and friends round, which nudges the text half a pixel.
  */
 export function useTextOverlay(
   inputEl: ElRef<HTMLInputElement | HTMLTextAreaElement | null>,
   frameEl: ElRef<HTMLElement | null>,
-  active: () => boolean,
   options: { multiline?: boolean } = {},
 ): UseTextOverlayReturn {
   const style = shallowRef<Record<string, string>>({})
@@ -29,20 +30,31 @@ export function useTextOverlay(
     const css = getComputedStyle(input)
     const frameCss = getComputedStyle(frame)
     const px = (from: CSSStyleDeclaration, name: string) => parseFloat(from.getPropertyValue(name))
-    const box = input.getBoundingClientRect()
+    const rect = input.getBoundingClientRect()
     const outer = frame.getBoundingClientRect()
+    // In layout px: an ancestor mid-transform (a dialog scaling in) shrinks the rects, and a
+    // transform fires no resize to measure again.
+    const sx = input.offsetWidth ? rect.width / input.offsetWidth : 1
+    const sy = input.offsetHeight ? rect.height / input.offsetHeight : 1
+    const box = {
+      width: rect.width / sx,
+      height: rect.height / sy,
+      left: (rect.left - outer.left) / sx,
+      top: (rect.top - outer.top) / sy,
+    }
     const startX = px(css, 'border-left-width') + px(css, 'padding-left')
     const endX = px(css, 'border-right-width') + px(css, 'padding-right')
     const startY = px(css, 'border-top-width') + px(css, 'padding-top')
     const endY = px(css, 'border-bottom-width') + px(css, 'padding-bottom')
     const height = box.height - startY - endY
-    const left = box.left - outer.left - px(frameCss, 'border-left-width') + startX
-    const top = box.top - outer.top - px(frameCss, 'border-top-width') + startY
+    const left = box.left - px(frameCss, 'border-left-width') + startX
+    const top = box.top - px(frameCss, 'border-top-width') + startY
     // Longhands: `font` reads back empty once `font-variant-numeric` is set (InputNumber).
     const shared = {
       left: `${left}px`,
       top: `${top}px`,
-      fontFamily: css.fontFamily,
+      // Inherited when it is the frame's own, so a later font change reaches it.
+      ...(css.fontFamily === frameCss.fontFamily ? {} : { fontFamily: css.fontFamily }),
       fontSize: css.fontSize,
       fontWeight: css.fontWeight,
       fontStyle: css.fontStyle,
@@ -86,22 +98,29 @@ export function useTextOverlay(
     requestAnimationFrame(syncScroll)
   }
   const events = ['scroll', 'input', 'keyup', 'select', 'pointerup']
-  // One watcher; the observer and listeners exist only while the overlay shows.
-  watch(
-    () => active() && inputEl.value,
-    (input, _, onCleanup) => {
-      if (!input) return
-      measure()
+  // The overlay's own ref starts the observer and listeners, so a field that never shows one
+  // keeps no watcher. Its input's ref is set later in the same flush, so they wait for it.
+  let stop: (() => void) | undefined
+  let latest = 0
+  function track(el: unknown) {
+    stop?.()
+    stop = undefined
+    const run = ++latest
+    if (!el) return
+    queueMicrotask(() => {
+      const input = inputEl.value
+      if (run !== latest || !input) return
+      // Its first report is the first measure: after layout, before paint, so mounting forces none.
       const observer = new ResizeObserver(measure)
       observer.observe(input)
       for (const type of events) input.addEventListener(type, sync)
-      onCleanup(() => {
+      stop = () => {
         observer.disconnect()
         for (const type of events) input.removeEventListener(type, sync)
-      })
-    },
-    { immediate: true },
-  )
+      }
+    })
+  }
+  onScopeDispose(() => track(null))
 
-  return { style, scroll }
+  return { style, scroll, track }
 }

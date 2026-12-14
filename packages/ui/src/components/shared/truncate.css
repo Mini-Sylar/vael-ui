@@ -1,0 +1,105 @@
+@layer ui-components {
+  /* v-truncate: one line, ended with an ellipsis. Attributes, not classes: Vue rewrites `class`. */
+  [data-ui-truncate] {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    min-inline-size: 0;
+  }
+  /* An inline element can't clip: it becomes an inline block, never wider than its line. */
+  [data-ui-truncate-inline] {
+    display: inline-block;
+    box-sizing: border-box;
+    max-inline-size: 100%;
+    vertical-align: top;
+  }
+
+  /* Middle: the text keeps its end ellipsis and leaves room for the tail, drawn after it. */
+  [data-ui-truncate-tail] {
+    position: relative;
+    padding-inline-end: var(--ui-truncate-tail-width);
+  }
+  /* Empty alt text: a screen reader reads the element's own text once, in full. */
+  [data-ui-truncate-tail]::after {
+    content: attr(data-ui-truncate-tail) / '';
+    /* Only across: it stays on the text's own line, wherever that line sits in the box. */
+    position: absolute;
+    /* Pulled back over the room the browser left before its ellipsis, so the two touch. */
+    inset-inline-end: var(--ui-truncate-shift, 0px);
+    unicode-bidi: plaintext;
+  }
+
+  /* Marquee: the text slides with its cut edges faded. As it starts, the ellipsis and tail fade
+     out where they rest, and the text past them fades in: it is painted through a gradient. */
+  @property --ui-truncate-fade-start {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+  }
+  @property --ui-truncate-fade-end {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+  }
+  [data-ui-truncate-run] {
+    position: relative;
+    text-overflow: clip;
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--ui-truncate-fade-start),
+      #000 calc(100% - var(--ui-truncate-fade-end)),
+      transparent
+    );
+  }
+  [data-ui-truncate-run]:dir(rtl) {
+    mask-image: linear-gradient(
+      to left,
+      transparent,
+      #000 var(--ui-truncate-fade-start),
+      #000 calc(100% - var(--ui-truncate-fade-end)),
+      transparent
+    );
+  }
+  [data-ui-truncate-run][data-ui-truncate-tail] {
+    padding-inline-end: 0;
+  }
+  [data-ui-truncate-run='slide']::after {
+    content: none;
+  }
+  /* The crossfade: whole up to where the ellipsis begins, fading in past it. */
+  [data-ui-truncate-run='blend'] {
+    --ui-truncate-ink: color-mix(
+      in srgb,
+      var(--ui-truncate-color, currentColor) var(--ui-truncate-shown, 100%),
+      transparent
+    );
+    -webkit-text-fill-color: transparent;
+    background-image: linear-gradient(
+      to right,
+      var(--ui-truncate-color, currentColor) var(--ui-truncate-cut),
+      var(--ui-truncate-ink) var(--ui-truncate-cut)
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+  [data-ui-truncate-run='blend']:dir(rtl) {
+    background-image: linear-gradient(
+      to left,
+      var(--ui-truncate-color, currentColor) var(--ui-truncate-cut),
+      var(--ui-truncate-ink) var(--ui-truncate-cut)
+    );
+  }
+  [data-ui-truncate-run='blend']::before {
+    content: '…' / '';
+    position: absolute;
+    inset-inline-end: calc(var(--ui-truncate-push) + var(--ui-truncate-tail-width, 0px));
+    opacity: var(--ui-truncate-dots, 1);
+    -webkit-text-fill-color: var(--ui-truncate-color, currentColor);
+  }
+  [data-ui-truncate-run='blend'][data-ui-truncate-tail]::after {
+    inset-inline-end: var(--ui-truncate-push);
+    opacity: var(--ui-truncate-dots, 1);
+    -webkit-text-fill-color: var(--ui-truncate-color, currentColor);
+  }
+}

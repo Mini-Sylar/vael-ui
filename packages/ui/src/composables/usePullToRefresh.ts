@@ -1,6 +1,6 @@
 import { computed, onScopeDispose, shallowRef, toValue } from 'vue'
+import { useListeners } from './listen'
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
-import { useEventListener } from '@vueuse/core'
 import { useScrollState } from './useScrollState'
 import type { ElRef } from './dom'
 import { createVelocityTracker, dampen, DRAG_THRESHOLD } from './gesture'
@@ -177,8 +177,17 @@ export function usePullToRefresh(options: UsePullToRefreshOptions): UsePullToRef
     return null
   }
 
+  // A touch that starts on something that owns its own drag (a resize handle, a draggable bar:
+  // `touch-action: none`) is that drag's, not a pull.
+  function ownsTouch(target: EventTarget | null, boundary: HTMLElement | null) {
+    for (let el = target as HTMLElement | null; el && el !== boundary; el = el.parentElement)
+      if (el.nodeType === 1 && getComputedStyle(el).touchAction === 'none') return true
+    return false
+  }
+
   function onTouchStart(event: TouchEvent) {
     if (drag !== null || event.touches.length !== 1) return
+    if (ownsTouch(event.target, options.scrollEl.value)) return
     const touch = event.touches[0]!
     if (begin(touch.clientY)) drag = { kind: 'touch', id: touch.identifier }
   }
@@ -235,14 +244,16 @@ export function usePullToRefresh(options: UsePullToRefreshOptions): UsePullToRef
     if (drag?.kind === 'pointer' && event.pointerId === drag.id) endDrag(false)
   }
 
-  useEventListener(options.scrollEl, 'touchstart', onTouchStart, { passive: true })
-  useEventListener(options.scrollEl, 'touchmove', onTouchMove, { passive: false })
-  useEventListener(options.scrollEl, 'touchend', onTouchEnd, { passive: true })
-  useEventListener(options.scrollEl, 'touchcancel', onTouchCancel, { passive: true })
-  useEventListener(options.scrollEl, 'pointerdown', onPointerDown)
-  useEventListener(options.scrollEl, 'pointermove', onPointerMove, { passive: false })
-  useEventListener(options.scrollEl, 'pointerup', onPointerUp)
-  useEventListener(options.scrollEl, 'pointercancel', onPointerCancel)
+  useListeners(options.scrollEl, {
+    touchstart: [onTouchStart, { passive: true }],
+    touchmove: [onTouchMove, { passive: false }],
+    touchend: [onTouchEnd, { passive: true }],
+    touchcancel: [onTouchCancel, { passive: true }],
+    pointerdown: onPointerDown,
+    pointermove: [onPointerMove, { passive: false }],
+    pointerup: onPointerUp,
+    pointercancel: onPointerCancel,
+  })
 
   onScopeDispose(() => {
     refreshToken = null

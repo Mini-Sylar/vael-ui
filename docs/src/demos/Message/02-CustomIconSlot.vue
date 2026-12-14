@@ -2,12 +2,12 @@
   <section class="demo">
     <h3>Custom icon with <code>#icon</code> (Phosphor)</h3>
     <p class="note">
-      The <code>#icon</code> slot replaces the automatic <code>StatusIcon</code> on one Message, so
-      you can use any icon set, such as Phosphor.
+      The <code>#icon</code> slot replaces the variant's icon on one Message, so you can use any
+      icon set, such as Phosphor.
     </p>
     <div class="message-stack">
       <Message title="Automatic icon" variant="success">
-        No <code>#icon</code> given, so the variant's own <code>StatusIcon</code> renders.
+        No <code>#icon</code> given, so the variant's own icon renders.
       </Message>
       <Message title="Starred repository" variant="default">
         <template #icon>

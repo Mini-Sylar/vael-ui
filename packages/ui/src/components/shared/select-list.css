@@ -39,7 +39,6 @@
     --ui-list-edge: 2rem;
     transition: block-size var(--ui-duration-enter) var(--ui-ease-out);
   }
-  .ui-select-empty,
   /* Read out, not shown: the spinner is what's seen. */
   .ui-select-loading-label {
     position: absolute;
@@ -49,6 +48,7 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  .ui-select-empty,
   .ui-select-loading {
     display: flex;
     align-items: center;
@@ -124,6 +124,50 @@
   .ui-select-option-check {
     flex: none;
     color: var(--ui-primary);
+  }
+  /* The built-in tick is CSS, so a row needs no v-if. A pick draws it left to right (the stroke only
+     moves rightward), an unpick fades it, and a row that opens picked shows it at once. Unpicked,
+     it takes no room: the label keeps the full width. Only the rows under the pointer, picked, or
+     held for a pick (holdTicks) carry it: a long list styles no tick per row, and the highlight
+     marks none. */
+  .ui-select-body:where(:not([data-custom-rows]))
+    .ui-select-option:is(:hover, [data-tick], [data-selected])::after {
+    content: '';
+    flex: none;
+    inline-size: 14px;
+    block-size: 14px;
+    margin-inline-start: calc(-0.5rem - 14px);
+    background: var(--ui-primary);
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+    mask-size: contain;
+    mask-repeat: no-repeat;
+    opacity: 0;
+    clip-path: inset(0 100% 0 0);
+    pointer-events: none;
+    transition:
+      opacity var(--ui-duration-exit) var(--ui-ease-out),
+      clip-path 0s linear var(--ui-duration-exit),
+      margin-inline-start 0s linear var(--ui-duration-exit);
+  }
+  .ui-select-body:where(:not([data-custom-rows])) .ui-select-option[data-selected]::after {
+    margin-inline-start: 0;
+    opacity: 1;
+    clip-path: inset(0);
+    transition:
+      opacity var(--ui-duration-enter) var(--ui-ease-out),
+      clip-path var(--ui-duration-enter) var(--ui-ease-out);
+  }
+  /* Reduced motion: the draw is movement, so it only fades, as Checkbox does. */
+  @media (prefers-reduced-motion: reduce) {
+    .ui-select-body:where(:not([data-custom-rows]))
+      .ui-select-option:is(:hover, [data-tick], [data-selected])::after {
+      clip-path: none;
+    }
+  }
+  /* motion false: the tick shows and goes at once. */
+  :is([data-motion='off'], .ui-motion-off)
+    .ui-select-option:is(:hover, [data-tick], [data-selected])::after {
+    transition: none;
   }
 
   @media (prefers-reduced-motion: reduce) {

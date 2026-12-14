@@ -3,7 +3,7 @@
     ref="root"
     :class="rootPart.class"
     :style="rootPart.style"
-    :data-direction="direction"
+    :data-direction="facing"
     :data-state="open ? 'open' : 'closed'"
     @mouseenter="onRootMouseEnter"
     @mouseleave="onRootMouseLeave"
@@ -16,7 +16,7 @@
       :data-ui-list="listMarker"
       :role="open ? 'menu' : undefined"
       :aria-label="open ? label : undefined"
-      :aria-orientation="open ? orientationFor(direction) : undefined"
+      :aria-orientation="open ? orientationFor(facing) : undefined"
       :data-motion="props.motion ? undefined : 'off'"
       @keydown="onKeydown"
     >
@@ -30,8 +30,8 @@
           icon
           pill
           role="menuitem"
-          :class="actionPart.class"
-          :style="[actionPart.style, actionStyle(i)]"
+          :class="uiParts.action.class"
+          :style="[uiParts.action.style, actionStyle(i)]"
           :disabled="item.disabled"
           :aria-label="item.label"
           @click="selectItem(item)"
@@ -50,8 +50,8 @@
       size="lg"
       icon
       pill
-      :class="triggerPart.class"
-      :style="triggerPart.style"
+      :class="uiParts.trigger.class"
+      :style="uiParts.trigger.style"
       :disabled="disabled"
       :aria-expanded="open"
       aria-haspopup="menu"
@@ -59,7 +59,7 @@
       :aria-label="label"
       @click="onTriggerClick"
     >
-      <span ref="iconEl" :class="iconPart.class" :style="iconPart.style" aria-hidden="true">
+      <span ref="iconEl" :class="uiParts.icon.class" :style="uiParts.icon.style" aria-hidden="true">
         <slot name="icon" :open="open">
           <svg viewBox="0 0 16 16" width="16" height="16" fill="none">
             <path
@@ -79,7 +79,15 @@
 import type { Component } from 'vue'
 import type { UiPartValue } from '../../classes'
 
-export type SpeedDialDirection = 'up' | 'down' | 'left' | 'right' | 'quarter-circle'
+/** A corner the actions arc toward, on a quarter circle of `radius`. */
+export type SpeedDialCorner = 'up-left' | 'up-right' | 'down-left' | 'down-right'
+export type SpeedDialDirection =
+  | 'up'
+  | 'down'
+  | 'left'
+  | 'right'
+  | SpeedDialCorner
+  | 'quarter-circle'
 export type SpeedDialTriggerMode = 'click' | 'hover'
 
 // Field names mirror Menu's MenuItemData (label/icon/value/disabled/onSelect) to allow shared item arrays.
@@ -97,7 +105,10 @@ export interface SpeedDialProps<T extends SpeedDialItem = SpeedDialItem> {
   items: ReadonlyArray<T>
   /**
    * Which way the actions fan out from the trigger, on screen: `'left'` is left on a right-to-left
-   * page too. `'quarter-circle'` lays them on an arc of `radius`.
+   * page too. A corner (`'up-left'`, `'up-right'`, `'down-left'`, `'down-right'`) lays them on a
+   * quarter circle of `radius`, from straight up or down round to that side. `'quarter-circle'`
+   * is `'up-left'`. Against an edge of the screen or of a box that clips it, where the actions
+   * wouldn't fit, the dial opens the other way.
    * @default 'up'
    */
   direction?: SpeedDialDirection
@@ -109,12 +120,15 @@ export interface SpeedDialProps<T extends SpeedDialItem = SpeedDialItem> {
   closeOnSelect?: boolean
   /** Accessible name for both the trigger button and the action `role="menu"`. @default 'Actions' */
   ariaLabel?: string
-  /** Arc radius in pixels. Only applies when `direction` is `'quarter-circle'`. @default 96 */
+  /** Arc radius in pixels, for a corner `direction`. @default 96 */
   radius?: number
   /**
    * How the actions fan out and back, and the icon turns. `false` shows them and turns the icon
-   * at once. An object animates the actions your way: values for the `action` part, `stagger`,
-   * or `enter` / `leave` hooks for your own library.
+   * at once. An object animates the actions your way (values for `action`, `stagger`, or `enter` /
+   * `leave` hooks for your own library) and the other parts by state: `{ states: { open: { icon:
+   * { rotate: 135 } }, hover: { trigger: { scale: '1.06' } } } }`. On a corner, `translate:
+   * 'var(--ui-speed-dial-home)'` puts an action on the trigger: in `initial` it flies out from
+   * there, in `exit` it flies back in.
    * @default true
    */
   motion?: SpeedDialMotion
@@ -128,15 +142,25 @@ export interface SpeedDialProps<T extends SpeedDialItem = SpeedDialItem> {
   }>
 }
 
+/** Where an action sits on the arc toward `corner`, px from the trigger's centre. */
 export function quarterCirclePoint(
   index: number,
   total: number,
   radius: number,
+  corner: SpeedDialCorner = 'up-left',
 ): { x: number; y: number } {
   const t = total <= 1 ? 0 : index / (total - 1)
-  const thetaRad = ((90 + t * 90) * Math.PI) / 180
-  // Standard math axes (y-up) converted to screen axes (y-down) via the sin term's sign.
-  return { x: Math.cos(thetaRad) * radius, y: -Math.sin(thetaRad) * radius }
+  // From straight up (or down) at the first action round to the side at the last.
+  const angle = (t * Math.PI) / 2
+  const side = corner.endsWith('left') ? -1 : 1
+  const vertical = corner.startsWith('up') ? -1 : 1
+  return { x: side * Math.sin(angle) * radius, y: vertical * Math.cos(angle) * radius }
+}
+
+/** The corner an arc `direction` opens toward; a straight one has none. */
+export function cornerOf(direction: SpeedDialDirection): SpeedDialCorner | undefined {
+  if (direction === 'quarter-circle') return 'up-left'
+  return direction.includes('-') ? (direction as SpeedDialCorner) : undefined
 }
 </script>
 
@@ -148,11 +172,22 @@ export function quarterCirclePoint(
   Comments outside template to avoid DOM nodes in production.
 -->
 <script setup lang="ts" generic="T extends SpeedDialItem = SpeedDialItem">
+import type { ElementAttrs } from '../../attrs'
+import { useModelProp } from '../../composables/useModelProp'
+import { useListeners } from '../../composables/listen'
 import './SpeedDial.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { computed, nextTick, onMounted, onScopeDispose, useId, useTemplateRef, watch } from 'vue'
-import { useEventListener } from '@vueuse/core'
+import {
+  computed,
+  nextTick,
+  onMounted,
+  onScopeDispose,
+  shallowRef,
+  useId,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import Button from '../Button/Button.vue'
 import { useLayer } from '../../composables/useLayerStack'
 import { useMenu } from '../../composables/useMenu'
@@ -163,25 +198,42 @@ import { ssrDocument } from '../../ssr'
 import { useMessages, speedDialMessages } from '../../messages'
 import { fragmentList, useComponentList } from '../../motion/useMotion'
 import { useMotionStyle } from '../../motion/context'
+import { useStateMotion } from '../../motion/useStateMotion'
 import type { SpeedDialMotion } from '../../motion/types'
 
-/** Whether the actions are shown. @default false */
-const open = defineModel<boolean>('open', { default: false })
-
-const rawProps = withDefaults(defineProps<SpeedDialProps<T>>(), {
-  direction: 'up',
-  openOn: 'click',
-  disabled: false,
-  closeOnSelect: true,
-  ariaLabel: undefined,
-  radius: 96,
-  motion: undefined,
-})
+const rawProps = withDefaults(
+  defineProps<
+    SpeedDialProps<T> & {
+      /** Whether the actions are shown. @default false */
+      open?: boolean
+      /** Read to tell a `v-model:open` from a starting value. */
+      'onUpdate:open'?: (value: boolean) => void
+    } & /* @vue-ignore */ ElementAttrs<'disabled' | 'onSelect'>
+  >(),
+  {
+    open: undefined,
+    direction: 'up',
+    openOn: 'click',
+    disabled: false,
+    closeOnSelect: true,
+    ariaLabel: undefined,
+    radius: 96,
+    motion: undefined,
+  },
+)
+const open = useModelProp<boolean>(
+  rawProps,
+  'open',
+  (value) => emit('update:open', value),
+  () => false,
+)
 const props = withProviderDefaults(rawProps, { motion: true })
 
 const emit = defineEmits<{
   /** Fires when you click an action. */
   select: [item: T]
+  /** Fires when `open` changes (`v-model:open`). */
+  'update:open': [value: boolean]
 }>()
 
 defineSlots<{
@@ -226,20 +278,72 @@ function orientationFor(direction: SpeedDialDirection): 'vertical' | 'horizontal
 }
 
 // Items are ordered nearest-to-farthest from the trigger; +1 moves away from it.
-// The quarter-circle arc runs from straight above the trigger round to its left.
-const ARROW_STEPS: Record<SpeedDialDirection, Partial<Record<string, 1 | -1>>> = {
+// An arc runs from straight above (or below) the trigger round to its side.
+const ARROW_STEPS: Record<'up' | 'down' | 'left' | 'right', Partial<Record<string, 1 | -1>>> = {
   up: { ArrowUp: 1, ArrowDown: -1 },
   down: { ArrowDown: 1, ArrowUp: -1 },
   left: { ArrowLeft: 1, ArrowRight: -1 },
   right: { ArrowRight: 1, ArrowLeft: -1 },
-  'quarter-circle': { ArrowLeft: 1, ArrowDown: 1, ArrowRight: -1, ArrowUp: -1 },
 }
+function arrowSteps(direction: SpeedDialDirection): Partial<Record<string, 1 | -1>> {
+  const corner = cornerOf(direction)
+  if (!corner) return ARROW_STEPS[direction as keyof typeof ARROW_STEPS]
+  const [vertical, side] = corner.split('-') as ['up' | 'down', 'left' | 'right']
+  // Away from the start: toward the side, and back from the way it first went.
+  return { ...ARROW_STEPS[side], ...ARROW_STEPS[vertical === 'up' ? 'down' : 'up'] }
+}
+
+// The space the dial has: the screen, cut down by every ancestor that clips it.
+function boundsOf(el: Element) {
+  const bounds = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }
+  for (let box = el.parentElement; box; box = box.parentElement) {
+    const { overflowX, overflowY } = getComputedStyle(box)
+    if (overflowX === 'visible' && overflowY === 'visible') continue
+    const rect = box.getBoundingClientRect()
+    bounds.left = Math.max(bounds.left, rect.left)
+    bounds.top = Math.max(bounds.top, rect.top)
+    bounds.right = Math.min(bounds.right, rect.right)
+    bounds.bottom = Math.min(bounds.bottom, rect.bottom)
+  }
+  return bounds
+}
+const OPPOSITE = { up: 'down', down: 'up', left: 'right', right: 'left' } as const
+type Way = keyof typeof OPPOSITE
+// Your direction, each axis turned round where the actions wouldn't fit and the other side has
+// more room, as a popover flips. Decided as it opens, and kept until it next opens.
+function fitting(): SpeedDialDirection {
+  const el = triggerRef.value?.el
+  if (!el) return props.direction
+  const at = el.getBoundingClientRect()
+  const bounds = boundsOf(el)
+  const room: Record<Way, number> = {
+    up: at.top - bounds.top,
+    down: bounds.bottom - at.bottom,
+    left: at.left - bounds.left,
+    right: bounds.right - at.right,
+  }
+  const corner = cornerOf(props.direction)
+  // How far the actions reach past the trigger: the arc's radius, or the row with its gaps.
+  const reach = (way: Way) =>
+    corner
+      ? props.radius
+      : props.items.length * ((way === 'up' || way === 'down' ? at.height : at.width) + 8) + 12
+  const turn = (way: Way): Way =>
+    room[way] < reach(way) && room[OPPOSITE[way]] > room[way] ? OPPOSITE[way] : way
+  if (!corner) return turn(props.direction as Way)
+  const [vertical, side] = corner.split('-') as [Way, Way]
+  const turned = `${turn(vertical)}-${turn(side)}` as SpeedDialCorner
+  return turned === corner ? props.direction : turned
+}
+const turned = shallowRef<SpeedDialDirection>()
+const facing = computed(() => turned.value ?? props.direction)
 
 const STAGGER_STEP_MS = 40
 function actionStyle(index: number): Record<string, string> {
   const style: Record<string, string> = { '--ui-speed-dial-action-index': String(index) }
-  if (props.direction === 'quarter-circle') {
-    const { x, y } = quarterCirclePoint(index, props.items.length, props.radius)
+  const corner = cornerOf(facing.value)
+  if (corner) {
+    const { x, y } = quarterCirclePoint(index, props.items.length, props.radius, corner)
     style['--ui-speed-dial-x'] = `${x}px`
     style['--ui-speed-dial-y'] = `${y}px`
   }
@@ -302,7 +406,9 @@ const { onKeydown: onMenuKeydown, focusFirst, focusItem, initRoving } = useMenu(
 // Arrow keys follow the visual direction; useMenu's vertical-only mapping would
 // send ArrowUp toward the trigger on an upward dial and ignore Left/Right.
 function onKeydown(event: KeyboardEvent) {
-  const step = ARROW_STEPS[props.direction][event.key]
+  // Tab leaves the menu, so it closes (APG menu button); focus moves on as usual.
+  if (event.key === 'Tab') return closeDial()
+  const step = arrowSteps(facing.value)[event.key]
   if (!step) {
     if (!event.key.startsWith('Arrow')) onMenuKeydown(event)
     return
@@ -317,6 +423,12 @@ function onKeydown(event: KeyboardEvent) {
   focusItem(items[(from + step + items.length) % items.length])
 }
 
+// Before the actions render, so they come out the right way from the first frame.
+watch(open, (value) => value && (turned.value = fitting()), { flush: 'sync' })
+watch(
+  () => props.direction,
+  () => (turned.value = open.value ? fitting() : undefined),
+)
 // Focus first action on a click open (Menu pattern); other opens only set the roving tab stop.
 watch(open, (value) => {
   const focus = focusOnOpen
@@ -326,10 +438,12 @@ watch(open, (value) => {
 })
 
 // useLayer ensures Escape applies only to topmost open layer.
-const layer = useLayer()
+const layer = useLayer({ overlay: true })
 watch(open, (value) => (value ? layer.push() : layer.pop()), { flush: 'post' })
 onMounted(() => {
-  if (open.value) layer.push()
+  if (!open.value) return
+  layer.push()
+  turned.value = fitting()
 })
 onScopeDispose(() => layer.pop())
 
@@ -338,38 +452,34 @@ function isOutside(target: EventTarget | null): boolean {
   return !root.value?.contains(target)
 }
 
-useEventListener(
-  () => (open.value ? ssrDocument() : undefined),
-  'pointerdown',
-  (event: PointerEvent) => {
-    if (!layer.isTopmost()) return
-    if (isOutside(event.target)) closeDial()
-  },
-  true,
-)
-useEventListener(
-  () => (open.value ? ssrDocument() : undefined),
-  'focusin',
-  (event: FocusEvent) => {
-    if (!layer.isTopmost()) return
-    if (isOutside(event.target)) closeDial()
-  },
-  true,
-)
-useEventListener(
-  () => (open.value ? ssrDocument() : undefined),
-  'keydown',
-  (event: KeyboardEvent) => {
-    if (!layer.isTopmost()) return
-    if (event.key !== 'Escape') return
-    event.preventDefault()
-    // Focus returns only from inside; a hover open never took it.
-    const hadFocus = root.value?.contains(document.activeElement)
-    closeDial()
-    if (hadFocus) focusTrigger()
-  },
-  true,
-)
+useListeners(() => (open.value ? ssrDocument() : undefined), {
+  pointerdown: [
+    (event: PointerEvent) => {
+      if (!layer.isTopmost()) return
+      if (isOutside(event.target)) closeDial()
+    },
+    true,
+  ],
+  focusin: [
+    (event: FocusEvent) => {
+      if (!layer.isTopmost()) return
+      if (isOutside(event.target)) closeDial()
+    },
+    true,
+  ],
+  keydown: [
+    (event: KeyboardEvent) => {
+      if (!layer.isTopmost()) return
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      // Focus returns only from inside; a hover open never took it.
+      const hadFocus = root.value?.contains(document.activeElement)
+      closeDial()
+      if (hadFocus) focusTrigger()
+    },
+    true,
+  ],
+})
 
 // Hover only on real hover-capable pointers (not touch synthetic mouseenter).
 function canHoverOpen(): boolean {
@@ -397,6 +507,22 @@ function onRootMouseLeave() {
 }
 onScopeDispose(() => clearTimeout(hoverCloseTimer))
 
+// Its parts' states (`open`, and hover, press and focus on the trigger), once customised.
+const parts = useStateMotion({
+  key: 'speedDial',
+  mainPart: 'trigger',
+  motion: () => props.motion,
+  parts: () => ({ root: root.value, trigger: triggerRef.value?.el, icon: iconEl.value }),
+  states: () => ({ open: open.value, disabled: props.disabled }),
+})
+// A state of yours that moves the icon takes over its built-in turn.
+const ownIcon = computed(() => {
+  const own = rawProps.motion
+  const states =
+    (typeof own === 'object' && own.states) || (own !== false && style?.value?.speedDial?.states)
+  return !!states && Object.values(states).some((state) => !!state && 'icon' in state)
+})
+
 const cx = useClassMerge()
 const themedUi = useThemedUi(
   (theme) => theme.speedDial,
@@ -409,20 +535,31 @@ const rootPart = computed(() =>
     'ui-speed-dial',
     props.disabled && 'ui-speed-dial--disabled',
     !props.motion && 'ui-speed-dial--no-motion',
+    ownIcon.value && 'ui-speed-dial--own-icon',
   ),
 )
 const actionsPart = computed(() => resolveUiPart(cx, undefined, 'ui-speed-dial-actions'))
-const triggerPart = computed(() => resolveUiPart(cx, themedUi()?.trigger, 'ui-speed-dial-trigger'))
-const actionPart = computed(() => resolveUiPart(cx, themedUi()?.action, 'ui-speed-dial-action'))
-const iconPart = computed(() => resolveUiPart(cx, themedUi()?.icon, 'ui-speed-dial-trigger-icon'))
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    trigger: resolveUiPart(cx, ui?.trigger, 'ui-speed-dial-trigger'),
+    action: resolveUiPart(cx, ui?.action, 'ui-speed-dial-action'),
+    icon: resolveUiPart(cx, ui?.icon, 'ui-speed-dial-trigger-icon'),
+  }
+})
 
 defineExpose({
   /** Root element. */
   el: root,
   /** Action list element (`role="menu"`). */
   listEl,
-  /** Trigger icon wrapper. Turns 45deg while open. */
+  /** Trigger icon wrapper. Turns 45deg while open, unless a state of yours moves it. */
   iconEl,
+  /** Its parts by name (`root`, `trigger`, `icon`), for your own animation. */
+  get parts() {
+    return parts()
+  },
   /** Shows the actions. No-op while `disabled`. */
   open: openDial,
   /** Hides the actions. */

@@ -3,9 +3,10 @@ import type { MaybeRefOrGetter, Ref } from 'vue'
 import { useLayer } from './useLayerStack'
 import { useScrollLock } from './useScrollLock'
 import { useInert } from './useInert'
-import { getFocusable, opener, useDOMTarget, type DOMTarget, type ElRef } from './dom'
+import { getFocusable, opener, placeFocus, useDOMTarget, type DOMTarget, type ElRef } from './dom'
 import { ssrDocument } from '../ssr'
 import { useCloseGuard } from './useCloseGuard'
+import { useLazyHistoryEntry } from './lazyHistoryEntry'
 import type { BeforeClose } from '../motion/types'
 
 export type DialogCloseReason = 'trigger' | 'escape' | 'outside' | 'history' | 'programmatic'
@@ -24,6 +25,8 @@ export interface UseDialogOptions {
    * and goes inert, silently killing outside-click. Falls back to `panelEl`.
    */
   wrapperEl?: ElRef<HTMLElement | null>
+  /** The backdrop, for the browser's theme colour under it. */
+  overlayEl?: ElRef<HTMLElement | null>
   /**
    * Scopes the dialog to one element: the overlay, scroll lock and modality apply
    * only inside it, and the rest of the page stays interactive.
@@ -64,42 +67,6 @@ const CONTROL = 'button, a[href], input, select, textarea'
 // Longer than any built-in exit, so it only fires if the exit never reports its end.
 const EXIT_FALLBACK_MS = 1000
 
-// Shared across dialogs: each popstate must be judged once against every open entry.
-let lastHistoryId = 0
-let pendingBacks = 0
-const historyOwners = new Map<number, () => void>()
-const deferredPushes = new Map<number, () => void>()
-let popStateListening = false
-
-function onPopState() {
-  if (pendingBacks > 0) {
-    // Our own back() landing.
-    pendingBacks--
-    if (pendingBacks === 0) {
-      const pushes = [...deferredPushes.values()]
-      deferredPushes.clear()
-      pushes.forEach((push) => push())
-    }
-  } else {
-    const current = history.state?.__uiDialog
-    const live = typeof current === 'number' ? current : 0
-    for (const [id, close] of historyOwners) {
-      if (id <= live) continue
-      historyOwners.delete(id)
-      close()
-    }
-  }
-  syncPopStateListener()
-}
-
-function syncPopStateListener() {
-  const shouldListen = historyOwners.size > 0 || pendingBacks > 0
-  if (shouldListen === popStateListening) return
-  popStateListening = shouldListen
-  if (shouldListen) window.addEventListener('popstate', onPopState)
-  else window.removeEventListener('popstate', onPopState)
-}
-
 /** Headless dialog: cancelable close, Escape, Tab trap, scroll lock, focus save/restore. */
 export function useDialog(open: Ref<boolean>, options: UseDialogOptions) {
   const { panelEl } = options
@@ -123,6 +90,8 @@ export function useDialog(open: Ref<boolean>, options: UseDialogOptions) {
     }
     options.onOpenChange?.(false, details)
     if (cancelled) return
+    // Escape, ✕, the backdrop: the panel closing itself, with no page change behind it.
+    ownClose = reason !== 'programmatic'
 
     closeGuarded(reason)
   }
@@ -131,49 +100,14 @@ export function useDialog(open: Ref<boolean>, options: UseDialogOptions) {
     requestClose('programmatic')
   }
 
-  // Back-navigation dismiss: push one history entry on open, pop it again on any OTHER close path
-  // so the stack stays balanced. Entries carry an increasing id, and the shared popstate handler
-  // closes only the dialogs whose entry is gone, so popping an inner dialog's entry never closes
-  // the outer one. `history.state` is checked before popping so we only ever consume our own
-  // still-current entry, never an app router's newer navigation.
-  let historyId = 0
+  // The close came from the panel itself (see requestClose), not from the app.
+  let ownClose = false
+  const historyEntry = useLazyHistoryEntry(options.closeOnHistoryBack, () =>
+    requestClose('history'),
+  )
 
-  function pushHistoryEntry() {
-    if (!toValue(options.closeOnHistoryBack) || typeof history === 'undefined') return
-    historyId = ++lastHistoryId
-    const id = historyId
-    const push = () => {
-      try {
-        history.pushState({ __uiDialog: id }, '')
-        historyOwners.set(id, () => {
-          historyId = 0
-          requestClose('history')
-        })
-      } catch {
-        // Some engines throttle pushState - fail safe: no entry pushed, no back-gesture-close this time.
-        historyId = 0
-      }
-      syncPopStateListener()
-    }
-    // A back() from an earlier close is still in flight: pushing now would let it pop this entry.
-    if (pendingBacks > 0) deferredPushes.set(id, push)
-    else push()
-  }
-
-  function popHistoryEntryIfOwned() {
-    const id = historyId
-    if (!id) return
-    historyId = 0
-    if (deferredPushes.delete(id)) return
-    historyOwners.delete(id)
-    if (history.state?.__uiDialog === id) {
-      pendingBacks++
-      history.back()
-    }
-    syncPopStateListener()
-  }
-
-  const { el: container } = useDOMTarget(() => toValue(options.container) ?? null)
+  // The panel needs a positioning context there, or it falls through to a positioned ancestor.
+  const { el: container } = useDOMTarget(() => toValue(options.container) ?? null, true)
   const { el: scrollTarget } = useDOMTarget(() => toValue(options.scrollTarget) ?? null)
   const contained = computed(() => container.value !== null)
 
@@ -190,24 +124,15 @@ export function useDialog(open: Ref<boolean>, options: UseDialogOptions) {
     }
   }
 
-  // Panel needs `container` to be a positioning context, or it falls through to whatever
-  // ancestor is positioned instead. Give it one if it doesn't already have one.
-  watch(
-    container,
-    (el) => {
-      if (el && getComputedStyle(el).position === 'static') {
-        el.style.position = 'relative'
-      }
-    },
-    { immediate: true },
-  )
-
   const contentEl = () => options.wrapperEl?.value ?? panelEl.value
 
   const layer = useLayer({
     // null -> page-level
     scope: container,
     content: contentEl,
+    overlay: true,
+    modal: () => modalActive && !containedActive,
+    backdrop: () => options.overlayEl?.value ?? null,
     onDismiss: (_reason, event) => {
       if (!toValue(options.closeOnEsc ?? true)) return
       requestClose('escape', event)
@@ -321,7 +246,7 @@ export function useDialog(open: Ref<boolean>, options: UseDialogOptions) {
     layer.push()
     isOpen.value = true
     listen(true)
-    pushHistoryEntry()
+    historyEntry.push()
     // What opened it, even in Safari (a clicked button isn't focused there): focus goes back to it.
     previouslyFocused = opener()
     if (modalActive) {
@@ -333,7 +258,7 @@ export function useDialog(open: Ref<boolean>, options: UseDialogOptions) {
     nextTick(() => {
       const panel = panelEl.value
       if (!panel || !open.value) return
-      initialFocusIn(panel).focus({ preventScroll: true })
+      placeFocus(initialFocusIn(panel))
     })
   }
 
@@ -355,7 +280,9 @@ export function useDialog(open: Ref<boolean>, options: UseDialogOptions) {
     layer.pop()
     isOpen.value = false
     listen(false)
-    popHistoryEntryIfOwned()
+    // Read and cleared first: a close that left no entry of ours must not leave its answer for the next.
+    historyEntry.pop(ownClose)
+    ownClose = false
     if (modalActive) {
       // Nothing to wait for when the exit already ended (forceMount, no animation) or the dialog left
       // the page at once (a stubbed <Transition> in tests). Vue clears the template ref on close,
@@ -370,7 +297,7 @@ export function useDialog(open: Ref<boolean>, options: UseDialogOptions) {
     const focusInside = !activeEl || activeEl === document.body || !!exitEl?.contains(activeEl)
     // the opener may have unmounted while we were open.
     if ((modalActive || focusInside) && previouslyFocused?.isConnected)
-      previouslyFocused.focus({ preventScroll: true })
+      placeFocus(previouslyFocused)
     previouslyFocused = null
     exitEl = null
     // Clear pending close on raw model writes mid-close.

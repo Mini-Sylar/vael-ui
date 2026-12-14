@@ -24,6 +24,7 @@
 </template>
 
 <script setup lang="ts">
+import type { ElementAttrs } from '../../attrs'
 import './AvatarGroup.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
@@ -42,21 +43,23 @@ defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
 const props = withDefaults(
-  defineProps<{
-    /** Sizes the generated overflow avatar; slotted `Avatar`s keep their own `size` prop. @default 'md' */
-    size?: 'sm' | 'md' | 'lg'
-    /**
-     * Number of items you didn't render as slotted `Avatar`s, shown as "+N". You decide the truncation; `0` renders nothing.
-     * @default 0
-     */
-    overflowCount?: number
-    /** Lifts an avatar on hover to reveal it above its neighbors. @default false */
-    hoverLift?: boolean
-    /** How it moves: its appearance, avatar by avatar (`{ initial: { avatar: { opacity: 0, x: -8 } }, stagger: 0.04 }`). Avatars you add or remove come and go the same way (key them). `false` turns its own animation off. */
-    motion?: AvatarGroupMotion
-    /** Class and style overrides for each part. */
-    ui?: Partial<{ root: UiPartValue; overflow: UiPartValue }>
-  }>(),
+  defineProps<
+    {
+      /** Sizes the generated overflow avatar; slotted `Avatar`s keep their own `size` prop. @default 'md' */
+      size?: 'sm' | 'md' | 'lg'
+      /**
+       * Number of items you didn't render as slotted `Avatar`s, shown as "+N". You decide the truncation; `0` renders nothing.
+       * @default 0
+       */
+      overflowCount?: number
+      /** Lifts an avatar on hover to reveal it above its neighbors. @default false */
+      hoverLift?: boolean
+      /** How it moves: its appearance, avatar by avatar (`{ initial: { avatar: { opacity: 0, x: -8 } }, stagger: 0.04 }`). Avatars you add or remove come and go the same way (key them). `false` turns its own animation off. */
+      motion?: AvatarGroupMotion
+      /** Class and style overrides for each part. */
+      ui?: Partial<{ root: UiPartValue; overflow: UiPartValue }>
+    } & /* @vue-ignore */ ElementAttrs<'size'>
+  >(),
   {
     size: 'md',
     overflowCount: 0,

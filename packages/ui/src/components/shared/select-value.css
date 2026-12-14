@@ -86,7 +86,7 @@
     inline-size: 1.5em;
     block-size: 1.5em;
     border-radius: 50%;
-    transition: background-color var(--ui-duration-press) ease;
+    transition: background-color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   .ui-select-clear:active,
   .ui-combobox-clear:active {

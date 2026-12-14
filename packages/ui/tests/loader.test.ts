@@ -46,11 +46,11 @@ test('Button still shows a spinner while auto-loading after the .ui-loader extra
 
   const button = screen.getByRole('button')
   const loaderWrap = document.querySelector<HTMLElement>('.ui-button-loader')!
-  expect(loaderWrap.querySelector('.ui-loader')).not.toBeNull()
   expect(getComputedStyle(loaderWrap).opacity).toBe('0')
 
   await button.click()
   await vi.waitFor(() => expect(getComputedStyle(loaderWrap).opacity).toBe('1'))
+  expect(loaderWrap.querySelector('.ui-loader')).not.toBeNull()
 
   resolveTask()
   await vi.waitFor(() => expect(getComputedStyle(loaderWrap).opacity).toBe('0'))

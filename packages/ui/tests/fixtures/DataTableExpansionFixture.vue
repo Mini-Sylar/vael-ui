@@ -1,7 +1,12 @@
 <template>
-  <DataTable :data="data" row-key="id" :stacked-breakpoint="stackedBreakpoint">
+  <DataTable
+    :data="data"
+    row-key="id"
+    :stacked-breakpoint="stackedBreakpoint"
+    :scroll-height="scrollHeight"
+  >
     <template #columns="{ Column }">
-      <component :is="Column" field="name" label="Name" />
+      <component :is="Column" field="name" label="Name" :expander="expander" />
       <component :is="Column" field="age" label="Age" />
     </template>
 
@@ -32,7 +37,7 @@ interface Person {
   age: number
 }
 
-defineProps<{ stackedBreakpoint?: string }>()
+defineProps<{ stackedBreakpoint?: string; scrollHeight?: string; expander?: boolean }>()
 
 const data: Person[] = [
   { id: 'p0', name: 'Alice', age: 20 },

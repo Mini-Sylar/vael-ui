@@ -5,7 +5,7 @@
     gap: 0.25rem;
     flex: none;
     max-inline-size: 8rem;
-    border-radius: 9999px;
+    border-radius: calc(var(--ui-radius) * 1000);
     background: var(--ui-muted);
     color: var(--ui-text);
     line-height: 1.25;

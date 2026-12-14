@@ -1,4 +1,4 @@
-import { COMPONENT_NAMES } from './generated/component-names'
+import { COMPONENT_NAMES, OWN_ENTRY } from './generated/component-names'
 
 // Structurally matches unplugin-vue-components' real ComponentResolverObject
 // contract (confirmed against its source), hand-written rather than
@@ -57,7 +57,8 @@ export function VaelUiResolver(options: VaelUiResolverOptions = {}): ComponentRe
     type: 'component',
     resolve: (name) => {
       if (!COMPONENT_NAMES.has(name)) return
-      return { name, from }
+      const entry = OWN_ENTRY[name]
+      return { name, from: entry ? `${from}/${entry}` : from }
     },
   }
 }

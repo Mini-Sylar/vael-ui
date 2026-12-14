@@ -72,9 +72,9 @@
     font-size: calc(var(--ui-font-size) * 0.8125);
     font-weight: 600;
     transition:
-      background-color var(--ui-duration-press) ease,
-      border-color var(--ui-duration-press) ease,
-      color var(--ui-duration-press) ease,
+      background-color var(--ui-color-fade, var(--ui-duration-press)) ease,
+      border-color var(--ui-color-fade, var(--ui-duration-press)) ease,
+      color var(--ui-color-fade, var(--ui-duration-press)) ease,
       transform var(--ui-duration-press) var(--ui-ease-out);
   }
   .ui-stepper-step[data-state='active'] .ui-stepper-circle {
@@ -139,7 +139,7 @@
   }
   .ui-stepper-label {
     color: var(--ui-text-muted);
-    transition: color var(--ui-duration-press) ease;
+    transition: color var(--ui-color-fade, var(--ui-duration-press)) ease;
     font-size: calc(var(--ui-font-size) * 0.875);
     font-weight: 500;
     /* Matches .ui-stepper-circle's own block-size: the label's text centers
@@ -178,7 +178,7 @@
     inset-inline-start: calc(0.875rem - 1px);
     inline-size: 2px;
     background: var(--ui-border);
-    transition: background-color var(--ui-duration-press) ease;
+    transition: background-color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   .ui-stepper--vertical .ui-stepper-step[data-state='completed']:not(:last-child)::after {
     background: var(--ui-primary);
@@ -239,9 +239,9 @@
   @media (prefers-reduced-motion: reduce) {
     .ui-stepper-circle {
       transition:
-        background-color var(--ui-duration-press) ease,
-        border-color var(--ui-duration-press) ease,
-        color var(--ui-duration-press) ease;
+        background-color var(--ui-color-fade, var(--ui-duration-press)) ease,
+        border-color var(--ui-color-fade, var(--ui-duration-press)) ease,
+        color var(--ui-color-fade, var(--ui-duration-press)) ease;
     }
     .ui-stepper-connector::after {
       transition: none;

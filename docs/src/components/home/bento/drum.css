@@ -1,0 +1,47 @@
+/* A list that bends like the wheel picker: rows tilt away and fade toward its top and bottom. */
+@property --drum-bend {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
+.drum {
+  perspective: 26rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  transition: --drum-bend 260ms var(--ui-ease-out);
+}
+
+.drum::-webkit-scrollbar {
+  display: none;
+}
+
+/* Pointed at, it lies flat, so a row near the edge is as easy to hit as the middle one. */
+.drum:is(:hover, :focus-within) {
+  --drum-bend: 0;
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .drum-row {
+      animation: drum-tilt linear both;
+      animation-timeline: view();
+    }
+  }
+}
+
+@keyframes drum-tilt {
+  from {
+    opacity: calc(1 - 0.85 * var(--drum-bend));
+    transform: rotateX(calc(-50deg * var(--drum-bend)));
+  }
+  50% {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: calc(1 - 0.85 * var(--drum-bend));
+    transform: rotateX(calc(50deg * var(--drum-bend)));
+  }
+}

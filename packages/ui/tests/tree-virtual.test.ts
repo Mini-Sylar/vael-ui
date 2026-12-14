@@ -135,16 +135,23 @@ test('a folder in a large tree folds open with its spring, clipped as it grows',
   const tree = await renderTree()
   tree.collapseNode('f0')
   await vi.waitFor(() => expect(row('f0-0')).toBeNull(), { timeout: 2000 })
+  // Seen as it happens, not sampled after a few frames: under load the spring can finish first.
+  let clippedWhileOpening = false
+  const watch = new MutationObserver((records) => {
+    for (const record of records) {
+      const el = record.target as HTMLElement
+      if (el.style?.clipPath.startsWith('inset') && el.querySelector('[data-tree-value^="f0-"]'))
+        clippedWhileOpening = true
+    }
+  })
+  watch.observe(list(), { attributes: true, attributeFilter: ['style'], subtree: true })
   row('f0')!.querySelector<HTMLElement>('.ui-tree-chevron')!.click()
   await nextTick()
   await frame()
-  await frame()
-  // Its rows are there, the later ones still clipped, and the next folder hasn't reached its place.
+  // Its rows are there, and they grew in clipped.
   expect(row('f0-0')).not.toBeNull()
-  const clipped = rows().filter((el) => el.dataset.treeValue?.startsWith('f0-'))
-  expect(
-    clipped.some((el) => (el.parentElement as HTMLElement).style.clipPath.startsWith('inset')),
-  ).toBe(true)
+  await vi.waitFor(() => expect(clippedWhileOpening).toBe(true), { timeout: 2000 })
+  watch.disconnect()
   await vi.waitFor(
     () => expect((row('f0-0')!.parentElement as HTMLElement).style.clipPath).toBe(''),
     { timeout: 2000 },
