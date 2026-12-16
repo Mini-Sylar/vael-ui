@@ -148,7 +148,8 @@ h2 {
 .table-frame {
   border: 1px solid var(--ui-border);
   border-radius: var(--docs-radius);
-  overflow: hidden;
+  /* A table wider than the column scrolls instead of losing its last column. */
+  overflow-x: auto;
 }
 
 /* Text at ~13px with code a step smaller: mono runs visually larger, so ~12px
@@ -228,7 +229,8 @@ tbody tr[data-landed] {
 /* Name: the row's anchor, so it carries the weight. */
 .name-cell {
   font-weight: 400;
-  white-space: nowrap;
+  max-width: 14rem;
+  overflow-wrap: anywhere;
 }
 
 .name {
