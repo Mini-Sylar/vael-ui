@@ -8,8 +8,8 @@
       :is="nativeTag(as)"
       ref="root"
       v-bind="rootAttrs()"
-      :class="[partUi.root.class, slotClasses()]"
-      :style="partUi.root.style"
+      :class="[partUi().root.class, slotClasses()]"
+      :style="partUi().root.style"
       @click="onRootClick"
       v-on="holdMs() || actsAsButton() ? pressHandlers() : {}"
     >
@@ -21,8 +21,8 @@
         />
         <span :id="holdHintId" hidden>{{ messages.button.hold }}</span>
       </template>
-      <span ref="innerEl" :class="partUi.inner.class" :style="partUi.inner.style">
-        <span v-if="lean()" :class="partUi.label.class" :style="partUi.label.style"
+      <span ref="innerEl" :class="partUi().inner.class" :style="partUi().inner.style">
+        <span v-if="lean()" :class="partUi().label.class" :style="partUi().label.style"
           ><slot v-bind="slotProps"
         /></span>
         <template v-else>
@@ -35,23 +35,23 @@
               <LoaderMark :type="loaderType" />
             </slot>
           </span>
-          <span :class="partUi.content.class" :style="partUi.content.style">
+          <span :class="partUi().content.class" :style="partUi().content.style">
             <span
               v-if="$slots.leading"
-              :class="partUi.leading.class"
-              :style="partUi.leading.style"
+              :class="partUi().leading.class"
+              :style="partUi().leading.style"
               aria-hidden="true"
             >
               <slot name="leading" />
             </span>
-            <span :class="partUi.label.class" :style="partUi.label.style"
+            <span :class="partUi().label.class" :style="partUi().label.style"
               ><slot v-bind="slotProps"
             /></span>
           </span>
           <span
             v-if="$slots.trailing"
-            :class="partUi.trailing.class"
-            :style="partUi.trailing.style"
+            :class="partUi().trailing.class"
+            :style="partUi().trailing.style"
             aria-hidden="true"
           >
             <slot name="trailing" />
@@ -61,8 +61,8 @@
     </component>
     <span
       v-if="$slots.badge"
-      :class="partUi.badge.class"
-      :style="partUi.badge.style"
+      :class="partUi().badge.class"
+      :style="partUi().badge.style"
       :data-placement="resolvedBadgePlacement()"
     >
       <slot name="badge" />
@@ -73,8 +73,8 @@
     v-else
     ref="root"
     v-bind="rootAttrs()"
-    :class="[partUi.root.class, slotClasses()]"
-    :style="partUi.root.style"
+    :class="[partUi().root.class, slotClasses()]"
+    :style="partUi().root.style"
     @click="onRootClick"
     v-on="holdMs() || actsAsButton() ? pressHandlers() : {}"
   >
@@ -86,8 +86,8 @@
       />
       <span :id="holdHintId" hidden>{{ messages.button.hold }}</span>
     </template>
-    <span ref="innerEl" :class="partUi.inner.class" :style="partUi.inner.style">
-      <span v-if="lean()" :class="partUi.label.class" :style="partUi.label.style"
+    <span ref="innerEl" :class="partUi().inner.class" :style="partUi().inner.style">
+      <span v-if="lean()" :class="partUi().label.class" :style="partUi().label.style"
         ><slot v-bind="slotProps"
       /></span>
       <template v-else>
@@ -100,23 +100,23 @@
             <LoaderMark :type="loaderType" />
           </slot>
         </span>
-        <span :class="partUi.content.class" :style="partUi.content.style">
+        <span :class="partUi().content.class" :style="partUi().content.style">
           <span
             v-if="$slots.leading"
-            :class="partUi.leading.class"
-            :style="partUi.leading.style"
+            :class="partUi().leading.class"
+            :style="partUi().leading.style"
             aria-hidden="true"
           >
             <slot name="leading" />
           </span>
-          <span :class="partUi.label.class" :style="partUi.label.style"
+          <span :class="partUi().label.class" :style="partUi().label.style"
             ><slot v-bind="slotProps"
           /></span>
         </span>
         <span
           v-if="$slots.trailing"
-          :class="partUi.trailing.class"
-          :style="partUi.trailing.style"
+          :class="partUi().trailing.class"
+          :style="partUi().trailing.style"
           aria-hidden="true"
         >
           <slot name="trailing" />
@@ -180,8 +180,10 @@ import {
   getCurrentInstance,
   inject,
   nextTick,
+  onBeforeUpdate,
   onScopeDispose,
   shallowRef,
+  toRaw,
   useAttrs,
   useId,
   useSlots,
@@ -193,7 +195,7 @@ import { useComponentHaptic } from '../../composables/componentHaptic'
 import { loadButtonHold, loadButtonLoading } from '../../composables/lazyParts'
 import type { ButtonHold } from '../../composables/buttonHold'
 import { buttonGroupKey } from '../../composables/buttonGroup'
-import type { Component, ComputedRef, ShallowRef, StyleValue } from 'vue'
+import type { Component, ShallowRef, StyleValue } from 'vue'
 import { useClassMerge, resolveUiPart, splitUiPart } from '../../classes'
 import { useStateMotion } from '../../motion/useStateMotion'
 import type { ButtonMotion } from '../../motion/types'
@@ -287,12 +289,15 @@ const rawProps = withDefaults(
     pressed: undefined,
   },
 )
-// Only `size` falls back to the provider, so props are read straight, not through a second proxy.
-const props = rawProps
+const instance = getCurrentInstance()
+// A vdom button renders again whenever a prop changes, so it reads its props untracked: no
+// dependency per prop on every button. Vapor updates binding by binding, so it tracks them.
+// What must follow a prop between renders (a computed, a watcher) reads `rawProps`.
+const props = instance ? toRaw(rawProps) : rawProps
 const defaults = inject(defaultsKey, undefined)
-const size = () => rawProps.size ?? defaults?.value.size ?? 'md'
+const sizeNow = () => props.size ?? defaults?.value.size ?? 'md'
 // Off here or on the provider: Button.css drops the press scale.
-const motionOff = () => rawProps.motion === false || defaults?.value.motion === false
+const motionOff = () => props.motion === false || defaults?.value.motion === false
 
 defineSlots<{
   /** Button label; receives the loading state, the root element, `run` and, with `hold`, how far the hold has got. */
@@ -326,41 +331,38 @@ const slotClasses = () =>
 const attrs = useAttrs()
 
 const emit = defineEmits<{ 'update:pressed': [pressed: boolean] }>()
-const instance = getCurrentInstance()
 // As defineModel does: with no v-model it keeps its own state, dropped once the prop moves from
 // the value it had when that state was set. Checked as it's read: no hook on every button.
 const ownPressed = shallowRef<boolean>()
 const DROPPED = Symbol()
 let ownFor: boolean | undefined | typeof DROPPED = DROPPED
-const pressed = {
-  get value() {
-    const own = ownPressed.value
-    if (ownFor !== rawProps.pressed) ownFor = DROPPED
-    return own !== undefined && ownFor !== DROPPED ? own : rawProps.pressed
-  },
-  set value(next: boolean | undefined) {
-    if (next === undefined || next === this.value) return
-    const bound = instance?.vnode.props
-    if (!(bound && 'pressed' in bound && 'onUpdate:pressed' in bound)) {
-      ownFor = rawProps.pressed
-      ownPressed.value = next
-    }
-    emit('update:pressed', next)
-  },
+const pressedNow = () => {
+  const own = ownPressed.value
+  if (ownFor !== props.pressed) ownFor = DROPPED
+  return own !== undefined && ownFor !== DROPPED ? own : props.pressed
+}
+const setPressed = (next: boolean) => {
+  const bound = instance?.vnode.props
+  if (!(bound && 'pressed' in bound && 'onUpdate:pressed' in bound)) {
+    ownFor = props.pressed
+    ownPressed.value = next
+  }
+  emit('update:pressed', next)
 }
 const group = inject(buttonGroupKey, null)
 const groupToggle = () => !!group?.toggles() && props.value !== undefined
 // Toggle state when this button has one; otherwise whatever aria-pressed you passed, untouched.
 const ariaPressed = () => {
   if (groupToggle()) return String(group!.isPressed(props.value!))
-  if (pressed.value !== undefined) return String(pressed.value)
+  const on = pressedNow()
+  if (on !== undefined) return String(on)
   return attrs['aria-pressed'] as string | boolean | undefined
 }
 
 // In-flight promises from `run` and `loading="auto"`: counted only once either is used.
 let pending: ShallowRef<number> | undefined
 const isLoading = computed(() =>
-  props.loading === 'auto' ? (pending ??= shallowRef(0)).value > 0 : !!props.loading,
+  rawProps.loading === 'auto' ? (pending ??= shallowRef(0)).value > 0 : !!rawProps.loading,
 )
 async function run<T>(fn: () => T | Promise<T>): Promise<T> {
   const count = (pending ??= shallowRef(0))
@@ -376,7 +378,7 @@ let loadedOnce = false
 const loaderShown = () => (loadedOnce ||= isLoading.value)
 // A plain label (no icon beside it, no `loading`, no themed content): no loader or content box.
 const lean = () =>
-  rawProps.loading === undefined && !slots.leading && !slots.trailing && !themedUi()?.content
+  props.loading === undefined && !slots.leading && !slots.trailing && !themedUi()?.content
 
 const isButtonTag = () => props.as === 'button'
 // A plain tag with no semantics of its own (div, span, a without href) acts as a button.
@@ -529,7 +531,10 @@ function onRootClick(event: MouseEvent) {
   // Your @click runs first and can call preventDefault() to keep the toggle where it is.
   if (event.defaultPrevented) return
   if (groupToggle()) group!.toggle(props.value!)
-  else if (pressed.value !== undefined) pressed.value = !pressed.value
+  else {
+    const on = pressedNow()
+    if (on !== undefined) setPressed(!on)
+  }
 }
 
 // A blocked component link is stopped before its own click handler (a router's navigates).
@@ -635,7 +640,7 @@ useStateMotion({
   key: 'button',
   role: 'press',
   mainPart: 'root',
-  motion: () => props.motion,
+  motion: () => rawProps.motion,
   parts: () => ({
     root: el(),
     leading: part(':scope > .ui-button-content > .ui-button-leading'),
@@ -649,7 +654,7 @@ useStateMotion({
         ?.closest('.ui-button-badge-wrapper')
         ?.querySelector<HTMLElement>(':scope > .ui-button-badge') ?? null,
   }),
-  states: () => ({ loading: isLoading.value, disabled: !!props.disabled || !!ariaDisabled() }),
+  states: () => ({ loading: isLoading.value, disabled: !!rawProps.disabled || !!ariaDisabled() }),
 })
 const cx = useClassMerge()
 // Theme from ConfigProvider; the instance ui prop merges over it per part.
@@ -657,8 +662,9 @@ const themedUi = useThemedUi(
   (theme) => theme.button,
   () => props.ui,
 )
-// Every part's class and style in one pass.
-const partUi = computed(() => {
+// Every part's class and style in one pass: once per render in vdom (its props aren't tracked, so a
+// computed would go stale), a computed in Vapor.
+const resolveParts = () => {
   const ui = themedUi()
   return {
     root: resolveUiPart(
@@ -666,7 +672,7 @@ const partUi = computed(() => {
       ui?.root,
       'ui-button',
       `ui-button--${props.variant}`,
-      `ui-button--${size()}`,
+      `ui-button--${sizeNow()}`,
       `ui-button--loader-${props.loader}`,
       props.icon && 'ui-button--icon',
       props.pill && 'ui-button--pill',
@@ -684,19 +690,20 @@ const partUi = computed(() => {
     label: ui?.label == null ? PLAIN.label : resolveUiPart(cx, ui.label, 'ui-button-label'),
     badge: ui?.badge == null ? PLAIN.badge : resolveUiPart(cx, ui.badge, 'ui-button-badge'),
   }
-})
+}
+let parts: ReturnType<typeof resolveParts> | undefined
+const partsComputed = instance ? undefined : computed(resolveParts)
+if (instance) onBeforeUpdate(() => (parts = undefined))
+const partUi = () => partsComputed?.value ?? (parts ??= resolveParts())
 const resolvedBadgePlacement = () => props.badgePlacement ?? 'top-end'
-// The consumer's own root class/style, mirrored onto the wrapper when it's the outer node.
-// Made the first time a badge renders: a plain button has no wrapper.
-let wrapperPart: ComputedRef<{ class: string; style: StyleValue }> | undefined
-const wrapperRoot = () =>
-  (wrapperPart ??= computed(() => {
-    const uiRoot = splitUiPart(themedUi()?.root)
-    return {
-      class: cx(uiRoot.class, attrs.class as ClassValue),
-      style: [uiRoot.style, attrs.style] as StyleValue,
-    }
-  })).value
+// The consumer's own root class and style, mirrored onto the wrapper when it's the outer node.
+const wrapperRoot = () => {
+  const uiRoot = splitUiPart(themedUi()?.root)
+  return {
+    class: cx(uiRoot.class, attrs.class as ClassValue),
+    style: [uiRoot.style, attrs.style] as StyleValue,
+  }
+}
 
 // Getters: a button nobody reads these from sets none of them up.
 defineExpose({

@@ -5,7 +5,8 @@ import type { ComputedRef } from 'vue'
 import { springOf } from './springNames'
 import { putTimingTokens, specOf, startStates } from './states'
 import { loading } from './styleKey'
-import type { MotionStyle, MotionTiming } from './types'
+import type { MotionStyle } from './types'
+import { afterEnterOf, elsOf, namesOf, timingFor } from './useStateMotion'
 import type { StateMotionOptions } from './useStateMotion'
 
 let appearance: typeof import('./appearance') | undefined
@@ -19,17 +20,16 @@ export interface StateWiring {
   options: StateMotionOptions
   style: ComputedRef<MotionStyle | undefined> | undefined
   provider: ComputedRef<{ motion?: boolean }> | undefined
-  els: (name: string) => Element[]
-  parts: () => Record<string, Element | undefined>
-  timing: () => MotionTiming
-  afterEnter: () => void
 }
 
 /** @internal `initial`: what it knew when it was customised, before this loaded. */
 export function wireStates(ctx: StateWiring, initial?: Record<string, boolean | undefined>): void {
-  const { options, style, provider, els, parts, afterEnter } = ctx
+  const { options, style, provider } = ctx
+  const els = (name: string) => elsOf(options, name)
+  const parts = () => Object.fromEntries(namesOf(options).map((name) => [name, els(name)[0]]))
+  const afterEnter = () => afterEnterOf(options)
   const keyStyle = () => style?.value?.[options.key] as Record<string, unknown> | undefined
-  const timing = computed(ctx.timing)
+  const timing = computed(() => timingFor(options, style))
 
   // Your timing on this component: its own transitions read these tokens, so they follow it (and
   // so does what's inside it). Closes keep the exit token: they get out of the way.

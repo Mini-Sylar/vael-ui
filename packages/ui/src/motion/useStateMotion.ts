@@ -9,6 +9,7 @@ import {
   onMounted,
   watch,
 } from 'vue'
+import type { ComputedRef } from 'vue'
 import { useMotionStyle, motionSettingsKey } from './styleKey'
 import { followShared } from './followShared'
 import type { MotionStyle, MotionTiming } from './types'
@@ -56,39 +57,45 @@ export interface StateMotionOptions {
 /** Its parts by name, for the component's exposed `parts`; a repeated part is an array. */
 export type ExposedParts = () => Record<string, HTMLElement | HTMLElement[] | null>
 
+/** @internal Every element of a part: given, or found in the root (the root itself may match). */
+export function elsOf(options: StateMotionOptions, name: string): Element[] {
+  if (options.parts) return [options.parts()[name]].filter((el): el is Element => !!el)
+  const root = options.root?.()
+  const selector = options.selectors?.[name]
+  if (!root || !selector) return []
+  return root.matches(selector) ? [root] : [...root.querySelectorAll(selector)]
+}
+/** @internal */
+export const namesOf = (options: StateMotionOptions) =>
+  Object.keys(options.parts?.() ?? options.selectors ?? {})
+/** @internal Your timing, else the shared style's for this component (or its press). */
+export const timingFor = (
+  options: StateMotionOptions,
+  style: ComputedRef<MotionStyle | undefined> | undefined,
+): MotionTiming =>
+  timingOf(options.motion()) ??
+  timingOf(style?.value?.[options.key]) ??
+  (options.role === 'press' ? timingOf(style?.value?.press) : undefined) ??
+  {}
+/** @internal Your `onAfterEnter`, once its appearance has played; at once when none plays. */
+export const afterEnterOf = (options: StateMotionOptions) => {
+  const own = options.motion()
+  if (isObject(own) && typeof own.onAfterEnter === 'function') own.onAfterEnter()
+}
+
 /** @internal */
 export function useStateMotion(options: StateMotionOptions): ExposedParts {
-  // Every element of a part: given, or found in the root (the root itself may match).
-  const els = (name: string): Element[] => {
-    if (options.parts) return [options.parts()[name]].filter((el): el is Element => !!el)
-    const root = options.root?.()
-    const selector = options.selectors?.[name]
-    if (!root || !selector) return []
-    return root.matches(selector) ? [root] : [...root.querySelectorAll(selector)]
-  }
-  const names = () => Object.keys(options.parts?.() ?? options.selectors ?? {})
   const exposed: ExposedParts = () =>
     Object.fromEntries(
-      names().map((name) => {
-        const found = els(name) as HTMLElement[]
+      namesOf(options).map((name) => {
+        const found = elsOf(options, name) as HTMLElement[]
         return [name, found.length > 1 ? found : (found[0] ?? null)]
       }),
     )
   if (typeof window === 'undefined') return exposed
-  const parts = () => Object.fromEntries(names().map((name) => [name, els(name)[0]]))
   const style = useMotionStyle()
   const provider = inject(motionSettingsKey, undefined)
 
-  const timing = (): MotionTiming =>
-    timingOf(options.motion()) ??
-    timingOf(style?.value?.[options.key]) ??
-    (options.role === 'press' ? timingOf(style?.value?.press) : undefined) ??
-    {}
-  // Your `onAfterEnter`, once its appearance has played; at once when none plays.
-  const afterEnter = () => {
-    const own = options.motion()
-    if (isObject(own) && typeof own.onAfterEnter === 'function') own.onAfterEnter()
-  }
   // Customised (your motion object, or a shared style for it): its timing, states and replay load
   // and wire up in its scope. Until then it costs no watcher of its own in a vdom component.
   const custom = () =>
@@ -102,21 +109,7 @@ export function useStateMotion(options: StateMotionOptions): ExposedParts {
     // What it knows now: a state that turns on while the player loads still plays once it's here.
     initial = { ...options.states() }
     const wire = (module: typeof import('./stateWiring')) =>
-      scope?.active &&
-      scope.run(() =>
-        module.wireStates(
-          {
-            options,
-            style,
-            provider,
-            els,
-            parts,
-            timing,
-            afterEnter,
-          },
-          initial,
-        ),
-      )
+      scope?.active && scope.run(() => module.wireStates({ options, style, provider }, initial))
     // Loaded already: in the same flush, so nothing starts on the default timing in between.
     if (wiring) wire(wiring)
     else loadWiring().then(wire, () => {})
@@ -139,8 +132,10 @@ export function useStateMotion(options: StateMotionOptions): ExposedParts {
     const own = options.motion()
     const keyStyle = style?.value?.[options.key] as Record<string, unknown> | undefined
     if (isObject(own) && own.appear === false) return
+    const afterEnter = () => afterEnterOf(options)
     if (fromServer || own === false || provider?.value.motion === false) return afterEnter()
     if (!(isObject(own) && own.initial) && !keyStyle?.initial) return afterEnter()
+    const els = (part: string) => elsOf(options, part)
     // Its first time, the appearance code is still on its way: held unseen meanwhile, so no part
     // paints in its final look first (released in the same task its entrance starts).
     const held = appearance
@@ -157,7 +152,7 @@ export function useStateMotion(options: StateMotionOptions): ExposedParts {
         keyStyle,
         own,
         els,
-        timing(),
+        timingFor(options, style),
         afterEnter,
         options.root?.(),
       )
