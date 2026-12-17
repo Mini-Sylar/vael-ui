@@ -9,6 +9,7 @@ import TooltipInDialogFixture from './fixtures/TooltipInDialogFixture.vue'
 import { __resetTooltipWarmth } from '../src/composables/useTooltip'
 import { vTooltipVapor, vTooltip } from '../src/directives/vTooltip'
 import TooltipHost from '../src/components/TooltipHost/TooltipHost.vue'
+import Tooltip from '../src/components/Tooltip/Tooltip.vue'
 
 beforeEach(() => {
   __resetTooltipWarmth()
@@ -475,4 +476,51 @@ test('v-tooltip: a button inside the card closes it, so what it opens is not cov
         document.querySelector<HTMLElement>('.ui-tooltip-panel .view'),
     ).toBeFalsy(),
   )
+})
+
+// Scrolling moves a trigger out from under a still pointer without a pointer event.
+async function scrollingTip() {
+  const trigger = shallowRef<HTMLElement | null>(null)
+  const screen = await render({
+    render: () => [
+      h('div', { 'data-testid': 'other', style: 'height:60px;overflow:auto' }, [
+        h('div', { style: 'height:400px' }),
+      ]),
+      h('div', { 'data-testid': 'box', style: 'height:200px;overflow:auto' }, [
+        h('button', { ref: trigger, 'data-testid': 'chip' }, 'chip'),
+        h('div', { style: 'height:1000px' }),
+      ]),
+      h(Tooltip, { triggerEl: trigger.value, openDelay: 0, closeDelay: 40 }, () =>
+        h('span', { 'data-testid': 'tip' }, 'Tip'),
+      ),
+    ],
+  })
+  const tip = () => document.querySelector('[data-testid="tip"]')
+  return {
+    screen,
+    tip,
+    scroll: (id: string) => screen.getByTestId(id).element().dispatchEvent(new Event('scroll')),
+  }
+}
+
+test('a hovered tooltip closes when the box holding its trigger scrolls', async () => {
+  const { screen, tip, scroll } = await scrollingTip()
+  await userEvent.hover(screen.getByTestId('chip'))
+  await vi.waitFor(() => expect(tip()).not.toBeNull())
+  scroll('other')
+  await new Promise((r) => setTimeout(r, 200))
+  expect(tip()).not.toBeNull()
+  scroll('box')
+  await vi.waitFor(() => expect(tip()).toBeNull())
+})
+
+test('a tooltip opened by keyboard focus stays when the page scrolls the trigger into view', async () => {
+  const { screen, tip, scroll } = await scrollingTip()
+  // The scrolling box above takes the first Tab.
+  await userEvent.keyboard('{Tab}{Tab}')
+  await vi.waitFor(() => expect(tip()).not.toBeNull())
+  expect(document.activeElement).toBe(screen.getByTestId('chip').element())
+  scroll('box')
+  await new Promise((r) => setTimeout(r, 200))
+  expect(tip()).not.toBeNull()
 })

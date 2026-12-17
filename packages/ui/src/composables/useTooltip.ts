@@ -781,10 +781,29 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
     )
   if (open.value) listenEscape(true)
 
+  // Scrolling moves the trigger out from under a still pointer with no pointer event, so a
+  // hovered tooltip closes on a scroll of the page or of a box holding its trigger. Not one
+  // opened by focus: focusing scrolls the trigger into view, and it stays focused.
+  function onScroll(event: Event) {
+    const trigger = options.triggerEl.value
+    const box = event.target
+    if (!trigger || !(box instanceof Node) || !box.contains(trigger)) return
+    if (trigger.matches(':focus-visible')) return
+    clearTimers()
+    requestClose('pointer', event)
+  }
+  const listenScroll = (on: boolean) =>
+    window[on ? 'addEventListener' : 'removeEventListener']('scroll', onScroll, {
+      capture: true,
+      passive: true,
+    } as AddEventListenerOptions)
+  if (open.value) listenScroll(true)
+
   watch(
     open,
     (value) => {
       listenEscape(value)
+      listenScroll(value)
       if (value) {
         warmth.visible++
         visiblePeers.add(peer)
@@ -804,6 +823,7 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
     clearTravelSchedule()
     stopFollow()
     listenEscape(false)
+    listenScroll(false)
     touchTip(false)
     visiblePeers.delete(peer)
     if (open.value) {
