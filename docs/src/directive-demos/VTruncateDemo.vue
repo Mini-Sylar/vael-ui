@@ -85,6 +85,7 @@ const scope = shallowRef(scopes[0]!)
 }
 figure {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   inline-size: var(--demo-width);
   max-inline-size: 100%;
