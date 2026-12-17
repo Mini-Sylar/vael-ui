@@ -63,6 +63,8 @@ interface State {
   measured?: { width: number; text: string }
   hover: boolean
   focus: boolean
+  /** The box's size when its tail was last placed. */
+  size?: { width: number; height: number }
   /** The tail and its width as last set, to put back if a style binding wipes them. */
   tail?: { text: string; width: string; shift: string }
   off: () => void
@@ -311,6 +313,10 @@ function placeTails(list: Iterable<State>) {
   const live = [...list].filter((state) => !state.slide && state.text.isConnected)
   // Measured without the tails' room: taken off all at once, then each write puts its own back.
   for (const state of live) state.text.removeAttribute(TAIL)
+  for (const state of live) {
+    const { width, height } = state.text.getBoundingClientRect()
+    state.size = { width, height }
+  }
   let reads = live.map(readTail)
   // Every element's texts go to the probe together: one layout a round, however many there are.
   while (reads.some((read) => typeof read !== 'function')) {
@@ -642,7 +648,13 @@ function start(host: HTMLElement, value: TruncateValue, modifiers: Modifiers) {
     timer: undefined,
     hover: false,
     focus: false,
-    resize: new ResizeObserver(() => queue(state)),
+    resize: new ResizeObserver(([entry]) => {
+      // The first report, right after mount, is the size the tail was just placed for.
+      const box = entry?.borderBoxSize?.[0]
+      const size = state.size
+      if (box && size && box.inlineSize === size.width && box.blockSize === size.height) return
+      queue(state)
+    }),
     mutations: new MutationObserver((records) => {
       // A style binding that rewrote `style` took the tail's width with it: put it back.
       const tail = state.tail
