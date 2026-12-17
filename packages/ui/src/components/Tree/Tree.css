@@ -334,21 +334,16 @@
     cursor: grabbing;
   }
 
-  /* Lifted out of the tree: dimmed and shadowed so the row you're holding
-     reads as separate from the rows it's passing over. */
-  /* Lifted out into the floating preview, so what's left is the HOLE, not a
-     faded copy of the row. It still occupies its slot — that gap is what the
-     other rows spring around, and it's what shows you where the item will
-     land. Kept fully invisible rather than dimmed: a ghost at any opacity
-     sits in the same space the shifting rows pass through, and the two read
-     as overlapping text. */
-  .ui-tree-row[data-dragging] {
+  /* A pointer drag carries a floating copy: the row it left is the hole the other rows spring
+     around, hidden rather than dimmed so it never reads as overlapping text. */
+  .ui-tree-row[data-sortable-source] {
     opacity: 0;
   }
 
-  /* The thing you're actually carrying. Fully opaque and elevated so it never
-     blends into the rows it passes over. */
-  [data-sortable-preview].ui-tree-row {
+  /* The thing you're carrying: the floating copy, or the row itself when it's lifted with a key
+     or with preview-mode="element". Opaque and raised over the rows it passes. */
+  [data-sortable-preview].ui-tree-row,
+  .ui-tree-row[data-dragging]:not([data-sortable-source]) {
     z-index: var(--ui-z-drag, 45);
     opacity: 1;
     background: var(--ui-surface);
@@ -357,6 +352,10 @@
     outline: 1px solid var(--ui-border);
     scale: 1.02;
     cursor: grabbing;
+  }
+  /* In the list, it needs a position for its z-index; the floating copy has its own. */
+  .ui-tree-row[data-dragging]:not([data-sortable-source], [data-sortable-preview]) {
+    position: relative;
   }
 
   /* Dropping INTO a folder shifts no rows (there's no gap to open), so the
