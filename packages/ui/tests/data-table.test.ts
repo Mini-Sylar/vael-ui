@@ -543,6 +543,36 @@ test('stacked rows in a scrolling table stay as wide as the box, so no value is 
     expect(td.getBoundingClientRect().right).toBeLessThanOrEqual(right)
 })
 
+test('stacked rows drop column sizing: a fill column shows its value, a fixed width spans the card', async () => {
+  const data = [{ id: 1, name: 'Quarterly planning', owner: 'Alex Morgan' }]
+  const screen = await render({
+    render: () =>
+      h('div', { style: 'inline-size: 390px' }, [
+        h(
+          DataTable as never,
+          { data, rowKey: 'id', stackedBreakpoint: '99999px' },
+          {
+            columns: ({ columnData }: { columnData: unknown }) => [
+              h(Column as never, { data: columnData, field: 'name', label: 'Name', fill: true }),
+              h(Column as never, { data: columnData, field: 'owner', label: 'Owner', width: 152 }),
+            ],
+          },
+        ),
+      ]),
+  })
+  await nextTick()
+  const root = screen.container.querySelector<HTMLElement>('.ui-datatable')!
+  await vi.waitFor(() => expect(root.hasAttribute('data-stacked')).toBe(true))
+  const cells = [
+    ...screen.container.querySelectorAll<HTMLElement>('.ui-datatable-tbody .ui-datatable-td'),
+  ]
+  const row = cells[0]!.parentElement!.getBoundingClientRect()
+  for (const td of cells) {
+    expect(td.getBoundingClientRect().width).toBeGreaterThan(row.width - 40)
+    expect(td.style.maxWidth).toBe('')
+  }
+})
+
 test('stackedBreakpoint narrower than the viewport leaves the normal table layout active', async () => {
   const screen = await renderTable({
     rowCount: 2,

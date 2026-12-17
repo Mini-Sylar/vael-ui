@@ -772,6 +772,8 @@ function setColumnWidth(col: RegisteredColumn<T>, width: number) {
   resizedColumns.add(raw)
 }
 function columnStyle(col: RegisteredColumn<T>): Record<string, string> | undefined {
+  // Widths size a table column; a stacked row is a card, where each value takes its line.
+  if (stacked.value) return undefined
   if (resizedColumns.has(toRaw(col))) {
     const width = `var(${columnWidthVar(col)})`
     return { width, minWidth: width }
