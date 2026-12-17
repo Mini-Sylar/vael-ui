@@ -74,6 +74,7 @@ import { holdColorFades, holdColorFadesOnSystemSwitch } from '../../composables/
 import { watchRendered } from '../../composables/watchRendered'
 import type { MotionStyle } from '../../motion/types'
 import type { HapticOptions } from '../../composables/useHaptic'
+import { loadHaptics } from '../../composables/componentHaptic'
 
 const props = withDefaults(
   defineProps<
@@ -203,6 +204,12 @@ const defaults = computed<UiDefaults>(() => {
   return { ...parentDefaults?.value, ...own }
 })
 provide(defaultsKey, defaults)
+// Haptics turned on here: the player loads now, so a component's first tick isn't late.
+watch(
+  () => props.haptics,
+  (haptics) => haptics && typeof window !== 'undefined' && void loadHaptics(),
+  { immediate: true },
+)
 // Motion reads its own key, so it depends on nothing outside motion/.
 provide(motionSettingsKey, defaults)
 
