@@ -56,7 +56,6 @@ interface State {
   mutations: MutationObserver
   selection?: MutationObserver
   control: HTMLElement
-  frame: number
   timer: ReturnType<typeof setTimeout> | undefined
   /** The slide to the end and the glide home. */
   slide?: Slide
@@ -108,85 +107,220 @@ function pointAt(el: HTMLElement, at: number): [Text, number] | null {
   return last ? [last, last.length] : null
 }
 
-// A Range over the element's text, between UTF-16 offsets.
-function textRange(el: HTMLElement, from: number, to: number): Range | null {
+// The box of the element's text between UTF-16 offsets. One Range is reused, and let go of after:
+// WebKit updates every live Range on each DOM change, which made each probe write 100x slower.
+let shared: Range | undefined
+function textRect(el: HTMLElement, from: number, to: number): DOMRect | null {
   // The start belongs to the node it opens: just past one node's end is the next one's 0.
   const start = pointAt(el, from + 1)
   const end = pointAt(el, to)
   if (!start || !end) return null
-  const range = document.createRange()
+  const range = (shared ??= document.createRange())
   range.setStart(start[0], Math.max(0, start[1] - 1))
   range.setEnd(end[0], end[1])
-  return range
+  const rect = range.getBoundingClientRect()
+  range.setStart(document, 0)
+  range.collapse(true)
+  return rect
 }
 
-// Measured in the page, not on a canvas: a canvas resolves `system-ui` to another font.
-const ellipsisWidths = new Map<string, number>()
-function ellipsisWidth(style: CSSStyleDeclaration): number {
-  const key = `${style.font}|${style.letterSpacing}|${style.fontFeatureSettings}`
-  let width = ellipsisWidths.get(key)
-  if (width === undefined) {
-    const probe = document.createElement('span')
-    probe.textContent = '…'
-    probe.style.cssText = 'position:fixed;visibility:hidden;white-space:pre;inset:0 auto auto 0'
-    probe.style.font = style.font
-    probe.style.letterSpacing = style.letterSpacing
-    probe.style.fontFeatureSettings = style.fontFeatureSettings
-    document.body.append(probe)
-    width = probe.getBoundingClientRect().width
-    probe.remove()
-    ellipsisWidths.set(key, width)
+// Measured in the page, not on a canvas: a canvas resolves `system-ui` to another font. One hidden,
+// contained box takes every text at once, so a list lays out once a round, not once a row.
+interface Probe {
+  font: string
+  texts: string[]
+}
+let probeHost: HTMLElement | undefined
+function measure(probes: Probe[]): number[][] {
+  if (!probeHost?.isConnected) {
+    probeHost = document.createElement('div')
+    probeHost.setAttribute('aria-hidden', 'true')
+    probeHost.style.cssText =
+      'position:fixed;inset:0 auto auto 0;inline-size:0;block-size:0;overflow:hidden;visibility:hidden;contain:strict;white-space:pre;pointer-events:none'
+    document.body.append(probeHost)
   }
+  // Elements in one font share a group.
+  const groups = new Map<string, HTMLElement>()
+  const spans = probes.map(({ font, texts }) => {
+    let group = groups.get(font)
+    if (!group) {
+      groups.set(font, (group = document.createElement('div')))
+      group.style.cssText = font
+    }
+    return texts.map((text) => {
+      const span = document.createElement('span')
+      span.style.position = 'absolute'
+      span.textContent = text
+      group.append(span)
+      return span
+    })
+  })
+  probeHost.replaceChildren(...groups.values())
+  const widths = spans.map((list) => list.map((span) => span.getBoundingClientRect().width))
+  probeHost.replaceChildren()
+  return widths
+}
+
+// The probe's font, as CSS: elements that share one share a group in the probe.
+function fontOf(style: CSSStyleDeclaration): string {
+  return `font:${style.font};letter-spacing:${style.letterSpacing};font-feature-settings:${style.fontFeatureSettings};text-transform:${style.textTransform}`
+}
+
+const ellipsisWidths = new Map<string, number>()
+function ellipsisWidth(font: string): number {
+  let width = ellipsisWidths.get(font)
+  if (width === undefined)
+    ellipsisWidths.set(font, (width = measure([{ font, texts: ['…'] }])[0]![0]!))
   return width
+}
+
+// WebKit cuts a Range's box off at an ellipsis, and rounds it to whole pixels. Asked once, of a box
+// in the page's own font; there, text is measured with the ellipsis off, or in a probe.
+let clips: boolean | undefined
+function rangesClip(): boolean {
+  if (clips === undefined) {
+    const el = document.createElement('div')
+    el.style.cssText =
+      'position:fixed;visibility:hidden;inline-size:2em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'
+    el.textContent = 'mmmmmmmm'
+    document.body.append(el)
+    // The last letters, all past the ellipsis: WebKit measures them as nothing.
+    const range = document.createRange()
+    range.setStart(el.firstChild!, 6)
+    range.setEnd(el.firstChild!, 8)
+    clips = range.getBoundingClientRect().width < 1
+    el.remove()
+  }
+  return clips
+}
+
+function unclipped<T>(el: HTMLElement, measure: () => T): T {
+  if (!rangesClip()) return measure()
+  const was = el.style.textOverflow
+  el.style.textOverflow = 'clip'
+  try {
+    return measure()
+  } finally {
+    el.style.textOverflow = was
+  }
 }
 
 // Whether the text is wider than its box, measured without the tail's room.
 function overflows(state: State): boolean {
   const el = state.text
-  const tail = el.getAttribute('data-ui-truncate-tail')
-  if (tail !== null) el.removeAttribute('data-ui-truncate-tail')
+  const tail = el.getAttribute(TAIL)
+  if (tail !== null) el.removeAttribute(TAIL)
   const over = el.scrollWidth > el.clientWidth + 0.5
-  if (tail !== null) el.setAttribute('data-ui-truncate-tail', tail)
+  if (tail !== null) el.setAttribute(TAIL, tail)
   return over
 }
 
+const TAIL = 'data-ui-truncate-tail'
 function clearTail(state: State) {
   const el = state.text
   state.tail = undefined
-  el.removeAttribute('data-ui-truncate-tail')
+  el.removeAttribute(TAIL)
   el.style.removeProperty('--ui-truncate-tail-width')
   el.style.removeProperty('--ui-truncate-shift')
 }
 
-// Places the tail: measured from the text itself, then pulled flush against the ellipsis.
-function placeTail(state: State) {
+// What placing a tail reads. It returns what writes the tail (or clears it), or, where ranges clip,
+// texts for the probe and what to do with their widths, which can ask the probe again.
+type Read = (() => void) | (Probe & { finish: (widths: number[]) => Read })
+function readTail(state: State): Read {
   const el = state.text
-  if (state.slide) return
   const text = el.textContent ?? ''
-  if (!state.middle || !text || !overflows(state)) return clearTail(state)
+  if (!state.middle || !text || !overflows(state)) return () => clearTail(state)
   const tail = truncateTail(text, state.options.tail)
-  const tailRange = textRange(el, text.length - tail.length, text.length)
-  const width = tailRange?.getBoundingClientRect().width ?? 0
-  const box = el.getBoundingClientRect()
   const style = getComputedStyle(el)
-  // A tail that takes most of the box leaves too little head to read: the plain end ellipsis.
-  if (!width || width > box.width * 0.6) return clearTail(state)
-
-  state.tail = { text: tail, width: `${width}px`, shift: '0px' }
-  el.style.setProperty('--ui-truncate-tail-width', state.tail.width)
-  el.setAttribute('data-ui-truncate-tail', tail)
-
-  // The browser drops whole characters before its ellipsis, leaving up to one character's room.
   const rtl = style.direction === 'rtl'
-  const padStart = Number.parseFloat(rtl ? style.paddingRight : style.paddingLeft)
-  const contentStart = rtl ? box.right - padStart : box.left + padStart
-  const room = el.clientWidth - padStart - width - ellipsisWidth(style)
-  const head = headEnd(el, text, contentStart, room, rtl)
-  if (head === undefined) return
-  const shift = Math.max(0, room - head)
-  state.tail.shift = `${shift}px`
-  el.style.setProperty('--ui-truncate-shift', state.tail.shift)
+  const box = el.getBoundingClientRect()
+  const look: Look = {
+    box,
+    rtl,
+    font: fontOf(style),
+    padStart: Number.parseFloat(rtl ? style.paddingRight : style.paddingLeft),
+    inner: el.clientWidth,
+  }
+  // One font and no collapsed spaces: the probe draws plain text as the element does.
+  if (rangesClip() && !el.firstElementChild && !/\s\s|[\n\t]/.test(text))
+    return {
+      font: look.font,
+      texts: [tail],
+      finish: ([width]) => readHead(state, look, tail, width!, true),
+    }
+  const width = unclipped(
+    el,
+    () => textRect(el, text.length - tail.length, text.length)?.width ?? 0,
+  )
+  return readHead(state, look, tail, width)
 }
+
+interface Look {
+  box: DOMRect
+  rtl: boolean
+  font: string
+  padStart: number
+  inner: number
+}
+
+function readHead(state: State, look: Look, tail: string, width: number, plain = false): Read {
+  const el = state.text
+  const text = el.textContent ?? ''
+  const { box, rtl, padStart } = look
+  // A tail that takes most of the box leaves too little head to read: the plain end ellipsis.
+  if (!width || width > box.width * 0.6) return () => clearTail(state)
+  // The browser drops whole characters before its ellipsis, leaving up to one character's room.
+  const contentStart = rtl ? box.right - padStart : box.left + padStart
+  const room = look.inner - padStart - width - ellipsisWidth(look.font)
+  const write = (head: number) => {
+    const placed = { text: tail, width: `${width}px`, shift: `${Math.max(0, room - head)}px` }
+    return () => {
+      state.tail = placed
+      el.style.setProperty('--ui-truncate-tail-width', placed.width)
+      el.style.setProperty('--ui-truncate-shift', placed.shift)
+      el.setAttribute(TAIL, tail)
+    }
+  }
+  if (!plain) return write(unclipped(el, () => headEnd(el, text, contentStart, room, rtl).width))
+  const found = headEnd(el, text, contentStart, room, rtl)
+  // WebKit rounds ranges to whole pixels: the probe settles the last character either way.
+  const counts = [found.count - 1, found.count, found.count + 1, found.count + 2].filter(
+    (count) => count >= 0 && count <= found.bounds.length,
+  )
+  return {
+    font: look.font,
+    texts: counts.map((count) => text.slice(0, found.bounds[count - 1] ?? 0)),
+    finish: (reach) => {
+      const fits = reach.filter((value) => value <= room)
+      // The head is among them when the first fits and the last doesn't, or is the whole text.
+      const among =
+        fits.length > 0 && (fits.length < reach.length || counts.at(-1) === found.bounds.length)
+      return write(
+        among
+          ? fits.at(-1)!
+          : unclipped(el, () => headEnd(el, text, contentStart, room, rtl).width),
+      )
+    },
+  }
+}
+
+// Places the tails of several elements: every read first, then every write. One at a time, each
+// read laid out the page again after the last one's write, on every row of a long list.
+function placeTails(list: Iterable<State>) {
+  const live = [...list].filter((state) => !state.slide && state.text.isConnected)
+  // Measured without the tails' room: taken off all at once, then each write puts its own back.
+  for (const state of live) state.text.removeAttribute(TAIL)
+  let reads = live.map(readTail)
+  // Every element's texts go to the probe together: one layout a round, however many there are.
+  while (reads.some((read) => typeof read !== 'function')) {
+    const widths = measure(reads.filter((read) => typeof read !== 'function'))
+    let next = 0
+    reads = reads.map((read) => (typeof read === 'function' ? read : read.finish(widths[next++]!)))
+  }
+  for (const write of reads) if (typeof write === 'function') write()
+}
+const placeTail = (state: State) => placeTails([state])
 
 // How far the visible head reaches from the content's start: the end of the last whole character
 // that fits in `room`, as the browser keeps them. Binary search over character boundaries.
@@ -195,22 +329,24 @@ function headEnd(el: HTMLElement, text: string, start: number, room: number, rtl
   let at = 0
   for (const char of graphemes(text)) bounds.push((at += char.length))
   const reach = (end: number) => {
-    const rect = textRange(el, 0, end)?.getBoundingClientRect()
+    const rect = textRect(el, 0, end)
     if (!rect) return Infinity
     return rtl ? start - rect.left : rect.right - start
   }
   let low = 0
   let high = bounds.length - 1
-  let best = 0
+  let width = 0
+  let count = 0
   while (low <= high) {
     const mid = (low + high) >> 1
-    const width = reach(bounds[mid]!)
-    if (width <= room) {
-      best = width
+    const reached = reach(bounds[mid]!)
+    if (reached <= room) {
+      width = reached
+      count = mid + 1
       low = mid + 1
     } else high = mid - 1
   }
-  return best
+  return { width, count, bounds }
 }
 
 function readNumber(style: CSSStyleDeclaration, name: string, fallback: number) {
@@ -285,7 +421,7 @@ function runPass(state: State) {
   // Measured at rest: where the browser put its ellipsis, so the first frame draws the same.
   const style = getComputedStyle(el)
   const rtl = style.direction === 'rtl'
-  const dots = ellipsisWidth(style)
+  const dots = ellipsisWidth(fontOf(style))
   const tail = state.tail ? Number.parseFloat(state.tail.width) : 0
   let rest = state.tail ? Number.parseFloat(state.tail.shift) : 0
   if (!state.tail) {
@@ -294,7 +430,7 @@ function runPass(state: State) {
     const padEnd = Number.parseFloat(rtl ? style.paddingLeft : style.paddingRight)
     const start = rtl ? box.right - padStart : box.left + padStart
     const room = el.clientWidth - padStart - padEnd - dots
-    const head = headEnd(el, el.textContent ?? '', start, room, rtl) ?? room
+    const head = unclipped(el, () => headEnd(el, el.textContent ?? '', start, room, rtl).width)
     rest = el.clientWidth - padStart - head - dots
   }
   // The fade as px: a registered length resolves `1em` against this element's font.
@@ -469,7 +605,10 @@ function flushMarks() {
   const inline = els.filter((el) => getComputedStyle(el).display === 'inline')
   for (const el of inline) el.setAttribute('data-ui-truncate-inline', '')
   for (const run of then) run()
+  placeTails(mounted.splice(0))
 }
+// Elements whose tails are placed once the marks are read, together.
+const mounted: State[] = []
 function mark(els: HTMLElement[], mode: string, then: () => void) {
   for (const el of els) el.setAttribute('data-ui-truncate', mode)
   if (!unchecked.size && !afterCheck.length) queueMicrotask(flushMarks)
@@ -500,7 +639,6 @@ function start(host: HTMLElement, value: TruncateValue, modifiers: Modifiers) {
     marquee,
     options: options(value),
     control: host.contains(control) || control.contains(host) ? control : host,
-    frame: 0,
     timer: undefined,
     hover: false,
     focus: false,
@@ -526,22 +664,30 @@ function start(host: HTMLElement, value: TruncateValue, modifiers: Modifiers) {
   })
   if (marquee) state.off = listen(state)
   // Its tail is measured once it is an inline block, if it is inline.
-  mark(marking, mode, () => states.get(host) === state && placeTail(state))
+  mark(marking, mode, () => states.get(host) === state && mounted.push(state))
 }
 
-// One measure per frame, however many changes arrive.
+// One measure per frame, however many changes arrive, for every element at once.
+const queued = new Set<State>()
+let queuedFrame = 0
 function queue(state: State) {
-  if (state.frame) return
-  state.frame = requestAnimationFrame(() => {
-    state.frame = 0
-    const was = state.measured
-    const el = state.text
-    // The slide was measured for another box or text: back to the ellipsis.
-    const stale =
-      was &&
-      (Math.abs(was.width - el.getBoundingClientRect().width) > 0.5 || was.text !== el.textContent)
-    if (stale) settle(state)
-    else placeTail(state)
+  queued.add(state)
+  queuedFrame ||= requestAnimationFrame(() => {
+    queuedFrame = 0
+    const list = [...queued].filter((each) => states.get(each.host) === each)
+    queued.clear()
+    // A slide measured for another box or text goes back to the ellipsis.
+    const stale = list.filter((each) => {
+      const was = each.measured
+      const el = each.text
+      return (
+        !!was &&
+        (Math.abs(was.width - el.getBoundingClientRect().width) > 0.5 ||
+          was.text !== el.textContent)
+      )
+    })
+    for (const each of stale) settle(each)
+    placeTails(list.filter((each) => !stale.includes(each)))
   })
 }
 
@@ -551,7 +697,7 @@ function stop(host: HTMLElement) {
   if (!state) return
   state.resize.disconnect()
   state.mutations.disconnect()
-  cancelAnimationFrame(state.frame)
+  queued.delete(state)
   cancel(state)
   state.off()
   if (state.slide) cancelAnimationFrame(state.slide.frame)

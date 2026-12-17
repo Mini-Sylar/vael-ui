@@ -1,6 +1,6 @@
 // v-truncate: the middle tail drawn after the ellipsis, and the marquee's slide to the end.
 import '../src/style.css'
-import { cdp, page, userEvent } from 'vitest/browser'
+import { cdp, page, server, userEvent } from 'vitest/browser'
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { defineComponent, effectScope, h, nextTick, shallowRef, withDirectives } from 'vue'
@@ -407,51 +407,57 @@ test('FileUpload keeps the end of a long file name: its version and extension', 
   })
 })
 
-test('rows a virtualized list lets go force no layout each', async () => {
-  const session = cdp() as unknown as {
-    send: (method: string, params?: object) => Promise<unknown>
-  }
-  const layouts = async () => {
-    const { metrics } = (await session.send('Performance.getMetrics')) as {
-      metrics: { name: string; value: number }[]
+// Layout counts come from Chromium's devtools protocol.
+test.runIf(server.browser === 'chromium')(
+  'rows a virtualized list lets go force no layout each',
+  async () => {
+    const session = cdp() as unknown as {
+      send: (method: string, params?: object) => Promise<unknown>
     }
-    return metrics.find((m) => m.name === 'LayoutCount')!.value
-  }
-  await session.send('Performance.enable')
-  const list = document.createElement('div')
-  list.style.width = '120px'
-  document.body.append(list)
-  const add = (i: number) => {
-    const row = document.createElement('div')
-    const text = document.createElement('span')
-    text.textContent = `${NAME} row ${i}`
-    row.append(text)
-    list.append(row)
-    const scope = effectScope()
-    const dispose = scope.run(() => vTruncateVapor(text, undefined, undefined, { marquee: true }))!
-    return { row, scope, dispose }
-  }
-  let rows = Array.from({ length: 60 }, (_, i) => add(i))
-  await frame()
-  await frame()
-  const before = await layouts()
-  for (let pass = 1; pass <= 5; pass++) {
-    const next = Array.from({ length: 60 }, (_, i) => add(pass * 60 + i))
-    await Promise.resolve()
-    // Vapor's order: a row's scope stops, then the row leaves.
-    for (const { row, scope, dispose } of rows) {
-      scope.stop()
-      dispose()
-      row.remove()
+    const layouts = async () => {
+      const { metrics } = (await session.send('Performance.getMetrics')) as {
+        metrics: { name: string; value: number }[]
+      }
+      return metrics.find((m) => m.name === 'LayoutCount')!.value
     }
-    rows = next
-    await new Promise((done) => setTimeout(done))
-  }
-  const forced = (await layouts()) - before
-  list.remove()
-  // 300 rows came and went: a layout or two per pass, not one per row (it was 300).
-  expect(forced).toBeLessThan(20)
-})
+    await session.send('Performance.enable')
+    const list = document.createElement('div')
+    list.style.width = '120px'
+    document.body.append(list)
+    const add = (i: number) => {
+      const row = document.createElement('div')
+      const text = document.createElement('span')
+      text.textContent = `${NAME} row ${i}`
+      row.append(text)
+      list.append(row)
+      const scope = effectScope()
+      const dispose = scope.run(() =>
+        vTruncateVapor(text, undefined, undefined, { marquee: true }),
+      )!
+      return { row, scope, dispose }
+    }
+    let rows = Array.from({ length: 60 }, (_, i) => add(i))
+    await frame()
+    await frame()
+    const before = await layouts()
+    for (let pass = 1; pass <= 5; pass++) {
+      const next = Array.from({ length: 60 }, (_, i) => add(pass * 60 + i))
+      await Promise.resolve()
+      // Vapor's order: a row's scope stops, then the row leaves.
+      for (const { row, scope, dispose } of rows) {
+        scope.stop()
+        dispose()
+        row.remove()
+      }
+      rows = next
+      await new Promise((done) => setTimeout(done))
+    }
+    const forced = (await layouts()) - before
+    list.remove()
+    // 300 rows came and went: a layout or two per pass, not one per row (it was 300).
+    expect(forced).toBeLessThan(20)
+  },
+)
 
 test('the crossfade paints a dimmed inner span in its own colour, not the label colour', async () => {
   const Host = defineComponent({

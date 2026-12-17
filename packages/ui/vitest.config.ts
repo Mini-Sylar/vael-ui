@@ -21,7 +21,8 @@ export default defineConfig({
     browser: {
       enabled: true,
       provider: playwright(),
-      instances: [{ browser: 'chromium' }],
+      // VITEST_BROWSER=webkit runs the suite in Safari's engine.
+      instances: [{ browser: (process.env.VITEST_BROWSER ?? 'chromium') as 'chromium' }],
       headless: true,
     },
   },
