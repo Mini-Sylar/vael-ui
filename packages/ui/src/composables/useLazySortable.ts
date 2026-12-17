@@ -119,6 +119,7 @@ export function useLazySortable(
     isValidDrop: read((e) => e.isValidDrop, true),
     isPending: read((e) => e.isPending, false),
     isForeignDropTarget: read((e) => e.isForeignDropTarget, false),
+    isForeignInvalid: read((e) => e.isForeignInvalid, false),
     draggedValues: read((e) => e.draggedValues, EMPTY),
     dropIntoValue: read((e) => e.dropIntoValue, null),
     dropTargetValue: read((e) => e.dropTargetValue, null),

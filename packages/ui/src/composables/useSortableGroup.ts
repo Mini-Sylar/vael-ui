@@ -42,7 +42,8 @@ export interface UseSortableGroupOptions {
    * `to.groupId`'s. `value` is the item's key from a Sortable, but its position from `v-draggable`.
    */
   onTransfer: (value: string | number, from: GroupDropPosition, to: GroupDropPosition) => void
-  /** Vetoes a cross-container move — e.g. a WIP limit on the target column. */
+  /** Vetoes a cross-container move — e.g. a WIP limit on the target column. Asked again whenever
+   * the target list or slot changes while dragging, and once more at the drop. */
   canDrop?: (details: GroupDropDetails) => boolean
   /** Async gate at drop time. Rejection reverts, same contract as `useSortable`'s own. */
   beforeDrop?: (details: GroupDropDetails) => boolean | Promise<boolean>
@@ -147,6 +148,9 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
   let currentIndex = 0
   let ghostBands: { value: string | number; start: number; size: number }[] = []
   let ghostSprings = new Map<string | number, SpringHandle>()
+  // canDrop's verdict on the current list and slot, and which ones it was asked about.
+  let vetoed = false
+  let askedFor = ''
 
   function reducedMotion(): boolean {
     if (toValue(options.motion) === false) return true
@@ -292,6 +296,9 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
       members.get(currentHostId)?.makeRoom(0)
     }
     currentHostId = newHostId
+    askedFor = ''
+    if (vetoed) members.get(originGroupId!)?.setValidDrop(true)
+    vetoed = false
     if (newHostId === originGroupId) {
       members.get(originGroupId!)?.onHostChange(true)
     } else {
@@ -313,6 +320,9 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
       members.get(currentHostId)?.onForeignHover(false)
       members.get(currentHostId)?.makeRoom(0)
     }
+    if (vetoed && originGroupId != null) members.get(originGroupId)?.setValidDrop(true)
+    vetoed = false
+    askedFor = ''
     originGroupId = null
     currentHostId = null
     currentIndex = 0
@@ -353,6 +363,32 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
     currentIndex = members.get(groupId)?.sourceSlot() ?? 0
   }
 
+  // Asks canDrop about the list and slot the drag is over, once per change: a refused list shows
+  // refused and opens no gap, and the dragged row shows blocked.
+  function judge(origin: GroupMemberBinding, host: GroupMemberBinding): boolean {
+    const value = origin.draggedValue()
+    const key = `${String(currentHostId)}\u0000${currentIndex}`
+    if (!options.canDrop || value == null || key === askedFor) return vetoed
+    askedFor = key
+    const refused = !options.canDrop({
+      value,
+      from: { groupId: originGroupId!, index: origin.sourceSlot() },
+      to: { groupId: currentHostId!, index: currentIndex },
+    })
+    if (refused === vetoed) return vetoed
+    vetoed = refused
+    host.onForeignHover(true, !refused)
+    origin.setValidDrop(!refused)
+    host.makeRoom(refused ? 0 : origin.draggedBlockSize())
+    return vetoed
+  }
+
+  // The gap opens at the slot, or nowhere on a refused list.
+  function showSlot(origin: GroupMemberBinding, host: GroupMemberBinding) {
+    const refused = judge(origin, host)
+    driveGhost(host, refused ? ghostBands.length : currentIndex, origin.draggedBlockSize())
+  }
+
   function __pointerMove(point: { x: number; y: number }) {
     if (originGroupId == null) return
     const hoveredId = resolveHoveredGroup(containerRects(), point)
@@ -381,7 +417,7 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
             ghostBands,
             along + contentOffset(ghostScrollEl, axis) - ghostOffsetAtFreeze,
           )
-    driveGhost(hostBinding, currentIndex, origin.draggedBlockSize())
+    showSlot(origin, hostBinding)
   }
 
   function __keyboardMove(direction: 1 | -1, kind: 'reorder' | 'transfer') {
@@ -397,7 +433,7 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
       currentIndex = hostBinding.rows().length
       if (nextHostId === originGroupId) origin.resumeOwnRows(currentIndex)
       else {
-        driveGhost(hostBinding, currentIndex, origin.draggedBlockSize())
+        showSlot(origin, hostBinding)
         positionPreviewAtGap(origin, hostBinding, currentIndex)
       }
       return
@@ -407,7 +443,7 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
     currentIndex = Math.min(Math.max(currentIndex + direction, 0), hostBinding.rows().length)
     if (currentHostId === originGroupId) origin.resumeOwnRows(currentIndex)
     else {
-      driveGhost(hostBinding, currentIndex, origin.draggedBlockSize())
+      showSlot(origin, hostBinding)
       positionPreviewAtGap(origin, hostBinding, currentIndex)
     }
   }

@@ -321,8 +321,10 @@ export interface GroupMemberBinding {
   releaseVelocity: () => number
   /** Group tells this member whether it's the one currently showing the open gap. */
   onHostChange: (isHost: boolean) => void
-  /** Group tells this member whether a drag from a sibling member is currently hovering it — origin members never get this, only foreign hosts. */
-  onForeignHover: (isHovered: boolean) => void
+  /** Group tells this member whether a drag from a sibling member is currently hovering it — origin members never get this, only foreign hosts. `valid: false`: the group's `canDrop` refused it. */
+  onForeignHover: (isHovered: boolean, valid?: boolean) => void
+  /** Group tells the origin member whether the list it's over takes the drag. */
+  setValidDrop: (valid: boolean) => void
   /** Re-drives this member's own gap at a specific index — the keyboard path has
    * no continuous pointermove to fall back on the way a live drag does. */
   resumeOwnRows: (insertionIndex: number) => void
@@ -436,6 +438,8 @@ export interface UseSortableReturn {
   isPending: Ref<boolean>
   /** `group` only: true while a drag from a sibling member is hovering this list as the drop target. Always false for the list the drag started in. */
   isForeignDropTarget: Ref<boolean>
+  /** `group` only: a sibling list's drag is over this one, and the group's `canDrop` refused it. */
+  isForeignInvalid: Ref<boolean>
   /** Every value in the dragged block — a folder carries its descendants. */
   draggedValues: Ref<ReadonlySet<string | number>>
   /** `:data-grabbed="isGrabbedValue(row.value) || undefined"` — every consumer
@@ -476,6 +480,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
   const isValidDrop = shallowRef(true)
   const isPending = shallowRef(false)
   const isForeignDropTarget = shallowRef(false)
+  const isForeignInvalid = shallowRef(false)
   const draggedValues = shallowRef<ReadonlySet<string | number>>(new Set())
   const dropIntoValue = shallowRef<string | number | null>(null)
   const dropTargetValue = shallowRef<string | number | null>(null)
@@ -2070,8 +2075,12 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
           reflowRows(destroyPreview)
         }
       },
-      onForeignHover: (isHovered) => {
-        isForeignDropTarget.value = isHovered
+      onForeignHover: (isHovered, valid = true) => {
+        isForeignDropTarget.value = isHovered && valid
+        isForeignInvalid.value = isHovered && !valid
+      },
+      setValidDrop: (valid) => {
+        isValidDrop.value = valid
       },
       resumeOwnRows: (insertionIndex) => {
         currentIndex = insertionIndex
@@ -2123,6 +2132,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     isValidDrop,
     isPending,
     isForeignDropTarget,
+    isForeignInvalid,
     announcement,
     onHandlePointerdown,
     onHandleKeydown,

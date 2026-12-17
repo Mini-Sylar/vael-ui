@@ -8,7 +8,7 @@
     :style="rootPart.style"
     :data-motion="motionOff ? 'off' : undefined"
     :data-axis="axis"
-    :data-invalid-drop="isGrabbed && !isValidDrop ? '' : undefined"
+    :data-invalid-drop="(isGrabbed && !isValidDrop) || isForeignInvalid ? '' : undefined"
     :data-settling="isSettling ? '' : undefined"
     :data-pending="isPending ? '' : undefined"
     :data-drop-target="isForeignDropTarget ? '' : undefined"
@@ -340,6 +340,7 @@ const {
   isValidDrop,
   isPending,
   isForeignDropTarget,
+  isForeignInvalid,
   announcement,
   onHandlePointerdown,
   onHandleKeydown,

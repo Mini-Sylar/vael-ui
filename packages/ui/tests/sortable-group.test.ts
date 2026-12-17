@@ -87,6 +87,54 @@ test('a group-level canDrop rejection reverts both arrays', async () => {
   expect(order(screen, 'doing-order')).toBe('c')
 })
 
+test('a group-level canDrop is asked while dragging: a refused list shows refused and opens no gap', async () => {
+  const asked: string[] = []
+  const screen = await render(SortableGroupFixture, {
+    props: {
+      canDrop: (d: { to: { groupId: string | number } }) => (
+        asked.push(String(d.to.groupId)),
+        false
+      ),
+    },
+  })
+  const [todo, doing] = screen.container.querySelectorAll<HTMLElement>('.ui-sortable')
+  const c = rowFor(screen, 'c')
+  const box = c.getBoundingClientRect()
+  const release = drag(handles(screen)[0]!, box.left + 10, box.top + 5)
+  // Moves within the same slot ask once, not once per move.
+  for (const dy of [6, 7, 8])
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        pointerId: 21,
+        clientX: box.left + 10,
+        clientY: box.top + dy,
+      }),
+    )
+  await vi.waitFor(() => expect(doing!.hasAttribute('data-invalid-drop')).toBe(true))
+  expect(asked).toEqual(['doing'])
+  expect(doing!.hasAttribute('data-drop-target')).toBe(false)
+  expect(todo!.hasAttribute('data-invalid-drop')).toBe(true)
+  await new Promise((r) => setTimeout(r, 300))
+  expect(c.style.translate || 'none').toMatch(/^(none|0px(?: 0px)?)$/)
+  release()
+  await vi.waitFor(() => expect(document.querySelector('[data-sortable-preview]')).toBeNull())
+  expect(order(screen, 'doing-order')).toBe('c')
+  expect(doing!.hasAttribute('data-invalid-drop')).toBe(false)
+  expect(todo!.hasAttribute('data-invalid-drop')).toBe(false)
+})
+
+test('a group-level canDrop that allows the list leaves it a plain drop target', async () => {
+  const screen = await render(SortableGroupFixture, { props: { canDrop: () => true } })
+  const doing = screen.container.querySelectorAll<HTMLElement>('.ui-sortable')[1]!
+  const box = rowFor(screen, 'c').getBoundingClientRect()
+  const release = drag(handles(screen)[0]!, box.left + 10, box.top + 5)
+  await vi.waitFor(() => expect(doing.hasAttribute('data-drop-target')).toBe(true))
+  expect(doing.hasAttribute('data-invalid-drop')).toBe(false)
+  release()
+  await vi.waitFor(() => expect(order(screen, 'doing-order')).toContain('a'))
+})
+
 test('a rejecting group-level beforeDrop reverts instead of throwing', async () => {
   const screen = await render(SortableGroupFixture, {
     props: { beforeDrop: () => Promise.resolve(false) },
