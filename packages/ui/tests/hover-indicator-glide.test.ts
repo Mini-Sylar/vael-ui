@@ -1,0 +1,102 @@
+import '../src/style.css'
+import { userEvent } from 'vitest/browser'
+import { expect, test } from 'vitest'
+import { render } from 'vitest-browser-vue'
+import { defineComponent, h, useTemplateRef } from 'vue'
+import { useHoverIndicator } from '../src/composables/useHoverIndicator'
+
+const List = defineComponent({
+  props: { motion: { type: Boolean, default: undefined } },
+  setup(props) {
+    const list = useTemplateRef<HTMLElement>('list')
+    const indicatorEl = useTemplateRef<HTMLElement>('indicator')
+    useHoverIndicator(list, { itemSelector: '.row', indicatorEl, motion: () => props.motion })
+    return () =>
+      h('div', { ref: 'list', style: 'position: relative; isolation: isolate; width: 200px' }, [
+        h('div', { ref: 'indicator', class: 'ui-indicator', 'aria-hidden': 'true' }),
+        ...['One', 'Two', 'Three', 'Four', 'Five'].map((label) =>
+          h('button', { class: 'row', style: 'display: block; width: 100%; height: 40px' }, label),
+        ),
+      ])
+  },
+})
+
+const frames = async (n: number) => {
+  for (let i = 0; i < n; i++) await new Promise(requestAnimationFrame)
+}
+const indicator = () => document.querySelector<HTMLElement>('.ui-indicator')!
+const row = (label: string) =>
+  [...document.querySelectorAll<HTMLElement>('.row')].find((el) => el.textContent === label)!
+const glides = () =>
+  indicator()
+    .getAnimations()
+    .filter((run) => !(run instanceof CSSTransition) && run.playState === 'running')
+const settled = async () => {
+  for (let i = 0; i < 60 && indicator().getAnimations().length; i++) await frames(1)
+}
+
+test('a glide runs as its own animation on the transition timing, and hands back the transition when it lands', async () => {
+  render(List)
+  await userEvent.hover(row('One'))
+  await frames(2)
+  await settled()
+  await userEvent.hover(row('Three'))
+  await frames(2)
+  const [run] = glides()
+  expect(run).toBeDefined()
+  const timing = run!.effect!.getTiming()
+  const css = getComputedStyle(indicator())
+  // The indicator's own CSS timing, and its translate no longer transitions underneath.
+  expect(timing.duration).toBeGreaterThan(0)
+  expect(css.transitionProperty).not.toMatch(/(^|, )translate(,|$)/)
+  expect(
+    indicator()
+      .getAnimations()
+      .some((a) => a instanceof CSSTransition),
+  ).toBe(false)
+  await settled()
+  expect(indicator().style.transitionProperty).toBe('')
+  const listTop = indicator().parentElement!.getBoundingClientRect().top
+  expect(indicator().getBoundingClientRect().top - listTop).toBeCloseTo(80, 0)
+})
+
+test('a new row mid-glide starts the glide from where the highlight shows', async () => {
+  render(List)
+  await userEvent.hover(row('One'))
+  await frames(2)
+  await settled()
+  await userEvent.hover(row('Five'))
+  await frames(3)
+  const before = glides()[0]!
+  expect(before).toBeDefined()
+  await userEvent.hover(row('Two'))
+  // The new glide's first keyframe is the old one's value on the frame it took over.
+  let next: Animation | undefined
+  for (let i = 0; i < 5 && !next; i++) {
+    await frames(1)
+    next = glides().find((run) => run !== before)
+  }
+  expect(next).toBeDefined()
+  expect(before.playState).toBe('idle')
+  const [from, to] = (next!.effect as KeyframeEffect).getKeyframes()
+  const fromY = Number.parseFloat(String(from!.translate).split(' ')[1] ?? '0')
+  expect(fromY).toBeGreaterThan(0)
+  expect(fromY).toBeLessThan(160)
+  expect(String(to!.translate)).toBe('0px 40px')
+  expect(next!.startTime).not.toBeNull()
+})
+
+test('with motion off the highlight moves at once, with no animation', async () => {
+  render(List, { props: { motion: false } })
+  await userEvent.hover(row('One'))
+  await frames(2)
+  await userEvent.hover(row('Four'))
+  await frames(2)
+  expect(
+    indicator()
+      .getAnimations()
+      .filter((a) => a.playState === 'running'),
+  ).toEqual([])
+  const listTop = indicator().parentElement!.getBoundingClientRect().top
+  expect(indicator().getBoundingClientRect().top - listTop).toBeCloseTo(120, 0)
+})
