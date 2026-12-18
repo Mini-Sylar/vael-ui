@@ -11,19 +11,22 @@ import { AUTO_SCROLL_EDGE, AUTO_SCROLL_MAX_SPEED, findScrollParent } from './sor
 
 // A drag-select band: drag across empty space in a box and everything it touches is selected. The
 // box's children are the items (the same convention as useWheel), or what `items` matches inside it,
-// by their position among them.
+// by their position among them, or by what `getKey` reads off each.
+// An item is judged in the content of whatever scrolls it, so a column that scrolls by itself keeps
+// what went past, and a row a virtual list stops drawing is remembered where it was.
+// A press on a control inside (a button, a link, a field) is the control's own.
 // A mouse or pen draws it at once; a touch has to press and hold first, so a swipe still scrolls.
 
 /** How long a touch holds still before it starts a band, in ms. */
 const HOLD = 350
 
-export interface UseDragSelectOptions {
+export interface UseDragSelectOptions<K = number> {
   /** The box you drag in. Its children are the items; one with `pointer-events: none` isn't. */
   el: ElRef<HTMLElement | null>
   /**
    * A CSS selector for the items at any depth in the box, for example the cards in a board's
-   * columns. Pressing an item doesn't start a band, and an item scrolled out of view in its column
-   * isn't selected. Default: the box's children.
+   * columns. Pressing an item doesn't start a band, and an item the band never reached in a column
+   * that scrolls isn't selected. Default: the box's children.
    */
   items?: MaybeRefOrGetter<string | undefined>
   /** Ignores the pointer. */
@@ -36,9 +39,18 @@ export interface UseDragSelectOptions {
    * `motion: false` keep it there.
    */
   spring?: MaybeRefOrGetter<boolean | Spring | SpringName | undefined>
+  /**
+   * What identifies an item, read from its element: `(el) => Number(el.dataset.id)`. `selected` then
+   * holds these. A virtual list needs it, because a row's position changes as rows are drawn and
+   * removed, and one no longer drawn stays selected while the band covers where it was. Default: the
+   * item's position.
+   */
+  getKey?: (el: Element, index: number) => K
+  /** Your own ref to keep the selection in, when it lives outside. Default: a new one. */
+  selected?: Ref<K[]>
 }
 
-export interface UseDragSelectReturn {
+export interface UseDragSelectReturn<K = number> {
   /**
    * The band, in px from the box's top left, live. Draw it inside the box (`position: absolute`,
    * `pointer-events: none`) and link its look to these with `v-animate` live values.
@@ -57,21 +69,62 @@ export interface UseDragSelectReturn {
   isDragging: Ref<boolean>
   /**
    * The selected items, by position among the box's children, or among the `items` matches in
-   * document order. Set it to select from code.
+   * document order. With `getKey`, by their keys. Set it to select from code.
    */
-  selected: Ref<number[]>
+  selected: Ref<K[]>
   /** Selects nothing. */
   clear: () => void
 }
 
-export function useDragSelect(options: UseDragSelectOptions): UseDragSelectReturn {
+// Scrolling boxes between an item and the box, and the band as their content sees it this frame.
+interface Chain {
+  els: HTMLElement[]
+  x0: number
+  y0: number
+  frame: number
+  dx: number
+  dy: number
+  hit: boolean
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+// Where a covered item was, in its chain's content.
+interface Spot {
+  l: number
+  t: number
+  r: number
+  b: number
+  chain: Chain | undefined
+  frame: number
+}
+let warned = false
+// HTML's interactive content and ARIA's widget roles: a press on one is that control's own.
+const CONTROL =
+  'a[href],button,input:not([type=hidden]),select,textarea,label,summary,[contenteditable]:not([contenteditable=false]),audio[controls],video[controls],[role=button],[role=link],[role=checkbox],[role=radio],[role=switch],[role=tab],[role=menuitem],[role=option],[role=slider],[role=textbox],[role=combobox],[role=spinbutton]'
+
+// Where a band that began at `p` starts in content that has since scrolled by `d`.
+const anchor = (p: number, lo: number, hi: number, d: number) =>
+  p < lo ? lo + Math.min(0, d) : p > hi ? hi + Math.max(0, d) : p
+const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi)
+const edgePush = (pos: number, lo: number, hi: number, start: number) =>
+  pos - lo < AUTO_SCROLL_EDGE && pos < start
+    ? -Math.min(2, 1 - (pos - lo) / AUTO_SCROLL_EDGE)
+    : hi - pos < AUTO_SCROLL_EDGE && pos > start
+      ? Math.min(2, 1 - (hi - pos) / AUTO_SCROLL_EDGE)
+      : 0
+
+export function useDragSelect<K = number>(
+  options: UseDragSelectOptions<K>,
+): UseDragSelectReturn<K> {
   const x = shallowRef(0)
   const y = shallowRef(0)
   const width = shallowRef(0)
   const height = shallowRef(0)
   const stretch = shallowRef({ x: 0, y: 0 })
   const isDragging = shallowRef(false)
-  const selected = shallowRef<number[]>([])
+  const selected = options.selected ?? (shallowRef<K[]>([]) as Ref<K[]>)
   const clickGuard = createClickGuard()
 
   let pointerId: number | null = null
@@ -81,7 +134,16 @@ export function useDragSelect(options: UseDragSelectOptions): UseDragSelectRetur
   let last = { x: 0, y: 0 }
   // Where the corner is heading: the pointer, kept inside the box.
   let aim = { x: 0, y: 0 }
-  let base: number[] = []
+  let base: K[] = []
+  let baseSet = new Set<K>()
+  // What the band covers, by key, and where each was.
+  let covered = new Map<K, Spot>()
+  let dirty = false
+  let frameId = 0
+  let count = -1
+  let rtl = false
+  // Boxes inside that scroll by themselves, found as their items are.
+  let inner: { el: HTMLElement; x: boolean; y: boolean }[] = []
   // Shift adds to what's selected, ctrl or cmd toggles, plain replaces.
   let mode: 'replace' | 'add' | 'toggle' = 'replace'
   let frame = 0
@@ -98,12 +160,16 @@ export function useDragSelect(options: UseDragSelectOptions): UseDragSelectRetur
   const sy = createSpring(0, { epsilon: 0.5 }, place)
 
   const el = () => toValue(options.el)
+  // The box's scale under a transform, so a scaled box still gets its own px.
+  const scaleOf = (box: HTMLElement, r: DOMRect) =>
+    (box.offsetWidth && r.width / box.offsetWidth) || 1
   // A point on screen, in px from the box's top left including what it has scrolled.
   function inBox(box: HTMLElement, cx: number, cy: number) {
     const r = box.getBoundingClientRect()
+    const s = scaleOf(box, r)
     return {
-      x: cx - r.left - box.clientLeft + box.scrollLeft,
-      y: cy - r.top - box.clientTop + box.scrollTop,
+      x: (cx - r.left) / s - box.clientLeft + box.scrollLeft,
+      y: (cy - r.top) / s - box.clientTop + box.scrollTop,
     }
   }
   const isItem = (node: Element) => getComputedStyle(node).pointerEvents !== 'none'
@@ -111,28 +177,49 @@ export function useDragSelect(options: UseDragSelectOptions): UseDragSelectRetur
     const match = toValue(options.items)
     return match ? [...box.querySelectorAll(match)] : [...box.children]
   }
-  // What clips each item inside the box (a column that scrolls), found once per band.
-  let clips = new WeakMap<Element, Element[]>()
-  function shown(item: Element, box: HTMLElement): DOMRect | undefined {
-    let r = item.getBoundingClientRect()
-    if (!toValue(options.items)) return r
-    let around = clips.get(item)
-    if (!around) {
-      around = []
-      for (let up = item.parentElement; up && up !== box; up = up.parentElement)
-        if (getComputedStyle(up).overflow !== 'visible') around.push(up)
-      clips.set(item, around)
+  // What scrolls or clips each item inside the box, found once per band.
+  let chainByParent = new WeakMap<Element, Chain | null>()
+  let chainByClip = new WeakMap<Element, Chain>()
+  function chainOf(item: Element, box: HTMLElement): Chain | undefined {
+    const parent = item.parentElement
+    if (!parent || parent === box) return undefined
+    let chain = chainByParent.get(parent)
+    if (chain !== undefined) return chain ?? undefined
+    const els: HTMLElement[] = []
+    let x0 = 0
+    let y0 = 0
+    for (let up: HTMLElement | null = parent; up && up !== box; up = up.parentElement) {
+      const style = getComputedStyle(up)
+      if (style.overflow === 'visible') continue
+      els.push(up)
+      x0 += up.scrollLeft
+      y0 += up.scrollTop
+      if (!inner.some((known) => known.el === up))
+        inner.push({
+          el: up,
+          x: /auto|scroll/.test(style.overflowX),
+          y: /auto|scroll/.test(style.overflowY),
+        })
     }
-    for (const clip of around) {
-      const c = clip.getBoundingClientRect()
-      const left = Math.max(r.left, c.left)
-      const top = Math.max(r.top, c.top)
-      const right = Math.min(r.right, c.right)
-      const bottom = Math.min(r.bottom, c.bottom)
-      if (right <= left || bottom <= top) return undefined
-      r = new DOMRect(left, top, right - left, bottom - top)
+    chain = els.length ? chainByClip.get(els[0]!) : null
+    if (chain === undefined) {
+      chain = {
+        els,
+        x0,
+        y0,
+        frame: 0,
+        dx: 0,
+        dy: 0,
+        hit: false,
+        left: 0,
+        top: 0,
+        right: 0,
+        bottom: 0,
+      }
+      chainByClip.set(els[0]!, chain)
     }
-    return r
+    chainByParent.set(parent, chain)
+    return chain ?? undefined
   }
 
   // Where the pointer is now, and the band's moving corner heading there (on a spring, or at once).
@@ -140,8 +227,11 @@ export function useDragSelect(options: UseDragSelectOptions): UseDragSelectRetur
     const box = el()
     if (!box) return
     const p = inBox(box, last.x, last.y)
-    const px = Math.min(Math.max(p.x, 0), box.scrollWidth)
-    const py = Math.min(Math.max(p.y, 0), box.scrollHeight)
+    // In a right-to-left box the content runs left of zero.
+    const px = rtl
+      ? clamp(p.x, box.clientWidth - box.scrollWidth, box.clientWidth)
+      : clamp(p.x, 0, box.scrollWidth)
+    const py = clamp(p.y, 0, box.scrollHeight)
     aim = { x: px, y: py }
     const spring = springNow(box)
     if (!spring) {
@@ -185,27 +275,111 @@ export function useDragSelect(options: UseDragSelectOptions): UseDragSelectRetur
     }
   }
   function select(box: HTMLElement, left: number, top: number, w: number, h: number) {
-    const hits: number[] = []
+    const frame = ++frameId
+    const right = left + w
+    const bottom = top + h
     const r = box.getBoundingClientRect()
-    const dx = r.left + box.clientLeft - box.scrollLeft
-    const dy = r.top + box.clientTop - box.scrollTop
-    itemsOf(box).forEach((child, i) => {
+    const s = scaleOf(box, r)
+    const ox = box.scrollLeft - box.clientLeft
+    const oy = box.scrollTop - box.clientTop
+    const bx = (v: number) => (v - r.left) / s + ox
+    const by = (v: number) => (v - r.top) / s + oy
+    // The band as a chain's content sees it: from where it began there to the corner, inside what shows.
+    const measure = (chain: Chain) => {
+      chain.frame = frame
+      let dx = -chain.x0
+      let dy = -chain.y0
+      let kl = -Infinity
+      let kt = -Infinity
+      let kr = Infinity
+      let kb = Infinity
+      for (const el of chain.els) {
+        dx += el.scrollLeft
+        dy += el.scrollTop
+        const c = el.getBoundingClientRect()
+        kl = Math.max(kl, bx(c.left))
+        kt = Math.max(kt, by(c.top))
+        kr = Math.min(kr, bx(c.right))
+        kb = Math.min(kb, by(c.bottom))
+      }
+      chain.dx = dx
+      chain.dy = dy
+      chain.hit = chain.els[0]!.isConnected && kl < right && kr > left && kt < bottom && kb > top
+      if (!chain.hit) return
+      const ax = anchor(from.x, kl, kr, dx)
+      const ay = anchor(from.y, kt, kb, dy)
+      const cx = clamp(sx.value, kl, kr) + dx
+      const cy = clamp(sy.value, kt, kb) + dy
+      chain.left = Math.min(ax, cx)
+      chain.right = Math.max(ax, cx)
+      chain.top = Math.min(ay, cy)
+      chain.bottom = Math.max(ay, cy)
+    }
+    const under = (spot: Spot) => {
+      const chain = spot.chain
+      if (!chain) return spot.l < right && spot.r > left && spot.t < bottom && spot.b > top
+      if (chain.frame !== frame) measure(chain)
+      return (
+        chain.hit &&
+        spot.l < chain.right &&
+        spot.r > chain.left &&
+        spot.t < chain.bottom &&
+        spot.b > chain.top
+      )
+    }
+    const getKey = options.getKey
+    const items = itemsOf(box)
+    if (process.env.NODE_ENV !== 'production' && !getKey && !warned) {
+      if (count >= 0 && items.length !== count) {
+        warned = true
+        // oxlint-disable-next-line no-console -- dev-only, stripped in production
+        console.warn(
+          '[vael-ui] useDragSelect: items were added or removed during a drag, so their positions no longer say which is which. Pass `getKey` to select them by id.',
+        )
+      }
+      count = items.length
+    }
+    const probe: Spot = { l: 0, t: 0, r: 0, b: 0, chain: undefined, frame }
+    const keys: K[] = []
+    items.forEach((child, i) => {
       if (!isItem(child)) return
-      const b = shown(child, box)
-      if (!b || (!b.width && !b.height)) return
-      const l = b.left - dx
-      const t = b.top - dy
-      if (l < left + w && l + b.width > left && t < top + h && t + b.height > top) hits.push(i)
+      const b = child.getBoundingClientRect()
+      if (!b.width && !b.height) return
+      const key = getKey ? getKey(child, i) : (i as K)
+      const chain = chainOf(child, box)
+      if (chain && chain.frame !== frame) measure(chain)
+      probe.chain = chain
+      probe.l = bx(b.left) + (chain ? chain.dx : 0)
+      probe.t = by(b.top) + (chain ? chain.dy : 0)
+      probe.r = probe.l + b.width / s
+      probe.b = probe.t + b.height / s
+      const spot = covered.get(key)
+      if (!under(probe)) {
+        if (spot) dirty = covered.delete(key)
+        return
+      }
+      keys.push(key)
+      if (spot) Object.assign(spot, probe)
+      else {
+        covered.set(key, { ...probe })
+        dirty = true
+      }
     })
+    // One no longer drawn stays while the band still covers where it was; a position can't.
+    for (const [key, spot] of covered) {
+      if (spot.frame === frame) continue
+      if (getKey && under(spot)) keys.push(key)
+      else dirty = covered.delete(key)
+    }
+    if (!dirty) return
+    dirty = false
     const next =
       mode === 'replace'
-        ? hits
+        ? keys
         : mode === 'add'
-          ? [...new Set([...base, ...hits])].sort((a, b) => a - b)
-          : [
-              ...base.filter((i) => !hits.includes(i)),
-              ...hits.filter((i) => !base.includes(i)),
-            ].sort((a, b) => a - b)
+          ? [...base, ...keys.filter((k) => !baseSet.has(k))]
+          : [...base.filter((k) => !covered.has(k)), ...keys.filter((k) => !baseSet.has(k))]
+    if (typeof next[0] === 'number') (next as number[]).sort((a, b) => a - b)
     if (next.length !== selected.value.length || next.some((v, i) => v !== selected.value[i]))
       selected.value = next
   }
@@ -215,24 +389,30 @@ export function useDragSelect(options: UseDragSelectOptions): UseDragSelectRetur
   function edgeScroll(axis: 'x' | 'y', dt: number) {
     const box = el()
     const scroller = box && findScrollParent(box, axis)
-    if (!scroller) return
-    const page = scroller === document.scrollingElement
-    const r = page
-      ? { left: 0, top: 0, width: innerWidth, height: innerHeight }
-      : scroller.getBoundingClientRect()
     const pos = axis === 'x' ? last.x : last.y
-    const lo = axis === 'x' ? r.left : r.top
-    const hi = lo + (axis === 'x' ? r.width : r.height)
+    const across = axis === 'x' ? last.y : last.x
     const start = axis === 'x' ? origin.x : origin.y
-    const push =
-      pos - lo < AUTO_SCROLL_EDGE && pos < start
-        ? -Math.min(2, 1 - (pos - lo) / AUTO_SCROLL_EDGE)
-        : hi - pos < AUTO_SCROLL_EDGE && pos > start
-          ? Math.min(2, 1 - (hi - pos) / AUTO_SCROLL_EDGE)
-          : 0
-    if (push)
-      scroller[axis === 'x' ? 'scrollLeft' : 'scrollTop'] +=
-        (push * AUTO_SCROLL_MAX_SPEED * dt) / 16.7
+    const speed = (AUTO_SCROLL_MAX_SPEED * dt) / 16.7
+    const side = axis === 'x' ? 'scrollLeft' : 'scrollTop'
+    if (scroller) {
+      const page = scroller === document.scrollingElement
+      const r = page
+        ? { left: 0, top: 0, width: innerWidth, height: innerHeight }
+        : scroller.getBoundingClientRect()
+      const lo = axis === 'x' ? r.left : r.top
+      const push = edgePush(pos, lo, lo + (axis === 'x' ? r.width : r.height), start)
+      if (push) scroller[side] += push * speed
+    }
+    // A box inside that scrolls by itself, with the pointer in line with it.
+    for (const known of inner) {
+      if (!known[axis] || !known.el.isConnected) continue
+      const r = known.el.getBoundingClientRect()
+      if (axis === 'x' ? across < r.top || across > r.bottom : across < r.left || across > r.right)
+        continue
+      const lo = axis === 'x' ? r.left : r.top
+      const push = edgePush(pos, lo, lo + (axis === 'x' ? r.width : r.height), start)
+      if (push) known.el[side] += push * speed
+    }
   }
   function tick(now: number) {
     if (!committed) return
@@ -248,17 +428,33 @@ export function useDragSelect(options: UseDragSelectOptions): UseDragSelectRetur
     const box = el()
     if (!box || toValue(options.disabled) || pointerId !== null) return
     if (event.button !== 0) return
+    const target = event.target as HTMLElement
+    // A press on a scrollbar drags the scrollbar.
+    if (
+      event.offsetX < 0 ||
+      event.offsetY < 0 ||
+      (target.clientWidth && event.offsetX > target.clientWidth) ||
+      (target.clientHeight && event.offsetY > target.clientHeight)
+    )
+      return
     // On an item, a drag is that item's own.
     const match = toValue(options.items)
-    const target = event.target as Element
     const on = match ? target.closest(match) : undefined
     if (on && box.contains(on) && isItem(on)) return
+    const control = target.closest(CONTROL)
+    if (control && control !== box && box.contains(control)) return
     if (!match)
       for (let node: Node | null = target; node && node !== box; node = node.parentNode)
         if (node.parentNode === box && isItem(node as Element)) return
     pointerId = event.pointerId
     committed = false
-    clips = new WeakMap()
+    chainByParent = new WeakMap()
+    chainByClip = new WeakMap()
+    inner = []
+    covered = new Map()
+    dirty = true
+    count = -1
+    rtl = getComputedStyle(box).direction === 'rtl'
     origin = { x: event.clientX, y: event.clientY }
     holding = event.pointerType === 'touch'
     last = { ...origin }
@@ -272,6 +468,7 @@ export function useDragSelect(options: UseDragSelectOptions): UseDragSelectRetur
     sx.jump(from.x)
     sy.jump(from.y)
     base = selected.value
+    baseSet = new Set(base)
     mode = event.shiftKey ? 'add' : event.ctrlKey || event.metaKey ? 'toggle' : 'replace'
     userSelect = box.style.userSelect
     box.style.userSelect = 'none'
@@ -279,6 +476,7 @@ export function useDragSelect(options: UseDragSelectOptions): UseDragSelectRetur
     window.addEventListener('pointerup', onPointerup)
     window.addEventListener('pointercancel', onPointerup)
     window.addEventListener('keydown', onKeydown, true)
+    window.addEventListener('blur', stop)
     if (holding) {
       // A swipe before the hold ends is a scroll. Once held, the band owns the touch.
       window.addEventListener('touchmove', holdTouch, { passive: false })
@@ -324,6 +522,7 @@ export function useDragSelect(options: UseDragSelectOptions): UseDragSelectRetur
     window.removeEventListener('pointerup', onPointerup)
     window.removeEventListener('pointercancel', onPointerup)
     window.removeEventListener('keydown', onKeydown, true)
+    window.removeEventListener('blur', stop)
     cancelAnimationFrame(frame)
     pointerId = null
     const box = el()

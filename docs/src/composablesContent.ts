@@ -1607,7 +1607,7 @@ const pz = usePanZoom({ el: useTemplateRef('box'), maxScale: 6 })
   },
   useDragSelect: {
     description:
-      "Drag across empty space in a box and everything the band touches is selected. The box's children are the items, by their position among them, so a `v-for` list needs no selectors or attributes. When the items sit deeper, such as cards in a board's columns, pass `items` a CSS selector. Shift adds to the selection, ctrl or cmd toggles, a click on empty space clears it, and Escape during a drag puts it back. Near an edge of whatever scrolls, it scrolls and the band grows with it. A mouse or a pen draws the band at once. A touch has to press and hold first, then drag, so a swipe still scrolls. It is pointer only, so pair it with checkboxes or keys for everyone else.",
+      "Drag across empty space in a box and everything the band touches is selected. The box's children are the items, by their position among them, so a `v-for` list needs no selectors or attributes. When the items sit deeper, such as cards in a board's columns, pass `items` a CSS selector. Shift adds to the selection, ctrl or cmd toggles, a click on empty space clears it, and Escape during a drag puts it back. Near an edge of whatever scrolls, a column inside the box included, it scrolls and the band grows with it. What scrolls out of view under the band stays selected. In a virtual list, pass `getKey` so rows are selected by id. A press on a control inside, such as a button, a link or a field, is the control's own. Anything else that should not start a band takes `@pointerdown.stop`. A mouse or a pen draws the band at once. A touch has to press and hold first, then drag, so a swipe still scrolls. It is pointer only, so pair it with checkboxes or keys for everyone else.",
     installNames: ['useDragSelect'],
     hasLiveDemo: true,
     params: [
@@ -1626,7 +1626,19 @@ const pz = usePanZoom({ el: useTemplateRef('box'), maxScale: 6 })
         name: 'options.items',
         type: 'MaybeRefOrGetter<string>',
         description:
-          "A CSS selector for the items at any depth in the box, for example the cards in a board's columns. Pressing an item doesn't start a band, and an item scrolled out of view in its column isn't selected. Default: the box's children.",
+          "A CSS selector for the items at any depth in the box, for example the cards in a board's columns. Pressing an item doesn't start a band, and an item the band never reached in a column that scrolls isn't selected. Default: the box's children.",
+      },
+      {
+        name: 'options.getKey',
+        type: '(el: Element, index: number) => K',
+        description:
+          "What identifies an item, read from its element: `(el) => Number(el.dataset.id)`. `selected` then holds these, typed as you return them. A virtual list needs it, because a row's position changes as rows are drawn and removed, and a row no longer drawn stays selected while the band covers where it was. A jump past rows that were never drawn, such as Page Down during a drag, can't select them. Default: the item's position.",
+      },
+      {
+        name: 'options.selected',
+        type: 'Ref<K[]>',
+        description:
+          'Your own ref to keep the selection in, when it lives outside, such as one checkboxes also write. Default: a new one.',
       },
       {
         name: 'options.spring',
@@ -1656,9 +1668,9 @@ const pz = usePanZoom({ el: useTemplateRef('box'), maxScale: 6 })
       },
       {
         name: 'selected',
-        type: 'Ref<number[]>',
+        type: 'Ref<K[]>',
         description:
-          "The selected items, by position among the box's children, or among the `items` matches in document order. Set it to select from code.",
+          "The selected items, by position among the box's children, or among the `items` matches in document order. With `getKey`, by their keys. Set it to select from code.",
       },
       {
         name: 'clear()',

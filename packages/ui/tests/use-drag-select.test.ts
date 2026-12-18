@@ -1,7 +1,7 @@
 // useDragSelect: a band across empty space selects what it touches, the modifiers combine, and an
 // elastic band trails the pointer yet selects only what it covers.
 import { effectScope, shallowRef, watch } from 'vue'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { useDragSelect } from '../src/composables/useDragSelect'
 import type { UseDragSelectOptions, UseDragSelectReturn } from '../src/composables/useDragSelect'
 
@@ -307,4 +307,164 @@ test('a click while an elastic band is still settling ends that band', async () 
   await new Promise((resolve) => setTimeout(resolve, 600))
   expect(select.isDragging.value).toBe(false)
   expect(select.selected.value).toEqual([])
+})
+
+const frames = (n: number) =>
+  new Promise<void>((resolve) => {
+    const step = () => (n-- ? requestAnimationFrame(step) : resolve())
+    step()
+  })
+
+test('a column that scrolls by itself keeps what went past, and lets go of what the band leaves', () => {
+  const { box, select } = board()
+  const column = box.querySelector('section')!
+  const at = (x: number, y: number) => {
+    const r = box.getBoundingClientRect()
+    return { clientX: r.left + x, clientY: r.top + y, bubbles: true, pointerId: 1, button: 0 }
+  }
+  box.dispatchEvent(new PointerEvent('pointerdown', at(5, 25)))
+  window.dispatchEvent(new PointerEvent('pointermove', at(60, 100)))
+  expect(select.selected.value).toEqual([0, 1])
+  // The column scrolls a card's height: card 0 is out of view, card 2 comes under the band.
+  column.scrollTop = 60
+  window.dispatchEvent(new PointerEvent('pointermove', at(60, 100)))
+  expect(select.selected.value).toEqual([0, 1, 2])
+  // Back up: card 2 is in view and no longer covered; card 0, out of view, still is.
+  window.dispatchEvent(new PointerEvent('pointermove', at(60, 30)))
+  expect(select.selected.value).toEqual([0, 1])
+  window.dispatchEvent(new PointerEvent('pointerup', at(60, 30)))
+})
+
+test('near the edge of a column that scrolls by itself, that column scrolls', async () => {
+  const { box, select } = board()
+  const column = box.querySelector('section')!
+  const at = (x: number, y: number) => {
+    const r = box.getBoundingClientRect()
+    return { clientX: r.left + x, clientY: r.top + y, bubbles: true, pointerId: 1, button: 0 }
+  }
+  box.dispatchEvent(new PointerEvent('pointerdown', at(5, 25)))
+  window.dispatchEvent(new PointerEvent('pointermove', at(60, 148)))
+  await frames(30)
+  expect(column.scrollTop).toBe(column.scrollHeight - column.clientHeight)
+  expect(select.selected.value).toEqual([0, 1, 2, 3])
+  window.dispatchEvent(new PointerEvent('pointerup', at(60, 148)))
+})
+
+test('getKey: selected holds your ids, typed as you return them, and the modifiers work on them', () => {
+  const selected = shallowRef<number[]>([])
+  const { box, select, drag } = setup({
+    getKey: (el) => Number((el as HTMLElement).dataset.id),
+    selected,
+  })
+  ;[...box.children].forEach((card, i) => ((card as HTMLElement).dataset.id = String(100 + i)))
+  drag([5, 5], [100, 50])
+  expect(select.selected).toBe(selected)
+  expect(selected.value).toEqual([100, 101])
+  // Set from outside, then ctrl toggles against it.
+  selected.value = [101, 103]
+  drag([5, 5], [100, 50], { ctrlKey: true })
+  expect(selected.value).toEqual([100, 103])
+})
+
+// A list that draws only some rows: 30 px rows placed by `top`, removed as a virtual list would.
+function virtual(withKey = true) {
+  const box = document.createElement('div')
+  box.style.cssText = 'position: relative; width: 200px; height: 150px; margin: 20px'
+  for (let i = 0; i < 5; i++) {
+    const row = document.createElement('div')
+    row.dataset.id = `r${i}`
+    row.style.cssText = `position: absolute; left: 20px; top: ${i * 30}px; width: 100px; height: 30px`
+    box.append(row)
+  }
+  document.body.append(box)
+  let select!: UseDragSelectReturn<string>
+  const scope = effectScope()
+  scopes.push(scope)
+  scope.run(() => {
+    select = useDragSelect<string>({
+      el: shallowRef(box),
+      getKey: withKey ? (el) => (el as HTMLElement).dataset.id! : undefined,
+    })
+  })
+  const at = (x: number, y: number) => {
+    const r = box.getBoundingClientRect()
+    return { clientX: r.left + x, clientY: r.top + y, bubbles: true, pointerId: 1, button: 0 }
+  }
+  return { box, select, at }
+}
+
+test('a row a virtual list stops drawing stays selected while the band covers where it was', () => {
+  const { box, select, at } = virtual()
+  box.dispatchEvent(new PointerEvent('pointerdown', at(150, 100)))
+  window.dispatchEvent(new PointerEvent('pointermove', at(60, 5)))
+  expect(select.selected.value).toEqual(['r0', 'r1', 'r2', 'r3'])
+  box.querySelector('[data-id="r0"]')!.remove()
+  window.dispatchEvent(new PointerEvent('pointermove', at(60, 6)))
+  expect(select.selected.value).toEqual(['r0', 'r1', 'r2', 'r3'])
+  // The band pulls back off where r0 was.
+  window.dispatchEvent(new PointerEvent('pointermove', at(60, 45)))
+  expect(select.selected.value).toEqual(['r1', 'r2', 'r3'])
+  window.dispatchEvent(new PointerEvent('pointerup', at(60, 45)))
+})
+
+test('without getKey, rows removed during a drag warn once that positions cannot say which is which', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const { box, at } = virtual(false)
+  box.dispatchEvent(new PointerEvent('pointerdown', at(150, 100)))
+  window.dispatchEvent(new PointerEvent('pointermove', at(60, 5)))
+  box.firstElementChild!.remove()
+  window.dispatchEvent(new PointerEvent('pointermove', at(60, 6)))
+  window.dispatchEvent(new PointerEvent('pointermove', at(60, 7)))
+  expect(warn).toHaveBeenCalledTimes(1)
+  expect(warn.mock.calls[0]![0]).toContain('getKey')
+  window.dispatchEvent(new PointerEvent('pointerup', at(60, 7)))
+  warn.mockRestore()
+})
+
+test('a scaled box: the band is in the box’s own px and still selects what it covers', () => {
+  const { box, select, drag } = setup()
+  box.style.transform = 'scale(0.5)'
+  box.style.transformOrigin = '0 0'
+  drag([2.5, 2.5], [50, 25])
+  expect(select.selected.value).toEqual([0, 1])
+  expect(select.x.value).toBeCloseTo(5)
+  expect(select.width.value).toBeCloseTo(95)
+})
+
+test('the window losing focus ends the band, and the next press starts a new one', () => {
+  const { box, select, at, fire, drag } = setup()
+  fire('pointerdown', box, at(5, 5))
+  fire('pointermove', window, at(100, 50))
+  window.dispatchEvent(new Event('blur'))
+  expect(select.isDragging.value).toBe(false)
+  expect(select.selected.value).toEqual([0, 1])
+  drag([195, 5], [230, 50])
+  expect(select.selected.value).toEqual([3])
+})
+
+test('a press on the box’s border or scrollbar is not a band', () => {
+  const { box, select, at, fire } = setup()
+  box.style.border = '10px solid'
+  fire('pointerdown', box, at(3, 3))
+  fire('pointermove', window, at(120, 70))
+  expect(select.isDragging.value).toBe(false)
+  fire('pointerup', window, at(120, 70))
+})
+
+test('a press on a control inside the box is the control’s own, its empty space still starts a band', () => {
+  const { box, select, drag } = board()
+  const column = box.querySelector('ul')!
+  for (const control of ['button', 'a', 'input', 'span']) {
+    const el = document.createElement(control)
+    if (control === 'a') el.setAttribute('href', '#')
+    if (control === 'span') el.setAttribute('role', 'button')
+    el.style.cssText = 'display: block; height: 20px'
+    column.prepend(el)
+    drag(el, [30, 30], [180, 140])
+    expect(select.isDragging.value).toBe(false)
+    expect(select.selected.value).toEqual([])
+    el.remove()
+  }
+  drag(box, [5, 5], [180, 90])
+  expect(select.selected.value).toEqual([0, 1, 4, 5])
 })
