@@ -60,8 +60,11 @@
         @keydown="onHeaderKeydown(col, $event)"
       >
         <div
-          class="ui-datatable-th-inner"
-          :class="{ 'ui-datatable-th-inner--draggable': isColumnReorderable(col) }"
+          :class="[
+            thInnerPart.class,
+            isColumnReorderable(col) && 'ui-datatable-th-inner--draggable',
+          ]"
+          :style="thInnerPart.style"
         >
           <span
             v-if="isColumnReorderable(col)"
@@ -88,7 +91,9 @@
             :aria-keyshortcuts="isColumnReorderable(col) ? MOVE_KEYS : undefined"
             @click="onToggleSort(col.field)"
           >
-            <span class="ui-datatable-th-label">{{ col.label ?? String(col.field) }}</span>
+            <span :class="thLabelPart.class" :style="thLabelPart.style">{{
+              col.label ?? String(col.field)
+            }}</span>
             <span
               :class="sortChevronPart.class"
               :style="sortChevronPart.style"
@@ -106,7 +111,9 @@
               </svg>
             </span>
           </button>
-          <span v-else class="ui-datatable-th-label">{{ col.label ?? String(col.field) }}</span>
+          <span v-else :class="thLabelPart.class" :style="thLabelPart.style">{{
+            col.label ?? String(col.field)
+          }}</span>
         </div>
         <span
           v-if="isColumnResizable(col)"
@@ -169,6 +176,8 @@ const props = defineProps<{
   ui?: Partial<{
     thead: UiPartValue
     th: UiPartValue
+    thInner: UiPartValue
+    thLabel: UiPartValue
     sortButton: UiPartValue
     sortChevron: UiPartValue
     grip: UiPartValue
@@ -194,6 +203,8 @@ const sortButtonPart = computed(() =>
 const sortChevronPart = computed(() =>
   resolveUiPart(cx, props.ui?.sortChevron, 'ui-datatable-sort-chevron'),
 )
+const thInnerPart = computed(() => resolveUiPart(cx, props.ui?.thInner, 'ui-datatable-th-inner'))
+const thLabelPart = computed(() => resolveUiPart(cx, props.ui?.thLabel, 'ui-datatable-th-label'))
 const gripPart = computed(() => resolveUiPart(cx, props.ui?.grip, 'ui-datatable-th-grip'))
 const resizeHandlePart = computed(() =>
   resolveUiPart(cx, props.ui?.resizeHandle, 'ui-datatable-resize-handle'),

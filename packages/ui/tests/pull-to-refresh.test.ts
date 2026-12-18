@@ -1,7 +1,8 @@
 import '../src/style.css'
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { nextTick } from 'vue'
+import { h, nextTick } from 'vue'
+import PullToRefresh from '../src/components/PullToRefresh/PullToRefresh.vue'
 import PullToRefreshFixture from './fixtures/PullToRefreshFixture.vue'
 
 /**
@@ -301,4 +302,18 @@ test('a pull moves the content by transform: no layout writes, the zone stays on
   const gapTop = root().getBoundingClientRect().top
   expect((box.top + box.bottom) / 2 - gapTop).toBeCloseTo(25, 0)
   g.end(70)
+})
+
+test('ui.track reaches the box around the content, beside its own slide', async () => {
+  const screen = await render(PullToRefresh, {
+    props: {
+      onRefresh: () => {},
+      ui: { track: { class: 'my-track', style: { display: 'flex' } } },
+    },
+    slots: { default: () => h('p', 'content') },
+  })
+  const track = screen.container.querySelector<HTMLElement>('.ui-pull-to-refresh-track')!
+  expect(track.classList.contains('my-track')).toBe(true)
+  expect(getComputedStyle(track).display).toBe('flex')
+  expect(track.textContent).toBe('content')
 })

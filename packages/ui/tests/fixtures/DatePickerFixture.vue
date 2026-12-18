@@ -15,6 +15,7 @@
     :show-time="showTime"
     :time-only="timeOnly"
     :hour-format="hourFormat"
+    :ui="ui"
     :minute-step="minuteStep"
     :close-on-select="closeOnSelect"
     locale="en-US"
@@ -59,6 +60,7 @@ const props = withDefaults(
     hourFormat?: '12' | '24'
     minuteStep?: number
     closeOnSelect?: boolean
+    ui?: { timeField?: string; ampm?: string }
   }>(),
   {
     selectionMode: 'single',
@@ -68,6 +70,7 @@ const props = withDefaults(
     disabledDates: undefined,
     disabled: false,
     initialValue: undefined,
+    ui: undefined,
     showButtonBar: false,
     customFooter: false,
     customDay: false,

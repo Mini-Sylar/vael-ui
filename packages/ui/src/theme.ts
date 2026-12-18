@@ -326,6 +326,7 @@ interface UiThemeBase {
       item: UiPartValue
       header: UiPartValue
       trigger: UiPartValue
+      title: UiPartValue
       panel: UiPartValue
       body: UiPartValue
       chevron: UiPartValue
@@ -354,6 +355,7 @@ interface UiThemeBase {
       bubble: UiPartValue
       label: UiPartValue
       arrow: UiPartValue
+      track: UiPartValue
     }>
   }
   popover?: { ui?: Partial<{ positioner: UiPartValue; panel: UiPartValue; body: UiPartValue }> }
@@ -429,6 +431,7 @@ interface UiThemeBase {
       groupLabel: UiPartValue
       empty: UiPartValue
       footer: UiPartValue
+      optionLabel: UiPartValue
       start: UiPartValue
       end: UiPartValue
       clear: UiPartValue
@@ -449,6 +452,7 @@ interface UiThemeBase {
       groupLabel: UiPartValue
       empty: UiPartValue
       footer: UiPartValue
+      optionLabel: UiPartValue
       clear: UiPartValue
       chevron: UiPartValue
       createIcon: UiPartValue
@@ -537,6 +541,8 @@ interface UiThemeBase {
       grid: UiPartValue
       cell: UiPartValue
       time: UiPartValue
+      timeField: UiPartValue
+      ampm: UiPartValue
       footer: UiPartValue
       icon: UiPartValue
     }>
@@ -614,6 +620,8 @@ interface UiThemeBase {
       table: UiPartValue
       thead: UiPartValue
       th: UiPartValue
+      thInner: UiPartValue
+      thLabel: UiPartValue
       sortButton: UiPartValue
       sortChevron: UiPartValue
       grip: UiPartValue
@@ -625,6 +633,7 @@ interface UiThemeBase {
       expansionContent: UiPartValue
       expandChevron: UiPartValue
       footer: UiPartValue
+      headScroll: UiPartValue
     }>
   }
 }

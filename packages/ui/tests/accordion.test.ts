@@ -216,3 +216,20 @@ test('exposes the built-in chevron, and null when #trigger replaces it', async (
   expect(items.a!.chevronEl!.classList.contains('ui-accordion-chevron')).toBe(true)
   expect(items.b?.chevronEl).toBeNull()
 })
+
+test('ui.title reaches the title text inside the trigger', async () => {
+  const screen = await render(() =>
+    h(Accordion, null, {
+      default: () => [
+        h(
+          AccordionItem,
+          { value: 'a', title: 'Shipping', ui: { title: 'my-title' } },
+          { default: () => 'Body' },
+        ),
+      ],
+    }),
+  )
+  await expect
+    .element(screen.getByText('Shipping'))
+    .toHaveClass('ui-accordion-trigger-title', 'my-title')
+})

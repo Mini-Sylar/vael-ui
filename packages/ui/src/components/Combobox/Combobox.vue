@@ -520,6 +520,8 @@ const rawProps = withDefaults(
         groupLabel: UiPartValue
         empty: UiPartValue
         footer: UiPartValue
+        /** The label inside each option, when you don't fill `#item`. The tick is the option's `::after`. */
+        optionLabel: UiPartValue
         /** The clear button. */
         clear: UiPartValue
         /** The chevron at the end of the field. */
@@ -980,6 +982,7 @@ const listUi = computed(() => {
     empty: ui?.empty,
     group: ui?.group,
     groupLabel: ui?.groupLabel,
+    optionLabel: ui?.optionLabel,
   }
 })
 

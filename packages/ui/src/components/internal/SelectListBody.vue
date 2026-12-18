@@ -87,7 +87,9 @@
               :selected="isSelected(items[index])"
               :group="section.group"
             >
-              <span class="ui-select-option-label">{{ getLabel(items[index]) }}</span>
+              <span :class="optionLabelPart.class" :style="optionLabelPart.style">{{
+                getLabel(items[index])
+              }}</span>
               <BaseTransition v-bind="transitionProps({ name: 'ui-tick' })">
                 <svg
                   v-if="isSelected(items[index])"
@@ -131,7 +133,9 @@
                 : optionPart.style
             "
           >
-            <span class="ui-select-option-label">{{ getLabel(items[index]) }}</span>
+            <span :class="optionLabelPart.class" :style="optionLabelPart.style">{{
+              getLabel(items[index])
+            }}</span>
           </div>
         </template>
       </div>
@@ -255,6 +259,7 @@ const props = defineProps<{
     empty: UiPartValue
     group: UiPartValue
     groupLabel: UiPartValue
+    optionLabel: UiPartValue
   }>
 }>()
 
@@ -265,6 +270,10 @@ const emptyPart = computed(() => resolveUiPart(cx, props.ui?.empty, 'ui-select-e
 const groupPart = computed(() => resolveUiPart(cx, props.ui?.group, 'ui-select-group'))
 const groupLabelPart = computed(() =>
   resolveUiPart(cx, props.ui?.groupLabel, 'ui-select-group-label'),
+)
+
+const optionLabelPart = computed(() =>
+  resolveUiPart(cx, props.ui?.optionLabel, 'ui-select-option-label'),
 )
 
 const windowed = computed(() => !!props.windowed && !props.sections)

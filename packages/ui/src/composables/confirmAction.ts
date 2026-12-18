@@ -4,6 +4,7 @@ import Button from '../components/Button/Button.vue'
 import type { ButtonVariant } from '../components/Button/Button.vue'
 import type { DialogProps } from '../components/Dialog/Dialog.vue'
 import type { PopoverProps } from '../components/Popover/Popover.vue'
+import type { UiPartValue } from '../classes'
 import ConfirmDialogFooter from '../components/internal/ConfirmDialogFooter.vue'
 import ConfirmPopoverBody from '../components/internal/ConfirmPopoverBody.vue'
 import ConfirmEmptyBody from '../components/internal/ConfirmEmptyBody.vue'
@@ -38,10 +39,13 @@ export type ConfirmActionOptions =
   | (ConfirmActionBase &
       Omit<Partial<DialogProps>, 'title' | 'description'> & { surface?: 'dialog' })
   | (ConfirmActionBase &
-      Omit<Partial<PopoverProps>, 'triggerEl'> & {
+      Omit<Partial<PopoverProps>, 'triggerEl' | 'ui'> & {
         surface: 'popover'
         /** Anchors the popover — same contract as `openPopover`'s own `triggerEl`. */
         triggerEl: TriggerRef
+        /** Popover's parts, plus the `title`, `description` and `footer` (the buttons), named as on the dialog. */
+        ui?: PopoverProps['ui'] &
+          Partial<{ title: UiPartValue; description: UiPartValue; footer: UiPartValue }>
       })
 
 export interface ConfirmActionHandle {
@@ -100,12 +104,14 @@ export function confirmAction(options: ConfirmActionOptions): ConfirmActionHandl
   }
 
   if (options.surface === 'popover') {
-    const { triggerEl, ...popoverProps } = rest as Omit<
+    const { triggerEl, ui, ...popoverProps } = rest as Omit<
       Extract<ConfirmActionOptions, { surface: 'popover' }>,
       keyof ConfirmActionBase | 'surface'
     >
+    const { title: titleUi, description: descriptionUi, footer: footerUi, ...popoverUi } = ui ?? {}
     return openPopover(ConfirmPopoverBody, {
       ...popoverProps,
+      ui: popoverUi,
       onOpenChange,
       triggerEl,
       props: {
@@ -121,6 +127,7 @@ export function confirmAction(options: ConfirmActionOptions): ConfirmActionHandl
         onConfirmAction: confirm,
         onCancelAction: onCancel,
         onErrorAction: onError,
+        ui: { title: titleUi, description: descriptionUi, footer: footerUi },
       },
     })
   }

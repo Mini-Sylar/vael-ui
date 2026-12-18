@@ -102,6 +102,17 @@ test('popover: anchors to triggerEl, renders title, Cancel closes and resolves f
   await expect.element(screen.getByTestId('result')).toHaveTextContent('false')
 })
 
+test('popover: ui reaches the title, description and buttons, and Popover keeps its own parts', async () => {
+  const screen = await render(ConfirmActionFixture)
+  await screen.getByTestId('open-popover-sync').click()
+
+  await expect.element(page.getByText('Remove tag?')).toHaveClass('my-title')
+  await expect.element(page.getByText('It stays on past entries.')).toHaveClass('my-description')
+  const footer = page.getByRole('button', { name: 'Cancel' }).element().parentElement!
+  expect(footer.classList).toContain('my-footer')
+  expect(footer.closest('.my-panel')).not.toBeNull()
+})
+
 test('popover: Confirm with no onConfirm closes immediately and resolves true', async () => {
   const screen = await render(ConfirmActionFixture)
   await screen.getByTestId('open-popover-sync').click()

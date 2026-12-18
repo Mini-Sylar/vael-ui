@@ -52,7 +52,7 @@
         </div>
       </div>
     </div>
-    <div class="ui-pull-to-refresh-track" :style="trackStyle"><slot /></div>
+    <div :class="uiParts.track.class" :style="[uiParts.track.style, trackStyle]"><slot /></div>
     <!-- Always mounted: a live region created on demand isn't reliably read out. -->
     <span class="ui-pull-to-refresh-status" role="status" aria-live="polite">{{ statusText }}</span>
   </div>
@@ -87,6 +87,8 @@ export interface PullToRefreshProps {
     label: UiPartValue
     /** The arrow in the bubble, turning as you pull. */
     arrow: UiPartValue
+    /** The box around your content, which slides down as you pull. */
+    track: UiPartValue
   }>
 }
 </script>
@@ -184,6 +186,7 @@ const uiParts = computed(() => {
     bubble: resolveUiPart(cx, ui?.bubble, 'ui-pull-to-refresh-bubble'),
     label: resolveUiPart(cx, ui?.label, 'ui-pull-to-refresh-label'),
     arrow: resolveUiPart(cx, ui?.arrow, 'ui-pull-to-refresh-arrow'),
+    track: resolveUiPart(cx, ui?.track, 'ui-pull-to-refresh-track'),
   }
 })
 

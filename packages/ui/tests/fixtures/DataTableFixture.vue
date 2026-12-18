@@ -145,6 +145,9 @@ const props = withDefaults(
       expansionRow: UiPartValue
       expansionContent: UiPartValue
       footer: UiPartValue
+      headScroll: UiPartValue
+      thInner: UiPartValue
+      thLabel: UiPartValue
     }>
   }>(),
   {

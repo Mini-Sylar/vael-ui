@@ -145,6 +145,8 @@
           >
             <TimeField
               ref="hourFieldRef"
+              :class="uiParts.timeField.class"
+              :style="uiParts.timeField.style"
               v-model="hourDisplay"
               :min="resolvedHour12 ? 1 : 0"
               :max="resolvedHour12 ? 12 : 23"
@@ -157,6 +159,8 @@
             <span class="ui-date-picker-time-sep" aria-hidden="true">:</span>
             <TimeField
               ref="minuteFieldRef"
+              :class="uiParts.timeField.class"
+              :style="uiParts.timeField.style"
               v-model="minuteValue"
               :min="0"
               :max="59"
@@ -168,7 +172,8 @@
             />
             <SelectButton
               v-if="resolvedHour12"
-              class="ui-date-picker-ampm"
+              :class="uiParts.ampm.class"
+              :style="uiParts.ampm.style"
               size="sm"
               :items="ampmItems"
               :model-value="isPM ? 'PM' : 'AM'"
@@ -448,6 +453,10 @@ const rawProps = withDefaults(
         grid: UiPartValue
         cell: UiPartValue
         time: UiPartValue
+        /** The hour and the minute boxes in `time`, each with its own steppers. */
+        timeField: UiPartValue
+        /** The AM / PM switch in `time`, when the hour is 12-hour. */
+        ampm: UiPartValue
         footer: UiPartValue
         /** The calendar button at the end of the field. */
         icon: UiPartValue
@@ -1021,6 +1030,8 @@ const uiParts = computed(() => {
     panel: resolveUiPart(cx, ui?.panel, 'ui-select-panel', 'ui-date-picker-panel'),
     footer: resolveUiPart(cx, ui?.footer, 'ui-select-footer', 'ui-date-picker-footer'),
     time: resolveUiPart(cx, ui?.time, 'ui-date-picker-time'),
+    timeField: resolveUiPart(cx, ui?.timeField),
+    ampm: resolveUiPart(cx, ui?.ampm, 'ui-date-picker-ampm'),
     icon: resolveUiPart(cx, ui?.icon, 'ui-date-picker-icon'),
   }
 })

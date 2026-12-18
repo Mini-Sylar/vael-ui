@@ -78,6 +78,9 @@ async function renderTable(props: {
     expansionRow: UiPartValue
     expansionContent: UiPartValue
     footer: UiPartValue
+    headScroll: UiPartValue
+    thInner: UiPartValue
+    thLabel: UiPartValue
   }>
 }) {
   // Vue Test Utils auto-stubs transition-group by default (a <transition-group-stub>
@@ -1586,4 +1589,29 @@ test('without an expander column the toggle keeps a column of its own', async ()
     expect(screen.container.querySelector('.ui-datatable-td--expand')).not.toBeNull(),
   )
   expect(screen.container.querySelector('.ui-datatable-cell-expander')).toBeNull()
+})
+
+test('ui.headScroll reaches the header strip of a scrolling table', async () => {
+  const screen = await renderTable({
+    rowCount: 5,
+    scrollHeight: '160px',
+    ui: { headScroll: { class: 'my-head', style: { background: 'rgb(1, 2, 3)' } } },
+  })
+  const head = screen.container.querySelector<HTMLElement>('.ui-datatable-head-scroll')!
+  expect(head.classList.contains('my-head')).toBe(true)
+  expect(getComputedStyle(head).backgroundColor).toBe('rgb(1, 2, 3)')
+  // Its own padding (the body's scrollbar width) still lands beside yours.
+  expect(head.style.paddingInlineEnd).toMatch(/px$/)
+})
+
+test('ui.thInner and ui.thLabel reach each header cell, sortable or not', async () => {
+  const screen = await renderTable({
+    rowCount: 2,
+    ui: { thInner: 'my-inner', thLabel: 'my-label' },
+  })
+  const inners = screen.container.querySelectorAll('.ui-datatable-th-inner')
+  const labels = screen.container.querySelectorAll('.ui-datatable-th-label')
+  expect(inners.length).toBeGreaterThan(0)
+  expect([...inners].every((el) => el.classList.contains('my-inner'))).toBe(true)
+  expect([...labels].every((el) => el.classList.contains('my-label'))).toBe(true)
 })

@@ -27,9 +27,9 @@
           ref="headScrollEl"
           role="rowgroup"
           v-scroll-mask="scrollFade ? 'x' : false"
-          class="ui-datatable-head-scroll"
+          :class="uiParts.headScroll.class"
           :data-frozen="frozenColumns > 0 || undefined"
-          :style="{ paddingInlineEnd: `${scrollbarWidth}px` }"
+          :style="[uiParts.headScroll.style, { paddingInlineEnd: `${scrollbarWidth}px` }]"
         >
           <!-- Head and body are separate <table>s, so ARIA roles rebuild one table across them. -->
           <table
@@ -261,6 +261,10 @@ const rawProps = withDefaults(
         table: UiPartValue
         thead: UiPartValue
         th: UiPartValue
+        /** The box inside each header cell that lines up its label, sort button and grip. */
+        thInner: UiPartValue
+        /** Each header's label text. */
+        thLabel: UiPartValue
         sortButton: UiPartValue
         /** The sort direction chevron inside a sortable header. */
         sortChevron: UiPartValue
@@ -274,6 +278,8 @@ const rawProps = withDefaults(
         /** The chevron on a row's expand button. */
         expandChevron: UiPartValue
         footer: UiPartValue
+        /** The strip that holds the header with `scrollHeight` set, scrolling with the body. */
+        headScroll: UiPartValue
       }>
     } & {
       /** Current page, 1-based. Only used when `rows` is set; DataTable clamps it to the page count. @default 1 */
@@ -729,6 +735,7 @@ const uiParts = computed(() => {
   return {
     toolbar: resolveUiPart(cx, ui?.toolbar, 'ui-datatable-toolbar'),
     footer: resolveUiPart(cx, ui?.footer, 'ui-datatable-footer'),
+    headScroll: resolveUiPart(cx, ui?.headScroll, 'ui-datatable-head-scroll'),
   }
 })
 function tablePart(...extra: (string | false | undefined)[]) {
@@ -1215,6 +1222,8 @@ const headProps = computed(() => ({
   ui: {
     thead: themedUi()?.thead,
     th: themedUi()?.th,
+    thInner: themedUi()?.thInner,
+    thLabel: themedUi()?.thLabel,
     sortButton: themedUi()?.sortButton,
     sortChevron: themedUi()?.sortChevron,
     grip: themedUi()?.grip,
