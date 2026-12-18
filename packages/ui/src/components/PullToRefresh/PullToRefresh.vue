@@ -69,7 +69,10 @@ export interface PullToRefreshProps {
   threshold?: number
   /** Maximum pull distance in pixels; the pull stops growing past it. */
   maxPull?: number
-  /** Existing scroll container to detect pulls on. Unset, the root itself scrolls. */
+  /**
+   * Existing scroll container to detect pulls on. Unset, the root itself scrolls. Boxes inside that
+   * scroll on their own need nothing: a pull starts only when every box under the finger is at its top.
+   */
   scrollEl?: HTMLElement | { el: HTMLElement | null } | null
   /**
    * How it moves: its appearance (`{ initial: { indicator: { opacity: 0 } } }`) and its states
