@@ -1,3 +1,4 @@
+import type { UiPartValue } from '../../../classes'
 // What a chart type outside bars, lines, areas and pies provides: Chart draws, moves and themes
 // the marks; a family turns its `chart` object into a TanStack definition and its tooltip.
 import type { ChartDefinition, ChartPoint } from '@tanstack/charts'
@@ -15,6 +16,8 @@ export interface ChartSeries<T> {
    * and its row, such as `(v) => (v < 0 ? 'danger' : 'success')`. @default the next chart colour
    */
   color?: string | ((value: number, row: T) => string | undefined)
+  /** Class and style for this series' own marks, by part: `{ line: { style: { strokeDasharray: '4 4' } } }`. */
+  ui?: Partial<{ bar: UiPartValue; line: UiPartValue; area: UiPartValue; dot: UiPartValue }>
 }
 
 /** What every chart type shares. */

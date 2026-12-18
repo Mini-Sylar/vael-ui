@@ -376,6 +376,37 @@ test('a series you dash in CSS keeps its dashes through the entrance', async () 
   host.remove()
 })
 
+test('a series ui styles only that series, and its dashes survive the entrance', async () => {
+  const host = document.createElement('div')
+  host.style.width = '480px'
+  document.body.append(host)
+  render(
+    () =>
+      h(Chart, {
+        chart: {
+          type: 'line',
+          data: week,
+          x: 'day',
+          y: [
+            'suites',
+            { key: 'doubles', ui: { line: { class: 'ideal', style: { strokeDasharray: '4 4' } } } },
+          ],
+        } as never,
+        'aria-label': 'Nights',
+      }),
+    { container: host },
+  )
+  const line = (key: string) =>
+    host.querySelector<SVGPathElement>(`.ui-chart-line[data-series='${key}']`)
+  await expect.poll(() => line('doubles')).toBeTruthy()
+  await expect.poll(() => line('suites')!.hasAttribute('pathLength'), { timeout: 4000 }).toBe(false)
+  expect(line('doubles')!.classList).toContain('ideal')
+  expect(line('suites')!.classList).not.toContain('ideal')
+  expect(getComputedStyle(line('doubles')!).strokeDasharray).toBe('4px, 4px')
+  expect(getComputedStyle(line('suites')!).strokeDasharray).toBe('none')
+  host.remove()
+})
+
 test('a theme that loads its parts later still gives the chart its brand colour', async () => {
   const { default: ConfigProvider } =
     await import('../src/components/ConfigProvider/ConfigProvider.vue')

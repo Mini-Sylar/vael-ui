@@ -127,17 +127,17 @@
               v-else-if="n.kind === 'dot'"
               :data-k="n.key"
               v-bind="markData(n)"
-              :class="uiParts.dot.class"
+              :class="[uiParts.dot.class, ownPart(n)?.class]"
               :fill="fillOf(n)"
-              :style="[uiParts.dot.style, unfilled(n), originOf(n)]"
+              :style="[uiParts.dot.style, unfilled(n), ownPart(n)?.style, originOf(n)]"
             />
             <path
               v-else-if="n.kind !== 'rule'"
               :data-k="n.key"
               v-bind="markData(n)"
-              :class="[markPart(n).class, focusClass(n)]"
+              :class="[markPart(n).class, ownPart(n)?.class, focusClass(n)]"
               :fill="fillOf(n)"
-              :style="[markPart(n).style, unfilled(n), originOf(n)]"
+              :style="[markPart(n).style, unfilled(n), ownPart(n)?.style, originOf(n)]"
               :mask="dither && n.kind !== 'polyline' ? ditherOf(n) : undefined"
             />
           </template>
@@ -147,11 +147,15 @@
         <circle
           v-for="p in focusDots"
           :key="p.key"
-          :class="uiParts.dot.class"
+          :class="[uiParts.dot.class, seriesParts?.get(String(p.groupLabel))?.dot.class]"
           :cx="p.x"
           :cy="p.y"
           r="4"
-          :style="[uiParts.dot.style, { fill: p.color }]"
+          :style="[
+            uiParts.dot.style,
+            { fill: p.color },
+            seriesParts?.get(String(p.groupLabel))?.dot.style,
+          ]"
         />
       </g>
     </svg>
@@ -1502,9 +1506,39 @@ const series = computed(() =>
       color: colorOf(by ? undefined : (o.color as string | undefined), i),
       by,
       i,
+      ui: o.ui,
     }
   }),
 )
+// Each series' own parts by its label, resolved once. Most charts set none, so marks skip the lookup.
+const seriesParts = computed(() => {
+  if (fam.value || polar.value) return undefined
+  let parts:
+    | Map<string, Record<'bar' | 'line' | 'area' | 'dot', ReturnType<typeof resolveUiPart>>>
+    | undefined
+  for (const s of series.value)
+    if (s.ui)
+      (parts ??= new Map()).set(s.label, {
+        bar: resolveUiPart(cx, s.ui.bar),
+        line: resolveUiPart(cx, s.ui.line),
+        area: resolveUiPart(cx, s.ui.area),
+        dot: resolveUiPart(cx, s.ui.dot),
+      })
+  return parts
+})
+const ownPart = (n: Leaf) => {
+  const parts = seriesParts.value
+  if (!parts) return undefined
+  const own = parts.get(String(valueOf.value.get(ownKey(n))?.groupLabel ?? seriesOfPath(n.key)))
+  if (!own) return undefined
+  return n.kind === 'rect'
+    ? own.bar
+    : n.kind === 'area'
+      ? own.area
+      : n.kind === 'dot'
+        ? own.dot
+        : own.line
+}
 const round = () => cfg.value.type === 'pie' || cfg.value.type === 'donut'
 // A pie's legend names its slices: one per row.
 const slices = computed(() => {
