@@ -84,6 +84,7 @@ import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
 import { computed, shallowRef, useAttrs, useSlots, useTemplateRef, watch } from 'vue'
+import { autofocusOnMount } from '../../composables/autofocusOnMount'
 import { useTextOverlay } from '../../composables/useTextOverlay'
 import { useSlotPresence } from '../../composables/dom'
 import { useFieldControl } from '../../composables/useFieldControl'
@@ -291,6 +292,7 @@ watch(
 )
 
 const attrs = useAttrs()
+autofocusOnMount(attrs, () => textareaEl.value)
 const forward = useForwardedListener(attrs)
 const restAttrs = computed(() =>
   fieldControl.own(

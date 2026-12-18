@@ -57,6 +57,7 @@ const PER_BUILD_MODULES = new Set([
   'composables/treeFlatten',
   'composables/cascadePaths',
   'composables/useFormReset',
+  'composables/autofocusOnMount',
   'motion/springNames',
   'motion/freshFrame',
   'composables/useEasedHeight',

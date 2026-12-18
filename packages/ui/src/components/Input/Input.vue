@@ -126,6 +126,7 @@ import {
 } from 'vue'
 import { transitionProps } from '../../motion/transitionProps'
 import { watchRendered } from '../../composables/watchRendered'
+import { autofocusOnMount } from '../../composables/autofocusOnMount'
 import LazyAnimatedText, { loadAnimatedText } from '../internal/LazyAnimatedText.vue'
 import { useTextOverlay } from '../../composables/useTextOverlay'
 import { inputPickedKey } from '../../composables/inputPicked'
@@ -337,6 +338,7 @@ const describedBy = computed(() => fieldControl.describedBy())
 const root = useTemplateRef<HTMLElement>('root')
 useFormReset(modelValue, () => root.value)
 const inputEl = useTemplateRef<HTMLInputElement>('inputEl')
+autofocusOnMount(attrs, () => inputEl.value)
 const startEl = shallowRef<HTMLElement | null>(null)
 const endEl = useTemplateRef<HTMLElement>('endEl')
 
