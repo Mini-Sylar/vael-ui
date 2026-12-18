@@ -14,7 +14,8 @@
         ref="inputEl"
         type="radio"
         :id="inputId"
-        class="ui-radio-input"
+        :class="uiParts.input.class"
+        :style="uiParts.input.style"
         :name="ctx.name()"
         :form="ctx.form?.()"
         :value="value"
@@ -116,6 +117,8 @@ const rawProps = withDefaults(
         text: UiPartValue
         label: UiPartValue
         description: UiPartValue
+        /** The native input, laid over the control as its hit area. */
+        input: UiPartValue
       }>
     } & /* @vue-ignore */ FormControlAttrs<'disabled' | 'value'>
   >(),
@@ -196,6 +199,7 @@ const uiParts = computed(() => {
     dot: resolveUiPart(cx, ui?.dot, 'ui-radio-dot'),
     text: resolveUiPart(cx, ui?.text, 'ui-radio-text'),
     label: resolveUiPart(cx, ui?.label, 'ui-radio-label'),
+    input: resolveUiPart(cx, ui?.input, 'ui-radio-input'),
     description: resolveUiPart(cx, ui?.description, 'ui-radio-description'),
   }
 })

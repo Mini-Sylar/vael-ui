@@ -15,7 +15,8 @@
         ref="inputEl"
         type="checkbox"
         :id="fieldControl.id"
-        class="ui-checkbox-input"
+        :class="partUi.input.class"
+        :style="partUi.input.style"
         :checked="isChecked"
         :indeterminate="indeterminate"
         :disabled="isDisabled()"
@@ -152,6 +153,8 @@ const rawProps = withDefaults(
         /** The built-in check mark SVG. */
         check: UiPartValue
         label: UiPartValue
+        /** The native input, laid over the control as its hit area. */
+        input: UiPartValue
       }>
     } & /* @vue-ignore */ FormControlAttrs<
       'disabled' | 'indeterminate' | 'name' | 'onChange' | 'size' | 'value'
@@ -277,6 +280,7 @@ const partUi = computed(() => {
     ),
     check: resolveUiPart(cx, ui?.check, 'ui-checkbox-check'),
     label: resolveUiPart(cx, ui?.label, 'ui-checkbox-label'),
+    input: resolveUiPart(cx, ui?.input, 'ui-checkbox-input'),
   }
 })
 

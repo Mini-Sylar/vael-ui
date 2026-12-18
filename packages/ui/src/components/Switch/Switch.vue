@@ -17,7 +17,8 @@
         type="checkbox"
         role="switch"
         :id="fieldControl.id"
-        class="ui-switch-input"
+        :class="uiParts.input.class"
+        :style="uiParts.input.style"
         :checked="modelValue"
         :disabled="isDisabled"
         :name="name"
@@ -111,6 +112,8 @@ const rawProps = withDefaults(
         track: UiPartValue
         thumb: UiPartValue
         label: UiPartValue
+        /** The native input, laid over the control as its hit area. */
+        input: UiPartValue
       }>
     } & {
       /** Whether the switch is on. @default false */
@@ -264,6 +267,7 @@ const uiParts = computed(() => {
     track: resolveUiPart(cx, ui?.track, 'ui-switch-track'),
     thumb: resolveUiPart(cx, ui?.thumb, 'ui-switch-thumb'),
     label: resolveUiPart(cx, ui?.label, 'ui-switch-label'),
+    input: resolveUiPart(cx, ui?.input, 'ui-switch-input'),
   }
 })
 

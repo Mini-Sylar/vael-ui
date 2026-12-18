@@ -279,10 +279,22 @@ interface UiThemeBase {
     }>
   }
   checkbox?: {
-    ui?: Partial<{ root: UiPartValue; box: UiPartValue; check: UiPartValue; label: UiPartValue }>
+    ui?: Partial<{
+      root: UiPartValue
+      box: UiPartValue
+      check: UiPartValue
+      label: UiPartValue
+      input: UiPartValue
+    }>
   }
   switch?: {
-    ui?: Partial<{ root: UiPartValue; track: UiPartValue; thumb: UiPartValue; label: UiPartValue }>
+    ui?: Partial<{
+      root: UiPartValue
+      track: UiPartValue
+      thumb: UiPartValue
+      label: UiPartValue
+      input: UiPartValue
+    }>
   }
   radioGroup?: { ui?: Partial<{ root: UiPartValue }> }
   radio?: {
@@ -294,6 +306,7 @@ interface UiThemeBase {
       text: UiPartValue
       label: UiPartValue
       description: UiPartValue
+      input: UiPartValue
     }>
   }
   selectButton?: {
