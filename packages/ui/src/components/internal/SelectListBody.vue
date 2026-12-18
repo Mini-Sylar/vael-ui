@@ -210,6 +210,7 @@ import LoaderMark from './LoaderMark.vue'
 import { useMessages, selectMessages } from '../../messages'
 import '../shared/tick.css'
 import { BaseTransition, computed, useTemplateRef, watch, watchPostEffect } from 'vue'
+import { indicatorGlide } from '../../composables/lazyParts'
 import { transitionProps } from '../../motion/transitionProps'
 import type { Ref } from 'vue'
 import { useEasedHeight } from '../../composables/useEasedHeight'
@@ -320,6 +321,7 @@ const { style: indicatorStyle } = useTabIndicator(
     motion: () => props.motion,
     indicatorEl,
     position: 'translate',
+    glide: indicatorGlide,
   },
 )
 

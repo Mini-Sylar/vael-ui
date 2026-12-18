@@ -5,7 +5,7 @@ import { watchRendered } from './watchRendered'
 import type { MaybeRefOrGetter } from 'vue'
 import type { IndicatorMode, UseTabIndicatorReturn } from './useTabIndicator'
 import type { ElRef } from './dom'
-import { loadHoverHandoff, loadTabIndicator } from './lazyParts'
+import { loadHoverHandoff, loadTabIndicator, indicatorGlide } from './lazyParts'
 import { injectDefaults, runOutside } from '../config'
 import { onLayoutMove } from '../motion/layoutMoved'
 import { onPointerCheck, pointer, watchPointer } from './pointerWatch'
@@ -116,6 +116,7 @@ export function useHoverIndicator(
           indicator: options.indicator,
           indicatorEl: options.indicatorEl,
           position: 'translate',
+          glide: indicatorGlide,
           // On a list already showing, it fades in on that row; on one that just opened, it shows with it.
           measured: !!current && frames > shownAt,
         }),

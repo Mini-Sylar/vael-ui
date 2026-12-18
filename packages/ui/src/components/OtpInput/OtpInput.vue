@@ -100,6 +100,7 @@ import {
   useTemplateRef,
   watch,
 } from 'vue'
+import { indicatorGlide } from '../../composables/lazyParts'
 import { useSlotPresence } from '../../composables/dom'
 import { useTabIndicator } from '../../composables/useTabIndicator'
 import { formAttr, nativeRequired, useFieldControl } from '../../composables/useFieldControl'
@@ -377,6 +378,7 @@ const { style: ringStyle } = useTabIndicator(activeIndex, {
   matchCross: true,
   indicatorEl: ringEl,
   position: 'translate',
+  glide: indicatorGlide,
 })
 // Like a native caret, it stays solid when it moves and blinks once it rests.
 watch(activeIndex, () => {

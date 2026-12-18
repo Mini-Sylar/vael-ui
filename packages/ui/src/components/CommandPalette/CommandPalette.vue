@@ -136,6 +136,7 @@
 
 <script lang="ts">
 import type { Component } from 'vue'
+import { indicatorGlide } from '../../composables/lazyParts'
 
 export interface CommandPaletteItem {
   id: string | number
@@ -473,6 +474,7 @@ const { style: indicatorStyle } = useTabIndicator(() => [activeIndex.value, rows
   motion: () => !!props.motion,
   indicatorEl,
   position: 'translate',
+  glide: indicatorGlide,
 })
 
 // The list eases its own height (with a soft edge): the panel mustn't ease the same change too.

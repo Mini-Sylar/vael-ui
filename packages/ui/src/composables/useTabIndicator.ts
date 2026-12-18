@@ -12,6 +12,7 @@ import {
 } from 'vue'
 import type { MaybeRefOrGetter, Ref, ShallowRef, WatchSource } from 'vue'
 import type { ElRef } from './dom'
+import type { IndicatorGlide } from './indicatorGlide'
 import { injectDefaults, isOutside } from '../config'
 import type { SpringHandle } from '../motion/useSpringValue'
 import { DEFAULT_DAMPING, DEFAULT_RESPONSE } from '../motion/springStep'
@@ -110,6 +111,8 @@ export interface UseTabIndicatorOptions {
    * compositor animates without layout; its CSS must pin `top: 0; left: 0` and transition
    * `translate`. `'bounds'` sizing only. @default 'inset' */
   position?: 'inset' | 'translate'
+  /** @internal Its glide, for a `'translate'` position with `indicatorEl` (see indicatorGlide). */
+  glide?: () => IndicatorGlide | undefined
   /** Its two edges move on their own springs, so it stretches in flight: the edge facing the move
    * leads and the other trails. Moves on a spring even when `indicator` is `'glide'`. `'inset'` position only. */
   stretch?: MaybeRefOrGetter<boolean | IndicatorStretch | undefined>
@@ -137,10 +140,6 @@ export interface UseTabIndicatorReturn {
   placed: Readonly<Ref<boolean>>
 }
 
-// Stands in for `translate` in an indicator's transition list while a glide moves it: a custom
-// property never transitions, and every other slot keeps its timing.
-const GLIDING = '--ui-gliding'
-const seconds = (time: string) => Number.parseFloat(time) / (time.endsWith('ms') ? 1000 : 1)
 const camelCase = (name: string) => name.replace(/-(\w)/g, (_, char: string) => char.toUpperCase())
 
 export function useTabIndicator(
@@ -188,6 +187,7 @@ export function useTabIndicator(
     onBeforeUpdate(check)
     if (provided) followShared(provided, check)
   } else whenMounted(() => watch(springSet, loadFor, { immediate: true }))
+  let glides: IndicatorGlide | undefined
   // One spring per measured property, writing it straight to the element.
   const springs = new Map<string, SpringHandle>()
   let springKey = ''
@@ -248,7 +248,7 @@ export function useTabIndicator(
         lastStart = undefined
         hasAppeared = false
         dropSprings()
-        stopGlide()
+        glides?.stop()
         write({ opacity: '0', transition: 'none' })
       } else write({ ...current(), opacity: '0' })
       measuredOnce = true
@@ -350,10 +350,11 @@ export function useTabIndicator(
         return
       }
       const target = `${x}px ${y}px`
-      const moves = current().translate !== target
+      // A glide's start goes after the move's own writes, in the same batch.
       const gliding =
-        moves && transitionDuration === undefined && el ? glide(el, target) : undefined
-      if (moves && !gliding) stopGlide()
+        el &&
+        current().translate !== target &&
+        (glides ??= options.glide?.())?.to(el, target, transitionDuration === undefined)
       const next: Record<string, string | undefined> = {
         translate: target,
         transitionDuration,
@@ -361,11 +362,8 @@ export function useTabIndicator(
       for (const [property, value] of Object.entries(sizes))
         next[camelCase(property)] = `${value}px`
       apply(next)
-      // After the move's own writes, in the same batch.
-      if (gliding) {
-        if (deferring) writes.push(gliding)
-        else gliding()
-      }
+      if (gliding && deferring) writes.push(gliding)
+      else if (gliding) gliding()
       return
     }
     const geometry: Record<string, number> = vertical
@@ -584,62 +582,6 @@ export function useTabIndicator(
     else flush()
   }
 
-  // A glide runs as its own animation instead of the CSS transition, with the transition's timing.
-  // Each new row starts it from where it shows now, on the frame's clock: a restarted transition
-  // starts when Safari's main thread gets to it, behind where it is when that thread runs at 60fps.
-  let glideRun: Animation | undefined
-  let glideEl: HTMLElement | undefined
-  let glideProperty: string | undefined
-  function glide(el: HTMLElement, target: string): (() => void) | undefined {
-    if (typeof el.animate !== 'function') return undefined
-    const css = getComputedStyle(el)
-    const properties = css.transitionProperty.split(',').map((name) => name.trim())
-    let slot = properties.indexOf('translate')
-    if (slot < 0 && el === glideEl) slot = properties.indexOf(GLIDING)
-    if (slot < 0) return undefined
-    // Where it shows on this frame, the glide under way included.
-    const from = css.translate
-    properties[slot] = GLIDING
-    const property = properties.join(', ')
-    const start = () => {
-      if (glideEl && glideEl !== el) stopGlide()
-      glideRun?.cancel()
-      // Its translate stops transitioning before the new one lands, so this animation moves it.
-      el.style.transitionProperty = property
-      glideEl = el
-      glideProperty = property
-      // Read with this move's own writes in: an earlier `0ms` (an appearance) is gone by now.
-      const at = (list: string) => {
-        const values = list.split(/,(?![^(]*\))/).map((value) => value.trim())
-        return values[slot % values.length]!
-      }
-      const duration = seconds(at(css.transitionDuration)) * 1000
-      if (!(duration > 0)) return stopGlide()
-      const run = el.animate(
-        { translate: [from, target] },
-        {
-          duration,
-          delay: seconds(at(css.transitionDelay)) * 1000,
-          easing: at(css.transitionTimingFunction),
-        },
-      )
-      run.startTime = document.timeline.currentTime
-      glideRun = run
-      run.finished.then(
-        () => glideRun === run && stopGlide(),
-        () => {},
-      )
-    }
-    return start
-  }
-  function stopGlide() {
-    glideRun?.cancel()
-    glideRun = undefined
-    if (glideEl && glideEl.style.transitionProperty === glideProperty)
-      glideEl.style.transitionProperty = ''
-    glideEl = undefined
-  }
-
   // Border widths change only with a resize, which the ResizeObserver below reports.
   type Borders = Record<
     'borderInlineStart' | 'borderBlockStart' | 'borderLeft' | 'borderTop',
@@ -739,7 +681,7 @@ export function useTabIndicator(
     inTick.delete(measure)
     inFrame.delete(measure)
     dropSprings()
-    stopGlide()
+    glides?.stop()
   }
   if (isOutside()) onScopeDispose(teardown)
   else onBeforeUnmount(teardown)

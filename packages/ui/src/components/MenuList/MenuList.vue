@@ -131,6 +131,7 @@ import '../shared/tokens.css'
 import '../../motion/timing.css'
 import { nativeTag, revealRow } from '../../composables/dom'
 import { computed, onMounted, useAttrs, useTemplateRef, watch } from 'vue'
+import { indicatorGlide } from '../../composables/lazyParts'
 import type { Component } from 'vue'
 import { useMenu } from '../../composables/useMenu'
 import { useTabIndicator } from '../../composables/useTabIndicator'
@@ -263,6 +264,7 @@ const { style: indicatorStyle, placed: indicatorPlaced } = useTabIndicator(
     selector: '[aria-current="page"]',
     indicatorEl: pageIndicatorEl,
     position: 'translate',
+    glide: indicatorGlide,
     indicator: indicatorMotion.spring,
     // The current page can sit outside this list for a while (a project, say): coming back, the highlight lands on its row instead of sliding in from where it last stood.
     maxGlide: Number.POSITIVE_INFINITY,
