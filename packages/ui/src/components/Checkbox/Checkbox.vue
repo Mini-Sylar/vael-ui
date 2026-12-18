@@ -1,8 +1,8 @@
 <template>
   <label
     ref="root"
-    :class="partUi.root.class"
-    :style="partUi.root.style"
+    :class="uiParts.root.class"
+    :style="uiParts.root.style"
     :data-state="dataState()"
     :data-invalid="isInvalid() || undefined"
     :data-fresh="fresh.on || undefined"
@@ -10,13 +10,13 @@
     :onFocusout="focusListened() ? focusEvents.onFocusout : undefined"
     v-bind="rootAttrs"
   >
-    <span :class="partUi.control">
+    <span :class="uiParts.control">
       <input
         ref="inputEl"
         type="checkbox"
         :id="fieldControl.id"
-        :class="partUi.input.class"
-        :style="partUi.input.style"
+        :class="uiParts.input.class"
+        :style="uiParts.input.style"
         :checked="isChecked"
         :indeterminate="indeterminate"
         :disabled="isDisabled()"
@@ -31,7 +31,7 @@
         :onBlur="fieldControl.inField ? onNativeBlur : undefined"
         v-bind="fieldControl.own(inputAttrs)"
       />
-      <span ref="boxEl" :class="partUi.box.class" :style="partUi.box.style" aria-hidden="true">
+      <span ref="boxEl" :class="uiParts.box.class" :style="uiParts.box.style" aria-hidden="true">
         <!-- Without the slot, no fragment and its two anchors per checkbox. -->
         <slot
           v-if="$slots.indicator"
@@ -41,8 +41,8 @@
         >
           <svg
             ref="checkEl"
-            :class="partUi.check.class"
-            :style="partUi.check.style"
+            :class="uiParts.check.class"
+            :style="uiParts.check.style"
             viewBox="0 0 16 16"
             width="12"
             height="12"
@@ -60,8 +60,8 @@
         <svg
           v-else
           ref="checkEl"
-          :class="partUi.check.class"
-          :style="partUi.check.style"
+          :class="uiParts.check.class"
+          :style="uiParts.check.style"
           viewBox="0 0 16 16"
           width="12"
           height="12"
@@ -77,7 +77,7 @@
         </svg>
       </span>
     </span>
-    <span v-if="label || $slots.default" :class="partUi.label.class" :style="partUi.label.style">
+    <span v-if="label || $slots.default" :class="uiParts.label.class" :style="uiParts.label.style">
       <slot v-if="$slots.default">{{ label }}</slot>
       <template v-else>{{ label }}</template>
     </span>
@@ -260,7 +260,7 @@ const themedUi = useThemedUi(
   () => props.ui,
 )
 // Every part's class and style in one pass.
-const partUi = computed(() => {
+const uiParts = computed(() => {
   const ui = themedUi()
   return {
     root: resolveUiPart(

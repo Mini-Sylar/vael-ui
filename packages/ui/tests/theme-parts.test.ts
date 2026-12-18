@@ -726,3 +726,19 @@ test('a row’s hover, focus and current state paint that row only, not every ro
   expect(css).not.toContain('.ui-menu-list:hover')
   await screen.unmount()
 })
+
+test('checkbox: disabled and checked reach its parts through the input', () => {
+  const css = componentCss(
+    {
+      checkbox: {
+        root: { disabled: { color: 'gray' } },
+        input: { checked: { outlineColor: 'navy' } },
+      },
+    },
+    '[x]',
+    () => {},
+  ).join('\n')
+  // a disabled input styles the root too
+  expect(css).toMatch(/\.ui-checkbox-input:is\(:disabled[^{]*\{[^}]*color: gray/)
+  expect(css).toMatch(/\.ui-checkbox-input[^{]*\{[^}]*outline-color: navy/)
+})
