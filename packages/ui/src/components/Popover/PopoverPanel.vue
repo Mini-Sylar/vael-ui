@@ -329,6 +329,16 @@ const {
 })
 // Moved while open (scroll, flip, shift): the shapes follow.
 watch(positionerStyle, () => open.value && measureSurface(), { flush: 'post' })
+// An `[autofocus]` control inside takes focus once the panel shows, as in a Dialog: hidden, it can't.
+watch(
+  () => open.value && positionerStyle.value.visibility === 'visible',
+  (shown) => {
+    const panel = panelEl.value
+    const auto = shown && panel?.querySelector<HTMLElement>('[autofocus]')
+    if (auto && !panel!.contains(document.activeElement)) auto.focus({ preventScroll: true })
+  },
+  { flush: 'post' },
+)
 
 // The panel's Teleport and Transition wait for the first open; closed, it skips them.
 let everShown = false
