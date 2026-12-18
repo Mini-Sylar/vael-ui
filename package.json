@@ -39,9 +39,9 @@
     "eslint-plugin-vue": "^10.13.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.0",
-    "oxfmt": "^0.82.0",
-    "oxlint": "^1.97.0",
-    "typescript-eslint": "^8.75.0"
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "typescript-eslint": "^8.76.0"
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx,vue}": [
@@ -55,5 +55,5 @@
       "oxfmt"
     ]
   },
-  "packageManager": "pnpm@12.29.0"
+  "packageManager": "pnpm@12.30.1"
 }

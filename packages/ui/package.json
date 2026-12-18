@@ -185,7 +185,7 @@
   },
   "devDependencies": {
     "@nuxt/kit": "^4.7.1",
-    "@tanstack/charts": "^1.5.0",
+    "@tanstack/charts": "^1.5.1",
     "@tanstack/oracles": "^0.0.7",
     "@tsdown/css": "^0.23.10",
     "@vitejs/plugin-vue": "^6.1.1",
@@ -196,12 +196,12 @@
     "tsdown": "^0.23.10",
     "typescript": "^6.0.3",
     "unplugin-vue": "^8.0.1",
-    "vite": "^8.4.2",
+    "vite": "^8.4.4",
     "vitest": "^5.1.2",
     "vitest-browser-vue": "^3.1.0",
-    "vue": "3.6.0-rc.19",
-    "vue-component-type-helpers": "3.4.1",
-    "vue-tsc": "3.4.1"
+    "vue": "3.6.0-rc.20",
+    "vue-component-type-helpers": "3.4.3",
+    "vue-tsc": "3.4.3"
   },
   "peerDependencies": {
     "@nuxt/kit": "^3.0.0 || ^4.0.0",
