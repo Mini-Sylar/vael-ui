@@ -248,12 +248,18 @@ import type { Align } from '../../composables/useFloatingPosition'
 
 export type DatePickerSide = Side
 export type DatePickerAlign = Align
+
+// The panel's parts load apart from the field, once for the whole page.
+const loadCalendarModule = () => import('../Calendar/Calendar.vue')
+const loadTimeFieldModule = () => import('../internal/TimeField.vue')
+const loadSelectButtonModule = () => import('../SelectButton/SelectButton.vue')
 </script>
 
 <!-- Wraps Calendar in Select's popover chrome; the input takes typed dates too (composables/dateText). -->
 <script setup lang="ts">
 import type { InputAttrs } from '../../attrs'
 import { useModelProp } from '../../composables/useModelProp'
+import { lazyComponent } from '../../composables/lazyComponent'
 import { watchRendered } from '../../composables/watchRendered'
 import type { PopoverCloseReason } from '../../composables/usePopover'
 import type { BeforeClose, DatePickerMotion } from '../../motion/types'
@@ -526,27 +532,20 @@ const props = withProviderDefaults(rawProps, { size: 'md', motion: true, locale:
 const valueSwap = useValueSwap(() => props.motion)
 
 // The time row's parts load only for a picker that shows time, fetched as it's set up, long before
-// the panel opens. A ref on an async component reaches the inner one once it's loaded.
-const loadTimeField = () => import('../internal/TimeField.vue')
-const loadSelectButton = () => import('../SelectButton/SelectButton.vue')
-const TimeField = defineAsyncComponent(loadTimeField)
-// The calendar is drawn only in the open panel, so it loads apart from the field: while the browser
-// is idle after mount, or as the pointer or focus reaches the field, whichever comes first.
-const Calendar = defineAsyncComponent(() => import('../Calendar/Calendar.vue'))
-// Through the component's own loader: once it has loaded, a calendar renders as it's mounted, not a
-// tick later, so the panel never comes in empty.
-const calendarLoader = Calendar as unknown as {
-  __asyncLoader: () => Promise<unknown>
-  __asyncResolved?: unknown
-}
-const calendarReady = shallowRef(!!calendarLoader.__asyncResolved)
-function loadCalendar(): Promise<void> {
-  return calendarLoader.__asyncLoader().then(
-    () => void (calendarReady.value = true),
-    // Opens anyway: a panel that never opened would be worse than one without its calendar.
-    () => void (calendarReady.value = true),
-  )
-}
+// the panel opens. The calendar is drawn only in the open panel, so it loads apart from the field:
+// while the browser is idle after mount, or as the pointer or focus reaches the field. Once loaded,
+// each renders as it's mounted, not a tick later, so the panel never comes in empty.
+const calendarPart = lazyComponent('Calendar', () => defineAsyncComponent(loadCalendarModule))
+const timeFieldPart = lazyComponent('TimeField', () => defineAsyncComponent(loadTimeFieldModule))
+const selectButtonPart = lazyComponent('SelectButton', () =>
+  defineAsyncComponent(loadSelectButtonModule),
+)
+const Calendar = calendarPart.component
+const TimeField = timeFieldPart.component
+const SelectButton = selectButtonPart.component
+const calendarReady = calendarPart.ready
+const loadCalendar = calendarPart.load
+const loadTimeField = timeFieldPart.load
 const prefetchCalendar = () => {
   if (!rawProps.timeOnly) void loadCalendar()
 }
@@ -554,10 +553,9 @@ onMounted(() => {
   const idle = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 200))
   idle(prefetchCalendar)
 })
-const SelectButton = defineAsyncComponent(loadSelectButton)
 if (rawProps.showTime || rawProps.timeOnly) {
   void loadTimeField()
-  void loadSelectButton()
+  void selectButtonPart.load()
 }
 
 const emit = defineEmits<{
