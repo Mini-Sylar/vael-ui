@@ -248,6 +248,60 @@ const { activeIndex, activeId, onKeydown, point, optionId } = useListbox({
     </li>
   </ul>
 </template>`,
+      sections: [
+        {
+          id: 'text-field',
+          title: 'A text field in charge',
+          text: "When focus is in a text field, such as a search box or an editor's mention list, the field needs Home, End and the letters for typing. Pass `onKeydown` only the keys the list takes, as `<Combobox>` does. Set the first match active each time the matches change, so Enter picks what's on top.",
+          code: `<script setup lang="ts">
+import { computed, shallowRef, useId, watch } from 'vue'
+import { Input, useListbox } from 'vael-ui'
+
+const people = ['Alex Morgan', 'Sam Taylor', 'Jordan Lee']
+const query = shallowRef('')
+const matches = computed(() =>
+  people.filter((name) => name.toLowerCase().includes(query.value.toLowerCase())),
+)
+const listboxId = useId()
+const { activeIndex, activeId, onKeydown, setActive, point, optionId } = useListbox({
+  items: matches,
+  getLabel: (name) => name,
+  onSelect: (name) => (query.value = name),
+  listboxId,
+})
+watch(matches, () => setActive(0))
+
+const listKeys = new Set(['ArrowDown', 'ArrowUp', 'Enter'])
+function onFieldKeydown(event: KeyboardEvent) {
+  if (listKeys.has(event.key)) onKeydown(event)
+}
+</script>
+
+<template>
+  <Input
+    v-model="query"
+    aria-label="Assignee"
+    role="combobox"
+    aria-expanded="true"
+    :aria-controls="listboxId"
+    :aria-activedescendant="activeId"
+    @keydown="onFieldKeydown"
+  />
+  <ul :id="listboxId" role="listbox">
+    <li
+      v-for="(name, index) in matches"
+      :id="optionId(index)"
+      :key="name"
+      role="option"
+      :aria-selected="index === activeIndex"
+      @pointermove="point(index)"
+    >
+      {{ name }}
+    </li>
+  </ul>
+</template>`,
+        },
+      ],
       params: [
         {
           name: 'items',

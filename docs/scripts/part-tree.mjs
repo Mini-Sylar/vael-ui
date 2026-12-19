@@ -105,8 +105,8 @@ function partOf(attrs, keyOf, keys) {
     // A variable holding one part (`labelPart.class`) first.
     for (const [, name] of code.matchAll(/\b(\w+)(?:\.value)?\.(?:class|style)\b/g))
       if (keyOf[name]) return keyOf[name]
-    // One object holding every part (Button's `partUi.inner.class`): the key after the dot.
-    const dotted = code.match(/\b\w+\.(\w+)\.(?:class|style)\b/)?.[1]
+    // One object holding every part (Button's `partUi().inner.class`): the key after the dot.
+    const dotted = code.match(/\b\w+(?:\(\))?\.(\w+)\.(?:class|style)\b/)?.[1]
     if (dotted && keys.has(dotted)) return dotted
     for (const [, name] of code.matchAll(/\b(\w+)\b/g)) if (keyOf[name]) return keyOf[name]
   }
