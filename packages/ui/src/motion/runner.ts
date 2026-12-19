@@ -109,10 +109,12 @@ export function createRunner(host: RunnerHost): Runner {
       for (const [part, partEl] of Object.entries(host.parts()))
         if (partEl instanceof HTMLElement && partEl.isConnected && motion.initial[part])
           leftAt.set(part, { el: partEl, look: painted(partEl, motion.initial[part]!) })
-      requestAnimationFrame(tick)
+      next()
     }
+    // Read after each frame renders: its style is clean then, so the read doesn't force one.
+    const next = () => requestAnimationFrame(() => setTimeout(tick))
     leftAt = new Map()
-    requestAnimationFrame(tick)
+    next()
   }
   const turnedFrom = (part: string, partEl: Element) => {
     const left = turned?.get(part)

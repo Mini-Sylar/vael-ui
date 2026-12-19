@@ -432,7 +432,8 @@ export function createCssEngine(host: RunnerHost, fallback: () => Promise<Runner
       for (const [name, part] of Object.entries(own))
         if (part.isConnected) now.set(name, { el: part, look: lookOf(part) })
       leftAt = now
-      requestAnimationFrame(tick)
+      // Read after the frame renders: its style is clean then, so the read doesn't force one.
+      requestAnimationFrame(() => setTimeout(tick))
     }
     leftAt = undefined
     tick()
