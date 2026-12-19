@@ -29,6 +29,8 @@ export interface UseCollapseOptions {
    * match runs this to open it. Where the browser can't, the content is hidden as before.
    */
   onFind?: () => void
+  /** @internal Each change of `state`, as it happens: a component's own reaction, with no watcher. */
+  onState?: (next: CollapseState, previous: CollapseState) => void
 }
 
 export interface UseCollapseReturn {
@@ -99,8 +101,10 @@ export function useCollapse(open: Ref<boolean>, options: UseCollapseOptions): Us
   // Keeps the panel's `hidden="until-found"` in step with each state change (set with `onFind`).
   let syncHidden = () => {}
   const setState = (next: CollapseState) => {
+    const previous = state.value
     state.value = next
     syncHidden()
+    if (next !== previous) options.onState?.(next, previous)
   }
 
   function settle(target: boolean) {

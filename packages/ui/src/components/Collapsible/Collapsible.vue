@@ -169,12 +169,48 @@ const {
   motion: () => props.motion !== false && !hooks(),
   // Its own motion="false" hands the height over; a provider's just makes it instant.
   handOff: () => rawProps.motion === false,
+  // After the render that shows the state: focus, and the open state's after-hooks.
+  onState: (now, before) => {
+    if (before === 'closed') void nextTick(focusAutofocus)
+    if (now === 'open' || now === 'closed')
+      void nextTick(() =>
+        openHooks()?.[now === 'open' ? 'onAfterEnter' : 'onAfterLeave']?.(parts()),
+      )
+  },
 })
+
+// Opened, an `[autofocus]` field inside takes focus, as in a Dialog, every time it opens.
+function focusAutofocus() {
+  const field = body.value?.querySelector<HTMLElement>('[autofocus]')
+  if (field && !field.closest('[inert]')) field.focus({ preventScroll: true })
+}
+
+// The open state's `onAfterEnter` / `onAfterLeave` wait for the height to settle, so they run from
+// the collapse; the state player gets the motion without them.
+type OpenHooks = { onAfterEnter?: (parts: object) => void; onAfterLeave?: (parts: object) => void }
+const openHooks = (): OpenHooks | undefined => {
+  const motion = props.motion
+  return typeof motion === 'object' ? (motion.states?.open as OpenHooks | undefined) : undefined
+}
+const withoutHooks = new WeakMap<object, unknown>()
+const stateMotion = () => {
+  const motion = props.motion
+  const open = openHooks()
+  if (!open || typeof motion !== 'object' || !(open.onAfterEnter || open.onAfterLeave))
+    return motion
+  let own = withoutHooks.get(motion)
+  if (!own) {
+    const { onAfterEnter: _, onAfterLeave: __, ...values } = open
+    own = { ...motion, states: { ...motion.states, open: values } }
+    withoutHooks.set(motion, own)
+  }
+  return own
+}
 
 const parts = useStateMotion({
   key: 'collapsible',
   mainPart: 'root',
-  motion: () => props.motion,
+  motion: stateMotion,
   parts: () => ({ root: root.value, trigger: triggerWrapper.value, panel: panel.value }),
   states: () => ({ open: open.value, disabled: props.disabled }),
 })
