@@ -4,7 +4,7 @@ import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import CheckboxFixture from './fixtures/CheckboxFixture.vue'
 import Checkbox from '../src/components/Checkbox/Checkbox.vue'
-import { h, shallowRef } from 'vue'
+import { h, nextTick, ref, shallowRef } from 'vue'
 
 test('click toggles the boolean model; label click toggles it too', async () => {
   const screen = await render(CheckboxFixture, {})
@@ -157,4 +157,60 @@ test('Checkbox: a consumer @click fires once per toggle, with the MouseEvent', a
   await userEvent.keyboard(' ')
   expect(onClick).toHaveBeenCalledTimes(3)
   await screen.unmount()
+})
+
+test('dragging across boxes that share a name ticks them; going back undoes; the trailing click is not a toggle', async () => {
+  const picked = ref<string[]>(['d'])
+  const other = ref(false)
+  const screen = await render({
+    setup: () => () =>
+      h('div', [
+        ...['a', 'b', 'c', 'd'].map((value) =>
+          h(Checkbox, {
+            name: 'subtasks',
+            value,
+            label: value,
+            modelValue: picked.value,
+            'onUpdate:modelValue': (next: unknown) => (picked.value = next as string[]),
+          }),
+        ),
+        h(Checkbox, {
+          label: 'alone',
+          modelValue: other.value,
+          'onUpdate:modelValue': (next: unknown) => (other.value = next as boolean),
+        }),
+      ]),
+  })
+  const inputs = [...screen.container.querySelectorAll<HTMLInputElement>('input')]
+  const at = (el: Element, type: string) =>
+    el.dispatchEvent(
+      new PointerEvent(type, { bubbles: true, pointerId: 41, button: 0, pointerType: 'mouse' }),
+    )
+  at(inputs[0]!, 'pointerdown')
+  // The first press on a named box loads the drag code.
+  await vi.waitFor(() => import('../src/composables/checkDrag'))
+  await new Promise((r) => setTimeout(r))
+  at(inputs[1]!, 'pointermove')
+  at(inputs[2]!, 'pointermove')
+  await vi.waitFor(() => expect([...picked.value].sort()).toEqual(['a', 'b', 'c', 'd']))
+  // Back over b: c goes back to how it was.
+  at(inputs[1]!, 'pointermove')
+  await vi.waitFor(() => expect([...picked.value].sort()).toEqual(['a', 'b', 'd']))
+  // Moving off the boxes changes nothing; the release and its click don't toggle again.
+  at(screen.container, 'pointermove')
+  at(inputs[1]!, 'pointerup')
+  inputs[1]!.click()
+  await nextTick()
+  expect([...picked.value].sort()).toEqual(['a', 'b', 'd'])
+  // A plain click is one toggle, as always.
+  await new Promise((r) => setTimeout(r))
+  await userEvent.click(inputs[3]!)
+  expect([...picked.value].sort()).toEqual(['a', 'b'])
+  // A box with no name of its own isn't in any group.
+  at(inputs[4]!, 'pointerdown')
+  at(inputs[3]!, 'pointermove')
+  at(inputs[4]!, 'pointerup')
+  await nextTick()
+  expect(other.value).toBe(false)
+  expect([...picked.value].sort()).toEqual(['a', 'b'])
 })

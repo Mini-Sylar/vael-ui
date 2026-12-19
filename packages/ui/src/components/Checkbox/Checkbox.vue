@@ -96,6 +96,7 @@ import { computed, nextTick, useAttrs, useTemplateRef } from 'vue'
 import { useFreshGuard } from '../../composables/dom'
 import { useFieldControl } from '../../composables/useFieldControl'
 import { useFormReset } from '../../composables/useFormReset'
+import { armCheckDrag } from '../../composables/lazyParts'
 import {
   useControlAttrs,
   useFocusEvents,
@@ -136,7 +137,10 @@ const rawProps = withDefaults(
       invalid?: boolean
       /** Control size. @default 'md' */
       size?: 'sm' | 'md'
-      /** Native `name` for form submission. */
+      /**
+       * Native `name` for form submission. Boxes sharing one are a group: press a box and drag
+       * across the others, and each takes the state the first is switching to.
+       */
       name?: string
       /**
        * How it moves: its appearance (`{ initial: { control: { opacity: 0, scale: 0.8 } } }`) and its
@@ -184,6 +188,9 @@ const slots = defineSlots<{
   /** Your own mark inside the box, in place of the check and the indeterminate dash. */
   indicator?(props: { checked: boolean; indeterminate: boolean }): unknown
 }>()
+
+// Dragging across boxes that share a name ticks them all; one listener for the page.
+armCheckDrag()
 
 const isChecked = computed(() => {
   if (Array.isArray(modelValue.value)) {
