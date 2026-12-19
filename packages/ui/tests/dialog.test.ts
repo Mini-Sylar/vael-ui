@@ -431,9 +431,9 @@ test('Escape a control inside already handled (preventDefault) leaves the dialog
   const onKeydown = (e: KeyboardEvent) => e.key === 'Escape' && e.preventDefault()
   render(() =>
     h(
-      Dialog,
+      Dialog as never,
       { open: open.value, 'onUpdate:open': (v: boolean) => (open.value = v), title: 'Task' },
-      () => h('input', { 'aria-label': 'Comment', onKeydown }),
+      { default: () => h('input', { 'aria-label': 'Comment', onKeydown }) },
     ),
   )
   const field = page.getByLabelText('Comment')
