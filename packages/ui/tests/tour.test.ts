@@ -680,3 +680,63 @@ test('a right-side step near the top of the window stays on the right instead of
   expect(r.top).toBeGreaterThanOrEqual(-0.5)
   await page.viewport(414, 896)
 })
+
+function tourOn(steps: TourStep[]) {
+  const open = shallowRef(false)
+  const events: string[] = []
+  const app = {
+    render: () => [
+      h('button', { id: 'a', style: 'margin: 40px' }, 'A'),
+      h('button', { id: 'c', style: 'margin: 40px' }, 'C'),
+      h(Tour as never, {
+        open: open.value,
+        'onUpdate:open': (v: boolean) => (open.value = v),
+        steps,
+        motion: false,
+        onSkip: () => events.push('skip'),
+        onFinish: () => events.push('finish'),
+        'onStep-change': (d: TourStepChangeDetails) => events.push(`step ${d.index}`),
+      }),
+    ],
+  }
+  return { open, events, app }
+}
+
+test('a step whose target is not on the page is passed over, in the direction of travel', async () => {
+  const { open, events, app } = tourOn([
+    { target: '#missing', title: 'Missing first' },
+    { target: '#a', title: 'Step on A' },
+    { target: '#gone', title: 'Missing middle' },
+    { target: '#c', title: 'Step on C' },
+  ])
+  await render(app)
+  open.value = true
+  await expect.element(page.getByText('Step on A')).toBeVisible()
+  expect(page.getByText('Missing first').query()).toBeNull()
+  await page.getByRole('button', { name: 'Next' }).click()
+  await expect.element(page.getByText('Step on C')).toBeVisible()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect.element(page.getByText('Step on A')).toBeVisible()
+  expect(events).toEqual(['step 1', 'step 3', 'step 1'])
+})
+
+test('a tour with no target on the page closes quietly; a target that goes moves the tour on', async () => {
+  const none = tourOn([{ target: '#missing', title: 'Nowhere' }])
+  const screen = await render(none.app)
+  none.open.value = true
+  await vi.waitFor(() => expect(none.open.value).toBe(false), { timeout: 3000 })
+  expect(none.events).toEqual([])
+  screen.unmount()
+
+  const moving = tourOn([
+    { target: '#a', title: 'Step on A' },
+    { target: '#c', title: 'Step on C' },
+  ])
+  await render(moving.app)
+  moving.open.value = true
+  await expect.element(page.getByText('Step on A')).toBeVisible()
+  document.getElementById('a')!.remove()
+  await expect.element(page.getByText('Step on C')).toBeVisible()
+  expect(moving.open.value).toBe(true)
+  expect(moving.events).not.toContain('skip')
+})

@@ -9,7 +9,7 @@ import {
 } from 'vue'
 import type { Side } from '@floating-ui/dom'
 import type { Align } from './useFloatingPosition'
-import type { DOMTarget } from './dom'
+import { resolveDOMTarget, type DOMTarget } from './dom'
 
 export interface TourStep {
   target: DOMTarget
@@ -80,11 +80,31 @@ export interface UseTourReturn<T extends TourStep = TourStep> {
   isLast: ComputedRef<boolean>
   /** True while a step's `onBeforeEnter` is pending — the previous step stays visible until it settles. */
   isTransitioning: Ref<boolean>
+  /** True while the tour works out its first step on opening; nothing shows until it's found. */
+  isStarting: Ref<boolean>
   next: () => Promise<void>
   prev: () => Promise<void>
   skip: () => void
   goTo: (index: number) => Promise<void>
   goToGroup: (group: string) => Promise<void>
+}
+
+const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+const shows = (target: DOMTarget) => {
+  if (target === null) return true
+  const el = resolveDOMTarget(target)
+  if (!el?.isConnected) return false
+  const box = el.getBoundingClientRect()
+  return box.width > 0 || box.height > 0
+}
+// A step's target is on the page with a size. One still drawing in gets about a second.
+async function targetShows(target: DOMTarget, wait: boolean): Promise<boolean> {
+  if (typeof window === 'undefined') return true
+  for (let frames = 0; !shows(target); frames++) {
+    if (!wait || frames >= 60) return false
+    await frame()
+  }
+  return true
 }
 
 export function useTour<T extends TourStep = TourStep>(
@@ -94,6 +114,7 @@ export function useTour<T extends TourStep = TourStep>(
   const close = options.close ?? (() => (open.value = false))
   const currentIndex = shallowRef(0)
   const isTransitioning = shallowRef(false)
+  const isStarting = shallowRef(false)
 
   const steps = computed(() => toValue(options.steps) ?? [])
   const total = computed(() => steps.value.length)
@@ -116,23 +137,48 @@ export function useTour<T extends TourStep = TourStep>(
   })
 
   // Not reentrant: a step change already in flight (awaiting onBeforeEnter) ignores further
-  // calls rather than racing two target resolutions against each other.
+  // calls rather than racing two target resolutions against each other. A step whose target
+  // isn't on the page is passed over, in the direction of travel.
   async function goTo(index: number, reason: TourNavigationReason = 'goto') {
     if (isTransitioning.value) return
     if (index < 0 || index >= total.value) return
-    const target = steps.value[index]
     const previousIndex = currentIndex.value
     const previousStep = currentStep.value
+    const direction = reason === 'prev' ? -1 : 1
+    let landed: number | undefined
     isTransitioning.value = true
+    if (reason === 'open') isStarting.value = true
     try {
-      await target.onBeforeEnter?.()
+      let wait = true
+      for (let i = index; i >= 0 && i < total.value; i += direction) {
+        await steps.value[i]!.onBeforeEnter?.()
+        if (await targetShows(steps.value[i]!.target, wait)) {
+          landed = i
+          break
+        }
+        // The page has had its moment: the rest are checked as they are.
+        wait = false
+      }
     } finally {
       isTransitioning.value = false
     }
-    currentIndex.value = index
+    // A tour that never showed closes quietly, before it's shown.
+    if (landed === undefined && reason === 'open' && open.value) open.value = false
+    isStarting.value = false
+    if (!open.value) return
+    if (landed === undefined) {
+      // Past the last step there is: it's done.
+      if (reason === 'next' && previousStep) {
+        options.onFinish?.({ index: previousIndex, step: previousStep, id: options.id })
+        close()
+      }
+      return
+    }
+    currentIndex.value = landed
+    const step = steps.value[landed]!
     options.onStepChange?.({
-      index,
-      step: target,
+      index: landed,
+      step,
       reason,
       previousIndex,
       previousStep,
@@ -181,6 +227,7 @@ export function useTour<T extends TourStep = TourStep>(
     isFirst,
     isLast,
     isTransitioning,
+    isStarting,
     next,
     prev,
     skip,

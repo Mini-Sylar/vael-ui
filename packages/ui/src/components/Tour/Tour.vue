@@ -2,7 +2,7 @@
   <TourSpotlight
     ref="spotlight"
     :target-el="targetEl"
-    :active="open"
+    :active="shown"
     :padding="currentStep?.spotlightPadding ?? spotlightPadding"
     :radius="currentStep?.spotlightRadius ?? spotlightRadius"
     :instant="isScrolling"
@@ -15,7 +15,8 @@
   />
   <Popover
     ref="popover"
-    v-model:open="open"
+    :open="shown"
+    @update:open="(value: boolean) => (open = value)"
     role="dialog"
     tabindex="-1"
     :aria-modal="modal && !targetReachable ? 'true' : undefined"
@@ -181,6 +182,7 @@ import {
   useTemplateRef,
   watch,
 } from 'vue'
+import type { ComputedRef } from 'vue'
 import Popover from '../Popover/Popover.vue'
 import type { PopoverExposed } from '../Popover/Popover.vue'
 import TourSpotlight from './TourSpotlight.vue'
@@ -255,7 +257,7 @@ const props = withProviderDefaults(rawProps, { motion: true })
 const emit = defineEmits<{
   /** Fires after moving to a step, including the first. The new step renders by the next frame. */
   'step-change': [details: TourStepChangeDetails<T>]
-  /** Fires when the tour ends early: the Skip button, Escape, or the step's target disappearing. */
+  /** Fires when the tour ends early: the Skip button, Escape, or the last step's target disappearing. */
   skip: [details: TourEndDetails<T>]
   /** Fires when the tour advances past the last step. */
   finish: [details: TourEndDetails<T>]
@@ -302,6 +304,7 @@ const {
   isFirst,
   isLast,
   isTransitioning,
+  isStarting,
   next,
   prev,
   skip,
@@ -313,8 +316,13 @@ const {
   onSkip: (details) => emit('skip', details),
   onFinish: (details) => emit('finish', details),
   // Through Popover, so `beforeClose` runs.
-  close: () => (popover.value ? popover.value.close() : (open.value = false)),
+  close: (): void => {
+    if (popover.value && shown.value) popover.value.close()
+    else open.value = false
+  },
 })
+// Hidden while the tour finds its first step whose target is on the page.
+const shown: ComputedRef<boolean> = computed(() => open.value && !isStarting.value)
 
 // Optional controlled step index — two-way sync, useTour stays self-contained either way.
 watch(currentIndex, (value) => {
@@ -393,12 +401,12 @@ let stopPendingFocus: (() => void) | undefined
 // Focus already in the callout stays (Back pressed twice); from anywhere else, a step's overlay too, it moves in.
 function focusPanel(index: number) {
   const panel = popoverPanelEl.value
-  if (!panel || !open.value || currentIndex.value !== index) return
+  if (!panel || !shown.value || currentIndex.value !== index) return
   focusedForIndex = index
   if (!panel.contains(document.activeElement)) initialFocusIn(panel).focus({ preventScroll: true })
 }
 watch(
-  [open, currentIndex],
+  [shown, currentIndex],
   ([isOpen, index]) => {
     stopPendingFocus?.()
     stopPendingFocus = undefined
@@ -437,7 +445,7 @@ const inerted = useInert({
 })
 
 watch(
-  open,
+  shown,
   (value) => {
     if (!props.modal) return
     scrollLocked.value = value
@@ -457,7 +465,7 @@ function reclaimTop() {
   layer.pop()
   layer.push()
 }
-watch(open, (value) => (value ? layer.push() : layer.pop()), { immediate: true, flush: 'post' })
+watch(shown, (value) => (value ? layer.push() : layer.pop()), { immediate: true, flush: 'post' })
 watch(isTransitioning, (transitioning) => {
   if (!transitioning && open.value) reclaimTop()
 })
@@ -508,12 +516,12 @@ function waitUntilVisible(el: HTMLElement): Promise<void> {
 // already does — drop it for exactly the span a same-target-change scroll is in flight.
 const isScrolling = shallowRef(false)
 watch(
-  [open, targetEl],
+  [shown, targetEl],
   async ([isOpen, el]) => {
     if (!isOpen || !el || !props.scrollIntoView) return
     await waitUntilVisible(el)
     // targetEl (or open) may have moved on while we were waiting — bail on stale state.
-    if (targetEl.value !== el || !open.value) return
+    if (targetEl.value !== el || !shown.value) return
     const rect = el.getBoundingClientRect()
     // Contained: "visible" means inside the container's own box, not just the page
     // viewport — a target can be within the viewport yet scrolled out of a small
@@ -629,7 +637,7 @@ function listenKeys(next: typeof keysOn) {
 }
 watch(
   () =>
-    open.value && typeof document !== 'undefined' && { esc: props.closeOnEsc, tab: props.modal },
+    shown.value && typeof document !== 'undefined' && { esc: props.closeOnEsc, tab: props.modal },
   (keys) => listenKeys(keys || null),
   { immediate: true, flush: 'post' },
 )
@@ -637,7 +645,7 @@ onScopeDispose(() => listenKeys(null))
 
 // A target closed out from under the tour would strand the callout on a detached
 // node. Re-resolve first — a re-rendered list swaps the node but the selector still matches.
-watch([open, isTransitioning], ([isOpen, transitioning], _prev, onCleanup) => {
+watch([shown, isTransitioning], ([isOpen, transitioning], _prev, onCleanup) => {
   if (!isOpen || transitioning) return
   const observer = new MutationObserver(() => {
     if (isTransitioning.value) return
@@ -645,7 +653,8 @@ watch([open, isTransitioning], ([isOpen, transitioning], _prev, onCleanup) => {
     if (!current || current.isConnected) return
     refreshTargetEl()
     const resolved: HTMLElement | null = targetEl.value
-    if (!resolved?.isConnected) skip()
+    // Gone for good: on to the next step there is, or the tour ends early.
+    if (!resolved?.isConnected) void (isLast.value ? skip() : next())
   })
   observer.observe(document.body, { childList: true, subtree: true })
   onCleanup(() => observer.disconnect())
@@ -675,7 +684,7 @@ function stopGlide() {
 let placed = false
 let placeFrame: number | undefined
 watch(
-  [open, targetEl],
+  [shown, targetEl],
   ([isOpen, el]) => {
     if (!isOpen) {
       placed = false
@@ -687,7 +696,7 @@ watch(
     if (!el || placed || placeFrame !== undefined) return
     placeFrame = requestAnimationFrame(() => {
       placeFrame = undefined
-      if (open.value) placed = true
+      if (shown.value) placed = true
     })
   },
   // Mounted already open: placed too, so the first step change glides.
