@@ -116,7 +116,8 @@ export const INNER_CONTROL =
   '[contenteditable]:not([contenteditable="false"]), [role="button"], [role="link"], ' +
   '[role="checkbox"], [role="radio"], [role="switch"], [role="combobox"], [role="menuitem"], ' +
   '[role="menuitemcheckbox"], [role="menuitemradio"], [role="tab"], [role="slider"], ' +
-  '[role="spinbutton"], [role="textbox"], [role="searchbox"]'
+  '[role="spinbutton"], [role="textbox"], [role="searchbox"], ' +
+  '[aria-haspopup]:not([aria-haspopup="false"])'
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), ' +

@@ -111,6 +111,7 @@
 import type { ElementAttrs } from '../../attrs'
 import { useModelProp } from '../../composables/useModelProp'
 import { useListeners } from '../../composables/listen'
+import { INNER_CONTROL } from '../../composables/dom'
 import './Sortable.css'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
@@ -291,6 +292,11 @@ const emit = defineEmits<{
   'drag-end': [value: string | number]
   /** Fires when `items` changes (`v-model:items`). */
   'update:items': [value: T[]]
+  /**
+   * Fires when a row is opened: a click on it that isn't a drag and isn't on a control inside it
+   * (a button, a link, a field), or Enter on a row that isn't picked up.
+   */
+  activate: [value: string | number, event: MouseEvent]
 }>()
 
 defineSlots<{
@@ -734,6 +740,19 @@ useListeners(root, {
   click: [(event: MouseEvent) => consumeSuppressedClick() && stopClick(event), { capture: true }],
   // A link or image inside the row would start the browser's own drag.
   dragstart: (event: DragEvent) => itemHandle.value && event.preventDefault(),
+})
+
+// A click that ended a drag never gets here: the capture listener above stops it.
+useListeners(root, {
+  click: (event: MouseEvent) => {
+    const target = event.target as Element
+    const row = target.closest<HTMLElement>('[data-sortable-item]')
+    if (!row || row.parentElement?.parentElement !== root.value) return
+    const control = target.closest(INNER_CONTROL)
+    if (control && row.contains(control)) return
+    const key = keyByText.value.get(row.dataset.value!)
+    if (key !== undefined) emit('activate', key, event)
+  },
 })
 
 const cx = useClassMerge()

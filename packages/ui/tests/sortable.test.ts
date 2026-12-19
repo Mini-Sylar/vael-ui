@@ -999,3 +999,64 @@ test('Sortable virtualize: a row added later renders its content at once', async
   expect(first.querySelector('.cell')?.textContent).toBe('New row')
   expect(first.hasAttribute('data-sortable-resting')).toBe(false)
 })
+
+test('Sortable @activate: a click on a row or Enter opens it; a control inside, or the click that ends a drag, does not', async () => {
+  const items = ref([
+    { value: 'a', label: 'Alpha' },
+    { value: 'b', label: 'Bravo' },
+    { value: 'c', label: 'Charlie' },
+  ])
+  const activate = vi.fn()
+  const menu = vi.fn()
+  const screen = await render(() =>
+    h(
+      Sortable as never,
+      {
+        items: items.value,
+        'onUpdate:items': (next: typeof items.value) => (items.value = next),
+        handle: 'item',
+        motion: false,
+        onActivate: activate,
+      },
+      {
+        item: ({ item }: { item: { label: string } }) =>
+          h('div', { class: 'card' }, [
+            h('span', { class: 'title' }, item.label),
+            h('button', { type: 'button', class: 'menu', onClick: menu }, '…'),
+            h('span', { class: 'chip', 'aria-haspopup': 'menu' }, 'Due'),
+          ]),
+      },
+    ),
+  )
+  const root = screen.container.querySelector('.ui-sortable')!
+  const rows = root.querySelectorAll<HTMLElement>('.ui-sortable-item')
+  await userEvent.click(rows[0]!.querySelector('.title')!)
+  expect(activate).toHaveBeenCalledTimes(1)
+  expect(activate.mock.calls[0]![0]).toBe('a')
+  // The row's own button is the button's, not an open.
+  await userEvent.click(rows[0]!.querySelector('.menu')!)
+  expect(menu).toHaveBeenCalledTimes(1)
+  expect(activate).toHaveBeenCalledTimes(1)
+  // Nor is a popup trigger that isn't a button.
+  await userEvent.click(rows[0]!.querySelector('.chip')!)
+  expect(activate).toHaveBeenCalledTimes(1)
+  rows[1]!.focus()
+  await userEvent.keyboard('{Enter}')
+  expect(activate).toHaveBeenCalledTimes(2)
+  expect(activate.mock.calls[1]![0]).toBe('b')
+  // A drag, then the click the browser sends as the press ends: not an open.
+  const title = rows[2]!.querySelector<HTMLElement>('.title')!
+  const box = title.getBoundingClientRect()
+  const x = box.left + 4
+  const y = box.top + 4
+  const pointer = { bubbles: true, pointerId: 31, button: 0, clientX: x }
+  title.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, clientY: y }))
+  for (let moved = 6; moved <= 60; moved += 6) {
+    window.dispatchEvent(new PointerEvent('pointermove', { ...pointer, clientY: y - moved }))
+    await frame()
+  }
+  window.dispatchEvent(new PointerEvent('pointerup', { ...pointer, clientY: y - 60 }))
+  title.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  await vi.waitFor(() => expect(items.value.map((i) => i.value)).not.toEqual(['a', 'b', 'c']))
+  expect(activate).toHaveBeenCalledTimes(2)
+})
