@@ -71,6 +71,31 @@ test('the indicator follows the pointer and leaves with it', async () => {
   await vi.waitFor(() => expect(marked()).toBeUndefined())
 })
 
+test('a moving pointer is left to the browser: the list is hit-tested only once it rests', async () => {
+  const screen = await render(List)
+  const row = screen.getByText('Two').element() as HTMLElement
+  await userEvent.hover(row)
+  await vi.waitFor(() => expect(marked()).toBe('Two'))
+  const box = row.getBoundingClientRect()
+  const hitTests = vi.spyOn(document, 'elementFromPoint')
+  try {
+    for (let i = 0; i < 20; i++) {
+      const at = { clientX: box.left + 10 + i, clientY: box.top + box.height / 2 }
+      row.dispatchEvent(
+        new PointerEvent('pointermove', { ...at, bubbles: true, pointerType: 'mouse' }),
+      )
+      await frames(1)
+    }
+    expect(hitTests.mock.calls.length).toBeLessThanOrEqual(1)
+    // At rest it is checked again, after the frame renders.
+    await frames(3)
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(hitTests.mock.calls.length).toBeGreaterThan(1)
+  } finally {
+    hitTests.mockRestore()
+  }
+})
+
 test('keyboard focus moves the indicator even while the pointer rests in the list', async () => {
   const screen = await render(List)
   await userEvent.hover(screen.getByText('Three'))
