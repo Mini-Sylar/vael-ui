@@ -424,3 +424,22 @@ test('a #title slot fills the heading, names the dialog, and a long one truncate
     panel.getBoundingClientRect().right,
   )
 })
+
+test('Escape a control inside already handled (preventDefault) leaves the dialog open', async () => {
+  const open = shallowRef(true)
+  // An editor's suggestion list: it takes Escape for itself, as ProseMirror does.
+  const onKeydown = (e: KeyboardEvent) => e.key === 'Escape' && e.preventDefault()
+  render(() =>
+    h(
+      Dialog,
+      { open: open.value, 'onUpdate:open': (v: boolean) => (open.value = v), title: 'Task' },
+      () => h('input', { 'aria-label': 'Comment', onKeydown }),
+    ),
+  )
+  const field = page.getByLabelText('Comment')
+  await expect.element(field).toBeInTheDocument()
+  ;(field.element() as HTMLInputElement).focus()
+  await userEvent.keyboard('{Escape}')
+  await new Promise((r) => setTimeout(r, 50))
+  expect(open.value).toBe(true)
+})

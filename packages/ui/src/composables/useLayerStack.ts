@@ -111,8 +111,8 @@ function syncKeydownListener() {
   if (shouldListen === listening) return
 
   listening = shouldListen
-  if (shouldListen) document.addEventListener('keydown', onKeydown, true)
-  else document.removeEventListener('keydown', onKeydown, true)
+  if (shouldListen) document.addEventListener('keydown', onKeydown)
+  else document.removeEventListener('keydown', onKeydown)
 }
 
 export interface Layer {
