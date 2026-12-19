@@ -4,9 +4,16 @@ import type { ElRef } from './dom'
 import type { Later } from '../motion/later'
 import { runOrLater } from '../motion/later'
 import { restingRect } from './dom'
-import type { Placement, Side } from '@floating-ui/dom'
+import type { Placement, Side, VirtualElement } from '@floating-ui/dom'
 
 export type Align = 'start' | 'center' | 'end'
+
+/** A rect to anchor to instead of an element, such as the caret. `contextElement` is the element it sits in. */
+export type { VirtualElement }
+
+// The element a reference sits in: itself, or a virtual one's `contextElement`.
+const contextOf = (reference: HTMLElement | VirtualElement): Element | undefined =>
+  reference instanceof Element ? reference : reference.contextElement
 
 type FloatingUi = typeof import('./floatingKit')
 // Floating UI loads apart: only an open panel is placed, and it stays hidden until placed.
@@ -17,7 +24,8 @@ export const loadFloatingUi = (): Promise<FloatingUi> =>
   (loadingFloatingUi ??= import('./floatingKit').then((module) => (floatingUi = module)))
 
 export interface UseFloatingPositionOptions {
-  referenceEl: ElRef<HTMLElement | null>
+  /** The anchor: an element, or a `VirtualElement` such as the caret's rect. Call `update()` when a virtual one moves. */
+  referenceEl: ElRef<HTMLElement | VirtualElement | null>
   floatingEl: ElRef<HTMLElement | null>
   /** Positioning (and its scroll/resize tracking) only runs while true. */
   active: MaybeRefOrGetter<boolean>
@@ -90,17 +98,18 @@ export function useFloatingPosition(options: UseFloatingPositionOptions) {
     const reference = options.referenceEl.value
     const floating = options.floatingEl.value
     if (!reference || !floating || !floatingUi) return
-    if (!reference.isConnected) return
+    const context = contextOf(reference)
+    if (context && !context.isConnected) return
     // A trigger hidden as its panel leaves (display: none on blur) has no box: measured, it reads
     // as 0,0 and the panel would fly to the corner on its way out. It stays where it was.
-    if (reference.checkVisibility?.() === false) return
+    if (context?.checkVisibility?.() === false) return
     const token = ++updateToken
     const kit = floatingUi
     // The reference where it will rest: a trigger in an overlay still springing in isn't caught mid-flight.
-    const resting = {
-      getBoundingClientRect: () => restingRect(reference),
-      contextElement: reference,
-    }
+    const resting =
+      reference instanceof Element
+        ? { getBoundingClientRect: () => restingRect(reference), contextElement: reference }
+        : reference
     const result = await kit.place(resting, floating, options, maxHeight, size)
     // A newer call already started (or the scope was disposed and `update` will never be called
     // again) — this result is stale, discard it rather than clobber a more current position.
@@ -162,9 +171,10 @@ export function useFloatingPosition(options: UseFloatingPositionOptions) {
           const token = updateToken
           void loadFloatingUi().then((module) => token === updateToken && start(module))
         }
-        if (options.onReferenceDisconnected && typeof MutationObserver !== 'undefined') {
+        const context = contextOf(reference)
+        if (context && options.onReferenceDisconnected && typeof MutationObserver !== 'undefined') {
           disconnectObserver = new MutationObserver(() => {
-            if (reference.isConnected) return
+            if (context.isConnected) return
             disconnectObserver?.disconnect()
             disconnectObserver = undefined
             options.onReferenceDisconnected?.()

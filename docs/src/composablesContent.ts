@@ -849,11 +849,58 @@ const { setMode } = useColorScheme({
     description:
       'The positioning engine behind `Popover`, `Menu` and `Tooltip`. It computes `positionerStyle` (absolute `top` and `left`, plus `visibility`) for a reference and a floating element. It flips and shifts to stay on screen, and tracks changes with `autoUpdate` while `active` is `true`. Use it to build an anchored surface that no overlay component fits.',
     hasLiveDemo: true,
+    sections: [
+      {
+        id: 'caret',
+        title: 'Anchored to the caret',
+        text: "A suggestion list in an editor follows the caret, not an element. Pass `referenceEl` an object with `getBoundingClientRect` instead, and `contextElement`, the element it sits in, so scrolling that element moves the list and scrolling it out of sight hides it. Keep one object that reads the caret each time it's asked, and call `update()` when the caret moves.",
+        code: `<script setup lang="ts">
+import { shallowRef, useTemplateRef } from 'vue'
+import { useFloatingPosition } from 'vael-ui'
+import type { VirtualElement } from 'vael-ui'
+
+const editor = useTemplateRef<HTMLElement>('editor')
+const list = useTemplateRef<HTMLElement>('list')
+const open = shallowRef(false)
+const caret: VirtualElement = {
+  getBoundingClientRect: () => {
+    const selection = window.getSelection()
+    return selection?.rangeCount ? selection.getRangeAt(0).getBoundingClientRect() : new DOMRect()
+  },
+  get contextElement() {
+    return editor.value ?? undefined
+  },
+}
+const { positionerStyle, update } = useFloatingPosition({
+  referenceEl: shallowRef(caret),
+  floatingEl: list,
+  active: open,
+  align: 'start',
+})
+
+function onKeyup() {
+  const selection = window.getSelection()
+  const before = selection?.anchorNode?.textContent?.slice(0, selection.anchorOffset) ?? ''
+  open.value = /@\\w*$/.test(before)
+  if (open.value) void update()
+}
+</script>
+
+<template>
+  <div ref="editor" contenteditable="true" aria-label="Comment" @keyup="onKeyup" />
+  <ul v-if="open" ref="list" :style="positionerStyle">
+    <li>Alex Morgan</li>
+    <li>Sam Taylor</li>
+  </ul>
+</template>`,
+      },
+    ],
     params: [
       {
         name: 'referenceEl',
-        type: 'Ref<HTMLElement | null>',
-        description: 'The anchor element.',
+        type: 'Ref<HTMLElement | VirtualElement | null>',
+        description:
+          'The anchor: an element, or `{ getBoundingClientRect, contextElement }` for a point that is not one, such as the caret.',
       },
       {
         name: 'floatingEl',

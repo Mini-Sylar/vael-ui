@@ -86,3 +86,37 @@ test('a trigger in a sticky bar gets a fixed panel, so scrolling the page does n
   await vi.waitFor(() => expect(placed.positionerStyle.value.visibility).toBe('visible'))
   expect(placed.positionerStyle.value.position).toBe('fixed')
 })
+
+test('a virtual reference (the caret) is placed from its rect, and update() follows it', async () => {
+  const host = document.createElement('div')
+  document.body.append(host)
+  let rect = new DOMRect(200, 150, 0, 18)
+  const caret = { getBoundingClientRect: () => rect, contextElement: host }
+  const floating = shallowRef<HTMLElement | null>(null)
+  let placed!: ReturnType<typeof useFloatingPosition>
+  const Probe = defineComponent({
+    setup() {
+      placed = useFloatingPosition({
+        referenceEl: shallowRef(caret),
+        floatingEl: floating,
+        active: true,
+        align: 'start',
+        sideOffset: 4,
+      })
+      return () =>
+        h('div', {
+          ref: (el) => (floating.value = el as HTMLElement | null),
+          style: { ...placed.positionerStyle.value, width: '40px', height: '30px' },
+        })
+    },
+  })
+  render(Probe)
+  await vi.waitFor(() => expect(placed.positionerStyle.value.visibility).toBe('visible'))
+  expect(placed.positionerStyle.value.top).toBe('172px')
+  expect(placed.positionerStyle.value.left).toBe('200px')
+  rect = new DOMRect(260, 190, 0, 18)
+  await placed.update()
+  expect(placed.positionerStyle.value.top).toBe('212px')
+  expect(placed.positionerStyle.value.left).toBe('260px')
+  host.remove()
+})

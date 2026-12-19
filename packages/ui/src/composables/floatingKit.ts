@@ -137,13 +137,15 @@ function safeInsets() {
  * a move of the visual viewport (an iPhone's keyboard, a pinch-zoom) places it again.
  */
 export function watchSurroundings(
-  reference: Element,
+  reference: Element | VirtualElement,
   away: Set<EventTarget>,
   update: () => void,
 ): () => void {
+  // A virtual reference (the caret) is inside the element it names.
+  const inside = reference instanceof Element ? reference : reference.contextElement
   const onScroll = (event: Event) => {
     const box = event.target
-    if (!(box instanceof Element) || !box.contains(reference)) return
+    if (!(box instanceof Element) || !inside || !box.contains(inside)) return
     const r = reference.getBoundingClientRect()
     // A point (a context menu's cursor) is placed on purpose: it never counts as scrolled away.
     if (!r.width && !r.height) return

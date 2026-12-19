@@ -365,7 +365,11 @@ export type {
   UseTooltipOptions,
 } from './composables/useTooltip'
 export { useFloatingPosition } from './composables/useFloatingPosition'
-export type { Align, UseFloatingPositionOptions } from './composables/useFloatingPosition'
+export type {
+  Align,
+  UseFloatingPositionOptions,
+  VirtualElement,
+} from './composables/useFloatingPosition'
 export { useAsyncLoading } from './composables/useAsyncLoading'
 export type { UseAsyncLoadingReturn } from './composables/useAsyncLoading'
 export { useColorScheme } from './composables/useColorScheme'
