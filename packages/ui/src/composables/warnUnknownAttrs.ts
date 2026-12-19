@@ -7,6 +7,8 @@ const SAFE =
 
 const flat = (key: string) => key.replace(/-/g, '').toLowerCase()
 const warned = new Set<string>()
+// A component's attribute seen landing where it works: every instance after it is fine too.
+const fine = new Set<string>()
 const checked = new WeakSet<object>()
 const elementProps = new Map<string, Set<string>>()
 
@@ -65,9 +67,12 @@ export function warnUnknownAttrs() {
   // Checked once it renders, and again on each update: a panel's attributes land when it opens.
   const check = () => {
     for (const key of Object.keys(attrs)) {
-      if (SAFE.test(key) || warned.has(`${name} ${key}`)) continue
+      const id = `${name} ${key}`
+      if (SAFE.test(key) || warned.has(id) || fine.has(id)) continue
       const el = landedOn(key, attrs[key])
-      if (el && !propsOf(el).has(flat(key))) warn(name, key, el)
+      if (!el) continue
+      if (propsOf(el).has(flat(key))) fine.add(id)
+      else warn(name, key, el)
     }
   }
   onMounted(check)
