@@ -62,7 +62,9 @@ export interface PopoverProps {
   openOnTriggerClick?: boolean
   /** Pointing at the `#trigger` slot opens it after `openDelay`, and keyboard focus on it opens
    * it at once: a hover card. It stays while the pointer is on the trigger or the panel, and
-   * closes `closeDelay` after it leaves both. Touch doesn't hover: pair it with your own tap.
+   * closes `closeDelay` after it leaves both. Hover cards act as one group, as tooltips do: while
+   * one shows, or just after one closed, the next opens at once and the one showing closes.
+   * Touch doesn't hover: pair it with your own tap.
    * @default false
    */
   openOnTriggerHover?: boolean
