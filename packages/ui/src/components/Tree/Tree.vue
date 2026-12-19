@@ -477,6 +477,9 @@ const rawProps = withDefaults(
       query?: string
       /** Read to tell a `v-model:query` from a starting value. */
       'onUpdate:query'?: (value: string) => void
+      /** The values of the open folders (`v-model:expanded`), such as a saved list. */
+      expanded?: readonly (string | number)[]
+      'onUpdate:expanded'?: (value: (string | number)[]) => void
       /** Selected node object(s), resolved from `v-model` against `items`. Read-only in effect: the
        * value model overwrites any writes. @default null */
       // TreeNode, not T: a generic `node` prop breaks vue-tsc's template check; the emit keeps T.
@@ -521,6 +524,12 @@ const query = useModelProp<string>(
   (value) => emit('update:query', value),
   () => '',
 )
+const expanded = useModelProp<readonly (string | number)[]>(
+  rawProps,
+  'expanded',
+  (value) => emit('update:expanded', [...value]),
+  () => [],
+)
 const props = withProviderDefaults(rawProps, { motion: true })
 
 const attrs = useAttrs()
@@ -553,6 +562,8 @@ const emit = defineEmits<{
   'update:modelValue': [value: string | number | (string | number)[] | null]
   /** Fires when `query` changes (`v-model:query`). */
   'update:query': [value: string]
+  /** Fires when a folder opens or closes, `expandAll` and `collapseAll` included (`v-model:expanded`). */
+  'update:expanded': [value: (string | number)[]]
   /** Fires when the selected node objects change (`v-model:node`). */
   'update:node': [node: T | T[] | null]
 }>()
@@ -628,8 +639,24 @@ function activateNode(node: TreeNode) {
   else commit(node, node.value)
 }
 
-// Replaced whole on every change, never mutated in place.
-const expandedKeys = shallowRef(new Set<string | number>())
+// The model as a set, made again only when the model is a new array; replaced whole, never mutated.
+let keysOf: readonly (string | number)[] | undefined
+let keys = new Set<string | number>()
+const expandedKeys = {
+  get value(): Set<string | number> {
+    const list = expanded.value
+    if (list !== keysOf) {
+      keysOf = list
+      keys = new Set(list)
+    }
+    return keys
+  },
+  set value(next: Set<string | number>) {
+    keysOf = [...next]
+    keys = next
+    expanded.value = keysOf
+  },
+}
 const normalizedQuery = computed(() => normalizeText(query.value.trim()))
 const isFiltering = computed(() => normalizedQuery.value.length > 0)
 // A search opens and closes many folders at once, so their rows swap instead of animating (the

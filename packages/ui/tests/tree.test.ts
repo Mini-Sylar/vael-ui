@@ -737,3 +737,36 @@ test('v-model:node resolves a starting value and follows new items', async () =>
   await vi.waitFor(() => expect((nodes.at(-1) as TreeNode).label).toBe('Green apple'))
   screen.unmount()
 })
+
+test('v-model:expanded: the model opens folders, and a click or expandAll writes it back', async () => {
+  const open = ref<(string | number)[]>(['veg'])
+  const items: TreeNode[] = [
+    { value: 'fruit', label: 'Fruits', children: [{ value: 'apple', label: 'Apple' }] },
+    { value: 'veg', label: 'Vegetables', children: [{ value: 'carrot', label: 'Carrot' }] },
+  ]
+  const tree = ref<{ expandAll: () => void; collapseAll: () => void }>()
+  await render({
+    render: () =>
+      h(Tree as never, {
+        ref: tree,
+        items,
+        'aria-label': 'Food',
+        motion: false,
+        expanded: open.value,
+        'onUpdate:expanded': (value: (string | number)[]) => (open.value = value),
+      }),
+  })
+  await vi.waitFor(() => expect(rowByLabel('Carrot')).toBeDefined())
+  expect(rowByLabel('Apple')).toBeUndefined()
+
+  await userEvent.click(rowByLabel('Fruits')!.querySelector('.ui-tree-chevron')!)
+  await vi.waitFor(() => expect(rowByLabel('Apple')).toBeDefined())
+  expect([...open.value].sort()).toEqual(['fruit', 'veg'])
+
+  open.value = []
+  await vi.waitFor(() => expect(rowByLabel('Carrot')).toBeUndefined())
+  expect(rowByLabel('Apple')).toBeUndefined()
+
+  tree.value!.expandAll()
+  await vi.waitFor(() => expect([...open.value].sort()).toEqual(['fruit', 'veg']))
+})
