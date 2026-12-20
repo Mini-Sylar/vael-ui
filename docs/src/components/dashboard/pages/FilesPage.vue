@@ -176,7 +176,9 @@ const VIEWS = [
 const tree = useTemplateRef<{ expandAll: () => void; collapseAll: () => void }>('tree')
 // The context menu teleports into the dashboard shell so it stays inside the frame.
 const shell = inject(dashboardShellKey, undefined)
-const menu = useTemplateRef<{ openAt: (x: number, y: number) => void }>('menu')
+const menu = useTemplateRef<{ openAt: (x: number, y: number, target?: Element | null) => void }>(
+  'menu',
+)
 const explorerSize = shallowRef(200)
 const selected = shallowRef<string | null>(null)
 const openFiles = shallowRef<string[]>([])
