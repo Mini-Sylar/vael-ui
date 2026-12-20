@@ -108,12 +108,22 @@
             <span ref="valueEl" :class="uiParts.value.class" :style="uiParts.value.style">
               <slot name="value" :selected="selectedForSlot" :path="pathForSlot">
                 <!-- The placeholder is the same text element, so the first choice crossfades in too. -->
-                <LazyAnimatedText
-                  v-if="!multiple"
-                  :class="isEmpty && 'ui-cascade-select-placeholder'"
-                  :value="isEmpty ? (placeholder ?? '') : (selectedItem?.label ?? '')"
-                  :motion="!!props.motion && valueSwap()"
-                />
+                <template v-if="!multiple">
+                  <component
+                    :is="valueAnimated"
+                    v-if="valueAnimated"
+                    :class="isEmpty && 'ui-cascade-select-placeholder'"
+                    :value="valueShown"
+                    :motion="valueMotion()"
+                  />
+                  <span
+                    v-else
+                    class="ui-animated-text"
+                    :class="isEmpty && 'ui-cascade-select-placeholder'"
+                    :data-motion="valueMotion() ? undefined : 'off'"
+                    ><span class="ui-animated-text-value">{{ valueShown }}</span></span
+                  >
+                </template>
                 <span
                   v-else-if="isEmpty && display !== 'chip'"
                   class="ui-cascade-select-placeholder"
@@ -334,7 +344,7 @@ import { transitionProps } from '../../motion/transitionProps'
 import type { ComponentExposed } from 'vue-component-type-helpers'
 import Menu from '../Menu/Menu.vue'
 import Chip, { chipFocusFallbackKey } from '../Chip/Chip.vue'
-import LazyAnimatedText from '../internal/LazyAnimatedText.vue'
+import { useLazyAnimatedText } from '../internal/LazyAnimatedText.vue'
 import RequiredInput from '../internal/RequiredInput.vue'
 import Input from '../Input/Input.vue'
 import {
@@ -607,6 +617,17 @@ const pathForSlot = computed(
 )
 const displayLabel = computed(() =>
   selectedMatches.value.map((match) => match.item.label).join(', '),
+)
+// The trigger's text, plain until it first changes, then crossfading. Multiple shows no text.
+const valueMotion = () => !!props.motion && valueSwap()
+const { shown: valueShown, loaded: valueAnimated } = useLazyAnimatedText(
+  () =>
+    props.multiple
+      ? ''
+      : isEmpty.value
+        ? (props.placeholder ?? '')
+        : (selectedItem.value?.label ?? ''),
+  valueMotion,
 )
 const visibleChips = computed(() =>
   props.maxLabels != null ? selectedMatches.value.slice(0, props.maxLabels) : selectedMatches.value,

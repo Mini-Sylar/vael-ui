@@ -324,11 +324,14 @@ for (const name of readdirSync(COMPONENTS_DIR).sort()) {
   for (const [cls, states] of Object.entries(SCRIPT_STATES))
     for (const part of partOf[cls] ?? [])
       for (const state of states) (owners[state] ??= new Set()).add(part)
-  const teleported = [
-    ...(source.match(/<template>([\s\S]*)<\/template>/)?.[1] ?? '').matchAll(
-      /<Teleport[\s\S]*?<\/Teleport>/g,
-    ),
-  ].join('\n')
+  // Teleports in any of its files: Select's sits in its own SelectPanel, around SelectListBody.
+  const teleported = sources
+    .flatMap((text) => [
+      ...(text.match(/<template>([\s\S]*)<\/template>/)?.[1] ?? '').matchAll(
+        /<Teleport[\s\S]*?<\/Teleport>/g,
+      ),
+    ])
+    .join('\n')
   for (const text of sources.slice(1)) {
     const tag = text.match(/defineOptions\(\{\s*name:\s*'(\w+)'/)?.[1]
     const file = internalFiles[sources.indexOf(text) - 1]

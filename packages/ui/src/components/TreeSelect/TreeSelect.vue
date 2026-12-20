@@ -41,11 +41,20 @@
       <span :class="uiParts.value.class" :style="uiParts.value.style">
         <slot name="value" :selected="selectedNodes as T[]">
           <!-- The placeholder is the same text element, so the first choice crossfades in too. -->
-          <LazyAnimatedText
+          <component
+            :is="valueAnimated"
+            v-if="valueAnimated"
             :class="isEmpty && 'ui-select-placeholder'"
-            :value="isEmpty ? (placeholder ?? '') : displayLabel"
-            :motion="!!props.motion && valueSwap()"
+            :value="valueShown"
+            :motion="valueMotion()"
           />
+          <span
+            v-else
+            class="ui-animated-text"
+            :class="isEmpty && 'ui-select-placeholder'"
+            :data-motion="valueMotion() ? undefined : 'off'"
+            ><span class="ui-animated-text-value">{{ valueShown }}</span></span
+          >
         </slot>
       </span>
     </div>
@@ -271,7 +280,7 @@ import type { UiPartValue } from '../../classes'
 import { themeScopeKey, useThemedUi } from '../../theme'
 import { useOwnerScope, useRootScope } from '../../composables/ownerScope'
 import Tree, { findTreeNode } from '../Tree/Tree.vue'
-import LazyAnimatedText from '../internal/LazyAnimatedText.vue'
+import { useLazyAnimatedText } from '../internal/LazyAnimatedText.vue'
 import RequiredInput from '../internal/RequiredInput.vue'
 
 defineOptions({ inheritAttrs: false })
@@ -648,6 +657,12 @@ const panelMounted = computed(() => (everShown ||= open.value || props.forceMoun
 const treeId = useId()
 
 const messages = useMessages({ treeSelect: treeSelectMessages })
+// The trigger's text, plain until it first changes, then crossfading.
+const valueMotion = () => !!props.motion && valueSwap()
+const { shown: valueShown, loaded: valueAnimated } = useLazyAnimatedText(
+  () => (isEmpty.value ? (props.placeholder ?? '') : displayLabel.value),
+  valueMotion,
+)
 const searchText = computed(() => props.filterPlaceholder ?? messages.value.treeSelect.search)
 const emptyLabel = computed(() => props.emptyText ?? messages.value.treeSelect.empty)
 const fieldControl = useFieldControl({
