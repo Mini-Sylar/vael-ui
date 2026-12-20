@@ -347,7 +347,6 @@ export type {
   UseResizableModels,
   UseResizableOptions,
   UseResizableReturn,
-  ResizableHandleAttrs,
 } from './composables/useResizable'
 export { useFileDrop } from './composables/useFileDrop'
 export type { UseFileDropOptions, UseFileDropReturn } from './composables/useFileDrop'
@@ -614,7 +613,7 @@ export { default as SwipeToReveal } from './components/SwipeToReveal/SwipeToReve
 export { useSwipeReveal, resolveSwipeCommit } from './composables/useSwipeReveal'
 
 export { useWheel } from './composables/useWheel'
-export type { UseWheelOptions, UseWheelReturn, WheelAttrs } from './composables/useWheel'
+export type { UseWheelOptions, UseWheelReturn } from './composables/useWheel'
 export { usePanZoom } from './composables/usePanZoom'
 export type { UsePanZoomOptions, UsePanZoomReturn } from './composables/usePanZoom'
 export { useDragSelect } from './composables/useDragSelect'
