@@ -261,6 +261,8 @@ const { style: indicatorStyle, placed: indicatorPlaced } = useTabIndicator(
   {
     listEl: list,
     orientation: 'vertical',
+    // Both axes: a row laid out across (a phone nav) gets its own place and width.
+    matchCross: true,
     selector: '[aria-current="page"]',
     indicatorEl: pageIndicatorEl,
     position: 'translate',

@@ -16,6 +16,7 @@ import CommandPalette from '../src/components/CommandPalette/CommandPalette.vue'
 import ContextMenu from '../src/components/ContextMenu/ContextMenu.vue'
 import Chart from '../src/components/Chart/Chart.vue'
 import Badge from '../src/components/Badge/Badge.vue'
+import MenuList from '../src/components/MenuList/MenuList.vue'
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -274,4 +275,37 @@ test("Badge's slot gets the capped count", async () => {
     ),
   )
   await vi.waitFor(() => expect(document.querySelector('.ui-badge')?.textContent).toBe('(99+)'))
+})
+
+test('a MenuList laid out in a row puts its current-page fill on the current item', async () => {
+  const style = document.createElement('style')
+  style.textContent =
+    '.row-nav { flex-direction: row; padding: 4px } .row-nav .ui-menu-list-item { inline-size: auto }'
+  document.head.append(style)
+  const active = ref('home')
+  render({
+    setup: () => () =>
+      h(MenuList as never, {
+        class: 'row-nav',
+        motion: false,
+        active: active.value,
+        items: [
+          { label: 'Home', value: 'home' },
+          { label: 'Notifications and alerts', value: 'alerts' },
+          { label: 'Billing', value: 'billing' },
+        ],
+      }),
+  })
+  const indicator = () => document.querySelector<HTMLElement>('.ui-menu-list-indicator')!
+  const current = () => document.querySelector<HTMLElement>('[aria-current="page"]')!
+  const matches = () => {
+    const a = indicator().getBoundingClientRect()
+    const b = current().getBoundingClientRect()
+    for (const key of ['left', 'top', 'width', 'height'] as const)
+      expect(Math.abs(a[key] - b[key])).toBeLessThan(1)
+  }
+  await vi.waitFor(matches)
+  active.value = 'alerts'
+  await vi.waitFor(matches)
+  style.remove()
 })
