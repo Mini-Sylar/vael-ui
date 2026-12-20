@@ -104,7 +104,7 @@ import type {
 } from '../../composables/useTour'
 import type { PopoverOpenChangeDetails } from '../../composables/usePopover'
 import type { DOMTarget } from '../../composables/dom'
-import { resolveUiPart, useClassMerge } from '../../classes'
+import { resolveUiPart, splitUiPart, useClassMerge } from '../../classes'
 import type { UiPartValue } from '../../classes'
 export type { TourStep, TourGroup, TourStepChangeDetails, TourEndDetails }
 
@@ -480,8 +480,8 @@ const panelZIndex = computed(
 
 // Merges the forced z-index into whatever spotlight/positioner override was already passed through, instead of clobbering it.
 function withZIndex(part: UiPartValue | undefined, zIndex: string): UiPartValue {
-  const base = typeof part === 'string' ? { class: part } : (part ?? {})
-  return { class: base.class, style: [base.style, { zIndex }] }
+  const base = splitUiPart(part)
+  return { class: base.class || undefined, style: [base.style, { zIndex }] }
 }
 
 // A target inside another async-positioned overlay can still carry useFloatingPosition's
