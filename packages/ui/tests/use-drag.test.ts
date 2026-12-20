@@ -293,3 +293,23 @@ test('a tap at rest does not report rest again', async () => {
   await twoFrames()
   expect(rests).toHaveLength(1)
 })
+
+test('a release reports the point and the element under it, past the dragged one', () => {
+  const target = document.createElement('div')
+  target.dataset.drop = 'inbox'
+  target.style.cssText = 'position: fixed; left: 300px; top: 0; width: 100px; height: 100px'
+  document.body.append(target)
+  let seen: { point: DragPoint; drop: Element | null | undefined } | undefined
+  const { el } = setup({
+    onRelease: (release) => {
+      seen = { point: release.point, drop: release.target?.closest('[data-drop]') }
+    },
+  })
+  el.style.cssText = 'position: fixed; left: 0; top: 0; width: 50px; height: 50px'
+  press(el, 20, 20)
+  move(150, 30)
+  move(330, 40)
+  release(330, 40)
+  expect(seen).toEqual({ point: { x: 330, y: 40 }, drop: target })
+  target.remove()
+})

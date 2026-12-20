@@ -135,7 +135,11 @@
                         }}</slot>
                         <template v-else>{{ entry.label }}</template>
                       </span>
-                      <span v-if="entry.shortcut" class="ui-menu-item-shortcut">
+                      <span
+                        v-if="entry.shortcut"
+                        :class="uiParts.shortcut.class"
+                        :style="uiParts.shortcut.style"
+                      >
                         {{ entry.shortcut }}
                       </span>
                       <span
@@ -276,7 +280,8 @@ import { useOwnerScope } from '../../composables/ownerScope'
 import { normalizeText } from '../../composables/normalizeText'
 import { panelWidthStyle } from '../../composables/panelWidth'
 import { safeAttrs, safeTag } from '../../composables/safeAttrs'
-import { menuHoverOpenKey, menuLevelKey } from './menuTypes'
+import { menuHoverOpenKey, menuLevelKey, menuTriggerKey } from './menuTypes'
+import type { MenuSelectDetails } from './menuTypes'
 import type {
   MenuEntry,
   MenuGroup,
@@ -335,7 +340,7 @@ const emit = defineEmits<{
   /** Fires before the menu closes, with the reason; `details.cancel()` keeps it open. */
   'open-change': [value: boolean, details: PopoverOpenChangeDetails]
   /** Fires when a data-driven row is activated, including rows in submenus. */
-  select: [item: T]
+  select: [item: T, details: MenuSelectDetails]
   /** Fires on ArrowLeft inside the menu (ArrowRight right to left); a parent menu uses it to close this submenu. */
   collapse: []
   /** Fires when the pointer enters or leaves any submenu row or panel in this subtree; a parent menu uses it to stay open. */
@@ -469,6 +474,13 @@ useOwnerScope(
 // Each level's panel carries `data-level`, so CSS can style one level, like a second menu.
 const level = inject(menuLevelKey, 0) + 1
 provide(menuLevelKey, level)
+// The top panel's trigger (or a ContextMenu's target) is every level's: a submenu's anchor is its row.
+const menuTrigger =
+  level === 1
+    ? (inject(menuTriggerKey, undefined) ?? (() => props.anchor ?? null))
+    : inject(menuTriggerKey, () => null)
+if (level === 1) provide(menuTriggerKey, menuTrigger)
+const selectDetails = (): MenuSelectDetails => ({ trigger: menuTrigger() })
 const openedOnHover = inject(menuHoverOpenKey, undefined)
 // Rows whose submenu the pointer opened; the keyboard (ArrowRight, Enter) takes a row back out.
 const hoverOpened = new Set<number>()
@@ -740,7 +752,7 @@ function collapseSubmenu(i: number) {
 
 // Select bubbles and closes whole chain unless keepOpen set (native menu behavior).
 function onDescendantSelect(item: MenuItemData, i: number) {
-  emit('select', item as T)
+  emit('select', item as T, selectDetails())
   if (!item.keepOpen) {
     submenuOpen[i] = false
     rowHovered[i] = false
@@ -759,8 +771,9 @@ const { onKeydown, focusFirst, focusItem } = useMenu({
     if (indexAttr !== undefined) {
       const entry = entries.value[Number(indexAttr)]
       if (entry && !isSeparator(entry)) {
-        emit('select', entry)
-        entry.onSelect?.()
+        const details = selectDetails()
+        emit('select', entry, details)
+        entry.onSelect?.(details)
       }
     }
     // Space toggles a checkbox or radio row and keeps the menu open (APG); Enter closes it.
@@ -1055,6 +1068,7 @@ const uiParts = computed(() => {
     item: resolveUiPart(cx, ui?.item, 'ui-menu-item'),
     icon: resolveUiPart(cx, ui?.icon, 'ui-menu-item-icon'),
     chevron: resolveUiPart(cx, ui?.chevron, 'ui-menu-item-chevron'),
+    shortcut: resolveUiPart(cx, ui?.shortcut, 'ui-menu-item-shortcut'),
   }
 })
 

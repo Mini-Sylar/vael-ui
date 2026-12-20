@@ -47,6 +47,8 @@ export interface UseResizableOptions {
   /** A scrolling container: near its edges it scrolls under the pointer during a drag, and the
    * drag follows. Its `scroll-padding` marks what covers it, such as a sticky column. */
   scrollEl?: MaybeRefOrGetter<HTMLElement | null | undefined>
+  /** The handle's `aria-valuetext`, from the size in px: `(px) => \`${px / dayWidth} days\``. */
+  valueText?: (size: number) => string
   /** Fires once per settled interaction (pointer release, or a keyboard step/jump) — mirrors useSlider's onCommit: the "committed" moment, distinct from the live model updates that fire on every drag frame. */
   onCommit?: () => void
 }
@@ -66,6 +68,19 @@ export interface UseResizableReturn {
   onMovePointerdown: (event: PointerEvent) => void
   /** With `offset`: the arrow keys move the whole span a step. */
   onMoveKeydown: (event: KeyboardEvent) => void
+  /** A handle's separator role and values, from `min`, `max` and the size: `v-bind="handleAttrs()"`. Add your own `aria-label`. */
+  handleAttrs: (edge?: ResizeEdge) => ResizableHandleAttrs
+}
+
+export interface ResizableHandleAttrs {
+  role: 'separator'
+  'aria-orientation': 'horizontal' | 'vertical'
+  'aria-valuenow': number
+  'aria-valuemin': number
+  'aria-valuemax': number | undefined
+  'aria-valuetext': string | undefined
+  'aria-disabled': true | undefined
+  tabindex: 0 | -1
 }
 
 /** The options for one axis of a pair: everything in `UseResizableOptions` except `direction`, `edge` and `onCommit`. */
@@ -614,6 +629,21 @@ function useAxis(model: Ref<number>, options: UseResizableOptions = {}): UseResi
 
   return {
     isDragging,
+    handleAttrs: () => {
+      const size = Math.round(model.value)
+      const disabled = isDisabled()
+      return {
+        role: 'separator',
+        // A separator's orientation is its line's: a panel resized sideways has an upright handle.
+        'aria-orientation': direction() === 'horizontal' ? 'vertical' : 'horizontal',
+        'aria-valuenow': size,
+        'aria-valuemin': min(),
+        'aria-valuemax': Number.isFinite(max()) ? max() : undefined,
+        'aria-valuetext': options.valueText?.(size),
+        'aria-disabled': disabled || undefined,
+        tabindex: disabled ? -1 : 0,
+      }
+    },
     onHandlePointerdown: (event, named) => begin(event, 'resize', named),
     onHandleKeydown,
     onMovePointerdown: (event) => {

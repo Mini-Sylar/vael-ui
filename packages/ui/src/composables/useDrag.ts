@@ -34,6 +34,10 @@ export interface DragRelease {
   velocity: DragPoint
   /** Where it would come to rest if it coasted on (Apple's projection), px from home. */
   projected: DragPoint
+  /** Where the pointer let go, in viewport px (`clientX`, `clientY`). */
+  point: DragPoint
+  /** The element under the pointer, past the dragged one: a drop target is `target?.closest('[data-drop]')`. Read when asked. */
+  readonly target: Element | null
 }
 
 export interface UseDragOptions {
@@ -247,7 +251,20 @@ export function useDrag(options: UseDragOptions): UseDragReturn {
     const coast = DECELERATION / (1 - DECELERATION) / 1000
     const offset = { x: x.value, y: y.value }
     const projected = { x: offset.x + velocity.x * coast, y: offset.y + velocity.y * coast }
-    const to = options.onRelease?.({ offset, velocity, projected }) ?? { x: 0, y: 0 }
+    const point = { x: event.clientX, y: event.clientY }
+    const dragged = options.el.value
+    const to = options.onRelease?.({
+      offset,
+      velocity,
+      projected,
+      point,
+      // A hit test only when a handler reads it.
+      get target() {
+        for (const hit of document.elementsFromPoint(point.x, point.y))
+          if (!dragged?.contains(hit)) return hit
+        return null
+      },
+    }) ?? { x: 0, y: 0 }
     // Let go where it should stay: an axis kept where it is doesn't coast past and come back.
     go(to, { x: to.x === offset.x ? 0 : velocity.x, y: to.y === offset.y ? 0 : velocity.y }, true)
   }

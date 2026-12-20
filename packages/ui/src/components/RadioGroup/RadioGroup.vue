@@ -49,6 +49,7 @@ import '../../motion/timing.css'
 import { computed, nextTick, provide, useAttrs, useId, useTemplateRef } from 'vue'
 import { omitAttrs, useFocusEvents } from '../../composables/forwardedListeners'
 import { useFieldControl } from '../../composables/useFieldControl'
+import { endFieldScope } from '../../composables/fieldContext'
 import { useFormReset } from '../../composables/useFormReset'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
@@ -107,6 +108,8 @@ defineSlots<{
 }>()
 
 const fieldControl = useFieldControl({ filled: () => modelValue.value != null })
+// The group takes the Field's label; a Switch or field among its options doesn't.
+endFieldScope()
 const isInvalid = computed(() => fieldControl.invalid())
 
 const generatedName = useId()

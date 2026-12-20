@@ -229,3 +229,29 @@ test('pulled past min, a handle flips the span over its other end', async () => 
   up(125)
   expect([offset.value, size.value]).toEqual([200, 80])
 })
+
+test('handleAttrs give a handle its separator role and values', () => {
+  const size = shallowRef(240)
+  const scope = effectScope()
+  const panel = scope.run(() =>
+    useResizable(size, { min: 160, max: 480, valueText: (px) => `${px} pixels` }),
+  )!
+  expect(panel.handleAttrs()).toEqual({
+    role: 'separator',
+    'aria-orientation': 'vertical',
+    'aria-valuenow': 240,
+    'aria-valuemin': 160,
+    'aria-valuemax': 480,
+    'aria-valuetext': '240 pixels',
+    'aria-disabled': undefined,
+    tabindex: 0,
+  })
+  const open = scope.run(() => useResizable(size, { direction: 'vertical', disabled: true }))!
+  expect(open.handleAttrs()).toMatchObject({
+    'aria-orientation': 'horizontal',
+    'aria-valuemax': undefined,
+    'aria-disabled': true,
+    tabindex: -1,
+  })
+  scope.stop()
+})

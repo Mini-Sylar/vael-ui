@@ -106,6 +106,8 @@ interface ComponentListOptions {
   arranged?: boolean
   /** An item's own parts (a timeline step's `marker`): handed to hooks, and values play on them. */
   parts?: (el: HTMLElement) => Record<string, HTMLElement | null>
+  /** True while the component moves its items itself (a Sortable drop): changes land as they are. */
+  quiet?: () => boolean
 }
 
 /**
@@ -175,6 +177,7 @@ function useListMotion<N extends string>(
       name: as.name,
       arranged: as.arranged,
       parts: as.parts,
+      quiet: as.quiet,
       resolved: () => inner.resolved.value,
       stagger: () => own().stagger ?? role().stagger ?? 0.03,
       leaving: () => own().leaving ?? role().leaving ?? as.leaving ?? 'pop',

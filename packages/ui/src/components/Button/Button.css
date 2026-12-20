@@ -181,8 +181,11 @@
   .ui-button--secondary[aria-pressed='true'] {
     --ui-button-bg: color-mix(in oklab, var(--ui-primary) 10%, var(--ui-muted-hover));
   }
-  /* A ghost trigger keeps its hover fill while its menu or popover is open. */
-  .ui-button--ghost[aria-expanded='true']:not([aria-pressed='true']) {
+  /* A ghost trigger keeps its hover fill while its popup is open; a section toggle doesn't. */
+  .ui-button--ghost[aria-expanded='true'][aria-haspopup]:not(
+      [aria-haspopup='false'],
+      [aria-pressed='true']
+    ) {
     --ui-button-bg: var(--ui-muted);
   }
   .ui-button--outline[aria-pressed='true'] {

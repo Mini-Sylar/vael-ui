@@ -386,6 +386,7 @@ interface UiThemeBase {
       item: UiPartValue
       icon: UiPartValue
       chevron: UiPartValue
+      shortcut: UiPartValue
       group: UiPartValue
       groupLabel: UiPartValue
     }>

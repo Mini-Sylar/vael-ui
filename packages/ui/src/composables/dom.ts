@@ -119,7 +119,7 @@ export const INNER_CONTROL =
   '[role="spinbutton"], [role="textbox"], [role="searchbox"], ' +
   '[aria-haspopup]:not([aria-haspopup="false"])'
 
-const FOCUSABLE_SELECTOR =
+export const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), ' +
   'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -624,4 +624,13 @@ export function withoutModel<P extends object>(props: P): Omit<P, 'open' | 'open
   const rest: Record<string, unknown> = {}
   for (const key in props) if (key !== 'open' && key !== 'openModifiers') rest[key] = props[key]
   return rest as Omit<P, 'open' | 'openModifiers'>
+}
+
+/** The nearest ancestor whose content scrolls on the block axis. */
+export function scrollBoxOf(el: HTMLElement | null | undefined): HTMLElement | null {
+  for (let box = el?.parentElement; box; box = box.parentElement) {
+    const overflow = getComputedStyle(box).overflowY
+    if (overflow === 'auto' || overflow === 'scroll' || overflow === 'overlay') return box
+  }
+  return null
 }

@@ -27,6 +27,7 @@
       v-bind="triggerAttrs"
       :tabindex="isDisabled() ? -1 : 0"
       :aria-disabled="isDisabled() || undefined"
+      :aria-readonly="readonly || undefined"
       aria-haspopup="listbox"
       :aria-expanded="open"
       :aria-controls="listboxId"
@@ -76,7 +77,7 @@
                 v-for="item in visibleChips"
                 :key="item.value ?? ''"
                 :label="item.label"
-                removable
+                :removable="!readonly"
                 :disabled="isDisabled()"
                 @remove="removeChip(item)"
               />
@@ -110,7 +111,7 @@
       "
     >
       <button
-        v-if="clearable && !isEmpty() && !isDisabled()"
+        v-if="clearable && !isEmpty() && !isDisabled() && !readonly"
         type="button"
         :class="triggerParts.clear.class"
         :style="triggerParts.clear.style"
@@ -129,6 +130,7 @@
       </button>
     </BaseTransition>
     <span
+      v-if="!readonly"
       :class="triggerParts.chevron.class"
       :style="triggerParts.chevron.style"
       :data-motion="motionOn() ? undefined : 'off'"
@@ -377,6 +379,8 @@ const rawProps = withDefaults(
       multiple?: boolean
       /** Disables the trigger and blocks interaction. @default false */
       disabled?: boolean
+      /** Shows the value without letting it change: still focusable, never opens, read as read-only. @default false */
+      readonly?: boolean
       /** Marks the field invalid. ORed with the nearest Field's `error` state. @default false */
       invalid?: boolean
       /** Trigger size. @default 'md' */
@@ -486,7 +490,14 @@ const rawProps = withDefaults(
       /** Read to tell a `v-model:open` from a starting value. */
       'onUpdate:open'?: (value: boolean) => void
     } & /* @vue-ignore */ FormControlAttrs<
-        'disabled' | 'multiple' | 'name' | 'onChange' | 'onSelect' | 'placeholder' | 'size'
+        | 'disabled'
+        | 'multiple'
+        | 'name'
+        | 'onChange'
+        | 'onSelect'
+        | 'placeholder'
+        | 'readonly'
+        | 'size'
       >
   >(),
   {
@@ -531,7 +542,8 @@ const props = withProviderDefaults(rawProps, { size: 'md', motion: true })
 let clearOnce = false
 let afterMount = false
 onMounted(() => (afterMount = true))
-const clearMounted = () => (clearOnce ||= !!rawProps.clearable && !isEmpty() && !isDisabled())
+const clearMounted = () =>
+  (clearOnce ||= !!rawProps.clearable && !isEmpty() && !isDisabled() && !rawProps.readonly)
 // Typed by the binding outside; inside, any value Select can hold.
 const model = useModelProp<SelectValue>(rawProps, 'modelValue', (value) =>
   emit('update:modelValue', value as SelectEmittedValue<T, M, C>),
@@ -699,7 +711,8 @@ const panelMotion = () => props.motion
 // The panel sets up once the pointer or focus reaches the field, or it opens: the click then opens
 // at once, and a field nobody touches never pays for it.
 const warmed = shallowRef(false)
-const warm = () => (warmed.value = true)
+// A read-only field never opens, so it never needs the panel.
+const warm = () => (warmed.value ||= !props.readonly)
 let everWanted = false
 const panelWanted = computed(() => (everWanted ||= open.value || props.forceMount || warmed.value))
 // Its parts load from the first Select on the page, long before most first opens.
@@ -725,13 +738,15 @@ function selectItem(item: T) {
   emitChange(model.value)
 }
 
+// Read-only: focusable and announced, but nothing opens or changes it.
+const isLocked = () => isDisabled() || props.readonly
 function openSelect() {
-  if (isDisabled()) return
+  if (isLocked()) return
   open.value = true
 }
 // Close goes through usePopover (respects beforeClose); open doesn't (nothing to defer).
 function onTriggerClick() {
-  if (isDisabled()) return
+  if (isLocked()) return
   if (open.value) panel.value?.close()
   else openSelect()
 }
@@ -740,7 +755,7 @@ const typed = { key: '' }
 const isTypeahead = (event: KeyboardEvent) =>
   event.key.length === 1 && event.key !== ' ' && !event.ctrlKey && !event.metaKey && !event.altKey
 function onTriggerKeydown(event: KeyboardEvent) {
-  if (isDisabled() || event.target !== event.currentTarget) return
+  if (isLocked() || event.target !== event.currentTarget) return
   // Chips' remove buttons are pointer-only, so the keyboard removes the last chip, as in Combobox.
   if ((event.key === 'Backspace' || event.key === 'Delete') && props.multiple) {
     const last = props.display === 'chip' ? selectedItems.value.at(-1) : undefined
@@ -772,6 +787,7 @@ const rootPart = computed(() =>
     'ui-select-trigger',
     `ui-select-trigger--${props.size}`,
     isDisabled() && 'ui-select-trigger--disabled',
+    props.readonly && 'ui-select-trigger--readonly',
     props.variant === 'ghost' && 'ui-select-trigger--ghost',
     attrs.class as string | undefined,
   ),

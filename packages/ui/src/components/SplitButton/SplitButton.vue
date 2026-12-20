@@ -40,7 +40,7 @@
         footer: themedUi()?.footer,
       }"
       @open-change="(value, details) => emit('open-change', value, details)"
-      @select="(item) => emit('select', item)"
+      @select="(item, details) => emit('select', item, details)"
     >
       <template v-if="$slots.header" #header>
         <slot name="header" />
@@ -118,7 +118,7 @@ import type { ComponentExposed } from 'vue-component-type-helpers'
 import Button from '../Button/Button.vue'
 import type { ButtonSize, ButtonVariant } from '../Button/Button.vue'
 import Menu from '../Menu/Menu.vue'
-import type { MenuEntry, MenuGroup, MenuItemData } from '../Menu/Menu.vue'
+import type { MenuEntry, MenuGroup, MenuItemData, MenuSelectDetails } from '../Menu/Menu.vue'
 import type { PopoverOpenChangeDetails } from '../../composables/usePopover'
 import { useMessages, splitButtonMessages } from '../../messages'
 import { useClassMerge, resolveUiPart, splitUiPart } from '../../classes'
@@ -222,8 +222,8 @@ const menuMotion = computed(() =>
 const emit = defineEmits<{
   /** Fires before the menu closes; `details` has the `reason` and a `cancel()` that keeps it open. */
   'open-change': [value: boolean, details: PopoverOpenChangeDetails]
-  /** Fires when a dropdown item is chosen. */
-  select: [item: T]
+  /** Fires when a dropdown item is chosen; `details.trigger` is the dropdown's button. */
+  select: [item: T, details: MenuSelectDetails]
   /** Fires when `open` changes (`v-model:open`). */
   'update:open': [value: boolean]
 }>()

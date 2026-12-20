@@ -26,6 +26,7 @@
         :aria-describedby="fieldControl.describedBy()"
         :aria-invalid="isInvalid || undefined"
         :aria-required="fieldControl.required() || undefined"
+        :aria-readonly="readonly || undefined"
         @change="onNativeChange"
         @focus="onNativeFocus"
         @blur="onNativeBlur"
@@ -94,6 +95,8 @@ const rawProps = withDefaults(
       label?: string
       /** Disables the switch and blocks interaction. @default false */
       disabled?: boolean
+      /** Shows the state without letting it change: still focusable, not dimmed, read as read-only. @default false */
+      readonly?: boolean
       /** Shows the invalid state. A surrounding `Field` in error sets it too. @default false */
       invalid?: boolean
       /** Control size. @default 'md' */
@@ -124,7 +127,7 @@ const rawProps = withDefaults(
       modelValue?: boolean
       /** Read to tell a `v-model` from a starting value. */
       'onUpdate:modelValue'?: (value: boolean) => void
-    } & /* @vue-ignore */ FormControlAttrs<'disabled' | 'name' | 'size'>
+    } & /* @vue-ignore */ FormControlAttrs<'disabled' | 'name' | 'readonly' | 'size'>
   >(),
   { modelValue: undefined, disabled: false, invalid: false, motion: undefined },
 )
@@ -173,7 +176,7 @@ let drag: { x: number; from: number; travel: number; dir: number; moved: boolean
 let swallowClick = false
 function onDragStart(event: PointerEvent) {
   const track = trackEl.value
-  if (isDisabled.value || event.button !== 0 || !track) return
+  if (isDisabled.value || props.readonly || event.button !== 0 || !track) return
   const travel = track.offsetWidth - track.offsetHeight
   const dir = getComputedStyle(track).direction === 'rtl' ? -1 : 1
   drag = { x: event.clientX, from: modelValue.value ? travel : 0, travel, dir, moved: false }
@@ -218,6 +221,11 @@ function endDrag(commit: boolean) {
 const onDragEnd = () => endDrag(true)
 const onDragCancel = () => endDrag(false)
 function onInputClick(event: MouseEvent) {
+  // Read-only: cancelled and stopped here, as `disabled`.
+  if (props.readonly) {
+    event.preventDefault()
+    return event.stopPropagation()
+  }
   forward('onClick', event)
   if (!swallowClick) return
   swallowClick = false
@@ -264,6 +272,7 @@ const rootPart = computed(() =>
     'ui-switch',
     `ui-switch--${props.size}`,
     isDisabled.value && 'ui-switch--disabled',
+    props.readonly && 'ui-switch--readonly',
     !props.motion && 'ui-switch--no-anim',
   ),
 )

@@ -73,6 +73,12 @@ const rawProps = withDefaults(
       /** Blocks toggling and marks the trigger `aria-disabled`. @default false */
       disabled?: boolean
       /**
+       * A toggle outside the Collapsible (a caret in a header row with other buttons): it gets
+       * `aria-expanded` and `aria-controls`, and focus returns to it on close. Its click is yours:
+       * toggle `v-model:open`. A raw element or a component that exposes `el`.
+       */
+      triggerEl?: HTMLElement | { el: HTMLElement | null } | null
+      /**
        * How it moves: its appearance (`{ initial: { panel: { opacity: 0 } } }`) and its states
        * (`{ states: { open: { trigger: { opacity: 0.7 } } } }`). `false` skips the height transition;
        * use the exposed `panelEl` for your own. @default true
@@ -114,15 +120,20 @@ defineSlots<{
 }>()
 
 const TRIGGER = 'button, [role="button"], a[href]'
-const wiredTrigger = () =>
+const outsideTrigger = () => {
+  const ref = props.triggerEl
+  return ref instanceof HTMLElement ? ref : (ref?.el ?? null)
+}
+const slotTrigger = () =>
   triggerWrapper.value?.querySelector<HTMLElement>(TRIGGER) ??
   (triggerWrapper.value?.firstElementChild as HTMLElement | null | undefined)
+const wiredTrigger = () => outsideTrigger() ?? slotTrigger()
 
 function onToggle(event: MouseEvent) {
   if (props.disabled) return
   // Another control in the trigger row (a "⋯" beside the title) does its own thing.
   const control = (event.target as Element).closest?.(`${TRIGGER}, input, select, textarea`)
-  if (control && control !== wiredTrigger() && triggerWrapper.value?.contains(control)) return
+  if (control && control !== slotTrigger() && triggerWrapper.value?.contains(control)) return
   open.value = !open.value
 }
 
@@ -256,8 +267,9 @@ function syncTrigger() {
   const trigger = wiredTrigger()
   if (!trigger) return
   if (!trigger.id) trigger.id = `${panelId}-trigger`
-  // The trigger names the panel's region; written here so mounting doesn't re-render.
-  panel.value?.setAttribute('aria-labelledby', trigger.id)
+  // A trigger with text names the region; an icon's label is an action ("Expand"), not a name.
+  if (trigger.textContent?.trim()) panel.value?.setAttribute('aria-labelledby', trigger.id)
+  else panel.value?.removeAttribute('aria-labelledby')
   trigger.setAttribute('aria-expanded', String(open.value))
   trigger.setAttribute('aria-controls', panelId)
   if (props.disabled) trigger.setAttribute('aria-disabled', 'true')

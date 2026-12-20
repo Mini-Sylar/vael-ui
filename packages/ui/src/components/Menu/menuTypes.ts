@@ -8,6 +8,13 @@ import type { PopoverCloseReason } from '../../composables/usePopover'
 
 /** @internal How deep a Menu sits: 1 for the top level, 2 for its submenus, and so on. */
 export const menuLevelKey: InjectionKey<number> = Symbol('ui-menu-level')
+/** @internal The element a whole menu opened from, for every level's `select` details. */
+export const menuTriggerKey: InjectionKey<() => HTMLElement | null> = Symbol('ui-menu-trigger')
+/** What `@select` and an item's `onSelect` get beside the item. */
+export interface MenuSelectDetails {
+  /** The element the menu opened from: its trigger, the element a ContextMenu opened for, or a MenuList's row. Anchor a confirm beside it. */
+  trigger: HTMLElement | null
+}
 /** @internal Whether the submenu on this row opened on hover: it leaves focus on the row. */
 export const menuHoverOpenKey: InjectionKey<(row: Element | null | undefined) => boolean> =
   Symbol('ui-menu-hover-open')
@@ -52,8 +59,8 @@ export interface MenuItemData {
   keepOpen?: boolean
   /** Makes the row a checkbox toggle, checked when `true`; Menu doesn't flip it, so update it in `@select`. */
   checked?: boolean
-  /** Per-item handler; the `@select` event fires alongside it. */
-  onSelect?: () => void
+  /** Per-item handler, with the element the menu opened from; the `@select` event fires alongside it. */
+  onSelect?: (details: MenuSelectDetails) => void
   /**
    * Nested rows; the row becomes a submenu trigger that opens on hover intent, click, Enter/Space or
    * ArrowRight (ArrowLeft right to left, where the submenu opens to the left). Nested levels don't support custom item types. In MenuList, the row becomes an inert
@@ -134,6 +141,8 @@ export interface MenuProps<T extends MenuItemData = MenuItemData> {
     icon: UiPartValue
     /** The chevron at the end of an item that opens a submenu. */
     chevron: UiPartValue
+    /** An item's `shortcut` text. Give it `truncate` and a `max-width` to end a long one in "…". */
+    shortcut: UiPartValue
     /** A group's box, around its label and rows. */
     group: UiPartValue
     /** A group's label. */

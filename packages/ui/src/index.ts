@@ -40,6 +40,7 @@ export { default as InputNumber } from './components/InputNumber/InputNumber.vue
 export { default as OtpInput } from './components/OtpInput/OtpInput.vue'
 export { default as Editable } from './components/Editable/Editable.vue'
 export { default as ColorPicker } from './components/ColorPicker/ColorPicker.vue'
+export type { ColorPickerPreset } from './components/ColorPicker/ColorPicker.vue'
 export { default as PasswordInput } from './components/PasswordInput/PasswordInput.vue'
 export type { PasswordRule, PasswordRuleResult } from './components/PasswordInput/PasswordInput.vue'
 export { default as Checkbox } from './components/Checkbox/Checkbox.vue'
@@ -135,6 +136,7 @@ export type {
   MenuEntry,
   MenuGroup,
   MenuItemData,
+  MenuSelectDetails,
   MenuProps,
   MenuSeparator,
   MenuSide,
@@ -355,6 +357,7 @@ export type {
   UseResizableModels,
   UseResizableOptions,
   UseResizableReturn,
+  ResizableHandleAttrs,
 } from './composables/useResizable'
 export { useFileDrop } from './composables/useFileDrop'
 export type { UseFileDropOptions, UseFileDropReturn } from './composables/useFileDrop'
@@ -621,7 +624,7 @@ export { default as SwipeToReveal } from './components/SwipeToReveal/SwipeToReve
 export { useSwipeReveal, resolveSwipeCommit } from './composables/useSwipeReveal'
 
 export { useWheel } from './composables/useWheel'
-export type { UseWheelOptions, UseWheelReturn } from './composables/useWheel'
+export type { UseWheelOptions, UseWheelReturn, WheelAttrs } from './composables/useWheel'
 export { usePanZoom } from './composables/usePanZoom'
 export type { UsePanZoomOptions, UsePanZoomReturn } from './composables/usePanZoom'
 export { useDragSelect } from './composables/useDragSelect'
@@ -674,3 +677,4 @@ export type {
 
 export { default as Rating } from './components/Rating/Rating.vue'
 export { default as Timeline } from './components/Timeline/Timeline.vue'
+export type * from './exposed'

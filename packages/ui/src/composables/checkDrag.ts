@@ -8,7 +8,9 @@ import { sending, startDragToggle } from './dragToggle'
 import type { ToggleGroup } from './dragToggle'
 import { CHECK_GROUP } from './lazyParts'
 
-const BOX = '.ui-checkbox input[type="checkbox"], .ui-switch input[type="checkbox"]'
+// A read-only box is passed over, as a disabled one is.
+const BOX =
+  '.ui-checkbox input[type="checkbox"]:not([aria-readonly="true"]), .ui-switch input[type="checkbox"]:not([aria-readonly="true"])'
 
 const isBox = (target: EventTarget | null): target is HTMLInputElement =>
   target instanceof HTMLInputElement && !target.disabled && target.matches(BOX)

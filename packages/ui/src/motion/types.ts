@@ -1067,10 +1067,21 @@ export type SkeletonMotion = ComponentMotion<{ parts: SkeletonPart }>
 
 /** Sortable's parts, by their `ui` names: the elements its `motion` can animate. */
 export type SortablePart = 'root' | 'item' | 'handle'
-/** Sortable: its appearance, row by row, and states. */
-export type SortableMotion = WithStagger<
-  ComponentMotion<{ parts: SortablePart; states: 'dragging' | 'settling' }>
->
+/**
+ * Sortable: its appearance, row by row, and states. Rows added or removed outside a drag enter
+ * with `initial.item` and leave with `exit.item` (`leaving` as DataTable's), and the rest slide.
+ */
+export type SortableMotion =
+  | boolean
+  | Omit<
+      Exclude<
+        WithStagger<
+          ComponentMotion<{ parts: SortablePart; states: 'dragging' | 'settling'; list: true }>
+        >,
+        boolean
+      >,
+      'appear'
+    >
 
 /** Stepper's parts, by their `ui` names: the elements its `motion` can animate. */
 export type StepperPart = 'root' | 'step' | 'circle' | 'connector' | 'content'

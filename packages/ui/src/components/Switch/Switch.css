@@ -75,7 +75,9 @@
     transition: scale var(--ui-duration-press) var(--ui-ease-out);
   }
   /* Pressed, the thumb stretches toward where it's going. */
-  .ui-switch-input:active:not(:disabled) + .ui-switch-track .ui-switch-thumb {
+  .ui-switch-input:active:not(:disabled, [aria-readonly='true'])
+    + .ui-switch-track
+    .ui-switch-thumb {
     scale: 1.15 1;
   }
   .ui-switch[data-state='checked'] .ui-switch-track {
@@ -112,6 +114,11 @@
   .ui-switch[data-invalid] .ui-switch-input:focus-visible + .ui-switch-track {
     outline-color: var(--ui-danger);
   }
+  /* Read-only: shown as it is, nothing to press. */
+  .ui-switch--readonly,
+  .ui-switch--readonly .ui-switch-input {
+    cursor: default;
+  }
   .ui-switch--disabled {
     opacity: 0.5;
     cursor: not-allowed;
@@ -129,7 +136,9 @@
     .ui-switch-thumb {
       transition: none;
     }
-    .ui-switch-input:active:not(:disabled) + .ui-switch-track .ui-switch-thumb {
+    .ui-switch-input:active:not(:disabled, [aria-readonly='true'])
+      + .ui-switch-track
+      .ui-switch-thumb {
       scale: 1;
     }
   }

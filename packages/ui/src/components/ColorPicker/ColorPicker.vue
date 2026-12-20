@@ -10,17 +10,22 @@
     <!-- presets-placement="inline": the presets sit beside the swatch, which still opens the panel. -->
     <span v-if="inlinePresets" role="group" :aria-label="labelText" class="ui-color-picker-inline">
       <button
-        v-for="preset in presets"
-        :key="preset"
+        v-for="preset in presetList"
+        :key="preset.value"
         type="button"
         :class="uiParts.preset.class"
-        :style="[{ '--ui-color-picker-value': preset }, uiParts.preset.style]"
-        :aria-label="preset"
-        :aria-pressed="sameColor(preset, modelValue)"
+        :style="[{ '--ui-color-picker-value': preset.value }, uiParts.preset.style]"
+        :aria-label="preset.label"
+        :aria-pressed="sameColor(preset.value, modelValue)"
         :disabled="isDisabled"
-        @click="pick(preset)"
+        @click="pick(preset.value)"
       >
-        <slot name="preset" :color="preset" :selected="sameColor(preset, modelValue)" />
+        <slot
+          name="preset"
+          :color="preset.value"
+          :label="preset.label"
+          :selected="sameColor(preset.value, modelValue)"
+        />
       </button>
     </span>
     <Popover
@@ -132,16 +137,21 @@
           :style="uiParts.presets.style"
         >
           <button
-            v-for="preset in presets"
-            :key="preset"
+            v-for="preset in presetList"
+            :key="preset.value"
             type="button"
             :class="uiParts.preset.class"
-            :style="[{ '--ui-color-picker-value': preset }, uiParts.preset.style]"
-            :aria-label="preset"
-            :aria-pressed="sameColor(preset, modelValue)"
-            @click="pick(preset)"
+            :style="[{ '--ui-color-picker-value': preset.value }, uiParts.preset.style]"
+            :aria-label="preset.label"
+            :aria-pressed="sameColor(preset.value, modelValue)"
+            @click="pick(preset.value)"
           >
-            <slot name="preset" :color="preset" :selected="sameColor(preset, modelValue)" />
+            <slot
+              name="preset"
+              :color="preset.value"
+              :label="preset.label"
+              :selected="sameColor(preset.value, modelValue)"
+            />
           </button>
         </div>
         <slot :color="modelValue" :pick="pick" />
@@ -152,6 +162,12 @@
 </template>
 
 <script lang="ts">
+/** A swatch with a name: `{ value: '#0ea5e9', label: 'Ocean' }`. */
+export interface ColorPickerPreset {
+  value: string
+  label: string
+}
+
 interface Hsv {
   h: number
   s: number
@@ -224,8 +240,8 @@ const rootAttrs = computed(() => omitAttrs(attrs, ['form']))
 const rawProps = withDefaults(
   defineProps<
     {
-      /** Colors offered as swatches, as `#rrggbb`. */
-      presets?: string[]
+      /** Colors offered as swatches, as `#rrggbb`, or `{ value, label }` to name one for screen readers ("Ocean" rather than its hex). */
+      presets?: ReadonlyArray<string | ColorPickerPreset>
       /** Where the presets show: in the panel, or inline beside the swatch, which then opens the panel for any other color. @default 'panel' */
       presetsPlacement?: 'panel' | 'inline'
       /** Shows the eyedropper button in browsers that have one. @default true */
@@ -305,7 +321,7 @@ defineSlots<{
   /** Replaces the swatch; a click on it opens the panel. */
   trigger(props: { color: string; open: boolean }): unknown
   /** Content inside each preset swatch, such as a check on the selected one. */
-  preset(props: { color: string; selected: boolean }): unknown
+  preset(props: { color: string; label: string; selected: boolean }): unknown
   /** Extra panel content under the presets: recent colors, a note, your own controls. */
   default(props: { color: string; pick: (color: string) => void }): unknown
 }>()
@@ -433,6 +449,9 @@ const cx = useClassMerge()
 const themedUi = useThemedUi(
   (theme) => theme.colorPicker,
   () => props.ui,
+)
+const presetList = computed(() =>
+  (props.presets ?? []).map((p) => (typeof p === 'string' ? { value: p, label: p } : p)),
 )
 const inlinePresets = computed(
   () => props.presetsPlacement === 'inline' && !!props.presets && props.presets.length > 0,

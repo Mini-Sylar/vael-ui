@@ -318,3 +318,25 @@ test('a windowed Select highlight sits on its row, which a translate used to hid
     expect(indicator.getBoundingClientRect().top).toBeCloseTo(top, 0)
   })
 })
+
+test('useVirtualizer: without containerEl, the box around listEl that scrolls is used', async () => {
+  const { useVirtualizer } = await import('../src/composables/useVirtualizer')
+  const { effectScope } = await import('vue')
+  const box = document.createElement('div')
+  box.style.cssText = 'overflow-y: auto; block-size: 200px'
+  const plain = document.createElement('section')
+  const list = document.createElement('div')
+  list.style.blockSize = '40000px'
+  plain.append(list)
+  box.append(plain)
+  document.body.append(box)
+  const scope = effectScope()
+  const v = scope.run(() =>
+    useVirtualizer({ listEl: shallowRef(list), count: 1000, estimateSize: 40 }),
+  )!
+  await vi.waitFor(() => expect(v.items.value.length).toBeLessThan(40))
+  scrollTo(box, 4000)
+  await vi.waitFor(() => expect(v.items.value[0]!.index).toBeGreaterThan(50))
+  scope.stop()
+  box.remove()
+})

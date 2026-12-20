@@ -377,7 +377,8 @@ export function componentCss(
     if (!def || !isRecord(slice)) continue
     for (const [parts, modifier, path] of slices(def, slice)) {
       for (const [part, style] of partEntries(parts)) {
-        if (part === 'variant' || part === 'size' || !isRecord(style)) continue
+        // `ui` is the per-instance classes and styles, applied by the component, not CSS here.
+        if (part === 'variant' || part === 'size' || part === 'ui' || !isRecord(style)) continue
         const isRoot = def.part(part) === def.root
         const box = isRoot && def.before
         const where = `theme.${name}.${path}${part}`

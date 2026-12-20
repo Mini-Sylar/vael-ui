@@ -79,7 +79,7 @@
 </template>
 
 <script lang="ts">
-import type { MenuEntry, MenuItemData, MenuSeparator } from '../Menu/Menu.vue'
+import type { MenuEntry, MenuItemData, MenuSelectDetails, MenuSeparator } from '../Menu/Menu.vue'
 import type { UiPartValue } from '../../classes'
 import type { MenuListMotion } from '../../motion/types'
 
@@ -158,7 +158,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   /** Fires on click, or Enter/Space on a focused row. */
-  select: [item: T]
+  select: [item: T, details: MenuSelectDetails]
 }>()
 
 defineSlots<{
@@ -357,8 +357,10 @@ const { onKeydown } = useMenu({
     if (indexAttr === undefined) return
     const row = flatRows.value[Number(indexAttr)]
     if (!row || row.kind !== 'item') return
-    emit('select', row.entry as T)
-    row.entry.onSelect?.()
+    // A list on the page opened from nothing: the row is what a confirm sits beside.
+    const details = { trigger: itemEl }
+    emit('select', row.entry as T, details)
+    row.entry.onSelect?.(details)
   },
   // No onExpand/onCollapse: MenuList never renders an `aria-haspopup="menu"`
   // row (nested `.items` entries become inert group labels, not submenu

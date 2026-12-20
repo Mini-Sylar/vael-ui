@@ -24,7 +24,7 @@
     @open-change="
       (value: boolean, details: PopoverOpenChangeDetails) => emit('open-change', value, details)
     "
-    @select="(item: T) => emit('select', item)"
+    @select="(item: T, details: MenuSelectDetails) => emit('select', item, details)"
     @collapse="emit('collapse')"
     @active="(value: boolean) => emit('active', value)"
   >
@@ -51,10 +51,20 @@ import type {
   MenuGroup,
   MenuItemData,
   MenuProps,
+  MenuSelectDetails,
   MenuSeparator,
   MenuSide,
 } from './menuTypes'
-export type { MenuAlign, MenuEntry, MenuGroup, MenuItemData, MenuProps, MenuSeparator, MenuSide }
+export type {
+  MenuAlign,
+  MenuEntry,
+  MenuGroup,
+  MenuItemData,
+  MenuProps,
+  MenuSelectDetails,
+  MenuSeparator,
+  MenuSide,
+}
 </script>
 
 <script setup lang="ts" generic="T extends MenuItemData = MenuItemData">
@@ -118,8 +128,8 @@ const open = useModelProp<boolean>(
 const emit = defineEmits<{
   /** Fires before the menu closes, with the reason; `details.cancel()` keeps it open. */
   'open-change': [value: boolean, details: PopoverOpenChangeDetails]
-  /** Fires when a data-driven row is activated, including rows in submenus. */
-  select: [item: T]
+  /** Fires when a data-driven row is activated, including rows in submenus; `details.trigger` is the element the menu opened from. */
+  select: [item: T, details: MenuSelectDetails]
   /** Fires on ArrowLeft inside the menu (ArrowRight right to left); a parent menu uses it to close this submenu. */
   collapse: []
   /** Fires when the pointer enters or leaves any submenu row or panel in this subtree; a parent menu uses it to stay open. */

@@ -46,6 +46,10 @@
   .ui-select-trigger[data-invalid]:has(> .ui-select-control:focus-visible) {
     outline-color: var(--ui-danger);
   }
+  /* Read-only: shown as it is, nothing to open. */
+  .ui-select-trigger--readonly {
+    cursor: default;
+  }
   .ui-select-trigger--disabled {
     opacity: 0.5;
     cursor: not-allowed;
@@ -60,7 +64,10 @@
       outline-color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   @media (hover: hover) and (pointer: fine) {
-    .ui-select-trigger--ghost:hover:not(.ui-select-trigger--disabled) {
+    .ui-select-trigger--ghost:hover:not(
+        .ui-select-trigger--disabled,
+        .ui-select-trigger--readonly
+      ) {
       background: var(--ui-muted);
     }
   }

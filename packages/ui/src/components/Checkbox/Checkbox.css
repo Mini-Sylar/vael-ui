@@ -50,7 +50,7 @@
     /* Own layer, so the press can't shift the tick at fractional zoom (e.g. Windows scaling). */
     will-change: transform;
   }
-  .ui-checkbox-input:active:not(:disabled) + .ui-checkbox-box {
+  .ui-checkbox-input:active:not(:disabled, [aria-readonly='true']) + .ui-checkbox-box {
     --ui-press-timing: var(--ui-duration-press) var(--ui-ease-out);
     scale: 0.94;
   }
@@ -108,6 +108,11 @@
   .ui-checkbox[data-invalid] .ui-checkbox-input:focus-visible + .ui-checkbox-box {
     outline-color: var(--ui-danger);
   }
+  /* Read-only: shown as it is, nothing to press. */
+  .ui-checkbox--readonly,
+  .ui-checkbox--readonly .ui-checkbox-input {
+    cursor: default;
+  }
   .ui-checkbox--disabled {
     opacity: 0.5;
     cursor: not-allowed;
@@ -124,7 +129,9 @@
     transition: none;
   }
   /* `motion: false`: no press either, as Button keeps still. */
-  .ui-checkbox--no-anim .ui-checkbox-input:active:not(:disabled) + .ui-checkbox-box {
+  .ui-checkbox--no-anim
+    .ui-checkbox-input:active:not(:disabled, [aria-readonly='true'])
+    + .ui-checkbox-box {
     scale: 1;
   }
   .ui-checkbox-label {
@@ -136,7 +143,7 @@
     .ui-checkbox[data-state='checked'] .ui-checkbox-check path {
       transition: none;
     }
-    .ui-checkbox-input:active:not(:disabled) + .ui-checkbox-box {
+    .ui-checkbox-input:active:not(:disabled, [aria-readonly='true']) + .ui-checkbox-box {
       scale: 1;
     }
   }

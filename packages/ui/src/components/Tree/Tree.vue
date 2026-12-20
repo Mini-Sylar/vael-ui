@@ -310,7 +310,6 @@ import {
   onBeforeUnmount,
   onMounted,
   provide,
-  reactive,
   shallowRef,
   unref,
   useAttrs,
@@ -364,7 +363,7 @@ const rawProps = withDefaults(
       /** Tree data: `TreeNode` objects (`value`, `label`, optional `children`) or your own extension of them. */
       items: readonly T[]
       /**
-       * `'single'`: a click replaces the selection. `'multiple'`: a click toggles that node only. `'checkbox'`: checkboxes with cascading parent/child toggles.
+       * `'single'`: a click replaces the selection. `'multiple'`: a click toggles that node; Shift+click and Shift+Space add the rows from the last one picked, Shift+Arrow moves and toggles, Ctrl/Cmd+A picks every visible row. `'checkbox'`: checkboxes with cascading parent/child toggles.
        * @default 'single'
        */
       selectionMode?: TreeSelectionMode
@@ -456,7 +455,10 @@ const rawProps = withDefaults(
         node: UiPartValue
         /** The wrapper around each row and, for an open folder, its children. Leaves have one too. */
         branch: UiPartValue
-        /** The block that holds a folder's children, under its row. */
+        /**
+         * The block that holds a folder's children, under its row. It carries `data-folding` while
+         * it opens or closes, for CSS that only applies mid-fold (a guide line's clip).
+         */
         group: UiPartValue
         filter: UiPartValue
         empty: UiPartValue
@@ -571,7 +573,9 @@ const emit = defineEmits<{
 defineSlots<{
   /** Row content inside the `role="treeitem"` wrapper. `findNode`/`findParent`/`removeNode` are
    * `findTreeNode`/`findTreeParent`/`removeTreeNode` bound to this tree's `items`. Read reactive
-   * state here; plain variables won't update the rows. */
+   * state here; plain variables won't update the rows. To keep the built-in chevron, place
+   * `<span class="ui-tree-chevron" :data-state="expanded ? 'open' : 'closed'" @click="toggleExpand">`
+   * with your icon: it turns, animates and keeps its click like the default one. */
   node(props: {
     node: T
     depth: number
@@ -635,8 +639,32 @@ function activateNode(node: TreeNode) {
     return
   }
   if (!props.selectableFolders && node.children?.length) return
-  if (props.selectionMode === 'multiple') toggleMultiple(node)
-  else commit(node, node.value)
+  if (props.selectionMode === 'multiple') {
+    rangeAnchor = node.value
+    toggleMultiple(node)
+  } else commit(node, node.value)
+}
+
+const multiple = () => props.selectionMode === 'multiple'
+// Multiple mode (APG): Shift adds the visible rows from the last row picked to this one.
+let rangeAnchor: string | number | undefined
+const pickable = (node: TreeNode) =>
+  !node.disabled && (props.selectableFolders || !node.children?.length)
+function selectRange(node: TreeNode) {
+  const rows = flatRows.value
+  const to = rowIndexByValue.value.get(String(node.value)) ?? -1
+  const from =
+    rangeAnchor === undefined ? to : (rowIndexByValue.value.get(String(rangeAnchor)) ?? to)
+  if (to === -1) return
+  const next = new Set(checkedValueSet.value)
+  for (let i = Math.min(from, to); i <= Math.max(from, to); i++)
+    if (pickable(rows[i].node)) next.add(rows[i].node.value)
+  commit(node, [...next])
+}
+function selectAll(node: TreeNode) {
+  const next = new Set(checkedValueSet.value)
+  for (const row of flatRows.value) if (pickable(row.node)) next.add(row.node.value)
+  commit(node, [...next])
 }
 
 // The model as a set, made again only when the model is a new array; replaced whole, never mutated.
@@ -997,7 +1025,7 @@ function onTreeKeydown(event: KeyboardEvent) {
         : null
     const value = active?.dataset.treeValue
     // Only claim Space when it would start a reorder; Enter still selects.
-    if (value != null && event.key === ' ') {
+    if (value != null && event.key === ' ' && !(event.shiftKey && multiple())) {
       const node = flatRows.value.find((r) => String(r.node.value) === value)?.node
       if (node && !node.disabled) {
         onSortableKeydown(event, node.value)
@@ -1026,7 +1054,31 @@ function onTreeNavigationKeydown(event: KeyboardEvent) {
     ? (rowIndexByValue.value.get(activeRow.dataset.treeValue ?? '') ?? -1)
     : -1
 
-  switch (inlineKey(event.key, event.currentTarget as Element)) {
+  const key = inlineKey(event.key, event.currentTarget as Element)
+  if (multiple() && !isTextEntry(event.target)) {
+    const row = rows[currentIndex]
+    if (event.shiftKey && (key === 'ArrowDown' || key === 'ArrowUp') && currentIndex !== -1) {
+      // Shift+Arrow moves and toggles the row it lands on.
+      event.preventDefault()
+      const next = rows[key === 'ArrowDown' ? currentIndex + 1 : currentIndex - 1]
+      if (!next) return
+      focusValue(next.node.value)
+      if (pickable(next.node)) activateNode(next.node)
+      return
+    }
+    if (event.shiftKey && event.key === ' ' && row) {
+      event.preventDefault()
+      selectRange(row.node)
+      return
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a' && row) {
+      event.preventDefault()
+      selectAll(row.node)
+      return
+    }
+  }
+
+  switch (key) {
     case 'ArrowDown':
       event.preventDefault()
       focusAt(Math.min(currentIndex + 1, rows.length - 1))
@@ -1141,6 +1193,7 @@ function onRowClick(node: TreeNode, event: MouseEvent) {
   // A control inside the row (the chevron, a checkbox, your own button or link) keeps its click.
   const control = target.closest(`.ui-tree-chevron, .ui-checkbox, ${INNER_CONTROL}`)
   if (control && control !== event.currentTarget) return
+  if (event.shiftKey && props.selectionMode === 'multiple') return selectRange(node)
   if (props.expandOnRowClick) toggleExpand(node)
   activateNode(node)
 }
@@ -1523,49 +1576,73 @@ if (rawProps['onUpdate:node']) {
   )
 }
 
-provide<TreeRowContext>(
-  treeRowContextKey,
-  reactive({
-    selectionMode: computed(() => props.selectionMode),
-    motion: computed(() => props.motion !== false),
-    rowMotion: computed(
-      () => props.motion !== false && !instantSwap.value && flatRows.value.length <= FOLD_MAX_ROWS,
-    ),
-    fold: foldScheduler,
-    foldSpring: treeFoldSpring,
-    stickyScroll: computed(() => props.stickyScroll),
-    maxStickyDepth: MAX_STICKY_DEPTH,
-    isExpanded,
-    isCheckedNode,
-    isIndeterminateNode,
-    toggleExpand,
-    activateNode,
-    onRowClick,
-    isVisible,
-    nodePart,
-    get branchPart() {
-      return uiParts.value.branch
-    },
-    get groupPart() {
-      return uiParts.value.group
-    },
-    findNode,
-    findParent,
-    removeNode,
-    forceMount: computed(() => props.forceMount),
-    reorderable: computed(() => props.reorderable),
-    roleDescription: computed(() => messages.value.tree.roleDescription),
-    dragValue: computed(() => dragValue.value),
-    draggedValues: computed(() => draggedValues.value),
-    dropIntoValue: computed(() => dropIntoValue.value),
-    dropEdge: computed(() =>
-      dropIntent.value === 'before' || dropIntent.value === 'after'
-        ? { value: dropTargetValue.value, side: dropIntent.value }
-        : null,
-    ),
-    onRowPointerdown,
-  }),
+// Plain getters, not reactive(): each row reads straight through, and reads still track.
+const rowMotion = computed(
+  () => props.motion !== false && !instantSwap.value && flatRows.value.length <= FOLD_MAX_ROWS,
 )
+const dropEdge = computed(() =>
+  dropIntent.value === 'before' || dropIntent.value === 'after'
+    ? { value: dropTargetValue.value, side: dropIntent.value }
+    : null,
+)
+provide<TreeRowContext>(treeRowContextKey, {
+  get selectionMode() {
+    return props.selectionMode
+  },
+  get motion() {
+    return props.motion !== false
+  },
+  get rowMotion() {
+    return rowMotion.value
+  },
+  fold: foldScheduler,
+  get foldSpring() {
+    return treeFoldSpring.value
+  },
+  get stickyScroll() {
+    return props.stickyScroll
+  },
+  maxStickyDepth: MAX_STICKY_DEPTH,
+  isExpanded,
+  isCheckedNode,
+  isIndeterminateNode,
+  toggleExpand,
+  activateNode,
+  onRowClick,
+  isVisible,
+  nodePart,
+  get branchPart() {
+    return uiParts.value.branch
+  },
+  get groupPart() {
+    return uiParts.value.group
+  },
+  findNode,
+  findParent,
+  removeNode,
+  get forceMount() {
+    return props.forceMount
+  },
+  get reorderable() {
+    return props.reorderable
+  },
+  get roleDescription() {
+    return messages.value.tree.roleDescription
+  },
+  get dragValue() {
+    return dragValue.value
+  },
+  get draggedValues() {
+    return draggedValues.value
+  },
+  get dropIntoValue() {
+    return dropIntoValue.value
+  },
+  get dropEdge() {
+    return dropEdge.value
+  },
+  onRowPointerdown,
+})
 
 defineExpose({
   /** Root element. */

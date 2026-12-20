@@ -54,6 +54,7 @@ import {
   onBeforeUnmount,
   onMounted,
   shallowRef,
+  useAttrs,
   useId,
   useTemplateRef,
   watch,
@@ -76,6 +77,7 @@ import type { MotionPhase, MotionRef, PopoverMotion } from '../../motion/types'
 import type { Placement } from '@floating-ui/dom'
 
 defineOptions({ inheritAttrs: false })
+const attrs = useAttrs()
 
 const props = withDefaults(
   defineProps<
@@ -274,6 +276,10 @@ watchEffect(() => {
   if (!trigger.id) trigger.id = `${panelId}-trigger`
   triggerId.value = trigger.id
   trigger.setAttribute('aria-expanded', String(open.value))
+  // The panel is a dialog unless you gave it another role.
+  // Once per trigger, so an open doesn't read attrs.
+  if (!trigger.hasAttribute('aria-haspopup') && !('role' in attrs))
+    trigger.setAttribute('aria-haspopup', 'dialog')
   if (open.value) trigger.setAttribute('aria-controls', panelId)
   else trigger.removeAttribute('aria-controls')
 })

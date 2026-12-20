@@ -30,7 +30,7 @@
     :scroll-fade="scrollFade"
     :ui="menuUi"
     v-bind="$attrs"
-    @select="(item) => emit('select', item)"
+    @select="(item, details) => emit('select', item, details)"
     @open-change="(value, details) => emit('open-change', value, details)"
   >
     <template v-if="$slots.header" #header>
@@ -52,7 +52,15 @@
 </template>
 
 <script lang="ts">
-import type { MenuAlign, MenuEntry, MenuGroup, MenuItemData, MenuSide } from '../Menu/Menu.vue'
+import type {
+  MenuAlign,
+  MenuEntry,
+  MenuGroup,
+  MenuItemData,
+  MenuSelectDetails,
+  MenuSide,
+} from '../Menu/Menu.vue'
+import { menuTriggerKey } from '../Menu/menuTypes'
 import { resolveUiPart, useClassMerge } from '../../classes'
 import type { UiPartValue } from '../../classes'
 
@@ -121,7 +129,7 @@ import { overStyleKey, useMotionStyle } from '../../motion/context'
 import './ContextMenu.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { computed, nextTick, onScopeDispose, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onScopeDispose, provide, useTemplateRef, watch } from 'vue'
 import type { ComponentExposed } from 'vue-component-type-helpers'
 import Menu from '../Menu/Menu.vue'
 import { focusTargetIn } from '../../composables/dom'
@@ -180,8 +188,8 @@ const menuMotion = computed(() =>
 const emit = defineEmits<{
   /** Fires before the menu closes, with the reason; `details.cancel()` keeps it open. */
   'open-change': [value: boolean, details: PopoverOpenChangeDetails]
-  /** Fires when a data-driven row is activated, including rows in submenus. */
-  select: [item: T]
+  /** Fires when a data-driven row is activated, including rows in submenus; `details.trigger` is the element it opened for. */
+  select: [item: T, details: MenuSelectDetails]
   /** Fires when `open` changes (`v-model:open`). */
   'update:open': [value: boolean]
 }>()
@@ -231,9 +239,13 @@ function setAnchorPosition(x: number, y: number) {
 // Closing returns focus to what had it, else to what was right-clicked, never to the page.
 let returnTo: HTMLElement | null = null
 let openPanel: HTMLElement | null = null
+// What it opened for (the row right-clicked, or openAt's target): `select` details' trigger.
+let openedFor: HTMLElement | null = null
+provide(menuTriggerKey, () => openedFor)
 function rememberFocus(target: EventTarget | null) {
   const active = document.activeElement
   if (openPanel?.contains(active)) return
+  openedFor = target instanceof Element ? (focusableFrom(target) ?? null) : null
   if (active instanceof HTMLElement && active !== document.body) returnTo = active
   else returnTo = target instanceof Element ? focusableFrom(target) : null
 }

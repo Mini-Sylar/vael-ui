@@ -65,6 +65,8 @@ export interface UseWheelOptions {
    * ConfigProvider's `spring`, else the default every component uses. A throw gets a little give, reduced motion none.
    */
   spring?: MaybeRefOrGetter<Spring | SpringName | undefined>
+  /** The `aria-valuetext` of `attrs`, from a row's index: `(i) => hours[i].label`. */
+  valueText?: (index: number) => string
   /** Runs once it has come to rest on `index` (the model already changed when it was chosen). */
   onSettle?: (index: number) => void
   /**
@@ -93,6 +95,18 @@ export interface UseWheelReturn {
   progressOf: (i: number, reach?: number) => number
   /** The arrow keys along the axis, Home, End, PageUp and PageDown. Bind to `@keydown` on `el`. */
   onKeydown: (event: KeyboardEvent) => void
+  /** For a picker: `el`'s spinbutton role and values, `v-bind="attrs"`. Add your own `aria-label`. A carousel leaves it out. */
+  attrs: ComputedRef<WheelAttrs>
+}
+
+export interface WheelAttrs {
+  role: 'spinbutton'
+  'aria-valuenow': number
+  'aria-valuemin': 0
+  'aria-valuemax': number
+  'aria-valuetext': string | undefined
+  'aria-disabled': true | undefined
+  tabindex: 0 | -1
 }
 
 const wrap = (value: number, count: number) => ((value % count) + count) % count
@@ -602,7 +616,22 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
     })
   }
 
+  // Lazy: a carousel that never reads it never computes it.
+  const attrs = computed<WheelAttrs>(() => {
+    const disabled = !!toValue(options.disabled)
+    return {
+      role: 'spinbutton',
+      'aria-valuenow': index.value,
+      'aria-valuemin': 0,
+      'aria-valuemax': Math.max(count() - 1, 0),
+      'aria-valuetext': options.valueText?.(index.value),
+      'aria-disabled': disabled || undefined,
+      tabindex: disabled ? -1 : 0,
+    }
+  })
+
   return {
+    attrs,
     position,
     index,
     isDragging,

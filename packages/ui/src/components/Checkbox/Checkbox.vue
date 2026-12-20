@@ -25,8 +25,9 @@
         :aria-describedby="fieldControl.describedBy()"
         :aria-invalid="isInvalid() || undefined"
         :aria-required="fieldControl.required() || undefined"
+        :aria-readonly="readonly || undefined"
         @change="onNativeChange"
-        :onClick="attrs.onClick ? onNativeClick : undefined"
+        :onClick="attrs.onClick || readonly ? onNativeClick : undefined"
         :onFocus="fieldControl.inField ? onNativeFocus : undefined"
         :onBlur="fieldControl.inField ? onNativeBlur : undefined"
         v-bind="fieldControl.own(inputAttrs)"
@@ -133,6 +134,8 @@ const rawProps = withDefaults(
       indeterminate?: boolean
       /** Disables the checkbox and blocks interaction. @default false */
       disabled?: boolean
+      /** Shows the state without letting it change: still focusable, not dimmed, read as read-only. @default false */
+      readonly?: boolean
       /** Shows the invalid state. A surrounding `Field` in error sets it too. @default false */
       invalid?: boolean
       /** Control size. @default 'md' */
@@ -161,7 +164,7 @@ const rawProps = withDefaults(
         input: UiPartValue
       }>
     } & /* @vue-ignore */ FormControlAttrs<
-      'disabled' | 'indeterminate' | 'name' | 'onChange' | 'size' | 'value'
+      'disabled' | 'indeterminate' | 'name' | 'onChange' | 'readonly' | 'size' | 'value'
     >
   >(),
   { indeterminate: false, disabled: false, invalid: false, motion: undefined },
@@ -221,6 +224,11 @@ function onNativeChange(event: Event) {
   })
 }
 function onNativeClick(event: MouseEvent) {
+  // A checkbox has no native readonly: cancel the click and stop it here, as `disabled`.
+  if (props.readonly) {
+    event.preventDefault()
+    return event.stopPropagation()
+  }
   forward('onClick', event)
 }
 function onNativeFocus() {
@@ -276,6 +284,7 @@ const uiParts = computed(() => {
       'ui-checkbox',
       `ui-checkbox--${props.size}`,
       isDisabled() && 'ui-checkbox--disabled',
+      props.readonly && 'ui-checkbox--readonly',
       !props.motion && 'ui-checkbox--no-anim',
     ),
     control: cx('ui-checkbox-control'),

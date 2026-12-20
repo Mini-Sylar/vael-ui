@@ -1,6 +1,7 @@
 // ConfigProvider's style and its `motion: false`, for a directive outside any component (which
 // can't inject).
 import type { MotionStyle, Spring } from './types'
+import { prefersReducedMotion as prefersReducedMotionQuery } from '../composables/dom'
 
 // It finds the nearest ConfigProvider through the DOM, on the element ConfigProvider marks. Kept
 // on the element, not in this module, so the VDOM and Vapor builds read the same one.
@@ -61,4 +62,19 @@ export function motionSpringOfPage(): Spring | undefined {
   if (typeof document === 'undefined') return undefined
   const first = document.querySelector('[data-ui-motion-style]') as Holds | null
   return first?._uiMotionStyle?.spring?.()
+}
+
+/**
+ * Should motion you run yourself (a canvas, `el.animate`, a library) stay still? `true` when the
+ * user prefers reduced motion, or the ConfigProvider around `el` has `motion: false`. Without
+ * `el`, or for an element outside any provider (one on `document.body`), the page's outermost
+ * provider decides.
+ */
+export function prefersReducedMotion(el?: Element | null): boolean {
+  if (prefersReducedMotionQuery()) return true
+  if (typeof document === 'undefined') return false
+  const holder =
+    (el && holderOf(el)) ||
+    (document.querySelector('[data-ui-motion-style]') as Holds | null)?._uiMotionStyle
+  return !!holder?.off()
 }

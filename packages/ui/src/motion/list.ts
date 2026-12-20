@@ -28,6 +28,8 @@ export interface ListMotionOptions {
   arranged?: boolean
   /** An item's own parts (a timeline step's `marker`): handed to hooks, and values play on them. */
   parts?: (el: HTMLElement) => Record<string, HTMLElement | null>
+  /** True while the component moves its items itself (a Sortable drop): changes land as they are. */
+  quiet?: () => boolean
 }
 
 export interface ListMotion {
@@ -99,7 +101,7 @@ export function createListMotion(options: ListMotionOptions): ListMotion {
   function play() {
     if (options.arranged) return
     const now = positions()
-    if (!options.resolved().off)
+    if (!options.resolved().off && !options.quiet?.())
       for (const [el, rect] of now) {
         const was = before.get(el)
         if (was) slideFrom(el, was.left - rect.left, was.top - rect.top, timingFor(el))
@@ -174,7 +176,7 @@ export function createListMotion(options: ListMotionOptions): ListMotion {
     adopt(el.parentElement)
     leavingNow.delete(el)
     const motion = options.resolved()
-    if (motion.off) return after(el, 'onAfterEnter', 0, done)()
+    if (motion.off || options.quiet?.()) return after(el, 'onAfterEnter', 0, done)()
     // Items arriving in the same tick are one group, started together before the next paint.
     if (!batch.length) queueMicrotask(enterBatch)
     batch.push({ el, done })
@@ -206,7 +208,7 @@ export function createListMotion(options: ListMotionOptions): ListMotion {
     // Left in the tick it came: it never starts entering (Vue cancels that entry itself).
     batch = batch.filter((entry) => entry.el !== el)
     const motion = options.resolved()
-    if (motion.off) return after(el, 'onAfterLeave', 0, done)()
+    if (motion.off || options.quiet?.()) return after(el, 'onAfterLeave', 0, done)()
     const box = el as Pinned
     if (options.leaving() === 'pop') {
       // Lifted out where it was painted, so the others slide up under it while it fades. Read

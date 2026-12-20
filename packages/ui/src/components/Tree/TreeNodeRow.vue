@@ -1,5 +1,6 @@
 <template>
-  <div :class="ctx.branchPart.class" :style="ctx.branchPart.style">
+  <!-- The depth sits on the branch, so its rows and your guide lines read it there. -->
+  <div :class="ctx.branchPart.class" :style="[indentStyle(depth), ctx.branchPart.style]">
     <!-- A pinned copy (a large tree's sticky row) is for the eye only: the real row stays in the
          list, so the copy is hidden from screen readers and can't take focus. -->
     <div
@@ -9,7 +10,7 @@
       :data-tree-pinned="pinned || undefined"
       :aria-hidden="pinned || undefined"
       :class="[part.class, (isSticky() || pinned) && 'ui-tree-row--sticky']"
-      :style="[indentStyle(depth), part.style, isSticky() ? stickyStyle() : undefined]"
+      :style="[part.style, isSticky() ? stickyStyle() : undefined]"
       :aria-level="pinned ? undefined : depth + 1"
       :aria-setsize="pinned ? undefined : setSize"
       :aria-posinset="pinned ? undefined : posInSet"

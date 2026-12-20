@@ -742,3 +742,14 @@ test('checkbox: disabled and checked reach its parts through the input', () => {
   expect(css).toMatch(/\.ui-checkbox-input:is\(:disabled[^{]*\{[^}]*color: gray/)
   expect(css).toMatch(/\.ui-checkbox-input[^{]*\{[^}]*outline-color: navy/)
 })
+
+test("a theme's `ui` entry is left to the component, with no warning", () => {
+  const warn = vi.fn()
+  const css = componentCss(
+    { avatar: { ui: { fallback: { style: 'text-box: trim-both cap alphabetic' } } } },
+    ':root',
+    warn,
+  )
+  expect(warn).not.toHaveBeenCalled()
+  expect(css.join('')).not.toContain('text-box')
+})

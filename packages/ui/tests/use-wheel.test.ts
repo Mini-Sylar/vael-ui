@@ -294,3 +294,19 @@ test('a mouse notch over large items moves one item, either way, where a trackpa
   // A small trackpad nudge over the same items rounds back to where it was.
   expect(await notch(20, 250)).toBe(5)
 })
+
+test('attrs give a picker its spinbutton role and values', async () => {
+  const { wheel } = setup(3, { valueText: (i) => `${i} o'clock`, onSettle: undefined })
+  expect(wheel.attrs.value).toEqual({
+    role: 'spinbutton',
+    'aria-valuenow': 3,
+    'aria-valuemin': 0,
+    'aria-valuemax': 23,
+    'aria-valuetext': "3 o'clock",
+    'aria-disabled': undefined,
+    tabindex: 0,
+  })
+  wheel.goTo(5, { animate: false })
+  await nextTick()
+  expect(wheel.attrs.value['aria-valuenow']).toBe(5)
+})
