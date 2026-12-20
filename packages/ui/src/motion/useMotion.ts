@@ -107,7 +107,7 @@ interface ComponentListOptions {
   /** An item's own parts (a timeline step's `marker`): handed to hooks, and values play on them. */
   parts?: (el: HTMLElement) => Record<string, HTMLElement | null>
   /** True while the component moves its items itself (a Sortable drop): changes land as they are. */
-  quiet?: () => boolean
+  quiet?: (el?: Element) => boolean
 }
 
 /**

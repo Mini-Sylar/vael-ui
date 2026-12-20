@@ -534,7 +534,8 @@ const listMotion =
         key: 'sortable',
         part: 'item',
         name: 'Sortable',
-        quiet: () => !calm || firstFill || (virtual.value && !itemsChanged),
+        quiet: (el) =>
+          !calm || firstFill || (virtual.value && (!itemsChanged || (!!el && onlyInView(el)))),
       })
     : undefined
 // Virtual: rows that only scroll into or out of the window stay still; a change to `items` moves.
@@ -794,6 +795,14 @@ function warnUnwindowed() {
 }
 // A row that arrives later (dropped in from another list, just added) renders whole at once.
 let known = new Set(items.value.map(keyOf))
+// The keys before the latest change to `items`.
+let previous = known
+// A row whose item was there before and after the change only came into or went out of the
+// window (a drop puts the long list's resting rows back into spacers): it doesn't move.
+function onlyInView(el: Element) {
+  const key = keyByText.value.get((el as HTMLElement).dataset.value ?? '')
+  return key !== undefined && previous.has(key)
+}
 watch(
   () => items.value,
   (now) => {
@@ -805,6 +814,7 @@ watch(
         const key = keyOf(now[index]!)
         if (!known.has(key)) fresh.add(key)
       }
+    previous = known
     known = keys
   },
 )
