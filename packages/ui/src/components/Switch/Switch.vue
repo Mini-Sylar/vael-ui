@@ -65,6 +65,7 @@ import { useFreshGuard } from '../../composables/dom'
 import { useComponentHaptic } from '../../composables/componentHaptic'
 import { useFieldControl } from '../../composables/useFieldControl'
 import { useFormReset } from '../../composables/useFormReset'
+import { armCheckDrag } from '../../composables/lazyParts'
 import {
   useControlAttrs,
   useFocusEvents,
@@ -97,7 +98,10 @@ const rawProps = withDefaults(
       invalid?: boolean
       /** Control size. @default 'md' */
       size?: 'sm' | 'md'
-      /** Native `name` for form submission. */
+      /**
+       * Native `name` for form submission. Switches and checkboxes sharing one are a group: press one
+       * and drag across the others, and each takes the state the first is switching to.
+       */
       name?: string
       /**
        * How it moves: its appearance (`{ initial: { thumb: { opacity: 0, scale: 0.6 } } }`) and its
@@ -250,6 +254,9 @@ const themedUi = useThemedUi(
   (theme) => theme.switch,
   () => props.ui,
 )
+// Dragging across switches that share a name flips them all; one listener for the page.
+armCheckDrag()
+
 const rootPart = computed(() =>
   resolveUiPart(
     cx,

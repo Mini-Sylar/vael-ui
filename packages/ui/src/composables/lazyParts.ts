@@ -19,9 +19,13 @@ export const loadToastStates = () => import('../motion/toastStates')
 export const loadDateText = () => import('./dateText')
 export const loadAppearance = () => import('../motion/appearance')
 const CHECK_DRAG = Symbol.for('vael-ui:check-drag')
+/** @internal Its value names a group of unnamed boxes that drag together, such as DataTable's
+ * selection cells: the boxes inside every element with the same value. */
+export const CHECK_GROUP = 'data-ui-check-group'
 /**
- * Drag across checkboxes that share a name (checkDrag.ts): one listener for the page, however many
- * Checkboxes and builds there are; the code loads with the first press on such a box.
+ * Drag across checkboxes or switches that share a name, or a component's group (checkDrag.ts): one
+ * listener for the page, however many boxes and builds there are; the code loads with the first
+ * press on such a box.
  */
 export function armCheckDrag() {
   const page = globalThis as { [CHECK_DRAG]?: true }
@@ -31,7 +35,11 @@ export function armCheckDrag() {
     'pointerdown',
     (event) => {
       const box = event.target
-      if (!(box instanceof HTMLInputElement && box.type === 'checkbox' && box.name)) return
+      if (
+        !(box instanceof HTMLInputElement && box.type === 'checkbox') ||
+        !(box.name || box.closest(`[${CHECK_GROUP}]`))
+      )
+        return
       // A quick click can end before the code arrives: then there's no drag to follow.
       let ended = false
       const end = () => (ended = true)

@@ -1,44 +1,35 @@
-// Drag across checkboxes to tick or untick them, as a mail list does: press one box and drag over
-// others with the same `name`, and each takes the state the first one is switching to. Going back
-// undoes the ones left behind. Loaded by the first press on a named box (lazyParts' armCheckDrag).
-// A mouse or pen only: on touch a swipe scrolls. Each box changes by a click on its input, so its
-// v-model, change events and screen readers see an ordinary toggle.
+// The built-in checkboxes and switches as a drag-toggle group (dragToggle.ts): boxes that share a
+// `name` (and form), or that sit in one component's group, such as DataTable's selection column.
+// Loaded by the first press on such a box (lazyParts' armCheckDrag). Each box changes by a click on
+// its input, so its v-model, change events and screen readers see an ordinary toggle.
 
 import { nextTick } from 'vue'
+import { sending, startDragToggle } from './dragToggle'
+import type { ToggleGroup } from './dragToggle'
+import { CHECK_GROUP } from './lazyParts'
 
-let listening = false
-interface Drag {
-  first: HTMLInputElement
-  group: HTMLInputElement[]
-  from: number
-  to: number
-  want: boolean
-  // Each box's state before the drag reached it, to put back if it falls out of the range.
-  before: Map<HTMLInputElement, boolean>
-  active: boolean
-  pointerId: number
-}
-let drag: Drag | null = null
-let applying = false
-let swallow = false
+const BOX = '.ui-checkbox input[type="checkbox"], .ui-switch input[type="checkbox"]'
 
-const boxOf = (target: EventTarget | null): HTMLInputElement | null =>
-  target instanceof HTMLInputElement &&
-  target.type === 'checkbox' &&
-  !!target.name &&
-  !target.disabled &&
-  !!target.closest('.ui-checkbox')
-    ? target
-    : null
+const isBox = (target: EventTarget | null): target is HTMLInputElement =>
+  target instanceof HTMLInputElement && !target.disabled && target.matches(BOX)
 
-/** Same name, same form: the boxes HTML submits together, in page order. */
-function groupOf(first: HTMLInputElement): HTMLInputElement[] {
-  const scope = first.form ?? first.ownerDocument
+const groupId = (box: Element) => box.closest(`[${CHECK_GROUP}]`)?.getAttribute(CHECK_GROUP)
+
+/** Same name and form, the boxes HTML submits together; else the same component group. */
+function membersOf(first: HTMLInputElement): HTMLInputElement[] {
+  if (first.name) {
+    const scope = first.form ?? first.ownerDocument
+    return [...scope.querySelectorAll<HTMLInputElement>(BOX)].filter(
+      (box) => box.name === first.name && box.form === first.form && !box.disabled,
+    )
+  }
+  const id = groupId(first)
+  if (!id) return []
   return [
-    ...scope.querySelectorAll<HTMLInputElement>(
-      `.ui-checkbox input[type="checkbox"][name="${CSS.escape(first.name)}"]`,
+    ...first.ownerDocument.querySelectorAll<HTMLInputElement>(
+      `[${CHECK_GROUP}="${CSS.escape(id)}"] input[type="checkbox"]`,
     ),
-  ].filter((box) => box.form === first.form && !box.disabled)
+  ].filter((box) => box.matches(BOX) && !box.name && !box.disabled && groupId(box) === id)
 }
 
 // One box at a time, each after Vue has applied the last: boxes bound to one array would each
@@ -47,95 +38,26 @@ let queue: Promise<unknown> = Promise.resolve()
 function set(box: HTMLInputElement, checked: boolean) {
   queue = queue.then(() => {
     if (box.checked === checked || !box.isConnected) return
-    applying = true
+    sending.on = true
     try {
       box.click()
     } finally {
-      applying = false
+      sending.on = false
     }
     return nextTick()
   })
 }
 
-function reach(d: Drag, index: number) {
-  const lo = Math.min(d.from, index)
-  const hi = Math.max(d.from, index)
-  d.group.forEach((box, i) => {
-    if (i >= lo && i <= hi) {
-      if (!d.before.has(box)) d.before.set(box, box.checked)
-      set(box, d.want)
-    } else if (d.before.has(box)) {
-      set(box, d.before.get(box)!)
-      d.before.delete(box)
-    }
-  })
-  d.to = index
-}
-
-/** @internal Starts following a press on a checkbox: a drag if it reaches another box. */
+/** @internal Starts following a press on a built-in checkbox or switch. */
 export function start(event: PointerEvent) {
-  if (!listening) {
-    listening = true
-    document.addEventListener('click', onClick, true)
+  const first = event.target
+  if (!isBox(first)) return
+  const items = membersOf(first)
+  const group: ToggleGroup = {
+    items,
+    itemOf: (target) => (isBox(target) && items.includes(target) ? target : null),
+    isOn: (box) => (box as HTMLInputElement).checked,
+    apply: (changes) => changes.forEach(([box, on]) => set(box as HTMLInputElement, on)),
   }
-  if (drag || event.button !== 0 || event.pointerType === 'touch') return
-  const first = boxOf(event.target)
-  if (!first) return
-  const group = groupOf(first)
-  if (group.length < 2) return
-  const from = group.indexOf(first)
-  // A pen holds the box it pressed: let go, so each move lands on what's under it.
-  if (first.hasPointerCapture(event.pointerId)) first.releasePointerCapture(event.pointerId)
-  drag = {
-    first,
-    group,
-    from,
-    to: from,
-    want: first.indeterminate || !first.checked,
-    before: new Map(),
-    active: false,
-    pointerId: event.pointerId,
-  }
-  addEventListener('pointermove', onMove, true)
-  addEventListener('pointerup', onEnd, true)
-  addEventListener('pointercancel', onEnd, true)
-}
-
-function onMove(event: PointerEvent) {
-  const d = drag
-  if (!d || event.pointerId !== d.pointerId) return
-  // The element under the pointer, already found by the browser: no hit test of our own.
-  const box = boxOf(event.target)
-  const index = box ? d.group.indexOf(box) : -1
-  if (index < 0 || index === d.to) return
-  if (!d.active) {
-    d.active = true
-    // A drag now, not a press: no text selected on the way.
-    getSelection()?.removeAllRanges()
-    document.documentElement.style.setProperty('user-select', 'none')
-  }
-  reach(d, index)
-}
-
-function onEnd(event: PointerEvent) {
-  const d = drag
-  if (!d || event.pointerId !== d.pointerId) return
-  drag = null
-  removeEventListener('pointermove', onMove, true)
-  removeEventListener('pointerup', onEnd, true)
-  removeEventListener('pointercancel', onEnd, true)
-  if (!d.active) return
-  document.documentElement.style.removeProperty('user-select')
-  // The click the browser sends as the press ends would toggle a box a second time.
-  if (event.type === 'pointerup') {
-    swallow = true
-    setTimeout(() => (swallow = false))
-  }
-}
-
-function onClick(event: MouseEvent) {
-  if (!swallow || applying) return
-  swallow = false
-  event.preventDefault()
-  event.stopPropagation()
+  startDragToggle(event, first, group, first.indeterminate || !first.checked)
 }

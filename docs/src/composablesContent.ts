@@ -1726,6 +1726,49 @@ const pz = usePanZoom({ el: useTemplateRef('box'), maxScale: 6 })
       },
     ],
   },
+  useDragToggle: {
+    description:
+      "Press a toggle and drag across the others, and each takes the state the first is switching to. Going back puts back the ones you left behind, as in a mail list. It's the same drag Checkbox and Switch do for boxes that share a `name`, for toggles of your own: chips, the hours of a day, a column of days. Your toggles keep their own click and keys, so make them buttons with `v-model:pressed` or checkboxes, and pass `selected` the keys of the ones that are on. The drag writes `selected`, and the click that ends it doesn't toggle again. A mouse or a pen drags, and a swipe on a touch screen still scrolls. For a band across a grid, use `useDragSelect`.",
+    installNames: ['useDragToggle'],
+    hasLiveDemo: true,
+    params: [
+      {
+        name: 'options.el',
+        type: 'Ref<HTMLElement | null>',
+        description: 'The box the toggles are in.',
+      },
+      {
+        name: 'options.items',
+        type: 'MaybeRefOrGetter<string>',
+        description:
+          'A CSS selector for the toggles at any depth in the box, in the order a drag fills them. One that\'s `disabled` or `aria-disabled="true"` is skipped. Default: the box\'s children.',
+      },
+      {
+        name: 'options.getKey',
+        type: '(el: Element, index: number) => K',
+        description:
+          'What identifies a toggle, read from its element: `(el) => Number(el.dataset.hour)`. `selected` then holds these. Default: its position.',
+      },
+      {
+        name: 'options.selected',
+        type: 'Ref<K[]>',
+        description:
+          "The keys of the toggles that are on. It's yours: their own clicks write it too.",
+      },
+      {
+        name: 'options.disabled',
+        type: 'MaybeRefOrGetter<boolean>',
+        description: 'Ignores the pointer.',
+      },
+    ],
+    returns: [
+      {
+        name: 'isDragging',
+        type: 'Ref<boolean>',
+        description: 'Whether a drag is under way, from the moment it reaches a second toggle.',
+      },
+    ],
+  },
   useDrag: {
     description:
       'Drags an element and decides where it goes when you let go. It follows the pointer with its own `translate`. `onRelease` receives its offset, its speed and where the throw would land. It returns where the element goes, or nothing to send it home. The element moves on a spring that keeps the throw speed, and Escape puts it back. A drag has no keyboard form, so add a button that calls `throwTo`.',

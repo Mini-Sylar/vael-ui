@@ -626,6 +626,8 @@ export { usePanZoom } from './composables/usePanZoom'
 export type { UsePanZoomOptions, UsePanZoomReturn } from './composables/usePanZoom'
 export { useDragSelect } from './composables/useDragSelect'
 export type { UseDragSelectOptions, UseDragSelectReturn } from './composables/useDragSelect'
+export { useDragToggle } from './composables/useDragToggle'
+export type { UseDragToggleOptions, UseDragToggleReturn } from './composables/useDragToggle'
 export { useDrag } from './composables/useDrag'
 export type { DragPoint, DragRelease, UseDragOptions, UseDragReturn } from './composables/useDrag'
 export type {
