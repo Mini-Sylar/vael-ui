@@ -40,7 +40,8 @@
         :data-motion="props.motion ? undefined : 'off'"
         v-if="multiple"
         tag="span"
-        class="ui-combobox-chips"
+        :class="uiParts.chips.class"
+        :style="uiParts.chips.style"
       >
         <Chip
           v-for="item in visibleChips"
@@ -533,6 +534,8 @@ const rawProps = withDefaults(
         chevron: UiPartValue
         /** The plus icon on the `Create "…"` row. */
         createIcon: UiPartValue
+        /** The row of chips with `multiple`. */
+        chips: UiPartValue
       }>
     } & {
       /** Selected value, or an array of values when `multiple`. @default null */
@@ -1202,6 +1205,7 @@ const uiParts = computed(() => {
     clear: resolveUiPart(cx, ui?.clear, 'ui-combobox-clear'),
     chevron: resolveUiPart(cx, ui?.chevron, 'ui-combobox-chevron'),
     createIcon: resolveUiPart(cx, ui?.createIcon, 'ui-combobox-create-icon'),
+    chips: resolveUiPart(cx, ui?.chips, 'ui-combobox-chips'),
     panel: resolveUiPart(cx, ui?.panel, 'ui-select-panel', 'ui-combobox-panel'),
     header: resolveUiPart(cx, ui?.header, 'ui-select-header', 'ui-combobox-header'),
     footer: resolveUiPart(cx, ui?.footer, 'ui-select-footer', 'ui-combobox-footer'),

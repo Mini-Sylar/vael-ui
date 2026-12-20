@@ -21,7 +21,8 @@
     /></span>
     <div
       ref="controlEl"
-      class="ui-select-control"
+      :class="uiParts.control.class"
+      :style="uiParts.control.style"
       role="combobox"
       :id="fieldControl.id"
       v-bind="triggerAttrs"
@@ -419,6 +420,8 @@ const rawProps = withDefaults(
         clear: UiPartValue
         /** The chevron at the end of the trigger. */
         chevron: UiPartValue
+        /** The combobox between `start` and `end`, which holds the value and grows to fill. */
+        control: UiPartValue
       }>
     } & {
       /** Selected value, or an array of values outside `'single'` mode. @default null */
@@ -751,6 +754,7 @@ const uiParts = computed(() => {
     end: resolveUiPart(cx, ui?.end, 'ui-select-end', 'ui-tree-select-end'),
     clear: resolveUiPart(cx, ui?.clear, 'ui-select-clear'),
     chevron: resolveUiPart(cx, ui?.chevron, 'ui-select-chevron'),
+    control: resolveUiPart(cx, ui?.control, 'ui-select-control'),
     positioner: resolveUiPart(
       cx,
       ui?.positioner,

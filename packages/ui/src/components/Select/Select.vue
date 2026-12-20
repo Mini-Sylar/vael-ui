@@ -21,7 +21,8 @@
     /></span>
     <div
       ref="controlEl"
-      class="ui-select-control"
+      :class="triggerParts.control.class"
+      :style="triggerParts.control.style"
       role="combobox"
       :id="fieldControl.id"
       v-bind="triggerAttrs"
@@ -48,21 +49,26 @@
             <component
               :is="valueAnimated"
               v-if="valueAnimated"
-              :class="isEmpty() && 'ui-select-placeholder'"
+              :class="isEmpty() && triggerParts.placeholder.class"
+              :style="isEmpty() ? triggerParts.placeholder.style : undefined"
               :value="valueShown"
               :motion="valueMotion()"
             />
             <span
               v-else
               class="ui-animated-text"
-              :class="isEmpty() && 'ui-select-placeholder'"
+              :class="isEmpty() && triggerParts.placeholder.class"
+              :style="isEmpty() ? triggerParts.placeholder.style : undefined"
               :data-motion="valueMotion() ? undefined : 'off'"
               ><span class="ui-animated-text-value">{{ valueShown }}</span></span
             >
           </template>
-          <span v-else-if="isEmpty() && display === 'count'" class="ui-select-placeholder">{{
-            placeholder
-          }}</span>
+          <span
+            v-else-if="isEmpty() && display === 'count'"
+            :class="triggerParts.placeholder.class"
+            :style="triggerParts.placeholder.style"
+            >{{ placeholder }}</span
+          >
           <span v-else-if="display === 'count'">{{ selectedCountLabel }}</span>
           <!-- The chips group stays mounted when the last chip goes, so it leaves like the others
                instead of being unmounted with its group; the placeholder slides in behind it. -->
@@ -71,7 +77,8 @@
               v-bind="chipsTransition"
               :data-motion="motionOn() ? undefined : 'off'"
               tag="span"
-              class="ui-select-chips"
+              :class="triggerParts.chips.class"
+              :style="triggerParts.chips.style"
             >
               <Chip
                 v-for="item in visibleChips"
@@ -89,7 +96,12 @@
                 +{{ hiddenChipCount }}
               </span>
             </TransitionGroup>
-            <span v-if="isEmpty()" class="ui-select-placeholder">{{ placeholder }}</span>
+            <span
+              v-if="isEmpty()"
+              :class="triggerParts.placeholder.class"
+              :style="triggerParts.placeholder.style"
+              >{{ placeholder }}</span
+            >
           </template>
         </slot>
       </span>
@@ -478,6 +490,12 @@ const rawProps = withDefaults(
         clear: UiPartValue
         /** The chevron at the end of the trigger. */
         chevron: UiPartValue
+        /** The combobox between `start` and `end`, which holds the value and grows to fill. */
+        control: UiPartValue
+        /** The placeholder text, shown while nothing is chosen. */
+        placeholder: UiPartValue
+        /** The row of chips with `display="chip"`. */
+        chips: UiPartValue
         /** The search icon at the start of the filter box. */
         filterIcon: UiPartValue
       }>
@@ -802,6 +820,9 @@ const triggerParts = computed(() => {
     end: resolveUiPart(cx, ui?.end, 'ui-select-end'),
     clear: resolveUiPart(cx, ui?.clear, 'ui-select-clear'),
     chevron: resolveUiPart(cx, ui?.chevron, 'ui-select-chevron'),
+    control: resolveUiPart(cx, ui?.control, 'ui-select-control'),
+    placeholder: resolveUiPart(cx, ui?.placeholder, 'ui-select-placeholder'),
+    chips: resolveUiPart(cx, ui?.chips, 'ui-select-chips'),
   }
 })
 

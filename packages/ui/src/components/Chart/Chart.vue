@@ -17,7 +17,12 @@
   >
     <!-- Several series: their names and colours, so colour is never the only cue. -->
     <div v-if="showLegend" :class="uiParts.legend.class" :style="uiParts.legend.style">
-      <span v-for="s in legendItems" :key="s.key" class="ui-chart-legend-item">
+      <span
+        v-for="s in legendItems"
+        :key="s.key"
+        :class="uiParts.legendItem.class"
+        :style="uiParts.legendItem.style"
+      >
         <!-- A line series with its own look (a dashed target) shows that line, not a square. -->
         <svg
           v-if="lineSwatch(s.label)"
@@ -503,6 +508,8 @@ const rawProps = withDefaults(
         band: UiPartValue
         tooltip: UiPartValue
         legend: UiPartValue
+        /** One series' name and colour in the legend. */
+        legendItem: UiPartValue
       }>
     } & {
       /**
@@ -601,6 +608,7 @@ const uiParts = computed(() => {
     label: resolveUiPart(cx, ui?.label, 'ui-chart-label'),
     band: resolveUiPart(cx, ui?.band, 'ui-chart-band'),
     legend: resolveUiPart(cx, ui?.legend, 'ui-chart-legend'),
+    legendItem: resolveUiPart(cx, ui?.legendItem, 'ui-chart-legend-item'),
     tooltip: resolveUiPart(cx, ui?.tooltip, 'ui-chart-tooltip'),
   }
 })

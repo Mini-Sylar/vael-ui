@@ -98,7 +98,8 @@
                     v-if="isSeparator(entry)"
                     :ref="virtualActive ? rowRef(i) : undefined"
                     role="separator"
-                    class="ui-menu-separator"
+                    :class="uiParts.separator.class"
+                    :style="uiParts.separator.style"
                   />
                   <component
                     :is="nativeTag(tagOf(entry))"
@@ -164,7 +165,8 @@
                     <BaseTransition v-bind="transitionProps({ name: 'ui-tick' })">
                       <span
                         v-if="isCheckable(entry) && entry.checked"
-                        class="ui-menu-item-check ui-tick"
+                        :class="[uiParts.check.class, 'ui-tick']"
+                        :style="uiParts.check.style"
                         aria-hidden="true"
                       >
                         <svg viewBox="0 0 16 16" width="14" height="14" fill="none">
@@ -1069,6 +1071,8 @@ const uiParts = computed(() => {
     icon: resolveUiPart(cx, ui?.icon, 'ui-menu-item-icon'),
     chevron: resolveUiPart(cx, ui?.chevron, 'ui-menu-item-chevron'),
     shortcut: resolveUiPart(cx, ui?.shortcut, 'ui-menu-item-shortcut'),
+    separator: resolveUiPart(cx, ui?.separator, 'ui-menu-separator'),
+    check: resolveUiPart(cx, ui?.check, 'ui-menu-item-check'),
   }
 })
 

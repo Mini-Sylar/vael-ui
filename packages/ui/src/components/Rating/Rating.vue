@@ -39,10 +39,20 @@
         :class="itemPart.class"
         :style="[itemPart.style, { '--ui-rating-fill': `${fillPercent(index - 1)}%` }]"
       >
-        <svg class="ui-rating-icon ui-rating-icon--empty" viewBox="0 0 256 256" aria-hidden="true">
+        <svg
+          :class="[iconPart.class, 'ui-rating-icon--empty']"
+          :style="iconPart.style"
+          viewBox="0 0 256 256"
+          aria-hidden="true"
+        >
           <path :d="STAR_PATH" />
         </svg>
-        <svg class="ui-rating-icon ui-rating-icon--filled" viewBox="0 0 256 256" aria-hidden="true">
+        <svg
+          :class="[iconPart.class, 'ui-rating-icon--filled']"
+          :style="iconPart.style"
+          viewBox="0 0 256 256"
+          aria-hidden="true"
+        >
           <path :d="STAR_PATH" />
         </svg>
       </span>
@@ -134,7 +144,12 @@ const rawProps = withDefaults(
        */
       motion?: RatingMotion
       /** Class and style overrides for each part. */
-      ui?: Partial<{ root: UiPartValue; item: UiPartValue }>
+      ui?: Partial<{
+        root: UiPartValue
+        item: UiPartValue
+        /** Each star, both the empty one and the filled one drawn over it. */
+        icon: UiPartValue
+      }>
     } & {
       /** Current rating; `0` means unrated. @default 0 */
       modelValue?: number
@@ -332,6 +347,7 @@ const rootPart = computed(() =>
   ),
 )
 const itemPart = computed(() => resolveUiPart(cx, themedUi()?.item, 'ui-rating-item'))
+const iconPart = computed(() => resolveUiPart(cx, themedUi()?.icon, 'ui-rating-icon'))
 
 defineExpose({
   /** Root element. */

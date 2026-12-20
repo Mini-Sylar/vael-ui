@@ -57,22 +57,40 @@
         :panel-el="panelEl"
       >
         <div class="ui-tour-default-content">
-          <div v-if="groups.length > 1 || currentStep?.title" class="ui-tour-header">
-            <p v-if="groups.length > 1" class="ui-tour-progress">
+          <div
+            v-if="groups.length > 1 || currentStep?.title"
+            :class="contentParts.header.class"
+            :style="contentParts.header.style"
+          >
+            <p
+              v-if="groups.length > 1"
+              :class="contentParts.progress.class"
+              :style="contentParts.progress.style"
+            >
               {{
                 messages.tour.stepOf
                   .replace('{current}', String(currentIndex + 1))
                   .replace('{total}', String(total))
               }}
             </p>
-            <h2 v-if="currentStep?.title" :id="titleId" class="ui-tour-title">
+            <h2
+              v-if="currentStep?.title"
+              :id="titleId"
+              :class="contentParts.title.class"
+              :style="contentParts.title.style"
+            >
               {{ currentStep.title }}
             </h2>
           </div>
-          <p v-if="currentStep?.description" :id="descriptionId" class="ui-tour-description">
+          <p
+            v-if="currentStep?.description"
+            :id="descriptionId"
+            :class="contentParts.description.class"
+            :style="contentParts.description.style"
+          >
             {{ currentStep.description }}
           </p>
-          <div class="ui-tour-actions">
+          <div :class="contentParts.actions.class" :style="contentParts.actions.style">
             <button
               v-if="!isFirst"
               type="button"
@@ -155,7 +173,21 @@ export interface TourProps<T extends TourStep = TourStep> {
    */
   motion?: TourMotion
   /** Class and style overrides for each part. */
-  ui?: Partial<{ spotlight: UiPartValue; positioner: UiPartValue; panel: UiPartValue }>
+  ui?: Partial<{
+    spotlight: UiPartValue
+    positioner: UiPartValue
+    panel: UiPartValue
+    /** Holds the progress line and the title. */
+    header: UiPartValue
+    /** The step's title. */
+    title: UiPartValue
+    /** The step's description. */
+    description: UiPartValue
+    /** "Section 2 of 3", shown when steps are grouped. */
+    progress: UiPartValue
+    /** The row of Back, Skip and Next buttons. */
+    actions: UiPartValue
+  }>
 }
 </script>
 
@@ -668,6 +700,16 @@ const cx = useClassMerge()
 const spotlightUi = computed(() => withZIndex(themedUi()?.spotlight, spotlightZIndex.value))
 // Its own classes on Popover's parts, so a theme's `tour` reaches them and `popover` doesn't.
 const panelUi = computed(() => resolveUiPart(cx, themedUi()?.panel, 'ui-tour-panel'))
+const contentParts = computed(() => {
+  const ui = themedUi()
+  return {
+    header: resolveUiPart(cx, ui?.header, 'ui-tour-header'),
+    title: resolveUiPart(cx, ui?.title, 'ui-tour-title'),
+    description: resolveUiPart(cx, ui?.description, 'ui-tour-description'),
+    progress: resolveUiPart(cx, ui?.progress, 'ui-tour-progress'),
+    actions: resolveUiPart(cx, ui?.actions, 'ui-tour-actions'),
+  }
+})
 // Between steps the callout travels with the spotlight. A FLIP, not a top/left transition: above
 // its target the callout pins its bottom edge instead, and `top: auto` doesn't animate.
 const GLIDE_ID = 'ui-tour-glide'

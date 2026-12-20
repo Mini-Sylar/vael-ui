@@ -69,7 +69,11 @@
             }}</slot>
             <template v-else>{{ row.entry.label }}</template>
           </span>
-          <span v-if="row.entry.shortcut" class="ui-menu-list-item-shortcut">
+          <span
+            v-if="row.entry.shortcut"
+            :class="uiParts.shortcut.class"
+            :style="uiParts.shortcut.style"
+          >
             {{ row.entry.shortcut }}
           </span>
         </slot>
@@ -109,6 +113,8 @@ export interface MenuListProps<T extends MenuItemData = MenuItemData> {
     icon: UiPartValue
     /** The current page's fill, sliding between rows. Set `--ui-menu-list-current-bg` and `--ui-menu-list-current-color` on `root` to recolour it and the current row's text. */
     indicator: UiPartValue
+    /** An item's `shortcut` text. */
+    shortcut: UiPartValue
   }>
   /** How it moves: its appearance, row by row (`{ initial: { item: { opacity: 0, x: -4 } }, stagger: 0.03 }`), over `root`, `item` and the current page's `indicator`. `spring` retimes the indicator; `move` hands its moves to your own animation. `false` turns its own animation off. */
   motion?: MenuListMotion
@@ -336,6 +342,7 @@ const uiParts = computed(() => {
     icon: resolveUiPart(cx, ui?.icon, 'ui-menu-list-item-icon'),
     indicator: resolveUiPart(cx, ui?.indicator, 'ui-menu-list-indicator'),
     separator: resolveUiPart(cx, ui?.separator, 'ui-menu-list-separator'),
+    shortcut: resolveUiPart(cx, ui?.shortcut, 'ui-menu-list-item-shortcut'),
   }
 })
 const itemPart = computed(() => splitUiPart(themedUi()?.item))

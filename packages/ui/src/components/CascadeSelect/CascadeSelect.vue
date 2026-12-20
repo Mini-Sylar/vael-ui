@@ -90,10 +90,11 @@
           /></span>
           <div
             ref="controlEl"
-            class="ui-cascade-select-control"
             role="button"
             data-menu-trigger
             v-bind="restAttrs"
+            :class="uiParts.control.class"
+            :style="uiParts.control.style"
             :id="controlId"
             :tabindex="isDisabled ? -1 : 0"
             :aria-disabled="isDisabled || undefined"
@@ -112,21 +113,24 @@
                   <component
                     :is="valueAnimated"
                     v-if="valueAnimated"
-                    :class="isEmpty && 'ui-cascade-select-placeholder'"
+                    :class="isEmpty && uiParts.placeholder.class"
+                    :style="isEmpty ? uiParts.placeholder.style : undefined"
                     :value="valueShown"
                     :motion="valueMotion()"
                   />
                   <span
                     v-else
                     class="ui-animated-text"
-                    :class="isEmpty && 'ui-cascade-select-placeholder'"
+                    :class="isEmpty && uiParts.placeholder.class"
+                    :style="isEmpty ? uiParts.placeholder.style : undefined"
                     :data-motion="valueMotion() ? undefined : 'off'"
                     ><span class="ui-animated-text-value">{{ valueShown }}</span></span
                   >
                 </template>
                 <span
                   v-else-if="isEmpty && display !== 'chip'"
-                  class="ui-cascade-select-placeholder"
+                  :class="uiParts.placeholder.class"
+                  :style="uiParts.placeholder.style"
                   >{{ placeholder }}</span
                 >
                 <span v-else-if="display === 'text'">{{ displayLabel }}</span>
@@ -138,7 +142,8 @@
                     v-bind="chipsTransition"
                     :data-motion="props.motion ? undefined : 'off'"
                     tag="span"
-                    class="ui-cascade-select-chips"
+                    :class="uiParts.chips.class"
+                    :style="uiParts.chips.style"
                   >
                     <Chip
                       v-for="match in visibleChips"
@@ -156,9 +161,12 @@
                       +{{ hiddenChipCount }}
                     </span>
                   </TransitionGroup>
-                  <span v-if="isEmpty" class="ui-cascade-select-placeholder">{{
-                    placeholder
-                  }}</span>
+                  <span
+                    v-if="isEmpty"
+                    :class="uiParts.placeholder.class"
+                    :style="uiParts.placeholder.style"
+                    >{{ placeholder }}</span
+                  >
                 </template>
               </slot>
             </span>
@@ -232,12 +240,17 @@
         >
           <span class="ui-menu-item-label">{{ entry.label }}</span>
           <!-- The leading space keeps "Accra Africa / Ghana" apart when read as one name. -->
-          <span v-if="searching && pathOf(entry).length" class="ui-cascade-select-path">{{
-            ' ' +
-            pathOf(entry)
-              .map((ancestor) => ancestor.label)
-              .join(' / ')
-          }}</span>
+          <span
+            v-if="searching && pathOf(entry).length"
+            :class="uiParts.path.class"
+            :style="uiParts.path.style"
+            >{{
+              ' ' +
+              pathOf(entry)
+                .map((ancestor) => ancestor.label)
+                .join(' / ')
+            }}</span
+          >
           <span v-if="entry.items" class="ui-menu-item-chevron" aria-hidden="true">
             <svg viewBox="0 0 16 16" width="14" height="14" fill="none">
               <path
@@ -470,6 +483,14 @@ const rawProps = withDefaults(
         chevron: UiPartValue
         /** The search icon at the start of the filter box. */
         filterIcon: UiPartValue
+        /** The focusable control between `start` and `end`, which holds the value and grows to fill. */
+        control: UiPartValue
+        /** The placeholder text, shown while nothing is chosen. */
+        placeholder: UiPartValue
+        /** The row of chips with `display="chip"`. */
+        chips: UiPartValue
+        /** The parent path after a match while searching, such as "Africa / Ghana". */
+        path: UiPartValue
       }>
     } & {
       /** Whether the panel is open. @default false */
@@ -967,6 +988,10 @@ const uiParts = computed(() => {
     clear: resolveUiPart(cx, ui?.clear, 'ui-cascade-select-clear'),
     chevron: resolveUiPart(cx, ui?.chevron, 'ui-cascade-select-chevron'),
     filterIcon: resolveUiPart(cx, ui?.filterIcon, 'ui-cascade-select-search-icon'),
+    control: resolveUiPart(cx, ui?.control, 'ui-cascade-select-control'),
+    placeholder: resolveUiPart(cx, ui?.placeholder, 'ui-cascade-select-placeholder'),
+    chips: resolveUiPart(cx, ui?.chips, 'ui-cascade-select-chips'),
+    path: resolveUiPart(cx, ui?.path, 'ui-cascade-select-path'),
   }
 })
 

@@ -177,6 +177,7 @@ interface UiThemeBase {
       band: UiPartValue
       tooltip: UiPartValue
       legend: UiPartValue
+      legendItem: UiPartValue
     }>
   }
   progress?: {
@@ -186,6 +187,10 @@ interface UiThemeBase {
       fill: UiPartValue
       legend: UiPartValue
       legendItem: UiPartValue
+      center: UiPartValue
+      swatch: UiPartValue
+      legendLabel: UiPartValue
+      legendValue: UiPartValue
     }>
   }
   message?: {
@@ -209,6 +214,7 @@ interface UiThemeBase {
       append: UiPartValue
       description: UiPartValue
       error: UiPartValue
+      required: UiPartValue
     }>
   }
   input?: {
@@ -389,6 +395,8 @@ interface UiThemeBase {
       shortcut: UiPartValue
       group: UiPartValue
       groupLabel: UiPartValue
+      separator: UiPartValue
+      check: UiPartValue
     }>
   }
   menuList?: {
@@ -398,6 +406,7 @@ interface UiThemeBase {
       separator: UiPartValue
       icon: UiPartValue
       indicator: UiPartValue
+      shortcut: UiPartValue
     }>
   }
   tooltip?: { ui?: Partial<{ positioner: UiPartValue; panel: UiPartValue }> }
@@ -434,6 +443,10 @@ interface UiThemeBase {
       clear: UiPartValue
       chevron: UiPartValue
       filterIcon: UiPartValue
+      control: UiPartValue
+      placeholder: UiPartValue
+      chips: UiPartValue
+      path: UiPartValue
     }>
   }
   select?: {
@@ -456,6 +469,9 @@ interface UiThemeBase {
       clear: UiPartValue
       chevron: UiPartValue
       filterIcon: UiPartValue
+      control: UiPartValue
+      placeholder: UiPartValue
+      chips: UiPartValue
     }>
   }
   combobox?: {
@@ -475,6 +491,7 @@ interface UiThemeBase {
       clear: UiPartValue
       chevron: UiPartValue
       createIcon: UiPartValue
+      chips: UiPartValue
     }>
   }
   slider?: {
@@ -489,6 +506,9 @@ interface UiThemeBase {
       list: UiPartValue
       item: UiPartValue
       remove: UiPartValue
+      text: UiPartValue
+      itemName: UiPartValue
+      itemSize: UiPartValue
     }>
   }
   pagination?: {
@@ -518,6 +538,7 @@ interface UiThemeBase {
       end: UiPartValue
       clear: UiPartValue
       chevron: UiPartValue
+      control: UiPartValue
     }>
   }
   tree?: {
@@ -533,7 +554,7 @@ interface UiThemeBase {
       filterIcon: UiPartValue
     }>
   }
-  dock?: { ui?: Partial<{ root: UiPartValue; item: UiPartValue }> }
+  dock?: { ui?: Partial<{ root: UiPartValue; item: UiPartValue; badge: UiPartValue }> }
   calendar?: {
     ui?: Partial<{
       root: UiPartValue
@@ -596,10 +617,22 @@ interface UiThemeBase {
       empty: UiPartValue
       footer: UiPartValue
       icon: UiPartValue
+      itemLabel: UiPartValue
+      itemDescription: UiPartValue
+      itemShortcut: UiPartValue
     }>
   }
   tour?: {
-    ui?: Partial<{ spotlight: UiPartValue; positioner: UiPartValue; panel: UiPartValue }>
+    ui?: Partial<{
+      spotlight: UiPartValue
+      positioner: UiPartValue
+      panel: UiPartValue
+      header: UiPartValue
+      title: UiPartValue
+      description: UiPartValue
+      progress: UiPartValue
+      actions: UiPartValue
+    }>
   }
   sortable?: {
     ui?: Partial<{
@@ -609,7 +642,7 @@ interface UiThemeBase {
       content: UiPartValue
     }>
   }
-  rating?: { ui?: Partial<{ root: UiPartValue; item: UiPartValue }> }
+  rating?: { ui?: Partial<{ root: UiPartValue; item: UiPartValue; icon: UiPartValue }> }
   timeline?: {
     ui?: Partial<{
       root: UiPartValue
@@ -618,6 +651,7 @@ interface UiThemeBase {
       marker: UiPartValue
       connector: UiPartValue
       content: UiPartValue
+      dot: UiPartValue
     }>
   }
   toaster?: {

@@ -115,12 +115,21 @@
               :style="uiParts.icon.style"
             />
             <span class="ui-command-palette-item-body">
-              <span class="ui-command-palette-item-label">{{ row.item.label }}</span>
-              <span v-if="row.item.description" class="ui-command-palette-item-description">{{
-                row.item.description
+              <span :class="uiParts.itemLabel.class" :style="uiParts.itemLabel.style">{{
+                row.item.label
               }}</span>
+              <span
+                v-if="row.item.description"
+                :class="uiParts.itemDescription.class"
+                :style="uiParts.itemDescription.style"
+                >{{ row.item.description }}</span
+              >
             </span>
-            <span v-if="row.item.shortcut?.length" class="ui-command-palette-item-shortcut">
+            <span
+              v-if="row.item.shortcut?.length"
+              :class="uiParts.itemShortcut.class"
+              :style="uiParts.itemShortcut.style"
+            >
               <Kbd v-for="key in row.item.shortcut" :key="key">{{ key }}</Kbd>
             </span>
           </slot>
@@ -258,6 +267,12 @@ const rawProps = withDefaults(
         footer: UiPartValue
         /** The icon at the start of an item. */
         icon: UiPartValue
+        /** An item's label. */
+        itemLabel: UiPartValue
+        /** An item's description, under its label. */
+        itemDescription: UiPartValue
+        /** An item's shortcut keys. */
+        itemShortcut: UiPartValue
       }>
     } & {
       /** Whether the palette is open. @default false */
@@ -642,6 +657,9 @@ const uiParts = computed(() => {
     icon: resolveUiPart(cx, ui?.icon, 'ui-command-palette-item-icon'),
     empty: resolveUiPart(cx, ui?.empty, 'ui-command-palette-empty'),
     footer: resolveUiPart(cx, ui?.footer, 'ui-command-palette-footer'),
+    itemLabel: resolveUiPart(cx, ui?.itemLabel, 'ui-command-palette-item-label'),
+    itemDescription: resolveUiPart(cx, ui?.itemDescription, 'ui-command-palette-item-description'),
+    itemShortcut: resolveUiPart(cx, ui?.itemShortcut, 'ui-command-palette-item-shortcut'),
   }
 })
 

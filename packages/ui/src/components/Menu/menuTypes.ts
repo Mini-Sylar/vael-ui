@@ -147,5 +147,9 @@ export interface MenuProps<T extends MenuItemData = MenuItemData> {
     group: UiPartValue
     /** A group's label. */
     groupLabel: UiPartValue
+    /** The line between items. */
+    separator: UiPartValue
+    /** The check on a checked item. */
+    check: UiPartValue
   }>
 }

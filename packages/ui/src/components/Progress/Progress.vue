@@ -35,7 +35,7 @@
             :data-empty="!indeterminate && segment.percent === 0 ? '' : undefined"
           />
         </svg>
-        <span v-if="$slots.default" class="ui-progress-center">
+        <span v-if="$slots.default" :class="uiParts.center.class" :style="uiParts.center.style">
           <slot :percent="totalPercent" :value="total" />
         </span>
       </template>
@@ -58,9 +58,16 @@
         :style="uiParts.legendItem.style"
       >
         <slot name="legend" :segment="segment.source" :index="index" :percent="segment.percent">
-          <span class="ui-progress-swatch" :class="segment.variantClass" :style="segment.style" />
-          <span class="ui-progress-legend-label">{{ segment.source.label }}</span>
-          <span class="ui-progress-legend-value">{{ formatPercent(segment.percent) }}</span>
+          <span
+            :class="[uiParts.swatch.class, segment.variantClass]"
+            :style="[uiParts.swatch.style, segment.style]"
+          />
+          <span :class="uiParts.legendLabel.class" :style="uiParts.legendLabel.style">{{
+            segment.source.label
+          }}</span>
+          <span :class="uiParts.legendValue.class" :style="uiParts.legendValue.style">{{
+            formatPercent(segment.percent)
+          }}</span>
         </slot>
       </li>
     </ul>
@@ -156,6 +163,14 @@ const rawProps = withDefaults(
         fill: UiPartValue
         legend: UiPartValue
         legendItem: UiPartValue
+        /** The slot content in the middle of a ring. */
+        center: UiPartValue
+        /** A segment's colour mark in the legend. */
+        swatch: UiPartValue
+        /** A segment's label in the legend. */
+        legendLabel: UiPartValue
+        /** A segment's percent in the legend. */
+        legendValue: UiPartValue
       }>
     } & /* @vue-ignore */ ElementAttrs<'max' | 'size' | 'type' | 'value'>
   >(),
@@ -353,6 +368,10 @@ const uiParts = computed(() => {
     fill: resolveUiPart(cx, ui?.fill, 'ui-progress-fill'),
     legend: resolveUiPart(cx, ui?.legend, 'ui-progress-legend'),
     legendItem: resolveUiPart(cx, ui?.legendItem, 'ui-progress-legend-item'),
+    center: resolveUiPart(cx, ui?.center, 'ui-progress-center'),
+    swatch: resolveUiPart(cx, ui?.swatch, 'ui-progress-swatch'),
+    legendLabel: resolveUiPart(cx, ui?.legendLabel, 'ui-progress-legend-label'),
+    legendValue: resolveUiPart(cx, ui?.legendValue, 'ui-progress-legend-value'),
   }
 })
 
