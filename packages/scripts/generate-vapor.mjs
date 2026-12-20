@@ -228,10 +228,6 @@ function collectNonComponentExports(indexSource) {
       ;(isTypeMember ? group.types : group.values).add(exported)
     }
   }
-  // `export type * from`: every type in the module, the Exposed types among them.
-  for (const [, specifier] of indexSource.matchAll(/export\s+type\s+\*\s+from\s+'([^']+)'/g)) {
-    groups.set(specifier, { values: new Set(), types: new Set(), all: true })
-  }
   return groups
 }
 
@@ -645,9 +641,8 @@ function main() {
 
   const composableGroups = collectNonComponentExports(indexSource)
   let composableCount = 0
-  for (const [specifier, { values, types, all }] of composableGroups) {
+  for (const [specifier, { values, types }] of composableGroups) {
     const relPath = relativeImportPath(specifier)
-    if (all) barrelLines.push(`export type * from '${relPath}'`)
     if (values.size > 0) {
       barrelLines.push(`export { ${[...values].join(', ')} } from '${relPath}'`)
       composableCount += values.size

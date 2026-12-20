@@ -76,12 +76,6 @@ for (const match of uiIndex.matchAll(/export\s+(type\s+)?\{([^}]+)\}\s+from\s+'(
     ;(isTypeMember ? composableTypes : composableValues).add(exported)
   }
 }
-// `export type * from './exposed'`: name each type, since the vdom index has them all.
-for (const [, specifier] of uiIndex.matchAll(/export\s+type\s+\*\s+from\s+'\.\/([^']+)'/g)) {
-  const source = readFileSync(join(__dirname, `../ui/src/${specifier}.ts`), 'utf8')
-  for (const [, name] of source.matchAll(/^export (?:type|interface) (\w+)/gm))
-    composableTypes.add(name)
-}
 if (composableValues.size > 0)
   lines.push(`export { ${[...composableValues].join(', ')} } from '../index.js'`)
 if (composableTypes.size > 0)
