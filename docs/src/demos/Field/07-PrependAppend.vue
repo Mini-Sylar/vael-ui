@@ -76,9 +76,9 @@ const scopes = [
 const budget = shallowRef<number | null>(1200)
 const assignee = shallowRef<string | number | (string | number)[] | null>(null)
 const people = [
-  { label: 'Ama Mensah', value: 'ama' },
-  { label: 'Kofi Boateng', value: 'kofi' },
-  { label: 'Esi Owusu', value: 'esi' },
+  { label: 'Alex Morgan', value: 'alex' },
+  { label: 'Sam Taylor', value: 'sam' },
+  { label: 'Jordan Lee', value: 'jordan' },
 ]
 const status = shallowRef('in-progress')
 const statuses = [

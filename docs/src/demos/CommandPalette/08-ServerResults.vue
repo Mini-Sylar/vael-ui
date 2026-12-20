@@ -28,7 +28,7 @@ import { shallowRef, watch } from 'vue'
 import { Button, CommandPalette, Switch } from 'vael-ui'
 import type { CommandPaletteItem } from 'vael-ui'
 
-const people = ['Ama Owusu', 'Kofi Boateng', 'Kojo Mensah', 'Efua Asante', 'Yaw Darko']
+const people = ['Alex Morgan', 'Sam Taylor', 'Casey Brooks', 'Riley Chen', 'Morgan Diaz']
 
 const open = shallowRef(false)
 const custom = shallowRef(false)

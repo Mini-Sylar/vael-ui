@@ -3,7 +3,7 @@
     <h3>While it checks</h3>
     <p class="note">
       <code>loading</code> shows a spinner at the end of the field and marks it busy for screen
-      readers. Type a name: <code>ama</code> is taken.
+      readers. Type a name: <code>alex</code> is taken.
     </p>
     <Field label="Username" :error="taken ? 'That name is taken' : undefined">
       <Input v-model="name" :loading="checking" :invalid="taken" />
@@ -27,7 +27,7 @@ watch(name, (value) => {
   checking.value = value.length > 0
   timer = setTimeout(() => {
     checking.value = false
-    taken.value = value.toLowerCase() === 'ama'
+    taken.value = value.toLowerCase() === 'alex'
   }, 700)
 })
 </script>

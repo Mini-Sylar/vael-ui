@@ -15,11 +15,11 @@
 import { ref } from 'vue'
 import { Select } from 'vael-ui'
 
-const assignee = ref<string | null>('ana')
+const assignee = ref<string | null>('alex')
 const people = [
   { value: null, label: 'Unassigned' },
-  { value: 'ana', label: 'Ana Mensah' },
-  { value: 'kofi', label: 'Kofi Boateng' },
+  { value: 'alex', label: 'Alex Morgan' },
+  { value: 'sam', label: 'Sam Taylor' },
 ]
 </script>
 

@@ -39,7 +39,7 @@ interface Person {
   role: string
 }
 const people = ref<Person[]>([
-  { id: 1, name: 'Ama Owusu', role: 'Designer' },
+  { id: 1, name: 'Alex Morgan', role: 'Designer' },
   { id: 2, name: 'Kenji Sato', role: 'Engineer' },
 ])
 const open = shallowRef(false)

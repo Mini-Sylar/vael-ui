@@ -21,9 +21,9 @@
 import { DataTable } from 'vael-ui'
 
 const members = [
-  { id: 1, email: 'ama.owusu-ansah@a-very-long-company-domain.example.com', role: 'Owner' },
-  { id: 2, email: 'kofi@example.com', role: 'Admin' },
-  { id: 3, email: 'efua.boateng.operations@example.com', role: 'Member' },
+  { id: 1, email: 'alex.morgan-whitaker@a-very-long-company-domain.example.com', role: 'Owner' },
+  { id: 2, email: 'sam@example.com', role: 'Admin' },
+  { id: 3, email: 'jordan.lee.operations@example.com', role: 'Member' },
 ]
 </script>
 

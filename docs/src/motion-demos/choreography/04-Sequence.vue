@@ -6,7 +6,7 @@
           <path d="M5 12.5l4.5 4.5L19 7.5" pathLength="1" />
         </svg>
         <p class="title">Payment sent</p>
-        <p class="detail">GHS 240.00 to Ama Mensah</p>
+        <p class="detail">$240.00 to Alex Morgan</p>
       </div>
     </div>
     <div class="controls">

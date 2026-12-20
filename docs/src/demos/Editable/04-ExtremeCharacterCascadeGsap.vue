@@ -36,7 +36,7 @@ import { Editable } from 'vael-ui'
 const title = shallowRef('Quarterly roadmap')
 const titleEl = useTemplateRef<HTMLElement>('titleEl')
 const rows = reactive([
-  { key: 'Owner', value: 'Ama Mensah' },
+  { key: 'Owner', value: 'Alex Morgan' },
   { key: 'Status', value: 'Drafting' },
   { key: 'Due', value: 'Friday' },
 ])
