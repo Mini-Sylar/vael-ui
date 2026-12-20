@@ -137,6 +137,10 @@ export interface UiMessages {
     /** aria-label for the `<nav>` landmark. */
     label: string
   }
+  menu: {
+    /** Shown when a Menu given `items` has none, such as a search that found nothing. */
+    empty: string
+  }
   commandPalette: {
     placeholder: string
     empty: string
@@ -372,6 +376,7 @@ export const resizableMessages: UiMessages['resizable'] = {
 export const chipMessages: UiMessages['chip'] = { remove: 'Remove' }
 export const splitButtonMessages: UiMessages['splitButton'] = { more: 'More actions' }
 export const breadcrumbMessages: UiMessages['breadcrumb'] = { label: 'Breadcrumb' }
+export const menuMessages: UiMessages['menu'] = { empty: 'No results' }
 export const commandPaletteMessages: UiMessages['commandPalette'] = {
   placeholder: 'Search…',
   empty: 'No results',
@@ -508,6 +513,7 @@ export const defaultMessages: UiMessages = {
   chip: chipMessages,
   splitButton: splitButtonMessages,
   breadcrumb: breadcrumbMessages,
+  menu: menuMessages,
   commandPalette: commandPaletteMessages,
   colorPicker: colorPickerMessages,
   tour: tourMessages,

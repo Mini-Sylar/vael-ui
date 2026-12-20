@@ -397,6 +397,7 @@ interface UiThemeBase {
       groupLabel: UiPartValue
       separator: UiPartValue
       check: UiPartValue
+      empty: UiPartValue
     }>
   }
   menuList?: {

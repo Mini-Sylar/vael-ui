@@ -30,6 +30,7 @@
           :data-level="level"
           data-ui-presence
           v-bind="panelAttrs"
+          @mousedown="onPanelMousedown"
         >
           <div
             v-if="$slots.header"
@@ -42,7 +43,7 @@
           <div
             ref="list"
             :id="menuId"
-            role="menu"
+            :role="input ? 'listbox' : 'menu'"
             :aria-label="ownLabel"
             :aria-labelledby="ownLabel ? undefined : labelledBy"
             class="ui-menu-body"
@@ -53,6 +54,7 @@
             @keydown="onListKeydown"
             @focusin="onListFocusin"
             @pointermove="onListPointermove"
+            @pointerleave="fromInput?.leave()"
           >
             <div
               ref="indicatorEl"
@@ -93,11 +95,11 @@
                     {{ block.group.label }}
                   </slot>
                 </template>
-                <template v-for="{ entry, i } in block.rows" :key="i">
+                <template v-for="{ entry, i, key } in block.rows" :key="key">
                   <div
                     v-if="isSeparator(entry)"
                     :ref="virtualActive ? rowRef(i) : undefined"
-                    role="separator"
+                    :role="input ? 'none' : 'separator'"
                     :class="uiParts.separator.class"
                     :style="uiParts.separator.style"
                   />
@@ -105,7 +107,9 @@
                     :is="nativeTag(tagOf(entry))"
                     v-else
                     :type="tagOf(entry) === 'button' ? 'button' : undefined"
-                    :role="isCheckable(entry) ? 'menuitemcheckbox' : 'menuitem'"
+                    :role="input ? 'option' : isCheckable(entry) ? 'menuitemcheckbox' : 'menuitem'"
+                    :id="input ? optionId(i) : undefined"
+                    :data-menu-item="input ? '' : undefined"
                     :aria-checked="isCheckable(entry) ? entry.checked : undefined"
                     :class="[uiParts.item.class, { 'ui-menu-item--danger': entry.danger }]"
                     :style="uiParts.item.style"
@@ -115,11 +119,13 @@
                     "
                     :data-menu-index="i"
                     :data-keep-open="entry.keepOpen ? '' : undefined"
-                    :aria-haspopup="entry.items ? 'menu' : undefined"
-                    :aria-expanded="entry.items ? !!submenuOpen[i] : undefined"
+                    :aria-haspopup="entry.items && !input ? 'menu' : undefined"
+                    :aria-expanded="entry.items && !input ? !!submenuOpen[i] : undefined"
                     :ref="rowRef(i)"
-                    @mouseenter="entry.items ? onRowMouseEnter(i, entry.disabled) : undefined"
-                    @mouseleave="entry.items ? onRowMouseLeave(i, $event) : undefined"
+                    @mouseenter="
+                      entry.items && !input ? onRowMouseEnter(i, entry.disabled) : undefined
+                    "
+                    @mouseleave="entry.items && !input ? onRowMouseLeave(i, $event) : undefined"
                     v-bind="safeAttrs(entry.attrs)"
                   >
                     <slot name="item" :item="entry">
@@ -221,7 +227,20 @@
                 </MenuSelf>
               </template>
             </template>
+            <!-- Inside the list, so it moves with the list as it eases to its new height. -->
+            <div
+              v-if="items && !$slots.default && !entries.length"
+              aria-hidden="true"
+              :class="uiParts.empty.class"
+              :style="uiParts.empty.style"
+            >
+              <slot name="empty">{{ messages.menu.empty }}</slot>
+            </div>
           </div>
+          <!-- Read out while focus stays in a field; there before it fills, or it isn't announced. -->
+          <span v-if="items && !$slots.default" role="status" class="ui-menu-status">
+            <slot v-if="!entries.length" name="empty">{{ messages.menu.empty }}</slot>
+          </span>
           <div v-if="$slots.footer" :class="uiParts.footer.class" :style="uiParts.footer.style">
             <slot name="footer" />
           </div>
@@ -242,6 +261,7 @@ import {
   BaseTransition,
   computed,
   inject,
+  getCurrentScope,
   nextTick,
   onBeforeUnmount,
   provide,
@@ -269,12 +289,16 @@ import { elementOf, isRtl, nativeTag, useSlotPresence } from '../../composables/
 import { usePopover } from '../../composables/usePopover'
 import type { PopoverOpenChangeDetails } from '../../composables/usePopover'
 import { useMenu } from '../../composables/useMenu'
-import { loadSubmenuGrace } from '../../composables/lazyParts'
+import { loadMenuInput, loadSubmenuGrace, menuInput } from '../../composables/lazyParts'
 import type { SubmenuGrace } from '../../composables/submenuGrace'
 import { useLazyVirtualizer } from '../../composables/lazyVirtualizer'
 import { useComponentMotion } from '../../motion/useComponentMotion'
 import { whenPlaced } from '../../composables/useSelectPanelMotion'
 import { useHoverIndicator } from '../../composables/useHoverIndicator'
+import { menuMessages, useMessages } from '../../messages'
+import { useEasedHeight } from '../../composables/useEasedHeight'
+import type { MenuInput } from '../../composables/menuInput'
+import type { VirtualElement } from '../../composables/useFloatingPosition'
 import '../shared/indicator.css'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import { themeScopeKey, useThemedUi } from '../../theme'
@@ -298,9 +322,13 @@ import { vScrollMask } from '../../directives/vScrollMask'
 
 defineOptions({ inheritAttrs: false })
 
-interface MenuPanelProps<T extends MenuItemData> extends MenuProps<T> {
+interface MenuPanelProps<T extends MenuItemData> extends Omit<MenuProps<T>, 'input'> {
   /** The element the panel anchors to, resolved by Menu.vue. */
   anchor: HTMLElement | null
+  /** A rect the panel opens at instead, such as the caret's. */
+  reference?: VirtualElement | null
+  /** The field that keeps focus and drives the rows, resolved by Menu.vue. */
+  input?: HTMLElement | null
   menuId: string
   labelledBy?: string
   initialFocusEdge?: 'first' | 'last'
@@ -376,6 +404,8 @@ defineSlots<{
   }): unknown
   /** Content below the item list, outside its scroll region; it stays put while `items` scrolls. */
   footer(): unknown
+  /** Replaces the "No results" line shown when `items` is empty. */
+  empty(): unknown
 }>()
 
 const slots = useSlots()
@@ -452,14 +482,22 @@ const panelAttrs = useAttrListeners(
   () => omitAttrs(attrs, ['aria-label']),
 )
 const listEl = useTemplateRef<HTMLElement>('list')
+// Rows filtered while open (a field driving it, a search in the header): the rows change at once
+// and the list eases to its new height with a soft moving edge, as CommandPalette's does.
+useEasedHeight({
+  el: () => listEl.value,
+  source: entries,
+  enabled: () => props.motion !== false && !virtualActive.value && maxHeight.value != null,
+})
 const indicatorEl = useTemplateRef<HTMLElement>('indicatorEl')
 // The hover and keyboard highlight slides between rows; a submenu's rows have their own.
-const { style: indicatorStyle } = useHoverIndicator(listEl, {
+const rowIndicator = useHoverIndicator(listEl, {
   itemSelector: '.ui-menu-item',
   scope: '.ui-menu-body',
   scroller: true,
   indicatorEl,
 })
+const indicatorStyle = rowIndicator.style
 const cx = useClassMerge()
 const themedUi = useThemedUi(
   (theme) => theme.menu,
@@ -475,6 +513,7 @@ useOwnerScope(
 )
 // Each level's panel carries `data-level`, so CSS can style one level, like a second menu.
 const level = inject(menuLevelKey, 0) + 1
+const messages = useMessages({ menu: menuMessages })
 provide(menuLevelKey, level)
 // The top panel's trigger (or a ContextMenu's target) is every level's: a submenu's anchor is its row.
 const menuTrigger =
@@ -527,9 +566,11 @@ const {
   cancelClose,
   layerIndex,
 } = usePopover(open, {
-  tabIntoPanel: true,
+  // A field driving the rows keeps focus: Tab leaves it as usual.
+  tabIntoPanel: () => !props.input,
   keepOpenOnOpenerFocus: level > 1,
   triggerEl: triggerElRef,
+  referenceEl: computed(() => props.reference ?? props.anchor),
   positionerEl: placedEl,
   side: () => props.side,
   align: () => props.align,
@@ -614,11 +655,27 @@ function rowElOf(i: number, el: unknown): HTMLElement | null {
 
 // Stable ref callbacks: an inline arrow makes Vue call it with null, then the element, every update.
 const rowRefs = new Map<number, (el: unknown) => void>()
+// Rows are keyed by item, so a filter moves one into a place another leaves: that one's null can
+// come after the new row's element. A place is cleared once the update is through, if still gone.
+const leaving = new Set<number>()
+function clearLeft() {
+  for (const i of leaving) {
+    if (rowEls[i]?.isConnected) continue
+    rowEls[i] = null
+    virtualizer.measureRow(i, null)
+  }
+  leaving.clear()
+}
 function rowRef(i: number) {
   let fn = rowRefs.get(i)
   if (!fn) {
     fn = (ref) => {
       const el = rowElOf(i, ref)
+      if (!el) {
+        if (!leaving.size) void nextTick(clearLeft)
+        leaving.add(i)
+        return
+      }
       rowEls[i] = el
       virtualizer.measureRow(i, el)
     }
@@ -849,6 +906,8 @@ watch(
   () => open.value && positionerStyle.value.visibility === 'visible',
   (ready) => {
     if (!ready) return
+    // A field driving the rows keeps focus; the highlight shows once the panel does.
+    if (props.input) return startFromInput()
     // Opened by hovering its row: focus stays on the row, as in a native menu.
     if (openedOnHover?.(triggerElRef.value)) return
     nextTick(() => focusHeaderField() || revealOpenPath() || focusEdge())
@@ -881,19 +940,47 @@ function focusEdge() {
   focusItem(rows?.[rows.length - 1])
 }
 
+// Rows follow their item, not their place: a filter moves a row instead of rewriting another's
+// avatar and text in place. No `value`, or a repeated one, falls back to the place.
+function rowKeys(items: readonly MenuEntry<T>[]): (string | number)[] {
+  const seen = new Set<string>()
+  return items.map((entry, i) => {
+    const value = (entry as MenuItemData).value
+    if (typeof value !== 'string' || seen.has(value)) return i
+    seen.add(value)
+    return `v:${value}`
+  })
+}
 const renderedEntries = computed(() => {
   const items = entries.value
-  if (!virtualActive.value) return items.map((entry, i) => ({ entry, i }))
-  return virtualizer.items.value.map(({ index }) => ({ entry: items[index]!, i: index }))
+  const keys = rowKeys(items)
+  if (!virtualActive.value) return items.map((entry, i) => ({ entry, i, key: keys[i]! }))
+  return virtualizer.items.value.map(({ index }) => ({
+    entry: items[index]!,
+    i: index,
+    key: keys[index]!,
+  }))
 })
 // One run of rows, or one per group and per run between groups.
 const renderedBlocks = computed(() => {
   if (!layout.value.grouped) return [{ key: 'rows', group: undefined, rows: renderedEntries.value }]
-  return layout.value.blocks.map((block, n) => ({
-    key: `${block.group ? 'group' : 'rows'}-${n}`,
-    group: block.group,
-    rows: renderedEntries.value.slice(block.start, block.end),
-  }))
+  // A group by its label, so one dropping out of a filter doesn't hand its box to the next.
+  const seen = new Map<string, number>()
+  return layout.value.blocks.map((block, n) => {
+    if (!block.group)
+      return {
+        key: `rows-${n}`,
+        group: undefined,
+        rows: renderedEntries.value.slice(block.start, block.end),
+      }
+    const count = seen.get(block.group.label) ?? 0
+    seen.set(block.group.label, count + 1)
+    return {
+      key: `group:${block.group.label}:${count}`,
+      group: block.group,
+      rows: renderedEntries.value.slice(block.start, block.end),
+    }
+  })
 })
 const topSpacerHeight = computed(() => virtualizer.items.value[0]?.start ?? 0)
 const bottomSpacerHeight = computed(() => {
@@ -914,6 +1001,9 @@ watch(
 )
 watch(open, (value) => {
   if (!value) lockedWidth.value = 0
+  if (!value) fromInput?.stop()
+  // Keys typed while the panel is still being placed already move the rows.
+  else if (props.input) void nextTick(() => open.value && startFromInput())
 })
 // {} not undefined: undefined clears the whole style attribute, dropping v-scroll-mask's vars.
 const virtualListStyle = computed(() =>
@@ -1019,13 +1109,45 @@ function onListPointermove(event: PointerEvent) {
   )
     return
   const row = event.target.closest<HTMLElement>(
-    ':is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"])',
+    ':is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"])',
   )
   if (!row || row === document.activeElement || row.closest('.ui-menu-body') !== listEl.value)
     return
   if (row.matches(':disabled, [aria-disabled="true"]')) return
+  // The pointer moves the active row, so Enter in the field picks what it points at.
+  if (props.input) return fromInput?.point(Number(row.dataset.menuIndex))
   if (document.activeElement?.matches(EDITABLE)) return
   focusItem(row, { preventScroll: true })
+}
+
+// A field driving the rows (`input`): its code is its own chunk, which Menu starts loading at setup.
+let fromInput: MenuInput | undefined
+const optionId = (i: number) => `${props.menuId}-option-${i}`
+const panelScope = getCurrentScope()
+function startFromInput() {
+  if (fromInput) return fromInput.ready()
+  const loaded = menuInput()
+  if (!loaded) return void loadMenuInput().then(() => open.value && props.input && startFromInput())
+  fromInput = panelScope?.run(() =>
+    loaded.createMenuInput({
+      field: () => props.input,
+      menuId: () => props.menuId,
+      open,
+      entries,
+      rowEls,
+      indicator: rowIndicator,
+      stepEnabled,
+      reveal: (i) => (virtualActive.value ? (virtualizer.scrollToIndex(i), true) : false),
+    }),
+  )
+  fromInput?.ready()
+}
+onBeforeUnmount(() => fromInput?.stop())
+// The panel sets up on its first open, already open.
+if (open.value && props.input) void nextTick(() => open.value && startFromInput())
+function onPanelMousedown(event: MouseEvent) {
+  // A press keeps focus in the field.
+  if (fromInput?.isListening()) event.preventDefault()
 }
 
 // Before a scroll unmounts the focused row, focus moves to the list and its submenu closes.
@@ -1073,6 +1195,7 @@ const uiParts = computed(() => {
     shortcut: resolveUiPart(cx, ui?.shortcut, 'ui-menu-item-shortcut'),
     separator: resolveUiPart(cx, ui?.separator, 'ui-menu-separator'),
     check: resolveUiPart(cx, ui?.check, 'ui-menu-item-check'),
+    empty: resolveUiPart(cx, ui?.empty, 'ui-menu-empty'),
   }
 })
 

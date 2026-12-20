@@ -300,7 +300,15 @@ export function useHoverIndicator(
       (enabled) => enabled === false && mark(null),
     )
 
+  indicatorMarks.set(indicator, (el) => mark(el, true))
   return indicator
+}
+
+// Lets a list whose focus stays elsewhere (a Menu driven from an editor) place the highlight.
+const indicatorMarks = new WeakMap<UseTabIndicatorReturn, (el: HTMLElement | null) => void>()
+/** @internal Moves a list's highlight to `el`, as the keyboard would. */
+export function markIndicator(indicator: UseTabIndicatorReturn, el: HTMLElement | null): void {
+  indicatorMarks.get(indicator)?.(el)
 }
 
 /**

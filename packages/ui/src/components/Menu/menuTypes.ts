@@ -1,7 +1,7 @@
 import type { Component, InjectionKey } from 'vue'
 import type { PanelWidth } from '../../composables/panelWidth'
 import type { Side } from '@floating-ui/dom'
-import type { Align } from '../../composables/useFloatingPosition'
+import type { Align, VirtualElement } from '../../composables/useFloatingPosition'
 import type { UiPartValue } from '../../classes'
 import type { BeforeClose, MenuMotion } from '../../motion/types'
 import type { PopoverCloseReason } from '../../composables/usePopover'
@@ -83,8 +83,16 @@ export type TriggerRef = HTMLElement | { el: HTMLElement | null } | null | undef
 export interface MenuProps<T extends MenuItemData = MenuItemData> {
   /** Data-driven rows. Ignored when the default slot renders custom markup instead. */
   items?: ReadonlyArray<MenuEntry<T>>
-  /** External ref for a trigger that can't live in the `#trigger` slot. */
-  triggerEl?: TriggerRef
+  /** External ref for a trigger that can't live in the `#trigger` slot, or a rect to open at, such as the caret's: anything with `getBoundingClientRect()`, like a `Range`. */
+  triggerEl?: TriggerRef | VirtualElement
+  /**
+   * A text field or editor that drives the menu while keeping focus, for an `@`-mention or `/`
+   * command list. Its ArrowUp, ArrowDown, Enter and Tab move through and pick the rows; letters
+   * and the other keys stay with the field. The menu reads as a list of options for it, so give the menu an
+   * `aria-label`. You open it, close it and filter `items` yourself. A field, an editor's element or
+   * a component ref such as a Textarea's.
+   */
+  input?: TriggerRef | { $el?: unknown }
   /** Which side of the trigger the panel opens on. @default 'bottom' */
   side?: MenuSide
   /** How the panel aligns against the trigger along that side. @default 'start' */
@@ -151,5 +159,7 @@ export interface MenuProps<T extends MenuItemData = MenuItemData> {
     separator: UiPartValue
     /** The check on a checked item. */
     check: UiPartValue
+    /** The line shown when `items` is empty, such as "No results". */
+    empty: UiPartValue
   }>
 }

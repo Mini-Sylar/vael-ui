@@ -91,6 +91,8 @@ function facingEdge(
 }
 
 type Held = {
+  /** The side it opened on: while open it starts from there, so new content doesn't flip it. */
+  side?: Side
   anchorInlineSize?: string
   availableWidth?: number
   pinned?: { el: Element; fixed: boolean }
@@ -174,7 +176,7 @@ export function place(
   maxHeight: ShallowRef<number | null>,
   held: Held,
 ) {
-  const side = toValue(options.side) ?? 'bottom'
+  const side = held.side ?? toValue(options.side) ?? 'bottom'
   const align = toValue(options.align) ?? 'center'
   const matchWidth = toValue(options.matchReferenceWidth) ?? false
   // What's actually on screen: on an iPhone the keyboard and a pinch-zoom shrink the visual

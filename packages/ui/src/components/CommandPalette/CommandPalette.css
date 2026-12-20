@@ -59,6 +59,10 @@
   /* While the list eases to a new height: no scrollbar, and its bottom edge is soft, so rows at the
      moving edge fade into it instead of being cut mid-glyph. The edge eases away once it settles. */
   .ui-command-palette-list[data-resizing] {
+    scrollbar-width: none;
+  }
+  /* Only a list that fits hides its overflow; one that scrolls keeps its scroll fade as it moves. */
+  .ui-command-palette-list[data-resizing='fit'] {
     overflow-y: hidden;
   }
   .ui-command-palette-list[data-resizing='fit'],

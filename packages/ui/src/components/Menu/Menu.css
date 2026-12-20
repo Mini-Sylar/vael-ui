@@ -108,6 +108,20 @@
     min-inline-size: 0;
     overflow-wrap: anywhere;
   }
+  /* A row's padding, in muted text, so the panel keeps its shape with nothing in it. */
+  .ui-menu-empty {
+    padding: 0.5rem 0.625rem;
+    color: var(--ui-text-muted);
+    font-size: calc(var(--ui-font-size) * 0.875);
+  }
+  .ui-menu-status {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   .ui-menu-item-shortcut {
     margin-inline-start: 1.5rem;
     color: var(--ui-text-muted);
@@ -187,6 +201,10 @@
       --ui-list-edge var(--ui-duration-exit) var(--ui-ease-out);
   }
   .ui-menu-body[data-resizing] {
+    scrollbar-width: none;
+  }
+  /* Only a list that fits hides its overflow; one that scrolls keeps its scroll fade as it moves. */
+  .ui-menu-body[data-resizing='fit'] {
     overflow-y: hidden;
   }
   .ui-menu-body[data-resizing='fit'],

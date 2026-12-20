@@ -4,9 +4,11 @@
     <p class="note">
       <code>#display</code> draws the text over the textarea, wrapped and scrolled the same way, so
       finished <code>@mentions</code> can be highlighted and the one you're typing is a real element
-      a Popover can anchor to. Type <code>@</code>, pick someone with the arrow keys and Enter, then
-      hover a mention: it sets <code>pointer-events: auto</code> to show a tooltip. The textarea
-      underneath still handles the caret, selection and screen reader text.
+      the list opens at. The list is a Menu with <code>input</code>: the textarea keeps focus and
+      its arrow keys and Enter pick someone. Hover a mention: it sets
+      <code>pointer-events: auto</code>
+      to show a tooltip. The textarea underneath still handles the caret, selection and screen
+      reader text.
     </p>
     <Textarea
       ref="field"
@@ -15,11 +17,7 @@
       class="composer"
       placeholder="Write a note, @ to mention someone"
       aria-label="Note"
-      aria-autocomplete="list"
-      :aria-controls="listId"
-      :aria-activedescendant="suggestions.length ? optionId(suggestions[active]!) : undefined"
-      @keydown="onKeydown"
-      @keyup="syncCaret"
+      @keyup="(event: KeyboardEvent) => event.key !== 'Escape' && syncCaret()"
       @click="syncCaret"
       @input="syncCaret"
     >
@@ -36,36 +34,28 @@
         </template>
       </template>
     </Textarea>
-    <Popover
+    <Menu
       :open="suggestions.length > 0"
+      :items="suggestions"
+      :input="field"
       :trigger-el="draftEl"
-      :open-on-trigger-click="false"
-      side="bottom"
-      align="start"
+      aria-label="People"
       @update:open="(open: boolean) => !open && (draft = null)"
+      @select="(item: MenuItemData) => pick(byHandle.get(item.value!)!)"
     >
-      <ul :id="listId" class="people" role="listbox" aria-label="People">
-        <li
-          v-for="(person, i) in suggestions"
-          :id="optionId(person)"
-          :key="person.handle"
-          role="option"
-          :aria-selected="i === active"
-          :data-active="i === active || undefined"
-          @pointermove="active = i"
-          @mousedown.prevent="pick(person)"
-        >
-          <strong>{{ person.name }}</strong> <span>{{ person.role }}</span>
-        </li>
-      </ul>
-    </Popover>
-    <p class="sr-only" aria-live="polite">{{ announcement }}</p>
+      <template #label="{ item }">
+        <span class="person">
+          <strong>{{ item.label }}</strong> <span>{{ byHandle.get(item.value!)!.role }}</span>
+        </span>
+      </template>
+    </Menu>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, shallowRef, useId, useTemplateRef } from 'vue'
-import { Popover, Textarea, vTooltip } from 'vael-ui'
+import { computed, nextTick, shallowRef, useTemplateRef } from 'vue'
+import { Menu, Textarea, vTooltip } from 'vael-ui'
+import type { MenuItemData } from 'vael-ui'
 
 interface Person {
   handle: string
@@ -84,7 +74,6 @@ const byHandle = new Map(people.map((person) => [person.handle, person]))
 const text = shallowRef('Thanks @grace, can @alan review the draft?')
 const field = useTemplateRef('field')
 const caret = shallowRef(0)
-const active = shallowRef(0)
 const draftEl = shallowRef<HTMLElement | null>(null)
 const setDraft = (el: unknown) => (draftEl.value = el as HTMLElement | null)
 
@@ -96,21 +85,14 @@ function syncCaret() {
   caret.value = el.selectionStart
   const match = /@(\w*)$/.exec(text.value.slice(0, caret.value))
   const next = match ? { start: match.index, query: match[1]!.toLowerCase() } : null
-  // Keyup after an arrow lands here too: keep the highlight unless the query changed.
-  if (next?.start !== draft.value?.start || next?.query !== draft.value?.query) active.value = 0
   draft.value = next
 }
-const listId = useId()
-const optionId = (person: Person) => `${listId}-${person.handle}`
-const suggestions = computed(() =>
-  draft.value ? people.filter((person) => person.handle.startsWith(draft.value!.query)) : [],
-)
-
-// Screen readers hear how many people match while the list is open.
-const announcement = computed(() =>
-  suggestions.value.length
-    ? `${suggestions.value.length} ${suggestions.value.length === 1 ? 'person' : 'people'} found, use the arrow keys to choose`
-    : '',
+const suggestions = computed<MenuItemData[]>(() =>
+  draft.value
+    ? people
+        .filter((person) => person.handle.startsWith(draft.value!.query))
+        .map((person) => ({ label: person.name, value: person.handle }))
+    : [],
 )
 
 interface Segment {
@@ -141,19 +123,6 @@ function segments(value: string): Segment[] {
   return out
 }
 
-function onKeydown(event: KeyboardEvent) {
-  if (!suggestions.value.length) return
-  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-    event.preventDefault()
-    const step = event.key === 'ArrowDown' ? 1 : -1
-    active.value = (active.value + step + suggestions.value.length) % suggestions.value.length
-  } else if (event.key === 'Enter' || event.key === 'Tab') {
-    event.preventDefault()
-    pick(suggestions.value[active.value]!)
-  } else if (event.key === 'Escape') {
-    draft.value = null
-  }
-}
 async function pick(person: Person) {
   const el = field.value?.textareaEl
   if (!draft.value || !el) return
@@ -162,7 +131,6 @@ async function pick(person: Person) {
   const at = draft.value.start + insert.length
   draft.value = null
   await nextTick()
-  el.focus()
   el.setSelectionRange(at, at)
   syncCaret()
 }
@@ -184,34 +152,13 @@ async function pick(person: Person) {
 .draft {
   color: var(--ui-info-text, var(--ui-info));
 }
-.sr-only {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-.people {
-  display: grid;
-  min-inline-size: 14rem;
-  margin: 0;
-  padding: 0.25rem;
-  list-style: none;
-}
-.people li {
+.person {
   display: flex;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.375rem 0.5rem;
-  border-radius: calc(var(--ui-radius) - 4px);
-  font-size: 0.875rem;
-  cursor: pointer;
+  inline-size: 100%;
 }
-.people li span {
+.person span {
   color: var(--ui-text-muted);
-}
-.people li[data-active] {
-  background: var(--ui-muted);
 }
 </style>

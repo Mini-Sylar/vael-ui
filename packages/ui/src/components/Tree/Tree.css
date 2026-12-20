@@ -59,6 +59,10 @@
     --fade-top-end: 0% !important;
   }
   .ui-tree-list[data-resizing] {
+    scrollbar-width: none;
+  }
+  /* Only a list that fits hides its overflow; one that scrolls keeps its scroll fade as it moves. */
+  .ui-tree-list[data-resizing='fit'] {
     overflow-y: hidden;
   }
   .ui-tree-list[data-resizing='fit'],

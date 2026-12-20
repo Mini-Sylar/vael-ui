@@ -17,7 +17,9 @@
     ref="panel"
     v-bind="{ ...$attrs, ...forwardedProps(props) }"
     v-model:open="open"
-    :anchor="triggerElRef"
+    :anchor="triggerElRef ?? inputEl"
+    :reference="caretRef"
+    :input="inputEl"
     :menu-id="menuId"
     :labelled-by="labelledBy"
     :initial-focus-edge="pendingEdge"
@@ -40,6 +42,7 @@
       ><slot name="label" v-bind="slotProps"
     /></template>
     <template v-if="$slots.footer" #footer><slot name="footer" /></template>
+    <template v-if="$slots.empty" #empty><slot name="empty" /></template>
   </MenuPanel>
 </template>
 
@@ -86,9 +89,10 @@ import MenuPanel from './MenuPanel.vue'
 import { elementOf, resolvePastDisplayContents } from '../../composables/dom'
 import { useOwnerScope, useRootScope } from '../../composables/ownerScope'
 import { HIDDEN_STYLE, loadFloatingUi } from '../../composables/useFloatingPosition'
-import { loadSubmenuGrace, loadTabIndicator } from '../../composables/lazyParts'
+import { loadMenuInput, loadSubmenuGrace, loadTabIndicator } from '../../composables/lazyParts'
 import { watchRendered } from '../../composables/watchRendered'
 import type { PopoverCloseReason, PopoverOpenChangeDetails } from '../../composables/usePopover'
+import type { VirtualElement } from '../../composables/useFloatingPosition'
 import type { MenuGroup as Group } from './menuTypes'
 
 defineOptions({ inheritAttrs: false })
@@ -163,6 +167,8 @@ defineSlots<{
   }): unknown
   /** Content below the item list, outside its scroll region; it stays put while `items` scrolls. */
   footer(): unknown
+  /** Replaces the "No results" line shown when `items` is empty. */
+  empty(): unknown
 }>()
 
 // Vapor's v-if fragment hides the panel from this component: hand the owner's scoped-CSS ids down.
@@ -226,11 +232,31 @@ const resolvedTriggerEl = computed<HTMLElement | null>(() => {
   return resolvePastDisplayContents(el)
 })
 
+// A rect to open at (the caret's) places the panel; it isn't an element to wire or return to.
+const isRect = (ref: unknown): ref is VirtualElement =>
+  !!ref &&
+  typeof ref === 'object' &&
+  !(ref instanceof HTMLElement) &&
+  typeof (ref as VirtualElement).getBoundingClientRect === 'function'
+const caretRef = computed(() => (isRect(props.triggerEl) ? props.triggerEl : null))
 const triggerElRef = computed<HTMLElement | null>(() =>
   props.triggerEl !== undefined
-    ? elementOf(props.triggerEl, 'Menu triggerEl')
+    ? isRect(props.triggerEl)
+      ? null
+      : elementOf(props.triggerEl, 'Menu triggerEl')
     : resolvedTriggerEl.value,
 )
+// The field that keeps focus: an Input's or Textarea's own, or the editable inside what you pass.
+// Ready before the first key reaches the field.
+if (props.input !== undefined) void loadMenuInput()
+const EDITABLE = 'input, textarea, [contenteditable]:not([contenteditable="false"])'
+const inputEl = computed<HTMLElement | null>(() => {
+  const ref = props.input as { inputEl?: unknown; textareaEl?: unknown } | null | undefined
+  if (!ref) return null
+  const own = ref.textareaEl ?? ref.inputEl
+  const el = own instanceof HTMLElement ? own : elementOf(ref, 'Menu input')
+  return el && !el.matches(EDITABLE) ? (el.querySelector<HTMLElement>(EDITABLE) ?? el) : el
+})
 
 useRootScope(() => triggerWrapper.value)
 

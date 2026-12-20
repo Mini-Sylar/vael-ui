@@ -430,24 +430,31 @@ export const SPECS: Record<string, Spec | Spec[]> = {
   kbd: { render: () => n('Kbd', {}, text('K')) },
   knob: { render: () => n('Knob', { modelValue: 30 }) },
   loader: { render: () => [n('Loader', { label: 'Loading' }), n('Loader', { type: 'dots' })] },
-  menu: {
-    render: () =>
-      n(
-        'Menu',
-        {
-          items: [
-            ...menu,
-            { type: 'group', label: 'Recent', icon: StarIcon, items: [{ label: 'Alex Morgan' }] },
-          ],
-          open: true,
-        },
-        {
-          trigger: () => n('Button', {}, text('Open')),
-          header: text('Head'),
-          footer: text('Foot'),
-        },
-      ),
-  },
+  menu: [
+    {
+      render: () =>
+        n(
+          'Menu',
+          {
+            items: [
+              ...menu,
+              { type: 'group', label: 'Recent', icon: StarIcon, items: [{ label: 'Alex Morgan' }] },
+            ],
+            open: true,
+          },
+          {
+            trigger: () => n('Button', {}, text('Open')),
+            header: text('Head'),
+            footer: text('Foot'),
+          },
+        ),
+    },
+    // Nothing in `items`: the empty line.
+    {
+      render: () =>
+        n('Menu', { items: [], open: true }, { trigger: () => n('Button', {}, text('Open')) }),
+    },
+  ],
   menuList: { render: () => n('MenuList', { items: menu, active: 'edit' }) },
   message: {
     render: () =>

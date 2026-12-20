@@ -3,7 +3,7 @@ import type { MaybeRefOrGetter, Ref } from 'vue'
 import type { Side } from '@floating-ui/dom'
 import { inOpenerLayers, isComposing, useLayer } from './useLayerStack'
 import { useFloatingPosition } from './useFloatingPosition'
-import type { Align } from './useFloatingPosition'
+import type { Align, VirtualElement } from './useFloatingPosition'
 import { focusTargetIn, getFocusable } from './dom'
 import type { ElRef } from './dom'
 import type { Later } from '../motion/later'
@@ -28,6 +28,8 @@ export interface PopoverOpenChangeDetails {
 
 export interface UsePopoverOptions {
   triggerEl: ElRef<HTMLElement | null>
+  /** What the panel is placed against, when not the trigger: the caret's rect, for a list opened from text. */
+  referenceEl?: ElRef<HTMLElement | VirtualElement | null>
   positionerEl: ElRef<HTMLElement | null>
   side?: MaybeRefOrGetter<Side>
   align?: MaybeRefOrGetter<Align>
@@ -45,7 +47,7 @@ export interface UsePopoverOptions {
   /** Region this popover is scoped to, for Escape-key layer ownership. Omit for page-level. */
   scope?: ElRef<HTMLElement | null>
   /** Tab from the trigger enters the panel, and Tab past its ends closes it and continues from the trigger. For panels that take focus (Popover, Menu); leave off where focus stays on the trigger (Combobox). */
-  tabIntoPanel?: boolean
+  tabIntoPanel?: MaybeRefOrGetter<boolean>
   /** Adds a history entry while open, so a back gesture closes the panel instead of leaving the page. */
   closeOnHistoryBack?: MaybeRefOrGetter<boolean | undefined>
   /** Focus moving into a panel this one was opened from keeps it open: a submenu, whose parent decides. */
@@ -56,7 +58,7 @@ export interface UsePopoverOptions {
 
 export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
   const { positionerStyle, placement, transformOrigin, maxHeight } = useFloatingPosition({
-    referenceEl: options.triggerEl,
+    referenceEl: options.referenceEl ?? options.triggerEl,
     floatingEl: options.positionerEl,
     active: open,
     side: options.side,
@@ -225,7 +227,7 @@ export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
     bind('pointerup', onDocumentPointerup, true)
     bind('pointercancel', onDocumentPointercancel, true)
     bind('focusin', onDocumentFocusin, true)
-    if (options.tabIntoPanel) bind('keydown', onDocumentTab)
+    if (!on || toValue(options.tabIntoPanel)) bind('keydown', onDocumentTab)
   }
 
   function focusAfter(el: HTMLElement, panel: HTMLElement) {
@@ -299,7 +301,14 @@ export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
     isOpen = false
     listen(false)
     if (wasOpen) {
-      historyEntry.pop(ownClose)
+      // Closed by the app while typing goes on in the trigger (a field driving a Menu, its keyboard
+      // put away): nothing is navigating, so the entry goes as if it closed itself.
+      const active = document.activeElement
+      const typing =
+        !!active &&
+        !!options.triggerEl.value?.contains(active) &&
+        active.matches('input, textarea, [contenteditable]:not([contenteditable="false"])')
+      historyEntry.pop(ownClose || typing)
       restoreFocus()
     }
     ownClose = false

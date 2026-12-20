@@ -15,6 +15,10 @@ export const indicatorGlide = () => {
 }
 export const loadPopoverHover = () => import('./popoverHover')
 export const loadSubmenuGrace = () => import('./submenuGrace')
+let menuInput$: typeof import('./menuInput') | undefined
+/** Menu's `input` mode; once loaded, `menuInput()` hands it over in the same tick. */
+export const loadMenuInput = () => import('./menuInput').then((module) => (menuInput$ = module))
+export const menuInput = () => menuInput$
 export const loadToastStates = () => import('../motion/toastStates')
 export const loadDateText = () => import('./dateText')
 export const loadAppearance = () => import('../motion/appearance')

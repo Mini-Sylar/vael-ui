@@ -64,7 +64,8 @@ export function useFloatingPosition(options: UseFloatingPositionOptions) {
   // Available space (null when no constraint)
   const maxHeight = shallowRef<number | null>(null)
   // The anchor width `size` last read (only with matchReferenceWidth), and whether the trigger sits in a pinned bar.
-  const size: { anchorInlineSize?: string; pinned?: { el: Element; fixed: boolean } } = {}
+  const size: { side?: Side; anchorInlineSize?: string; pinned?: { el: Element; fixed: boolean } } =
+    {}
   // `update` is async (`computePosition` itself awaits a layout read); autoUpdate's own
   // ResizeObserver/scroll listeners routinely fire it again before an earlier call resolves — a
   // reference swap especially, which restarts the observers and typically gets several redundant
@@ -117,6 +118,7 @@ export function useFloatingPosition(options: UseFloatingPositionOptions) {
     const [style, origin] = kit.placedStyle(floating, result, options, size)
     setStyle(withScrollAway(style))
     placement.value = result.placement
+    size.side = result.placement.split('-')[0] as Side
     transformOrigin.value = origin
   }
 
@@ -154,6 +156,7 @@ export function useFloatingPosition(options: UseFloatingPositionOptions) {
           if (positionerStyle.value.visibility !== 'hidden')
             positionerStyle.value = { ...HIDDEN_STYLE }
           maxHeight.value = null
+          size.side = undefined
         }
         fresh = true
         // Read again on each open: a bar can be sticky on one screen size and not on another.
@@ -204,6 +207,8 @@ export function useFloatingPosition(options: UseFloatingPositionOptions) {
           toValue(options.maxHeightCap),
         ],
         () => {
+          // A side asked for anew is where it goes.
+          size.side = undefined
           if (stopAutoUpdate) void update()
         },
         { flush: 'post' },
