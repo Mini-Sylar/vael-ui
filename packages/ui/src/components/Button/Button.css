@@ -355,13 +355,24 @@
   .ui-button-label {
     display: inline-block;
   }
-  /* An icon, image or avatar in the label is centred on the capitals, at any size; the label stays
-     one line of text, so it still truncates. */
+  /* An icon, image, avatar or pill in the label is centred on the capitals, at any size; the label
+     stays one line of text, so it still truncates. */
   .ui-button-label
-    > :is(svg, img, picture, canvas, video, .ui-avatar, .ui-avatar-group, .ui-loader) {
+    > :is(
+      svg,
+      img,
+      picture,
+      canvas,
+      video,
+      .ui-avatar,
+      .ui-avatar-group,
+      .ui-loader,
+      .ui-tag,
+      .ui-badge
+    ) {
     translate: 0 calc(0.5ex - 0.5cap);
   }
-  .ui-button-label > :is(.ui-avatar, .ui-avatar-group, .ui-loader) {
+  .ui-button-label > :is(.ui-avatar, .ui-avatar-group, .ui-loader, .ui-tag, .ui-badge) {
     vertical-align: middle;
   }
   /* An icon button's label has no text to trim or truncate: its icon sits in the box's centre. */

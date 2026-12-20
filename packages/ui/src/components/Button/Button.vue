@@ -226,7 +226,7 @@ const rawProps = withDefaults(
       loader?: ButtonLoaderPlacement
       /** The loading animation: a built-in name, or your own component. Unset, it follows the nearest ConfigProvider's `loaderType`. @default 'ring' */
       loaderType?: LoaderSource
-      /** Renders a square icon-only button; pair it with an `aria-label`. @default false */
+      /** Renders a square icon-only button; pair it with an `aria-label`. Its hit area grows to 2.5rem; where that would cover another control, such as a chip's title beside its ×, hide it with `:ui="{ inner: 'after:hidden' }"`. @default false */
       icon?: boolean
       /** Gives the button a fully rounded pill shape. @default false */
       pill?: boolean

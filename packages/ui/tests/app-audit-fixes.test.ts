@@ -733,3 +733,15 @@ test('a virtual Sortable animates rows you add, not rows scrolled into view or a
   const added = document.querySelector<HTMLElement>('[data-value="999"]')!
   await vi.waitFor(() => expect(added.getAnimations().length).toBeGreaterThan(0))
 })
+
+test('a Tag alone in a Button label sits in the middle, not on the text baseline', async () => {
+  render(() =>
+    h(Button, { variant: 'ghost' }, () =>
+      h(Tag, { pill: true, style: 'font-size: 12px; line-height: 1.25rem' }, () => 'Done'),
+    ),
+  )
+  await expect.poll(() => document.querySelector('.ui-button .ui-tag')).toBeTruthy()
+  const button = document.querySelector('.ui-button')!.getBoundingClientRect()
+  const tag = document.querySelector('.ui-button .ui-tag')!.getBoundingClientRect()
+  expect(Math.abs(tag.top - button.top - (button.bottom - tag.bottom))).toBeLessThan(0.6)
+})
