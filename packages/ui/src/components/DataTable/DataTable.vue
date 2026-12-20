@@ -363,6 +363,8 @@ const emit = defineEmits<{
   'update:selection': [rows: T[]]
   /** Fires when you click a row anywhere outside its interactive descendants. */
   'row-click': [row: T]
+  /** With `cellNavigation`: a key on a focused cell that the grid doesn't use, such as Space, or Enter on a cell with no controls. `field` is undefined on the select and expand cells. */
+  'cell-keydown': [event: KeyboardEvent, cell: { row: T; field: keyof T | undefined }]
   /** Virtualized only: fires near the end of `data`, to fetch the next page. */
   'reach-end': []
   /** Virtualized only: fires when the rendered window nears the start of `data`, so you can fetch the previous page. */
@@ -816,16 +818,22 @@ function onCellKeydown(event: KeyboardEvent) {
     case 'Enter':
     case 'F2': {
       const inner = getFocusable(cell)[0]
-      if (!inner) return
+      if (!inner) return emitCellKeydown(event, entries[rowIndices[position]!]!.row, index)
       event.preventDefault()
       inner.focus()
       return
     }
     default:
-      return
+      return emitCellKeydown(event, entries[rowIndices[position]!]!.row, index)
   }
   event.preventDefault()
   if (row !== position || col !== index) void focusCell(rowIndices[row]!, col)
+}
+
+// Cells count the select and expand cells first; the rest follow the column order.
+function emitCellKeydown(event: KeyboardEvent, row: T, index: number) {
+  const utility = Number(selectColumnRendered.value) + Number(expansionColumnRendered.value)
+  emit('cell-keydown', event, { row, field: orderedColumns.value[index - utility]?.field })
 }
 
 function onRowClick(row: T, event: MouseEvent) {

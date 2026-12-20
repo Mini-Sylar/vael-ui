@@ -6,6 +6,7 @@
     :selectable="selectable"
     :selection-mode="selectionMode"
     :scroll-height="scrollHeight"
+    @cell-keydown="(event, cell) => onCell?.(event.key, cell.row.id, cell.field)"
   >
     <template #columns="{ Column }">
       <Column field="name" label="Person" row-header />
@@ -38,8 +39,9 @@ withDefaults(
     selectable?: boolean
     selectionMode?: 'checkbox' | 'row'
     scrollHeight?: string
+    onCell?: (key: string, id: number, field: string | undefined) => void
   }>(),
-  { selectable: false, selectionMode: 'checkbox', scrollHeight: undefined },
+  { selectable: false, selectionMode: 'checkbox', scrollHeight: undefined, onCell: undefined },
 )
 
 const people = [

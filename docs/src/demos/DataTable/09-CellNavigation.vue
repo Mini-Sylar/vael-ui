@@ -5,9 +5,10 @@
       <code>cell-navigation</code> makes the body a grid, as in a planner. Tab in once, then the
       arrow keys move between cells, Home and End go to the row's ends, and Enter goes into a cell's
       own buttons (Escape comes back). <code>row-header</code> marks the column that names each row.
-      A Column's <code>ui</code> styles its cells, here today's.
+      A Column's <code>ui</code> styles its cells, here today's. <code>@cell-keydown</code> gets the
+      keys the grid leaves alone, with the row and field: here Space flips a shift.
     </p>
-    <DataTable :data="rota" row-key="id" cell-navigation>
+    <DataTable :data="rota" row-key="id" cell-navigation @cell-keydown="onCellKeydown">
       <template #columns="{ Column }">
         <component :is="Column" field="name" label="Person" row-header />
         <component
@@ -46,6 +47,13 @@ const rota = ref<Person[]>([
 
 function toggle(row: Person, day: Day) {
   row[day] = !row[day]
+}
+
+function onCellKeydown(event: KeyboardEvent, cell: { row: Person; field?: keyof Person }) {
+  const day = DAYS.find((d) => d === cell.field)
+  if (event.key !== ' ' || !day) return
+  event.preventDefault()
+  toggle(cell.row, day)
 }
 </script>
 

@@ -279,3 +279,32 @@ test("when the Tab stop's row goes, the stop moves to the first row drawn, and s
   await nextTick()
   expect(stops(root)).toEqual([cell(root, 1, 1)])
 })
+
+test('cell-keydown gives the row and field for keys the grid leaves alone', async () => {
+  const onCell = vi.fn()
+  const { container } = await renderGrid({ onCell })
+  cell(container, 2, 2).focus()
+  await press(' ')
+  expect(onCell).toHaveBeenLastCalledWith(' ', 2, 'tue')
+  // Enter on a cell with no controls is left to you.
+  await press('{Enter}')
+  expect(onCell).toHaveBeenLastCalledWith('Enter', 2, 'tue')
+  onCell.mockClear()
+  // Moves, and Enter into a cell's controls, are the grid's.
+  await press('{ArrowLeft}{Enter}')
+  expect(onCell).not.toHaveBeenCalled()
+  // Keys inside a cell's controls are theirs.
+  await press('x')
+  expect(onCell).not.toHaveBeenCalled()
+})
+
+test('cell-keydown skips the select cell when it counts columns', async () => {
+  const onCell = vi.fn()
+  const { container } = await renderGrid({ onCell, selectable: true })
+  cell(container, 1, 0).focus()
+  await press('a')
+  expect(onCell).toHaveBeenLastCalledWith('a', 1, undefined)
+  cell(container, 1, 1).focus()
+  await press('a')
+  expect(onCell).toHaveBeenLastCalledWith('a', 1, 'name')
+})
