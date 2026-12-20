@@ -4,8 +4,10 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { defineConfig } from 'tsdown'
 import type { Plugin } from 'rolldown'
 import Vue from 'unplugin-vue/rolldown'
+import * as compiler from 'vue/compiler-sfc'
 import { collectBarrelEntries } from '../scripts/collect-barrel-entries.mjs'
 import { OWN_ENTRY } from '../scripts/component-names.mjs'
+import { clearVueTypeCache } from '../scripts/vue-type-cache.mjs'
 
 const UI_DIR = resolve(process.cwd(), '../ui')
 
@@ -151,7 +153,8 @@ export default defineConfig([
     plugins: [
       useVdomFiles(join(UI_DIR, 'dist/vapor')),
       useVdomCss(join(UI_DIR, 'dist/vapor')),
-      Vue({ isProduction: true, template: { compilerOptions: { comments: false } } }),
+      Vue({ compiler, isProduction: true, template: { compilerOptions: { comments: false } } }),
+      clearVueTypeCache(compiler),
     ],
     // No dts here: vue-tsc types a Vapor SFC as a plain callable function
     // signature, not a DefineComponent — that fails template type-checking in
@@ -174,7 +177,13 @@ export default defineConfig([
       objectDirectivesOnServer(),
       useVdomFiles(join(UI_DIR, 'dist/vapor-server')),
       useVdomCss(join(UI_DIR, 'dist/vapor-server')),
-      Vue({ isProduction: true, ssr: true, template: { compilerOptions: { comments: false } } }),
+      Vue({
+        compiler,
+        isProduction: true,
+        ssr: true,
+        template: { compilerOptions: { comments: false } },
+      }),
+      clearVueTypeCache(compiler),
     ],
     css: { minify: true, splitting: true, inject: true },
     minify: true,
