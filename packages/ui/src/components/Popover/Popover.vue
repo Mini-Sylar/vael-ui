@@ -37,7 +37,7 @@
 <script lang="ts">
 // Import then export: the Vapor generator rewrites import paths, not export-from ones.
 import type { PopoverAlign, PopoverExposed, PopoverProps, PopoverSide } from './popoverTypes'
-export type { PopoverAlign, PopoverExposed, PopoverProps, PopoverSide }
+export type { PopoverAlign, PopoverProps, PopoverSide }
 </script>
 
 <!--

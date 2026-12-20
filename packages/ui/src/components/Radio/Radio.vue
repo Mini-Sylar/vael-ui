@@ -66,7 +66,7 @@ import '../shared/tokens.css'
 import '../../motion/timing.css'
 import { computed, inject, useAttrs, useId, useTemplateRef } from 'vue'
 import { useFreshGuard } from '../../composables/dom'
-import { radioGroupKey } from '../RadioGroup/RadioGroup.vue'
+import { radioGroupKey } from '../RadioGroup/radioGroupTypes'
 import {
   useControlAttrs,
   useFocusEvents,

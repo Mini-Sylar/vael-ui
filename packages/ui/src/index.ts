@@ -46,7 +46,7 @@ export type { PasswordRule, PasswordRuleResult } from './components/PasswordInpu
 export { default as Checkbox } from './components/Checkbox/Checkbox.vue'
 export { default as Switch } from './components/Switch/Switch.vue'
 export { default as RadioGroup } from './components/RadioGroup/RadioGroup.vue'
-export type { RadioGroupContext } from './components/RadioGroup/RadioGroup.vue'
+export type { RadioGroupContext } from './components/RadioGroup/radioGroupTypes'
 export { default as Radio } from './components/Radio/Radio.vue'
 export { default as SelectButton } from './components/SelectButton/SelectButton.vue'
 export type { SelectButtonItem } from './components/SelectButton/SelectButton.vue'

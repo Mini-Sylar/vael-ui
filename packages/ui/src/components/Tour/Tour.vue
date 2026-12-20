@@ -184,7 +184,7 @@ import {
 } from 'vue'
 import type { ComputedRef } from 'vue'
 import Popover from '../Popover/Popover.vue'
-import type { PopoverExposed } from '../Popover/Popover.vue'
+import type { PopoverExposed } from '../Popover/popoverTypes'
 import TourSpotlight from './TourSpotlight.vue'
 import { glideOf, timingOf } from '../../composables/tourGlide'
 import { useMotionStyle } from '../../motion/context'

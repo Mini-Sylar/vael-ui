@@ -25,10 +25,8 @@
 
 <script lang="ts">
 // Import then export: the Vapor generator rewrites import paths, not export-from ones.
-import { edgePanelKey } from './dialogTypes'
 import type { DialogExposed, DialogPosition, DialogProps, DialogSize } from './dialogTypes'
-export { edgePanelKey }
-export type { DialogExposed, DialogPosition, DialogProps, DialogSize }
+export type { DialogPosition, DialogProps, DialogSize }
 </script>
 
 <script setup lang="ts" generic="N extends string = string">

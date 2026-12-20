@@ -80,7 +80,7 @@
      <slot name="node"> stays the one place fallback content is defined. -->
 <script setup lang="ts">
 import { computed, inject, useTemplateRef } from 'vue'
-import { treeRowContextKey } from './Tree.vue'
+import { treeRowContextKey } from './treeTypes'
 import type { TreeNode } from './Tree.vue'
 import TreeNodeRow from './TreeNodeRow.vue'
 import { useFold } from '../../composables/useFold'

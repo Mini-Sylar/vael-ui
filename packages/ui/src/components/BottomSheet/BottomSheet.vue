@@ -173,7 +173,7 @@ import { useModelProp } from '../../composables/useModelProp'
 // overrides (e.g. max-block-size) need to win the cascade.
 import { computed, inject, provide, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import Dialog from '../Dialog/Dialog.vue'
-import type { DialogExposed } from '../Dialog/Dialog.vue'
+import type { DialogExposed } from '../Dialog/dialogTypes'
 import './BottomSheet.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'

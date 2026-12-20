@@ -10,7 +10,7 @@ import DialogLongContentFixture from './fixtures/DialogLongContentFixture.vue'
 import DialogFooterEdgeFixture from './fixtures/DialogFooterEdgeFixture.vue'
 import Dialog from '../src/components/Dialog/Dialog.vue'
 import { vTruncate } from '../src/directives/vTruncate'
-import type { DialogExposed } from '../src/components/Dialog/Dialog.vue'
+import type { DialogExposed } from '../src/components/Dialog/dialogTypes'
 
 function activeTestId() {
   return document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.className

@@ -61,7 +61,7 @@ const KNOB_ARC_RADIUS = 42
 const KNOB_ARC_CENTER = 50
 const start = polarPoint(KNOB_ARC_CENTER, KNOB_ARC_CENTER, KNOB_ARC_RADIUS, -135)
 const end = polarPoint(KNOB_ARC_CENTER, KNOB_ARC_CENTER, KNOB_ARC_RADIUS, 135)
-export const KNOB_ARC_PATH = `M ${start.x.toFixed(3)} ${start.y.toFixed(3)} A ${KNOB_ARC_RADIUS} ${KNOB_ARC_RADIUS} 0 1 1 ${end.x.toFixed(3)} ${end.y.toFixed(3)}`
+const KNOB_ARC_PATH = `M ${start.x.toFixed(3)} ${start.y.toFixed(3)} A ${KNOB_ARC_RADIUS} ${KNOB_ARC_RADIUS} 0 1 1 ${end.x.toFixed(3)} ${end.y.toFixed(3)}`
 </script>
 
 <script setup lang="ts">

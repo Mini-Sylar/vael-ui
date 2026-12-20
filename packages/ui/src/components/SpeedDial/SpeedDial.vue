@@ -158,7 +158,7 @@ export function quarterCirclePoint(
 }
 
 /** The corner an arc `direction` opens toward; a straight one has none. */
-export function cornerOf(direction: SpeedDialDirection): SpeedDialCorner | undefined {
+function cornerOf(direction: SpeedDialDirection): SpeedDialCorner | undefined {
   if (direction === 'quarter-circle') return 'up-left'
   return direction.includes('-') ? (direction as SpeedDialCorner) : undefined
 }

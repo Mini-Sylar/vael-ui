@@ -106,7 +106,7 @@ function tickPath(deg: number, isIndex: boolean): string {
   return `M ${outer.x.toFixed(3)} ${outer.y.toFixed(3)} L ${inner.x.toFixed(3)} ${inner.y.toFixed(3)}`
 }
 
-export const DIAL_TICKS = Array.from({ length: DIAL_TICK_COUNT }, (_, i) => {
+const DIAL_TICKS = Array.from({ length: DIAL_TICK_COUNT }, (_, i) => {
   const deg = (360 / DIAL_TICK_COUNT) * i
   const index = i === 0
   return { deg, index, d: tickPath(deg, index) }

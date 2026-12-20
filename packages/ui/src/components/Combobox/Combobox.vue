@@ -373,7 +373,8 @@ import { normalizeText } from '../../composables/normalizeText'
 import { lazyComponent, preloadParts } from '../../composables/lazyComponent'
 import RequiredInput from '../internal/RequiredInput.vue'
 import { flattenOptions, groupSections, holdTicks, isGroup } from '../../composables/selectGroups'
-import Chip, { chipFocusFallbackKey } from '../Chip/Chip.vue'
+import Chip from '../Chip/Chip.vue'
+import { chipFocusFallbackKey } from '../Chip/chipTypes'
 
 defineOptions({ inheritAttrs: false })
 
