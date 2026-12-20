@@ -5,7 +5,7 @@
     :style="[rootPart.style, columnVars]"
     :data-stacked="stacked ? '' : undefined"
     :data-refreshing="(loading && sortedData.length > 0) || undefined"
-    v-bind="attrs"
+    v-bind="rootAttrs"
   >
     <div v-if="$slots.toolbar" :class="uiParts.toolbar.class" :style="uiParts.toolbar.style">
       <slot name="toolbar" :selected="selected" :count="sortedData.length" />
@@ -16,7 +16,8 @@
       ref="scrollXEl"
       class="ui-datatable-scroll-x"
       :data-frozen="frozenColumns > 0 || undefined"
-      :role="scrollHeight ? (selectable ? 'grid' : 'table') : undefined"
+      :role="scrollHeight ? (gridRoles ? 'grid' : 'table') : undefined"
+      v-bind="scrollHeight ? tableName : undefined"
       :aria-multiselectable="(scrollHeight && multiselectable) || undefined"
       :aria-busy="(scrollHeight && loading) || undefined"
     >
@@ -80,7 +81,8 @@
         v-else
         :class="tablePart().class"
         :style="tablePart().style"
-        :role="selectable ? 'grid' : undefined"
+        :role="gridRoles ? 'grid' : undefined"
+        v-bind="tableName"
         :aria-multiselectable="multiselectable || undefined"
         :aria-busy="loading || undefined"
       >
@@ -164,7 +166,7 @@ import {
   watch,
 } from 'vue'
 import { watchRendered } from '../../composables/watchRendered'
-import { inlineKey, useSlotPresence } from '../../composables/dom'
+import { getFocusable, INNER_CONTROL, inlineKey, useSlotPresence } from '../../composables/dom'
 import { useListeners } from '../../composables/listen'
 import ColumnImpl from '../Column.vue'
 import { radioGroupKey } from '../RadioGroup/RadioGroup.vue'
@@ -189,6 +191,15 @@ import type { DataTableMotion } from '../../motion/types'
 defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
+// A name (`aria-label`, `aria-labelledby`) belongs on the table or grid, not on the box around it.
+const tableName = computed(() => ({
+  'aria-label': attrs['aria-label'] as string | undefined,
+  'aria-labelledby': attrs['aria-labelledby'] as string | undefined,
+}))
+const rootAttrs = computed(() => {
+  const { 'aria-label': _label, 'aria-labelledby': _labelledby, ...rest } = attrs
+  return rest
+})
 const rawProps = withDefaults(
   defineProps<
     {
@@ -207,6 +218,15 @@ const rawProps = withDefaults(
       selectable?: boolean
       /** `'checkbox'` adds a selection column. `'row'` selects on row click, with arrow-key navigation. @default 'checkbox' */
       selectionMode?: 'checkbox' | 'row'
+      /**
+       * Makes the body a grid you move through cell by cell, as a spreadsheet or a planner: one Tab
+       * stop, the arrow keys go between cells, Home and End to the row's ends (with Ctrl, the first
+       * and last cell), Enter or F2 into the cell's own controls, and Escape from them back to the
+       * cell. For a table whose cells hold controls of their own (a list to drag, a picker). Mark
+       * the column that names each row `row-header`. With `selectionMode: 'row'`, rows are no
+       * longer Tab stops of their own. @default false
+       */
+      cellNavigation?: boolean
       /** Limits selection to one row, with Radio buttons in `'checkbox'` mode. @default false */
       single?: boolean
       /** CSS length, such as `'400px'` or `'60vh'`. When set, the body scrolls under a sticky header. */
@@ -300,6 +320,7 @@ const rawProps = withDefaults(
     loading: false,
     selectable: false,
     selectionMode: 'checkbox',
+    cellNavigation: false,
     single: false,
     stripedRows: false,
     showGridlines: false,
@@ -402,7 +423,8 @@ const expandable = computed(() => hasSlot('expansion') && !stacked.value)
 const expansionColumnRendered = computed(
   () => expandable.value && !columns.value.some((col) => col.expander),
 )
-// Selectable rows carry aria-selected, which only a grid allows.
+// Selectable rows carry aria-selected, which only a grid allows; cell navigation is a grid too.
+const gridRoles = computed(() => props.selectable || props.cellNavigation)
 const multiselectable = computed(() => props.selectable && !props.single)
 const colCount = computed(() => {
   let count = columns.value.length
@@ -601,7 +623,8 @@ const tabStopRowKey = computed<string | null>(() => {
   return (rendered.find((entry) => chosen.has(getRowKey(entry.row))) ?? rendered[0]!).key
 })
 function rowTabIndex(row: T): number | undefined {
-  if (!selectableRows.value) return undefined
+  // With cell navigation, the Tab stop is a cell.
+  if (!selectableRows.value || props.cellNavigation) return undefined
   return String(getRowKey(row)) === tabStopRowKey.value ? 0 : -1
 }
 
@@ -626,7 +649,7 @@ function onRowFocus(row: T, event: FocusEvent) {
 }
 function onRowKeydown(row: T, event: KeyboardEvent) {
   // Keys pressed inside a cell's own controls (buttons, inputs) stay theirs.
-  if (!selectableRows.value || event.target !== event.currentTarget) return
+  if (!selectableRows.value || props.cellNavigation || event.target !== event.currentTarget) return
   const entries = tableRowEntries.value
   const rowIndices: number[] = []
   entries.forEach((entry, i) => entry.kind === 'row' && rowIndices.push(i))
@@ -673,12 +696,142 @@ function onRowKeydown(row: T, event: KeyboardEvent) {
   void focusRowEntry(target)
 }
 
-function onRowClick(row: T, event: MouseEvent) {
-  const target = event.target as HTMLElement
-  if (
-    target.closest('input, button, a, [role="checkbox"], [role="radio"], .ui-checkbox, .ui-radio')
+// ── Cell navigation ─────────────────────────────────────────────────────────
+// One cell is the body's Tab stop (roving tabindex). Cells are counted across the whole row,
+// the select and expand columns included, as `data-cell`; rows by their entry key.
+// The stop is written to the cells, not rendered: moving it re-renders no row.
+let stop: { row: string; index: number } | null = null
+let stopEl: HTMLElement | null = null
+function cellAttrs(_row: T, index: number) {
+  return props.cellNavigation ? { 'data-cell': index, tabindex: -1 } : undefined
+}
+function cellEl(row: string, index: number): HTMLElement | null {
+  return (
+    findRowElement(row)?.querySelector<HTMLElement>(
+      `:scope > [data-cell="${Math.min(index, colCount.value - 1)}"]`,
+    ) ?? null
   )
+}
+function moveStop(el: HTMLElement | null) {
+  if (el === stopEl) return
+  if (stopEl) stopEl.tabIndex = -1
+  stopEl = el
+  if (el) el.tabIndex = 0
+}
+// After each body render: the stop's cell, or, when its row scrolled out of the virtual window or
+// left, the same column in the first row drawn. A row on its way out is still drawn: the data says.
+function placeStop() {
+  if (!props.cellNavigation) return moveStop(null)
+  const entries = tableRowEntries.value
+  const kept = !!stop && entries.some((entry) => entry.key === stop!.row)
+  if (kept && stopEl?.isConnected && stopEl.tabIndex === 0) return
+  let el = kept ? cellEl(stop!.row, stop!.index) : null
+  if (!el) {
+    const indices = virtualizeActive.value
+      ? virtualizer.items.value.map((item) => item.index)
+      : entries.keys()
+    for (const i of indices)
+      if (entries[i]?.kind === 'row') {
+        el = cellEl(entries[i]!.key, stop?.index ?? 0)
+        break
+      }
+  }
+  // A recycled row keeps the old element's place in `stopEl` but not its tabindex.
+  if (stopEl && !stopEl.isConnected) stopEl = null
+  moveStop(el)
+}
+// The cell `target` sits in, when it's one of this table's own (not a nested table's).
+function ownCell(target: EventTarget | null): HTMLElement | null {
+  const cell = (target as Element | null)?.closest?.<HTMLElement>('[data-cell]')
+  if (!cell || cell.closest('.ui-datatable') !== root.value) return null
+  return cell
+}
+async function focusCell(entryIndex: number, index: number) {
+  const entry = tableRowEntries.value[entryIndex]
+  if (!entry) return
+  stop = { row: entry.key, index }
+  let el = cellEl(entry.key, index)
+  // A row outside the virtual window is drawn first.
+  if (!el && virtualizeActive.value) {
+    virtualizer.scrollToIndex(entryIndex)
+    await nextTick()
+    el = cellEl(entry.key, index)
+  }
+  moveStop(el)
+  el?.focus()
+}
+function onCellFocusin(event: FocusEvent) {
+  const cell = ownCell(event.target)
+  const rowKey = cell?.parentElement?.dataset.rowKey
+  // Focus inside a cell's controls (a click, a Tab) moves the Tab stop to that cell too.
+  if (!cell || rowKey === undefined) return
+  stop = { row: rowKey, index: Number(cell.dataset.cell) }
+  moveStop(cell)
+}
+function onCellKeydown(event: KeyboardEvent) {
+  if (event.defaultPrevented) return
+  const cell = ownCell(event.target)
+  const rowKey = cell?.parentElement?.dataset.rowKey
+  if (!cell || rowKey === undefined) return
+  // In the cell's own controls their keys are theirs; Escape comes back out to the cell. A popup
+  // there that takes Escape first cancels it, and this skips it.
+  if (event.target !== cell) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      cell.focus()
+    }
     return
+  }
+  const entries = tableRowEntries.value
+  const rowIndices: number[] = []
+  entries.forEach((entry, i) => entry.kind === 'row' && rowIndices.push(i))
+  const position = rowIndices.findIndex((i) => entries[i]!.key === rowKey)
+  if (position === -1) return
+  const index = Number(cell.dataset.cell)
+  const last = colCount.value - 1
+  const ctrl = event.ctrlKey || event.metaKey
+  let row = position
+  let col = index
+  switch (inlineKey(event.key, cell)) {
+    case 'ArrowRight':
+      col = Math.min(index + 1, last)
+      break
+    case 'ArrowLeft':
+      col = Math.max(index - 1, 0)
+      break
+    case 'ArrowDown':
+      row = Math.min(position + 1, rowIndices.length - 1)
+      break
+    case 'ArrowUp':
+      row = Math.max(position - 1, 0)
+      break
+    case 'Home':
+      col = 0
+      if (ctrl) row = 0
+      break
+    case 'End':
+      col = last
+      if (ctrl) row = rowIndices.length - 1
+      break
+    case 'Enter':
+    case 'F2': {
+      const inner = getFocusable(cell)[0]
+      if (!inner) return
+      event.preventDefault()
+      inner.focus()
+      return
+    }
+    default:
+      return
+  }
+  event.preventDefault()
+  if (row !== position || col !== index) void focusCell(rowIndices[row]!, col)
+}
+
+function onRowClick(row: T, event: MouseEvent) {
+  // A click on a control inside the row (a button, a field, a popup trigger) is that control's own.
+  const control = (event.target as Element).closest(INNER_CONTROL)
+  if (control && (event.currentTarget as Element).contains(control)) return
   if (props.selectable && props.selectionMode === 'row') toggleSelect(row)
   emit('row-click', row)
 }
@@ -1285,6 +1438,9 @@ const bodyProps = computed(() => ({
   getRowKey,
   isExpanded,
   selectable: props.selectable,
+  grid: gridRoles.value,
+  cellAttrs,
+  placeStop,
   rowTabIndex,
   onRowFocus,
   onRowKeydown,
@@ -1309,6 +1465,8 @@ type TypedColumn = new () => {
     sortable?: boolean
     width?: string | number
     resizable?: boolean
+    rowHeader?: boolean
+    ui?: { th?: UiPartValue; td?: UiPartValue | ((row: T) => UiPartValue) }
   }
   $slots: {
     cell?: (p: { row: T; value: T[keyof T] }) => any
@@ -1333,6 +1491,11 @@ defineSlots<{
 }>()
 
 const root = useTemplateRef<HTMLElement>('root')
+// Delegated, so a cell needs no listeners of its own.
+useListeners(root, {
+  keydown: (event: KeyboardEvent) => props.cellNavigation && onCellKeydown(event),
+  focusin: (event: FocusEvent) => props.cellNavigation && onCellFocusin(event),
+})
 
 defineExpose({
   /** Root element. */

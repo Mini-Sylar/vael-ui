@@ -189,6 +189,14 @@
     outline: 2px solid var(--ui-primary);
     outline-offset: -2px;
   }
+  /* cellNavigation: the focused cell rings, inside its borders. */
+  .ui-datatable-td[data-cell]:focus {
+    outline: none;
+  }
+  .ui-datatable-td[data-cell]:focus-visible {
+    outline: 2px solid var(--ui-primary);
+    outline-offset: -2px;
+  }
   .ui-datatable-td--loading,
   .ui-datatable-td--empty {
     padding: 2.5rem 1rem;

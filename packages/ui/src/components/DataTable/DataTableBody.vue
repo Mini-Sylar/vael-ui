@@ -129,6 +129,8 @@
             tdPart('ui-datatable-td--select', frozenColumns > 0 && 'ui-datatable-td--frozen').class
           "
           :style="[tdPart().style, utilityFrozenStyle('select')]"
+          :data-ui-check-group="selectLabelId"
+          v-bind="cellAttrs(entry.row, 0)"
         >
           <Checkbox
             v-if="!single"
@@ -149,6 +151,7 @@
             tdPart('ui-datatable-td--expand', frozenColumns > 0 && 'ui-datatable-td--frozen').class
           "
           :style="[tdPart().style, utilityFrozenStyle('expand')]"
+          v-bind="cellAttrs(entry.row, selectColumnRendered ? 1 : 0)"
         >
           <DataTableExpandToggle
             :expanded="isExpanded(entry.row)"
@@ -160,19 +163,26 @@
           />
         </td>
         <td
-          :role="roles.cell"
+          :role="col.rowHeader ? 'rowheader' : roles.cell"
           v-for="(col, colIndex) in columns"
           :key="String(col.field)"
-          :class="
+          :class="[
             tdPart(
               isFrozenColumn(colIndex) && 'ui-datatable-td--frozen',
               colIndex === frozenColumns - 1 && 'ui-datatable-td--frozen-end',
-            ).class
-          "
-          :style="[tdPart().style, columnStyle(col), columnFrozenStyle(colIndex)]"
+            ).class,
+            columnTd(col, entry.row).class,
+          ]"
+          :style="[
+            tdPart().style,
+            columnStyle(col),
+            columnFrozenStyle(colIndex),
+            columnTd(col, entry.row).style,
+          ]"
           :data-label="col.label ?? String(col.field)"
           :data-column-field="String(col.field)"
           :id="colIndex === 0 && selectColumnRendered ? rowLabelId(entry.row) : undefined"
+          v-bind="cellAttrs(entry.row, utilityCount + colIndex)"
         >
           <span v-if="expandable && col.expander" class="ui-datatable-cell-expander">
             <DataTableExpandToggle
@@ -275,6 +285,8 @@
             tdPart('ui-datatable-td--select', frozenColumns > 0 && 'ui-datatable-td--frozen').class
           "
           :style="[tdPart().style, utilityFrozenStyle('select')]"
+          :data-ui-check-group="selectLabelId"
+          v-bind="cellAttrs(entry.row, 0)"
         >
           <Checkbox
             v-if="!single"
@@ -295,6 +307,7 @@
             tdPart('ui-datatable-td--expand', frozenColumns > 0 && 'ui-datatable-td--frozen').class
           "
           :style="[tdPart().style, utilityFrozenStyle('expand')]"
+          v-bind="cellAttrs(entry.row, selectColumnRendered ? 1 : 0)"
         >
           <DataTableExpandToggle
             :expanded="isExpanded(entry.row)"
@@ -306,19 +319,26 @@
           />
         </td>
         <td
-          :role="roles.cell"
+          :role="col.rowHeader ? 'rowheader' : roles.cell"
           v-for="(col, colIndex) in columns"
           :key="String(col.field)"
-          :class="
+          :class="[
             tdPart(
               isFrozenColumn(colIndex) && 'ui-datatable-td--frozen',
               colIndex === frozenColumns - 1 && 'ui-datatable-td--frozen-end',
-            ).class
-          "
-          :style="[tdPart().style, columnStyle(col), columnFrozenStyle(colIndex)]"
+            ).class,
+            columnTd(col, entry.row).class,
+          ]"
+          :style="[
+            tdPart().style,
+            columnStyle(col),
+            columnFrozenStyle(colIndex),
+            columnTd(col, entry.row).style,
+          ]"
           :data-label="col.label ?? String(col.field)"
           :data-column-field="String(col.field)"
           :id="colIndex === 0 && selectColumnRendered ? rowLabelId(entry.row) : undefined"
+          v-bind="cellAttrs(entry.row, utilityCount + colIndex)"
         >
           <span v-if="expandable && col.expander" class="ui-datatable-cell-expander">
             <DataTableExpandToggle
@@ -373,7 +393,8 @@ import Checkbox from '../Checkbox/Checkbox.vue'
 import DataTableExpandToggle from './DataTableExpandToggle.vue'
 import Radio from '../Radio/Radio.vue'
 import type { RegisteredColumn } from '../../composables/useDataTableContext'
-import { computed, nextTick, TransitionGroup, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, TransitionGroup, useTemplateRef, watch } from 'vue'
+import { watchRendered } from '../../composables/watchRendered'
 import { prefersReducedMotion } from '../../composables/dom'
 import type { ComponentPublicInstance } from 'vue'
 import type { VirtualRow } from '../../composables/useVirtualizer'
@@ -390,6 +411,7 @@ export interface TableRowEntry<T> {
 // Bar lengths in em, by row and column: they size the columns as text would (a percentage of a
 // column sized by its header alone left the table squeezed), and read as rows rather than a grid.
 const PLACEHOLDER_WIDTHS = [6, 4.5, 7, 5]
+const NO_PART = { class: undefined, style: undefined }
 
 const props = defineProps<{
   colCount: number
@@ -425,6 +447,12 @@ const props = defineProps<{
   getRowKey: (row: T) => string | number
   isExpanded: (row: T) => boolean
   selectable: boolean
+  /** Selectable or cell navigation: cells are grid cells. */
+  grid: boolean
+  /** Cell navigation's `data-cell` and roving `tabindex` for a body cell, by its place in the row. */
+  cellAttrs: (row: T, index: number) => Record<string, number> | undefined
+  /** Cell navigation: puts the Tab stop on a drawn cell after each render. */
+  placeStop: () => void
   rowTabIndex: (row: T) => number | undefined
   onRowFocus: (row: T, event: FocusEvent) => void
   onRowKeydown: (row: T, event: KeyboardEvent) => void
@@ -451,6 +479,19 @@ const props = defineProps<{
   }>
 }>()
 
+// Runs after this body's own renders: the table's watchers can run before rows it queued draw.
+onMounted(() => props.placeStop())
+watchRendered(
+  () => [props.columns, props.tableRowEntries, props.virtualItems, props.colCount],
+  () => props.placeStop(),
+  { flush: 'post' },
+)
+
+// Cells before the first column's: the select and expand columns.
+const utilityCount = computed(
+  () => Number(props.selectColumnRendered) + Number(props.expansionColumnRendered),
+)
+
 // The rendered window's entries, read like the full list's.
 const virtualEntries = computed(() =>
   props.virtualItems.map((item) => props.tableRowEntries[item.index]!),
@@ -460,12 +501,18 @@ const virtualEntries = computed(() =>
 // The scroll strip is the rowgroup, since a table can't hold a focusable div. Selectable, it's a grid.
 const roles = computed(() =>
   props.split
-    ? { group: 'presentation', row: 'row', cell: props.selectable ? 'gridcell' : 'cell' }
+    ? { group: 'presentation', row: 'row', cell: props.grid ? 'gridcell' : 'cell' }
     : { group: undefined, row: undefined, cell: undefined },
 )
 
 const cx = useClassMerge()
 const tbodyPart = computed(() => resolveUiPart(cx, props.ui?.tbody, 'ui-datatable-tbody'))
+// A Column's own `ui.td`, which may read the row.
+function columnTd(col: RegisteredColumn<T>, row: T) {
+  const value = col.ui?.td
+  if (value === undefined) return NO_PART
+  return resolveUiPart(cx, typeof value === 'function' ? value(row) : value)
+}
 function trPart(...extra: (string | false | undefined)[]) {
   return resolveUiPart(cx, props.ui?.tr, 'ui-datatable-tr', ...extra)
 }

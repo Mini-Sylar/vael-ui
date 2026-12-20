@@ -1018,10 +1018,29 @@ export const a11yContent: Record<string, A11yInfo> = {
         keys: 'Alt + ArrowLeft / Alt + ArrowRight',
         action: 'Moves a reorderable column one place, from its header.',
       },
+      {
+        keys: 'ArrowLeft / ArrowRight / ArrowUp / ArrowDown',
+        action: 'Moves focus to the next cell that way, with `cellNavigation`.',
+      },
+      {
+        keys: 'Home / End',
+        action:
+          "Moves focus to the row's first or last cell, with `cellNavigation`; with Ctrl, to the table's first or last cell.",
+      },
+      {
+        keys: 'Enter / F2',
+        action: "Moves focus into the cell's first control, with `cellNavigation`.",
+      },
+      {
+        keys: 'Escape',
+        action:
+          'From a control inside a cell, moves focus back to the cell, with `cellNavigation`, unless the control handled it.',
+      },
     ],
     notes: [
       'The sorted column header sets `aria-sort` to `ascending` or `descending`, and each sortable header label is a `<button>`. A header click announces the new sort through a polite status region. The expand button has `aria-expanded`, and `aria-controls` while open.',
       'With row selection, the table is a `role="grid"` and rows carry `aria-selected`. With `selectionMode="row"`, rows are one Tab stop with a roving `tabindex`, and keys inside a cell’s own controls stay with them. In checkbox mode, each row’s Checkbox (a Radio with `single`) is named after its row, such as “Select row Alice”.',
+      'With `cellNavigation`, the table is a `role="grid"` with one Tab stop on a cell (a roving `tabindex`), and a `row-header` column’s cells are `role="rowheader"`. Keys inside a cell’s own controls stay with them. `aria-label` and `aria-labelledby` name the table or grid itself.',
       'Resize handles are focusable `role="separator"` elements. An always-mounted `role="status"` region announces new column widths and positions, and reads “Loading…” while `loading` sets `aria-busy`.',
       'With `scrollHeight`, the head and body are separate tables, so ARIA roles rebuild one table for screen readers. Right to left, ArrowLeft and ArrowRight swap.',
     ],

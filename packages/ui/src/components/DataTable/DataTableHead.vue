@@ -40,13 +40,19 @@
         :key="String(col.field)"
         scope="col"
         :role="split ? 'columnheader' : undefined"
-        :class="
+        :class="[
           thPart(
             isFrozenColumn(colIndex) && 'ui-datatable-th--frozen',
             colIndex === frozenColumns - 1 && 'ui-datatable-th--frozen-end',
-          ).class
-        "
-        :style="[thPart().style, columnStyle(col), columnFrozenStyle(colIndex)]"
+          ).class,
+          columnTh(col).class,
+        ]"
+        :style="[
+          thPart().style,
+          columnStyle(col),
+          columnFrozenStyle(colIndex),
+          columnTh(col).style,
+        ]"
         :aria-sort="col.sortable ? sortAriaValue(col) : undefined"
         :data-column-field="String(col.field)"
         :data-dragging="draggingColumn === col.field || undefined"
@@ -194,6 +200,12 @@ function headerTabStop(col: RegisteredColumn<T>): boolean {
 
 const cx = useClassMerge()
 const theadPart = computed(() => resolveUiPart(cx, props.ui?.thead, 'ui-datatable-thead'))
+// A Column's own `ui.th`.
+function columnTh(col: RegisteredColumn<T>) {
+  return col.ui?.th === undefined
+    ? { class: undefined, style: undefined }
+    : resolveUiPart(cx, col.ui.th)
+}
 function thPart(...extra: (string | false | undefined)[]) {
   return resolveUiPart(cx, props.ui?.th, 'ui-datatable-th', ...extra)
 }
