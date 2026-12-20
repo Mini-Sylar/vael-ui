@@ -85,12 +85,7 @@ export { default as Column } from './components/Column.vue'
 export { provideDataTableContext, useDataTableContext } from './composables/useDataTableContext'
 export type { DataTableContext, RegisteredColumn } from './composables/useDataTableContext'
 export { default as Dialog } from './components/Dialog/Dialog.vue'
-export type {
-  DialogExposed,
-  DialogPosition,
-  DialogProps,
-  DialogSize,
-} from './components/Dialog/Dialog.vue'
+export type { DialogPosition, DialogProps, DialogSize } from './components/Dialog/Dialog.vue'
 export { default as DialogHost } from './components/DialogHost/DialogHost.vue'
 export { default as CommandPalette } from './components/CommandPalette/CommandPalette.vue'
 export type { CommandPaletteItem } from './components/CommandPalette/CommandPalette.vue'
@@ -122,12 +117,7 @@ export { default as Accordion } from './components/Accordion/Accordion.vue'
 export { default as AccordionItem } from './components/AccordionItem/AccordionItem.vue'
 export { default as Collapsible } from './components/Collapsible/Collapsible.vue'
 export { default as Popover } from './components/Popover/Popover.vue'
-export type {
-  PopoverAlign,
-  PopoverExposed,
-  PopoverProps,
-  PopoverSide,
-} from './components/Popover/Popover.vue'
+export type { PopoverAlign, PopoverProps, PopoverSide } from './components/Popover/Popover.vue'
 export { default as PopoverHost } from './components/PopoverHost/PopoverHost.vue'
 export { default as Menu } from './components/Menu/Menu.vue'
 export type { PanelWidth } from './composables/panelWidth'
