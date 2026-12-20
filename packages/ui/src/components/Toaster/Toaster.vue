@@ -54,7 +54,13 @@
             :depth="depthOf(entry.id)"
             :expanded="expanded"
           >
-            <span :class="uiParts.icon.class" :style="uiParts.icon.style" aria-hidden="true">
+            <!-- A plain toast has no icon, so its text starts at the edge, as the close button ends. -->
+            <span
+              v-if="entry.variant === 'loading' || STATUS_ICONS[entry.variant]"
+              :class="uiParts.icon.class"
+              :style="uiParts.icon.style"
+              aria-hidden="true"
+            >
               <LoaderMark v-if="entry.variant === 'loading'" />
               <svg
                 v-else-if="STATUS_ICONS[entry.variant]"
@@ -200,6 +206,7 @@ const rawProps = withDefaults(
       ui?: Partial<{
         root: UiPartValue
         toast: UiPartValue
+        /** The status icon of a success, error, warning, info or loading toast. A plain one has none. */
         icon: UiPartValue
         content: UiPartValue
         title: UiPartValue

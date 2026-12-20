@@ -630,7 +630,8 @@ export const SPECS: Record<string, Spec | Spec[]> = {
   toaster: {
     render: () => n('Toaster'),
     open: () => {
-      ui.toast('Alex Morgan', {
+      // A status toast, so the icon part shows: a plain one has none.
+      ui.toast.success('Alex Morgan', {
         description: 'Saved',
         action: { label: 'Undo', onClick: () => {} },
       })

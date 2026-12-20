@@ -60,6 +60,22 @@ test('ui prop overrides root/toast/title classes, same convention as every other
   await vi.waitFor(() => expect(document.querySelectorAll('.ui-toaster').length).toBe(0))
 })
 
+test('a plain toast has no icon space, so its text starts at the edge', async () => {
+  const screen = await render(ToasterFixture)
+  toast('Moved 1 task')
+  toast.success('Saved')
+  await vi.waitFor(() => expect(document.querySelectorAll('.ui-toast').length).toBe(2))
+  const plain = [...document.querySelectorAll('.ui-toast')].find((el) =>
+    el.textContent?.includes('Moved'),
+  )!
+  const saved = [...document.querySelectorAll('.ui-toast')].find((el) =>
+    el.textContent?.includes('Saved'),
+  )!
+  expect(plain.querySelector('.ui-toast-icon')).toBeNull()
+  expect(saved.querySelector('.ui-toast-icon svg')).not.toBeNull()
+  await screen.unmount()
+})
+
 test('renders a live region and one card per toast, dismiss button removes it', async () => {
   const screen = await render(ToasterFixture)
   toast('Hello', { description: 'World' })
