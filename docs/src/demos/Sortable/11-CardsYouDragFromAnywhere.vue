@@ -3,9 +3,9 @@
     <h3>Cards you drag from anywhere</h3>
     <p>
       <code>handle="item"</code> makes the whole card the handle, as on a board. A press that moves
-      drags it; one that doesn't is a click on the card, so it opens. From the keyboard, Space picks
-      a card up and Enter opens it. <code>variant="plain"</code> drops the row's own box, so the
-      cards look like your content.
+      drags it; one that doesn't is a click, and <code>@activate</code> opens the card. From the
+      keyboard, Space picks a card up and Enter opens it. <code>variant="plain"</code> drops the
+      row's own box, so the cards look like your content.
     </p>
     <div class="board">
       <section v-for="col in columns" :key="col.id" class="column">
@@ -21,9 +21,10 @@
           class="cards"
           @drag-start="held = $event"
           @drag-end="held = null"
+          @activate="(id) => open(col.id, id)"
         >
           <template #item="{ item }">
-            <article class="card" @click="opened = item.label">{{ item.label }}</article>
+            <article class="card">{{ item.label }}</article>
           </template>
         </Sortable>
       </section>
@@ -54,6 +55,9 @@ const cards: Record<ColumnId, Ref<{ id: string; label: string }[]>> = {
 }
 const opened = ref<string | null>(null)
 const held = ref<string | number | null>(null)
+function open(column: ColumnId, id: string | number) {
+  opened.value = cards[column].value.find((card) => card.id === id)?.label ?? null
+}
 const board = useSortableGroup({
   onTransfer: (value, from, to) => {
     const source = cards[from.groupId as ColumnId].value

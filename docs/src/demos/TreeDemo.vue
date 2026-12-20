@@ -246,6 +246,41 @@
     </section>
 
     <section class="demo">
+      <h3>Keep the open folders</h3>
+      <p>
+        <code>v-model:expanded</code> holds the values of the open folders. Save it, and the tree
+        opens the same way next time. <code>expandAll</code> and <code>collapseAll</code> update it
+        too.
+      </p>
+      <div class="tree-demo-sidebar">
+        <Tree
+          v-model:expanded="openFolders"
+          :items="fileTree"
+          aria-label="Files, open folders kept"
+        />
+      </div>
+      <output class="panel-text">
+        {{ openFolders.length ? `Open: ${openFolders.join(', ')}` : 'Every folder is closed' }}
+      </output>
+    </section>
+
+    <section class="demo">
+      <h3>Branch lines</h3>
+      <p>
+        Each row carries its depth as <code>--ui-tree-depth</code>, so a few lines of CSS on the
+        <code>node</code> part draw a guide under every open folder. It works at any depth and in a
+        large tree too.
+      </p>
+      <div class="tree-demo-sidebar">
+        <Tree
+          :items="fileTree"
+          :ui="{ node: 'tree-guides-row' }"
+          aria-label="Files with branch lines"
+        />
+      </div>
+    </section>
+
+    <section class="demo">
       <h3>A large tree: 12,280 rows</h3>
       <p>
         Past 500 visible rows, a tree renders only the rows in view, so this one opens, scrolls and
@@ -305,6 +340,7 @@ const guardedTree = ref<TreeNode[]>([
   { label: 'todo.txt', value: 'todo.txt' },
 ])
 const treeDropError = ref('')
+const openFolders = ref<(string | number)[]>(['src'])
 
 // Structural rule, checked every frame while dragging.
 function canDropHere({ to }: SortableDropDetails) {
@@ -969,5 +1005,21 @@ function openContextMenu(node: GitTreeNode, event: MouseEvent) {
 }
 .vscode-badge[data-status='U'] {
   color: var(--ui-success);
+}
+/* One line per ancestor, under its chevron (0.375rem in, 1rem wide, 1.25rem a level). */
+.tree-demo-sidebar :deep(.tree-guides-row) {
+  position: relative;
+}
+.tree-demo-sidebar :deep(.tree-guides-row)::before {
+  position: absolute;
+  inset-block: -0.0625rem 0;
+  inset-inline-start: calc(0.875rem - 0.5px);
+  inline-size: calc(var(--ui-tree-depth, 0) * 1.25rem);
+  background: repeating-linear-gradient(to right, var(--ui-border) 0 1px, transparent 1px 1.25rem);
+  content: '';
+  pointer-events: none;
+}
+:dir(rtl) .tree-demo-sidebar :deep(.tree-guides-row)::before {
+  scale: -1 1;
 }
 </style>

@@ -5,10 +5,10 @@
       <code>open-on-trigger-hover</code> opens it once the pointer rests on the
       <code>#trigger</code> (<code>open-delay</code>, 500 ms) or keyboard focus reaches it, and
       keeps it while the pointer moves onto the panel, so the button inside can be clicked. It
-      closes <code>close-delay</code> (300 ms) after the pointer leaves both. The names use
-      <code>HoverCard.vue</code>, a Popover to copy into your app: one card shows at a time, and
-      moving along the names glides it from one to the next. For text alone, a
-      <code>v-tooltip</code> is lighter.
+      closes <code>close-delay</code> (300 ms) after the pointer leaves both. Hover cards act as one
+      group, as tooltips do: while one shows, the next opens without the wait and the first closes.
+      The names use <code>HoverCard.vue</code>, a Popover to copy into your app that glides the card
+      from one name to the next. For text alone, a <code>v-tooltip</code> is lighter.
     </p>
     <p class="line">
       Reviewed by
