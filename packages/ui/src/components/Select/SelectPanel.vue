@@ -152,6 +152,7 @@ import { endFieldScope } from '../../composables/fieldContext'
 import { defineAsyncComponent } from 'vue'
 import type { SelectGroupData, SelectChoice } from '../internal/SelectListBody.vue'
 import type { ScrollAlign } from '../../composables/useVirtualizer'
+import type { Placement } from '@floating-ui/dom'
 import { lazyComponent } from '../../composables/lazyComponent'
 // Shared by every Select in the app, so loaded from module scope: made inside one instance's setup,
 // they'd keep that instance (and its page) alive for good.
@@ -175,7 +176,7 @@ export interface SelectPanelExposed {
   listEl: HTMLElement | null
   highlightEl: HTMLElement | null
   filterInputRef: { el: HTMLElement | null; inputEl: HTMLInputElement | null } | null
-  placement: string
+  placement: Placement
   positionerStyle: Record<string, string>
   isClosing: boolean
   activeIndex: number

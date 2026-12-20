@@ -239,7 +239,7 @@
 <script lang="ts">
 import { useValueSwap } from '../../composables/valueSwap'
 import type { PanelWidth } from '../../composables/panelWidth'
-import type { Side } from '@floating-ui/dom'
+import type { Placement, Side } from '@floating-ui/dom'
 import type { Align } from '../../composables/useFloatingPosition'
 import type {
   SelectGroupData,
@@ -814,7 +814,7 @@ defineExpose({
     return panel.value?.filterInputRef ?? null
   },
   /** Resolved placement after flipping, e.g. `'bottom-start'`. */
-  get placement(): string {
+  get placement(): Placement {
     return panel.value?.placement ?? 'bottom'
   },
   /** Inline positioning styles applied to the positioner. */
