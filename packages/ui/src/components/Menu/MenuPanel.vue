@@ -1124,7 +1124,10 @@ function onListPointermove(event: PointerEvent) {
 let fromInput: MenuInput | undefined
 const optionId = (i: number) => `${props.menuId}-option-${i}`
 const panelScope = getCurrentScope()
+// A start deferred to the next tick, or to the chunk loading, can land after the panel is gone.
+let gone = false
 function startFromInput() {
+  if (gone) return
   if (fromInput) return fromInput.ready()
   const loaded = menuInput()
   if (!loaded) return void loadMenuInput().then(() => open.value && props.input && startFromInput())
@@ -1142,7 +1145,10 @@ function startFromInput() {
   )
   fromInput?.ready()
 }
-onBeforeUnmount(() => fromInput?.stop())
+onBeforeUnmount(() => {
+  gone = true
+  fromInput?.stop()
+})
 // The panel sets up on its first open, already open.
 if (open.value && props.input) void nextTick(() => open.value && startFromInput())
 function onPanelMousedown(event: MouseEvent) {

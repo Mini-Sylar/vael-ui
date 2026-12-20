@@ -3,18 +3,18 @@
   "Switch": 5883,
   "Checkbox": 5488,
   "Input": 8098,
-  "Select": 28361,
-  "Combobox": 29866,
+  "Select": 28353,
+  "Combobox": 29864,
   "Dialog": 21200,
   "Drawer": 21821,
   "Popover": 20032,
-  "Menu": 28873,
+  "Menu": 29353,
   "Tooltip": 18035,
   "Toaster": 17498,
   "Tabs": 12232,
   "Accordion": 2390,
   "DataTable": 37163,
   "DatePicker": 30863,
-  "ConfigProvider": 6337,
-  "app (all of them)": 100116
+  "ConfigProvider": 6340,
+  "app (all of them)": 100348
 }

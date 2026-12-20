@@ -89,7 +89,12 @@ import MenuPanel from './MenuPanel.vue'
 import { elementOf, resolvePastDisplayContents } from '../../composables/dom'
 import { useOwnerScope, useRootScope } from '../../composables/ownerScope'
 import { HIDDEN_STYLE, loadFloatingUi } from '../../composables/useFloatingPosition'
-import { loadMenuInput, loadSubmenuGrace, loadTabIndicator } from '../../composables/lazyParts'
+import {
+  loadMenuInput,
+  loadSubmenuGrace,
+  loadTabIndicator,
+  menuInput,
+} from '../../composables/lazyParts'
 import { watchRendered } from '../../composables/watchRendered'
 import type { PopoverCloseReason, PopoverOpenChangeDetails } from '../../composables/usePopover'
 import type { VirtualElement } from '../../composables/useFloatingPosition'
@@ -238,7 +243,12 @@ const isRect = (ref: unknown): ref is VirtualElement =>
   typeof ref === 'object' &&
   !(ref instanceof HTMLElement) &&
   typeof (ref as VirtualElement).getBoundingClientRect === 'function'
-const caretRef = computed(() => (isRect(props.triggerEl) ? props.triggerEl : null))
+// A field driving it with no `triggerEl`: it opens at the caret, measured once as it opens.
+const caretRef = computed(() => {
+  if (isRect(props.triggerEl)) return props.triggerEl
+  const field = props.triggerEl === undefined && open.value ? inputEl.value : null
+  return field ? (menuInput()?.caretAnchor(field) ?? null) : null
+})
 const triggerElRef = computed<HTMLElement | null>(() =>
   props.triggerEl !== undefined
     ? isRect(props.triggerEl)

@@ -89,8 +89,9 @@ export interface MenuProps<T extends MenuItemData = MenuItemData> {
    * A text field or editor that drives the menu while keeping focus, for an `@`-mention or `/`
    * command list. Its ArrowUp, ArrowDown, Enter and Tab move through and pick the rows; letters
    * and the other keys stay with the field. The menu reads as a list of options for it, so give the menu an
-   * `aria-label`. You open it, close it and filter `items` yourself. A field, an editor's element or
-   * a component ref such as a Textarea's.
+   * `aria-label`. You open it, close it and filter `items` yourself. It opens at the start of the
+   * word the caret is in, unless `triggerEl` says where. A field, an editor's element or a component
+   * ref such as a Textarea's.
    */
   input?: TriggerRef | { $el?: unknown }
   /** Which side of the trigger the panel opens on. @default 'bottom' */

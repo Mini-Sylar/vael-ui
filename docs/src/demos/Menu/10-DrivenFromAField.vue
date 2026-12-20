@@ -4,8 +4,8 @@
     <p class="note">
       With <code>input</code>, the field keeps focus and drives the menu: ArrowUp, ArrowDown, Enter
       and Tab move through and pick the rows, and every other key stays with the field. You decide
-      when it opens and what <code>items</code> it shows. Type <code>/</code> at the start of a
-      line.
+      when it opens and what <code>items</code> it shows; it opens at the word you're typing.
+      Picking a row, Escape or a click away closes it. Type <code>/</code> anywhere after a space.
     </p>
     <Textarea
       ref="field"
@@ -19,11 +19,11 @@
       @keyup="onKeyup"
     />
     <Menu
-      v-model:open="open"
+      :open="open"
       :items="matches"
       :input="field"
-      :trigger-el="field"
       aria-label="Commands"
+      @update:open="(value: boolean) => !value && dismiss()"
       @select="insert"
     />
   </section>
@@ -45,18 +45,25 @@ const commands: MenuItemData[] = [
 const field = useTemplateRef('field')
 const text = shallowRef('')
 const open = shallowRef(false)
-// The "/word" the caret is in, at the start of a line.
+// The "/word" the caret is in, at the start of the text or after a space.
 const command = shallowRef<{ start: number; end: number; query: string } | null>(null)
 
 function sync() {
   const el = field.value?.textareaEl
   if (!el) return
   const before = text.value.slice(0, el.selectionStart)
-  const match = /(?:^|\n)\/(\w*)$/.exec(before)
+  const match = /(?:^|\s)\/(\w*)$/.exec(before)
   command.value = match
     ? { start: el.selectionStart - match[1]!.length - 1, end: el.selectionStart, query: match[1]! }
     : null
-  open.value = !!command.value && matches.value.length > 0
+  if (command.value?.start !== dismissed) dismissed = null
+  open.value = !!command.value && dismissed === null && matches.value.length > 0
+}
+// Escape or a click away puts it away for this "/"; the next one opens it again.
+let dismissed: number | null = null
+function dismiss() {
+  open.value = false
+  dismissed = command.value?.start ?? null
 }
 // The arrow keys the menu leaves alone move the caret, which can leave the command.
 function onKeyup(event: KeyboardEvent) {

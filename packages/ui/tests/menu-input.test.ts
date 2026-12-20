@@ -303,6 +303,176 @@ test('typing through it eases the list to its new height, rows swapping at once'
   expect(settled).toBeLessThan(tall - 20)
 })
 
+test('with no triggerEl it opens at the word the caret is in, and holds there as you type', async () => {
+  const open = shallowRef(false)
+  const text = shallowRef('Ask ')
+  const field = shallowRef<HTMLElement | null>(null)
+  const App = defineComponent(() => () => [
+    h(Textarea, {
+      ref: field,
+      class: 'field',
+      'aria-label': 'Note',
+      modelValue: text.value,
+      'onUpdate:modelValue': (v: string) => (text.value = v),
+      style: 'inline-size: 30rem',
+    }),
+    h(Menu as never, {
+      open: open.value,
+      items: people,
+      input: field.value,
+      'aria-label': 'People',
+    }),
+  ])
+  render(App)
+  const el = fieldEl() as HTMLTextAreaElement
+  el.focus()
+  el.setSelectionRange(4, 4)
+  await userEvent.keyboard('@')
+  open.value = true
+  await vi.waitFor(() => expect(options()).toHaveLength(3))
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  const panel = () => document.querySelector('.ui-menu-panel')!.getBoundingClientRect()
+  const box = el.getBoundingClientRect()
+  const first = panel()
+  // Past "Ask ", not at the field's own edge.
+  expect(first.left).toBeGreaterThan(box.left + 20)
+  expect(first.top).toBeLessThan(box.bottom)
+  await userEvent.keyboard('sam')
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  expect(panel().left).toBe(first.left)
+})
+
+test('an editable element opens it at the word the caret is in too', async () => {
+  const open = shallowRef(false)
+  const field = shallowRef<HTMLElement | null>(null)
+  const App = defineComponent(() => () => [
+    h(
+      'div',
+      { ref: field, class: 'field', contenteditable: 'true', style: 'inline-size: 30rem' },
+      'Ask @sa',
+    ),
+    h(Menu as never, {
+      open: open.value,
+      items: people,
+      input: field.value,
+      'aria-label': 'People',
+    }),
+  ])
+  render(App)
+  const el = fieldEl()
+  el.focus()
+  const text = el.firstChild!
+  getSelection()!.setBaseAndExtent(text, 7, text, 7)
+  const at = document.createRange()
+  at.setStart(text, 4)
+  const word = at.getBoundingClientRect()
+  open.value = true
+  await vi.waitFor(() => expect(options()).toHaveLength(3))
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  const panel = document.querySelector('.ui-menu-panel')!.getBoundingClientRect()
+  expect(Math.abs(panel.left - word.left)).toBeLessThan(12)
+  expect(panel.top).toBeGreaterThanOrEqual(word.bottom)
+})
+
+test('a fresh array of the same rows on each key keeps the highlight where the arrows put it', async () => {
+  const items = shallowRef<MenuItemData[]>(people.map((p) => ({ ...p })))
+  const field = shallowRef<HTMLElement | null>(null)
+  const App = defineComponent(() => () => [
+    h(Textarea, {
+      ref: field,
+      class: 'field',
+      'aria-label': 'Note',
+      // As an app recomputing its matches on every keyup does.
+      onKeyup: () => (items.value = people.map((p) => ({ ...p }))),
+    }),
+    h(Menu as never, {
+      open: true,
+      items: items.value,
+      input: field.value,
+      'aria-label': 'People',
+    }),
+  ])
+  render(App)
+  fieldEl().focus()
+  await vi.waitFor(() => expect(options()).toHaveLength(3))
+  await userEvent.keyboard('{ArrowDown}')
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  expect(options()[1]!.getAttribute('aria-selected')).toBe('true')
+  expect(fieldEl().getAttribute('aria-activedescendant')).toBe(options()[1]!.id)
+})
+
+test('Escape puts it away and leaves the caret in the field', async () => {
+  const open = shallowRef(true)
+  const field = shallowRef<HTMLElement | null>(null)
+  const App = defineComponent(() => () => [
+    h(Textarea, { ref: field, class: 'field', 'aria-label': 'Note' }),
+    h(Menu as never, {
+      open: open.value,
+      'onUpdate:open': (value: boolean) => (open.value = value),
+      items: people,
+      input: field.value,
+      'aria-label': 'People',
+    }),
+  ])
+  render(App)
+  fieldEl().focus()
+  await vi.waitFor(() => expect(options()).toHaveLength(3))
+  await userEvent.keyboard('{Escape}')
+  await vi.waitFor(() => expect(open.value).toBe(false))
+  expect(document.activeElement).toBe(fieldEl())
+})
+
+test('clicking in the field keeps it open; picking a row closes it', async () => {
+  const open = shallowRef(true)
+  const field = shallowRef<HTMLElement | null>(null)
+  const App = defineComponent(() => () => [
+    h(Textarea, { ref: field, class: 'field', 'aria-label': 'Note', modelValue: 'Ask @' }),
+    h(Menu as never, {
+      open: open.value,
+      'onUpdate:open': (value: boolean) => (open.value = value),
+      items: people,
+      input: field.value,
+      'aria-label': 'People',
+    }),
+  ])
+  render(App)
+  fieldEl().focus()
+  await vi.waitFor(() => expect(options()).toHaveLength(3))
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  await userEvent.click(fieldEl())
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  expect(open.value).toBe(true)
+  await userEvent.keyboard('{Enter}')
+  await vi.waitFor(() => expect(open.value).toBe(false))
+  expect(document.activeElement).toBe(fieldEl())
+})
+
+test('opening from a field far down the page leaves the page where it is', async () => {
+  const open = shallowRef(false)
+  const field = shallowRef<HTMLElement | null>(null)
+  const App = defineComponent(() => () => [
+    h('div', { style: 'block-size: 3000px' }),
+    h(Textarea, { ref: field, class: 'field', 'aria-label': 'Note' }),
+    h(Menu as never, {
+      open: open.value,
+      items: people,
+      input: field.value,
+      triggerEl: field.value,
+      'aria-label': 'People',
+    }),
+    h('div', { style: 'block-size: 3000px' }),
+  ])
+  render(App)
+  fieldEl().focus()
+  fieldEl().scrollIntoView({ block: 'center' })
+  const before = window.scrollY
+  expect(before).toBeGreaterThan(2000)
+  open.value = true
+  await vi.waitFor(() => expect(options()).toHaveLength(3))
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  expect(window.scrollY).toBe(before)
+})
+
 test('a list that grows into a scroll keeps its scroll fade the whole way', async () => {
   const many = Array.from({ length: 30 }, (_, i) => ({ label: `Person ${i}`, value: `p${i}` }))
   const items = shallowRef<MenuItemData[]>(people)

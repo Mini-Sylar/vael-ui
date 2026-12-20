@@ -5,6 +5,8 @@ import type { Ref } from 'vue'
 import { markIndicator } from './useHoverIndicator'
 import type { UseTabIndicatorReturn } from './useTabIndicator'
 import { isComposing } from './useLayerStack'
+import { scrollIntoContainer } from './dom'
+import type { VirtualElement } from './useFloatingPosition'
 
 export interface MenuInputContext {
   field: () => HTMLElement | null | undefined
@@ -41,7 +43,9 @@ export function createMenuInput(ctx: MenuInputContext) {
       markIndicator(ctx.indicator, row)
       if (row) listening?.setAttribute('aria-activedescendant', row.id)
       else listening?.removeAttribute('aria-activedescendant')
-      if (scroll && row) row.scrollIntoView({ block: 'nearest' })
+      // The list only: the page under it stays put, even before the panel is placed.
+      const list = row?.closest<HTMLElement>('.ui-menu-body')
+      if (scroll && row && list) scrollIntoContainer(list, row)
     }
     if (scroll && i >= 0 && !rowAt(i) && ctx.reveal(i)) void nextTick(show)
     else show()
@@ -74,9 +78,26 @@ export function createMenuInput(ctx: MenuInputContext) {
 
   const first = () => ctx.stepEnabled(-1, 1) ?? -1
   // Filtering while open starts again from the first match. Runs in the panel's scope.
-  watch(ctx.entries, () => ctx.open.value && listening && setActive(first(), true), {
-    flush: 'post',
-  })
+  // The rows on the page, in order: rows keyed by value are the same elements when the same rows return.
+  let rows: HTMLElement[] = []
+  const shownRows = () =>
+    Object.keys(ctx.rowEls)
+      .map(Number)
+      .sort((a, b) => a - b)
+      .map(rowAt)
+      .filter((row): row is HTMLElement => !!row)
+  // New rows start from the top; the same rows again (a fresh array of them) keep their highlight.
+  watch(
+    ctx.entries,
+    () => {
+      if (!ctx.open.value || !listening) return
+      const now = shownRows()
+      const same = now.length === rows.length && now.every((row, i) => row === rows[i])
+      rows = now
+      setActive(same && activeRow >= 0 ? activeRow : first(), true)
+    },
+    { flush: 'post' },
+  )
 
   function start() {
     const field = ctx.field()
@@ -89,6 +110,7 @@ export function createMenuInput(ctx: MenuInputContext) {
       field.setAttribute('aria-autocomplete', 'list')
       document.addEventListener('keydown', onKeydown, true)
     }
+    rows = shownRows()
     setActive(first(), true)
   }
 
@@ -120,3 +142,99 @@ export function createMenuInput(ctx: MenuInputContext) {
 }
 
 export type MenuInput = ReturnType<typeof createMenuInput>
+
+// What a mirror copies so its text wraps and measures as the field's does.
+const MIRRORED = [
+  'boxSizing',
+  'width',
+  'borderTopWidth',
+  'borderRightWidth',
+  'borderBottomWidth',
+  'borderLeftWidth',
+  'paddingTop',
+  'paddingRight',
+  'paddingBottom',
+  'paddingLeft',
+  'fontFamily',
+  'fontSize',
+  'fontWeight',
+  'fontStyle',
+  'fontStretch',
+  'fontVariant',
+  'letterSpacing',
+  'wordSpacing',
+  'lineHeight',
+  'textTransform',
+  'textIndent',
+  'tabSize',
+  'direction',
+] as const
+
+// Where the word the caret is in starts, from the field's border box, unscrolled.
+function wordStart(field: HTMLElement): { x: number; y: number; height: number } | null {
+  if (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) {
+    const value = field.value
+    let i = field.selectionStart ?? value.length
+    while (i > 0 && !/\s/.test(value[i - 1]!)) i--
+    // A browser can't say where a field's caret is: a hidden copy of its text can.
+    const style = getComputedStyle(field)
+    const mirror = document.createElement('div')
+    for (const key of MIRRORED) mirror.style[key] = style[key]
+    Object.assign(mirror.style, {
+      position: 'absolute',
+      top: '0',
+      left: '0',
+      visibility: 'hidden',
+      overflow: 'hidden',
+      whiteSpace: field instanceof HTMLTextAreaElement ? 'pre-wrap' : 'pre',
+      overflowWrap: 'break-word',
+    })
+    mirror.textContent = value.slice(0, i)
+    const mark = document.createElement('span')
+    mark.textContent = /\S/.test(value[i] ?? '') ? value[i]! : '.'
+    mirror.append(mark)
+    document.body.append(mirror)
+    const at = {
+      x: field.clientLeft + mark.offsetLeft,
+      y: field.clientTop + mark.offsetTop,
+      height: mark.offsetHeight,
+    }
+    mirror.remove()
+    return at
+  }
+  const selection = field.ownerDocument.getSelection()
+  if (!selection?.rangeCount) return null
+  const range = selection.getRangeAt(0).cloneRange()
+  const node = range.startContainer
+  if (!field.contains(node)) return null
+  if (node.nodeType === Node.TEXT_NODE) {
+    const text = node.textContent ?? ''
+    let i = range.startOffset
+    while (i > 0 && !/\s/.test(text[i - 1]!)) i--
+    range.setStart(node, i)
+  }
+  range.collapse(true)
+  const rect = range.getClientRects()[0] ?? range.getBoundingClientRect()
+  if (!rect.height) return null
+  const box = field.getBoundingClientRect()
+  return {
+    x: rect.left - box.left + field.scrollLeft,
+    y: rect.top - box.top + field.scrollTop,
+    height: rect.height,
+  }
+}
+
+// Where the menu opens: the word's start as it opens, held there as you type on, not each letter.
+export function caretAnchor(field: HTMLElement): VirtualElement | null {
+  const at = wordStart(field)
+  if (!at) return null
+  return {
+    getBoundingClientRect: () => {
+      const box = field.getBoundingClientRect()
+      const x = box.left + at.x - field.scrollLeft
+      const y = box.top + at.y - field.scrollTop
+      return new DOMRect(x, y, 0, at.height)
+    },
+    contextElement: field,
+  }
+}
