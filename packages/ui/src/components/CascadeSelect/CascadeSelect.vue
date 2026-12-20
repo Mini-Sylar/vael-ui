@@ -89,12 +89,12 @@
             ><slot name="start"
           /></span>
           <div
-            :id="controlId"
             ref="controlEl"
             class="ui-cascade-select-control"
             role="button"
             data-menu-trigger
             v-bind="restAttrs"
+            :id="controlId"
             :tabindex="isDisabled ? -1 : 0"
             :aria-disabled="isDisabled || undefined"
             :aria-describedby="fieldControl.describedBy()"

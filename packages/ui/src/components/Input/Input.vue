@@ -18,8 +18,8 @@
     <!-- readonly || undefined: Vapor compiler requires undefined, not false, to omit the attribute -->
     <input
       ref="inputEl"
-      :id="fieldControl.id"
       v-bind="restAttrs"
+      :id="(restAttrs.id as string | undefined) ?? fieldControl.id"
       :type="type"
       :class="uiParts.input.class"
       :style="uiParts.input.style"
@@ -90,19 +90,18 @@
         </svg>
       </button>
     </BaseTransition>
-    <span v-if="loading" class="ui-input-loader" aria-hidden="true"><LoaderMark /></span>
     <!-- Mounted from the first load on, so the next ones are read out (a live region added with
-         its text already in is often missed). -->
-    <span v-if="everLoaded" role="status" class="ui-input-status">{{
-      loading ? messages.input.loading : ''
-    }}</span>
+         its text already in is often missed). A field that never loads skips both. -->
+    <template v-if="everLoaded">
+      <span v-if="loading" class="ui-input-loader" aria-hidden="true"><LoaderMark /></span>
+      <span role="status" class="ui-input-status">{{ loading ? messages.input.loading : '' }}</span>
+    </template>
     <span v-if="$slots.end" ref="endEl" :class="uiParts.end.class" :style="uiParts.end.style"
       ><slot name="end"
     /></span>
   </div>
 </template>
 
-<!-- inheritAttrs: false; class/style → root, input attrs → input; frame mousedown focuses input (guarded) -->
 <script setup lang="ts">
 import type { InputAttrs } from '../../attrs'
 import { useModelProp } from '../../composables/useModelProp'

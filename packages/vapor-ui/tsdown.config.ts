@@ -125,6 +125,11 @@ function objectDirectivesOnServer(): Plugin {
           'defineVaporAsyncComponent as defineAsyncComponent',
           'defineAsyncComponent',
         )
+      // The attrs spread's server form (attrsSpread.ts): no Vapor runtime to import there.
+      code = code.replace(
+        /(['"][^'"]*composables\/)vaporAttrs((?:\.js|\.ts)?['"])/g,
+        '$1attrsSpread$2',
+      )
       if (!code.includes('vAnimateVapor')) return code
       return code.replace(
         /\{([^}]*)\}(\s*from\s*['"][^'"]*motion\/vAnimate(?:\.js|\.ts)?['"])/g,

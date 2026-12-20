@@ -31,6 +31,7 @@ const SHARED_MODULES = new Set([
 ])
 // Stateless helpers each build may bundle on its own.
 const PER_BUILD_MODULES = new Set([
+  'composables/vaporAttrs',
   'motion/transitionProps',
   'components/internal/statusIcons',
   'motion/ids',
@@ -385,6 +386,46 @@ function splitNativeTags(source, moduleId) {
 }
 
 // A VDOM async wrapper around a Vapor component renders nothing and hides its ref; Vapor has its own.
+// Attrs spreads Vapor patches on their own (composables/vaporAttrs.ts), by file. The spread must
+// leave out class, style and the element's own listeners: Vue merges those, the directive doesn't.
+const ATTR_SPREADS = {
+  'Input/Input': ['restAttrs'],
+  'Textarea/Textarea': ['restAttrs'],
+  'CascadeSelect/CascadeSelect': ['restAttrs'],
+}
+
+// `v-bind="x"` on an element with bindings of its own becomes `v-spread-attrs.<own keys>="x"`.
+function spreadAttrs(source, moduleId) {
+  const spreads = ATTR_SPREADS[moduleId]
+  if (!spreads) return source
+  for (const name of spreads) {
+    const tagRe = new RegExp(
+      `<([\\w-]+)((?:[^>"]|"[^"]*")*?)\\s+v-bind="${name}"((?:[^>"]|"[^"]*")*)>`,
+    )
+    const match = source.match(tagRe)
+    if (!match) throw new Error(`${moduleId}: no v-bind="${name}" to patch on its own`)
+    const [full, tag, before, after] = match
+    // Bound before the spread, a key loses to it; the directive can't do that.
+    if (/\s(?::|@|v-bind:|v-on:|v-model)[\w-]/.test(before)) {
+      throw new Error(`${moduleId}: put v-bind="${name}" before the element's other bindings`)
+    }
+    if (/\sv-model\b/.test(after)) throw new Error(`${moduleId}: v-model beside v-bind="${name}"`)
+    const own = new Set()
+    // One attribute at a time, its quoted value consumed, so words inside values don't count.
+    const attrRe = /\s+(@|:|v-bind:|v-on:)?([\w-]+)(?:\.[\w-]+)*(?:="[^"]*")?/g
+    for (const [, prefix = '', key] of after.matchAll(attrRe)) {
+      if (!prefix && key.startsWith('v-')) continue
+      own.add(prefix === '@' || prefix === 'v-on:' ? `on${key}`.toLowerCase() : key.toLowerCase())
+    }
+    const modifiers = [...own].map((key) => `.${key}`).join('')
+    source = source.replace(full, `<${tag}${before} v-spread-attrs${modifiers}="${name}"${after}>`)
+  }
+  return source.replace(
+    /^(<script\s+setup(?:[^>"]|"[^"]*")*>)/m,
+    `$1\nimport { vSpreadAttrs } from '../../composables/vaporAttrs'`,
+  )
+}
+
 function useVaporAsync(source) {
   return source.replace(/import\s*\{([^}]*)\}\s*from\s*'vue'/, (full, names) =>
     full.replace(
@@ -549,6 +590,7 @@ function main() {
       source = useVaporAsync(
         splitNativeTags(collapseSlotFallbacks(stripVMemo(restoreTransition(source))), moduleId),
       )
+      source = spreadAttrs(source, moduleId)
       source = injectVaporMarker(source, moduleId)
       source = rewriteImports(source, moduleId)
       writeIfChanged(outPath, source)

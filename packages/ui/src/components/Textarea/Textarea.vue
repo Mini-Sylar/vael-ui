@@ -15,8 +15,8 @@
     <!-- Vapor bug: :readonly="readonly || undefined" prevents `false` from rendering as attribute -->
     <textarea
       ref="textareaEl"
-      :id="fieldControl.id"
       v-bind="restAttrs"
+      :id="(restAttrs.id as string | undefined) ?? fieldControl.id"
       :class="uiParts.textarea.class"
       :style="[textareaStyle, uiParts.textarea.style]"
       :value="modelValue"
