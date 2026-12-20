@@ -214,8 +214,13 @@ function useListMotion<N extends string>(
         fill: 'forwards',
       })
       // Couldn't load (offline, a flaky network): the item appears at once.
+      // An item that enters without playing (a quiet list) is shown, not left hidden.
       loading.then(
-        (ready) => ready.hooks.onEnter(el, done),
+        (ready) =>
+          ready.hooks.onEnter(el, () => {
+            hidden.cancel()
+            done()
+          }),
         () => {
           hidden.cancel()
           done()
