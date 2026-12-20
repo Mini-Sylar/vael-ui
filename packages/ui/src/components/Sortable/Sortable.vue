@@ -620,6 +620,7 @@ watch(
   entries,
   () => {
     rowEls = null
+    keepFocus()
     if (!windowed.value || passes++ > 8) return
     if (passes === 1) void Promise.resolve().then(() => (passes = 0))
     if (process.env.NODE_ENV !== 'production') warnUnwindowed()
@@ -722,6 +723,21 @@ function onItemKeydown(event: KeyboardEvent, value: string | number) {
   }
   onHandleKeydown(event, value)
 }
+// The focused row left `items`: focus goes to the row now in its place (else the one before),
+// not to the page.
+let lastFocus: { row: HTMLElement; index: number } | null = null
+function keepFocus() {
+  const last = lastFocus
+  if (!last || last.row.isConnected) return
+  lastFocus = null
+  const active = document.activeElement
+  if (active && active !== document.body && active.isConnected) return
+  const rows = root.value?.querySelectorAll<HTMLElement>(':scope > * > [data-sortable-item]')
+  const row = rows?.[Math.min(last.index, rows.length - 1)]
+  if (!row) return
+  const target = itemHandle.value ? row : row.querySelector<HTMLElement>('.ui-sortable-handle')
+  ;(target && !target.matches(':disabled') ? target : row).focus({ preventScroll: true })
+}
 // After a drag, the browser's trailing click would open what the row holds: it stops here.
 function stopClick(event: Event) {
   event.stopPropagation()
@@ -729,8 +745,10 @@ function stopClick(event: Event) {
 }
 useListeners(root, {
   focusin: (event: FocusEvent) => {
-    if (!virtual.value) return
     const row = (event.target as Element).closest<HTMLElement>('[data-sortable-item]')
+    if (row?.parentElement?.parentElement === root.value)
+      lastFocus = { row, index: [...row.parentElement!.children].indexOf(row) }
+    if (!virtual.value) return
     focused.value = row ? (keyByText.value.get(row.dataset.value!) ?? null) : null
   },
   focusout: (event: FocusEvent) => {

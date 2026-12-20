@@ -93,6 +93,8 @@ const DEFAULT_SNAP_POINTS: SheetSnapPoint[] = [
 export interface BottomSheetProps {
   /** Renders the default header with a built-in close button, and names the sheet. */
   title?: string
+  /** Returns the element to focus on open; return `panel` to focus the sheet itself (keeps a phone's keyboard down). Unset or `null`: an `[autofocus]` element, else the first control. */
+  initialFocus?: (panel: HTMLElement) => HTMLElement | null | undefined
   /** Snap points, ordered smallest to largest: a fraction of the viewport's height, or `'fit'` for as
    * tall as the content, up to 92% (`[{ id: 'fit', height: 'fit' }]`). Unset, the sheet snaps at
    * 60% and 92%, or fills the viewport when `fullScreen` is set. */
@@ -311,6 +313,7 @@ function initialFocus() {
   const panel = panelEl.value
   if (!panel) return undefined
   return (
+    props.initialFocus?.(panel) ??
     panel.querySelector<HTMLElement>('[autofocus]') ??
     (content.value && getFocusable(content.value)[0]) ??
     getFocusable(panel).find((el) => el !== handleButton.value)

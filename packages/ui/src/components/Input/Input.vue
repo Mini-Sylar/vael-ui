@@ -426,6 +426,7 @@ const rootClass = computed(() =>
     `ui-input--${props.size}`,
     `ui-input--${props.variant ?? 'outline'}`,
     isDisabled.value && 'ui-input--disabled',
+    props.readonly && 'ui-input--readonly',
     rootSplit.value.class,
     attrs.class as string | undefined,
   ),

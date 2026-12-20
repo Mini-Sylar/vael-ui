@@ -64,6 +64,10 @@
       background: var(--ui-muted);
     }
   }
+  /* Open, it keeps its hover fill. */
+  .ui-select-trigger--ghost[data-state='open'] {
+    background: var(--ui-muted);
+  }
   /* Chips clip horizontally within fixed-height trigger. */
   .ui-select-chips {
     display: flex;

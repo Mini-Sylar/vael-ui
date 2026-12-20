@@ -160,7 +160,8 @@
     }
   }
   /* Pointer focus: the 1px border quietly turns primary (transitioned). The full ring is reserved for keyboard travel — data-focus-visible, set from the tracked input modality (useFocusVisible.ts), because native :focus-visible matches text controls on mouse clicks too. */
-  .ui-input:focus-within {
+  /* A read-only field doesn't invite typing: no primary border or hover fill, the keyboard ring stays. */
+  .ui-input:focus-within:not(.ui-input--readonly) {
     border-color: var(--ui-primary);
   }
   .ui-input[data-focus-visible] {
@@ -190,7 +191,7 @@
       outline-color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   @media (hover: hover) and (pointer: fine) {
-    .ui-input--ghost:hover:not(.ui-input--disabled) {
+    .ui-input--ghost:hover:not(.ui-input--disabled):not(.ui-input--readonly) {
       background: var(--ui-muted);
     }
   }

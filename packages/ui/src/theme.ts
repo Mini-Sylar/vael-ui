@@ -331,7 +331,12 @@ interface UiThemeBase {
   }
   breadcrumbSeparator?: { ui?: Partial<{ root: UiPartValue; icon: UiPartValue }> }
   toolbar?: {
-    ui?: Partial<{ root: UiPartValue; group: UiPartValue; overflowTrigger: UiPartValue }>
+    ui?: Partial<{
+      root: UiPartValue
+      group: UiPartValue
+      overflowTrigger: UiPartValue
+      indicator: UiPartValue
+    }>
   }
   accordion?: { ui?: Partial<{ root: UiPartValue }> }
   accordionItem?: {

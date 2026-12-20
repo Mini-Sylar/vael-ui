@@ -181,6 +181,10 @@
   .ui-button--secondary[aria-pressed='true'] {
     --ui-button-bg: color-mix(in oklab, var(--ui-primary) 10%, var(--ui-muted-hover));
   }
+  /* A ghost trigger keeps its hover fill while its menu or popover is open. */
+  .ui-button--ghost[aria-expanded='true']:not([aria-pressed='true']) {
+    --ui-button-bg: var(--ui-muted);
+  }
   .ui-button--outline[aria-pressed='true'] {
     --ui-button-border: color-mix(in oklab, var(--ui-primary) 18%, var(--ui-border));
   }
@@ -350,10 +354,11 @@
   }
   /* An icon, image or avatar in the label is centred on the capitals, at any size; the label stays
      one line of text, so it still truncates. */
-  .ui-button-label > :is(svg, img, picture, canvas, video, .ui-avatar, .ui-loader) {
+  .ui-button-label
+    > :is(svg, img, picture, canvas, video, .ui-avatar, .ui-avatar-group, .ui-loader) {
     translate: 0 calc(0.5ex - 0.5cap);
   }
-  .ui-button-label > :is(.ui-avatar, .ui-loader) {
+  .ui-button-label > :is(.ui-avatar, .ui-avatar-group, .ui-loader) {
     vertical-align: middle;
   }
   /* An icon button's label has no text to trim or truncate: its icon sits in the box's centre. */

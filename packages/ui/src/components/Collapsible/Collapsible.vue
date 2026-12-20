@@ -113,8 +113,16 @@ defineSlots<{
   default(): unknown
 }>()
 
-function onToggle() {
+const TRIGGER = 'button, [role="button"], a[href]'
+const wiredTrigger = () =>
+  triggerWrapper.value?.querySelector<HTMLElement>(TRIGGER) ??
+  (triggerWrapper.value?.firstElementChild as HTMLElement | null | undefined)
+
+function onToggle(event: MouseEvent) {
   if (props.disabled) return
+  // Another control in the trigger row (a "⋯" beside the title) does its own thing.
+  const control = (event.target as Element).closest?.(`${TRIGGER}, input, select, textarea`)
+  if (control && control !== wiredTrigger() && triggerWrapper.value?.contains(control)) return
   open.value = !open.value
 }
 
@@ -171,13 +179,26 @@ const {
   handOff: () => rawProps.motion === false,
   // After the render that shows the state: focus, and the open state's after-hooks.
   onState: (now, before) => {
-    if (before === 'closed') void nextTick(focusAutofocus)
+    if (before === 'closed') {
+      openedFrom = document.activeElement as HTMLElement | null
+      void nextTick(focusAutofocus)
+    } else if (now === 'closing' || (now === 'closed' && before !== 'closing')) returnFocus()
     if (now === 'open' || now === 'closed')
       void nextTick(() =>
         openHooks()?.[now === 'open' ? 'onAfterEnter' : 'onAfterLeave']?.(parts()),
       )
   },
 })
+
+// Closed with focus inside, focus goes to the trigger, else to what had it before it opened.
+let openedFrom: HTMLElement | null = null
+function returnFocus() {
+  const active = document.activeElement
+  if (active !== document.body && !panel.value?.contains(active)) return
+  const to = wiredTrigger() ?? openedFrom
+  openedFrom = null
+  if (to?.isConnected && !panel.value?.contains(to)) to.focus({ preventScroll: true })
+}
 
 // Opened, an `[autofocus]` field inside takes focus, as in a Dialog, every time it opens.
 function focusAutofocus() {
@@ -232,9 +253,7 @@ function syncTrigger() {
         subtree: true,
       })
   }
-  const trigger =
-    wrapper?.querySelector<HTMLElement>('button, [role="button"], a[href]') ??
-    (wrapper?.firstElementChild as HTMLElement | null)
+  const trigger = wiredTrigger()
   if (!trigger) return
   if (!trigger.id) trigger.id = `${panelId}-trigger`
   // The trigger names the panel's region; written here so mounting doesn't re-render.

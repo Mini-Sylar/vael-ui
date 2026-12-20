@@ -84,6 +84,7 @@
 <!-- Invisible input for caret/paste handling; cellEls keyed on index (not char) to avoid remount on content change. -->
 <script setup lang="ts">
 import type { FormControlAttrs } from '../../attrs'
+import { autofocusOnMount } from '../../composables/autofocusOnMount'
 import { useModelProp } from '../../composables/useModelProp'
 import './OtpInput.css'
 import { withProviderDefaults } from '../../config'
@@ -231,6 +232,7 @@ const rootAttrs = computed(() =>
     'onBlur',
     'required',
     'form',
+    'autofocus',
   ]),
 )
 const describedBy = computed(() => fieldControl.describedBy())
@@ -240,6 +242,7 @@ const hasSlot = useSlotPresence(slots)
 const hasCustomCell = computed(() => hasSlot('cell'))
 
 const inputEl = useTemplateRef<HTMLInputElement>('inputEl')
+autofocusOnMount(attrs, () => inputEl.value)
 const cellEls = useTemplateRef<HTMLElement[]>('cellEls')
 const activeIndex = shallowRef(-1)
 const isFocused = shallowRef(false)

@@ -93,6 +93,7 @@
               motionOn(),
               emptyText,
               $slots.item,
+              $slots.label,
               $slots['group-label'],
               $slots.empty,
               listLabelledBy,
@@ -123,6 +124,9 @@
             <template v-if="$slots.item" #item="slotProps">
               <slot name="item" v-bind="slotProps" />
             </template>
+            <template v-if="$slots.label" #label="slotProps">
+              <slot name="label" v-bind="slotProps" />
+            </template>
             <template v-if="$slots['group-label']" #group-label="slotProps">
               <slot name="group-label" v-bind="slotProps" />
             </template>
@@ -144,6 +148,7 @@
 </template>
 
 <script lang="ts">
+import { endFieldScope } from '../../composables/fieldContext'
 import { defineAsyncComponent } from 'vue'
 import type { SelectGroupData, SelectChoice } from '../internal/SelectListBody.vue'
 import type { ScrollAlign } from '../../composables/useVirtualizer'
@@ -390,6 +395,8 @@ const highlight = { current: activeIndex }
 const selectListBody = listBodyPart()
 const filterInput = filterInputPart()
 const SelectListBody = selectListBody.component
+// The filter field is part of the select, not the Field's control.
+endFieldScope()
 const FilterInput = filterInput.component
 const hasFilter = () => props.filter !== undefined
 void selectListBody.load()

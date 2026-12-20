@@ -10,9 +10,8 @@
   >
     <div
       ref="hoverEl"
-      class="ui-indicator ui-toolbar-hover"
-      :class="orientation !== 'vertical' && 'ui-indicator--inline'"
-      :style="hoverStyle"
+      :class="[uiParts.indicator.class, orientation !== 'vertical' && 'ui-indicator--inline']"
+      :style="[hoverStyle, uiParts.indicator.style]"
       aria-hidden="true"
     />
     <div
@@ -85,7 +84,13 @@ const props = withDefaults(
       /** Accessible label for the overflow (`…`) menu button. @default 'More' */
       overflowLabel?: string
       /** Class and style overrides for each part. */
-      ui?: Partial<{ root: UiPartValue; group: UiPartValue; overflowTrigger: UiPartValue }>
+      ui?: Partial<{
+        root: UiPartValue
+        group: UiPartValue
+        overflowTrigger: UiPartValue
+        /** The highlight that slides behind the hovered control. */
+        indicator: UiPartValue
+      }>
       /** How it moves: its appearance, control by control (`{ initial: { item: { opacity: 0, y: 4 } }, stagger: 0.03 }`), over `root`, `item` (each control in a group) and the hover `indicator`. `spring` retimes the indicator; `move` hands its moves to your own animation. `false` turns its own animation off. */
       motion?: ToolbarMotion
     } & /* @vue-ignore */ ElementAttrs
@@ -157,6 +162,7 @@ const uiParts = computed(() => {
   return {
     group: resolveUiPart(cx, ui?.group, 'ui-toolbar-group'),
     overflowTrigger: resolveUiPart(cx, ui?.overflowTrigger, 'ui-toolbar-overflow-trigger'),
+    indicator: resolveUiPart(cx, ui?.indicator, 'ui-indicator ui-toolbar-hover'),
   }
 })
 

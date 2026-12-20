@@ -341,6 +341,7 @@ const rootClass = computed(() =>
     `ui-textarea--${props.size}`,
     `ui-textarea--${props.variant ?? 'outline'}`,
     isDisabled.value && 'ui-textarea--disabled',
+    props.readonly && 'ui-textarea--readonly',
     props.autoGrow && 'ui-textarea--auto-grow',
     rootSplit.value.class,
     attrs.class as string | undefined,

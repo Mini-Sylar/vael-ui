@@ -103,8 +103,10 @@
     display: grid;
     place-items: center;
     flex: none;
-    inline-size: var(--ui-timeline-marker-size, 1.25rem);
-    block-size: var(--ui-timeline-marker-size, 1.25rem);
+    /* Above the line, and grows to fit a #marker larger than its size. */
+    z-index: 1;
+    min-inline-size: var(--ui-timeline-marker-size, 1.25rem);
+    min-block-size: var(--ui-timeline-marker-size, 1.25rem);
   }
 
   /* A hollow ring by default (neither completed nor active), filling solid on completed — the

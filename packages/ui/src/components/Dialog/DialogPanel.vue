@@ -354,7 +354,7 @@ const {
   scrollTarget: () => props.scrollTarget ?? null,
   closeOnEsc: () => props.closeOnEsc,
   beforeClose: () => props.beforeClose,
-  initialFocus: () => props.initialFocus?.(),
+  initialFocus: (panel: HTMLElement) => props.initialFocus?.(panel),
   modal: () => props.modal,
   closeOnHistoryBack: () => props.closeOnHistoryBack,
   onOpenChange: (value, details) => emit('open-change', value, details),

@@ -198,6 +198,9 @@
     <template v-if="$slots.item" #item="slotProps"
       ><slot name="item" v-bind="slotProps"
     /></template>
+    <template v-if="$slots.label" #label="slotProps"
+      ><slot name="label" v-bind="slotProps"
+    /></template>
     <template v-if="$slots['group-label']" #group-label="slotProps"
       ><slot name="group-label" v-bind="slotProps"
     /></template>
@@ -460,7 +463,7 @@ const rawProps = withDefaults(
         groupLabel: UiPartValue
         empty: UiPartValue
         footer: UiPartValue
-        /** The label inside each option, when you don't fill `#item`. The tick is the option's `::after`. */
+        /** The label inside each option, when you don't fill `#item`. */
         optionLabel: UiPartValue
         /** Wraps the `#start` slot, before the value. */
         start: UiPartValue
@@ -586,6 +589,8 @@ defineSlots<{
     selected: boolean
     group?: SelectGroupSlotData<T>
   }): unknown
+  /** Override an option's text only; its tick stays. */
+  label(props: { item: T }): unknown
   /** Custom content for a group's label. `group` is the object you passed, with your own fields;
    * `items` are its options still showing. Screen readers read this content as the group's name. */
   'group-label'(props: { group: SelectGroupSlotData<T>; items: T[] }): unknown

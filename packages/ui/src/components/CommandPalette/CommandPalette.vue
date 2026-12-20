@@ -590,18 +590,25 @@ function onInputKeydown(event: KeyboardEvent, close: () => void) {
 const dialogRef = useTemplateRef<DialogExposed>('dialogRef')
 
 function matchesShortcut(event: KeyboardEvent, shortcut: string): boolean {
-  const tokens = shortcut
-    .toLowerCase()
-    .split('+')
-    .map((t) => t.trim())
-  const key = tokens[tokens.length - 1]
-  const mods = tokens.slice(0, -1)
-  if (mods.includes('mod') && !(event.metaKey || event.ctrlKey)) return false
-  if (mods.includes('ctrl') && !event.ctrlKey) return false
-  if (mods.includes('meta') && !event.metaKey) return false
-  if (mods.includes('shift') && !event.shiftKey) return false
-  if (mods.includes('alt') && !event.altKey) return false
-  return event.key.toLowerCase() === key
+  const lower = shortcut.toLowerCase()
+  // `mod++` binds the plus key itself.
+  const plus = lower.endsWith('++')
+  const tokens = (plus ? lower.slice(0, -2) : lower).split('+').map((t) => t.trim())
+  const key = plus ? '+' : tokens.pop()!
+  const has = (mod: string) => tokens.includes(mod)
+  const mod = has('mod')
+  // A modifier you didn't name doesn't count: `mod+k` isn't mod+shift+k.
+  if (mod ? !(event.metaKey || event.ctrlKey) : event.ctrlKey !== has('ctrl')) return false
+  if (!mod && event.metaKey !== has('meta')) return false
+  if (event.altKey !== has('alt')) return false
+  const alnum = /^[a-z0-9]$/.test(key)
+  // Shift only counts for letters and digits: `?` is typed with it.
+  if ((alnum || has('shift')) && event.shiftKey !== has('shift')) return false
+  if (event.key.toLowerCase() === key) return true
+  // Alt changes the letter typed on a Mac (Alt+N is ˜): the physical key decides.
+  return (
+    alnum && event.altKey && event.code === (/\d/.test(key) ? 'Digit' : 'Key') + key.toUpperCase()
+  )
 }
 
 useEventListener(

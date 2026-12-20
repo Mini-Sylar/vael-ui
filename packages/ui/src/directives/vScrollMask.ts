@@ -127,7 +127,27 @@ function start(el: HTMLElement, axis: ScrollMaskAxis) {
     if (records.some((r) => r.type === 'childList' && r.target === el)) watchChildren()
     // vael-ui's sliding highlight (an aria-hidden, positioned decoration) moving changes nothing
     // that scrolls.
-    if (records.every((r) => (r.target as Element).classList?.contains('ui-indicator'))) return
+    // A held or settling Sortable writes its rows' translate every frame: transforms, not size.
+    // One look per list per batch, however many rows moved.
+    let held: Map<Element, boolean> | undefined
+    const inHeldList = (target: Element) => {
+      const list = target.closest?.('.ui-sortable')
+      if (!list) return false
+      let value = (held ??= new Map()).get(list)
+      if (value === undefined) {
+        value = list.hasAttribute('data-settling') || !!list.querySelector('[data-grabbed]')
+        held.set(list, value)
+      }
+      return value
+    }
+    if (
+      records.every(
+        (r) =>
+          (r.target as Element).classList?.contains('ui-indicator') ||
+          (r.attributeName === 'style' && inHeldList(r.target as Element)),
+      )
+    )
+      return
     if (entry.frame) return
     entry.frame = requestAnimationFrame(() => {
       entry.frame = 0

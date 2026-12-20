@@ -120,6 +120,8 @@
     overflow: visible;
     border-radius: 0;
     background: none;
+    /* the track path inherits it, so ui.track's stroke recolours it */
+    stroke: var(--ui-muted);
   }
   .ui-progress-ring {
     display: block;
@@ -131,7 +133,7 @@
     fill: none;
   }
   .ui-progress-ring-track {
-    stroke: var(--ui-muted);
+    stroke: inherit;
   }
   .ui-progress--ring .ui-progress-fill {
     position: static;

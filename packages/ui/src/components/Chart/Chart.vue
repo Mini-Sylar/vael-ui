@@ -18,7 +18,28 @@
     <!-- Several series: their names and colours, so colour is never the only cue. -->
     <div v-if="showLegend" :class="uiParts.legend.class" :style="uiParts.legend.style">
       <span v-for="s in legendItems" :key="s.key" class="ui-chart-legend-item">
-        <span class="ui-chart-tooltip-swatch" :style="{ background: s.color }" />{{ s.label }}
+        <!-- A line series with its own look (a dashed target) shows that line, not a square. -->
+        <svg
+          v-if="lineSwatch(s.label)"
+          class="ui-chart-tooltip-swatch ui-chart-tooltip-swatch--line"
+          viewBox="0 0 16 8"
+          aria-hidden="true"
+        >
+          <line
+            x1="1"
+            y1="4"
+            x2="15"
+            y2="4"
+            :stroke="s.color"
+            stroke-width="2"
+            stroke-linecap="round"
+            :class="lineSwatch(s.label)!.class"
+            :style="lineSwatch(s.label)!.style"
+          />
+        </svg>
+        <span v-else class="ui-chart-tooltip-swatch" :style="{ background: s.color }" />{{
+          s.label
+        }}
       </span>
     </div>
     <svg
@@ -1560,6 +1581,11 @@ const ctx: FamilyContext = {
   get t() {
     return messages.value.chart
   },
+}
+const lineSwatch = (label: string) => {
+  const type = cfg.value.type
+  const line = type === 'line' || type === 'area' ? seriesParts.value?.get(label)?.line : undefined
+  return line && (line.class || line.style) ? line : undefined
 }
 const legendItems = computed(() =>
   fam.value ? (fam.value.legend?.(props.chart, ctx) ?? []) : round() ? slices.value : series.value,

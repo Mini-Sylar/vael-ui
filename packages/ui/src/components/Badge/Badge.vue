@@ -1,7 +1,7 @@
 <template>
   <span ref="root" :class="rootPart.class" :style="rootPart.style" v-bind="attrs">
     <span v-if="!dot" :key="count" :class="content.class" :data-direction="content.direction">
-      <slot>{{ display }}</slot>
+      <slot :display="display">{{ display }}</slot>
     </span>
   </span>
 </template>
@@ -57,8 +57,8 @@ const rawProps = withDefaults(
 const props = withProviderDefaults(rawProps, { motion: true })
 
 defineSlots<{
-  /** Overrides `count` entirely; anything you render here wins. */
-  default(): unknown
+  /** Overrides `count` entirely; anything you render here wins. `display` is the count as shown, capped at `max` (`99+`). */
+  default(props: { display: string }): unknown
 }>()
 
 const display = computed(() => {

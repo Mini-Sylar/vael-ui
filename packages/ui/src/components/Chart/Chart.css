@@ -170,6 +170,11 @@
     border-radius: 2px;
     flex: none;
   }
+  .ui-chart-tooltip-swatch--line {
+    inline-size: 1rem;
+    border-radius: 0;
+    overflow: visible;
+  }
   .ui-chart-tooltip-name {
     flex: 1;
     opacity: 0.72;

@@ -272,8 +272,8 @@ watch(
   { flush: 'post' },
 )
 
-function openAt(x: number, y: number) {
-  rememberFocus(null)
+function openAt(x: number, y: number, target: Element | null = null) {
+  rememberFocus(target)
   return show(x, y)
 }
 
@@ -375,7 +375,7 @@ defineExpose({
   listEl: computed(() => menuRef.value?.listEl ?? null),
   /** `true` while a `beforeClose` close is pending. */
   isClosing: computed(() => menuRef.value?.isClosing ?? false),
-  /** Opens the menu at a viewport point, for example from a custom "⋮" button instead of a right-click. */
+  /** Opens the menu at a viewport point, for example from a custom "⋮" button. Pass the element it's for (an event's `target`) so focus goes back to it on close. */
   openAt,
   /** Closes the menu, running `@open-change` and `beforeClose` first. */
   close: () => menuRef.value?.close(),

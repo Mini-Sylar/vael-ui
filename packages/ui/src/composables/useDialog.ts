@@ -45,7 +45,7 @@ export interface UseDialogOptions {
   /** Getter so the underlying prop stays reactive without being invoked by `toValue`. */
   beforeClose?: () => BeforeClose<DialogCloseReason> | undefined
   /** Overrides which element receives focus on open. Return null/undefined to fall back to `[autofocus]`, the content's first control, the first focusable element, then the panel. */
-  initialFocus?: () => HTMLElement | null | undefined
+  initialFocus?: (panel: HTMLElement) => HTMLElement | null | undefined
   /** Gates scroll-lock, inert and the Tab focus-trap. Escape-close, layer stacking and focus on open and close stay active either way. Default true. */
   modal?: MaybeRefOrGetter<boolean>
   /** Pushes a history entry on open so the mobile hardware/gesture back action closes this dialog instead of navigating the underlying page away, popping that entry again on any other close path. Default false — opt in per instance, since it alters the browser's history stack. */
@@ -266,7 +266,7 @@ export function useDialog(open: Ref<boolean>, options: UseDialogOptions) {
   function initialFocusIn(panel: HTMLElement): HTMLElement {
     const content = [...panel.querySelectorAll<HTMLElement>('[data-ui-focus-first]')]
     return (
-      options.initialFocus?.() ??
+      options.initialFocus?.(panel) ??
       panel.querySelector<HTMLElement>('[autofocus]') ??
       content.map((el) => getFocusable(el)[0]).find(Boolean) ??
       getFocusable(panel)[0] ??

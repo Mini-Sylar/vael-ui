@@ -40,7 +40,7 @@
       outline-color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   @media (hover: hover) and (pointer: fine) {
-    .ui-textarea--ghost:hover:not(.ui-textarea--disabled) {
+    .ui-textarea--ghost:hover:not(.ui-textarea--disabled):not(.ui-textarea--readonly) {
       background: var(--ui-muted);
     }
   }
@@ -139,7 +139,8 @@
     margin-inline-start: auto;
   }
   /* Same pointer/keyboard focus split as .ui-input above. */
-  .ui-textarea:focus-within {
+  /* A read-only field doesn't invite typing: no primary border or hover fill, the keyboard ring stays. */
+  .ui-textarea:focus-within:not(.ui-textarea--readonly) {
     border-color: var(--ui-primary);
   }
   .ui-textarea[data-focus-visible] {

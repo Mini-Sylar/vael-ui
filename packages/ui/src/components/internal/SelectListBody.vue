@@ -9,7 +9,7 @@
     :style="listPart.style"
     :aria-multiselectable="multiple || undefined"
     :aria-busy="loading || undefined"
-    :data-custom-rows="$slots.item ? '' : undefined"
+    :data-custom-rows="$slots.item || $slots.label ? '' : undefined"
     v-scroll-mask="scrollFade"
     @mousemove="onListMove"
     @mousedown="onListDown"
@@ -59,7 +59,7 @@
           <template v-else>{{ section.label }}</template>
         </div>
         <!-- The custom-row check sits outside the rows: a v-if in every row costs more than the row. -->
-        <template v-if="$slots.item">
+        <template v-if="$slots.item || $slots.label">
           <div
             v-for="index in sectionIndexes(section)"
             :id="`${listboxId}-opt-${index}`"
@@ -87,9 +87,9 @@
               :selected="isSelected(items[index])"
               :group="section.group"
             >
-              <span :class="optionLabelPart.class" :style="optionLabelPart.style">{{
-                getLabel(items[index])
-              }}</span>
+              <span :class="optionLabelPart.class" :style="optionLabelPart.style"
+                ><slot name="label" :item="items[index]">{{ getLabel(items[index]) }}</slot></span
+              >
               <BaseTransition v-bind="transitionProps({ name: 'ui-tick' })">
                 <svg
                   v-if="isSelected(items[index])"
@@ -310,6 +310,7 @@ defineSlots<{
     selected: boolean
     group?: SelectGroupSlotData<T>
   }): unknown
+  label(props: { item: T }): unknown
   'group-label'(props: { group: SelectGroupSlotData<T>; items: T[] }): unknown
   empty(): unknown
 }>()

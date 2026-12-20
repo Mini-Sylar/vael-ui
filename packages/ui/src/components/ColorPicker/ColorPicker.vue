@@ -204,6 +204,7 @@ import Popover from '../Popover/Popover.vue'
 import type { PopoverExposed } from '../Popover/Popover.vue'
 import Slider from '../Slider/Slider.vue'
 import { useClassMerge, resolveUiPart } from '../../classes'
+import { endFieldScope } from '../../composables/fieldContext'
 import { formAttr, useFieldControl } from '../../composables/useFieldControl'
 import { omitAttrs } from '../../composables/forwardedListeners'
 import type { UiPartValue } from '../../classes'
@@ -314,6 +315,8 @@ const labelText = computed(() => props.label ?? messages.value.colorPicker.label
 
 // Inside a Field: its label names the swatch, its description describes it, its disabled holds.
 const fieldControl = useFieldControl({})
+// Its slider and value field are parts of it, not the Field's control.
+endFieldScope()
 const isDisabled = computed(() => props.disabled || fieldControl.disabled())
 
 // A disabled picker stays shut whatever opens it.

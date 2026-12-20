@@ -358,6 +358,7 @@ import type { CascadeEntry } from '../../composables/cascadePaths'
 import { useEasedHeight } from '../../composables/useEasedHeight'
 import type { MenuAlign, MenuItemData, MenuSide } from '../Menu/Menu.vue'
 import type { PopoverOpenChangeDetails } from '../../composables/usePopover'
+import { endFieldScope } from '../../composables/fieldContext'
 import { formAttr, nativeRequired, useFieldControl } from '../../composables/useFieldControl'
 import { isComposing } from '../../composables/useLayerStack'
 import { useFormReset } from '../../composables/useFormReset'
@@ -874,6 +875,8 @@ const fieldControl = useFieldControl({
   filled: () => (props.multiple ? !isEmpty.value : model.value != null),
   frame: { el: () => triggerEl.value, size: () => props.size },
 })
+// Its filter field is part of it, not the Field's control.
+endFieldScope()
 const isInvalid = computed(() => props.invalid || fieldControl.invalid())
 const isDisabled = computed(() => props.disabled || fieldControl.disabled())
 

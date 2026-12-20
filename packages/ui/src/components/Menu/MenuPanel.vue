@@ -31,7 +31,12 @@
           data-ui-presence
           v-bind="panelAttrs"
         >
-          <div v-if="$slots.header" :class="uiParts.header.class" :style="uiParts.header.style">
+          <div
+            v-if="$slots.header"
+            :class="uiParts.header.class"
+            :style="uiParts.header.style"
+            @keydown="onHeaderKeydown"
+          >
             <slot name="header" />
           </div>
           <div
@@ -539,6 +544,8 @@ const motion = useComponentMotion({
   exitDefaults: () => ({ panel: { opacity: 0, scale: '0.99' } }),
   timing: () => ({ duration: 'var(--ui-duration-enter)', easing: 'var(--ui-ease-out)' }),
   owns: () => true,
+  // A panel whose rows change while open (a filter, a second level) eases to its new size.
+  resizes: true,
   trigger: () => triggerElRef.value,
   ready: () => whenPlaced(() => positionerStyle.value.visibility === 'visible'),
 })
@@ -833,12 +840,19 @@ watch(
   },
 )
 
-// A field in the header that asks for focus, such as CascadeSelect's search box, gets it on open
-// instead of the first row. Internal: set by vael-ui's own components, not a public contract.
+// A header field with `autofocus` (or CascadeSelect's search box) gets focus on open instead of
+// the first row, as in a Dialog.
 function focusHeaderField(): boolean {
-  const field = panelEl.value?.querySelector<HTMLElement>('[data-menu-autofocus]')
+  const field = panelEl.value?.querySelector<HTMLElement>('[data-menu-autofocus], [autofocus]')
   field?.focus()
   return !!field
+}
+
+// Down from a header field moves into the rows.
+function onHeaderKeydown(event: KeyboardEvent) {
+  if (event.key !== 'ArrowDown' || event.defaultPrevented) return
+  event.preventDefault()
+  focusFirst()
 }
 
 function focusEdge() {

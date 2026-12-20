@@ -36,6 +36,13 @@
     > .ui-indicator--over {
     opacity: 0;
   }
+  /* A ghost or text Button that is the row: the sliding highlight is its hover fill. */
+  .ui-hover-list
+    .ui-button:is(.ui-button--ghost, .ui-button--text)[data-indicated]:not(:disabled):not(
+      .ui-button--disabled
+    ):not(.ui-button--loading):not([aria-pressed='true']) {
+    --ui-button-bg: transparent;
+  }
   /* A row of buttons: sizes along the inline axis instead. */
   .ui-indicator--inline {
     transition:
