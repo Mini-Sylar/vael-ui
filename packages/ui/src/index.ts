@@ -544,7 +544,7 @@ export type { ClassMerger, ClassValue, UiPartValue, UiPartStyle } from './classe
 export { vDraggable, vDraggableVapor } from './directives/vDraggable'
 export type { DraggableOptions, DraggableValue } from './directives/vDraggable'
 export { vScrollMask, vScrollMaskVapor } from './directives/vScrollMask'
-export { vTruncate, vTruncateVapor, truncateTail } from './directives/vTruncate'
+export { vTruncate, vTruncateVapor } from './directives/vTruncate'
 export type { TruncateOptions, TruncateValue } from './directives/vTruncate'
 export { vHoverIndicator, vHoverIndicatorVapor } from './directives/vHoverIndicator'
 export type { HoverIndicatorOptions, HoverIndicatorValue } from './directives/vHoverIndicator'
