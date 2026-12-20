@@ -8,7 +8,7 @@
   "Dialog": 21200,
   "Drawer": 21821,
   "Popover": 20032,
-  "Menu": 29353,
+  "Menu": 29729,
   "Tooltip": 18035,
   "Toaster": 17498,
   "Tabs": 12232,
@@ -16,5 +16,5 @@
   "DataTable": 37163,
   "DatePicker": 30863,
   "ConfigProvider": 6340,
-  "app (all of them)": 100348
+  "app (all of them)": 100731
 }

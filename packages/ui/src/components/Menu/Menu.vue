@@ -15,18 +15,17 @@
   <MenuPanel
     v-if="mounted"
     ref="panel"
-    v-bind="{ ...$attrs, ...forwardedProps(props) }"
+    v-bind="{ ...$attrs, ...panelProps() }"
     v-model:open="open"
+    :items="shownItems"
     :anchor="triggerElRef ?? inputEl"
     :reference="caretRef"
     :input="inputEl"
     :menu-id="menuId"
     :labelled-by="labelledBy"
     :initial-focus-edge="pendingEdge"
-    @open-change="
-      (value: boolean, details: PopoverOpenChangeDetails) => emit('open-change', value, details)
-    "
-    @select="(item: T, details: MenuSelectDetails) => emit('select', item, details)"
+    @open-change="onOpenChange"
+    @select="onSelect"
     @collapse="emit('collapse')"
     @active="(value: boolean) => emit('active', value)"
   >
@@ -83,6 +82,7 @@ import {
   shallowRef,
   useId,
   useTemplateRef,
+  watch,
   watchEffect,
 } from 'vue'
 import MenuPanel from './MenuPanel.vue'
@@ -98,6 +98,7 @@ import {
 import { watchRendered } from '../../composables/watchRendered'
 import type { PopoverCloseReason, PopoverOpenChangeDetails } from '../../composables/usePopover'
 import type { VirtualElement } from '../../composables/useFloatingPosition'
+import type { TriggerWord } from '../../composables/menuInput'
 import type { MenuGroup as Group } from './menuTypes'
 
 defineOptions({ inheritAttrs: false })
@@ -123,6 +124,7 @@ const props = withDefaults(
     closeOnHistoryBack: false,
     forceMount: false,
     teleportTo: 'body',
+    filter: true,
     scrollFade: true,
     motion: undefined,
   },
@@ -145,6 +147,8 @@ const emit = defineEmits<{
   active: [value: boolean]
   /** Fires when `open` changes (`v-model:open`). */
   'update:open': [value: boolean]
+  /** Fires as the word after `trigger` changes, with what's typed after it: search with it and pass `:filter="false"`. */
+  'update:query': [value: string]
 }>()
 
 defineSlots<{
@@ -269,6 +273,78 @@ const inputEl = computed<HTMLElement | null>(() => {
 })
 
 useRootScope(() => triggerWrapper.value)
+
+// The panel takes everything but what the field's word needs, which stays here.
+function panelProps() {
+  const {
+    trigger: _trigger,
+    filter: _filter,
+    insertText: _insertText,
+    ...rest
+  } = forwardedProps(props)
+  return rest
+}
+
+// `trigger`: the word it starts in the field opens the menu, filters the rows and gets the pick.
+const word = shallowRef<TriggerWord | null>(null)
+// Put away on this word (Escape, a click away): it stays closed until another word.
+let dismissedAt: number | null = null
+function syncWord() {
+  const field = inputEl.value
+  const loaded = menuInput()
+  if (!field || !props.trigger || !loaded) return
+  const next = loaded.triggerWord(field, props.trigger)
+  if (next && next.query !== word.value?.query) emit('update:query', next.query)
+  word.value = next
+  if (next?.start !== dismissedAt) dismissedAt = null
+  const show = !!next && dismissedAt === null
+  if (open.value !== show) open.value = show
+}
+// Only a Menu given a field watches it; a button's menu sets up nothing for this.
+if (props.input !== undefined)
+  watch(
+    [inputEl, () => props.trigger],
+    ([field, trigger], _, onCleanup) => {
+      if (!field || !trigger) {
+        word.value = null
+        return
+      }
+      let stop: (() => void) | undefined
+      let gone = false
+      // Loaded already, it listens at once: a key typed meanwhile would go unread.
+      const loaded = menuInput()
+      if (loaded) stop = loaded.watchField(field, syncWord)
+      else
+        void loadMenuInput().then((later) => {
+          if (!gone) stop = later.watchField(field, syncWord)
+        })
+      onCleanup(() => {
+        gone = true
+        stop?.()
+      })
+    },
+    { immediate: true },
+  )
+const shownItems = computed(() => {
+  const { items, filter } = props
+  const loaded = menuInput()
+  if (!props.trigger || !items || filter === false || !word.value || !loaded) return items
+  return loaded.filterRows(items, word.value.query, filter)
+})
+function onOpenChange(value: boolean, details: PopoverOpenChangeDetails) {
+  if (!value && word.value) dismissedAt = word.value.start
+  emit('open-change', value, details)
+}
+function onSelect(item: T, details: MenuSelectDetails) {
+  const field = inputEl.value
+  const loaded = menuInput()
+  const at = field && props.trigger && loaded ? loaded.triggerWord(field, props.trigger) : null
+  if (at && field && loaded) {
+    dismissedAt = null
+    loaded.replaceWord(field, at, props.insertText?.(item) ?? `${props.trigger}${item.label} `)
+  }
+  emit('select', item, details)
+}
 
 function openMenu() {
   open.value = true

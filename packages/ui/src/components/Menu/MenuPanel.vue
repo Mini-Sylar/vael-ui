@@ -322,7 +322,10 @@ import { vScrollMask } from '../../directives/vScrollMask'
 
 defineOptions({ inheritAttrs: false })
 
-interface MenuPanelProps<T extends MenuItemData> extends Omit<MenuProps<T>, 'input'> {
+interface MenuPanelProps<T extends MenuItemData> extends Omit<
+  MenuProps<T>,
+  'input' | 'trigger' | 'filter' | 'insertText'
+> {
   /** The element the panel anchors to, resolved by Menu.vue. */
   anchor: HTMLElement | null
   /** A rect the panel opens at instead, such as the caret's. */

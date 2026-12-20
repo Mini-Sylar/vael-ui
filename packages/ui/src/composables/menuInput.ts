@@ -7,6 +7,8 @@ import type { UseTabIndicatorReturn } from './useTabIndicator'
 import { isComposing } from './useLayerStack'
 import { scrollIntoContainer } from './dom'
 import type { VirtualElement } from './useFloatingPosition'
+import { normalizeText } from './normalizeText'
+import type { MenuEntry, MenuItemData, MenuSeparator } from '../components/Menu/menuTypes'
 
 export interface MenuInputContext {
   field: () => HTMLElement | null | undefined
@@ -236,5 +238,89 @@ export function caretAnchor(field: HTMLElement): VirtualElement | null {
       return new DOMRect(x, y, 0, at.height)
     },
     contextElement: field,
+  }
+}
+
+/** @internal The word a `trigger` starts, from it up to the caret. */
+export interface TriggerWord {
+  start: number
+  end: number
+  query: string
+}
+
+type TextField = HTMLTextAreaElement | HTMLInputElement
+const isTextField = (el: HTMLElement): el is TextField =>
+  el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement
+
+// The trigger's word before the caret: the trigger at the start or after a space, no space after it.
+export function triggerWord(field: HTMLElement, trigger: string): TriggerWord | null {
+  if (!isTextField(field) || !trigger) return null
+  const end = field.selectionStart
+  if (end === null || field.selectionEnd !== end) return null
+  const before = field.value.slice(0, end)
+  const start = before.lastIndexOf(trigger)
+  if (start < 0 || (start > 0 && !/\s/.test(before[start - 1]!))) return null
+  const query = before.slice(start + trigger.length)
+  return /\s/.test(query) ? null : { start, end, query }
+}
+
+// Rows whose label holds the query, ignoring case and accents; a group keeps the rows that match.
+export function filterRows<T extends MenuItemData>(
+  items: ReadonlyArray<MenuEntry<T>>,
+  query: string,
+  filter: true | ((item: T, query: string) => boolean),
+): MenuEntry<T>[] {
+  const wanted = normalizeText(query)
+  if (filter === true && !wanted) return [...items]
+  const hit = (row: T) =>
+    filter === true ? normalizeText(row.label ?? '').includes(wanted) : filter(row, query)
+  return items.flatMap<MenuEntry<T>>((entry) => {
+    if ('type' in entry && entry.type === 'separator') return wanted ? [] : [entry]
+    if ('type' in entry && entry.type === 'group') {
+      const rows = (entry.items as ReadonlyArray<T | MenuSeparator>).filter(
+        (row): row is T => !('type' in row && row.type === 'separator') && hit(row as T),
+      )
+      return rows.length ? [{ ...entry, items: rows }] : []
+    }
+    return hit(entry as T) ? [entry] : []
+  })
+}
+
+// Puts `text` in place of the word the way typing would, so Cmd+Z takes it back and v-model hears it.
+export function replaceWord(field: HTMLElement, word: TriggerWord, text: string): void {
+  if (!isTextField(field)) return
+  field.focus({ preventScroll: true })
+  field.setSelectionRange(word.start, word.end)
+  // The only undoable insert there is; deprecated, yet in every browser, and nothing replaces it.
+  if (field.ownerDocument.execCommand('insertText', false, text)) return
+  field.setRangeText(text, word.start, word.end, 'end')
+  field.dispatchEvent(
+    new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }),
+  )
+}
+
+const CARET_KEYS = new Set([
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+])
+
+// Calls `changed` whenever the text or the caret may have moved in `field`; returns the stop.
+export function watchField(field: HTMLElement, changed: () => void): () => void {
+  const onKey = (event: KeyboardEvent) => CARET_KEYS.has(event.key) && changed()
+  field.addEventListener('input', changed)
+  field.addEventListener('click', changed)
+  field.addEventListener('keyup', onKey)
+  // Typed in before it listened, as the code loaded: read what's there now.
+  if ((field.getRootNode() as Document | ShadowRoot).activeElement === field) changed()
+  return () => {
+    field.removeEventListener('input', changed)
+    field.removeEventListener('click', changed)
+    field.removeEventListener('keyup', onKey)
   }
 }

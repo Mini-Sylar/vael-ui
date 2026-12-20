@@ -4,8 +4,9 @@
     <p class="note">
       <code>#display</code> draws the text over the textarea, wrapped and scrolled the same way, so
       finished <code>@mentions</code> can be highlighted and the one you're typing is a real element
-      the list opens at. The list is a Menu with <code>input</code>: the textarea keeps focus and
-      its arrow keys and Enter pick someone. Hover a mention: it sets
+      the list opens at. The list is a Menu with <code>input</code> and <code>trigger="@"</code>:
+      the textarea keeps focus, its arrow keys and Enter pick someone, and Cmd+Z takes a pick back.
+      Hover a mention: it sets
       <code>pointer-events: auto</code>
       to show a tooltip. The textarea underneath still handles the caret, selection and screen
       reader text.
@@ -17,7 +18,7 @@
       class="composer"
       placeholder="Write a note, @ to mention someone"
       aria-label="Note"
-      @keyup="(event: KeyboardEvent) => event.key !== 'Escape' && syncCaret()"
+      @keyup="syncCaret"
       @click="syncCaret"
       @input="syncCaret"
     >
@@ -35,13 +36,13 @@
       </template>
     </Textarea>
     <Menu
-      :open="suggestions.length > 0"
-      :items="suggestions"
+      :items="rows"
       :input="field"
+      trigger="@"
+      :filter="(item: MenuItemData, query: string) => item.value!.startsWith(query.toLowerCase())"
+      :insert-text="(item: MenuItemData) => `@${item.value} `"
       :trigger-el="draftEl"
       aria-label="People"
-      @update:open="(open: boolean) => !open && (draft = null)"
-      @select="(item: MenuItemData) => pick(byHandle.get(item.value!)!)"
     >
       <template #label="{ item }">
         <span class="person">
@@ -53,7 +54,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, shallowRef, useTemplateRef } from 'vue'
+import { shallowRef, useTemplateRef } from 'vue'
 import { Menu, Textarea, vTooltip } from 'vael-ui'
 import type { MenuItemData } from 'vael-ui'
 
@@ -87,13 +88,7 @@ function syncCaret() {
   const next = match ? { start: match.index, query: match[1]!.toLowerCase() } : null
   draft.value = next
 }
-const suggestions = computed<MenuItemData[]>(() =>
-  draft.value
-    ? people
-        .filter((person) => person.handle.startsWith(draft.value!.query))
-        .map((person) => ({ label: person.name, value: person.handle }))
-    : [],
-)
+const rows: MenuItemData[] = people.map((person) => ({ label: person.name, value: person.handle }))
 
 interface Segment {
   text: string
@@ -121,18 +116,6 @@ function segments(value: string): Segment[] {
   }
   push(value.length)
   return out
-}
-
-async function pick(person: Person) {
-  const el = field.value?.textareaEl
-  if (!draft.value || !el) return
-  const insert = `@${person.handle} `
-  text.value = text.value.slice(0, draft.value.start) + insert + text.value.slice(caret.value)
-  const at = draft.value.start + insert.length
-  draft.value = null
-  await nextTick()
-  el.setSelectionRange(at, at)
-  syncCaret()
 }
 </script>
 

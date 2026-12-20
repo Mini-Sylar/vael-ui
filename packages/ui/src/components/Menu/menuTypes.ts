@@ -89,11 +89,26 @@ export interface MenuProps<T extends MenuItemData = MenuItemData> {
    * A text field or editor that drives the menu while keeping focus, for an `@`-mention or `/`
    * command list. Its ArrowUp, ArrowDown, Enter and Tab move through and pick the rows; letters
    * and the other keys stay with the field. The menu reads as a list of options for it, so give the menu an
-   * `aria-label`. You open it, close it and filter `items` yourself. It opens at the start of the
-   * word the caret is in, unless `triggerEl` says where. A field, an editor's element or a component
-   * ref such as a Textarea's.
+   * `aria-label`. With `trigger`, Menu opens, filters and inserts for you; without it, you set
+   * `open` and `items`. It opens at the start of the word the caret is in, unless `triggerEl` says
+   * where. A field, an editor's element or a component ref such as a Textarea's.
    */
   input?: TriggerRef | { $el?: unknown }
+  /**
+   * With `input` on a textarea or input, the text that starts a word, such as `'@'` or `'/'`. Menu
+   * then opens on that word, filters `items` by it, and puts the pick in its place the way typing
+   * would, so Cmd+Z takes it back. Escape keeps it closed until the next word. An editor such as
+   * Tiptap finds its own words: leave this out there.
+   */
+  trigger?: string
+  /**
+   * How the word after `trigger` filters `items`. `true` matches labels ignoring case and accents; a
+   * function decides per row; `false` shows `items` as you pass them, for results you search for
+   * yourself on `update:query`. @default true
+   */
+  filter?: boolean | ((item: T, query: string) => boolean)
+  /** What a pick puts in place of the word after `trigger`. @default `${trigger}${item.label} ` */
+  insertText?: (item: T) => string
   /** Which side of the trigger the panel opens on. @default 'bottom' */
   side?: MenuSide
   /** How the panel aligns against the trigger along that side. @default 'start' */
