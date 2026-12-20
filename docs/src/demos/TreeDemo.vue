@@ -831,7 +831,7 @@ const contextMenuItems = computed(() =>
 )
 function openContextMenu(node: GitTreeNode, event: MouseEvent) {
   contextMenuTarget.value = node
-  contextMenuRef.value?.openAt(event.clientX, event.clientY)
+  contextMenuRef.value?.openAt(event.clientX, event.clientY, event.target as Element)
 }
 </script>
 

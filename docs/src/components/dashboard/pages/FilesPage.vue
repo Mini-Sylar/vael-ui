@@ -224,7 +224,7 @@ const menuItems = computed<MenuEntry[]>(() => [
 ])
 function openMenu(node: RepoFile, event: MouseEvent) {
   menuTarget.value = node
-  menu.value?.openAt(event.clientX, event.clientY)
+  menu.value?.openAt(event.clientX, event.clientY, event.target as Element)
 }
 function onMenuSelect(item: MenuItemData) {
   const node = menuTarget.value
