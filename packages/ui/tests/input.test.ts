@@ -12,6 +12,7 @@ import PasswordInput from '../src/components/PasswordInput/PasswordInput.vue'
 import InputNumber from '../src/components/InputNumber/InputNumber.vue'
 import Editable from '../src/components/Editable/Editable.vue'
 import Textarea from '../src/components/Textarea/Textarea.vue'
+import { isWebKit } from './utils/keys'
 
 test('v-model round-trips on every keystroke by default', async () => {
   const screen = await render(InputFixture, {})
@@ -49,7 +50,9 @@ test('frame click focuses the input; an interactive #end child keeps its own cli
   await vi.waitFor(() => expect(document.activeElement).toBe(input))
 
   await userEvent.click(btn)
-  expect(document.activeElement).toBe(btn)
+  // Safari leaves a clicked button unfocused; either way the input doesn't take it back.
+  if (isWebKit) expect(document.activeElement).not.toBe(input)
+  else expect(document.activeElement).toBe(btn)
 })
 
 test('disabled blocks input', async () => {

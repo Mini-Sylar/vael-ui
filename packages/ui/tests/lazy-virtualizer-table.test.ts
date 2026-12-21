@@ -29,14 +29,15 @@ test('a table that does not virtualize never fetches the virtualizer', async () 
 })
 
 test('a virtualized table draws its first rows before the virtualizer arrives, then keeps them', async () => {
-  const screen = await render(DataTableVirtualizeFixture, { props: { rowCount: 2000 } })
-  // Before it has arrived: the top of the list, between the two spacers.
+  const rendering = render(DataTableVirtualizeFixture, { props: { rowCount: 2000 } })
+  // Before it has arrived (read at once: a cached one is quick): the top, between the two spacers.
   expect(fetched()).toBe(false)
-  const early = indices(screen.container)
+  const early = indices(document.body)
   expect(early[0]).toBe(0)
   expect(early.length).toBeGreaterThan(0)
   expect(early.length).toBeLessThan(100)
-  expect(screen.container.querySelectorAll('.ui-datatable-tr--spacer').length).toBe(2)
+  expect(document.querySelectorAll('.ui-datatable-tr--spacer').length).toBe(2)
+  const screen = await rendering
   const firstRow = screen.container.querySelector('[data-virtual-index="0"]')
 
   await vi.waitFor(() => expect(fetched()).toBe(true))

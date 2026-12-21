@@ -81,6 +81,8 @@ test('closed sheets mount no Teleport and set up no observer, listener, style re
     { global: { mixins: [tally], ...real } },
   )
   await settled()
+  // Idle time: Safari has no requestIdleCallback, so it comes on a timer.
+  await vi.waitFor(() => expect(updates).toHaveLength(5))
   counting = false
   // Each closed sheet had a Teleport, 5 observers, 9 style reads, 15 listeners and 2 re-renders.
   expect(bodyAnchors()).toBe(before)

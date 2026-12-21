@@ -7,6 +7,7 @@ import Button from '../src/components/Button/Button.vue'
 import Popover from '../src/components/Popover/Popover.vue'
 import PopoverHost from '../src/components/PopoverHost/PopoverHost.vue'
 import { openPopover } from '../src/composables/usePopoverService'
+import { clickAndFocus } from './utils/keys'
 
 const Form = defineComponent({
   setup: () => () => [h('button', 'Colour'), h('input', { autofocus: true, 'aria-label': 'Name' })],
@@ -58,7 +59,7 @@ test('Popover: with no [autofocus], focus stays on the trigger', async () => {
       { trigger: () => h(Button, () => 'Info'), default: () => h('p', 'Details') },
     ),
   )
-  await userEvent.click(screen.getByRole('button', { name: 'Info' }))
+  await clickAndFocus(screen.getByRole('button', { name: 'Info' }).element())
   await expect.element(page.getByText('Details')).toBeVisible()
   await new Promise((r) => setTimeout(r, 300))
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Info' }).element())

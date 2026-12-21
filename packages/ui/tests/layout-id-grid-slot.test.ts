@@ -48,7 +48,11 @@ test('back from a wide detail into the third column, from where the detail was',
     cells.push(screen.container.querySelector('.cell-2')!.getBoundingClientRect().left)
   }
   // It starts where the detail was, and never further left.
-  expect(lefts[0]!).toBeCloseTo(detail.left, 0)
+  // WebKit's first frame is already one frame along.
+  const firstFrame = navigator.userAgent.includes('Chrome')
+    ? 0.5
+    : ((cellLeft - detail.left) / 400) * 19
+  expect(Math.abs(lefts[0]! - detail.left)).toBeLessThanOrEqual(firstFrame)
   expect(Math.min(...lefts)).toBeGreaterThanOrEqual(detail.left - 1)
   // Its cell never moves.
   for (const left of cells) expect(left).toBeCloseTo(cellLeft, 0)

@@ -8,6 +8,7 @@ import ToasterFixture from './fixtures/ToasterFixture.vue'
 import ToasterCustomCardFixture from './fixtures/ToasterCustomCardFixture.vue'
 import ToasterContainedFixture from './fixtures/ToasterContainedFixture.vue'
 import Toaster from '../src/components/Toaster/Toaster.vue'
+import { tab } from './utils/keys'
 
 const { dismiss, toasts } = useToastQueue()
 
@@ -792,7 +793,7 @@ test('dismissing a toast by keyboard moves focus to the next toast, then back wh
   await expect.element(page.getByText('Bravo')).toBeInTheDocument()
   const before = page.getByRole('button', { name: 'Before' })
   ;(before.element() as HTMLElement).focus()
-  await userEvent.tab()
+  await tab()
   expect(document.activeElement).toBe(closeOf('Alpha'))
 
   await userEvent.keyboard('{Enter}')
@@ -809,8 +810,8 @@ test('dismissing the last toast in the list by keyboard moves focus to the previ
   toast('Bravo')
   await expect.element(page.getByText('Bravo')).toBeInTheDocument()
   ;(page.getByRole('button', { name: 'Before' }).element() as HTMLElement).focus()
-  await userEvent.tab()
-  await userEvent.tab()
+  await tab()
+  await tab()
   expect(document.activeElement).toBe(closeOf('Bravo'))
 
   await userEvent.keyboard('{Enter}')

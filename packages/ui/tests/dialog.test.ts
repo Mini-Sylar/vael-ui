@@ -11,6 +11,7 @@ import DialogFooterEdgeFixture from './fixtures/DialogFooterEdgeFixture.vue'
 import Dialog from '../src/components/Dialog/Dialog.vue'
 import { vTruncate } from '../src/directives/vTruncate'
 import type { DialogExposed } from '../src/components/Dialog/dialogTypes'
+import { tab } from './utils/keys'
 
 function activeTestId() {
   return document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.className
@@ -31,15 +32,15 @@ test('opens with dialog semantics, traps focus, escape closes and restores focus
   expect(document.body.style.overflow).toBe('hidden')
 
   // Tab cycles forward through panel content and wraps
-  await userEvent.keyboard('{Tab}')
+  await tab()
   expect(activeTestId()).toBe('second')
-  await userEvent.keyboard('{Tab}')
+  await tab()
   expect(activeTestId()).toBe('done')
-  await userEvent.keyboard('{Tab}')
+  await tab()
   expect(document.activeElement!.className).toContain('ui-dialog-close')
 
   // Shift+Tab wraps backwards from the first focusable
-  await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+  await tab({ shift: true })
   expect(activeTestId()).toBe('done')
 
   await userEvent.keyboard('{Escape}')

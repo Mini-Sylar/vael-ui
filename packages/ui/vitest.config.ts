@@ -2,6 +2,14 @@ import vue from '@vitejs/plugin-vue'
 import { playwright } from '@vitest/browser-playwright'
 import { configDefaults, defineConfig } from 'vitest/config'
 
+// These drive Chromium through its debug protocol (forced colors, garbage collection).
+const CHROMIUM_ONLY = [
+  '**/forced-colors-indicators.test.ts',
+  '**/menu-trigger-heap.test.ts',
+  '**/tree-lines-heap.test.ts',
+]
+const browser = process.env.VITEST_BROWSER ?? 'chromium'
+
 export default defineConfig({
   plugins: [vue()],
   // Without this, Vite prebundles motion-v with its own copy of the Vue
@@ -17,12 +25,17 @@ export default defineConfig({
     provide: { ci: !!process.env.CI },
     // Upstream (Vue/motion-v) sentinels run separately: `pnpm test:spikes`.
     // Oracles run in node under vitest.oracles.config.ts, through oracle-gaps.
-    exclude: [...configDefaults.exclude, '**/*.spike.test.ts', '**/*.oracle.test.ts'],
+    exclude: [
+      ...configDefaults.exclude,
+      '**/*.spike.test.ts',
+      '**/*.oracle.test.ts',
+      ...(browser === 'chromium' ? [] : CHROMIUM_ONLY),
+    ],
     browser: {
       enabled: true,
       provider: playwright(),
       // VITEST_BROWSER=webkit runs the suite in Safari's engine.
-      instances: [{ browser: (process.env.VITEST_BROWSER ?? 'chromium') as 'chromium' }],
+      instances: [{ browser: browser as 'chromium' }],
       headless: true,
     },
   },

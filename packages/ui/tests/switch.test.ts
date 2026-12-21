@@ -5,6 +5,7 @@ import { render } from 'vitest-browser-vue'
 import { h, nextTick, shallowRef } from 'vue'
 import SwitchFixture from './fixtures/SwitchFixture.vue'
 import Switch from '../src/components/Switch/Switch.vue'
+import { clickAndFocus } from './utils/keys'
 
 test('click toggles the model; label click toggles it too', async () => {
   const screen = await render(SwitchFixture, {})
@@ -133,7 +134,7 @@ test('Switch: a consumer @click fires once per click, with the MouseEvent', asyn
   await userEvent.click(screen.getByText('Wifi'))
   expect(onClick).toHaveBeenCalledTimes(1)
   expect(onClick.mock.calls[0]![0]).toBeInstanceOf(MouseEvent)
-  await userEvent.click(screen.container.querySelector('input')!)
+  await clickAndFocus(screen.container.querySelector('input')!)
   expect(onClick).toHaveBeenCalledTimes(2)
   await userEvent.keyboard(' ')
   expect(onClick).toHaveBeenCalledTimes(3)

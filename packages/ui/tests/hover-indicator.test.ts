@@ -5,6 +5,7 @@ import { render } from 'vitest-browser-vue'
 import { defineComponent, h, nextTick, shallowRef, useTemplateRef } from 'vue'
 import { useHoverIndicator } from '../src/composables/useHoverIndicator'
 import Collapsible from '../src/components/Collapsible/Collapsible.vue'
+import { tab } from './utils/keys'
 
 const List = defineComponent({
   setup() {
@@ -100,7 +101,7 @@ test('keyboard focus moves the indicator even while the pointer rests in the lis
   const screen = await render(List)
   await userEvent.hover(screen.getByText('Three'))
   await vi.waitFor(() => expect(marked()).toBe('Three'))
-  await userEvent.keyboard('{Tab}')
+  await tab()
   await vi.waitFor(() => expect(marked()).toBe('One'))
 })
 
@@ -691,7 +692,7 @@ test('the first keyboard focus on a list already showing fades the highlight in 
   await userEvent.hover(document.querySelector<HTMLElement>('.before')!)
   for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
   document.querySelector<HTMLElement>('.before')!.focus()
-  await userEvent.keyboard('{Tab}')
+  await tab()
   await vi.waitFor(() => expect(Number(getComputedStyle(hover).opacity)).toBeGreaterThan(0))
   expect(Number(getComputedStyle(hover).opacity)).toBeLessThan(1)
 })
@@ -800,7 +801,7 @@ test('a resting pointer keeps the highlight on the row it is on as rows go, slid
   covered.value = false
   await vi.waitFor(() => expect(marked()).toBe('Five'))
   // The keyboard still moves it with the pointer resting there, and it stays where the keys put it.
-  await userEvent.keyboard('{Tab}')
+  await tab()
   await vi.waitFor(() => expect(marked()).toBe('One'))
   await frames(45)
   expect(marked()).toBe('One')

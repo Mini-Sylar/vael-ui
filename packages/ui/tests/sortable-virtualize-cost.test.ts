@@ -6,6 +6,7 @@ import { userEvent } from 'vitest/browser'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 import Sortable from '../src/components/Sortable/Sortable.vue'
 import { useSortableGroup } from '../src/composables/useSortableGroup'
+import { tab } from './utils/keys'
 
 const BOX = 480
 const frames = (n = 3) =>
@@ -236,7 +237,7 @@ test('the focused row stays while it scrolls away, and Tab walks on through the 
   host.scrollTop = 0
   await frames(2)
   for (let i = 3; i < 40; i++) {
-    await userEvent.keyboard('{Tab}')
+    await tab()
     expect(document.activeElement).toBe(row(i)?.querySelector('.ui-sortable-handle'))
   }
 })
@@ -255,16 +256,16 @@ test('Tab from before the list reaches its first row, and Shift+Tab from after i
   host.scrollTop = 20000
   await frames(2)
   before.focus()
-  await userEvent.keyboard('{Tab}')
+  await tab()
   expect(document.activeElement).toBe(row(0)!.querySelector('.ui-sortable-handle'))
   await frames(2)
-  await userEvent.keyboard('{Tab}')
+  await tab()
   expect(document.activeElement).toBe(row(1)!.querySelector('.ui-sortable-handle'))
   after.focus()
-  await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+  await tab({ shift: true })
   expect(document.activeElement).toBe(row(999)!.querySelector('.ui-sortable-handle'))
   await frames(2)
-  await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+  await tab({ shift: true })
   expect(document.activeElement).toBe(row(998)!.querySelector('.ui-sortable-handle'))
 })
 

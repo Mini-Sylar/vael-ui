@@ -8,6 +8,7 @@ import { resolveSwipeCommit } from '../src/composables/useSwipeReveal'
 import { h, nextTick, shallowRef } from 'vue'
 import Dialog from '../src/components/Dialog/Dialog.vue'
 import SwipeToReveal from '../src/components/SwipeToReveal/SwipeToReveal.vue'
+import { tab } from './utils/keys'
 
 function testId(screen: RenderResult<unknown>, id: string): HTMLElement {
   const el = screen.container.querySelector<HTMLElement>(`[data-testid="${id}"]`)
@@ -192,10 +193,10 @@ test('action buttons stay reachable via Tab regardless of visual open state', as
   const screen = await render(SwipeToRevealFixture, {})
   await expect.element(screen.getByTestId('open-state')).toHaveTextContent('closed')
   testId(screen, 'before').focus()
-  await userEvent.keyboard('{Tab}')
+  await tab()
   // Whatever the exact tab order (actions sit before content in the DOM),
   // an action button must be reachable without ever performing a drag.
-  await userEvent.keyboard('{Tab}')
+  await tab()
   const reachedAnAction =
     document.activeElement === testId(screen, 'archive') ||
     document.activeElement === testId(screen, 'delete')

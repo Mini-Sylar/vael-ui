@@ -9,6 +9,7 @@ import Tree from '../src/components/Tree/Tree.vue'
 import TreeSelect from '../src/components/TreeSelect/TreeSelect.vue'
 import Field from '../src/components/Field/Field.vue'
 import ConfigProvider from '../src/components/ConfigProvider/ConfigProvider.vue'
+import { tab } from './utils/keys'
 
 beforeEach(() => {
   for (const el of document.querySelectorAll('.ui-select-positioner, .ui-menu-positioner'))
@@ -158,7 +159,7 @@ test.each([
   const trigger = screen.container.querySelector<HTMLElement>(selector)!
   trigger.focus()
   // The clear button is the next tab stop, outside the trigger.
-  await userEvent.tab()
+  await tab()
   const clear = document.activeElement as HTMLElement
   expect(clear.tagName).toBe('BUTTON')
   expect(trigger.contains(clear)).toBe(false)

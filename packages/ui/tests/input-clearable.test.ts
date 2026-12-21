@@ -6,6 +6,7 @@ import { defineComponent, h, nextTick, ref } from 'vue'
 import Input from '../src/components/Input/Input.vue'
 import Select from '../src/components/Select/Select.vue'
 import Combobox from '../src/components/Combobox/Combobox.vue'
+import { tab } from './utils/keys'
 
 function clearableInput(initial: string, props: Record<string, unknown> = {}) {
   const model = ref(initial)
@@ -51,7 +52,7 @@ test('clearable: from the keyboard, focus goes back to the input', async () => {
   const screen = await render(Wrapper)
   const input = screen.container.querySelector<HTMLInputElement>('input')!
   input.focus()
-  await userEvent.keyboard('{Tab}')
+  await tab()
   expect(document.activeElement).toBe(screen.container.querySelector('.ui-input-clear'))
   await userEvent.keyboard('{Enter}')
   expect(model.value).toBe('')

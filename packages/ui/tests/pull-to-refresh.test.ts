@@ -4,6 +4,7 @@ import { render } from 'vitest-browser-vue'
 import { h, nextTick } from 'vue'
 import PullToRefresh from '../src/components/PullToRefresh/PullToRefresh.vue'
 import PullToRefreshFixture from './fixtures/PullToRefreshFixture.vue'
+import './utils/touch'
 
 /**
  * vueuse's `useEventListener` attaches to a computed target ref via a

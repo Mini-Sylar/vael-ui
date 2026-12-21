@@ -120,6 +120,18 @@ const cases: Record<string, { view: View; look: string[] }> = {
   },
 }
 
+// A spring's first stops, to two decimals: how Safari writes them.
+const curveOf = (line: string) =>
+  line.replace(/linear\((.*)$/, (_, stops: string) =>
+    [
+      'linear(',
+      ...stops
+        .split(',')
+        .slice(0, 3)
+        .map((stop) => Number(parseFloat(stop).toFixed(2))),
+    ].join(' '),
+  )
+
 async function firstOpen(view: View, settleFirst: boolean) {
   const open = shallowRef(false)
   const screen = await render(() => view(open.value, (v) => (open.value = v)), stubs)
@@ -137,8 +149,8 @@ async function firstOpen(view: View, settleFirst: boolean) {
 
 for (const [name, { view, look }] of Object.entries(cases))
   test(`${name}: opened at once or a while after mounting, the same entrance`, async () => {
-    expect(await firstOpen(view, true)).toEqual(look)
-    expect(await firstOpen(view, false)).toEqual(look)
+    expect((await firstOpen(view, true)).map(curveOf)).toEqual(look.map(curveOf))
+    expect((await firstOpen(view, false)).map(curveOf)).toEqual(look.map(curveOf))
   })
 
 test('the inner parts a dialog never moves get no transitions of the motion', async () => {

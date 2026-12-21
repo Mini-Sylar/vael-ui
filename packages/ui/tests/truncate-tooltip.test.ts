@@ -11,6 +11,7 @@ import ConfigProvider from '../src/components/ConfigProvider/ConfigProvider.vue'
 import TooltipHost from '../src/components/TooltipHost/TooltipHost.vue'
 import { vTooltip } from '../src/directives/vTooltip'
 import { vTruncate } from '../src/directives/vTruncate'
+import { tab } from './utils/keys'
 
 const LONG = 'Prepare the quarterly planning report for the leadership review and send it out'
 const frame = () => new Promise(requestAnimationFrame)
@@ -137,7 +138,7 @@ test('a cut Button label shows on keyboard focus too', async () => {
     ]),
   )
   await frame()
-  await userEvent.tab()
+  await tab()
   await vi.waitFor(() => expect(tip()?.textContent).toBe(LONG))
 })
 

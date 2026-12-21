@@ -92,7 +92,8 @@ test('a focused row scrolled out above the window stays rendered once, in place,
   const screen = await mount()
   const container = el(screen, 'container')
   const button = el(screen, 'row-3')
-  button.focus()
+  // Safari reveals what a script focuses a moment later, after the scroll below.
+  button.focus({ preventScroll: true })
   scrollTo(container, 100 * ROW)
   await vi.waitFor(() => expect(indices()).toContain(100))
   expect(indices().filter((i) => i === 3)).toHaveLength(1)
@@ -112,7 +113,7 @@ test('a focused row scrolled out above the window stays rendered once, in place,
 test('focus leaving the list releases the kept row', async () => {
   const screen = await mount()
   const container = el(screen, 'container')
-  el(screen, 'row-3').focus()
+  el(screen, 'row-3').focus({ preventScroll: true })
   scrollTo(container, 100 * ROW)
   await vi.waitFor(() => expect(indices()).toContain(100))
   el(screen, 'after').focus()
@@ -123,7 +124,8 @@ test('rows added above a kept row: the same row stays rendered and focused', asy
   const screen = await mount()
   const container = el(screen, 'container')
   const button = el(screen, 'row-3')
-  button.focus()
+  // Safari reveals what a script focuses a moment later, after the scroll below.
+  button.focus({ preventScroll: true })
   scrollTo(container, 100 * ROW)
   await vi.waitFor(() => expect(indices()).toContain(100))
   // Five rows arrive at the top (a feed loading older items): row id 3 is now index 8.

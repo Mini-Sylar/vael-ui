@@ -13,6 +13,7 @@ import Resizable from '../src/components/Resizable/Resizable.vue'
 import SwipeToReveal from '../src/components/SwipeToReveal/SwipeToReveal.vue'
 import PullToRefresh from '../src/components/PullToRefresh/PullToRefresh.vue'
 import ConfigProvider from '../src/components/ConfigProvider/ConfigProvider.vue'
+import { tab } from './utils/keys'
 
 const tableGlobal = { stubs: { 'transition-group': false } }
 
@@ -273,7 +274,7 @@ test('Sortable: Tab during a keyboard grab cancels it', async () => {
   const screen = await render(SortableFixture)
   handles(screen)[0]!.focus()
   await userEvent.keyboard(' {ArrowDown}')
-  await userEvent.keyboard('{Tab}')
+  await tab()
   expect(sortLive(screen)).toContain('Reordering cancelled')
   expect(document.activeElement).toBe(handles(screen)[1])
   // Space on the next handle grabs it rather than dropping the old one.

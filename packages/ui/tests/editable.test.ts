@@ -6,6 +6,7 @@ import { h, nextTick, ref, shallowRef } from 'vue'
 import Editable from '../src/components/Editable/Editable.vue'
 import DatePicker from '../src/components/DatePicker/DatePicker.vue'
 import Dialog from '../src/components/Dialog/Dialog.vue'
+import { tab } from './utils/keys'
 
 const preview = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('.ui-editable-preview')
 const input = (root: HTMLElement) => root.querySelector<HTMLInputElement>('.ui-editable input')
@@ -152,10 +153,10 @@ test('#edit swaps in any control: a textarea keeps Enter, Cmd+Enter saves, Tab t
   await userEvent.keyboard('{Enter}two')
   expect(onSubmit).not.toHaveBeenCalled()
   expect(note.value).toBe('one\ntwo')
-  await userEvent.tab()
+  await tab()
   expect(document.activeElement).toBe(screen.container.querySelector('.cancel'))
   expect(onSubmit).not.toHaveBeenCalled()
-  await userEvent.tab({ shift: true })
+  await tab({ shift: true })
   await userEvent.keyboard('{Meta>}{Enter}{/Meta}')
   expect(onSubmit).toHaveBeenCalledWith('one\ntwo')
 })

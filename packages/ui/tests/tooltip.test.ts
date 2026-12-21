@@ -10,6 +10,7 @@ import { __resetTooltipWarmth } from '../src/composables/useTooltip'
 import { vTooltipVapor, vTooltip } from '../src/directives/vTooltip'
 import TooltipHost from '../src/components/TooltipHost/TooltipHost.vue'
 import Tooltip from '../src/components/Tooltip/Tooltip.vue'
+import { tab } from './utils/keys'
 
 beforeEach(() => {
   __resetTooltipWarmth()
@@ -104,7 +105,7 @@ test('keyboard focus shows immediately; Escape hides', async () => {
   // Focus can start anywhere depending on prior tests — tab until the trigger.
   const trigger = screen.getByTestId('trigger-a').element()
   for (let i = 0; i < 8 && document.activeElement !== trigger; i++) {
-    await userEvent.keyboard('{Tab}')
+    await tab()
   }
   expect(document.activeElement).toBe(trigger)
   await vi.waitFor(
@@ -284,9 +285,9 @@ test('Escape on a focus-opened tooltip inside a Dialog closes only the tooltip',
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
 
   // The dialog opens on Save without a ring; Tab away and back for a keyboard focus.
-  await userEvent.keyboard('{Tab}')
+  await tab()
   for (let i = 0; i < 8 && document.activeElement !== inner.element(); i++) {
-    await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+    await tab({ shift: true })
   }
   expect(document.activeElement).toBe(inner.element())
   await expect.element(screen.getByTestId('tip-inner')).toBeVisible()
@@ -516,10 +517,11 @@ test('a hovered tooltip closes when the box holding its trigger scrolls', async 
 
 test('a tooltip opened by keyboard focus stays when the page scrolls the trigger into view', async () => {
   const { screen, tip, scroll } = await scrollingTip()
-  // The scrolling box above takes the first Tab.
-  await userEvent.keyboard('{Tab}{Tab}')
+  const chip = screen.getByTestId('chip').element()
+  // The scrolling box above takes the first Tab, except in Safari.
+  for (let i = 0; i < 2 && document.activeElement !== chip; i++) await tab()
+  expect(document.activeElement).toBe(chip)
   await vi.waitFor(() => expect(tip()).not.toBeNull())
-  expect(document.activeElement).toBe(screen.getByTestId('chip').element())
   scroll('box')
   await new Promise((r) => setTimeout(r, 200))
   expect(tip()).not.toBeNull()

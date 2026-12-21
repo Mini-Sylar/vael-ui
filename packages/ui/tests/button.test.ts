@@ -14,6 +14,7 @@ import { h, nextTick, shallowRef, vShow, withDirectives } from 'vue'
 import { userEvent } from 'vitest/browser'
 import ConfigProvider from '../src/components/ConfigProvider/ConfigProvider.vue'
 import Input from '../src/components/Input/Input.vue'
+import { clickAndFocus } from './utils/keys'
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -244,8 +245,7 @@ test('loading keeps focus in the button (aria-disabled, not native disabled) and
   const screen = await render(ButtonFixture, { props: { task: wrappedTask } })
   const button = screen.getByRole('button')
 
-  button.element().focus()
-  await button.click()
+  await clickAndFocus(button.element())
   expect(calls).toBe(1)
   await expect.element(button).toHaveAttribute('aria-disabled', 'true')
   // Native disabled would silently steal focus — this must NOT happen.

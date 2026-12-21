@@ -97,6 +97,8 @@ test('every part of every component reaches an element, and no two parts name th
     const seen = new Map<string, string>()
     for (const part of PARTS[name]!) {
       const key = where[`${name}.${part}`]
+      // Only Chromium has an eyedropper, so only there is its button drawn.
+      if (part === 'eyedropper' && !('EyeDropper' in window)) continue
       if (!key) dead.push(`${name}.${part}`)
       else if (seen.has(key)) twins.push(`${name}.${part} = ${name}.${seen.get(key)}`)
       else seen.set(key, part)

@@ -62,8 +62,9 @@ test('v-animate.pop.bouncy grows in on the bouncy spring', async () => {
       .split(',')
       .slice(0, 8)
       .map((stop) => parseFloat(stop))
-      .join()
-  expect(curves.some((c) => head(c) === head(bouncy))).toBe(true)
+  // Safari reads its stops back to two decimals.
+  const same = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]!) < 0.006)
+  expect(curves.some((c) => same(head(c), head(bouncy)))).toBe(true)
 })
 
 test('the value tunes the picked entrance: its looks merge, its timing replaces', async () => {

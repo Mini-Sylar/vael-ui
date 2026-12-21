@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import SplitButtonFixture from './fixtures/SplitButtonFixture.vue'
 import SplitButton from '../src/components/SplitButton/SplitButton.vue'
+import { tab } from './utils/keys'
 
 beforeEach(() => {
   // Teleported Menu positioners can outlive a fixture torn down mid-transition.
@@ -58,7 +59,7 @@ test('main and chevron are two separately-focusable tab stops', async () => {
 
   main.focus()
   expect(document.activeElement).toBe(main)
-  await userEvent.keyboard('{Tab}')
+  await tab()
   expect(document.activeElement).toBe(trigger)
 })
 

@@ -6,6 +6,7 @@ import { nextTick, shallowRef, createApp } from 'vue'
 import { userEvent } from 'vitest/browser'
 import Select from '../src/components/Select/Select.vue'
 import VirtualizerOptionsFixture from './fixtures/VirtualizerOptionsFixture.vue'
+import { tab } from './utils/keys'
 
 const frame = () => new Promise(requestAnimationFrame)
 
@@ -239,7 +240,7 @@ test('keepFocused: the focused row stays mounted while it scrolls out of the win
   const container = screen.getByTestId('container').element() as HTMLElement
   await vi.waitFor(() => expect(container.querySelector('[data-virtual-index="2"]')).not.toBeNull())
   const button = screen.getByTestId('button-2').element() as HTMLElement
-  button.focus()
+  button.focus({ preventScroll: true })
   scrollTo(container, 4000)
   await vi.waitFor(() => expect(indices(screen)).toContain(100))
   expect(indices(screen)).toContain(2)
@@ -272,13 +273,13 @@ test('keepFocused: Shift+Tab into the list from below reaches the real last row'
   const container = screen.getByTestId('container').element() as HTMLElement
   await vi.waitFor(() => expect(container.querySelector('[data-virtual-index]')).not.toBeNull())
   ;(screen.getByTestId('after').element() as HTMLElement).focus()
-  await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+  await tab({ shift: true })
   await vi.waitFor(() =>
     expect(document.activeElement).toBe(screen.getByTestId('button-999').element()),
   )
   // Tab back out and in from above reaches the first row again.
   ;(screen.getByTestId('before').element() as HTMLElement).focus()
-  await userEvent.keyboard('{Tab}')
+  await tab()
   await vi.waitFor(() =>
     expect(document.activeElement).toBe(screen.getByTestId('button-0').element()),
   )
