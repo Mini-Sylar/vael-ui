@@ -113,8 +113,12 @@ function flush() {
   for (const [name, items] of batch) {
     items.sort(byPage)
     const els = items.map((item) => item.el)
+    // A piece of the element before it (a tree's trunk after its row): that one's beat, not its own.
+    const joins = (el: Element) => el.hasAttribute('data-motion-joins')
+    const count = items.length - els.filter(joins).length
     let i = -1
     items.forEach(({ el, value, again }) => {
+      const joined = i >= 0 && joins(el)
       const later = value.when === 'visible'
       // Timed by you (a wave across a grid): yours, however many; otherwise a budget.
       const timed = value.delay !== undefined || value.stagger !== undefined
@@ -122,12 +126,15 @@ function flush() {
       // Scrolling recycles rows; a replay is yours, on screen, and always plays.
       if (!later && ((!timed && played >= BUDGET) || (!again && scrolling(el)) || !onScreen(el)))
         return entered(el)
-      const initial = valuesAt(value.initial, { direction: 0, index: i + 1, count: items.length })
+      const slot = joined ? i : i + 1
+      const initial = valuesAt(value.initial, { direction: 0, index: slot, count })
       // Nothing to come in from: it neither plays nor counts.
       if (!initial || !Object.keys(initial).length) return entered(el)
-      played++
-      i++
-      const delay = ((value.delay ?? 0) + staggerAt(value.stagger, i, items.length, el, els)) * 1000
+      if (!joined) {
+        played++
+        i++
+      }
+      const delay = ((value.delay ?? 0) + staggerAt(value.stagger, i, count, el, els)) * 1000
       const until = later ? inView(el, value.viewport) : undefined
       // Played, or nothing to play: its `onFinish` runs either way.
       const play = () =>
