@@ -96,7 +96,8 @@ export function restPseudo(el: Element, pseudo: string, runs: Animation[]): void
  */
 export function scrubPseudo(el: Element, pseudo: string) {
   const stand = document.createElement('div')
-  stand.style.display = 'none'
+  // No box, as with `none`, but Safari doesn't animate `none`.
+  stand.style.display = 'contents'
   stand.setAttribute('aria-hidden', 'true')
   document.body.append(stand)
   const runs: Animation[] = []

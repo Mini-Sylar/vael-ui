@@ -78,6 +78,16 @@ function keysOf(values: MotionValues): Set<string> {
   return keys
 }
 
+/** `commitStyles()`; it throws on an element that isn't rendered. */
+function keep(run: Animation) {
+  try {
+    // Safari can take a run right at its end for one not started: put it 1ms past it.
+    if (run.playState === 'finished' && run.playbackRate > 0)
+      run.effect!.updateTiming({ delay: Number(run.effect!.getTiming().delay) - 1 })
+    run.commitStyles()
+  } catch {}
+}
+
 /** Keeps where a run is as the element's own style, then cancels it; `now`: translate read first. */
 function settle(run: Animation, now?: string[]) {
   // A pseudo-element has no style of its own to keep the end in: its run holds it.
@@ -87,10 +97,7 @@ function settle(run: Animation, now?: string[]) {
   if (own?.axes && el) {
     const at = now ?? translateOf(getComputedStyle(el).translate)
     for (const axis of own.axes) setAxis(el, axis, at[AXIS[axis]]!)
-  } else
-    try {
-      run.commitStyles()
-    } catch {}
+  } else keep(run)
   run.cancel()
 }
 
@@ -121,9 +128,7 @@ function giveWay(el: HTMLElement, keys: Set<string>, mine?: Set<Animation>) {
       left.push(run)
       continue
     }
-    try {
-      run.commitStyles()
-    } catch {}
+    keep(run)
     if (shared.length === own.props.size) {
       run.cancel()
       continue
