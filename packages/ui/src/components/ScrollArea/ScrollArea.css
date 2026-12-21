@@ -18,10 +18,43 @@
     min-inline-size: 0;
     scrollbar-width: thin;
     scrollbar-color: var(--ui-scroll-thumb) transparent;
-    /* Without this, a nested-inside-a-scrollable-ancestor viewport can hand scroll input back
-       to that ancestor at either end instead of just stopping — the classic "scrolling up
-       inside a nested scroll region ends up scrolling the outer page" bug. */
+    /* A nested viewport stops at its ends instead of scrolling the page behind it. */
     overscroll-behavior: contain;
+  }
+  /* Only while it has something to scroll: a scroll timeline is inactive when the content fits,
+     so a ScrollArea with nothing to scroll passes the wheel to the scroller around it. The
+     viewport's scroll fade owns its animations, so the root runs these on the viewport's
+     timelines and hands the result down; your own overscroll-behavior still wins. */
+  @supports (timeline-scope: --a) {
+    .ui-scroll-area {
+      --ui-scroll-contain-block: auto;
+      --ui-scroll-contain-inline: auto;
+      timeline-scope: --ui-scroll-area-block, --ui-scroll-area-inline;
+      animation:
+        ui-scroll-area-contain-block linear both,
+        ui-scroll-area-contain-inline linear both;
+      /* A variable keeps the minifier from folding the timelines into the shorthand. */
+      --ui-scroll-area-timelines: --ui-scroll-area-block, --ui-scroll-area-inline;
+      animation-timeline: var(--ui-scroll-area-timelines);
+    }
+    .ui-scroll-area-viewport {
+      scroll-timeline-name: --ui-scroll-area-block, --ui-scroll-area-inline;
+      scroll-timeline-axis: block, inline;
+      overscroll-behavior-block: var(--ui-scroll-contain-block);
+      overscroll-behavior-inline: var(--ui-scroll-contain-inline);
+    }
+    @keyframes ui-scroll-area-contain-block {
+      from,
+      to {
+        --ui-scroll-contain-block: contain;
+      }
+    }
+    @keyframes ui-scroll-area-contain-inline {
+      from,
+      to {
+        --ui-scroll-contain-inline: contain;
+      }
+    }
   }
   .ui-scroll-area-viewport--vertical {
     overflow-x: hidden;
