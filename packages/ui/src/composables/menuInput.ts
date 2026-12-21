@@ -145,8 +145,6 @@ export type MenuInput = ReturnType<typeof createMenuInput>
 
 // What a mirror copies so its text wraps and measures as the field's does.
 const MIRRORED = [
-  'boxSizing',
-  'width',
   'borderTopWidth',
   'borderRightWidth',
   'borderBottomWidth',
@@ -166,6 +164,8 @@ const MIRRORED = [
   'lineHeight',
   'textTransform',
   'textIndent',
+  'textAlign',
+  'wordBreak',
   'tabSize',
   'direction',
 ] as const
@@ -180,25 +180,43 @@ function wordStart(field: HTMLElement): { x: number; y: number; height: number }
     const style = getComputedStyle(field)
     const mirror = document.createElement('div')
     for (const key of MIRRORED) mirror.style[key] = style[key]
+    const area = field instanceof HTMLTextAreaElement
+    // A scrollbar takes its width from the text.
+    const bar =
+      field.offsetWidth -
+      field.clientWidth -
+      parseFloat(style.borderLeftWidth) -
+      parseFloat(style.borderRightWidth)
     Object.assign(mirror.style, {
+      boxSizing: 'border-box',
+      width: `${field.offsetWidth - Math.max(0, bar)}px`,
       position: 'absolute',
       top: '0',
       left: '0',
       visibility: 'hidden',
       overflow: 'hidden',
-      whiteSpace: field instanceof HTMLTextAreaElement ? 'pre-wrap' : 'pre',
+      whiteSpace: area ? style.whiteSpace : 'pre',
       overflowWrap: 'break-word',
     })
     mirror.textContent = value.slice(0, i)
     const mark = document.createElement('span')
     mark.textContent = /\S/.test(value[i] ?? '') ? value[i]! : '.'
-    mirror.append(mark)
+    // The rest of the word too: it wraps as one.
+    mirror.append(mark, /^\S*/.exec(value.slice(i + 1))![0])
     document.body.append(mirror)
     const at = {
       x: field.clientLeft + mark.offsetLeft,
       y: field.clientTop + mark.offsetTop,
       height: mark.offsetHeight,
     }
+    // An input centres its one line; a mirror starts it at the top.
+    if (!area)
+      at.y +=
+        (field.clientHeight -
+          parseFloat(style.paddingTop) -
+          parseFloat(style.paddingBottom) -
+          at.height) /
+        2
     mirror.remove()
     return at
   }
@@ -267,10 +285,10 @@ export function triggerWord(field: HTMLElement, trigger: string | RegExp): Trigg
     const cut = from > lineStart
     // Cut mid-line, a stand-in keeps `^` off the cut.
     const text = (cut ? '\uFFFF' : '') + field.value.slice(from, end)
-    trigger.lastIndex = 0
-    const match = trigger.exec(text)
-    if (!match || match.index + match[0].length !== text.length || (cut && match.index === 0))
-      return null
+    // Anchored to the caret here, so a pattern without `$` finds the word being typed, not the first.
+    const atCaret = new RegExp(`(?:${trigger.source})$`, trigger.flags.replace(/[gy]/g, ''))
+    const match = atCaret.exec(text)
+    if (!match || (cut && match.index === 0)) return null
     const query = match.length > 1 ? (match[1] ?? '') : match[0]
     const prefix = match[0].slice(0, match[0].length - query.length)
     return { start: from - (cut ? 1 : 0) + match.index, end, query, prefix }

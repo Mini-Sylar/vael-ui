@@ -32,7 +32,6 @@ export type {
   MessageVariant,
 } from './components/Message/Message.vue'
 export { default as Field } from './components/Field/Field.vue'
-
 export type { FieldContext } from './composables/fieldContext'
 export { default as Input } from './components/Input/Input.vue'
 export { default as Textarea } from './components/Textarea/Textarea.vue'
@@ -166,9 +165,7 @@ export type { TooltipHostProps } from './components/TooltipHost/TooltipHost.vue'
 export { default as ConfigProvider } from './components/ConfigProvider/ConfigProvider.vue'
 export { default as Toaster } from './components/Toaster/Toaster.vue'
 export type { ToasterPosition } from './components/Toaster/Toaster.vue'
-
 export { defineTheme } from './defineTheme'
-
 export type { PartHook, PartStyle, UiThemeParts } from './themeParts'
 export type {
   UiTheme,
@@ -479,8 +476,6 @@ export type {
   TourMotion,
 } from './motion/types'
 export { preventFocusZoom } from './composables/preventFocusZoom'
-// Internal: exported only so vael-ui/vapor's components share them with this build. Not public API.
-
 export type { UiDefaults } from './config'
 export type {
   ColorSchemeContext,

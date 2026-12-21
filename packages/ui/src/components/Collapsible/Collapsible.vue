@@ -204,8 +204,7 @@ const {
 // Closed with focus inside, focus goes to the trigger, else to what had it before it opened.
 let openedFrom: HTMLElement | null = null
 function returnFocus() {
-  const active = document.activeElement
-  if (active !== document.body && !panel.value?.contains(active)) return
+  if (!panel.value?.contains(document.activeElement)) return
   const to = wiredTrigger() ?? openedFrom
   openedFrom = null
   if (to?.isConnected && !panel.value?.contains(to)) to.focus({ preventScroll: true })

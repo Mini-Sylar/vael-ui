@@ -82,6 +82,8 @@ function reach(d: Drag, index: number) {
 function onMove(event: PointerEvent) {
   const d = drag
   if (!d || event.pointerId !== d.pointerId) return
+  // Let go where the page couldn't hear it (an alert, another window): the drag is over.
+  if (!event.buttons) return onEnd(event)
   // The element under the pointer, already found by the browser: no hit test of our own.
   const item = d.group.itemOf(event.target)
   const index = item ? d.group.items.indexOf(item) : -1

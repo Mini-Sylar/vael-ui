@@ -544,9 +544,10 @@ let itemsChanged = false
 let firstFill = false
 if (listMotion)
   watch(
-    () => props.items,
-    (now, was) => {
-      firstFill = !was?.length && (now?.length ?? 0) > 1
+    // The length too: `items.push(…)` keeps the array.
+    [() => props.items, () => props.items?.length ?? 0],
+    ([, now], [, was]) => {
+      firstFill = !was && now > 1
       itemsChanged = true
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
@@ -803,21 +804,18 @@ function onlyInView(el: Element) {
   const key = keyByText.value.get((el as HTMLElement).dataset.value ?? '')
   return key !== undefined && previous.has(key)
 }
-watch(
-  () => items.value,
-  (now) => {
-    const keys = new Set(now.map(keyOf))
-    // Only rows landing on screen: the rest would mount and go in the same flush (a filter's 1000).
-    const { start, end } = range.value
-    if (virtual.value)
-      for (let index = start; index < end && index < now.length; index++) {
-        const key = keyOf(now[index]!)
-        if (!known.has(key)) fresh.add(key)
-      }
-    previous = known
-    known = keys
-  },
-)
+watch([() => items.value, () => items.value.length], ([now]) => {
+  const keys = new Set(now.map(keyOf))
+  // Only rows landing on screen: the rest would mount and go in the same flush (a filter's 1000).
+  const { start, end } = range.value
+  if (virtual.value)
+    for (let index = start; index < end && index < now.length; index++) {
+      const key = keyOf(now[index]!)
+      if (!known.has(key)) fresh.add(key)
+    }
+  previous = known
+  known = keys
+})
 function onScroll(event: Event) {
   const target = event.target
   if (target === document || (target instanceof Node && target.contains(root.value))) update(false)

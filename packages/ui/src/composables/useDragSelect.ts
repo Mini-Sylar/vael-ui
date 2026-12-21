@@ -148,6 +148,8 @@ export function useDragSelect<K = number>(
   let mode: 'replace' | 'add' | 'toggle' = 'replace'
   let frame = 0
   let before = 0
+  // The band is where this frame's last move put it.
+  let current = false
   let userSelect = ''
   // Let go, the band is still catching up; and Escape froze what's selected.
   let settling = false
@@ -156,7 +158,9 @@ export function useDragSelect<K = number>(
   let holding = false
   let holdTimer = 0
   // The band's moving corner, one spring per axis: they share dynamics, so the corner stays put.
-  const sx = createSpring(0, { epsilon: 0.5 }, place)
+  // Both move in one frame, so the first leaves the band to the second.
+  let moving = false
+  const sx = createSpring(0, { epsilon: 0.5 }, () => moving || sy.isAnimating || place())
   const sy = createSpring(0, { epsilon: 0.5 }, place)
 
   const el = () => toValue(options.el)
@@ -172,7 +176,14 @@ export function useDragSelect<K = number>(
       y: (cy - r.top) / s - box.clientTop + box.scrollTop,
     }
   }
-  const isItem = (node: Element) => getComputedStyle(node).pointerEvents !== 'none'
+  // Read once per element per band: every item is asked on every frame.
+  let pressable = new WeakMap<Element, boolean>()
+  function isItem(node: Element) {
+    let yes = pressable.get(node)
+    if (yes === undefined)
+      pressable.set(node, (yes = getComputedStyle(node).pointerEvents !== 'none'))
+    return yes
+  }
   const itemsOf = (box: HTMLElement) => {
     const match = toValue(options.items)
     return match ? [...box.querySelectorAll(match)] : [...box.children]
@@ -235,7 +246,9 @@ export function useDragSelect<K = number>(
     aim = { x: px, y: py }
     const spring = springNow(box)
     if (!spring) {
+      moving = true
       sx.jump(px)
+      moving = false
       sy.jump(py)
     } else {
       sx.set(px, spring)
@@ -386,7 +399,8 @@ export function useDragSelect<K = number>(
 
   // Near an edge of whatever scrolls, once the pointer has moved toward it, it scrolls and the band
   // grows with it. A press near an edge doesn't scroll by itself, as in a desktop file manager.
-  function edgeScroll(axis: 'x' | 'y', dt: number) {
+  function edgeScroll(axis: 'x' | 'y', dt: number): boolean {
+    let scrolled = false
     const box = el()
     const scroller = box && findScrollParent(box, axis)
     const pos = axis === 'x' ? last.x : last.y
@@ -401,7 +415,10 @@ export function useDragSelect<K = number>(
         : scroller.getBoundingClientRect()
       const lo = axis === 'x' ? r.left : r.top
       const push = edgePush(pos, lo, lo + (axis === 'x' ? r.width : r.height), start)
-      if (push) scroller[side] += push * speed
+      if (push) {
+        scroller[side] += push * speed
+        scrolled = true
+      }
     }
     // A box inside that scrolls by itself, with the pointer in line with it.
     for (const known of inner) {
@@ -411,16 +428,21 @@ export function useDragSelect<K = number>(
         continue
       const lo = axis === 'x' ? r.left : r.top
       const push = edgePush(pos, lo, lo + (axis === 'x' ? r.width : r.height), start)
-      if (push) known.el[side] += push * speed
+      if (push) {
+        known.el[side] += push * speed
+        scrolled = true
+      }
     }
+    return scrolled
   }
   function tick(now: number) {
     if (!committed) return
     const dt = Math.min(48, now - (before || now))
     before = now
-    edgeScroll('x', dt)
-    edgeScroll('y', dt)
-    update()
+    const scrolled = [edgeScroll('x', dt), edgeScroll('y', dt)].includes(true)
+    // A move this frame has placed the band already.
+    if (scrolled || !current) update()
+    current = false
     frame = requestAnimationFrame(tick)
   }
 
@@ -428,6 +450,7 @@ export function useDragSelect<K = number>(
     const box = el()
     if (!box || toValue(options.disabled) || pointerId !== null) return
     if (event.button !== 0) return
+    pressable = new WeakMap()
     const target = event.target as HTMLElement
     // A press on a scrollbar drags the scrollbar.
     if (
@@ -549,6 +572,7 @@ export function useDragSelect<K = number>(
       begin()
     }
     update()
+    current = true
   }
 
   function onPointerup(event: PointerEvent) {

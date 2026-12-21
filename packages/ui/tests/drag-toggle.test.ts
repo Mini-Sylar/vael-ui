@@ -11,7 +11,13 @@ import { useDragToggle } from '../src/composables/useDragToggle'
 
 const at = (el: Element, type: string) =>
   el.dispatchEvent(
-    new PointerEvent(type, { bubbles: true, pointerId: 7, button: 0, pointerType: 'mouse' }),
+    new PointerEvent(type, {
+      bubbles: true,
+      pointerId: 7,
+      button: 0,
+      buttons: type === 'pointerup' ? 0 : 1,
+      pointerType: 'mouse',
+    }),
   )
 const loaded = async () => {
   await vi.waitFor(() => import('../src/composables/checkDrag'))

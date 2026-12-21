@@ -5,6 +5,7 @@ import { render } from 'vitest-browser-vue'
 import CheckboxFixture from './fixtures/CheckboxFixture.vue'
 import Checkbox from '../src/components/Checkbox/Checkbox.vue'
 import { h, nextTick, ref, shallowRef } from 'vue'
+import { clickAndFocus } from './utils/keys'
 
 test('click toggles the boolean model; label click toggles it too', async () => {
   const screen = await render(CheckboxFixture, {})
@@ -152,7 +153,7 @@ test('Checkbox: a consumer @click fires once per toggle, with the MouseEvent', a
   await userEvent.click(screen.getByText('Subscribe'))
   expect(onClick).toHaveBeenCalledTimes(1)
   expect(onClick.mock.calls[0]![0]).toBeInstanceOf(MouseEvent)
-  await userEvent.click(screen.container.querySelector('input')!)
+  await clickAndFocus(screen.container.querySelector('input')!)
   expect(onClick).toHaveBeenCalledTimes(2)
   await userEvent.keyboard(' ')
   expect(onClick).toHaveBeenCalledTimes(3)
@@ -184,7 +185,13 @@ test('dragging across boxes that share a name ticks them; going back undoes; the
   const inputs = [...screen.container.querySelectorAll<HTMLInputElement>('input')]
   const at = (el: Element, type: string) =>
     el.dispatchEvent(
-      new PointerEvent(type, { bubbles: true, pointerId: 41, button: 0, pointerType: 'mouse' }),
+      new PointerEvent(type, {
+        bubbles: true,
+        pointerId: 41,
+        button: 0,
+        buttons: type === 'pointerup' ? 0 : 1,
+        pointerType: 'mouse',
+      }),
     )
   at(inputs[0]!, 'pointerdown')
   // The first press on a named box loads the drag code.

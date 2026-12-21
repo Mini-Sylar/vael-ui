@@ -267,10 +267,10 @@ const triggerElRef = computed<HTMLElement | null>(() => {
 })
 // openOnTriggerHover on a `triggerEl` of yours: its events, and a swap to one under the pointer is an enter.
 const HOVER_EVENTS = ['pointerenter', 'pointerleave', 'focusin', 'focusout'] as const
-// Set up only on a Popover with openOnTriggerHover: a closed one costs nothing more.
-if (props.openOnTriggerHover)
+// Set up only with a `triggerEl` or openOnTriggerHover: a plain Popover costs nothing more.
+if (props.openOnTriggerHover || props.triggerEl !== undefined)
   watch(
-    () => (props.triggerEl !== undefined ? triggerElRef.value : null),
+    () => (props.openOnTriggerHover && props.triggerEl !== undefined ? triggerElRef.value : null),
     (el, _, onCleanup) => {
       if (!el) return
       for (const type of HOVER_EVENTS) el.addEventListener(type, onHover)

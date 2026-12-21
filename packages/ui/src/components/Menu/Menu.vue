@@ -264,7 +264,9 @@ const triggerElRef = computed<HTMLElement | null>(() =>
 // A text field as `triggerEl` keeps focus and drives the menu: an Input's or Textarea's own
 // field, or an input, a textarea or an editable element you pass.
 const EDITABLE = 'input, textarea, [contenteditable]:not([contenteditable="false"])'
-const drivesByField = props.triggerEl !== undefined && !isVirtualElement(props.triggerEl)
+// `trigger` alone counts: the field's ref may still be undefined on the first render.
+const drivesByField =
+  !!props.trigger || (props.triggerEl !== undefined && !isVirtualElement(props.triggerEl))
 const fieldEl = computed<HTMLElement | null>(() => {
   const ref = props.triggerEl as { inputEl?: unknown; textareaEl?: unknown } | null | undefined
   if (!ref || isVirtualElement(ref)) return null
