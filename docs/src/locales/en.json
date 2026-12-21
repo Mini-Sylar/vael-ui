@@ -886,7 +886,7 @@
     "Stepper": "A sequence of steps that shows progress and lets people move between them. Use it for checkouts, sign-up flows and setup wizards.",
     "Breadcrumb": "A trail of links from the top of the site down to the current page. Use it on pages deep in a hierarchy.",
     "AvatarGroup": "Several avatars stacked into one overlapping row, with a count for the ones that don’t fit. Use it to show who belongs to a team, a chat or a document.",
-    "ScrollArea": "A scroll box with slim, themed scrollbars and faded edges, in one or both directions. Use it for panels and lists that scroll inside the page."
+    "ScrollArea": "A scroll box with slim, themed scrollbars and faded edges, in one or both directions. Use it for panels and lists that scroll inside the page. Scrolling stops at its ends instead of moving the page behind it, but only while it has something to scroll."
   },
   "pageNotes": {
     "Resizable": "This site’s sidebar is built with Resizable. Drag its right edge to try it.",

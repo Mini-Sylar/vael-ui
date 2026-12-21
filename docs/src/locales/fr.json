@@ -351,7 +351,7 @@
     "Stepper": "Une suite d'étapes qui montre la progression et permet de passer de l'une à l'autre. Utilisez-le pour les paiements, les inscriptions et les assistants de configuration.",
     "Breadcrumb": "Une piste de liens du haut du site jusqu'à la page actuelle. Utilisez-la sur les pages situées profondément dans une hiérarchie.",
     "AvatarGroup": "Plusieurs avatars empilés sur une ligne qui se chevauche, avec un compteur pour ceux qui ne tiennent pas. Utilisez-le pour montrer qui fait partie d'une équipe, d'une discussion ou d'un document.",
-    "ScrollArea": "Une zone défilante aux barres fines et thématisées, aux bords estompés, dans un ou deux sens. Utilisez-la pour les panneaux et les listes qui défilent dans la page."
+    "ScrollArea": "Une zone défilante aux barres fines et thématisées, aux bords estompés, dans un ou deux sens. Utilisez-la pour les panneaux et les listes qui défilent dans la page. Le défilement s’arrête à ses extrémités au lieu d’entraîner la page derrière, mais seulement tant qu’il y a quelque chose à faire défiler."
   },
   "globalSetup": {
     "allTogetherIntro": "Montez les quatre une seule fois, dans le template racine de votre app. Sans <code>ConfigProvider</code> :",

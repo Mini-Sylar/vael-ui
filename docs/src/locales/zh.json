@@ -162,7 +162,7 @@
     "Stepper": "展示进度并允许在步骤之间切换的步骤序列。用于结账、注册流程和设置向导。",
     "Breadcrumb": "从网站顶层到当前页面的一串链接。用于层级较深的页面。",
     "AvatarGroup": "把多个头像重叠排成一行，放不下的显示为数量。用于展示团队、聊天或文档的成员。",
-    "ScrollArea": "带主题化细滚动条和渐隐边缘的滚动区域，支持单向或双向。用于在页面内滚动的面板和列表。"
+    "ScrollArea": "带主题化细滚动条和渐隐边缘的滚动区域，支持单向或双向。用于在页面内滚动的面板和列表。滚动到两端时会停住，不会带动后面的页面，但仅在内容可滚动时如此。"
   },
   "gettingStarted": {
     "darkModeIntro": "深色模式完全由 CSS 实现。它跟随 <code>&lt;html data-theme=\"dark\"&gt;</code>，未设置时回退到 <code>prefers-color-scheme</code>。vael-ui 不提供切换开关，但 <code>useColorScheme()</code> 会跟踪系统设置的变化，并通过你传入的 <code>persist</code> 选项保存选择：",

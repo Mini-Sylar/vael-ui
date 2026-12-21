@@ -162,7 +162,7 @@
     "Stepper": "Uma sequência de etapas que mostra o progresso e permite navegar entre elas. Use-o para checkouts, fluxos de cadastro e assistentes de configuração.",
     "Breadcrumb": "Uma trilha de links do topo do site até a página atual. Use-o em páginas profundas de uma hierarquia.",
     "AvatarGroup": "Vários avatares empilhados em uma linha sobreposta, com um contador para os que não cabem. Use-o para mostrar quem faz parte de uma equipe, um chat ou um documento.",
-    "ScrollArea": "Uma área de rolagem com barras finas no estilo do tema e bordas esmaecidas, em uma ou nas duas direções. Use-a para painéis e listas que rolam dentro da página."
+    "ScrollArea": "Uma área de rolagem com barras finas no estilo do tema e bordas esmaecidas, em uma ou nas duas direções. Use-a para painéis e listas que rolam dentro da página. A rolagem para nas extremidades em vez de mover a página atrás, mas só enquanto houver algo para rolar."
   },
   "gettingStarted": {
     "darkModeIntro": "O modo escuro é só CSS. Ele segue <code>&lt;html data-theme=\"dark\"&gt;</code> e, na falta dele, usa <code>prefers-color-scheme</code>. O vael-ui não inclui nenhum seletor de tema, mas <code>useColorScheme()</code> acompanha as mudanças na preferência do sistema e salva a escolha pela opção <code>persist</code> que você passar:",
