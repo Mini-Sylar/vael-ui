@@ -202,7 +202,7 @@ const lineStyle = computed(() => {
   if (opensLines.value) {
     // From under its chevron down to its first child's elbow, through the gap below.
     at.push(`${lineX(props.depth)} 100%`)
-    size.push(`${LINE_WIDTH} calc(var(--ui-tree-line-mid) + var(--ui-tree-line-below) - 0.625rem)`)
+    size.push(`${LINE_WIDTH} calc(var(--tree-line-mid) + var(--tree-line-below) - 0.625rem)`)
   }
   if (!at.length) return undefined
   return {

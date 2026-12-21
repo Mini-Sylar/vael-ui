@@ -425,7 +425,7 @@ const rawProps = withDefaults(
         filter: UiPartValue
         list: UiPartValue
         node: UiPartValue
-        /** With `showLines`, the lines in each row, as Tree's `line` part. */
+        /** With `showLines`, the lines, as Tree's `line` part. */
         line: UiPartValue
         empty: UiPartValue
         footer: UiPartValue

@@ -22,7 +22,7 @@
     flex: 1 1 auto;
     min-block-size: 0;
     min-inline-size: 0;
-    /* Per-level sticky offset (depth * this) — row height + its trailing gap. */
+    /* `--ui-tree-row-height` is a row's height with its gap: stuck rows stack by it, and a first child's line reaches up by half. */
     --ui-tree-row-height: 2.0625rem;
   }
   .ui-tree-filter {
@@ -110,6 +110,7 @@
     gap: 0.375rem;
     inline-size: 100%;
     min-inline-size: 0;
+    /* `--ui-tree-indent` is the step each level moves in. */
     padding-inline-start: calc(0.375rem + var(--ui-tree-depth, 0) * var(--ui-tree-indent, 1.25rem));
     padding-inline-end: 0.625rem;
     padding-block: 0.375rem;
@@ -165,18 +166,18 @@
   }
   /* indent="row": the row starts at its node, so its hover and selection do too. */
   .ui-tree-root[data-indent='row'] .ui-tree-row {
-    --ui-tree-row-shift: calc(var(--ui-tree-depth, 0) * var(--ui-tree-indent, 1.25rem));
-    inline-size: calc(100% - var(--ui-tree-row-shift));
-    margin-inline-start: var(--ui-tree-row-shift);
+    --tree-row-shift: calc(var(--ui-tree-depth, 0) * var(--ui-tree-indent, 1.25rem));
+    inline-size: calc(100% - var(--tree-row-shift));
+    margin-inline-start: var(--tree-row-shift);
     padding-inline-start: 0.375rem;
   }
   /* A stuck row fills its indent too, so rows passing under it don't show there. */
   .ui-tree-root[data-indent='row'] .ui-tree-row--sticky:is([data-stuck], [data-tree-pinned]) {
-    box-shadow: calc(-1 * var(--ui-tree-row-shift)) 0 var(--ui-surface);
+    box-shadow: calc(-1 * var(--tree-row-shift)) 0 var(--ui-surface);
   }
   .ui-tree-root[data-indent='row']
     .ui-tree-row--sticky:is([data-stuck], [data-tree-pinned]):dir(rtl) {
-    box-shadow: var(--ui-tree-row-shift) 0 var(--ui-surface);
+    box-shadow: var(--tree-row-shift) 0 var(--ui-surface);
   }
   /* Quiet permanent tint for current value. */
   .ui-tree-row--selected {
@@ -415,10 +416,15 @@
   .ui-tree-root[data-lines] .ui-tree-row {
     position: relative;
   }
+  /* `--ui-tree-line-color` recolours the lines. */
+  /* `--ui-tree-line-width` sets the lines' thickness. */
+  /* `--ui-tree-line-radius` rounds the last child's corner. */
+  /* `--ui-tree-line-start` is where a top-level row's chevron centre sits, for rows laid out your own way. */
+  /* `--ui-tree-line-reach` is how far each arm runs into its row, for rows laid out your own way. */
   .ui-tree-line,
   .ui-tree-line-run {
     /* On a whole pixel, so a mirrored box and a plain one round it alike. */
-    --ui-tree-line-x: calc(
+    --tree-line-x: calc(
       var(--ui-tree-line-start, 0.875rem) + (var(--ui-tree-depth, 0) - 1) *
         var(--ui-tree-indent, 1.25rem)
     );
@@ -427,31 +433,31 @@
   }
   .ui-tree-line-run {
     inset-block: 0 -0.0625rem;
-    inset-inline-start: var(--ui-tree-line-x);
+    inset-inline-start: var(--tree-line-x);
     inline-size: var(--ui-tree-line-width, 1px);
     background: var(--ui-tree-line-color, var(--ui-border-strong));
   }
   .ui-tree-line {
-    --ui-tree-line-above: 0px;
-    --ui-tree-line-below: 0px;
+    --tree-line-above: 0px;
+    --tree-line-below: 0px;
     /* The row's middle, from the line box's top. */
-    --ui-tree-line-mid: calc(
-      var(--ui-tree-line-above) + (100% - var(--ui-tree-line-above) - var(--ui-tree-line-below)) / 2
+    --tree-line-mid: calc(
+      var(--tree-line-above) + (100% - var(--tree-line-above) - var(--tree-line-below)) / 2
     );
-    inset: calc(-1 * var(--ui-tree-line-above)) 0 calc(-1 * var(--ui-tree-line-below));
+    inset: calc(-1 * var(--tree-line-above)) 0 calc(-1 * var(--tree-line-below));
     /* Back to the list's edge when the row is indented from outside, so the lines stay put. */
-    inset-inline-start: calc(-1 * var(--ui-tree-row-shift, 0px));
+    inset-inline-start: calc(-1 * var(--tree-row-shift, 0px));
     background-repeat: no-repeat;
   }
   /* Up through the gap and the parent row's lower half, to under its chevron. */
   .ui-tree-line[data-first]:not([data-flat]) {
-    --ui-tree-line-above: calc((var(--ui-tree-row-height, 2.0625rem) + 0.0625rem) / 2 - 0.625rem);
+    --tree-line-above: calc((var(--ui-tree-row-height, 2.0625rem) + 0.0625rem) / 2 - 0.625rem);
   }
   .ui-tree-line[data-flat]:not([data-first]) {
-    --ui-tree-line-above: 0.0625rem;
+    --tree-line-above: 0.0625rem;
   }
   .ui-tree-line[data-flat][data-open] {
-    --ui-tree-line-below: 0.0625rem;
+    --tree-line-below: 0.0625rem;
   }
   .ui-tree-line:dir(rtl) {
     scale: -1 1;
@@ -461,7 +467,7 @@
     content: '';
     position: absolute;
     top: 0;
-    left: var(--ui-tree-line-x);
+    left: var(--tree-line-x);
     inline-size: var(--ui-tree-line-reach, calc(var(--ui-tree-indent, 1.25rem) - 0.625rem));
     border-color: var(--ui-tree-line-color, var(--ui-border-strong));
     border-style: solid;
@@ -477,7 +483,7 @@
   /* A sibling below: down to the row's middle, where the run takes over (flat: on through). */
   .ui-tree-line[data-elbow='mid']::before {
     inline-size: 0;
-    block-size: var(--ui-tree-line-above);
+    block-size: var(--tree-line-above);
     border-left-width: var(--ui-tree-line-width, 1px);
   }
   .ui-tree-line[data-elbow='mid'][data-flat]::before {
@@ -485,13 +491,13 @@
   }
   /* From the far side of the line down, so the two never overlap. */
   .ui-tree-line[data-elbow='mid']::after {
-    top: calc(var(--ui-tree-line-mid) - var(--ui-tree-line-width, 1px) / 2);
-    left: calc(var(--ui-tree-line-x) + var(--ui-tree-line-width, 1px));
+    top: calc(var(--tree-line-mid) - var(--ui-tree-line-width, 1px) / 2);
+    left: calc(var(--tree-line-x) + var(--ui-tree-line-width, 1px));
     border-top-width: var(--ui-tree-line-width, 1px);
   }
   /* The last: down and round into the row. */
   .ui-tree-line[data-elbow='last']::before {
-    block-size: calc(var(--ui-tree-line-mid) + var(--ui-tree-line-width, 1px) / 2);
+    block-size: calc(var(--tree-line-mid) + var(--ui-tree-line-width, 1px) / 2);
     border-left-width: var(--ui-tree-line-width, 1px);
     border-bottom-width: var(--ui-tree-line-width, 1px);
     border-bottom-left-radius: var(--ui-tree-line-radius, 0.375rem);
@@ -517,7 +523,7 @@
     position: absolute;
     inset-inline: calc(
         0.375rem + var(--ui-tree-depth, 0) * var(--ui-tree-indent, 1.25rem) -
-          var(--ui-tree-row-shift, 0px)
+          var(--tree-row-shift, 0px)
       )
       0.25rem;
     block-size: 2px;

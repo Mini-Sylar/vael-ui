@@ -438,10 +438,8 @@ const rawProps = withDefaults(
         chevron: UiPartValue
         label: UiPartValue
         /**
-         * With `showLines`, the lines in each row: one box over the row, its elbow drawn in CSS.
-         * Set `--ui-tree-line-color`, `--ui-tree-line-width`, `--ui-tree-line-radius` here, and
-         * `--ui-tree-line-start` (where a top-level row's chevron centre sits) and
-         * `--ui-tree-line-reach` (the elbow's arm) for rows laid out your own way.
+         * With `showLines`, the lines: each row's elbow, and the trunk past a folder's rows. Their
+         * colour, width and shape are Tree's `--ui-tree-line-*` variables.
          */
         line: UiPartValue
         /** The search icon at the start of the filter box. */
