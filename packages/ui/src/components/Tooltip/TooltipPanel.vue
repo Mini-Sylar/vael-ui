@@ -46,6 +46,7 @@ import { BaseTransition, computed, inject, useAttrs, useId, useTemplateRef, watc
 import { transitionProps } from '../../motion/transitionProps'
 import { useAttrListeners } from '../../composables/forwardedListeners'
 import { elementOf } from '../../composables/dom'
+import { isVirtualElement } from '../../composables/useFloatingPosition'
 import { repeatsName, setDescribedBy, useTooltip } from '../../composables/useTooltip'
 import { useTooltipMotion } from '../../composables/useTooltipMotion'
 import type { TooltipOpenChangeDetails } from '../../composables/useTooltip'
@@ -90,7 +91,12 @@ defineSlots<{
 }>()
 
 // The shell resolves the trigger, from its slot or its prop.
-const triggerElRef = computed<HTMLElement | null>(() => elementOf(props.triggerEl) ?? null)
+const triggerElRef = computed<HTMLElement | null>(() =>
+  isVirtualElement(props.triggerEl) ? null : (elementOf(props.triggerEl) ?? null),
+)
+const referenceRef = computed(() =>
+  isVirtualElement(props.triggerEl) ? props.triggerEl : triggerElRef.value,
+)
 
 const positionerEl = useTemplateRef<HTMLElement>('positioner')
 const panelEl = useTemplateRef<HTMLElement>('panel')
@@ -126,6 +132,7 @@ const {
   replay,
 } = useTooltip(open, {
   triggerEl: triggerElRef,
+  referenceEl: referenceRef,
   positionerEl,
   side: () => props.side,
   align: () => props.align,

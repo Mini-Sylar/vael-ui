@@ -11,9 +11,31 @@ export type Align = 'start' | 'center' | 'end'
 /** A rect to anchor to instead of an element, such as the caret. `contextElement` is the element it sits in. */
 export type { VirtualElement }
 
+/** @internal A rect to open at, not an element to wire, focus or return to. */
+export const isVirtualElement = (ref: unknown): ref is VirtualElement =>
+  !!ref &&
+  typeof ref === 'object' &&
+  !(ref instanceof HTMLElement) &&
+  typeof (ref as VirtualElement).getBoundingClientRect === 'function'
+
+// A Range has no `contextElement`: it gets the element it sits in, so scrolls in there move it.
+const withContext = (reference: HTMLElement | VirtualElement): HTMLElement | VirtualElement => {
+  if (reference instanceof Element || reference.contextElement) return reference
+  if (typeof Range === 'undefined' || !(reference instanceof Range)) return reference
+  const node = reference.commonAncestorContainer
+  const contextElement = node instanceof Element ? node : (node.parentElement ?? undefined)
+  return {
+    getBoundingClientRect: () => reference.getBoundingClientRect(),
+    getClientRects: () => reference.getClientRects(),
+    contextElement,
+  }
+}
+
 // The element a reference sits in: itself, or a virtual one's `contextElement`.
-const contextOf = (reference: HTMLElement | VirtualElement): Element | undefined =>
-  reference instanceof Element ? reference : reference.contextElement
+const contextOf = (reference: HTMLElement | VirtualElement): Element | undefined => {
+  const anchor = withContext(reference)
+  return anchor instanceof Element ? anchor : anchor.contextElement
+}
 
 type FloatingUi = typeof import('./floatingKit')
 // Floating UI loads apart: only an open panel is placed, and it stays hidden until placed.
@@ -110,7 +132,7 @@ export function useFloatingPosition(options: UseFloatingPositionOptions) {
     const resting =
       reference instanceof Element
         ? { getBoundingClientRect: () => restingRect(reference), contextElement: reference }
-        : reference
+        : withContext(reference)
     const result = await kit.place(resting, floating, options, maxHeight, size)
     // A newer call already started (or the scope was disposed and `update` will never be called
     // again) — this result is stale, discard it rather than clobber a more current position.
@@ -166,8 +188,9 @@ export function useFloatingPosition(options: UseFloatingPositionOptions) {
         if (!optionsWatched) watchOptions()
         // Opened before the positioning code arrived: placed as soon as it does, hidden till then.
         const start = ({ autoUpdate, watchSurroundings }: FloatingUi) => {
-          stopAutoUpdate = autoUpdate(reference, floating, update)
-          stopWatching = watchSurroundings(reference, scrolledAwayBy, update)
+          const anchor = withContext(reference)
+          stopAutoUpdate = autoUpdate(anchor, floating, update)
+          stopWatching = watchSurroundings(anchor, scrolledAwayBy, update)
         }
         if (floatingUi) start(floatingUi)
         else {

@@ -2,7 +2,7 @@ import { onScopeDispose, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import type { Side } from '@floating-ui/dom'
 import { useFloatingPosition } from './useFloatingPosition'
-import type { Align } from './useFloatingPosition'
+import type { Align, VirtualElement } from './useFloatingPosition'
 import type { ElRef } from './dom'
 import { useCloseGuard } from './useCloseGuard'
 import type { BeforeClose } from '../motion/types'
@@ -73,6 +73,8 @@ export function __resetTooltipWarmth() {
 
 export interface UseTooltipOptions {
   triggerEl: ElRef<HTMLElement | null>
+  /** Where it's placed, when that isn't `triggerEl`: a rect to open at. */
+  referenceEl?: ElRef<HTMLElement | VirtualElement | null>
   positionerEl: ElRef<HTMLElement | null>
   side?: MaybeRefOrGetter<Side>
   align?: MaybeRefOrGetter<Align>
@@ -102,7 +104,7 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
     placement,
     transformOrigin,
   } = useFloatingPosition({
-    referenceEl: options.triggerEl,
+    referenceEl: options.referenceEl ?? options.triggerEl,
     floatingEl: options.positionerEl,
     active: open,
     side: () => toValue(options.side) ?? 'top',

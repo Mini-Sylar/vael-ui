@@ -9,3 +9,6 @@ export const HOLD_ID = 'ui-held'
 /** Unseen until the returned animation is cancelled. */
 export const holdUnseen = (el: Element): Animation =>
   el.animate([{ opacity: 0 }, { opacity: 0 }], { id: HOLD_ID, duration: 1, fill: 'forwards' })
+
+/** @internal On a panel that eases its size: until this time (`performance.now()`), a content change resizes it at once. */
+export const SNAP_ATTR = 'data-ui-size-snap'

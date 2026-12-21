@@ -208,6 +208,7 @@ import {
   computed,
   nextTick,
   onScopeDispose,
+  provide,
   shallowRef,
   useId,
   useSlots,
@@ -218,7 +219,8 @@ import type { ComputedRef } from 'vue'
 import Popover from '../Popover/Popover.vue'
 import type { PopoverExposed } from '../Popover/popoverTypes'
 import TourSpotlight from './TourSpotlight.vue'
-import { glideOf, timingOf } from '../../composables/tourGlide'
+import { timingOf } from '../../composables/tourGlide'
+import { anchorGlideKey } from '../../composables/anchorGlide'
 import { useMotionStyle } from '../../motion/context'
 import { useTour } from '../../composables/useTour'
 import {
@@ -228,7 +230,6 @@ import {
   opener,
   useDOMTarget,
   prefersReducedMotion,
-  restingRect,
 } from '../../composables/dom'
 import { useScrollLock } from '../../composables/useScrollLock'
 import { useInert } from '../../composables/useInert'
@@ -547,6 +548,8 @@ function waitUntilVisible(el: HTMLElement): Promise<void> {
 // a beat behind instead of tracking 1:1 like Popover's own (transition-free) top/left
 // already does — drop it for exactly the span a same-target-change scroll is in flight.
 const isScrolling = shallowRef(false)
+// The callout's glide between steps is Popover's, on the spotlight's timing.
+provide(anchorGlideKey, { timing: glideTiming, still: isScrolling })
 watch(
   [shown, targetEl],
   async ([isOpen, el]) => {
@@ -709,89 +712,6 @@ const contentParts = computed(() => {
     progress: resolveUiPart(cx, ui?.progress, 'ui-tour-progress'),
     actions: resolveUiPart(cx, ui?.actions, 'ui-tour-actions'),
   }
-})
-// Between steps the callout travels with the spotlight. A FLIP, not a top/left transition: above
-// its target the callout pins its bottom edge instead, and `top: auto` doesn't animate.
-const GLIDE_ID = 'ui-tour-glide'
-let glideObserver: MutationObserver | undefined
-let glideTimer: ReturnType<typeof setTimeout> | undefined
-function stopGlide() {
-  glideObserver?.disconnect()
-  glideObserver = undefined
-  clearTimeout(glideTimer)
-}
-// Only once the callout has been placed in this session. Reopening a finished tour shows the last
-// step's target for a tick before resetting to the first; gliding then started from the
-// positioner's unplaced 0,0, so the callout swept in from the corner.
-let placed = false
-let placeFrame: number | undefined
-watch(
-  [shown, targetEl],
-  ([isOpen, el]) => {
-    if (!isOpen) {
-      placed = false
-      stopGlide()
-      if (placeFrame !== undefined) cancelAnimationFrame(placeFrame)
-      placeFrame = undefined
-      return
-    }
-    if (!el || placed || placeFrame !== undefined) return
-    placeFrame = requestAnimationFrame(() => {
-      placeFrame = undefined
-      if (shown.value) placed = true
-    })
-  },
-  // Mounted already open: placed too, so the first step change glides.
-  { flush: 'post', immediate: true },
-)
-
-watch(targetEl, (next, previous) => {
-  const el = popover.value?.positionerEl as HTMLElement | null | undefined
-  if (!el || !next || !previous || !open.value || !props.motion || !placed) return
-  if (prefersReducedMotion()) return
-  stopGlide()
-  const a = previous.getBoundingClientRect()
-  const b = restingRect(next)
-  const box = container.value?.getBoundingClientRect()
-  const { duration: ms, easing } = glideOf(
-    el,
-    glideTiming.value,
-    Math.hypot(b.x + b.width / 2 - a.x - a.width / 2, b.y + b.height / 2 - a.y - a.height / 2),
-    box ? Math.hypot(box.width, box.height) : Math.hypot(innerWidth, innerHeight),
-  )
-  // Where it was seen as the step changed (a glide on its way included): this step's glide
-  // starts there.
-  const start = el.getBoundingClientRect()
-  const origin = { x: start.x, y: start.y }
-  // When this step's glide began: its clock, kept apart from any animation that may have ended.
-  let startedAt: number | null = null
-  // Runs before the paint that would show the new spot. Placement writes the style again while the
-  // panel settles to the new content: each time, the same glide re-aims at the new spot from the
-  // same origin and carries on at the same moment, instead of starting over. A write after the
-  // glide's time is up (the page moving under a callout at rest) leaves it where it is.
-  glideObserver = new MutationObserver(() => {
-    const elapsed = startedAt === null ? 0 : performance.now() - startedAt
-    if (elapsed >= ms) return stopGlide()
-    // The last step's glide, if still going, hands over; this step's own keeps its clock.
-    for (const running of el.getAnimations()) if (running.id === GLIDE_ID) running.cancel()
-    startedAt ??= performance.now()
-    const layout = el.getBoundingClientRect()
-    const dx = origin.x - layout.x
-    const dy = origin.y - layout.y
-    if (isScrolling.value || (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5)) return
-    const glide = el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], {
-      duration: ms,
-      easing,
-    })
-    glide.id = GLIDE_ID
-    glide.currentTime = elapsed
-  })
-  glideObserver.observe(el, { attributes: true, attributeFilter: ['style'] })
-  glideTimer = setTimeout(stopGlide, ms + 100)
-})
-onScopeDispose(() => {
-  stopGlide()
-  if (placeFrame !== undefined) cancelAnimationFrame(placeFrame)
 })
 const positionerUi = computed<UiPartValue>(() =>
   withZIndex(resolveUiPart(cx, themedUi()?.positioner, 'ui-tour-positioner'), panelZIndex.value),

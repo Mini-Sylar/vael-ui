@@ -70,7 +70,11 @@ import {
   withoutModel,
 } from '../../composables/dom'
 import { useOwnerScope, useRootScope } from '../../composables/ownerScope'
-import { HIDDEN_STYLE, loadFloatingUi } from '../../composables/useFloatingPosition'
+import {
+  HIDDEN_STYLE,
+  isVirtualElement,
+  loadFloatingUi,
+} from '../../composables/useFloatingPosition'
 import { loadPopoverHover } from '../../composables/lazyParts'
 import type { PopoverHover } from '../../composables/popoverHover'
 import type { MotionPhase, MotionRef, PopoverMotion } from '../../motion/types'
@@ -202,7 +206,13 @@ let hoverReady: Promise<unknown> | undefined
 const loadHover = () =>
   (hoverReady ??= loadPopoverHover().then(
     (kit) =>
-      (hover = kit.createPopoverHover(open, props, requestClose, triggerWrapper, positionerEl)),
+      (hover = kit.createPopoverHover(
+        open,
+        props,
+        requestClose,
+        computed(() => (props.triggerEl !== undefined ? triggerElRef.value : triggerWrapper.value)),
+        positionerEl,
+      )),
   ))
 if (props.openOnTriggerHover) loadHover()
 // Events from before it arrived replay in order once it has.
@@ -248,10 +258,29 @@ const resolvedWrapperEl = computed(() => {
 // The popover finds and wires its own `#trigger`: on a click, a hover, or both.
 const wrapsTrigger = () => props.openOnTriggerClick || props.openOnTriggerHover
 const triggerElRef = computed<HTMLElement | null>(() => {
-  if (props.triggerEl !== undefined) return elementOf(props.triggerEl, 'Popover triggerEl')
+  if (props.triggerEl !== undefined)
+    return isVirtualElement(props.triggerEl)
+      ? null
+      : elementOf(props.triggerEl, 'Popover triggerEl')
   if (wrapsTrigger()) return elementOf(slotTriggerEl.value) ?? resolvedWrapperEl.value
   return elementOf(slotTriggerEl.value, 'Popover setTriggerEl')
 })
+// openOnTriggerHover on a `triggerEl` of yours: its events, and a swap to one under the pointer is an enter.
+const HOVER_EVENTS = ['pointerenter', 'pointerleave', 'focusin', 'focusout'] as const
+// Set up only on a Popover with openOnTriggerHover: a closed one costs nothing more.
+if (props.openOnTriggerHover)
+  watch(
+    () => (props.triggerEl !== undefined ? triggerElRef.value : null),
+    (el, _, onCleanup) => {
+      if (!el) return
+      for (const type of HOVER_EVENTS) el.addEventListener(type, onHover)
+      onCleanup(() => {
+        for (const type of HOVER_EVENTS) el.removeEventListener(type, onHover)
+      })
+      if (el.matches(':hover')) onHover(new PointerEvent('pointerenter'))
+    },
+    { immediate: true },
+  )
 // Where the ARIA state goes: the wrapper is searched directly, no layout needed.
 const ariaTriggerRoot = computed<HTMLElement | null>(() => {
   if (props.triggerEl !== undefined) return null

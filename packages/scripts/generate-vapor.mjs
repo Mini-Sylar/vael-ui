@@ -32,6 +32,8 @@ const SHARED_MODULES = new Set([
 // Stateless helpers each build may bundle on its own.
 const PER_BUILD_MODULES = new Set([
   'composables/vaporAttrs',
+  // Tour provides, Popover injects: always the same build's pair.
+  'composables/anchorGlide',
   'motion/transitionProps',
   'components/internal/statusIcons',
   'motion/ids',

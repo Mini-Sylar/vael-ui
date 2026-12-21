@@ -87,6 +87,7 @@ import './Popover.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
 import { BaseTransition, computed, inject, useAttrs, useTemplateRef, watch } from 'vue'
+import { isVirtualElement } from '../../composables/useFloatingPosition'
 import { transitionProps } from '../../motion/transitionProps'
 import { useAttrListeners } from '../../composables/forwardedListeners'
 import type { Ref, StyleValue } from 'vue'
@@ -101,6 +102,8 @@ import { vScrollMask } from '../../directives/vScrollMask'
 import { useComponentMotion } from '../../motion/useComponentMotion'
 import { loadSurface } from '../../composables/lazyParts'
 import { whenPlaced } from '../../composables/useSelectPanelMotion'
+import { useAnchorGlide } from '../../composables/anchorGlide'
+import { timingOf } from '../../composables/tourGlide'
 import type { MotionPhase, MotionRef, PopoverMotion } from '../../motion/types'
 
 defineOptions({ inheritAttrs: false })
@@ -297,6 +300,15 @@ useOwnerScope(
 const container = computed(() => props.scopeEl ?? null)
 // teleportTo has no default of its own, so an explicit teleportTo="body" is still
 // distinguishable from never setting it, and can win over container either way.
+// An anchor element changing while it shows: it travels there.
+useAnchorGlide({
+  positioner: () => positionerEl.value,
+  anchor: () => triggerElRef.value,
+  open: () => open.value,
+  off: () => motion.resolved.value.off,
+  timing: () => timingOf(props.motion),
+  bounds: () => container.value,
+})
 const teleportTarget = computed<string | HTMLElement>(
   () => props.teleportTo || container.value || 'body',
 )
@@ -314,6 +326,10 @@ const {
 } = usePopover(open, {
   tabIntoPanel: true,
   triggerEl: triggerElRef,
+  // A rect you passed places it; there's no element to wire or return focus to.
+  referenceEl: computed(() =>
+    isVirtualElement(props.triggerEl) ? props.triggerEl : triggerElRef.value,
+  ),
   positionerEl,
   side: () => props.side,
   align: () => props.align,

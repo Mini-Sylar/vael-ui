@@ -485,7 +485,7 @@ test('restarting a tour lands the callout on the first step instead of gliding i
   let polling = true
   const poll = () => {
     const positioner = document.querySelector('.ui-popover-positioner')
-    if (positioner?.getAnimations().some((a) => a.id === 'ui-tour-glide'))
+    if (positioner?.getAnimations().some((a) => a.id === 'ui-anchor-glide'))
       glided.push(screen.getByTestId('step-index').element().textContent ?? '')
     if (polling) requestAnimationFrame(poll)
   }
@@ -544,7 +544,7 @@ test('the callout glides to a step on another side of its target instead of jump
 
   await page.getByRole('button', { name: 'Next' }).click()
   await expect.element(page.getByText('Above')).toBeVisible()
-  const gliding = () => positioner.getAnimations().some((a) => a.id === 'ui-tour-glide')
+  const gliding = () => positioner.getAnimations().some((a) => a.id === 'ui-anchor-glide')
   await vi.waitFor(() => expect(gliding()).toBe(true))
   await vi.waitFor(() => expect(gliding()).toBe(false))
   sampling = false

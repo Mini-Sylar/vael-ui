@@ -146,7 +146,7 @@ test('the callout’s glide takes the same timing', async () => {
   const positioner = tour.value!.positionerEl as HTMLElement
   await page.getByRole('button', { name: 'Next' }).click()
   await expect.element(page.getByText('Timing B')).toBeVisible()
-  const glide = () => positioner.getAnimations().find((a) => a.id === 'ui-tour-glide')
+  const glide = () => positioner.getAnimations().find((a) => a.id === 'ui-anchor-glide')
   await vi.waitFor(() => expect(glide()).toBeDefined())
   const timing = glide()!.effect!.getTiming()
   expect(timing.duration).toBe(800)
@@ -158,7 +158,7 @@ test('the callout keeps the built-in glide when unset', async () => {
   const positioner = tour.value!.positionerEl as HTMLElement
   await page.getByRole('button', { name: 'Next' }).click()
   await expect.element(page.getByText('Timing B')).toBeVisible()
-  const glide = () => positioner.getAnimations().find((a) => a.id === 'ui-tour-glide')
+  const glide = () => positioner.getAnimations().find((a) => a.id === 'ui-anchor-glide')
   await vi.waitFor(() => expect(glide()).toBeDefined())
   const timing = glide()!.effect!.getTiming()
   expect(timing.duration).toBeGreaterThanOrEqual(220)
@@ -197,7 +197,7 @@ test('mounted already open, the first Next glides the callout too', async () => 
   await page.getByRole('button', { name: 'Next' }).click()
   await expect.element(page.getByText('Timing B')).toBeVisible()
   await vi.waitFor(() =>
-    expect(positioner.getAnimations().some((a) => a.id === 'ui-tour-glide')).toBe(true),
+    expect(positioner.getAnimations().some((a) => a.id === 'ui-anchor-glide')).toBe(true),
   )
 })
 
@@ -250,7 +250,7 @@ test('a placement write after the glide has ended leaves the callout at rest', a
   const positioner = tour.value!.positionerEl as HTMLElement
   await page.getByRole('button', { name: 'Next' }).click()
   await expect.element(page.getByText('Timing B')).toBeVisible()
-  const glide = () => positioner.getAnimations().find((a) => a.id === 'ui-tour-glide')
+  const glide = () => positioner.getAnimations().find((a) => a.id === 'ui-anchor-glide')
   await vi.waitFor(() => expect(glide()).toBeDefined())
   await vi.waitFor(() => expect(glide()).toBeUndefined())
   const rest = positioner.getBoundingClientRect()
@@ -266,7 +266,7 @@ test('a placement write mid-glide carries on from where the glide is, not from i
   const { tour } = await renderTour({ motion: { duration: 600, easing: 'linear' } })
   const positioner = tour.value!.positionerEl as HTMLElement
   await page.getByRole('button', { name: 'Next' }).click()
-  const glide = () => positioner.getAnimations().find((a) => a.id === 'ui-tour-glide')
+  const glide = () => positioner.getAnimations().find((a) => a.id === 'ui-anchor-glide')
   await vi.waitFor(() => expect(glide()).toBeDefined())
   await new Promise((resolve) => setTimeout(resolve, 300))
   positioner.style.setProperty('--mid-write', '1')

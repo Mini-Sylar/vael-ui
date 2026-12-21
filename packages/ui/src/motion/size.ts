@@ -3,7 +3,7 @@ import { pageHidden, prefersReducedMotion } from '../composables/dom'
 import { motionOffAt } from './styleHolder'
 import { resolveTiming } from './timing'
 import type { MotionTiming } from './types'
-import { LAYOUT_ID } from './ids'
+import { LAYOUT_ID, SNAP_ATTR } from './ids'
 
 const SIZE_ID = 'ui-size'
 
@@ -154,6 +154,14 @@ export function followSize(
   }
 
   function play(from: Box, to: Box) {
+    // Marked to snap (a panel gliding to a new anchor): its new size lands at once.
+    if (performance.now() < Number(el.getAttribute(SNAP_ATTR))) {
+      running?.cancel()
+      running = undefined
+      unpin()
+      target = to
+      return
+    }
     const { easing, duration } = resolveTiming(el, timing() ?? {}, undefined)
     running?.cancel()
     target = to
