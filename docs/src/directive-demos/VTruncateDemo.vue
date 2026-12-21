@@ -24,6 +24,25 @@
       </figure>
 
       <figure>
+        <nav class="tasks" aria-label="Tasks">
+          <Button
+            v-for="task in tasks"
+            :key="task"
+            v-truncate.tooltip
+            block
+            variant="ghost"
+            :motion="false"
+            class="task"
+          >
+            {{ task }}
+          </Button>
+        </nav>
+        <figcaption>
+          <code>.tooltip</code>: point at a task, or Tab to it, to read it whole.
+        </figcaption>
+      </figure>
+
+      <figure>
         <!-- Tabs scroll rather than squeeze; a cap on each tab is what makes a label truncate. -->
         <Tabs
           v-model:active="scope"
@@ -64,6 +83,11 @@ const files = [
   'quarterly-report-final-v3.pdf',
   'brand-guidelines-2026-draft.fig',
   'customer-interviews-march.mp4',
+]
+const tasks = [
+  'Review the onboarding emails with Sam Taylor before Friday',
+  'Fix login',
+  'Move the billing settings into their own page and update every link to them',
 ]
 const scopes = ['Assigned and following', 'Created by me', 'Everything in the workspace']
 const scope = shallowRef(scopes[0]!)
@@ -119,6 +143,17 @@ figcaption code {
 }
 .tabs {
   max-inline-size: 100%;
+}
+.tasks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 0.25rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+}
+.task {
+  justify-content: start;
 }
 .download {
   max-inline-size: 100%;

@@ -4,6 +4,7 @@ import type { Directive, DirectiveBinding } from 'vue'
 import { prefersReducedMotion } from '../composables/dom'
 import { focusIsFromKeyboard } from '../composables/useFocusVisible'
 import { motionOffAt } from '../motion/styleHolder'
+import { TOOLTIP_ATTR, tooltipTargetListeners, tooltipTargets } from './vTooltip'
 // After the render, as vdom's `updated`: a `v-if` above stops this before a stale value is read.
 const POST = { flush: 'post' } as const
 
@@ -11,8 +12,8 @@ export interface TruncateOptions {
   /** `.middle`: how many characters stay after the ellipsis. Default: a file's extension and the 4
    * characters before it, or the last 8. */
   tail?: number
-  /** `.marquee`: px per second (default 60; `--ui-truncate-speed`). A slide that would take more
-   * than 4 seconds goes faster. */
+  /** `.marquee`: px per second (default 60; `--ui-truncate-speed`). It never goes faster: text
+   * that would take more than 4 seconds shows in the tooltip instead. */
   speed?: number
   /** `.marquee`: seconds before the slide starts (default 0.8; `--ui-truncate-delay`). */
   delay?: number
@@ -51,6 +52,7 @@ interface State {
   text: HTMLElement
   middle: boolean
   marquee: boolean
+  tooltip: boolean
   options: TruncateOptions
   resize: ResizeObserver
   mutations: MutationObserver
@@ -383,11 +385,29 @@ const easeOut = (t: number) => 1 - (1 - t) ** 3
 // Whole device pixels: a half pixel redraws every letter in another shape, which reads as jitter.
 const snap = (px: number) => Math.round(px * devicePixelRatio) / devicePixelRatio
 
-// Whether a slide may play now: it doesn't fit, motion is on, and it's on screen.
+// A slide never hurries: one that can't cross at its own speed within this shows the tooltip.
+const SLIDE_MAX_S = 4
+const speedOf = (state: State) =>
+  state.options.speed ?? readNumber(getComputedStyle(state.text), '--ui-truncate-speed', 60)
+// How much of the text is cut off, in px, measured without the tail's room.
+function hiddenWidth(state: State): number {
+  const el = state.text
+  const tail = el.getAttribute(TAIL)
+  if (tail !== null) el.removeAttribute(TAIL)
+  const hidden = el.scrollWidth - el.clientWidth
+  if (tail !== null) el.setAttribute(TAIL, tail)
+  return hidden > 0.5 ? hidden : 0
+}
+const slidable = (state: State, hidden: number) =>
+  !prefersReducedMotion() && !motionOffAt(state.text) && hidden <= speedOf(state) * SLIDE_MAX_S
+
+// Whether a slide may play now: it doesn't fit, motion is on, it can go at its own speed, and
+// it's on screen.
 function canRun(state: State): boolean {
   const el = state.text
-  if (state.slide || prefersReducedMotion() || motionOffAt(el)) return false
-  if (!el.isConnected || !overflows(state)) return false
+  if (state.slide || !el.isConnected) return false
+  const hidden = hiddenWidth(state)
+  if (!hidden || !slidable(state, hidden)) return false
   const rect = el.getBoundingClientRect()
   return rect.bottom > 0 && rect.top < innerHeight && rect.width > 0
 }
@@ -467,9 +487,9 @@ function runPass(state: State) {
   slide.distance = el.scrollWidth - el.clientWidth
   if (slide.distance < 1) return settle(state)
   state.measured = { width: el.getBoundingClientRect().width, text: el.textContent ?? '' }
-  const speed = state.options.speed ?? readNumber(style, '--ui-truncate-speed', 60)
+  const speed = speedOf(state)
   // Never longer than 4 seconds: hover counts as starting it, and WCAG allows 5 without a pause.
-  const ms = Math.min(slide.distance / Math.max(1, speed), 4) * 1000
+  const ms = Math.min(slide.distance / Math.max(1, speed), SLIDE_MAX_S) * 1000
   let began: number | undefined
   const step = (now: number) => {
     const time = now - (began ??= now)
@@ -599,6 +619,86 @@ function listen(state: State): () => void {
   }
 }
 
+// Cut text shows whole in the shared tooltip, on hover or keyboard focus: with `.tooltip`, and for
+// a marquee that can't slide at its own speed. Decided as it's reached,
+// from one listener for the page, so nothing is measured until someone points at it.
+const shown = new WeakSet<HTMLElement>()
+let warnedHost = false
+let revealing = false
+function wantsTooltip(state: State): boolean {
+  const hidden = hiddenWidth(state)
+  return !!hidden && (state.marquee ? !slidable(state, hidden) : state.tooltip)
+}
+function unshow(target: HTMLElement) {
+  if (!shown.delete(target)) return
+  target.removeAttribute(TOOLTIP_ATTR)
+  tooltipTargets.delete(target)
+  for (const listener of tooltipTargetListeners) listener(target)
+}
+// The truncated text under the pointer: the innermost one, as a Button's label belongs to it.
+function pointed(node: Element): State | undefined {
+  for (let el = node.closest('[data-ui-truncate]'); el;) {
+    const state = states.get(el as HTMLElement)
+    if (state) return state
+    el = el.parentElement?.closest('[data-ui-truncate]') ?? null
+  }
+  return undefined
+}
+// The truncated texts inside a focused control. A scroller that takes focus isn't one.
+function focused(el: HTMLElement): State[] {
+  const style = getComputedStyle(el)
+  if (/auto|scroll/.test(style.overflowY + style.overflowX)) return []
+  const found = new Set<State>()
+  const own = states.get(el)
+  if (own) found.add(own)
+  for (const each of el.querySelectorAll<HTMLElement>('[data-ui-truncate]')) {
+    const state = states.get(each)
+    if (state) found.add(state)
+  }
+  return [...found]
+}
+function reveal(event: Event) {
+  const node = event.target
+  if (!(node instanceof HTMLElement)) return
+  const pointer = event.type === 'pointerover' ? (event as PointerEvent) : undefined
+  if (!pointer && !focusIsFromKeyboard()) return
+  const hit = pointer ? pointed(node) : undefined
+  const list = pointer ? (hit ? [hit] : []) : focused(node)
+  if (!list.length) return
+  const target = pointer ? hit!.host : node
+  // Moving within what it already decided decides nothing new.
+  if (pointer?.relatedTarget instanceof Node && target.contains(pointer.relatedTarget)) return
+  // Yours wins: inside an element with its own tooltip or title, nothing is added.
+  const theirs = target.closest<HTMLElement>(`[${TOOLTIP_ATTR}]`)
+  if ((theirs && !shown.has(theirs)) || node.closest('[title]')) return
+  // A tap or long press is a selection, a drag or a context menu, never a tooltip.
+  if (pointer?.pointerType === 'touch') return unshow(target)
+  const cut = list.filter(wantsTooltip)
+  if (!cut.length) return unshow(target)
+  if (!tooltipTargetListeners.size) {
+    if (process.env.NODE_ENV !== 'production' && !warnedHost) {
+      warnedHost = true
+      // oxlint-disable-next-line no-console -- dev-only, stripped in production
+      console.warn(
+        '[vael-ui] v-truncate: cut text shows whole in a tooltip, and no <TooltipHost /> is mounted. Add one at the root of the app.',
+      )
+    }
+    return
+  }
+  const content = cut.map((state) => (state.text.textContent ?? '').trim()).join(' · ')
+  shown.add(target)
+  target.setAttribute(TOOLTIP_ATTR, '')
+  tooltipTargets.set(target, { content })
+  for (const listener of tooltipTargetListeners) listener(target)
+}
+// Capture: decided before the tooltip host, listening on the document too, sees the event.
+function watchReveals() {
+  if (revealing) return
+  revealing = true
+  document.addEventListener('pointerover', reveal, true)
+  document.addEventListener('focusin', reveal, true)
+}
+
 // Whether an element is inline is read for every one mounted in an update at once, then written:
 // read one by one, each read after the last one's write restyled the page (every row of a
 // virtualized list, on every frame of a scroll).
@@ -625,9 +725,16 @@ function mark(els: HTMLElement[], mode: string, then: () => void) {
 function start(host: HTMLElement, value: TruncateValue, modifiers: Modifiers) {
   const middle = !!modifiers?.middle
   const marquee = !!modifiers?.marquee
+  const tooltip = !!modifiers?.tooltip
+  if (tooltip || marquee) watchReveals()
   const existing = states.get(host)
   if (existing) {
     if (existing.middle === middle && existing.marquee === marquee) {
+      if (existing.tooltip && !tooltip) {
+        unshow(host)
+        unshow(existing.control)
+      }
+      existing.tooltip = tooltip
       existing.options = options(value)
       queue(existing)
       return
@@ -643,6 +750,7 @@ function start(host: HTMLElement, value: TruncateValue, modifiers: Modifiers) {
     text,
     middle,
     marquee,
+    tooltip,
     options: options(value),
     control: host.contains(control) || control.contains(host) ? control : host,
     timer: undefined,
@@ -712,6 +820,8 @@ function stop(host: HTMLElement) {
   queued.delete(state)
   cancel(state)
   state.off()
+  unshow(state.host)
+  if (state.control !== state.host) unshow(state.control)
   if (state.slide) cancelAnimationFrame(state.slide.frame)
   // Only a slide moves it: a write lays the page out, on every row a virtualized list lets go.
   if (state.slide) state.text.scrollLeft = 0

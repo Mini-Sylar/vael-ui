@@ -247,17 +247,15 @@ test('a pointer that leaves before the delay starts nothing', async () => {
   expect(el.hasAttribute('data-ui-truncate-run')).toBe(false)
 })
 
-test('a long slide speeds up to end within 4 seconds', async () => {
+test('a slide that would have to hurry stays put: it never races past', async () => {
+  // 2000 characters at 1px/s would take far more than 4 seconds.
   const text = shallowRef('x'.repeat(2000))
   const el = mountText({ marquee: true }, text, undefined, { delay: 0, speed: 1 })
   await frame()
   await userEvent.hover(el)
-  const hidden = el.scrollWidth - el.clientWidth
-  await vi.waitFor(() => expect(el.scrollLeft).toBeGreaterThan(0))
-  await new Promise((resolve) => setTimeout(resolve, 500))
-  // An eighth of 4 seconds in, about an eighth of the way: at 1px/s it would have moved 1px.
-  expect(el.scrollLeft).toBeGreaterThan(hidden * 0.09)
-  expect(el.scrollLeft).toBeLessThan(hidden * 0.2)
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  expect(el.scrollLeft).toBe(0)
+  expect(el.hasAttribute('data-ui-truncate-run')).toBe(false)
 })
 
 test('a control that becomes selected shows its end, then goes home: the tap on a phone', async () => {

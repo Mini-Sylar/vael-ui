@@ -887,7 +887,8 @@ export function accessibleName(el: HTMLElement): string {
 /** Whether the tooltip's text only repeats the trigger's name, so describing it would read it twice. */
 export function repeatsName(el: HTMLElement, panel: HTMLElement | null | undefined): boolean {
   const hint = squash(panel?.textContent)
-  return !!hint && hint === accessibleName(el)
+  // Part of the name (a row's cut title) is read already: describing it would read it twice.
+  return !!hint && accessibleName(el).includes(hint)
 }
 
 /** Headless tooltip behavior bound to a trigger element. `Tooltip.vue` is a thin skin over this. */
