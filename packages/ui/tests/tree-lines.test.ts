@@ -122,3 +122,15 @@ test('motion draws the lines in by the line part', async () => {
   const delay = (el: Element) => el.getAnimations()[0]?.effect?.getTiming().delay
   expect(delay(run)).toBe(delay(lineOf('components')))
 })
+
+test("rows of your own: a leaf's arm stops where a folder's does", async () => {
+  await render(() =>
+    h(
+      Tree as never,
+      { items, showLines: true, expanded: ['src', 'c', 'f'], 'aria-label': 'Files' },
+      { node: ({ node }: { node: TreeNode }) => h('span', node.label) },
+    ),
+  )
+  await nextTick()
+  expect(lineOf('Button.vue').dataset.leaf).toBeUndefined()
+})

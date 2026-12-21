@@ -38,7 +38,7 @@
         :class="ctx.linePart.class"
         :style="[lineStyle, ctx.linePart.style]"
         :data-elbow="depth ? (lines?.endsWith('0') ? 'last' : 'mid') : undefined"
-        :data-leaf="!hasChildren() || undefined"
+        :data-leaf="(!hasChildren() && !ctx.ownRows) || undefined"
         :data-first="(flat ? posInSet === 1 : first) || undefined"
         :data-open="opensLines || undefined"
         :data-flat="flat || undefined"

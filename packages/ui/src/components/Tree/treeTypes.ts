@@ -25,6 +25,7 @@ export interface TreeRowContext {
   branchPart: { class: string; style: UiPartStyle | undefined }
   groupPart: { class: string; style: UiPartStyle | undefined }
   showLines: boolean
+  ownRows: boolean
   linePart: { class: string; style: UiPartStyle | undefined }
   runPart: { class: string; style: UiPartStyle | undefined }
   findNode: (value: string | number) => TreeNode | undefined

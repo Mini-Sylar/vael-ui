@@ -552,7 +552,7 @@ const emit = defineEmits<{
   'update:node': [node: T | T[] | null]
 }>()
 
-defineSlots<{
+const slots = defineSlots<{
   /** Row content inside the `role="treeitem"` wrapper. `findNode`/`findParent`/`removeNode` are
    * `findTreeNode`/`findTreeParent`/`removeTreeNode` bound to this tree's `items`. Read reactive
    * state here; plain variables won't update the rows. To keep the built-in chevron, place
@@ -1610,6 +1610,10 @@ provide<TreeRowContext>(treeRowContextKey, {
   },
   get showLines() {
     return props.showLines
+  },
+  // Rows of your own (#node) have no empty chevron slot for a leaf's line to run into.
+  get ownRows() {
+    return !!slots.node
   },
   get linePart() {
     return uiParts.value.line

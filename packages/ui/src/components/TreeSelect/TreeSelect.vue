@@ -185,7 +185,7 @@
             @select="onTreeSelect"
             @expand-change="onExpandChange"
           >
-            <template #node="slotProps">
+            <template v-if="$slots.node" #node="slotProps">
               <slot name="node" v-bind="slotProps" />
             </template>
             <template #label="slotProps">
