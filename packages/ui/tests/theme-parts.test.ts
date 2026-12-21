@@ -5,6 +5,7 @@ import { h } from 'vue'
 import * as ui from '../src/index'
 import ThemedPartsFixture from './fixtures/ThemedPartsFixture.vue'
 import { componentCss } from '../src/themeParts'
+import { generateThemeCss } from '../src/theme'
 import type { UiTheme } from '../src/theme'
 
 const el = (id: string) => document.querySelector(`[data-testid="${id}"]`)!
@@ -132,7 +133,7 @@ test('a shared theme’s colours, vars and dark values cannot load anything or o
   expect(css).toContain('--ok')
   await screen.unmount()
   // Called on its own, it leaves them out too.
-  const direct = ui.generateThemeCss({ primary: beacon, radius: '4px; } body {', fontSize: '15px' })
+  const direct = generateThemeCss({ primary: beacon, radius: '4px; } body {', fontSize: '15px' })
   expect(direct).not.toMatch(/url\(|body/)
   expect(direct).toContain('15px')
 })

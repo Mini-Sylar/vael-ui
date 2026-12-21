@@ -16,7 +16,6 @@ const MOTION = [
   'useSpringValue',
   'useTween',
   'createSpring',
-  'stepSpring',
   'parseMotionStyle',
   'prefersReducedMotion',
 ] as const satisfies readonly (keyof typeof Motion)[]

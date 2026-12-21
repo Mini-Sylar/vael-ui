@@ -40,6 +40,6 @@ test('confirmAction() opens', async () => {
   await expect(result).resolves.toBe(false)
 })
 
-test('a custom control inside Field reads fieldKey', async () => {
+test('a custom control inside Field finds it through useFieldControl', async () => {
   await expect.element(page.getByTestId('field-probe').first()).toHaveTextContent('in field')
 })

@@ -206,3 +206,12 @@ export function forgetIfRefused(
 export function useDialogQueue() {
   return queue
 }
+
+/**
+ * Closes every dialog `openDialog` and `confirmAction` opened, as their own `close()` would: each
+ * plays its exit, its `result` settles with `undefined`, and a `beforeClose` guard still runs. For
+ * logout or an expired session. A `<Dialog>` in your template stays: its `open` is yours.
+ */
+export function closeAllDialogs(): void {
+  for (const entry of queue) entry.close()
+}

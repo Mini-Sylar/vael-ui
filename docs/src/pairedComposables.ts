@@ -700,46 +700,6 @@ const { positionerStyle, transformOrigin } = useTooltip(open, {
         },
       ],
     },
-    {
-      name: 'useTooltipCore',
-      installNames: ['useTooltipCore'],
-      description:
-        '`useTooltip` without its trigger hover, focus and press listeners, so one tooltip can serve many triggers through event delegation. `<TooltipHost>` and `v-tooltip` run on it. It takes the same options and returns the same values as `useTooltip`, including the functions below, which `useTooltip` binds on the trigger for you. You call them from your own event listeners and swap `triggerEl` as the pointer moves between targets. It still binds touch long-press, Escape and positioner hover.',
-      params: [
-        {
-          name: 'open / options',
-          type: 'Ref<boolean>, UseTooltipOptions',
-          description:
-            'The same as in `useTooltip`. `triggerEl` can change while open: call `beginTravel()` first, and the tooltip glides to the new trigger.',
-        },
-      ],
-      returns: [
-        {
-          name: 'pointerEnter / pointerLeave',
-          type: '(event?: PointerEvent) => void',
-          description:
-            "Open and close for the current trigger's pointer enter and leave. Enter opens after `openDelay`, or at once when warm, and ignores touch. Leave closes after `closeDelay`.",
-        },
-        {
-          name: 'focusEnter / focusLeave',
-          type: '(event?: Event) => void',
-          description:
-            "Open and close on focus in and out. Focus opens only when the trigger matches `:focus-visible`, so a mouse click doesn't open it. Losing focus closes it.",
-        },
-        {
-          name: 'press',
-          type: '(event?: Event) => void',
-          description:
-            'Closes the tooltip on pointer down and keeps it closed until the pointer leaves.',
-        },
-        {
-          name: 'beginTravel',
-          type: '() => void',
-          description:
-            'Records where the visible tooltip is, before you swap `triggerEl`, so the next position glides from there. Glides longer than 320 px, or under reduced motion, jump instead.',
-        },
-      ],
-    },
   ],
 
   Popover: [
@@ -1070,9 +1030,9 @@ const { close, requestClose } = useDialog(open, { panelEl, wrapperEl })
   DataTable: [
     {
       name: 'useDataTableContext',
-      installNames: ['useDataTableContext', 'provideDataTableContext'],
+      installNames: ['useDataTableContext'],
       description:
-        "Reaches the nearest `<DataTable>`'s sort and selection state from a component rendered inside it, such as a custom cell. A slot function can't call a composable, so put the call in a small component and render that from a `<Column>`'s `#cell` or `#header` slot. `<DataTable>` provides the context with `provideDataTableContext()`, and `<Column>` registers itself through it. `useDataTableContext()` throws outside a DataTable.",
+        "Reaches the nearest `<DataTable>`'s sort and selection state from a component rendered inside it, such as a custom cell. A slot function can't call a composable, so put the call in a small component and render that from a `<Column>`'s `#cell` or `#header` slot. It throws outside a DataTable.",
       exampleCode: `<!-- StarCell.vue -->
 <script setup lang="ts">
 import { useDataTableContext } from 'vael-ui'
@@ -1095,14 +1055,7 @@ const table = useDataTableContext<Person>()
     <template #cell="{ row }"><StarCell :row="row" /></template>
   </Column>
 </DataTable>`,
-      params: [
-        {
-          name: 'provideDataTableContext(ctx)',
-          type: '(ctx: DataTableContext<T>) => void',
-          description:
-            'Provides the context; `<DataTable>` calls it in its setup. Call it yourself only to render a cell component outside a table, such as in a test or a story, with a stub context.',
-        },
-      ],
+      params: [],
       returns: [
         {
           name: 'sort',
@@ -1292,7 +1245,7 @@ const { rootStyle, onTrackPointerdown, onThumbPointerdown, onThumbKeydown } = us
   Knob: [
     {
       name: 'useKnob',
-      installNames: ['useKnob', 'KNOB_SWEEP_START_DEG', 'KNOB_SWEEP_DEG', 'KNOB_SWEEP_END_DEG'],
+      installNames: ['useKnob'],
       description:
         "The headless engine behind `<Knob>`: a value on a 270° sweep, from −135° to +135° with the gap at the bottom. Dragging reads the pointer's angle around the dial's center, so the value follows your finger around the circle instead of a straight-line distance. The arrow keys step, Page Up and Page Down jump 10 steps, and Home and End go to the bounds. It renders nothing: bind `rootStyle` on your root and draw the dial from `--ui-knob-angle` and `--ui-knob-fraction`. The `KNOB_SWEEP_*` constants give the arc in degrees, for drawing a track that matches.",
       exampleCode: `<script setup lang="ts">
@@ -1397,7 +1350,7 @@ const { rootStyle, onDialPointerdown, onDialKeydown } = useKnob(volume, {
   Dial: [
     {
       name: 'useDial',
-      installNames: ['useDial', 'DIAL_DEFAULT_DEGREES_PER_STEP'],
+      installNames: ['useDial'],
       description:
         "The headless engine behind `<Dial>`: a value you turn like a jog wheel, with no fixed sweep. Each `degreesPerStep` of rotation (15° by default, a mouse wheel's detent) is one `step`. Leave `min` and `max` unset for a value that keeps counting in either direction, or set either one to clamp that end. The dial's own rotation keeps following the pointer even when the value stops at a bound, so it never stalls under your finger. It renders nothing: bind `rootStyle` and draw from `--ui-dial-rotation` and, when both bounds are set, `--ui-dial-fraction`.",
       exampleCode: `<script setup lang="ts">
@@ -1460,8 +1413,7 @@ const { rootStyle, onDialPointerdown, onDialKeydown } = useDial(zoom, {
         {
           name: 'degreesPerStep',
           type: 'MaybeRefOrGetter<number | undefined>',
-          description:
-            'The rotation per step. Lower turns faster. Default `DIAL_DEFAULT_DEGREES_PER_STEP` (15).',
+          description: 'The rotation per step. Lower turns faster. Default `15`.',
         },
         {
           name: 'disabled',
@@ -1832,37 +1784,6 @@ const { setItemEl, onPointerDown, onPointerMove, onPointerLeave } = useDock(
         },
       ],
     },
-    {
-      name: 'dockItemSizes',
-      installNames: ['dockFalloff', 'dockItemSize', 'dockItemSizes'],
-      description:
-        'The pure, DOM-free size math `useDock` runs on every pointer move. Use them to drive your own magnification, or to preview the curve in a test or a chart. Distances are in px along the dock.',
-      exampleCode: `import { dockItemSizes } from 'vael-ui'
-
-// Four items 56 px apart, pointer over the second one.
-dockItemSizes(56, [0, 56, 112, 168], { baseSize: 48, maxSize: 76, range: 168 })`,
-      params: [],
-      returns: [
-        {
-          name: 'dockFalloff(distance, range)',
-          type: 'number',
-          description:
-            'Returns a raised cosine from `1` at distance 0 to `0` at `range` and beyond. The sign of `distance` is ignored. Returns `0` when `range` is 0 or less.',
-        },
-        {
-          name: 'dockItemSize(distance, options)',
-          type: 'number',
-          description:
-            'Returns the item size in px at `distance` from the pointer: `baseSize` plus `maxSize - baseSize` times the falloff. `options` is `{ baseSize, maxSize, range }`.',
-        },
-        {
-          name: 'dockItemSizes(pointerPosition, centers, options)',
-          type: 'number[]',
-          description:
-            "Returns every item's size at once, from the pointer position and each item's resting center along the same axis.",
-        },
-      ],
-    },
   ],
 
   SwipeToReveal: [
@@ -1981,49 +1902,6 @@ const { offset, onContentPointerdown, onContentClick } = useSwipeReveal(open, {
           type: 'Ref<boolean>',
           description:
             '`true` once a press passes the 8 px drag threshold, until release. A plain tap never sets it.',
-        },
-      ],
-    },
-    {
-      name: 'resolveSwipeCommit',
-      installNames: ['resolveSwipeCommit'],
-      description:
-        'Decides whether a released row opens or closes, as `useSwipeReveal` does. A flick faster than 0.11 px/ms opens when it was moving toward open as it was let go, and closes when it was moving away. A slower drag opens when more than half the panel shows. Use it to give a gesture of your own the same feel.',
-      exampleCode: `import { resolveSwipeCommit } from 'vael-ui'
-
-// A panel of your own, released after a drag. \`speed\` is the release speed in px/ms, never negative.
-function shouldOpen(speed: number, towardOpen: boolean, shown: number, width: number): boolean {
-  return resolveSwipeCommit({ velocity: speed, towardOpen, openFraction: shown / width })
-}
-
-shouldOpen(0.3, true, 20, 100) // true: a quick flick toward open opens it
-shouldOpen(0.3, false, 80, 100) // false: a quick flick toward closed closes it
-shouldOpen(0.05, true, 40, 100) // false: a slow drag opens only past the halfway point
-shouldOpen(0.05, false, 60, 100) // true: a slow drag past halfway stays open`,
-      params: [
-        {
-          name: 'velocity',
-          type: 'number',
-          description:
-            'The release speed in px/ms, never negative. `useSwipeReveal` passes the speed over the last 100 ms of the drag, so a slow drag that ends in a flick counts as a flick.',
-        },
-        {
-          name: 'towardOpen',
-          type: 'boolean',
-          description: 'Whether it was moving toward open when let go.',
-        },
-        {
-          name: 'openFraction',
-          type: 'number',
-          description:
-            'How far open the panel is at release, as a fraction of its width. It can go below 0 or above 1 while rubber-banding.',
-        },
-      ],
-      returns: [
-        {
-          name: 'return',
-          type: 'boolean',
-          description: '`true` to settle open, `false` to settle closed.',
         },
       ],
     },

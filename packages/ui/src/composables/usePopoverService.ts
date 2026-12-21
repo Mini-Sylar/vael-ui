@@ -156,3 +156,12 @@ export function openPopover<D = unknown, T = unknown, C extends Component = Comp
 export function usePopoverQueue() {
   return queue
 }
+
+/**
+ * Closes every popover `openPopover` and `confirmAction` opened, as their own `close()` would: each
+ * plays its exit, its `result` settles with `undefined`, and a `beforeClose` guard still runs. A
+ * `<Popover>` in your template stays: its `open` is yours.
+ */
+export function closeAllPopovers(): void {
+  for (const entry of queue) entry.close()
+}

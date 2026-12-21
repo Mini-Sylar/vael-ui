@@ -949,7 +949,7 @@
     "useVirtualizer": "Renderiza solo las filas visibles de una lista larga, para que el DOM siga siendo pequeño. Úsalo para tus propias listas largas.",
     "useFieldControl": "Conecta un control de formulario personalizado con el Field más cercano: su id, sus atributos ARIA y su estado de foco y relleno. Úsalo cuando tu propio control está dentro de un Field.",
     "useHoverIndicator": "El resaltado deslizante de hover y teclado detrás de las listas de vael-ui. Úsalo para dar el mismo resaltado a tus propias listas.",
-    "useSpringValue": "Física de resortes interrumpible en tres formas: un valor reactivo, un resorte imperativo que escribe cada fotograma sin volver a renderizar y la función de paso pura detrás de ambos. Úsalo para movimiento que puede cambiar de destino a medio camino.",
+    "useSpringValue": "Física de resortes interrumpible en dos formas: un valor reactivo y un resorte imperativo que escribe cada fotograma sin volver a renderizar. Úsalo para movimiento que puede cambiar de destino a medio camino.",
     "useScrollProgress": "El progreso del scroll como ref de 0 a 1: el de la página o el recorrido de un elemento por la pantalla. Pásalo al progress de v-animate como getter.",
     "settled": "Se resuelve cuando ya no se anima nada de lo que inició vael-ui, en todas partes o en un elemento. Para tests.",
     "useTabIndicator": "El indicador de selección deslizante detrás de Tabs, SelectButton, MenuList y Pagination. Úsalo para tus propios controles segmentados y listas.",

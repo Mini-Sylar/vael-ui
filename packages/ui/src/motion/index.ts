@@ -18,7 +18,7 @@ export { prefersReducedMotion } from './styleHolder'
 export { mapRange } from './mapRange'
 export { springEasing } from './springEasing'
 export type { MotionOptions } from './springEasing'
-export { useSpringValue, createSpring, stepSpring } from './useSpringValue'
+export { useSpringValue, createSpring } from './useSpringValue'
 export { useTween } from './useTween'
 export type {
   SpringOptions,

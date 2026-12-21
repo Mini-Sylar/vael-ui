@@ -949,7 +949,7 @@
     "useVirtualizer": "只渲染长列表中可见的行，让 DOM 保持精简。用于你自己的长列表。",
     "useFieldControl": "将自定义表单控件接入最近的 Field：id、ARIA 属性以及聚焦和已填写状态。当你自己的控件位于 Field 内时使用。",
     "useHoverIndicator": "vael-ui 列表背后的滑动悬停和键盘高亮。用它让你自己的列表获得同样的高亮。",
-    "useSpringValue": "三种形式的可中断弹簧物理：一个响应式值、一个每帧直接写入且不触发重新渲染的命令式弹簧，以及两者背后的纯步进函数。用于可能中途改变目标的动效。",
+    "useSpringValue": "两种形式的可中断弹簧物理：一个响应式值，以及一个每帧直接写入且不触发重新渲染的命令式弹簧。用于可能中途改变目标的动效。",
     "useScrollProgress": "以 0 到 1 的 ref 返回滚动进度：整个页面的，或元素穿过屏幕的进度。作为 getter 传给 v-animate 的 progress。",
     "settled": "当 vael-ui 启动的动画全部结束时 resolve,可等待全局或单个元素。用于测试。",
     "useTabIndicator": "Tabs、SelectButton、MenuList 和 Pagination 背后的滑动选中指示器。用于你自己的分段控件和列表。",

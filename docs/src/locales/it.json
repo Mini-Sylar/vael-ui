@@ -949,7 +949,7 @@
     "useVirtualizer": "Renderizza solo le righe visibili di un elenco lungo, così il DOM resta piccolo. Usalo per i tuoi elenchi lunghi.",
     "useFieldControl": "Collega un controllo di modulo personalizzato al Field più vicino: id, attributi ARIA e stato di focus e compilazione. Usalo quando un tuo controllo si trova dentro un Field.",
     "useHoverIndicator": "L'evidenziazione scorrevole al passaggio e da tastiera dietro le liste di vael-ui. Usalo per dare alle tue liste la stessa evidenziazione.",
-    "useSpringValue": "Fisica delle molle interrompibile in tre forme: un valore reattivo, una molla imperativa che scrive ogni fotogramma senza nuovi render e la funzione di passo pura alla base di entrambi. Usalo per movimenti che possono cambiare destinazione a metà.",
+    "useSpringValue": "Fisica delle molle interrompibile in due forme: un valore reattivo e una molla imperativa che scrive ogni fotogramma senza nuovi render. Usalo per movimenti che possono cambiare destinazione a metà.",
     "useScrollProgress": "L'avanzamento dello scorrimento come ref da 0 a 1: quello della pagina o il passaggio di un elemento sullo schermo. Passalo al progress di v-animate come getter.",
     "settled": "Si risolve quando nulla di ciò che vael-ui ha avviato è ancora animato, ovunque o su un elemento. Per i test.",
     "useTabIndicator": "L'indicatore di selezione scorrevole dietro Tabs, SelectButton, MenuList e Pagination. Usalo per i tuoi controlli segmentati e le tue liste.",

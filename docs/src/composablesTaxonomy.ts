@@ -23,15 +23,13 @@ export const PAIRED_COMPOSABLES: Record<string, string> = {
   useDial: 'Dial',
   useResizable: 'Resizable',
   useDock: 'Dock',
-  dockItemSizes: 'Dock',
   useSwipeReveal: 'SwipeToReveal',
-  resolveSwipeCommit: 'SwipeToReveal',
   useSheetDrag: 'BottomSheet',
   usePullToRefresh: 'PullToRefresh',
 }
 
 /** Written up on their component's page only: an engine the host runs on, not something to build with. */
-export const PAIRED_WITHOUT_PAGE: string[] = ['useTooltipCore']
+export const PAIRED_WITHOUT_PAGE: string[] = []
 
 export const composableCategories: ComposableCategory[] = [
   {

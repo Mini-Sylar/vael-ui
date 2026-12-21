@@ -90,9 +90,9 @@ export const composablesContent: Record<string, ComposableContent> = {
       },
       {
         name: 'triggerEl',
-        type: 'TriggerRef',
+        type: 'TriggerRef | VirtualElement',
         description:
-          "The element the popover anchors to, as in `openPopover`. Required with `surface: 'popover'`.",
+          "The element or rect the popover anchors to, as in `openPopover`. Required with `surface: 'popover'`.",
       },
       {
         name: 'side / align / sideOffset / …',
@@ -123,8 +123,8 @@ export const composablesContent: Record<string, ComposableContent> = {
 
   useDialogService: {
     description:
-      'Opens dialogs from code instead of markup, with the same behavior as `<Dialog>`. `openDialog(Component, options)` mounts any component as the dialog body, with typed props. Its `result` promise settles with the value the opened component passes to `useDialogRef().close(result)`. `confirmAction()` is built on it. Use it for anything beyond a plain confirm, such as a rename form or a multi-step flow.',
-    installNames: ['openDialog', 'useDialogRef', 'useDialogQueue'],
+      'Opens a dialog from code: you open it, wait for its answer, and it goes. `openDialog(Component, options)` mounts any component as the dialog body, with typed props, and its `result` promise settles with what the body passes to `useDialogRef().close(result)`. It behaves as `<Dialog>` does, and `confirmAction()` is built on it. Mount one `<DialogHost />` at the root of your app to render them.',
+    installNames: ['openDialog', 'useDialogRef', 'closeAllDialogs'],
     hasLiveDemo: true,
     extraSourceFiles: ['RenameFileDialogBody.vue', 'DeleteFileDialogBody.vue'],
     params: [
@@ -175,25 +175,70 @@ export const composablesContent: Record<string, ComposableContent> = {
           "Reaches the dialog from inside the opened component: `{ data, panelEl, overlayEl, close(result) }`. `close()` settles the opener's `result` promise.",
       },
       {
-        name: 'useDialogQueue()',
-        type: 'DynamicDialogEntry[]',
+        name: 'closeAllDialogs()',
+        type: '() => void',
         description:
-          'Returns the live queue that `<DialogHost/>` renders. Mount `DialogHost` once at the app root.',
+          'Closes every dialog `openDialog` and `confirmAction` opened, each as its own `close()` would.',
+      },
+    ],
+    sections: [
+      {
+        id: 'which',
+        title: 'openDialog or <Dialog>',
+        text: 'Use `openDialog` for a dialog you open, wait on and forget: a rename form, a multi-step flow, a confirm. A dialog your app keeps and manages, such as a window people move between or an inspector, belongs in your own state: render it as `<Dialog v-model:open>`, in a `v-for` for several. With `:modal="false"` the page stays usable behind them, and the window someone presses or focuses comes to the front by itself. Your state already says which windows are open, so closing them all is a loop.',
+        code: `<Dialog
+  v-for="win in windows"
+  :key="win.id"
+  v-model:open="win.open"
+  :modal="false"
+  :title="win.title"
+>
+  <component :is="win.body" />
+</Dialog>`,
+      },
+      {
+        id: 'navigation',
+        title: 'When the page changes',
+        text: 'A dialog from `openDialog` lives in `<DialogHost />`, not in the page that opened it, so it stays open when the page changes. Close it as a link inside it is clicked. Pass `closeOnHistoryBack: true` to close it on the back button instead of leaving the page.',
+        code: `<script setup lang="ts">
+import { RouterLink } from 'vue-router'
+import { useDialogRef } from 'vael-ui'
+
+const dialog = useDialogRef()
+</script>
+
+<template>
+  <RouterLink to="/projects/42" @click="dialog.close()">Open the project</RouterLink>
+</template>`,
+      },
+      {
+        id: 'close-all',
+        title: 'Close them all',
+        text: "`closeAllDialogs()` closes every dialog `openDialog` and `confirmAction` opened, for signing out or an expired session. Each closes as its own `close()` would: it plays its exit, its `result` settles with `undefined`, and a `beforeClose` guard still runs, so unsaved work can still ask. A `<Dialog>` in your template isn't touched: its `open` is yours.",
+        code: `import { closeAllDialogs, closeAllPopovers } from 'vael-ui'
+
+async function signOut() {
+  closeAllDialogs()
+  closeAllPopovers()
+  await auth.signOut()
+  await router.push('/login')
+}`,
       },
     ],
   },
 
   usePopoverService: {
     description:
-      "Opens anchored popovers from code instead of markup, with the same behavior as `<Popover>`. `openPopover(Component, options)` mounts any component inside a Popover anchored to `options.triggerEl`. `triggerEl` is required, because a popover opened from code has no `#trigger` slot. Its `result` promise settles with the value the opened component passes to `usePopoverRef().close(result)`. `confirmAction({ surface: 'popover' })` is built on it. Use it for anything beyond a plain confirm.",
-    installNames: ['openPopover', 'usePopoverRef', 'usePopoverQueue'],
+      "Opens anchored popovers from code instead of markup, with the same behavior as `<Popover>`. `openPopover(Component, options)` mounts any component inside a Popover anchored to `options.triggerEl`. `triggerEl` is required, because a popover opened from code has no `#trigger` slot. Its `result` promise settles with the value the opened component passes to `usePopoverRef().close(result)`. `confirmAction({ surface: 'popover' })` is built on it. Mount one `<PopoverHost />` at the root of your app to render them.",
+    installNames: ['openPopover', 'usePopoverRef', 'closeAllPopovers'],
     hasLiveDemo: true,
     extraSourceFiles: ['RemoveTagPopoverBody.vue'],
     params: [
       {
         name: 'options.triggerEl',
-        type: 'TriggerRef',
-        description: 'The element the popover anchors to. Required.',
+        type: 'TriggerRef | VirtualElement',
+        description:
+          'The element the popover anchors to, or a rect to open at, such as a `Range` on a word in an editor. Focus stays where it is. Required.',
       },
       {
         name: 'options.props',
@@ -237,10 +282,17 @@ export const composablesContent: Record<string, ComposableContent> = {
           "Reaches the popover from inside the opened component: `{ data, panelEl, close(result) }`. `close()` settles the opener's `result` promise.",
       },
       {
-        name: 'usePopoverQueue()',
-        type: 'DynamicPopoverEntry[]',
+        name: 'closeAllPopovers()',
+        type: '() => void',
         description:
-          'Returns the live queue that `<PopoverHost/>` renders. Mount `PopoverHost` once at the app root, next to `DialogHost`.',
+          'Closes every popover `openPopover` and `confirmAction` opened, each as its own `close()` would.',
+      },
+    ],
+    sections: [
+      {
+        id: 'close-all',
+        title: 'Close them all',
+        text: "`closeAllPopovers()` closes every popover `openPopover` and `confirmAction` opened, for signing out or an expired session. Each closes as its own `close()` would, `beforeClose` included. A popover from `openPopover` lives in `<PopoverHost />`, so a link inside it should call `usePopoverRef().close()` as it's clicked, or it stays open on the new page. A `<Popover>` in your template isn't touched.",
       },
     ],
   },
@@ -853,7 +905,7 @@ const { setMode } = useColorScheme({
       {
         id: 'caret',
         title: 'Anchored to the caret',
-        text: "A suggestion list in an editor follows the caret, not an element. Pass `referenceEl` an object with `getBoundingClientRect` instead, and `contextElement`, the element it sits in, so scrolling that element moves the list and scrolling it out of sight hides it. Keep one object that reads the caret each time it's asked, and call `update()` when the caret moves.",
+        text: "A suggestion list in an editor follows the caret, not an element. Pass `referenceEl` an object with `getBoundingClientRect` instead, and `contextElement`, the element it sits in, so scrolling that element moves the list and scrolling it out of sight hides it. A `Range` needs no `contextElement`: it already knows where it sits. Keep one object that reads the caret each time it's asked, and call `update()` when the caret moves.",
         code: `<script setup lang="ts">
 import { shallowRef, useTemplateRef } from 'vue'
 import { useFloatingPosition } from 'vael-ui'
@@ -1951,9 +2003,8 @@ const shown = useTween(total, { duration: 600, easing: 'out' })`,
     hint: [
       '`useSpringValue`: use it when the template reads the value. It returns a ref.',
       '`createSpring`: use it when the value writes straight to an element, as in a gesture. It calls `onFrame` each frame, so nothing re-renders.',
-      '`stepSpring`: use it in tests and plots. It is the pure step under both.',
     ],
-    installNames: ['useSpringValue', 'createSpring', 'stepSpring'],
+    installNames: ['useSpringValue', 'createSpring'],
     hasLiveDemo: true,
     params: [
       {
@@ -2015,12 +2066,6 @@ const shown = useTween(total, { duration: 600, easing: 'out' })`,
         type: 'SpringHandle',
         description:
           'Creates the same spring without a ref. Besides `set`, `jump` and `stop`, the handle has read-only `value`, `velocity`, `target` and `isAnimating`, and `destroy()`, which takes it off the frame loop. Call `destroy()` when you unmount; `useSpringValue` does that for you when its scope ends. Its options are the defaults every `set()` starts from; `set()` can override `damping` and `response` for one move.',
-      },
-      {
-        name: 'stepSpring(state, target, dt, damping?, response?)',
-        type: 'SpringState',
-        description:
-          "Runs one semi-implicit Euler step from `{ value, velocity }` over `dt` seconds. It's pure, with no frame loop, so you can test or plot a spring with plain numbers. A `dt` of 0 or less returns the state unchanged. The live loop caps each frame at 1/30 s, so a tab returning from the background doesn't fling every spring.",
       },
     ],
   },

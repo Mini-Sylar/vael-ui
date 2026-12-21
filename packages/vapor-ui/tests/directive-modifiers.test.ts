@@ -7,7 +7,8 @@
  */
 import { expect, test } from 'vitest'
 import { createVaporApp } from 'vue'
-import { tooltipTargets } from 'vael-ui'
+// Not public: read from the built file the package itself imports, so it's the same copy.
+import { tooltipTargets } from '../../ui/dist/directives/vTooltip.js'
 import DirectiveModifierSpike from './fixtures/DirectiveModifierSpike.vue'
 
 test('v-tooltip.bottom modifier sets side via the directive modifiers argument', () => {
