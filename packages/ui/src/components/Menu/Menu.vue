@@ -18,9 +18,9 @@
     v-bind="{ ...$attrs, ...panelProps() }"
     v-model:open="open"
     :items="shownItems"
-    :anchor="triggerElRef ?? inputEl"
+    :anchor="triggerElRef ?? fieldEl"
     :reference="caretRef"
-    :input="inputEl"
+    :input="fieldEl"
     :menu-id="menuId"
     :labelled-by="labelledBy"
     :initial-focus-edge="pendingEdge"
@@ -88,7 +88,11 @@ import {
 import MenuPanel from './MenuPanel.vue'
 import { elementOf, resolvePastDisplayContents } from '../../composables/dom'
 import { useOwnerScope, useRootScope } from '../../composables/ownerScope'
-import { HIDDEN_STYLE, loadFloatingUi } from '../../composables/useFloatingPosition'
+import {
+  HIDDEN_STYLE,
+  isVirtualElement,
+  loadFloatingUi,
+} from '../../composables/useFloatingPosition'
 import {
   loadMenuInput,
   loadSubmenuGrace,
@@ -97,7 +101,6 @@ import {
 } from '../../composables/lazyParts'
 import { watchRendered } from '../../composables/watchRendered'
 import type { PopoverCloseReason, PopoverOpenChangeDetails } from '../../composables/usePopover'
-import type { VirtualElement } from '../../composables/useFloatingPosition'
 import type { TriggerWord } from '../../composables/menuInput'
 import type { MenuGroup as Group } from './menuTypes'
 
@@ -241,34 +244,28 @@ const resolvedTriggerEl = computed<HTMLElement | null>(() => {
   return resolvePastDisplayContents(el)
 })
 
-// A rect to open at (the caret's) places the panel; it isn't an element to wire or return to.
-const isRect = (ref: unknown): ref is VirtualElement =>
-  !!ref &&
-  typeof ref === 'object' &&
-  !(ref instanceof HTMLElement) &&
-  typeof (ref as VirtualElement).getBoundingClientRect === 'function'
 // A field driving it with no `triggerEl`: it opens at the caret, measured once as it opens.
 const caretRef = computed(() => {
-  if (isRect(props.triggerEl)) return props.triggerEl
-  const field = props.triggerEl === undefined && open.value ? inputEl.value : null
+  if (isVirtualElement(props.triggerEl)) return props.triggerEl
+  const field = props.triggerEl === undefined && open.value ? fieldEl.value : null
   return field ? (menuInput()?.caretAnchor(field) ?? null) : null
 })
 const triggerElRef = computed<HTMLElement | null>(() =>
   props.triggerEl !== undefined
-    ? isRect(props.triggerEl)
+    ? isVirtualElement(props.triggerEl)
       ? null
       : elementOf(props.triggerEl, 'Menu triggerEl')
     : resolvedTriggerEl.value,
 )
 // The field that keeps focus: an Input's or Textarea's own, or the editable inside what you pass.
 // Ready before the first key reaches the field.
-if (props.input !== undefined) void loadMenuInput()
+if (props.inputEl !== undefined) void loadMenuInput()
 const EDITABLE = 'input, textarea, [contenteditable]:not([contenteditable="false"])'
-const inputEl = computed<HTMLElement | null>(() => {
-  const ref = props.input as { inputEl?: unknown; textareaEl?: unknown } | null | undefined
+const fieldEl = computed<HTMLElement | null>(() => {
+  const ref = props.inputEl as { inputEl?: unknown; textareaEl?: unknown } | null | undefined
   if (!ref) return null
   const own = ref.textareaEl ?? ref.inputEl
-  const el = own instanceof HTMLElement ? own : elementOf(ref, 'Menu input')
+  const el = own instanceof HTMLElement ? own : elementOf(ref, 'Menu inputEl')
   return el && !el.matches(EDITABLE) ? (el.querySelector<HTMLElement>(EDITABLE) ?? el) : el
 })
 
@@ -280,6 +277,7 @@ function panelProps() {
     trigger: _trigger,
     filter: _filter,
     insertText: _insertText,
+    inputEl: _inputEl,
     ...rest
   } = forwardedProps(props)
   return rest
@@ -289,21 +287,65 @@ function panelProps() {
 const word = shallowRef<TriggerWord | null>(null)
 // Put away on this word (Escape, a click away): it stays closed until another word.
 let dismissedAt: number | null = null
-function syncWord() {
-  const field = inputEl.value
+// Opened by hand (a shortcut sets `open`): the word at the caret then, while it lasts.
+let handAt: number | null = null
+// Menu's own write to `open`, as you type: not a hand open.
+let syncing = false
+// The trigger at the caret: a function decides it from the text before the caret.
+function triggerHere(field: HTMLElement): string | RegExp | null {
+  const trigger = props.trigger
+  if (typeof trigger !== 'function') return trigger || null
+  const caret = (field as HTMLTextAreaElement).selectionStart
+  if (typeof caret !== 'number') return null
+  return trigger((field as HTMLTextAreaElement).value.slice(0, caret)) || null
+}
+function findWord(field: HTMLElement): TriggerWord | null {
   const loaded = menuInput()
-  if (!field || !props.trigger || !loaded) return
-  const next = loaded.triggerWord(field, props.trigger)
+  const trigger = triggerHere(field)
+  if (!loaded || !trigger) return null
+  const typed = loaded.triggerWord(field, trigger)
+  if (typed || handAt === null) return typed
+  const here = loaded.caretWord(field)
+  if (here?.start !== handAt) return null
+  return { ...here, prefix: typeof trigger === 'string' ? trigger : '' }
+}
+// Typing opens it; a click or an arrow key only moves or closes an open one, as in an editor.
+function syncWord(event?: Event) {
+  const field = fieldEl.value
+  if (!field || !props.trigger || !menuInput()) return
+  const next = findWord(field)
+  if (!next) handAt = null
   if (next && next.query !== word.value?.query) emit('update:query', next.query)
   word.value = next
   if (next?.start !== dismissedAt) dismissedAt = null
-  const show = !!next && dismissedAt === null
-  if (open.value !== show) open.value = show
+  const show = !!next && dismissedAt === null && (open.value || !event || event.type === 'input')
+  if (open.value === show) return
+  syncing = true
+  open.value = show
+  syncing = false
 }
 // Only a Menu given a field watches it; a button's menu sets up nothing for this.
-if (props.input !== undefined)
+if (props.inputEl !== undefined) {
+  // Opened by your code, not a typed trigger: it takes the word at the caret.
   watch(
-    [inputEl, () => props.trigger],
+    open,
+    (now) => {
+      if (!now) handAt = null
+      const field = fieldEl.value
+      const loaded = menuInput()
+      if (!now || syncing || !field || !props.trigger || !loaded) return
+      dismissedAt = null
+      const trigger = triggerHere(field)
+      if (!trigger) return
+      handAt = loaded.triggerWord(field, trigger) ? null : (loaded.caretWord(field)?.start ?? null)
+      word.value = findWord(field)
+      if (word.value) emit('update:query', word.value.query)
+    },
+    { flush: 'sync' },
+  )
+  // Whether there's a trigger, not which: an inline `/regex/` is new on every render.
+  watch(
+    [fieldEl, () => !!props.trigger],
     ([field, trigger], _, onCleanup) => {
       if (!field || !trigger) {
         word.value = null
@@ -325,6 +367,7 @@ if (props.input !== undefined)
     },
     { immediate: true },
   )
+}
 const shownItems = computed(() => {
   const { items, filter } = props
   const loaded = menuInput()
@@ -336,12 +379,14 @@ function onOpenChange(value: boolean, details: PopoverOpenChangeDetails) {
   emit('open-change', value, details)
 }
 function onSelect(item: T, details: MenuSelectDetails) {
-  const field = inputEl.value
+  const field = fieldEl.value
   const loaded = menuInput()
-  const at = field && props.trigger && loaded ? loaded.triggerWord(field, props.trigger) : null
+  const at = field && loaded ? findWord(field) : null
   if (at && field && loaded) {
-    dismissedAt = null
-    loaded.replaceWord(field, at, props.insertText?.(item) ?? `${props.trigger}${item.label} `)
+    // The word it writes may match again (code completion): closed until the next word.
+    dismissedAt = at.start
+    handAt = null
+    loaded.replaceWord(field, at, props.insertText?.(item) ?? `${at.prefix}${item.label} `)
   }
   emit('select', item, details)
 }

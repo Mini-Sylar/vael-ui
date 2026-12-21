@@ -32,7 +32,7 @@ function mount(menu: Record<string, unknown> = {}) {
       }),
       h(Menu as never, {
         items: people,
-        input: field.value,
+        inputEl: field.value,
         trigger: '@',
         'aria-label': 'People',
         'onUpdate:query': (q: string) => queries.push(q),
@@ -143,7 +143,7 @@ for (const ending of ['menu removed', 'trigger off', 'removed before the code lo
         shown.value
           ? h(Menu as never, {
               items: people,
-              input: field.value,
+              inputEl: field.value,
               trigger: trigger.value,
               'aria-label': 'People',
               'onUpdate:query': (q: string) => queries.push(q),
@@ -192,7 +192,7 @@ test('a word typed before the Menu listens opens it once it does', async () => {
       shown.value
         ? h(Menu as never, {
             items: people,
-            input: field.value,
+            inputEl: field.value,
             trigger: '@',
             'aria-label': 'People',
           })

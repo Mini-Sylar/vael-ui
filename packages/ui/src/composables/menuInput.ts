@@ -246,6 +246,8 @@ export interface TriggerWord {
   start: number
   end: number
   query: string
+  /** What a pick puts before the label unless `insertText` says otherwise: the trigger as typed. */
+  prefix: string
 }
 
 type TextField = HTMLTextAreaElement | HTMLInputElement
@@ -253,15 +255,44 @@ const isTextField = (el: HTMLElement): el is TextField =>
   el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement
 
 // The trigger's word before the caret: the trigger at the start or after a space, no space after it.
-export function triggerWord(field: HTMLElement, trigger: string): TriggerWord | null {
+// Longer than any word a menu completes.
+const REACH = 256
+
+export function triggerWord(field: HTMLElement, trigger: string | RegExp): TriggerWord | null {
   if (!isTextField(field) || !trigger) return null
   const end = field.selectionStart
   if (end === null || field.selectionEnd !== end) return null
+  if (typeof trigger !== 'string') {
+    // The caret's line, at most REACH back: a slow pattern on a pasted line stays cheap.
+    const lineStart = field.value.lastIndexOf('\n', end - 1) + 1
+    const from = Math.max(lineStart, end - REACH)
+    const cut = from > lineStart
+    // Cut mid-line, a stand-in keeps `^` off the cut.
+    const text = (cut ? '\uFFFF' : '') + field.value.slice(from, end)
+    trigger.lastIndex = 0
+    const match = trigger.exec(text)
+    if (!match || match.index + match[0].length !== text.length || (cut && match.index === 0))
+      return null
+    const query = match.length > 1 ? (match[1] ?? '') : match[0]
+    const prefix = match[0].slice(0, match[0].length - query.length)
+    return { start: from - (cut ? 1 : 0) + match.index, end, query, prefix }
+  }
   const before = field.value.slice(0, end)
   const start = before.lastIndexOf(trigger)
   if (start < 0 || (start > 0 && !/\s/.test(before[start - 1]!))) return null
   const query = before.slice(start + trigger.length)
-  return /\s/.test(query) ? null : { start, end, query }
+  return /\s/.test(query) ? null : { start, end, query, prefix: trigger }
+}
+
+// The word the caret ends, for a menu opened by hand (a shortcut): empty after a space.
+export function caretWord(field: HTMLElement): TriggerWord | null {
+  if (!isTextField(field)) return null
+  const end = field.selectionStart
+  if (end === null || field.selectionEnd !== end) return null
+  const text = field.value
+  let start = end
+  while (start > 0 && !/\s/.test(text[start - 1]!)) start--
+  return { start, end, query: text.slice(start, end), prefix: '' }
 }
 
 // Rows whose label holds the query, ignoring case and accents; a group keeps the rows that match.
@@ -311,8 +342,8 @@ const CARET_KEYS = new Set([
 ])
 
 // Calls `changed` whenever the text or the caret may have moved in `field`; returns the stop.
-export function watchField(field: HTMLElement, changed: () => void): () => void {
-  const onKey = (event: KeyboardEvent) => CARET_KEYS.has(event.key) && changed()
+export function watchField(field: HTMLElement, changed: (event?: Event) => void): () => void {
+  const onKey = (event: KeyboardEvent) => CARET_KEYS.has(event.key) && changed(event)
   field.addEventListener('input', changed)
   field.addEventListener('click', changed)
   field.addEventListener('keyup', onKey)

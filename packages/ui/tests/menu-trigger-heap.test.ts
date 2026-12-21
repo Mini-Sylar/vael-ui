@@ -38,7 +38,7 @@ async function cycle(refs: WeakRef<object>[], endOpen: boolean, withMenu = true)
         withMenu &&
           h(Menu as never, {
             items: people,
-            input: field.value,
+            inputEl: field.value,
             trigger: '@',
             'aria-label': 'People',
             ref: (menu: object | null) => menu && !seen.has(menu) && seen.add(menu),

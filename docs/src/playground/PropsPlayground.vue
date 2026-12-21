@@ -390,7 +390,7 @@
                   :is="activeComponent"
                   :key="`${resetKey}-field`"
                   v-bind="boundProps"
-                  :input="menuField"
+                  :input-el="menuField"
                   trigger="@"
                 />
               </div>
@@ -1056,7 +1056,7 @@ const COMPONENT_OVERRIDES: Record<
   // Room to drag both ways, with limits you can feel: 0 and Infinity leave nothing to play with.
   Resizable: { number: { size: 200, min: 120, max: 280 } },
   // No static default in defineProps (real default is computed: baseSize * 3.5)
-  // — seeding to 0 makes dockFalloff's `range <= 0` guard kill magnification entirely.
+  // — seeding to 0 makes the dock's `range <= 0` guard kill magnification entirely.
   Dock: { number: { range: 168 } },
   Badge: { number: { count: 5 } },
   Chip: { string: { label: 'Chip label' } },
@@ -1918,7 +1918,7 @@ function menuFieldSnippet(attrs: string[]): string {
   const tag = [
     '<Menu',
     ':items="people"',
-    ':input="field"',
+    ':input-el="field"',
     'trigger="@"',
     'aria-label="People"',
     ...attrs.filter((a) => !a.startsWith('aria-label=')),

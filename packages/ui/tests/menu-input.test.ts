@@ -4,6 +4,8 @@ import { userEvent } from 'vitest/browser'
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { defineComponent, h, nextTick, ref, shallowRef } from 'vue'
+import { onKeyStroke } from '@vueuse/core'
+import { triggerWord } from '../src/composables/menuInput'
 import Menu from '../src/components/Menu/Menu.vue'
 import Textarea from '../src/components/Textarea/Textarea.vue'
 import type { MenuItemData } from '../src/components/Menu/Menu.vue'
@@ -39,7 +41,7 @@ function mount(options: { editable?: boolean; caret?: boolean; history?: boolean
         open: open.value,
         'onUpdate:open': (value: boolean) => (open.value = value),
         items: items.value,
-        input: field.value,
+        inputEl: field.value,
         triggerEl: options.caret ? caret : undefined,
         closeOnHistoryBack: options.history,
         'aria-label': 'People',
@@ -177,7 +179,7 @@ test('keys typed as it first opens already move the rows', async () => {
         open: open.value,
         'onUpdate:open': (value: boolean) => (open.value = value),
         items: people,
-        input: field.value,
+        inputEl: field.value,
         'aria-label': 'People',
         onSelect: (item: MenuItemData) => picked.push(item),
       }),
@@ -221,7 +223,7 @@ test('filtered while open, the list keeps its side and the edge at the text', as
     h(Menu as never, {
       open: true,
       items: items.value,
-      input: field.value,
+      inputEl: field.value,
       triggerEl: caret,
       'aria-label': 'People',
       motion: false,
@@ -282,7 +284,7 @@ test('typing through it eases the list to its new height, rows swapping at once'
     h(Menu as never, {
       open: true,
       items: items.value,
-      input: field.value,
+      inputEl: field.value,
       'aria-label': 'People',
     }),
   ])
@@ -319,7 +321,7 @@ test('with no triggerEl it opens at the word the caret is in, and holds there as
     h(Menu as never, {
       open: open.value,
       items: people,
-      input: field.value,
+      inputEl: field.value,
       'aria-label': 'People',
     }),
   ])
@@ -354,7 +356,7 @@ test('an editable element opens it at the word the caret is in too', async () =>
     h(Menu as never, {
       open: open.value,
       items: people,
-      input: field.value,
+      inputEl: field.value,
       'aria-label': 'People',
     }),
   ])
@@ -388,7 +390,7 @@ test('a fresh array of the same rows on each key keeps the highlight where the a
     h(Menu as never, {
       open: true,
       items: items.value,
-      input: field.value,
+      inputEl: field.value,
       'aria-label': 'People',
     }),
   ])
@@ -410,7 +412,7 @@ test('Escape puts it away and leaves the caret in the field', async () => {
       open: open.value,
       'onUpdate:open': (value: boolean) => (open.value = value),
       items: people,
-      input: field.value,
+      inputEl: field.value,
       'aria-label': 'People',
     }),
   ])
@@ -431,7 +433,7 @@ test('clicking in the field keeps it open; picking a row closes it', async () =>
       open: open.value,
       'onUpdate:open': (value: boolean) => (open.value = value),
       items: people,
-      input: field.value,
+      inputEl: field.value,
       'aria-label': 'People',
     }),
   ])
@@ -456,7 +458,7 @@ test('opening from a field far down the page leaves the page where it is', async
     h(Menu as never, {
       open: open.value,
       items: people,
-      input: field.value,
+      inputEl: field.value,
       triggerEl: field.value,
       'aria-label': 'People',
     }),
@@ -482,7 +484,7 @@ test('a list that grows into a scroll keeps its scroll fade the whole way', asyn
     h(Menu as never, {
       open: true,
       items: items.value,
-      input: field.value,
+      inputEl: field.value,
       maxPanelHeight: 200,
       'aria-label': 'People',
     }),
@@ -510,7 +512,7 @@ test('filtering moves rows with their items: no avatar rewritten, the highlight 
     h(Textarea, { ref: field, class: 'field', 'aria-label': 'Note' }),
     h(
       Menu as never,
-      { open: true, items: items.value, input: field.value, 'aria-label': 'People' },
+      { open: true, items: items.value, inputEl: field.value, 'aria-label': 'People' },
       {
         item: ({ item }: { item: MenuItemData }) =>
           h('img', { class: 'avatar', alt: '', 'data-for': item.value, width: 16, height: 16 }),
@@ -533,4 +535,211 @@ test('filtering moves rows with their items: no avatar rewritten, the highlight 
   await vi.waitFor(() => expect(activeFor()).toBe('sam'))
   items.value = pick(['Jordan Lee'])
   await vi.waitFor(() => expect(activeFor()).toBe('jordan'))
+})
+
+// A trigger given as a RegExp, or a menu opened by hand: one field, the caller's rules.
+function mountWith(props: Record<string, unknown>, open = ref(false)) {
+  const picked: MenuItemData[] = []
+  const App = defineComponent(() => {
+    const field = shallowRef<HTMLElement | null>(null)
+    return () => [
+      h(Textarea, { ref: field, class: 'field', 'aria-label': 'Note' }),
+      h(Menu as never, {
+        open: open.value,
+        'onUpdate:open': (value: boolean) => (open.value = value),
+        items: people,
+        inputEl: field.value,
+        'aria-label': 'People',
+        motion: false,
+        onSelect: (item: MenuItemData) => picked.push(item),
+        ...props,
+      }),
+    ]
+  })
+  const screen = render(App)
+  return { picked, open, screen }
+}
+const value = () => (fieldEl() as HTMLTextAreaElement).value
+const labels = () => options().map((row) => row.textContent?.trim())
+
+test('a RegExp trigger takes a query with spaces and replaces its whole match', async () => {
+  mountWith({ trigger: /\[\[([^\]]*)$/, insertText: (item: MenuItemData) => `[[${item.label}]]` })
+  fieldEl().focus()
+  await userEvent.keyboard('See [[[[Sam Ta')
+  await vi.waitFor(() => expect(labels()).toEqual(['Sam Taylor']))
+  await userEvent.keyboard('{Enter}')
+  expect(value()).toBe('See [[Sam Taylor]]')
+})
+
+test('a RegExp trigger reads the caret line only, so ^ is the line start', async () => {
+  const open = ref(false)
+  mountWith({ trigger: /^\/(\S*)$/ }, open)
+  fieldEl().focus()
+  await userEvent.keyboard('hello /')
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  expect(open.value).toBe(false)
+  await userEvent.keyboard('{Shift>}{Enter}{/Shift}/Al')
+  await vi.waitFor(() => expect(labels()).toEqual(['Alex Morgan']))
+  await userEvent.keyboard('{Enter}')
+  expect(value()).toBe('hello /\n/Alex Morgan ')
+})
+
+test('opened by a shortcut, it filters by the word at the caret and replaces it', async () => {
+  const open = ref(false)
+  const App = defineComponent(() => {
+    const field = shallowRef<HTMLElement | null>(null)
+    // What an app writes with VueUse: Ctrl+Space opens it.
+    onKeyStroke(
+      (event) => event.ctrlKey && event.code === 'Space',
+      (event) => {
+        event.preventDefault()
+        open.value = true
+      },
+    )
+    return () => [
+      h(Textarea, { ref: field, class: 'field', 'aria-label': 'Note' }),
+      h(Menu as never, {
+        open: open.value,
+        'onUpdate:open': (next: boolean) => (open.value = next),
+        items: people,
+        inputEl: field.value,
+        trigger: '@',
+        'aria-label': 'People',
+        motion: false,
+      }),
+    ]
+  })
+  render(App)
+  fieldEl().focus()
+  await userEvent.keyboard('hi Sa')
+  await userEvent.keyboard('{Control>} {/Control}')
+  await vi.waitFor(() => expect(labels()).toEqual(['Sam Taylor']))
+  await userEvent.keyboard('m')
+  await vi.waitFor(() => expect(labels()).toEqual(['Sam Taylor']))
+  expect(open.value).toBe(true)
+  await userEvent.keyboard('{Enter}')
+  expect(value()).toBe('hi @Sam Taylor ')
+
+  // Put away with Escape, the shortcut still opens it on that word.
+  await userEvent.keyboard('Al{Escape}')
+  await vi.waitFor(() => expect(open.value).toBe(false))
+  await userEvent.keyboard('{Control>} {/Control}')
+  await vi.waitFor(() => expect(labels()).toEqual(['Alex Morgan']))
+  await userEvent.keyboard('e')
+  expect(open.value).toBe(true)
+  // A space ends the word, and the menu with it.
+  await userEvent.keyboard(' ')
+  await vi.waitFor(() => expect(open.value).toBe(false))
+})
+
+test('an inline RegExp, new each render, keeps one set of listeners and drops them on unmount', async () => {
+  const add = vi.spyOn(HTMLTextAreaElement.prototype, 'addEventListener')
+  const remove = vi.spyOn(HTMLTextAreaElement.prototype, 'removeEventListener')
+  const tick = ref(0)
+  const App = defineComponent(() => {
+    const field = shallowRef<HTMLElement | null>(null)
+    return () => [
+      h(Textarea, { ref: field, class: 'field', 'aria-label': `Note ${tick.value}` }),
+      h(Menu as never, {
+        items: people,
+        inputEl: field.value,
+        trigger: new RegExp('@(\\S*)$'),
+        'aria-label': 'People',
+        motion: false,
+      }),
+    ]
+  })
+  const screen = await render(App)
+  fieldEl().focus()
+  await userEvent.keyboard('x')
+  const inputAdds = () => add.mock.calls.filter(([type]) => type === 'input').length
+  const before = inputAdds()
+  for (let i = 0; i < 5; i++) {
+    tick.value++
+    await nextTick()
+  }
+  expect(inputAdds()).toBe(before)
+  await screen.unmount()
+  // Menu's own: the Textarea's v-model listener goes with its element.
+  const menus = (calls: unknown[][]) =>
+    calls.filter(([type, fn]) => type === 'input' && (fn as () => void).name === 'syncWord')
+  expect(menus(add.mock.calls)).toHaveLength(1)
+  expect(menus(remove.mock.calls)).toHaveLength(1)
+  add.mockRestore()
+  remove.mockRestore()
+})
+
+test('a RegExp trigger on a long pasted line stays fast: it reads only the end of it', () => {
+  const field = document.createElement('textarea')
+  document.body.append(field)
+  // Fails at every '[[' after a scan to the ']': about 280 ms a key over the whole line.
+  field.value = `${'[['.repeat(20_000)}]x`
+  field.setSelectionRange(field.value.length, field.value.length)
+  const started = performance.now()
+  expect(triggerWord(field, /\[\[([^\]]*)$/)).toBeNull()
+  expect(performance.now() - started).toBeLessThan(20)
+  // A `^` pattern can't match at the cut, only at the line's real start.
+  field.value = `${'y'.repeat(400)}/x`
+  field.setSelectionRange(field.value.length, field.value.length)
+  expect(triggerWord(field, /^\/(\S*)$/)).toBeNull()
+  field.value = `${'y'.repeat(400)}\n/x`
+  field.setSelectionRange(field.value.length, field.value.length)
+  expect(triggerWord(field, /^\/(\S*)$/)?.query).toBe('x')
+})
+
+test('a pick that still matches its pattern leaves the menu closed until the next word', async () => {
+  const open = ref(false)
+  mountWith({ trigger: /\b(\w{2,})$/, insertText: (item: MenuItemData) => item.label! }, open)
+  fieldEl().focus()
+  await userEvent.keyboard('Sa')
+  await vi.waitFor(() => expect(labels()).toEqual(['Sam Taylor']))
+  await userEvent.keyboard('{Enter}')
+  await new Promise((resolve) => setTimeout(resolve, 150))
+  expect(value()).toBe('Sam Taylor')
+  expect(open.value).toBe(false)
+  await userEvent.keyboard(' Jo')
+  await vi.waitFor(() => expect(labels()).toEqual(['Jordan Lee']))
+})
+
+test('a function trigger decides from the text before the caret', async () => {
+  const open = ref(false)
+  const seen: string[] = []
+  // Mentions anywhere outside a ``` block.
+  mountWith(
+    {
+      trigger: (before: string) => {
+        seen.push(before)
+        return before.split('```').length % 2 ? '@' : null
+      },
+    },
+    open,
+  )
+  fieldEl().focus()
+  await userEvent.keyboard('```{Shift>}{Enter}{/Shift}@Sa')
+  await new Promise((resolve) => setTimeout(resolve, 150))
+  expect(open.value).toBe(false)
+  await userEvent.keyboard('{Shift>}{Enter}{/Shift}```{Shift>}{Enter}{/Shift}@Sa')
+  await vi.waitFor(() => expect(labels()).toEqual(['Sam Taylor']))
+  await userEvent.keyboard('{Enter}')
+  expect(value()).toBe('```\n@Sa\n```\n@Sam Taylor ')
+  expect(seen.at(-1)).toContain('```\n@Sa\n```\n@Sa')
+})
+
+test('a click or an arrow into a word never opens it; typing does', async () => {
+  const open = ref(false)
+  mountWith({ trigger: /\b(\w{2,})$/ }, open)
+  const el = fieldEl() as HTMLTextAreaElement
+  el.focus()
+  // Ends on "1", too short to match: closed once it's typed.
+  await userEvent.keyboard('const count = 1')
+  await vi.waitFor(() => expect(open.value).toBe(false))
+  // Into "count" by a click, then by ArrowLeft: it stays closed.
+  el.setSelectionRange(9, 9)
+  el.dispatchEvent(new MouseEvent('click'))
+  await userEvent.keyboard('{ArrowLeft}')
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(open.value).toBe(false)
+  // Typing in it opens it.
+  await userEvent.keyboard('o')
+  await vi.waitFor(() => expect(open.value).toBe(true))
 })

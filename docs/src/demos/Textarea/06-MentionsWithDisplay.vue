@@ -37,7 +37,7 @@
     </Textarea>
     <Menu
       :items="rows"
-      :input="field"
+      :input-el="field"
       trigger="@"
       :filter="(item: MenuItemData, query: string) => item.value!.startsWith(query.toLowerCase())"
       :insert-text="(item: MenuItemData) => `@${item.value} `"

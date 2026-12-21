@@ -93,21 +93,34 @@ export interface MenuProps<T extends MenuItemData = MenuItemData> {
    * `open` and `items`. It opens at the start of the word the caret is in, unless `triggerEl` says
    * where. A field, an editor's element or a component ref such as a Textarea's.
    */
-  input?: TriggerRef | { $el?: unknown }
+  inputEl?: TriggerRef | { $el?: unknown }
   /**
-   * With `input` on a textarea or input, the text that starts a word, such as `'@'` or `'/'`. Menu
+   * With `inputEl` on a textarea or input, the text that starts a word, such as `'@'` or `'/'`. Menu
    * then opens on that word, filters `items` by it, and puts the pick in its place the way typing
-   * would, so Cmd+Z takes it back. Escape keeps it closed until the next word. An editor such as
-   * Tiptap finds its own words: leave this out there.
+   * would, so Cmd+Z takes it back. Escape keeps it closed until the next word.
+   *
+   * A RegExp, for other rules, is tested against the caret's line up to the caret (its last 256
+   * characters) and must match at its end: the match is what a pick replaces, and its first group
+   * is the query. It runs on every key, so avoid nested quantifiers such as `(a+)+`.
+   * `/\[\[([^\]]*)$/` takes wiki links with spaces, `/^\/(\S*)$/` a `/` at a line's start,
+   * `/(\w{2,})$/` any word as you type.
+   *
+   * A function decides by what's around: it gets the text before the caret and returns the
+   * trigger that applies there, or nothing. `(before) => before.includes('\n') ? null : '/'` opens
+   * commands only at the message's start.
+   *
+   * Set `open` yourself, from a shortcut such as Ctrl+Space, and it opens at the word the caret is
+   * in. Several triggers are several Menus on the same `inputEl`. An editor such as Tiptap finds its
+   * own words: leave this out there.
    */
-  trigger?: string
+  trigger?: string | RegExp | ((textBeforeCaret: string) => string | RegExp | null | undefined)
   /**
    * How the word after `trigger` filters `items`. `true` matches labels ignoring case and accents; a
    * function decides per row; `false` shows `items` as you pass them, for results you search for
    * yourself on `update:query`. @default true
    */
   filter?: boolean | ((item: T, query: string) => boolean)
-  /** What a pick puts in place of the word after `trigger`. @default `${trigger}${item.label} ` */
+  /** What a pick puts in place of the word: the typed trigger and all. @default `${trigger}${item.label} ` */
   insertText?: (item: T) => string
   /** Which side of the trigger the panel opens on. @default 'bottom' */
   side?: MenuSide

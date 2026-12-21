@@ -26,7 +26,7 @@ test('warm up', async () => {
       h(Menu as never, {
         open: open.value,
         items: people,
-        input: field.value,
+        inputEl: field.value,
         'aria-label': 'People',
       }),
     ]),
@@ -49,7 +49,7 @@ for (const ending of ['close then unmount', 'unmount while open', 'unmount as it
           h(Menu as never, {
             open: open.value,
             items: people,
-            input: field.value,
+            inputEl: field.value,
             'aria-label': 'People',
           }),
         ]),
