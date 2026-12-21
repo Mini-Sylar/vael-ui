@@ -1138,7 +1138,7 @@ export type TextareaMotion = ComponentMotion<{
 }>
 
 /** Tree's parts, by their `ui` names: the elements its `motion` can animate. */
-export type TreePart = 'list' | 'node' | 'chevron' | 'label'
+export type TreePart = 'list' | 'node' | 'chevron' | 'label' | 'line'
 /** Tree: its appearance, row by row. */
 export type TreeMotion = WithStagger<ComponentMotion<{ parts: TreePart }>>
 

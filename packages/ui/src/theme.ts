@@ -533,6 +533,7 @@ interface UiThemeBase {
       filter: UiPartValue
       list: UiPartValue
       node: UiPartValue
+      line: UiPartValue
       empty: UiPartValue
       footer: UiPartValue
       start: UiPartValue
@@ -552,6 +553,7 @@ interface UiThemeBase {
       empty: UiPartValue
       chevron: UiPartValue
       label: UiPartValue
+      line: UiPartValue
       filterIcon: UiPartValue
     }>
   }

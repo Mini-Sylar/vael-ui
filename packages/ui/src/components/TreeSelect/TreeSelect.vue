@@ -154,6 +154,8 @@
               !!props.motion,
               expandOnRowClick,
               stickyScroll,
+              showLines,
+              indent,
               scrollFade,
               treeUi,
               $slots.node,
@@ -175,6 +177,8 @@
             :motion="!!props.motion"
             :expand-on-row-click="expandOnRowClick"
             :sticky-scroll="stickyScroll"
+            :show-lines="showLines"
+            :indent="indent"
             :scroll-fade="scrollFade"
             :ui="treeUi"
             @change="(value) => emit('change', value)"
@@ -355,6 +359,17 @@ const rawProps = withDefaults(
        */
       stickyScroll?: boolean
       /**
+       * Draws lines from each folder down to its children. Style them with the `line` part.
+       * @default false
+       */
+      showLines?: boolean
+      /**
+       * What each level indents. `'content'` keeps rows full width; `'row'` indents the whole row,
+       * so its hover and selection start at the node.
+       * @default 'content'
+       */
+      indent?: 'content' | 'row'
+      /**
        * Fades the panel's top and bottom edges while there are more rows past them. With
        * `stickyScroll`, only the bottom fades, so pinned rows stay solid.
        * @default true
@@ -410,6 +425,8 @@ const rawProps = withDefaults(
         filter: UiPartValue
         list: UiPartValue
         node: UiPartValue
+        /** With `showLines`, the lines in each row, as Tree's `line` part. */
+        line: UiPartValue
         empty: UiPartValue
         footer: UiPartValue
         /** Wraps the `#start` slot, before the value. */
@@ -453,6 +470,8 @@ const rawProps = withDefaults(
     emptyText: undefined,
     expandOnRowClick: false,
     stickyScroll: false,
+    showLines: false,
+    indent: 'content',
     scrollFade: true,
     name: undefined,
     side: 'bottom',
@@ -776,6 +795,7 @@ const treeUi = computed(() => ({
   filter: withLegacyClass('ui-tree-select-filter', themedUi()?.filter),
   list: withLegacyClass('ui-tree-select-list', themedUi()?.list),
   empty: withLegacyClass('ui-tree-select-empty', themedUi()?.empty),
+  line: themedUi()?.line,
   // Static passenger classes only; Tree's own classes stay single source of truth.
   chevron: 'ui-tree-select-chevron',
   label: 'ui-tree-select-label',

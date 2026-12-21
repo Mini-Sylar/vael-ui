@@ -4,6 +4,8 @@
     class="ui-tree-root"
     v-bind="rootAttrs"
     :data-motion="props.motion ? undefined : 'off'"
+    :data-lines="showLines ? '' : undefined"
+    :data-indent="indent === 'row' ? 'row' : undefined"
     :data-rows="flatRows.length > STATIC_CONTROLS_ROWS && !virtual ? 'many' : undefined"
   >
     <div v-if="filterable" :class="uiParts.filter.class" :style="uiParts.filter.style">
@@ -91,6 +93,7 @@
             entry.top,
             entry.setSize,
             entry.posInSet,
+            entry.lines,
             virtual || loadingFlat,
           ]"
           :node="entry.node"
@@ -99,6 +102,7 @@
           :pinned="entry.top !== undefined"
           :set-size="entry.setSize"
           :pos-in-set="entry.posInSet"
+          :lines="entry.lines"
           :class="entry.top !== undefined ? 'ui-tree-pin' : undefined"
           :data-virtual-index="entry.index"
           :style="entry.style"
@@ -398,6 +402,18 @@ const rawProps = withDefaults(
        */
       stickyScroll?: boolean
       /**
+       * Draws lines from each folder down to its children. Style them with the `line` part and
+       * animate them with `motion`, by the `line` part too.
+       * @default false
+       */
+      showLines?: boolean
+      /**
+       * What each level indents. `'content'` keeps rows full width; `'row'` indents the whole row,
+       * so its hover and selection start at the node.
+       * @default 'content'
+       */
+      indent?: 'content' | 'row'
+      /**
        * Fades the list's top and bottom edges while there are more rows past them. With
        * `stickyScroll`, only the bottom fades, so pinned rows stay solid.
        * @default true
@@ -421,6 +437,13 @@ const rawProps = withDefaults(
         empty: UiPartValue
         chevron: UiPartValue
         label: UiPartValue
+        /**
+         * With `showLines`, the lines in each row: one box over the row, its elbow drawn in CSS.
+         * Set `--ui-tree-line-color`, `--ui-tree-line-width`, `--ui-tree-line-radius` here, and
+         * `--ui-tree-line-start` (where a top-level row's chevron centre sits) and
+         * `--ui-tree-line-reach` (the elbow's arm) for rows laid out your own way.
+         */
+        line: UiPartValue
         /** The search icon at the start of the filter box. */
         filterIcon: UiPartValue
       }>
@@ -466,6 +489,8 @@ const rawProps = withDefaults(
     autoExpandDelay: 600,
     expandOnRowClick: false,
     stickyScroll: false,
+    showLines: false,
+    indent: 'content',
     scrollFade: true,
     id: undefined,
     ui: undefined,
@@ -957,6 +982,7 @@ const parts = useStateMotion({
     node: '.ui-tree-row',
     chevron: '.ui-tree-chevron',
     label: '.ui-tree-label',
+    line: '.ui-tree-line, .ui-tree-line-run',
   },
   states: () => ({}),
 })
@@ -1212,10 +1238,25 @@ const loadingFrom = () =>
   Math.max(0, Math.min(loadingStart.value, flatRows.value.length - LOADING_ROWS))
 const loadingEntries = computed<RenderEntry[]>(() => {
   const start = loadingFrom()
-  return flatRows.value.slice(start, start + LOADING_ROWS).map((row) => ({
+  const rows = flatRows.value
+  // Lines need each row's ancestors: read down from the top, each row's string from its parent's.
+  let lines: string[] | undefined
+  if (props.showLines) {
+    const trail: string[] = []
+    lines = []
+    for (let i = 0; i < Math.min(rows.length, start + LOADING_ROWS); i++) {
+      const row = rows[i]!
+      trail[row.depth] = row.depth
+        ? (trail[row.depth - 1] ?? '') + (row.posInSet < row.setSize ? '1' : '0')
+        : ''
+      lines[i] = trail[row.depth]!
+    }
+  }
+  return rows.slice(start, start + LOADING_ROWS).map((row, index) => ({
     key: String(row.node.value),
     node: row.node,
     depth: row.depth,
+    lines: lines?.[start + index],
   }))
 })
 const loadingRoom = computed(() => {
@@ -1259,6 +1300,7 @@ const displayRows = computed<DisplayRow[]>(() => {
     props.items,
     isVisible,
     (node) => isExpanded(node) || closingKeys.value.has(node.value),
+    props.showLines ? '' : undefined,
   )
 })
 // Folders follow the motion system's timing the way every component's own motion does: this tree's
@@ -1402,12 +1444,18 @@ interface RenderEntry {
   top?: number
   setSize?: number
   posInSet?: number
+  lines?: string
   style?: Record<string, string>
 }
 const renderEntries = computed<RenderEntry[]>(() => {
   if (loadingFlat.value) return loadingEntries.value
   if (!virtual.value)
-    return visibleRootNodes.value.map((node) => ({ key: String(node.value), node, depth: 0 }))
+    return visibleRootNodes.value.map((node) => ({
+      key: String(node.value),
+      node,
+      depth: 0,
+      lines: props.showLines ? '' : undefined,
+    }))
   const tree = virtualTree.value!
   const pins = tree.pinned.value.map(({ row, top }) => ({
     key: `pin:${String(row.value)}`,
@@ -1424,6 +1472,7 @@ const renderEntries = computed<RenderEntry[]>(() => {
     y,
     setSize: row.setSize,
     posInSet: row.posInSet,
+    lines: row.lines,
     style: { translate: `0 calc(${y}px - var(--ui-tree-shift, 0px))` },
   }))
   return [...pins, ...rows]
@@ -1468,6 +1517,7 @@ const themedUi = useThemedUi<{
   empty: UiPartValue
   chevron: UiPartValue
   label: UiPartValue
+  line: UiPartValue
   filterIcon: UiPartValue
 }>(
   (theme) => theme.tree,
@@ -1486,6 +1536,8 @@ const uiParts = computed(() => {
     empty: resolveUiPart(cx, ui?.empty, 'ui-tree-empty'),
     chevron: resolveUiPart(cx, ui?.chevron, 'ui-tree-chevron'),
     label: resolveUiPart(cx, ui?.label, 'ui-tree-label'),
+    line: resolveUiPart(cx, ui?.line, 'ui-tree-line'),
+    run: resolveUiPart(cx, ui?.line, 'ui-tree-line-run'),
     branch: resolveUiPart(cx, ui?.branch, 'ui-tree-node'),
     group: resolveUiPart(cx, ui?.group, 'ui-tree-rows'),
     filterIcon: resolveUiPart(cx, ui?.filterIcon, 'ui-tree-search-icon'),
@@ -1555,6 +1607,15 @@ provide<TreeRowContext>(treeRowContextKey, {
   fold: foldScheduler,
   get foldSpring() {
     return treeFoldSpring.value
+  },
+  get showLines() {
+    return props.showLines
+  },
+  get linePart() {
+    return uiParts.value.line
+  },
+  get runPart() {
+    return uiParts.value.run
   },
   get stickyScroll() {
     return props.stickyScroll

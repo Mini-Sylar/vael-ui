@@ -267,15 +267,56 @@
     <section class="demo">
       <h3>Branch lines</h3>
       <p>
-        Each row carries its depth as <code>--ui-tree-depth</code>, so a few lines of CSS on the
-        <code>node</code> part draw a guide under every open folder. It works at any depth and in a
-        large tree too.
+        <code>show-lines</code> draws a line from each folder down to its children, at any depth and
+        in a large tree too. The lines are the <code>line</code> part: give it
+        <code>--ui-tree-line-color</code> to recolour them, and an <code>initial</code> in
+        <code>motion</code> to draw them in with their rows.
+      </p>
+      <div class="tree-lines-demo">
+        <div class="tree-demo-sidebar">
+          <Tree
+            v-model:expanded="linesOpen"
+            :items="fileTree"
+            show-lines
+            aria-label="Files with branch lines"
+          />
+        </div>
+        <div class="tree-demo-sidebar">
+          <Tree
+            :key="linesRun"
+            v-model:expanded="linesOpen"
+            :items="fileTree"
+            show-lines
+            :ui="{ line: { style: { '--ui-tree-line-color': 'var(--ui-primary)' } } }"
+            :motion="{
+              initial: {
+                label: { opacity: 0, x: -4 },
+                chevron: { opacity: 0 },
+                line: { clipPath: 'inset(0 0 100% 0)' },
+              },
+              stagger: 0.04,
+            }"
+            aria-label="Files with lines that draw in"
+          />
+        </div>
+      </div>
+      <Button size="sm" variant="outline" @click="linesRun++">Replay</Button>
+    </section>
+
+    <section class="demo">
+      <h3>Indent the whole row</h3>
+      <p>
+        With <code>indent="row"</code>, each row starts at its node, so its hover and selection
+        start there too instead of at the tree's edge.
       </p>
       <div class="tree-demo-sidebar">
         <Tree
+          v-model="rowPick"
+          v-model:expanded="linesOpen"
           :items="fileTree"
-          :ui="{ node: 'tree-guides-row' }"
-          aria-label="Files with branch lines"
+          selection-mode="single"
+          indent="row"
+          aria-label="Files indented by row"
         />
       </div>
     </section>
@@ -341,6 +382,9 @@ const guardedTree = ref<TreeNode[]>([
 ])
 const treeDropError = ref('')
 const openFolders = ref<(string | number)[]>(['src'])
+const linesOpen = ref<(string | number)[]>(['src', 'src/components', 'src/components/forms'])
+const linesRun = shallowRef(0)
+const rowPick = shallowRef<string>()
 
 // Structural rule, checked every frame while dragging.
 function canDropHere({ to }: SortableDropDetails) {
@@ -1007,19 +1051,10 @@ function openContextMenu(node: GitTreeNode, event: MouseEvent) {
   color: var(--ui-success);
 }
 /* One line per ancestor, under its chevron (0.375rem in, 1rem wide, 1.25rem a level). */
-.tree-demo-sidebar :deep(.tree-guides-row) {
-  position: relative;
-}
-.tree-demo-sidebar :deep(.tree-guides-row)::before {
-  position: absolute;
-  inset-block: -0.0625rem 0;
-  inset-inline-start: calc(0.875rem - 0.5px);
-  inline-size: calc(var(--ui-tree-depth, 0) * 1.25rem);
-  background: repeating-linear-gradient(to right, var(--ui-border) 0 1px, transparent 1px 1.25rem);
-  content: '';
-  pointer-events: none;
-}
-:dir(rtl) .tree-demo-sidebar :deep(.tree-guides-row)::before {
-  scale: -1 1;
+.tree-lines-demo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-block-end: 0.75rem;
 }
 </style>

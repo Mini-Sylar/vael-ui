@@ -685,6 +685,7 @@ export const SPECS: Record<string, Spec | Spec[]> = {
       n('Tree', { items: tree, filterable: true, selectionMode: 'checkbox', node: tree[0] }),
       n('Tree', { items: tree, selectionMode: 'single', modelValue: 'notes' }),
       n('Tree', { items: tree, filterable: true, query: 'zzz' }),
+      n('Tree', { items: tree, showLines: true, expanded: ['docs'] }),
     ],
   },
   treeSelect: [
