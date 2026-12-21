@@ -4,7 +4,7 @@ import '../src/style.css'
 import { userEvent } from 'vitest/browser'
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { h, withDirectives } from 'vue'
+import { h, ref, withDirectives } from 'vue'
 import AnimatedText from '../src/components/AnimatedText/AnimatedText.vue'
 import Button from '../src/components/Button/Button.vue'
 import ConfigProvider from '../src/components/ConfigProvider/ConfigProvider.vue'
@@ -199,28 +199,38 @@ test('with no TooltipHost it warns once in development and adds no title', async
   warn.mockRestore()
 })
 
-// Its value is a box of its own inside the root: the cut still reads on the element v-truncate is on.
-for (const inButton of [false, true])
-  test(`a cut AnimatedText shows whole${inButton ? ' in a Button row' : ''}`, async () => {
+// Its value is a box of its own inside the root, and the root's width comes from the layout (a
+// title, a cell): the cut still reads on the element v-truncate is on.
+const layouts = {
+  inline: { wrap: 'width: 40px', own: '' },
+  block: { wrap: 'width: 40px', own: 'display: block; min-inline-size: 0' },
+  'flex item': { wrap: 'display: flex; width: 40px', own: 'min-inline-size: 0' },
+  'Button row': { wrap: '', own: 'display: block; min-inline-size: 0; max-inline-size: 8rem' },
+}
+for (const [name, { wrap, own }] of Object.entries(layouts))
+  test(`a cut AnimatedText shows whole: ${name}`, async () => {
+    const value = ref('Short')
     const text = () =>
       withDirectives(
-        h(AnimatedText as never, {
-          value: LONG,
-          'data-testid': 'cut',
-          style: inButton ? 'display: block; min-inline-size: 0; max-inline-size: 8rem' : undefined,
-        }),
+        h(AnimatedText as never, { value: value.value, 'data-testid': 'cut', style: own }),
         [[vTruncate, undefined, '', { tooltip: true }]],
       )
-    await render(() =>
-      h('div', [
-        h(TooltipHost as never, { openDelay: 0 }),
-        inButton
-          ? h(Button as never, null, () =>
-              h('span', { style: 'display: inline-flex; min-inline-size: 0' }, [text()]),
-            )
-          : h('div', { style: 'width: 40px' }, [text()]),
-      ]),
+    // Not stubbed: a real Transition, as in an app, where the value inherits the root's clipping.
+    await render(
+      () =>
+        h('div', [
+          h(TooltipHost as never, { openDelay: 0 }),
+          name === 'Button row'
+            ? h(Button as never, null, () =>
+                h('span', { style: 'display: inline-flex; min-inline-size: 0' }, [text()]),
+              )
+            : h('div', { style: wrap }, [text()]),
+        ]),
+      { global: { stubs: { transition: false } } },
     )
+    // Cut once its text swaps for a long one: the new value is the one measured.
+    value.value = LONG
+    await new Promise((r) => setTimeout(r, 400))
     await frame()
     await userEvent.hover(document.querySelector<HTMLElement>('[data-testid="cut"]')!)
     await vi.waitFor(() => expect(tip()?.textContent).toBe(LONG))

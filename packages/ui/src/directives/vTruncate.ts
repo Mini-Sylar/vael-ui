@@ -94,8 +94,11 @@ function options(value: TruncateValue): TruncateOptions {
 }
 
 // The element whose text truncates. On a Button, its label: the button keeps its icons and padding.
+// On an AnimatedText, its current value (the last, while the old one leaves): that box clips.
 const textOf = (host: HTMLElement) =>
-  host.querySelector<HTMLElement>(':scope .ui-button-label') ?? host
+  host.querySelector<HTMLElement>(':scope .ui-button-label') ??
+  [...host.querySelectorAll<HTMLElement>(':scope > .ui-animated-text-value')].pop() ??
+  host
 
 // The text node and offset at UTF-16 offset `at` of the element's text. Vue's empty anchors and
 // any split text nodes are counted through.
@@ -764,6 +767,11 @@ function start(host: HTMLElement, value: TruncateValue, modifiers: Modifiers) {
       queue(state)
     }),
     mutations: new MutationObserver((records) => {
+      // A new value in an AnimatedText: start over on it.
+      if (text !== host && textOf(host) !== text) {
+        stop(host)
+        return start(host, state.options, { middle, marquee, tooltip })
+      }
       // A style binding that rewrote `style` took the tail's width with it: put it back.
       const tail = state.tail
       if (tail && !text.style.getPropertyValue('--ui-truncate-tail-width')) {
@@ -782,6 +790,8 @@ function start(host: HTMLElement, value: TruncateValue, modifiers: Modifiers) {
     subtree: true,
     attributeFilter: ['style'],
   })
+  // An AnimatedText swaps its value for a new element.
+  if (text.parentElement === host) state.mutations.observe(host, { childList: true })
   if (marquee) state.off = listen(state)
   // Its tail is measured once it is an inline block, if it is inline.
   mark(marking, mode, () => states.get(host) === state && mounted.push(state))

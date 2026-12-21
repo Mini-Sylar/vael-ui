@@ -4,6 +4,7 @@ import { cdp, page, server, userEvent } from 'vitest/browser'
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { defineComponent, effectScope, h, nextTick, shallowRef, withDirectives } from 'vue'
+import AnimatedText from '../src/components/AnimatedText/AnimatedText.vue'
 import Button from '../src/components/Button/Button.vue'
 import ConfigProvider from '../src/components/ConfigProvider/ConfigProvider.vue'
 import { truncateTail, vTruncate, vTruncateVapor } from '../src/directives/vTruncate'
@@ -165,6 +166,29 @@ test('.marquee slides to the end on hover, rests there, and goes home on leaving
   await vi.waitFor(() => expect(el.hasAttribute('data-ui-truncate-run')).toBe(false))
   expect(el.scrollLeft).toBe(0)
   expect(el.style.getPropertyValue('--ui-truncate-fade-start')).toBe('')
+})
+
+test('.marquee slides an AnimatedText laid out by its parent', async () => {
+  await render(
+    () =>
+      h('div', { style: 'width: 80px' }, [
+        withDirectives(
+          h(AnimatedText as never, {
+            value: 'Prepare the quarterly planning report',
+            'data-testid': 'slide',
+            style: 'display: block; min-inline-size: 0',
+          }),
+          [[vTruncate, { delay: 0, speed: 500 }, '', { marquee: true }]],
+        ),
+      ]),
+    // A real Transition, as in an app: the value inherits the root's clipping.
+    { global: { stubs: { transition: false } } },
+  )
+  await frame()
+  const root = document.querySelector<HTMLElement>('[data-testid="slide"]')!
+  const value = root.querySelector<HTMLElement>('.ui-animated-text-value')!
+  await userEvent.hover(root)
+  await vi.waitFor(() => expect(value.scrollLeft).toBeGreaterThan(0))
 })
 
 test('the slide moves in whole device pixels, at its speed', async () => {
