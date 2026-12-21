@@ -27,32 +27,32 @@
      timelines and hands the result down; your own overscroll-behavior still wins. */
   @supports (timeline-scope: --a) {
     .ui-scroll-area {
-      --ui-scroll-contain-block: auto;
-      --ui-scroll-contain-inline: auto;
-      timeline-scope: --ui-scroll-area-block, --ui-scroll-area-inline;
+      --scroll-area-contain-block: auto;
+      --scroll-area-contain-inline: auto;
+      timeline-scope: --scroll-area-block, --scroll-area-inline;
       animation:
         ui-scroll-area-contain-block linear both,
         ui-scroll-area-contain-inline linear both;
       /* A variable keeps the minifier from folding the timelines into the shorthand. */
-      --ui-scroll-area-timelines: --ui-scroll-area-block, --ui-scroll-area-inline;
-      animation-timeline: var(--ui-scroll-area-timelines);
+      --scroll-area-timelines: --scroll-area-block, --scroll-area-inline;
+      animation-timeline: var(--scroll-area-timelines);
     }
     .ui-scroll-area-viewport {
-      scroll-timeline-name: --ui-scroll-area-block, --ui-scroll-area-inline;
+      scroll-timeline-name: --scroll-area-block, --scroll-area-inline;
       scroll-timeline-axis: block, inline;
-      overscroll-behavior-block: var(--ui-scroll-contain-block);
-      overscroll-behavior-inline: var(--ui-scroll-contain-inline);
+      overscroll-behavior-block: var(--scroll-area-contain-block);
+      overscroll-behavior-inline: var(--scroll-area-contain-inline);
     }
     @keyframes ui-scroll-area-contain-block {
       from,
       to {
-        --ui-scroll-contain-block: contain;
+        --scroll-area-contain-block: contain;
       }
     }
     @keyframes ui-scroll-area-contain-inline {
       from,
       to {
-        --ui-scroll-contain-inline: contain;
+        --scroll-area-contain-inline: contain;
       }
     }
   }
