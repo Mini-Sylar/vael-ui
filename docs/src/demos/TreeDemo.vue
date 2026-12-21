@@ -268,16 +268,31 @@
       <h3>Branch lines</h3>
       <p>
         <code>show-lines</code> draws a line from each folder down to its children, at any depth and
-        in a large tree too. The lines are the <code>line</code> part: give it
-        <code>--ui-tree-line-color</code> to recolour them, and an <code>initial</code> in
-        <code>motion</code> to draw them in with their rows.
+        in a large tree too. <code>show-lines="guides"</code> keeps only the verticals, and
+        <code>show-lines="elbows"</code> only each row's own corner. The lines are the
+        <code>line</code> part: give it <code>--ui-tree-line-color</code> to recolour them, and an
+        <code>initial</code> in <code>motion</code> to draw them in with their rows.
       </p>
+      <div class="tree-lines-controls">
+        <SelectButton
+          v-model="linesLook"
+          :items="lineLooks"
+          :allow-empty="false"
+          size="sm"
+          aria-label="Line look"
+        />
+        <Switch v-model="linesRowIndent" label="Indent the whole row" />
+        <Button size="sm" variant="outline" @click="linesRun++">Replay</Button>
+      </div>
       <div class="tree-lines-demo">
         <div class="tree-demo-sidebar">
           <Tree
+            v-model="linesPick"
             v-model:expanded="linesOpen"
             :items="fileTree"
-            show-lines
+            selection-mode="single"
+            :show-lines="linesLook"
+            :indent="linesRowIndent ? 'row' : 'content'"
             aria-label="Files with branch lines"
           />
         </div>
@@ -286,7 +301,8 @@
             :key="linesRun"
             v-model:expanded="linesOpen"
             :items="fileTree"
-            show-lines
+            :show-lines="linesLook"
+            :indent="linesRowIndent ? 'row' : 'content'"
             :ui="{ line: { style: { '--ui-tree-line-color': 'var(--ui-primary)' } } }"
             :motion="{
               initial: {
@@ -300,7 +316,6 @@
           />
         </div>
       </div>
-      <Button size="sm" variant="outline" @click="linesRun++">Replay</Button>
     </section>
 
     <section class="demo">
@@ -358,6 +373,8 @@ import {
   Input,
   removeTreeNode,
   Resizable,
+  SelectButton,
+  Switch,
   Toolbar,
   Tree,
   vTooltip,
@@ -384,6 +401,14 @@ const treeDropError = ref('')
 const openFolders = ref<(string | number)[]>(['src'])
 const linesOpen = ref<(string | number)[]>(['src', 'src/components', 'src/components/forms'])
 const linesRun = shallowRef(0)
+const lineLooks = [
+  { label: 'Connectors', value: 'connectors' },
+  { label: 'Guides', value: 'guides' },
+  { label: 'Elbows', value: 'elbows' },
+]
+const linesLook = shallowRef<'connectors' | 'guides' | 'elbows'>('connectors')
+const linesRowIndent = shallowRef(false)
+const linesPick = shallowRef<string>()
 const rowPick = shallowRef<string>()
 
 // Structural rule, checked every frame while dragging.
@@ -1051,10 +1076,16 @@ function openContextMenu(node: GitTreeNode, event: MouseEvent) {
   color: var(--ui-success);
 }
 /* One line per ancestor, under its chevron (0.375rem in, 1rem wide, 1.25rem a level). */
+.tree-lines-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
 .tree-lines-demo {
   display: flex;
   flex-wrap: wrap;
   gap: 1rem;
-  margin-block-end: 0.75rem;
+  margin-block-start: 0.75rem;
 }
 </style>

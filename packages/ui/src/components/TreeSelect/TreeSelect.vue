@@ -359,10 +359,13 @@ const rawProps = withDefaults(
        */
       stickyScroll?: boolean
       /**
-       * Draws lines from each folder down to its children. Style them with the `line` part.
+       * Draws lines from each folder to its children. `true` or `'connectors'` joins them with
+       * ├ and └; `'guides'` keeps only the verticals, as an editor's indent guides; `'elbows'`
+       * gives each row its own └ with nothing joining them.
+       * Style them with the `line` part.
        * @default false
        */
-      showLines?: boolean
+      showLines?: boolean | 'connectors' | 'guides' | 'elbows'
       /**
        * What each level indents. `'content'` keeps rows full width; `'row'` indents the whole row,
        * so its hover and selection start at the node.

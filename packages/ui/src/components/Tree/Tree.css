@@ -502,6 +502,36 @@
     border-bottom-width: var(--ui-tree-line-width, 1px);
     border-bottom-left-radius: var(--ui-tree-line-radius, 0.375rem);
   }
+  /* Guides: the verticals only, on through the last child's row. */
+  .ui-tree-root[data-lines='guides'] .ui-tree-line[data-elbow='mid']::after {
+    display: none;
+  }
+  .ui-tree-root[data-lines='guides'] .ui-tree-line[data-elbow='last']::before {
+    block-size: 100%;
+    inline-size: 0;
+    border-bottom-width: 0;
+    border-radius: 0;
+  }
+  /* Elbows: each row's own └ from its top, nothing joining them. */
+  .ui-tree-root[data-lines='elbows'] .ui-tree-line {
+    --tree-line-above: 0px;
+    --tree-line-below: 0px;
+  }
+  .ui-tree-root[data-lines='elbows'] .ui-tree-line[data-elbow='mid']::after {
+    display: none;
+  }
+  .ui-tree-root[data-lines='elbows'] .ui-tree-line[data-elbow]::before {
+    block-size: calc(var(--tree-line-mid) + var(--ui-tree-line-width, 1px) / 2);
+    inline-size: var(--ui-tree-line-reach, calc(var(--ui-tree-indent, 1.25rem) - 0.625rem));
+    border-left-width: var(--ui-tree-line-width, 1px);
+    border-bottom-width: var(--ui-tree-line-width, 1px);
+    border-bottom-left-radius: var(--ui-tree-line-radius, 0.375rem);
+  }
+  .ui-tree-root[data-lines='elbows'] .ui-tree-line[data-leaf]::before {
+    inline-size: calc(
+      var(--ui-tree-line-reach, calc(var(--ui-tree-indent, 1.25rem) - 0.625rem)) + 0.75rem
+    );
+  }
   /* A first child's reach crosses the top of its folding block: clipped only below. */
   .ui-tree-root[data-lines] .ui-tree-rows[data-folding] {
     overflow: visible;

@@ -119,8 +119,14 @@ test('motion draws the lines in by the line part', async () => {
   const run = lineOf('components')
     .closest('.ui-tree-node')!
     .querySelector(':scope > .ui-tree-line-run')!
-  const delay = (el: Element) => el.getAnimations()[0]?.effect?.getTiming().delay
+  const drawing = (el: Element) => el.getAnimations().find((a) => a.id !== 'ui-held')
+  await vi.waitFor(() => expect(drawing(run) && drawing(lineOf('components'))).toBeTruthy())
+  const delay = (el: Element) => drawing(el)!.effect!.getTiming().delay
   expect(delay(run)).toBe(delay(lineOf('components')))
+  // One stroke at the rows' pace: on past Button, forms and Text, reaching main.ts as it starts.
+  const timing = drawing(run)!.effect!.getTiming()
+  expect(timing.duration).toBe(120)
+  expect(timing.easing).toBe('linear')
 })
 
 test("rows of your own: a leaf's arm stops where a folder's does", async () => {
@@ -133,4 +139,52 @@ test("rows of your own: a leaf's arm stops where a folder's does", async () => {
   )
   await nextTick()
   expect(lineOf('Button.vue').dataset.leaf).toBeUndefined()
+})
+
+test("guides: the verticals only, the last child's line on to its row's end", async () => {
+  await mount({ showLines: 'guides' })
+  expect(getComputedStyle(lineOf('components'), '::after').display).toBe('none')
+  const last = getComputedStyle(lineOf('main.ts'), '::before')
+  expect(last.borderBottomWidth).toBe('0px')
+  expect(last.height).toBe(`${lineOf('main.ts').getBoundingClientRect().height}px`)
+  expect(document.querySelector('.ui-tree-line-run')).not.toBeNull()
+})
+
+test("elbows: each row's own corner from its top, nothing joining them", async () => {
+  await mount({ showLines: 'elbows' })
+  expect(document.querySelector('.ui-tree-line-run')).toBeNull()
+  const mid = lineOf('components')
+  expect(getComputedStyle(mid, '::after').display).toBe('none')
+  expect(getComputedStyle(mid, '::before').borderBottomWidth).toBe('1px')
+  expect(mid.getBoundingClientRect().top).toBe(mid.parentElement!.getBoundingClientRect().top)
+})
+
+test("'connectors' is the same as true", async () => {
+  await mount({ showLines: 'connectors' })
+  expect(document.querySelector('.ui-tree-root')!.getAttribute('data-lines')).toBe('')
+  expect(document.querySelector('.ui-tree-line-run')).not.toBeNull()
+})
+
+test('a trunk running past the fold ends with the last row that plays', async () => {
+  const kids = Array.from({ length: 40 }, (_, i) => ({ label: `file ${i}`, value: `k${i}` }))
+  const big = { label: 'big', value: 'big', children: kids }
+  await render(() =>
+    h(Tree as never, {
+      items: [{ label: 'root', value: 'root', children: [big, { label: 'after', value: 'a' }] }],
+      showLines: true,
+      expanded: ['root', 'big'],
+      'aria-label': 'Big',
+      motion: { initial: { line: { clipPath: 'inset(0 0 100% 0)' } }, stagger: 0.01 },
+    }),
+  )
+  // Big's trunk, past its 40 rows down to "after".
+  const run = document.querySelector('.ui-tree-line-run')!
+  const drawing = () => run.getAnimations().find((a) => a.id !== 'ui-held')
+  await vi.waitFor(() => expect(drawing()).toBeTruthy())
+  const shown = [...document.querySelectorAll('.ui-tree-row')].filter(
+    (row) => row.getBoundingClientRect().top < innerHeight,
+  ).length
+  // The rows after root and big that are in view, 10 ms each; not all 41.
+  expect(shown).toBeLessThan(43)
+  expect(drawing()!.effect!.getTiming().duration).toBe((shown - 2) * 10)
 })

@@ -4,7 +4,7 @@
     class="ui-tree-root"
     v-bind="rootAttrs"
     :data-motion="props.motion ? undefined : 'off'"
-    :data-lines="showLines ? '' : undefined"
+    :data-lines="showLines === true || showLines === 'connectors' ? '' : showLines || undefined"
     :data-indent="indent === 'row' ? 'row' : undefined"
     :data-rows="flatRows.length > STATIC_CONTROLS_ROWS && !virtual ? 'many' : undefined"
   >
@@ -402,11 +402,13 @@ const rawProps = withDefaults(
        */
       stickyScroll?: boolean
       /**
-       * Draws lines from each folder down to its children. Style them with the `line` part and
-       * animate them with `motion`, by the `line` part too.
+       * Draws lines from each folder to its children. `true` or `'connectors'` joins them with
+       * ├ and └; `'guides'` keeps only the verticals, as an editor's indent guides; `'elbows'`
+       * gives each row its own └ with nothing joining them.
+       * Style them with the `line` part and animate them with `motion`, by the `line` part too.
        * @default false
        */
-      showLines?: boolean
+      showLines?: boolean | 'connectors' | 'guides' | 'elbows'
       /**
        * What each level indents. `'content'` keeps rows full width; `'row'` indents the whole row,
        * so its hover and selection start at the node.

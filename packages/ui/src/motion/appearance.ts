@@ -115,9 +115,22 @@ function flush() {
     const els = items.map((item) => item.el)
     // A piece of the element before it (a tree's trunk after its row): that one's beat, not its own.
     const joins = (el: Element) => el.hasAttribute('data-motion-joins')
+    // How many beats a joined piece spans: to the first element below its end (the row it reaches).
+    const reach = (at: number) => {
+      const end = els[at]!.getBoundingClientRect().bottom - 2
+      let beats = 0
+      for (let k = at + 1; k < els.length; k++) {
+        if (joins(els[k]!)) continue
+        // Below the fold it shows at once: the stroke ends with the last row that plays.
+        if (!onScreen(els[k]!)) return beats
+        beats++
+        if (els[k]!.getBoundingClientRect().top >= end) return beats
+      }
+      return beats
+    }
     const count = items.length - els.filter(joins).length
     let i = -1
-    items.forEach(({ el, value, again }) => {
+    items.forEach(({ el, value, again }, at) => {
       const joined = i >= 0 && joins(el)
       const later = value.when === 'visible'
       // Timed by you (a wave across a grid): yours, however many; otherwise a budget.
@@ -135,6 +148,12 @@ function flush() {
         i++
       }
       const delay = ((value.delay ?? 0) + staggerAt(value.stagger, i, count, el, els)) * 1000
+      // Joined: one stroke on at an even pace, arriving at the row it reaches as that row starts.
+      const beats = joined ? reach(at) : 0
+      const span = beats
+        ? ((value.delay ?? 0) + staggerAt(value.stagger, i + beats, count, el, els)) * 1000 - delay
+        : 0
+      if (span > 0) value = { ...value, duration: span, easing: 'linear', spring: undefined }
       const until = later ? inView(el, value.viewport) : undefined
       // Played, or nothing to play: its `onFinish` runs either way.
       const play = () =>

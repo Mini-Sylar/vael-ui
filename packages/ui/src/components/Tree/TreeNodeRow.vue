@@ -62,7 +62,7 @@
     <!-- A sibling below: its line runs past this row and its open rows, outside their fold.
          After the row, so it draws in on its row's beat. -->
     <span
-      v-if="ctx.showLines && !flat && lines?.endsWith('1')"
+      v-if="ctx.showLines && ctx.showLines !== 'elbows' && !flat && lines?.endsWith('1')"
       :class="ctx.runPart.class"
       :style="ctx.runPart.style"
       data-motion-joins=""
@@ -190,7 +190,7 @@ const opensLines = computed(
 // A flat row's lines passing through: an ancestor's down to its next sibling, and its own down to
 // its first child. Nested, those are the branches' runs. Its elbow is the span's own CSS.
 const lineStyle = computed(() => {
-  if (!props.flat) return undefined
+  if (!props.flat || ctx.showLines === 'elbows') return undefined
   const lines = props.lines ?? ''
   const at: string[] = []
   const size: string[] = []
