@@ -115,7 +115,11 @@ export interface MenuProps<T extends MenuItemData = MenuItemData> {
    * own words: leave this out there.
    */
   trigger?: string | RegExp | ((textBeforeCaret: string) => string | RegExp | null | undefined)
-  /** What a pick puts in place of the word: the typed trigger and all. @default `${trigger}${item.label} ` */
+  /**
+   * What a pick puts in place of the word: the typed trigger and all. `@select` runs once it's in,
+   * with the caret at its end: `setSelectionRange` there puts the caret inside a snippet.
+   * @default `${trigger}${item.label} `
+   */
   insertText?: (item: T) => string
   /** Which side of the trigger the panel opens on. @default 'bottom' */
   side?: MenuSide

@@ -6,6 +6,8 @@
       the start or after a space opens the menu at that word and filters it as you type. ArrowUp,
       ArrowDown, Enter and Tab pick a row while focus stays in the field, and the pick replaces the
       word: Cmd+Z takes it back. Escape keeps it closed until the next word.
+      <code>@select</code> runs once the pick is in, so a code block moves the caret inside itself
+      there.
     </p>
     <Textarea
       ref="field"
@@ -22,6 +24,7 @@
       :insert-text="snippet"
       aria-label="Commands"
       @update:query="(word) => (query = word)"
+      @select="placeCaret"
     />
   </section>
 </template>
@@ -49,6 +52,13 @@ const matching = computed(() =>
 // What a command puts in place of "/word".
 const snippet = (item: MenuItemData) =>
   item.value === 'date' ? new Date().toLocaleDateString() : item.value!
+// The caret ends after the pick; a code block's goes on the empty line inside it.
+function placeCaret(item: MenuItemData) {
+  const el = field.value?.textareaEl
+  if (!el || !item.value!.startsWith('```')) return
+  const at = el.selectionEnd - '\n```'.length
+  el.setSelectionRange(at, at)
+}
 </script>
 
 <style scoped>

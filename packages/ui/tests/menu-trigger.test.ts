@@ -125,6 +125,22 @@ test('insertText decides what a pick becomes', async () => {
   await expect.poll(() => text.value).toBe('Ask @sam ')
 })
 
+test('@select runs once the pick is in, so it can move the caret inside it', async () => {
+  const { text } = mount({
+    insertText: (item: MenuItemData) => `[[${item.value}]]`,
+    onSelect: () => {
+      const at = textarea().selectionEnd - 2
+      textarea().setSelectionRange(at, at)
+    },
+  })
+  await userEvent.keyboard('Ask @s')
+  await expect.poll(() => options().length).toBe(1)
+  await userEvent.keyboard('{Enter}')
+  await expect.poll(() => text.value).toBe('Ask [[sam]]')
+  await userEvent.keyboard('!')
+  await expect.poll(() => text.value).toBe('Ask [[sam!]]')
+})
+
 // The field outlives the Menu: what it listens on the field goes with it, or with `trigger`.
 for (const ending of ['menu removed', 'trigger off', 'removed before the code loads'] as const)
   test(`the field keeps no listener of the trigger's: ${ending}`, async () => {
