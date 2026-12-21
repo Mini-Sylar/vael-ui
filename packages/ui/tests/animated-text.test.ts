@@ -149,3 +149,72 @@ test('a narrow box that truncates ends the text in an ellipsis, not mid-letter',
   expect(value.scrollWidth).toBeGreaterThan(value.clientWidth)
   expect(getComputedStyle(value).textOverflow).toBe('ellipsis')
 })
+
+test('a truncating value in a tight line keeps its descenders and the line keeps its height', async () => {
+  const Button = (await import('../src/components/Button/Button.vue')).default
+  const screen = await render(
+    {
+      render: () => [
+        h(Button, { class: 'plain' }, () => 'Hardening'),
+        h(Button, { class: 'animated' }, () =>
+          h(AnimatedText, {
+            value: 'Hardening',
+            style: { overflow: 'hidden', textOverflow: 'ellipsis', maxInlineSize: '40px' },
+          }),
+        ),
+      ],
+    },
+    { global },
+  )
+  const value = screen.container.querySelector<HTMLElement>('.ui-animated-text-value')!
+  const range = document.createRange()
+  range.selectNodeContents(value)
+  const text = range.getBoundingClientRect()
+  const box = value.getBoundingClientRect()
+  // The clip box holds the glyphs, descenders included.
+  expect(box.top).toBeLessThanOrEqual(text.top)
+  expect(box.bottom).toBeGreaterThanOrEqual(text.bottom)
+  // Still cut with an ellipsis, and no taller than a plain label.
+  expect(text.width).toBeGreaterThan(box.width)
+  expect(getComputedStyle(value).textOverflow).toBe('ellipsis')
+  const height = (sel: string) =>
+    screen.container.querySelector(sel)!.getBoundingClientRect().height
+  expect(height('.animated')).toBe(height('.plain'))
+})
+
+test.each([
+  ['no padding', '', 'ltr'],
+  ['a padded box', 'padding: 0.25em 6px; margin-block: -0.25em', 'ltr'],
+  ['right to left', 'padding: 0.25em 6px', 'rtl'],
+])(
+  'the old text leaves from where it stood, in %s, with no ellipsis while sizing',
+  async (_, css, dir) => {
+    const value = shallowRef('All tasks')
+    const screen = await render(
+      {
+        render: () =>
+          h('div', { dir }, [
+            h(AnimatedText, {
+              value: value.value,
+              style: `max-inline-size: 8rem; overflow: hidden; text-overflow: ellipsis; ${css}`,
+            }),
+          ]),
+      },
+      { global },
+    )
+    const root = screen.container.querySelector<HTMLElement>('.ui-animated-text')!
+    const before = root
+      .querySelector<HTMLElement>('.ui-animated-text-value')!
+      .getBoundingClientRect()
+    value.value = 'Hardening'
+    await nextTick()
+    await nextTick()
+    const [old, next] = root.querySelectorAll<HTMLElement>('.ui-animated-text-value')
+    expect(old).toHaveClass('ui-animated-text-leave-active')
+    const at = old!.getBoundingClientRect()
+    expect(at.top).toBeCloseTo(before.top, 0)
+    if (dir === 'rtl') expect(at.right).toBeCloseTo(before.right, 0)
+    else expect(at.left).toBeCloseTo(before.left, 0)
+    expect(getComputedStyle(next!).textOverflow).toBe('clip')
+  },
+)
