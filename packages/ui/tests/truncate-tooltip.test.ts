@@ -5,6 +5,7 @@ import { userEvent } from 'vitest/browser'
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { h, withDirectives } from 'vue'
+import AnimatedText from '../src/components/AnimatedText/AnimatedText.vue'
 import Button from '../src/components/Button/Button.vue'
 import ConfigProvider from '../src/components/ConfigProvider/ConfigProvider.vue'
 import TooltipHost from '../src/components/TooltipHost/TooltipHost.vue'
@@ -197,3 +198,30 @@ test('with no TooltipHost it warns once in development and adds no title', async
   expect(el.hasAttribute('title')).toBe(false)
   warn.mockRestore()
 })
+
+// Its value is a box of its own inside the root: the cut still reads on the element v-truncate is on.
+for (const inButton of [false, true])
+  test(`a cut AnimatedText shows whole${inButton ? ' in a Button row' : ''}`, async () => {
+    const text = () =>
+      withDirectives(
+        h(AnimatedText as never, {
+          value: LONG,
+          'data-testid': 'cut',
+          style: inButton ? 'display: block; min-inline-size: 0; max-inline-size: 8rem' : undefined,
+        }),
+        [[vTruncate, undefined, '', { tooltip: true }]],
+      )
+    await render(() =>
+      h('div', [
+        h(TooltipHost as never, { openDelay: 0 }),
+        inButton
+          ? h(Button as never, null, () =>
+              h('span', { style: 'display: inline-flex; min-inline-size: 0' }, [text()]),
+            )
+          : h('div', { style: 'width: 40px' }, [text()]),
+      ]),
+    )
+    await frame()
+    await userEvent.hover(document.querySelector<HTMLElement>('[data-testid="cut"]')!)
+    await vi.waitFor(() => expect(tip()?.textContent).toBe(LONG))
+  })
