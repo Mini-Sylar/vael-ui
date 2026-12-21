@@ -15,7 +15,7 @@ export type { VirtualElement }
 export const isVirtualElement = (ref: unknown): ref is VirtualElement =>
   !!ref &&
   typeof ref === 'object' &&
-  !(ref instanceof HTMLElement) &&
+  !(ref instanceof Element) &&
   typeof (ref as VirtualElement).getBoundingClientRect === 'function'
 
 // A Range has no `contextElement`: it gets the element it sits in, so scrolls in there move it.

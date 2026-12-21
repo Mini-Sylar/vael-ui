@@ -2,7 +2,7 @@
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { defineComponent, h, shallowRef } from 'vue'
-import { useFloatingPosition } from '../src/composables/useFloatingPosition'
+import { isVirtualElement, useFloatingPosition } from '../src/composables/useFloatingPosition'
 import type { UseFloatingPositionOptions } from '../src/composables/useFloatingPosition'
 
 function mount(extra: Partial<UseFloatingPositionOptions> = {}) {
@@ -119,4 +119,11 @@ test('a virtual reference (the caret) is placed from its rect, and update() foll
   expect(placed.positionerStyle.value.top).toBe('212px')
   expect(placed.positionerStyle.value.left).toBe('260px')
   host.remove()
+})
+
+test('an SVG element is an element, not a rect', () => {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
+  expect(isVirtualElement(svg)).toBe(false)
+  expect(isVirtualElement(document.createRange())).toBe(true)
+  expect(isVirtualElement({ getBoundingClientRect: () => new DOMRect() })).toBe(true)
 })
