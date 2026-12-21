@@ -58,10 +58,11 @@
     </Popover>
     <Menu
       v-model:open="open"
-      :items="symbols"
-      :input-el="field"
+      :items="symbols.filter((symbol) => symbol.label!.startsWith(word))"
+      :trigger-el="field"
       :trigger="/\b(\w{2,})$/"
       :insert-text="(symbol) => symbol.label!"
+      @update:query="(typed) => (word = typed)"
       aria-label="Completions"
     >
       <template #item="{ item }">
@@ -83,6 +84,8 @@ import SymbolCard from './SymbolCard.vue'
 import type { MenuItemData } from 'vael-ui'
 
 // `value` holds the kind: what the row shows before the name.
+// The word being completed, from Menu; the symbols that start with it are the list.
+const word = shallowRef('')
 const symbols: MenuItemData[] = [
   { label: 'computed', value: 'fn' },
   { label: 'shallowRef', value: 'fn' },

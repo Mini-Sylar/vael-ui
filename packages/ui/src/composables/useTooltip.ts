@@ -1,7 +1,7 @@
 import { onScopeDispose, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import type { Side } from '@floating-ui/dom'
-import { useFloatingPosition } from './useFloatingPosition'
+import { isVirtualElement, useFloatingPosition } from './useFloatingPosition'
 import type { Align, VirtualElement } from './useFloatingPosition'
 import type { ElRef } from './dom'
 import { useCloseGuard } from './useCloseGuard'
@@ -71,10 +71,16 @@ export function __resetTooltipWarmth() {
   visiblePeers.clear()
 }
 
+// The element under the pointer and focus; a rect only places it.
+function nodeOf(options: UseTooltipOptions): HTMLElement | null {
+  const el = options.triggerEl.value
+  return el && !isVirtualElement(el) ? el : null
+}
+
 export interface UseTooltipOptions {
-  triggerEl: ElRef<HTMLElement | null>
-  /** Where it's placed, when that isn't `triggerEl`: a rect to open at. */
-  referenceEl?: ElRef<HTMLElement | VirtualElement | null>
+  /** What it points at: an element, or a rect to open at (a `Range` on a word). A rect has no
+   * hover or focus of its own, so you open it. */
+  triggerEl: ElRef<HTMLElement | VirtualElement | null>
   positionerEl: ElRef<HTMLElement | null>
   side?: MaybeRefOrGetter<Side>
   align?: MaybeRefOrGetter<Align>
@@ -104,7 +110,7 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
     placement,
     transformOrigin,
   } = useFloatingPosition({
-    referenceEl: options.referenceEl ?? options.triggerEl,
+    referenceEl: options.triggerEl,
     floatingEl: options.positionerEl,
     active: open,
     side: () => toValue(options.side) ?? 'top',
@@ -546,7 +552,7 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
   let rtl: boolean | undefined
   function measureFollow() {
     followFrame = 0
-    const el = options.triggerEl.value
+    const el = nodeOf(options)
     if (!el || !pointer || !following()) return
     const box = el.getBoundingClientRect()
     const placed = positionerStyle.value.visibility === 'visible'
@@ -624,7 +630,7 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
     followOffset.value = 0
     // Touch owns its own trigger (long-press, below) - WebKit can mark a tapped button's resulting focus as `:focus-visible`, which would otherwise open the tooltip on every plain tap.
     if (lastPointerWasTouch) return
-    const trigger = options.triggerEl.value
+    const trigger = nodeOf(options)
     // Only :focus-visible (mouse clicks would fight click-dismiss).
     if (!trigger?.matches(':focus-visible')) return
     clearTimers()
@@ -664,8 +670,7 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
   // A tap outside hides a long-press tip.
   function onOutsidePress(event: PointerEvent) {
     const target = event.target as Node | null
-    if (options.triggerEl.value?.contains(target) || options.positionerEl.value?.contains(target))
-      return
+    if (nodeOf(options)?.contains(target) || options.positionerEl.value?.contains(target)) return
     clearTimers()
     requestClose('pointer', event)
   }
@@ -695,7 +700,7 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
     hold = current
   }
   const triggerListeners = listenOn(
-    () => options.triggerEl.value,
+    () => nodeOf(options),
     [
       ['pointerdown', touchDown],
       [
@@ -772,7 +777,7 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
     if (open.value && !isClosing.value) return
     event.preventDefault()
     // The pointer still on the trigger (or its icon) mustn't reopen it until it leaves.
-    if (options.triggerEl.value?.matches(':hover')) suppressed = true
+    if (nodeOf(options)?.matches(':hover')) suppressed = true
   }
   // Bound only while open.
   const listenEscape = (on: boolean) =>
@@ -787,7 +792,7 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
   // hovered tooltip closes on a scroll of the page or of a box holding its trigger. Not one
   // opened by focus: focusing scrolls the trigger into view, and it stays focused.
   function onScroll(event: Event) {
-    const trigger = options.triggerEl.value
+    const trigger = nodeOf(options)
     const box = event.target
     if (!trigger || !(box instanceof Node) || !box.contains(trigger)) return
     if (trigger.matches(':focus-visible')) return
@@ -899,7 +904,7 @@ export function useTooltip(open: Ref<boolean>, options: UseTooltipOptions) {
   if (typeof window === 'undefined') return { ...core, replay: (_event: Event) => {} }
 
   const own = listenOn(
-    () => options.triggerEl.value,
+    () => nodeOf(options),
     [
       ['pointerenter', core.pointerEnter],
       ['pointerleave', core.pointerLeave],

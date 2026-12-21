@@ -33,12 +33,14 @@ async function cycle(refs: WeakRef<object>[], endOpen: boolean, withMenu = true)
   const app = createApp(
     defineComponent(() => {
       const field = shallowRef<HTMLElement | null>(null)
+      const query = shallowRef('')
       return () => [
         h(Textarea, { ref: field, class: 'heap-field', 'aria-label': 'Note' }),
         withMenu &&
           h(Menu as never, {
-            items: people,
-            inputEl: field.value,
+            items: people.filter((p) => p.label!.toLowerCase().includes(query.value.toLowerCase())),
+            'onUpdate:query': (q: string) => (query.value = q),
+            triggerEl: field.value,
             trigger: '@',
             'aria-label': 'People',
             ref: (menu: object | null) => menu && !seen.has(menu) && seen.add(menu),

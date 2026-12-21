@@ -3,10 +3,10 @@
     <h3>Mentions with <code>#display</code></h3>
     <p class="note">
       <code>#display</code> draws the text over the textarea, wrapped and scrolled the same way, so
-      finished <code>@mentions</code> can be highlighted and the one you're typing is a real element
-      the list opens at. The list is a Menu with <code>input</code> and <code>trigger="@"</code>:
-      the textarea keeps focus, its arrow keys and Enter pick someone, and Cmd+Z takes a pick back.
-      Hover a mention: it sets
+      finished <code>@mentions</code> can be highlighted, and the one you're typing too. The list is
+      a Menu with the textarea as <code>trigger-el</code> and <code>trigger="@"</code>: the textarea
+      keeps focus, its arrow keys and Enter pick someone, and Cmd+Z takes a pick back. Hover a
+      mention: it sets
       <code>pointer-events: auto</code>
       to show a tooltip. The textarea underneath still handles the caret, selection and screen
       reader text.
@@ -28,20 +28,17 @@
           <span v-if="part.kind === 'mention'" v-tooltip="part.person!.role" class="mention">{{
             part.text
           }}</span>
-          <span v-else-if="part.kind === 'draft'" :ref="setDraft" class="draft">{{
-            part.text
-          }}</span>
+          <span v-else-if="part.kind === 'draft'" class="draft">{{ part.text }}</span>
           <template v-else>{{ part.text }}</template>
         </template>
       </template>
     </Textarea>
     <Menu
-      :items="rows"
-      :input-el="field"
+      :items="rows.filter((row) => row.value!.startsWith(handle.toLowerCase()))"
+      :trigger-el="field"
       trigger="@"
-      :filter="(item: MenuItemData, query: string) => item.value!.startsWith(query.toLowerCase())"
+      @update:query="(typed) => (handle = typed)"
       :insert-text="(item: MenuItemData) => `@${item.value} `"
-      :trigger-el="draftEl"
       aria-label="People"
     >
       <template #label="{ item }">
@@ -75,8 +72,6 @@ const byHandle = new Map(people.map((person) => [person.handle, person]))
 const text = shallowRef('Thanks @grace, can @alan review the draft?')
 const field = useTemplateRef('field')
 const caret = shallowRef(0)
-const draftEl = shallowRef<HTMLElement | null>(null)
-const setDraft = (el: unknown) => (draftEl.value = el as HTMLElement | null)
 
 // The @word the caret is in, if any.
 const draft = shallowRef<{ start: number; query: string } | null>(null)
@@ -88,6 +83,8 @@ function syncCaret() {
   const next = match ? { start: match.index, query: match[1]!.toLowerCase() } : null
   draft.value = next
 }
+// The handle typed after @, from Menu; people whose handle starts with it are the list.
+const handle = shallowRef('')
 const rows: MenuItemData[] = people.map((person) => ({ label: person.name, value: person.handle }))
 
 interface Segment {

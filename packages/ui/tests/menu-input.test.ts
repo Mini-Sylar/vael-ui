@@ -1,4 +1,4 @@
-// Menu driven from a field (`input`): an @-mention or `/` command list.
+// Menu driven from a field (`triggerEl`): an @-mention or `/` command list.
 import '../src/style.css'
 import { userEvent } from 'vitest/browser'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -41,8 +41,7 @@ function mount(options: { editable?: boolean; caret?: boolean; history?: boolean
         open: open.value,
         'onUpdate:open': (value: boolean) => (open.value = value),
         items: items.value,
-        inputEl: field.value,
-        triggerEl: options.caret ? caret : undefined,
+        triggerEl: options.caret ? caret : field.value,
         closeOnHistoryBack: options.history,
         'aria-label': 'People',
         motion: false,
@@ -144,9 +143,6 @@ test("an editor's own key handling doesn't see the keys the list used", async ()
 
 test('a rect for triggerEl places the panel at it', async () => {
   mount({ caret: true })
-  fieldEl().focus()
-  await vi.waitFor(() => expect(options()).toHaveLength(3))
-  await nextTick()
   await vi.waitFor(() => {
     const panel = document.querySelector('.ui-menu-panel')!.getBoundingClientRect()
     expect(Math.round(panel.left)).toBe(200)
@@ -179,7 +175,7 @@ test('keys typed as it first opens already move the rows', async () => {
         open: open.value,
         'onUpdate:open': (value: boolean) => (open.value = value),
         items: people,
-        inputEl: field.value,
+        triggerEl: field.value,
         'aria-label': 'People',
         onSelect: (item: MenuItemData) => picked.push(item),
       }),
@@ -216,15 +212,18 @@ test('filtered while open, the list keeps its side and the edge at the text', as
   const many = Array.from({ length: 8 }, (_, i) => ({ label: `Person ${i}`, value: `p${i}` }))
   const items = shallowRef<MenuItemData[]>(many)
   const field = shallowRef<HTMLElement | null>(null)
-  // A caret near the bottom: eight rows only fit above it.
-  const caret = { getBoundingClientRect: () => new DOMRect(200, innerHeight - 140, 0, 16) }
   const App = defineComponent(() => () => [
-    h(Textarea, { ref: field, class: 'field', 'aria-label': 'Note' }),
+    // A field near the bottom: eight rows only fit above its caret.
+    h(Textarea, {
+      ref: field,
+      class: 'field',
+      'aria-label': 'Note',
+      style: 'position: fixed; left: 200px; top: calc(100vh - 140px)',
+    }),
     h(Menu as never, {
       open: true,
       items: items.value,
-      inputEl: field.value,
-      triggerEl: caret,
+      triggerEl: field.value,
       'aria-label': 'People',
       motion: false,
     }),
@@ -232,7 +231,10 @@ test('filtered while open, the list keeps its side and the edge at the text', as
   render(App)
   fieldEl().focus()
   const list = () => document.querySelector('[role="listbox"]')!.getBoundingClientRect()
-  await vi.waitFor(() => expect(list().bottom).toBeLessThan(innerHeight - 140))
+  // Above the field's first line, the only side eight rows fit.
+  await vi.waitFor(() =>
+    expect(list().bottom).toBeLessThan(fieldEl().getBoundingClientRect().top + 24),
+  )
   const bottom = list().bottom
   // Two rows would fit below too; it stays where it is.
   items.value = many.slice(0, 2)
@@ -284,7 +286,7 @@ test('typing through it eases the list to its new height, rows swapping at once'
     h(Menu as never, {
       open: true,
       items: items.value,
-      inputEl: field.value,
+      triggerEl: field.value,
       'aria-label': 'People',
     }),
   ])
@@ -305,7 +307,7 @@ test('typing through it eases the list to its new height, rows swapping at once'
   expect(settled).toBeLessThan(tall - 20)
 })
 
-test('with no triggerEl it opens at the word the caret is in, and holds there as you type', async () => {
+test('with a field it opens at the word the caret is in, and holds there as you type', async () => {
   const open = shallowRef(false)
   const text = shallowRef('Ask ')
   const field = shallowRef<HTMLElement | null>(null)
@@ -321,7 +323,7 @@ test('with no triggerEl it opens at the word the caret is in, and holds there as
     h(Menu as never, {
       open: open.value,
       items: people,
-      inputEl: field.value,
+      triggerEl: field.value,
       'aria-label': 'People',
     }),
   ])
@@ -356,7 +358,7 @@ test('an editable element opens it at the word the caret is in too', async () =>
     h(Menu as never, {
       open: open.value,
       items: people,
-      inputEl: field.value,
+      triggerEl: field.value,
       'aria-label': 'People',
     }),
   ])
@@ -390,7 +392,7 @@ test('a fresh array of the same rows on each key keeps the highlight where the a
     h(Menu as never, {
       open: true,
       items: items.value,
-      inputEl: field.value,
+      triggerEl: field.value,
       'aria-label': 'People',
     }),
   ])
@@ -412,7 +414,7 @@ test('Escape puts it away and leaves the caret in the field', async () => {
       open: open.value,
       'onUpdate:open': (value: boolean) => (open.value = value),
       items: people,
-      inputEl: field.value,
+      triggerEl: field.value,
       'aria-label': 'People',
     }),
   ])
@@ -433,7 +435,7 @@ test('clicking in the field keeps it open; picking a row closes it', async () =>
       open: open.value,
       'onUpdate:open': (value: boolean) => (open.value = value),
       items: people,
-      inputEl: field.value,
+      triggerEl: field.value,
       'aria-label': 'People',
     }),
   ])
@@ -458,7 +460,6 @@ test('opening from a field far down the page leaves the page where it is', async
     h(Menu as never, {
       open: open.value,
       items: people,
-      inputEl: field.value,
       triggerEl: field.value,
       'aria-label': 'People',
     }),
@@ -484,7 +485,7 @@ test('a list that grows into a scroll keeps its scroll fade the whole way', asyn
     h(Menu as never, {
       open: true,
       items: items.value,
-      inputEl: field.value,
+      triggerEl: field.value,
       maxPanelHeight: 200,
       'aria-label': 'People',
     }),
@@ -512,7 +513,7 @@ test('filtering moves rows with their items: no avatar rewritten, the highlight 
     h(Textarea, { ref: field, class: 'field', 'aria-label': 'Note' }),
     h(
       Menu as never,
-      { open: true, items: items.value, inputEl: field.value, 'aria-label': 'People' },
+      { open: true, items: items.value, triggerEl: field.value, 'aria-label': 'People' },
       {
         item: ({ item }: { item: MenuItemData }) =>
           h('img', { class: 'avatar', alt: '', 'data-for': item.value, width: 16, height: 16 }),
@@ -540,6 +541,8 @@ test('filtering moves rows with their items: no avatar rewritten, the highlight 
 // A trigger given as a RegExp, or a menu opened by hand: one field, the caller's rules.
 function mountWith(props: Record<string, unknown>, open = ref(false)) {
   const picked: MenuItemData[] = []
+  // What an app does: keep the word and pass the rows that match.
+  const query = shallowRef('')
   const App = defineComponent(() => {
     const field = shallowRef<HTMLElement | null>(null)
     return () => [
@@ -547,8 +550,9 @@ function mountWith(props: Record<string, unknown>, open = ref(false)) {
       h(Menu as never, {
         open: open.value,
         'onUpdate:open': (value: boolean) => (open.value = value),
-        items: people,
-        inputEl: field.value,
+        items: people.filter((p) => p.label!.toLowerCase().includes(query.value.toLowerCase())),
+        'onUpdate:query': (q: string) => (query.value = q),
+        triggerEl: field.value,
         'aria-label': 'People',
         motion: false,
         onSelect: (item: MenuItemData) => picked.push(item),
@@ -586,6 +590,7 @@ test('a RegExp trigger reads the caret line only, so ^ is the line start', async
 
 test('opened by a shortcut, it filters by the word at the caret and replaces it', async () => {
   const open = ref(false)
+  const query = shallowRef('')
   const App = defineComponent(() => {
     const field = shallowRef<HTMLElement | null>(null)
     // What an app writes with VueUse: Ctrl+Space opens it.
@@ -601,8 +606,9 @@ test('opened by a shortcut, it filters by the word at the caret and replaces it'
       h(Menu as never, {
         open: open.value,
         'onUpdate:open': (next: boolean) => (open.value = next),
-        items: people,
-        inputEl: field.value,
+        items: people.filter((p) => p.label!.toLowerCase().includes(query.value.toLowerCase())),
+        'onUpdate:query': (q: string) => (query.value = q),
+        triggerEl: field.value,
         trigger: '@',
         'aria-label': 'People',
         motion: false,
@@ -642,7 +648,7 @@ test('an inline RegExp, new each render, keeps one set of listeners and drops th
       h(Textarea, { ref: field, class: 'field', 'aria-label': `Note ${tick.value}` }),
       h(Menu as never, {
         items: people,
-        inputEl: field.value,
+        triggerEl: field.value,
         trigger: new RegExp('@(\\S*)$'),
         'aria-label': 'People',
         motion: false,

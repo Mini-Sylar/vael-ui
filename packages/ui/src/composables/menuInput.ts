@@ -7,8 +7,6 @@ import type { UseTabIndicatorReturn } from './useTabIndicator'
 import { isComposing } from './useLayerStack'
 import { scrollIntoContainer } from './dom'
 import type { VirtualElement } from './useFloatingPosition'
-import { normalizeText } from './normalizeText'
-import type { MenuEntry, MenuItemData, MenuSeparator } from '../components/Menu/menuTypes'
 
 export interface MenuInputContext {
   field: () => HTMLElement | null | undefined
@@ -293,28 +291,6 @@ export function caretWord(field: HTMLElement): TriggerWord | null {
   let start = end
   while (start > 0 && !/\s/.test(text[start - 1]!)) start--
   return { start, end, query: text.slice(start, end), prefix: '' }
-}
-
-// Rows whose label holds the query, ignoring case and accents; a group keeps the rows that match.
-export function filterRows<T extends MenuItemData>(
-  items: ReadonlyArray<MenuEntry<T>>,
-  query: string,
-  filter: true | ((item: T, query: string) => boolean),
-): MenuEntry<T>[] {
-  const wanted = normalizeText(query)
-  if (filter === true && !wanted) return [...items]
-  const hit = (row: T) =>
-    filter === true ? normalizeText(row.label ?? '').includes(wanted) : filter(row, query)
-  return items.flatMap<MenuEntry<T>>((entry) => {
-    if ('type' in entry && entry.type === 'separator') return wanted ? [] : [entry]
-    if ('type' in entry && entry.type === 'group') {
-      const rows = (entry.items as ReadonlyArray<T | MenuSeparator>).filter(
-        (row): row is T => !('type' in row && row.type === 'separator') && hit(row as T),
-      )
-      return rows.length ? [{ ...entry, items: rows }] : []
-    }
-    return hit(entry as T) ? [entry] : []
-  })
 }
 
 // Puts `text` in place of the word the way typing would, so Cmd+Z takes it back and v-model hears it.

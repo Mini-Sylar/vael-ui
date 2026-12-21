@@ -324,7 +324,7 @@ defineOptions({ inheritAttrs: false })
 
 interface MenuPanelProps<T extends MenuItemData> extends Omit<
   MenuProps<T>,
-  'inputEl' | 'trigger' | 'filter' | 'insertText'
+  'trigger' | 'insertText'
 > {
   /** The element the panel anchors to, resolved by Menu.vue. */
   anchor: HTMLElement | null

@@ -131,8 +131,7 @@ const {
   cancelClose,
   replay,
 } = useTooltip(open, {
-  triggerEl: triggerElRef,
-  referenceEl: referenceRef,
+  triggerEl: referenceRef,
   positionerEl,
   side: () => props.side,
   align: () => props.align,

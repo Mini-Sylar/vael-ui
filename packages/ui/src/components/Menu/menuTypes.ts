@@ -83,21 +83,22 @@ export type TriggerRef = HTMLElement | { el: HTMLElement | null } | null | undef
 export interface MenuProps<T extends MenuItemData = MenuItemData> {
   /** Data-driven rows. Ignored when the default slot renders custom markup instead. */
   items?: ReadonlyArray<MenuEntry<T>>
-  /** External ref for a trigger that can't live in the `#trigger` slot, or a rect to open at, such as the caret's: anything with `getBoundingClientRect()`, like a `Range`. */
+  /**
+   * What the menu opens from when it isn't in the `#trigger` slot: an element, a component ref, or
+   * a rect such as a `Range` (anything with `getBoundingClientRect()`).
+   *
+   * A text field makes the menu its suggestion list, for `@`-mentions and `/` commands: an input,
+   * a textarea, an editor's editable element, or an Input or Textarea ref. Focus stays in the
+   * field, ArrowUp, ArrowDown, Enter and Tab pick rows, and the menu opens at the word the caret is
+   * in. Give the menu an `aria-label`. With `trigger`, Menu opens on the word and inserts the pick;
+   * without it (an editor such as Tiptap), you set `open`. Either way the `items` are yours.
+   */
   triggerEl?: TriggerRef | VirtualElement
   /**
-   * A text field or editor that drives the menu while keeping focus, for an `@`-mention or `/`
-   * command list. Its ArrowUp, ArrowDown, Enter and Tab move through and pick the rows; letters
-   * and the other keys stay with the field. The menu reads as a list of options for it, so give the menu an
-   * `aria-label`. With `trigger`, Menu opens, filters and inserts for you; without it, you set
-   * `open` and `items`. It opens at the start of the word the caret is in, unless `triggerEl` says
-   * where. A field, an editor's element or a component ref such as a Textarea's.
-   */
-  inputEl?: TriggerRef | { $el?: unknown }
-  /**
-   * With `inputEl` on a textarea or input, the text that starts a word, such as `'@'` or `'/'`. Menu
-   * then opens on that word, filters `items` by it, and puts the pick in its place the way typing
-   * would, so Cmd+Z takes it back. Escape keeps it closed until the next word.
+   * With a textarea or input as `triggerEl`, the text that starts a word, such as `'@'` or `'/'`. Menu
+   * then opens on that word, reports what's typed after it on `update:query` for you to pass the
+   * `items` that match, and puts the pick in its place the way typing would, so Cmd+Z takes it
+   * back. Escape keeps it closed until the next word.
    *
    * A RegExp, for other rules, is tested against the caret's line up to the caret (its last 256
    * characters) and must match at its end: the match is what a pick replaces, and its first group
@@ -110,16 +111,10 @@ export interface MenuProps<T extends MenuItemData = MenuItemData> {
    * commands only at the message's start.
    *
    * Set `open` yourself, from a shortcut such as Ctrl+Space, and it opens at the word the caret is
-   * in. Several triggers are several Menus on the same `inputEl`. An editor such as Tiptap finds its
+   * in. Several triggers are several Menus on the same `triggerEl`. An editor such as Tiptap finds its
    * own words: leave this out there.
    */
   trigger?: string | RegExp | ((textBeforeCaret: string) => string | RegExp | null | undefined)
-  /**
-   * How the word after `trigger` filters `items`. `true` matches labels ignoring case and accents; a
-   * function decides per row; `false` shows `items` as you pass them, for results you search for
-   * yourself on `update:query`. @default true
-   */
-  filter?: boolean | ((item: T, query: string) => boolean)
   /** What a pick puts in place of the word: the typed trigger and all. @default `${trigger}${item.label} ` */
   insertText?: (item: T) => string
   /** Which side of the trigger the panel opens on. @default 'bottom' */

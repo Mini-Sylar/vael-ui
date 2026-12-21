@@ -16,17 +16,19 @@
     />
     <Menu
       v-model:open="peopleOpen"
-      :items="people"
-      :input-el="field"
+      :items="matching(people, personQuery)"
+      :trigger-el="field"
       trigger="@"
       aria-label="People"
+      @update:query="(word) => (personQuery = word)"
     />
     <Menu
-      :items="pages"
-      :input-el="field"
+      :items="matching(pages, pageQuery)"
+      :trigger-el="field"
       :trigger="/\[\[([^\]]*)$/"
       :insert-text="(page) => `[[${page.label}]]`"
       aria-label="Pages"
+      @update:query="(word) => (pageQuery = word)"
     />
   </section>
 </template>
@@ -52,6 +54,11 @@ const pages: MenuItemData[] = [
 const field = useTemplateRef('field')
 const text = shallowRef('')
 const peopleOpen = shallowRef(false)
+// Each Menu reports its own word; the rows that match it are yours to pass.
+const personQuery = shallowRef('')
+const pageQuery = shallowRef('')
+const matching = (list: MenuItemData[], query: string) =>
+  list.filter((item) => item.label!.toLowerCase().includes(query.toLowerCase()))
 
 onKeyStroke(
   (event) => event.ctrlKey && event.code === 'Space',

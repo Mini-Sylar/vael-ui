@@ -5,7 +5,7 @@ import { userEvent } from 'vitest/browser'
 import { defineComponent, h, nextTick, shallowRef } from 'vue'
 import Menu from '../src/components/Menu/Menu.vue'
 import Textarea from '../src/components/Textarea/Textarea.vue'
-import type { MenuEntry, MenuItemData } from '../src/components/Menu/menuTypes'
+import type { MenuItemData } from '../src/components/Menu/menuTypes'
 
 const people: MenuItemData[] = [
   { label: 'Alex Morgan', value: 'alex' },
@@ -16,8 +16,13 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const options = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')]
 const textarea = () => document.querySelector<HTMLTextAreaElement>('.field textarea')!
 
-function mount(menu: Record<string, unknown> = {}) {
+// What an app does: keep the word after the trigger and pass the rows that match.
+const byQuery = (items: MenuItemData[], query: string) =>
+  items.filter((item) => item.label!.toLowerCase().includes(query.toLowerCase()))
+
+function mount(menu: Record<string, unknown> = {}, filter = true) {
   const text = shallowRef('')
+  const query = shallowRef('')
   const queries: string[] = []
   const picked: MenuItemData[] = []
   const field = shallowRef<HTMLElement | null>(null)
@@ -31,11 +36,14 @@ function mount(menu: Record<string, unknown> = {}) {
         'onUpdate:modelValue': (v: string) => (text.value = v),
       }),
       h(Menu as never, {
-        items: people,
-        inputEl: field.value,
+        items: filter ? byQuery(people, query.value) : people,
+        triggerEl: field.value,
         trigger: '@',
         'aria-label': 'People',
-        'onUpdate:query': (q: string) => queries.push(q),
+        'onUpdate:query': (q: string) => {
+          query.value = q
+          queries.push(q)
+        },
         onSelect: (item: MenuItemData) => picked.push(item),
         ...menu,
       }),
@@ -102,8 +110,8 @@ test('the trigger only counts at the start or after a space', async () => {
   expect(document.querySelector('[role="listbox"]')).toBeNull()
 })
 
-test('filter false shows items as passed, and update:query says what to search for', async () => {
-  const { queries } = mount({ filter: false })
+test('items show as passed, and update:query says what is typed after the trigger', async () => {
+  const { queries } = mount({}, false)
   await userEvent.keyboard('@zz')
   await expect.poll(() => options().length).toBe(3)
   expect(queries).toEqual(['', 'z', 'zz'])
@@ -115,17 +123,6 @@ test('insertText decides what a pick becomes', async () => {
   await expect.poll(() => options().length).toBe(1)
   await userEvent.keyboard('{Enter}')
   await expect.poll(() => text.value).toBe('Ask @sam ')
-})
-
-test('a group keeps the rows that match; one with none goes', async () => {
-  const items: MenuEntry[] = [
-    { type: 'group', label: 'People', items: people },
-    { type: 'group', label: 'Teams', items: [{ label: 'Design', value: 'design' }] },
-  ]
-  mount({ items })
-  await userEvent.keyboard('@de')
-  await expect.poll(() => options().map((o) => o.textContent)).toEqual(['Design'])
-  expect(document.querySelectorAll('[role="group"]')).toHaveLength(1)
 })
 
 // The field outlives the Menu: what it listens on the field goes with it, or with `trigger`.
@@ -143,7 +140,7 @@ for (const ending of ['menu removed', 'trigger off', 'removed before the code lo
         shown.value
           ? h(Menu as never, {
               items: people,
-              inputEl: field.value,
+              triggerEl: field.value,
               trigger: trigger.value,
               'aria-label': 'People',
               'onUpdate:query': (q: string) => queries.push(q),
@@ -185,14 +182,16 @@ for (const ending of ['menu removed', 'trigger off', 'removed before the code lo
 
 test('a word typed before the Menu listens opens it once it does', async () => {
   const shown = shallowRef(false)
+  const query = shallowRef('')
   const field = shallowRef<HTMLElement | null>(null)
   render(
     defineComponent(() => () => [
       h(Textarea, { ref: field, class: 'field', 'aria-label': 'Note' }),
       shown.value
         ? h(Menu as never, {
-            items: people,
-            inputEl: field.value,
+            items: byQuery(people, query.value),
+            'onUpdate:query': (q: string) => (query.value = q),
+            triggerEl: field.value,
             trigger: '@',
             'aria-label': 'People',
           })

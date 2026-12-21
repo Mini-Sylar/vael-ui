@@ -17,7 +17,7 @@
     ref="panel"
     v-bind="{ ...$attrs, ...panelProps() }"
     v-model:open="open"
-    :items="shownItems"
+    :items="items"
     :anchor="triggerElRef ?? fieldEl"
     :reference="caretRef"
     :input="fieldEl"
@@ -56,6 +56,7 @@ import type {
   MenuSelectDetails,
   MenuSeparator,
   MenuSide,
+  TriggerRef,
 } from './menuTypes'
 export type {
   MenuAlign,
@@ -127,7 +128,6 @@ const props = withDefaults(
     closeOnHistoryBack: false,
     forceMount: false,
     teleportTo: 'body',
-    filter: true,
     scrollFade: true,
     motion: undefined,
   },
@@ -150,7 +150,11 @@ const emit = defineEmits<{
   active: [value: boolean]
   /** Fires when `open` changes (`v-model:open`). */
   'update:open': [value: boolean]
-  /** Fires as the word after `trigger` changes, with what's typed after it: search with it and pass `:filter="false"`. */
+  /**
+   * With a text field as `triggerEl` and a `trigger`: what's typed after the trigger, each time it
+   * changes, so you pass the `items` that match. `''` as it opens on a bare `@`: show them all.
+   * Nothing else emits it.
+   */
   'update:query': [value: string]
 }>()
 
@@ -244,46 +248,40 @@ const resolvedTriggerEl = computed<HTMLElement | null>(() => {
   return resolvePastDisplayContents(el)
 })
 
-// A field driving it with no `triggerEl`: it opens at the caret, measured once as it opens.
+// A text field as `triggerEl`: it opens at the caret, measured once as it opens.
 const caretRef = computed(() => {
   if (isVirtualElement(props.triggerEl)) return props.triggerEl
-  const field = props.triggerEl === undefined && open.value ? fieldEl.value : null
+  const field = open.value ? fieldEl.value : null
   return field ? (menuInput()?.caretAnchor(field) ?? null) : null
 })
 const triggerElRef = computed<HTMLElement | null>(() =>
   props.triggerEl !== undefined
-    ? isVirtualElement(props.triggerEl)
+    ? isVirtualElement(props.triggerEl) || fieldEl.value
       ? null
       : elementOf(props.triggerEl, 'Menu triggerEl')
     : resolvedTriggerEl.value,
 )
-// The field that keeps focus: an Input's or Textarea's own, or the editable inside what you pass.
-// Ready before the first key reaches the field.
-if (props.inputEl !== undefined) void loadMenuInput()
+// A text field as `triggerEl` keeps focus and drives the menu: an Input's or Textarea's own
+// field, or an input, a textarea or an editable element you pass.
 const EDITABLE = 'input, textarea, [contenteditable]:not([contenteditable="false"])'
+const drivesByField = props.triggerEl !== undefined && !isVirtualElement(props.triggerEl)
 const fieldEl = computed<HTMLElement | null>(() => {
-  const ref = props.inputEl as { inputEl?: unknown; textareaEl?: unknown } | null | undefined
-  if (!ref) return null
+  const ref = props.triggerEl as { inputEl?: unknown; textareaEl?: unknown } | null | undefined
+  if (!ref || isVirtualElement(ref)) return null
   const own = ref.textareaEl ?? ref.inputEl
-  const el = own instanceof HTMLElement ? own : elementOf(ref, 'Menu inputEl')
-  return el && !el.matches(EDITABLE) ? (el.querySelector<HTMLElement>(EDITABLE) ?? el) : el
+  const el = own instanceof HTMLElement ? own : elementOf(ref as TriggerRef)
+  return el?.matches(EDITABLE) ? el : null
 })
 
 useRootScope(() => triggerWrapper.value)
 
 // The panel takes everything but what the field's word needs, which stays here.
 function panelProps() {
-  const {
-    trigger: _trigger,
-    filter: _filter,
-    insertText: _insertText,
-    inputEl: _inputEl,
-    ...rest
-  } = forwardedProps(props)
+  const { trigger: _trigger, insertText: _insertText, ...rest } = forwardedProps(props)
   return rest
 }
 
-// `trigger`: the word it starts in the field opens the menu, filters the rows and gets the pick.
+// `trigger`: the word it starts in the field opens the menu, reports its query and gets the pick.
 const word = shallowRef<TriggerWord | null>(null)
 // Put away on this word (Escape, a click away): it stays closed until another word.
 let dismissedAt: number | null = null
@@ -325,7 +323,7 @@ function syncWord(event?: Event) {
   syncing = false
 }
 // Only a Menu given a field watches it; a button's menu sets up nothing for this.
-if (props.inputEl !== undefined) {
+if (drivesByField) {
   // Opened by your code, not a typed trigger: it takes the word at the caret.
   watch(
     open,
@@ -347,6 +345,8 @@ if (props.inputEl !== undefined) {
   watch(
     [fieldEl, () => !!props.trigger],
     ([field, trigger], _, onCleanup) => {
+      // Ready before the first key reaches the field.
+      if (field) void loadMenuInput()
       if (!field || !trigger) {
         word.value = null
         return
@@ -368,12 +368,6 @@ if (props.inputEl !== undefined) {
     { immediate: true },
   )
 }
-const shownItems = computed(() => {
-  const { items, filter } = props
-  const loaded = menuInput()
-  if (!props.trigger || !items || filter === false || !word.value || !loaded) return items
-  return loaded.filterRows(items, word.value.query, filter)
-})
 function onOpenChange(value: boolean, details: PopoverOpenChangeDetails) {
   if (!value && word.value) dismissedAt = word.value.start
   emit('open-change', value, details)

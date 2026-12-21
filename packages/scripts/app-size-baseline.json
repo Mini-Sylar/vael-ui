@@ -7,14 +7,14 @@
   "Combobox": 29961,
   "Dialog": 21197,
   "Drawer": 21819,
-  "Popover": 21161,
-  "Menu": 29998,
-  "Tooltip": 18188,
+  "Popover": 21165,
+  "Menu": 29913,
+  "Tooltip": 18195,
   "Toaster": 17508,
   "Tabs": 12250,
   "Accordion": 2390,
   "DataTable": 37175,
   "DatePicker": 30937,
   "ConfigProvider": 6340,
-  "app (all of them)": 102419
+  "app (all of them)": 102350
 }

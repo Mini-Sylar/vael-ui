@@ -383,15 +383,17 @@
                 v-bind="boundProps"
                 @update:model-value="onModelUpdate"
               />
-              <!-- Menu driven from a field: type @ and the rows filter as you go. -->
+              <!-- Menu driven from a field: type @, and the rows matching the word show. -->
               <div v-else-if="isMenu && menuMode === 'field'" class="pg-menu-field">
                 <Textarea ref="menuField" v-model="menuText" :rows="3" aria-label="Message" />
                 <component
                   :is="activeComponent"
                   :key="`${resetKey}-field`"
                   v-bind="boundProps"
-                  :input-el="menuField"
+                  :items="menuFieldItems"
+                  :trigger-el="menuField"
                   trigger="@"
+                  @update:query="(word: string) => (menuQuery = word)"
                 />
               </div>
               <!-- Exclusively Menu today: its trigger slot wires its own click
@@ -741,6 +743,13 @@ const MENU_MODES = [
 const menuMode = shallowRef<'trigger' | 'field'>('trigger')
 const menuField = useTemplateRef<InstanceType<typeof Textarea>>('menuField')
 const menuText = shallowRef('Type @ to pick a row: ')
+// Menu reports the word after @; the rows whose label holds it are what the demo passes.
+const menuQuery = shallowRef('')
+const menuFieldItems = computed(() =>
+  ((boundProps.value as { items?: { label?: string }[] }).items ?? []).filter((item) =>
+    (item.label ?? '').toLowerCase().includes(menuQuery.value.toLowerCase()),
+  ),
+)
 watch(menuMode, () => (openModelValue.value = false))
 
 // Sortable's preview can show one list or two in a group, for the options that act between lists.
@@ -1917,14 +1926,15 @@ function menuFieldSnippet(attrs: string[]): string {
   const pkg = defaultVariant.value === 'vapor' ? 'vael-ui/vapor' : 'vael-ui'
   const tag = [
     '<Menu',
-    ':items="people"',
-    ':input-el="field"',
+    ':items="matching"',
+    ':trigger-el="field"',
     'trigger="@"',
     'aria-label="People"',
+    '@update:query="(word) => (query = word)"',
     ...attrs.filter((a) => !a.startsWith('aria-label=')),
   ].join('\n    ')
   return `<script setup lang="ts">
-import { shallowRef, useTemplateRef } from 'vue'
+import { computed, shallowRef, useTemplateRef } from 'vue'
 import { Menu, Textarea } from '${pkg}'
 
 const people = [
@@ -1933,6 +1943,11 @@ const people = [
 ]
 const field = useTemplateRef('field')
 const text = shallowRef('')
+// The word after @, from Menu: the people whose name holds it are the list.
+const query = shallowRef('')
+const matching = computed(() =>
+  people.filter((person) => person.label.toLowerCase().includes(query.value.toLowerCase())),
+)
 ${SCRIPT_CLOSE}
 
 <template>
