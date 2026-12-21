@@ -218,8 +218,14 @@ export function useTabIndicator(
     if (following) return
     const list = options.listEl.value
     const selector = toValue(options.selector) ?? '[role="tab"][aria-selected="true"]'
-    const tab = list?.querySelector<HTMLElement>(selector)
     if (!list) return
+    // The first match with a box: a leaving row keeps its old active mark while it's hidden.
+    let tab: HTMLElement | undefined
+    for (const match of list.querySelectorAll<HTMLElement>(selector))
+      if (match.getClientRects().length) {
+        tab = match
+        break
+      }
     // Hidden (v-show, a force-mounted drawer closed): nothing to measure, and a zero-size read would
     // collapse it, to grow back in on reopening. It keeps its place until the list shows again.
     if (!list.getClientRects().length) return

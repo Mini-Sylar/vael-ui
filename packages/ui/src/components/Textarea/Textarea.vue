@@ -41,6 +41,7 @@
       aria-hidden="true"
     >
       <span
+        ref="displayTrack"
         class="ui-textarea-display-track"
         :style="{ translate: `${-overlay.scroll.value.x}px ${-overlay.scroll.value.y}px` }"
       >
@@ -240,7 +241,26 @@ function onFrameMousedown(event: MouseEvent) {
   const target = event.target as HTMLElement
   if (target.closest('button, a, input, select, textarea, [tabindex]')) return
   event.preventDefault()
-  textareaEl.value?.focus()
+  const field = textareaEl.value
+  if (!field) return
+  field.focus()
+  // On a #display part that takes the pointer (a mention with a tooltip): the caret goes there.
+  const track = displayTrack.value
+  const at = track?.contains(target) ? textOffsetAt(track, event.clientX, event.clientY) : null
+  if (at !== null) field.setSelectionRange(at, at)
+}
+const displayTrack = useTemplateRef<HTMLElement>('displayTrack')
+// The text offset under a point in the display, which mirrors the value character for character.
+function textOffsetAt(track: HTMLElement, x: number, y: number): number | null {
+  const doc = track.ownerDocument
+  const position = doc.caretPositionFromPoint?.(x, y)
+  const range = position ? null : doc.caretRangeFromPoint?.(x, y)
+  const node = position?.offsetNode ?? range?.startContainer
+  if (!node || !track.contains(node)) return null
+  const before = doc.createRange()
+  before.setStart(track, 0)
+  before.setEnd(node, position?.offset ?? range!.startOffset)
+  return before.toString().length
 }
 
 const isInvalid = computed(() => props.invalid || fieldControl.invalid())
