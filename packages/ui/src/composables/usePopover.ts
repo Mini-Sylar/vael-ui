@@ -4,7 +4,7 @@ import type { Side } from '@floating-ui/dom'
 import { inOpenerLayers, isComposing, useLayer } from './useLayerStack'
 import { useFloatingPosition } from './useFloatingPosition'
 import type { Align, VirtualElement } from './useFloatingPosition'
-import { focusTargetIn, getFocusable } from './dom'
+import { focusTargetIn, getFocusable, TAB_FOCUS } from './dom'
 import type { ElRef } from './dom'
 import type { Later } from '../motion/later'
 import { runOrLater } from '../motion/later'
@@ -188,7 +188,8 @@ export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
   // panel handles its own Tab first.
   function onDocumentTab(event: KeyboardEvent) {
     if (event.key !== 'Tab' || event.defaultPrevented) return
-    if (event.altKey || event.ctrlKey || event.metaKey) return
+    // Option+Tab is how Safari reaches buttons: a Tab like any other.
+    if (event.ctrlKey || event.metaKey) return
     if (!layer.isTopmost()) return
     const panel = options.positionerEl.value
     const trigger = options.triggerEl.value
@@ -198,21 +199,21 @@ export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
     if (trigger.contains(active)) {
       if (event.shiftKey || inside.length === 0) return
       event.preventDefault()
-      inside[0]!.focus()
+      inside[0]!.focus(TAB_FOCUS)
       return
     }
     if (!panel.contains(active)) return
     const index = inside.indexOf(active)
     if (index === -1 && !event.shiftKey && inside.length > 0) {
       event.preventDefault()
-      inside[0]!.focus()
+      inside[0]!.focus(TAB_FOCUS)
       return
     }
     const leaving = event.shiftKey ? index <= 0 : index === inside.length - 1
     if (!leaving) return
     event.preventDefault()
     const triggerTarget = focusTargetIn(trigger) ?? trigger
-    if (event.shiftKey) triggerTarget.focus()
+    if (event.shiftKey) triggerTarget.focus(TAB_FOCUS)
     else focusAfter(triggerTarget, panel)
     if (toValue(options.closeOnOutside ?? true)) requestClose('outside', event)
   }
@@ -237,7 +238,7 @@ export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
         !el.contains(candidate) &&
         el.compareDocumentPosition(candidate) & Node.DOCUMENT_POSITION_FOLLOWING,
     )
-    ;(next ?? el).focus()
+    ;(next ?? el).focus(TAB_FOCUS)
   }
 
   // Focus goes back to whatever had it before opening (Dialog does the same),

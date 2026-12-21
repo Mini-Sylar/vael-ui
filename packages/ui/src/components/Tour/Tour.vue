@@ -226,6 +226,7 @@ import { useTour } from '../../composables/useTour'
 import {
   focusTargetIn,
   getFocusable,
+  TAB_FOCUS,
   inlineKey,
   opener,
   useDOMTarget,
@@ -654,7 +655,7 @@ function onTab(event: KeyboardEvent) {
     index === -1
       ? focusables[event.shiftKey ? focusables.length - 1 : 0]
       : focusables[(index + step + focusables.length) % focusables.length]
-  ;(next ?? panel).focus()
+  ;(next ?? panel).focus(TAB_FOCUS)
 }
 
 // Document and window keys, bound only while open: one watcher for the three.

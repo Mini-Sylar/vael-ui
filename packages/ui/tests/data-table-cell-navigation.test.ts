@@ -7,6 +7,7 @@ import DataTableCellNavFixture from './fixtures/DataTableCellNavFixture.vue'
 import DataTableFixture from './fixtures/DataTableFixture.vue'
 import DataTable from '../src/components/DataTable/DataTable.vue'
 import Select from '../src/components/Select/Select.vue'
+import { tab } from './utils/keys'
 
 async function renderGrid(props: Record<string, unknown> = {}) {
   const screen = await render(DataTableCellNavFixture, {
@@ -67,7 +68,8 @@ test('Enter goes into a cell, its keys stay its own, and Escape comes back out',
   expect(document.activeElement).toBe(chips[0])
   await press('{ArrowDown}')
   expect(document.activeElement).toBe(chips[0])
-  await press('{Tab}')
+  await tab()
+  await nextTick()
   expect(document.activeElement).toBe(chips[1])
   await press('{Escape}')
   expect(document.activeElement).toBe(cell(container, 2, 1))
@@ -307,4 +309,24 @@ test('cell-keydown skips the select cell when it counts columns', async () => {
   cell(container, 1, 1).focus()
   await press('a')
   expect(onCell).toHaveBeenLastCalledWith('a', 1, 'name')
+})
+
+test('Tab from a cell passes over the controls in other cells and leaves the table', async () => {
+  const before = document.createElement('button')
+  const after = document.createElement('button')
+  document.body.prepend(before)
+  const { container } = await renderGrid()
+  document.body.append(after)
+  cell(container, 2, 0).focus()
+  await tab()
+  await nextTick()
+  expect(document.activeElement).toBe(after)
+  // The stop is where it was, not on the control Tab left from.
+  expect(stops(container)).toEqual([cell(container, 2, 0)])
+  cell(container, 2, 0).focus()
+  await tab({ shift: true })
+  await nextTick()
+  expect(document.activeElement).toBe(before)
+  before.remove()
+  after.remove()
 })

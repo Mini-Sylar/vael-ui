@@ -3,7 +3,15 @@ import type { MaybeRefOrGetter, Ref } from 'vue'
 import { useLayer } from './useLayerStack'
 import { useScrollLock } from './useScrollLock'
 import { useInert } from './useInert'
-import { getFocusable, opener, placeFocus, useDOMTarget, type DOMTarget, type ElRef } from './dom'
+import {
+  getFocusable,
+  opener,
+  placeFocus,
+  TAB_FOCUS,
+  useDOMTarget,
+  type DOMTarget,
+  type ElRef,
+} from './dom'
 import { ssrDocument } from '../ssr'
 import { useCloseGuard } from './useCloseGuard'
 import { useLazyHistoryEntry } from './lazyHistoryEntry'
@@ -207,7 +215,7 @@ export function useDialog(open: Ref<boolean>, options: UseDialogOptions) {
     const focusables = getFocusable(panel)
     if (focusables.length === 0) {
       event.preventDefault()
-      panel.focus()
+      panel.focus(TAB_FOCUS)
       return
     }
     const first = focusables[0]
@@ -215,13 +223,13 @@ export function useDialog(open: Ref<boolean>, options: UseDialogOptions) {
 
     if (!inside) {
       event.preventDefault()
-      first.focus()
+      first.focus(TAB_FOCUS)
     } else if (event.shiftKey && (current === first || current === panel)) {
       event.preventDefault()
-      last.focus()
+      last.focus(TAB_FOCUS)
     } else if (!event.shiftKey && current === last) {
       event.preventDefault()
-      first.focus()
+      first.focus(TAB_FOCUS)
     }
   }
 

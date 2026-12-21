@@ -166,7 +166,13 @@ import {
   watch,
 } from 'vue'
 import { watchRendered } from '../../composables/watchRendered'
-import { getFocusable, INNER_CONTROL, inlineKey, useSlotPresence } from '../../composables/dom'
+import {
+  getFocusable,
+  INNER_CONTROL,
+  inlineKey,
+  TAB_FOCUS,
+  useSlotPresence,
+} from '../../composables/dom'
 import { useListeners } from '../../composables/listen'
 import ColumnImpl from '../Column.vue'
 import { radioGroupKey } from '../RadioGroup/radioGroupTypes'
@@ -220,7 +226,7 @@ const rawProps = withDefaults(
       selectionMode?: 'checkbox' | 'row'
       /**
        * Makes the body a grid you move through cell by cell, as a spreadsheet or a planner: one Tab
-       * stop, the arrow keys go between cells, Home and End to the row's ends (with Ctrl, the first
+       * stop (Tab from a cell leaves the grid), the arrow keys go between cells, Home and End to the row's ends (with Ctrl, the first
        * and last cell), Enter or F2 into the cell's own controls, and Escape from them back to the
        * cell. For a table whose cells hold controls of their own (a list to drag, a picker). Mark
        * the column that names each row `row-header`. With `selectionMode: 'row'`, rows are no
@@ -762,7 +768,31 @@ async function focusCell(entryIndex: number, index: number) {
   moveStop(el)
   el?.focus()
 }
+// Tab from a cell passes over the controls in other cells: to an expanded row's content or the
+// header, else out of the table. Focus on the last control, and the browser's own Tab leaves from it.
+let leaving = false
+function tabOut(event: KeyboardEvent, cell: HTMLElement) {
+  const table = root.value!
+  const back = event.shiftKey
+  const beyond = getFocusable(table).filter(
+    (el) =>
+      cell.compareDocumentPosition(el) &
+      (back ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING),
+  )
+  if (back) beyond.reverse()
+  const next = beyond.find((el) => !ownCell(el))
+  if (next) {
+    event.preventDefault()
+    next.focus(TAB_FOCUS)
+    return
+  }
+  const edge = back ? table.querySelector<HTMLElement>('[data-cell]') : beyond.at(-1)
+  leaving = true
+  edge?.focus({ preventScroll: true })
+  leaving = false
+}
 function onCellFocusin(event: FocusEvent) {
+  if (leaving) return
   const cell = ownCell(event.target)
   const rowKey = cell?.parentElement?.dataset.rowKey
   // Focus inside a cell's controls (a click, a Tab) moves the Tab stop to that cell too.
@@ -789,6 +819,7 @@ function onCellKeydown(event: KeyboardEvent) {
   entries.forEach((entry, i) => entry.kind === 'row' && rowIndices.push(i))
   const position = rowIndices.findIndex((i) => entries[i]!.key === rowKey)
   if (position === -1) return
+  if (event.key === 'Tab') return tabOut(event, cell)
   const index = Number(cell.dataset.cell)
   const last = colCount.value - 1
   const ctrl = event.ctrlKey || event.metaKey

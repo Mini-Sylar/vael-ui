@@ -1,6 +1,6 @@
 import { computed, nextTick, onScopeDispose, shallowRef, toValue, watch } from 'vue'
 import type { ComponentPublicInstance, MaybeRefOrGetter, Ref } from 'vue'
-import { focusTargetIn, getFocusable, scrollBoxOf } from './dom'
+import { focusTargetIn, getFocusable, scrollBoxOf, TAB_FOCUS } from './dom'
 import { watchResize } from './watchResize'
 import type { ElRef } from './dom'
 
@@ -466,7 +466,7 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
     const row = scopeEl()?.querySelector<HTMLElement>(`[data-virtual-index="${index}"]`)
     if (!row) return
     const target = back ? (getFocusable(row).at(-1) ?? focusTargetIn(row)) : focusTargetIn(row)
-    target?.focus()
+    target?.focus(TAB_FOCUS)
   }
 
   // The list's offset in the box. Its ancestors and everything before them are watched, so the

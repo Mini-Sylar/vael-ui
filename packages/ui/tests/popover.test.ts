@@ -6,6 +6,7 @@ import { h, nextTick, onMounted, shallowRef, watch } from 'vue'
 import Popover from '../src/components/Popover/Popover.vue'
 import PopoverFixture from './fixtures/PopoverFixture.vue'
 import PopoverOpenAtMountFixture from './fixtures/PopoverOpenAtMountFixture.vue'
+import { clickAndFocus, tab } from './utils/keys'
 
 function positioner(): HTMLElement {
   const el = document.querySelector<HTMLElement>('.ui-popover-positioner')
@@ -232,16 +233,16 @@ test('Tab steps from the trigger into the panel, and past its last element close
       h('button', { 'data-testid': 'after' }, 'After'),
     ]),
   )
-  await screen.getByTestId('trigger').click()
+  await clickAndFocus(screen.getByTestId('trigger').element())
   await expect.element(screen.getByTestId('a')).toBeVisible()
   const focused = () => document.activeElement?.getAttribute('data-testid')
-  await userEvent.keyboard('{Tab}')
+  await tab()
   expect(focused()).toBe('a')
-  await userEvent.keyboard('{Tab}')
+  await tab()
   expect(focused()).toBe('b')
-  await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+  await tab({ shift: true })
   expect(focused()).toBe('a')
-  await userEvent.keyboard('{Tab}{Tab}')
+  await tab({ times: 2 })
   expect(focused()).toBe('after')
   await vi.waitFor(() => expect(document.querySelector('.ui-popover-positioner')).toBeNull())
 })
@@ -324,7 +325,7 @@ describe('openOnTriggerHover', () => {
   }
 
   test('resting on the trigger opens it after the delay, not before', async () => {
-    const { trigger } = await hoverCard()
+    const { trigger } = await hoverCard({ openDelay: 300 })
     await userEvent.hover(trigger)
     await new Promise((r) => setTimeout(r, 20))
     expect(shown()).toBe(false)
@@ -432,10 +433,10 @@ describe('openOnTriggerHover', () => {
 
   test('keyboard focus opens it at once, and focus leaving closes it', async () => {
     const { trigger } = await hoverCard()
-    await userEvent.tab()
+    await tab()
     expect(document.activeElement).toBe(trigger)
     await vi.waitFor(() => expect(shown()).toBe(true))
-    await userEvent.tab({ shift: true })
+    await tab({ shift: true })
     await vi.waitFor(() => expect(shown()).toBe(false))
   })
 

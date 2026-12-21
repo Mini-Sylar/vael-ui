@@ -11,6 +11,7 @@ import Drawer from '../src/components/Drawer/Drawer.vue'
 import TourFixture from './fixtures/TourFixture.vue'
 import TourTeleportFixture from './fixtures/TourTeleportFixture.vue'
 import TourInteractiveFixture from './fixtures/TourInteractiveFixture.vue'
+import { tab } from './utils/keys'
 
 test('opens on the first step, target stays interactive by default, page scroll-locks', async () => {
   const screen = await render(TourFixture)
@@ -147,8 +148,12 @@ test('Back pressed from the keyboard keeps focus on Back, and Next takes it once
   await page.getByRole('button', { name: 'Next' }).click() // -> C
   await expect.element(page.getByText('Step C')).toBeVisible()
   const back = page.getByRole('button', { name: 'Back' })
-  await userEvent.keyboard('{Shift>}{Tab}{Tab}{/Shift}')
+  // From Next, or from the callout itself in Safari, where a click doesn't focus Next.
+  for (let i = 0; i < 3 && document.activeElement !== back.element(); i++)
+    await tab({ shift: true })
   await expect.element(back).toHaveFocus()
+  // The ring shows, though Tour moved the focus.
+  expect(back.element().matches(':focus-visible')).toBe(true)
 
   await userEvent.keyboard('{Enter}')
   await expect.element(page.getByText('Step B')).toBeVisible()
@@ -401,13 +406,13 @@ test('a step that opens a Drawer keeps focus in the callout, and Tab cycles its 
   const target = page.getByTestId('in-drawer')
   expect(next.element().closest('[inert]')).toBeNull()
 
-  await userEvent.keyboard('{Tab}')
+  await tab()
   await expect.element(target).toHaveFocus()
-  await userEvent.keyboard('{Tab}')
+  await tab()
   await expect.element(back).toHaveFocus()
-  await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+  await tab({ shift: true })
   await expect.element(target).toHaveFocus()
-  await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+  await tab({ shift: true })
   await expect.element(next).toHaveFocus()
 
   await userEvent.keyboard('{Enter}')

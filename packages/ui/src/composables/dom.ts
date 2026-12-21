@@ -130,6 +130,9 @@ export function getFocusable(root: ParentNode): HTMLElement[] {
   )
 }
 
+/** Focus moved by a Tab we handle: Safari shows no ring for a plain `focus()` there. */
+export const TAB_FOCUS: FocusOptions = { focusVisible: true }
+
 /** `el` itself when it's focusable, else the first focusable element inside it. */
 export function focusTargetIn(el: HTMLElement): HTMLElement | undefined {
   return el.matches(FOCUSABLE_SELECTOR) ? el : getFocusable(el)[0]
