@@ -336,7 +336,7 @@ export const directivesContent: Record<string, DirectiveContent> = {
       {
         id: 'tooltip',
         title: 'The tooltip',
-        body: "Add `.tooltip` to show cut text whole on hover or keyboard focus: `v-truncate.tooltip`, `v-truncate.middle.tooltip`. A `.marquee` that can't slide (text that needs more than 4 seconds, reduced motion, `motion: false`) shows it without the modifier. Text that fits and touch show nothing. Your own `v-tooltip` or `title` on the text or its control replaces it. Screen readers already read the whole text, so the tooltip isn't added to its description. It needs one `<TooltipHost />` at the root of your app; without one, development warns once.",
+        body: "Add `.tooltip` to show cut text whole on hover or keyboard focus: `v-truncate.tooltip`, `v-truncate.middle.tooltip`. A `.marquee` that can't slide (text that needs more than 4 seconds, reduced motion, `motion: false`) shows it without the modifier. In a palette or combobox, resting on a row with the arrow keys shows it too, and typing hides it. Text that fits and touch show nothing. Your own `v-tooltip` or `title` on the text or its control replaces it. Screen readers already read the whole text, so the tooltip isn't added to its description. It needs one `<TooltipHost />` at the root of your app; without one, development warns once.",
       },
       {
         id: 'which',
@@ -346,7 +346,7 @@ export const directivesContent: Record<string, DirectiveContent> = {
       {
         id: 'when',
         title: 'When the marquee plays',
-        body: 'On hover or keyboard focus, after `delay`. It holds at the end until the pointer or focus leaves, then slides back. On a phone, selecting the control (`aria-selected`, `aria-current`, `aria-pressed`) slides it once. It never hurries: text that needs more than 4 seconds at `speed` shows the tooltip instead, and so does any cut text with reduced motion or `motion: false`.',
+        body: 'On hover or keyboard focus, after `delay`. It holds at the end until the pointer or focus leaves, then slides back. In a palette or combobox, the row the arrow keys are on counts as focused. On a phone, selecting the control (`aria-selected`, `aria-current`, `aria-pressed`) slides it once. It never hurries: text that needs more than 4 seconds at `speed` shows the tooltip instead, and so does any cut text with reduced motion or `motion: false`.',
       },
       {
         id: 'defaults',

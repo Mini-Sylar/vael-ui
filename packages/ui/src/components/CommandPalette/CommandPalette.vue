@@ -450,6 +450,7 @@ function enabledIndices(): number[] {
 }
 
 watch(filteredItems, () => {
+  glideFar = false
   const enabled = enabledIndices()
   activeIndex.value = enabled.length > 0 ? enabled[0]! : -1
 })
@@ -485,7 +486,8 @@ const { style: indicatorStyle } = useTabIndicator(() => [activeIndex.value, rows
   selector: '[role="option"][data-active]',
   scroller: true,
   matchCross: true,
-  maxGlide: 3,
+  // As every list's highlight: only the keys jump, the pointer always glides.
+  maxGlide: () => (glideFar ? Number.POSITIVE_INFINITY : 3),
   motion: () => !!props.motion,
   indicatorEl,
   position: 'translate',
@@ -509,6 +511,7 @@ useEasedHeight({
 
 // Pointing at a half-hidden row mustn't scroll the list out from under the pointer.
 let pointed = false
+let glideFar = false
 function point(index: number) {
   if (activeIndex.value === index) return
   pointed = true
@@ -516,7 +519,7 @@ function point(index: number) {
 }
 
 watch(activeIndex, (index) => {
-  const byPointer = pointed
+  const byPointer = (glideFar = pointed)
   pointed = false
   if (index < 0 || byPointer) return
   nextTick(() => {

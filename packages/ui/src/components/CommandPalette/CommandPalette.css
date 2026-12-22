@@ -42,6 +42,7 @@
   }
 
   .ui-command-palette-list {
+    --ui-duration-indicator: var(--ui-duration-indicator-wide);
     position: relative;
     isolation: isolate;
     flex: 1 1 auto;

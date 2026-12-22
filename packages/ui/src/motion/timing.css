@@ -104,7 +104,7 @@
     );
     /* The highlight sliding between rows in menus and lists (shared/indicator.css). */
     --ui-duration-indicator: 120ms;
-    /* Wide rows (MenuList, Tree, DataTable) move as a heavier slab, so they glide a little longer. */
+    /* Wide rows (MenuList, Tree, DataTable, CommandPalette) move as a heavier slab, so they glide a little longer. */
     --ui-duration-indicator-wide: 200ms;
     --ui-ease-indicator: var(--ui-ease-out);
     --ui-duration-enter: 200ms;

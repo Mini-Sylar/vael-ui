@@ -9,12 +9,12 @@
   "Drawer": 21867,
   "Popover": 21177,
   "Menu": 29938,
-  "Tooltip": 18191,
-  "Toaster": 17510,
+  "Tooltip": 18199,
+  "Toaster": 17554,
   "Tabs": 12252,
   "Accordion": 2390,
   "DataTable": 37313,
   "DatePicker": 30956,
   "ConfigProvider": 6340,
-  "app (all of them)": 102522
+  "app (all of them)": 102546
 }

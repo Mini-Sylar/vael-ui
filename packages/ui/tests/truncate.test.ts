@@ -8,6 +8,7 @@ import AnimatedText from '../src/components/AnimatedText/AnimatedText.vue'
 import Button from '../src/components/Button/Button.vue'
 import ConfigProvider from '../src/components/ConfigProvider/ConfigProvider.vue'
 import { truncateTail, vTruncate, vTruncateVapor } from '../src/directives/vTruncate'
+import type { VNode } from 'vue'
 import type { TruncateValue } from '../src/directives/vTruncate'
 
 const frame = () => new Promise(requestAnimationFrame)
@@ -239,11 +240,10 @@ test('the ellipsis and tail fade into the text as it starts, and back as it come
   const dots = () => Number(el.style.getPropertyValue('--ui-truncate-dots'))
   await userEvent.hover(el)
   await vi.waitFor(() => expect(el.hasAttribute('data-ui-truncate-run')).toBe(true))
-  // A crossfade, not a swap: both are part shown on the way, and nothing moves meanwhile.
+  // A fade, not a swap: part shown on the way, and nothing moves meanwhile.
   await vi.waitFor(() => expect(dots()).toBeLessThan(0.9))
   expect(dots()).toBeGreaterThan(0)
   expect(el.getAttribute('data-ui-truncate-run')).toBe('blend')
-  expect(el.style.getPropertyValue('--ui-truncate-shown')).not.toBe('0%')
   expect(el.scrollLeft).toBe(0)
   // Then it slides as plain text: the gradient paint would not follow the scroll.
   await vi.waitFor(() => expect(el.scrollLeft).toBeGreaterThan(4))
@@ -260,6 +260,29 @@ test('the ellipsis and tail fade into the text as it starts, and back as it come
   expect(seen.some((value) => value > 0.2 && value < 0.95)).toBe(true)
   expect(el.getAttribute('data-ui-truncate-tail')).toBe('l-v2.pdf')
   expect(el.style.getPropertyValue('--ui-truncate-shown')).toBe('')
+})
+
+test('the dots and the text they cover meet only where both are faint, going and coming home', async () => {
+  const el = mountText({ marquee: true }, undefined, undefined, { delay: 0, speed: 40 })
+  await frame()
+  const read = (name: string) =>
+    Number.parseFloat(el.style.getPropertyValue(`--ui-truncate-${name}`))
+  const seen: { dots: number; text: number }[] = []
+  const watching = new MutationObserver(() => {
+    if (el.getAttribute('data-ui-truncate-run') === 'blend')
+      seen.push({ dots: read('dots'), text: read('past') / 100 })
+  })
+  watching.observe(el, { attributes: true, attributeFilter: ['style'] })
+  await userEvent.hover(el)
+  await vi.waitFor(() => expect(el.scrollLeft).toBeGreaterThan(4))
+  await userEvent.unhover(el)
+  await vi.waitFor(() => expect(el.hasAttribute('data-ui-truncate-run')).toBe(false))
+  watching.disconnect()
+  expect(seen.some(({ dots }) => dots > 0 && dots < 1)).toBe(true)
+  expect(seen.some(({ text }) => text === 1)).toBe(true)
+  expect(seen.filter(({ dots, text }) => dots > 0.5 && text > 0.3)).toEqual([])
+  // Together they never thin out to nothing for long: one is on its way as the other goes.
+  expect(seen.filter(({ dots, text }) => dots === 0 && text === 0)).toEqual([])
 })
 
 test('a pointer that leaves before the delay starts nothing', async () => {
@@ -307,6 +330,238 @@ test('a control that becomes selected shows its end, then goes home: the tap on 
   await vi.waitFor(() => expect(label.hasAttribute('data-ui-truncate-run')).toBe(true))
   // Nothing holds it: it rests, then goes home on its own.
   await vi.waitFor(() => expect(label.hasAttribute('data-ui-truncate-run')).toBe(false))
+})
+
+test('a row the keyboard is on in a palette holds its end, and goes home when the keyboard leaves', async () => {
+  const active = shallowRef(-1)
+  const chosen = shallowRef(false)
+  const Host = defineComponent({
+    setup: () => () => [
+      h('input', { 'aria-activedescendant': `row-${active.value}` }),
+      ...[0, 1].map((i) =>
+        h(
+          'div',
+          {
+            id: `row-${i}`,
+            role: 'option',
+            // A palette's row is selected while it's on it, a combobox's row only highlighted.
+            'aria-selected': chosen.value ? String(active.value === i) : undefined,
+            'data-highlighted': active.value === i ? '' : undefined,
+            style: 'width: 120px',
+          },
+          [
+            withDirectives(h('span', { class: 'row-label' }, 'Assigned and following'), [
+              [vTruncate, { delay: 0.1, speed: 3000 }, '', { marquee: true }],
+            ]),
+          ],
+        ),
+      ),
+    ],
+  })
+  const screen = await render(Host)
+  const labels = [...document.querySelectorAll<HTMLElement>('.row-label')]
+  const running = () => labels.map((el) => el.hasAttribute('data-ui-truncate-run'))
+  document.querySelector('input')!.focus()
+  for (const mode of [false, true]) {
+    chosen.value = mode
+    await userEvent.keyboard('{ArrowDown}')
+    active.value = 0
+    await vi.waitFor(() => expect(labels[0]!.scrollLeft).toBeGreaterThan(0))
+    // Held at its end, past the time a tap's reveal would have gone home.
+    await new Promise((resolve) => setTimeout(resolve, 700))
+    expect(running()).toEqual([true, false])
+    // Passed over: the second row's slide never starts.
+    active.value = 1
+    await nextTick()
+    active.value = -1
+    await vi.waitFor(() => expect(running()).toEqual([false, false]))
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    expect(running()).toEqual([false, false])
+  }
+  await screen.unmount()
+})
+
+test('the crossfade cuts the text exactly where the ellipsis starts, at any width', async () => {
+  const width = shallowRef(150)
+  const text = 'Assigned and following'
+  const el = mountText({ marquee: true }, shallowRef(text), width, { delay: 0 })
+  el.parentElement!.style.fontSize = '13px'
+  const ruler = document.createElement('span')
+  ruler.style.cssText = 'position: absolute; visibility: hidden; white-space: pre; font-size: 13px'
+  document.body.append(ruler)
+  const widthOf = (part: string) => {
+    ruler.textContent = part
+    return ruler.getBoundingClientRect().width
+  }
+  const ends = [...text].map((_, i) => widthOf(text.slice(0, i + 1)))
+  for (let w = 90; w < 100; w += 1.25) {
+    width.value = w
+    await frame()
+    await frame()
+    el.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
+    await vi.waitFor(() => expect(el.getAttribute('data-ui-truncate-run')).toBe('blend'))
+    const cut = Number.parseFloat(el.style.getPropertyValue('--ui-truncate-cut'))
+    const push = Number.parseFloat(el.style.getPropertyValue('--ui-truncate-push'))
+    expect(Math.min(...ends.map((end) => Math.abs(end - cut))), `cut at ${w}px`).toBeLessThan(0.1)
+    expect(cut + widthOf('…') + push, `dots at ${w}px`).toBeCloseTo(w, 1)
+    el.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }))
+    await vi.waitFor(() => expect(el.hasAttribute('data-ui-truncate-run')).toBe(false))
+  }
+  ruler.remove()
+})
+
+// The middle of the ink past `from` in a screenshot of `el`, in px of the element.
+async function inkCentre(el: HTMLElement, from: number) {
+  const shot: unknown = await page.screenshot({ element: el, base64: true, save: false })
+  const base64 = typeof shot === 'string' ? shot : (shot as { base64: string }).base64
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
+  const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+  const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!
+  ctx.drawImage(bitmap, 0, 0)
+  const { data } = ctx.getImageData(0, 0, bitmap.width, bitmap.height)
+  const scale = bitmap.width / el.getBoundingClientRect().width
+  let ink = 0
+  let x = 0
+  let y = 0
+  for (let i = 0; i < data.length; i += 4) {
+    const dark = 255 - data[i]!
+    const column = (i / 4) % bitmap.width
+    if (dark < 40 || column < from * scale) continue
+    ink += dark
+    x += dark * column
+    y += dark * Math.floor(i / 4 / bitmap.width)
+  }
+  return { x: x / ink / scale, y: y / ink / scale }
+}
+
+const sized = (size: string) => () => h('span', { style: { fontSize: size } }, 'Quarterly report')
+const button = (label: unknown) => () =>
+  h(
+    Button as never,
+    { variant: 'ghost', size: 'sm', style: 'max-inline-size: 100%; color: #000' },
+    () => label,
+  )
+const BOXES: Record<string, () => VNode> = {
+  'a span': () => h('span', { style: 'display: block' }, 'Quarterly report'),
+  'a Button': button('Quarterly report'),
+  'a Button with spaces around its text': button(' Quarterly report '),
+  'a Button with a smaller span': button(sized('10px')()),
+  'a Tag label': () =>
+    h(
+      'span',
+      { style: 'display: block; text-box: trim-both cap alphabetic; padding-block: 0.35em' },
+      'Quarterly report',
+    ),
+  'a tall line': () =>
+    h(
+      'span',
+      { style: 'display: block; line-height: 2.5; padding-block: 3px; padding-inline-start: 4px' },
+      'Quarterly report',
+    ),
+  'a larger span': () => h('span', { style: 'display: block' }, [sized('22px')()]),
+  // Settings that empty the computed `font` shorthand.
+  'a smaller Tag with tabular numbers': () =>
+    h(
+      'span',
+      {
+        style:
+          'display: block; font-size: 11px; font-variant-numeric: tabular-nums; text-box: trim-both cap alphabetic; padding-block: 0.35em',
+      },
+      'Quarterly report 2026',
+    ),
+  'a smaller Button with a font variation': () =>
+    h(
+      Button as never,
+      {
+        variant: 'ghost',
+        size: 'sm',
+        style:
+          "max-inline-size: 100%; color: #000; font-size: 11px; font-variation-settings: 'slnt' 0",
+      },
+      () => 'Quarterly report',
+    ),
+}
+for (const [name, box] of Object.entries(BOXES))
+  for (const middle of [false, true])
+    test(`in ${name}, the ${middle ? 'tail' : 'ellipsis'} fades where it rests`, async () => {
+      const Host = defineComponent({
+        setup: () => () =>
+          h(
+            'div',
+            {
+              'data-testid': 'box',
+              style:
+                'width: 90px; padding: 12px 0; background: #fff; color: #000; font-size: 16px; display: grid; grid-template-columns: minmax(0, 1fr)',
+            },
+            [withDirectives(box(), [[vTruncate, { delay: 0 }, '', { marquee: true, middle }]])],
+          ),
+      })
+      render(Host)
+      await frame()
+      await frame()
+      const host = document.querySelector<HTMLElement>('[data-testid="box"]')!
+      const el =
+        host.querySelector<HTMLElement>('.ui-button-label') ??
+        host.querySelector<HTMLElement>('[data-ui-truncate]')!
+      const control = host.firstElementChild!
+      const pointer = (type: string) =>
+        control.dispatchEvent(new PointerEvent(type, { pointerType: 'mouse' }))
+      // Holds the crossfade on its first frame.
+      const raf = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1)
+      let cut: number
+      let start: { x: number; y: number }
+      try {
+        pointer('pointerenter')
+        await vi.waitFor(() => expect(el.getAttribute('data-ui-truncate-run')).toBe('blend'))
+        cut =
+          Number.parseFloat(el.style.getPropertyValue('--ui-truncate-cut')) +
+          el.getBoundingClientRect().left -
+          host.getBoundingClientRect().left
+        start = await inkCentre(host, cut)
+      } finally {
+        raf.mockRestore()
+      }
+      pointer('pointerleave')
+      await vi.waitFor(() => expect(el.hasAttribute('data-ui-truncate-run')).toBe(false))
+      const rest = await inkCentre(host, cut)
+      expect.soft(Math.abs(start.y - rest.y), `down by ${start.y - rest.y}`).toBeLessThan(0.4)
+      expect.soft(Math.abs(start.x - rest.x), `across by ${start.x - rest.x}`).toBeLessThan(0.4)
+    })
+
+test("at rest, the tail in a Button sits on the text's own line", async () => {
+  const Host = defineComponent({
+    setup: () => () =>
+      h('div', { style: 'width: 170px; padding: 12px 0; background: #fff; color: #000' }, [
+        withDirectives(
+          h(
+            Button as never,
+            { variant: 'ghost', style: 'max-inline-size: 100%; color: #000' },
+            () => ' Hamburn thirteen milk mounds ',
+          ),
+          [[vTruncate, undefined, '', { middle: true }]],
+        ),
+      ]),
+  })
+  render(Host)
+  await frame()
+  await frame()
+  const label = document.querySelector<HTMLElement>('.ui-button-label')!
+  expect(label.getAttribute('data-ui-truncate-tail')).toBe('k mounds')
+  const shot: unknown = await page.screenshot({ element: label, base64: true, save: false })
+  const base64 = typeof shot === 'string' ? shot : (shot as { base64: string }).base64
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
+  const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+  const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!
+  ctx.drawImage(bitmap, 0, 0)
+  const bottom = (from: number, to: number) => {
+    const { data } = ctx.getImageData(from, 0, to - from, bitmap.height)
+    let last = 0
+    for (let i = 0; i < data.length; i += 4)
+      if (data[i]! < 120) last = Math.floor(i / 4 / (to - from))
+    return last
+  }
+  const third = Math.floor(bitmap.width / 3)
+  expect(Math.abs(bottom(0, third) - bottom(bitmap.width - third, bitmap.width))).toBeLessThan(1)
 })
 
 test('motion off slides nothing', async () => {

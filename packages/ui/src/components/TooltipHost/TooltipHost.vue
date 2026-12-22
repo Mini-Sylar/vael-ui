@@ -95,6 +95,7 @@ import { useListeners } from '../../composables/listen'
 import { ssrDocument } from '../../ssr'
 import { repeatsName, setDescribedBy, useTooltipCore } from '../../composables/useTooltip'
 import { TOOLTIP_ATTR, tooltipTargetListeners, tooltipTargets } from '../../directives/vTooltip'
+import { rowOnKey } from '../../composables/useFocusVisible'
 import Kbd from '../Kbd/Kbd.vue'
 import type { TooltipDirectiveOptions } from '../../directives/vTooltip'
 import { useClassMerge, resolveUiPart } from '../../classes'
@@ -138,6 +139,7 @@ const core = useTooltipCore(open, {
   closeDelay: () => config.value?.closeDelay ?? props.closeDelay ?? 100,
   beforeClose: () => config.value?.beforeClose ?? props.beforeClose,
   follow: () => config.value?.follow ?? false,
+  held: () => held,
 })
 const {
   positionerStyle,
@@ -165,6 +167,19 @@ const tooltipTransition = useTooltipMotion({
   placed: () => positionerStyle.value.visibility === 'visible',
 })
 
+// On a row the arrow keys reached while its field keeps the focus: it stays through the list's own
+// scrolling, until another key or a real move of the pointer.
+let held = false
+function hold(row: HTMLElement | null) {
+  const target = row?.hasAttribute(TOOLTIP_ATTR) ? row : null
+  if (held && target === currentEl.value) return
+  if (held) core.pointerLeave()
+  held = !!target
+  if (!target) return
+  adopt(target)
+  core.pointerEnter()
+}
+
 function findTarget(node: EventTarget | null): HTMLElement | null {
   if (!(node instanceof Element)) return null
   return node.closest<HTMLElement>(`[${TOOLTIP_ATTR}]`)
@@ -190,7 +205,8 @@ onBeforeUnmount(() => tooltipTargetListeners.delete(onTargetChange))
 useListeners(ssrDocument, {
   pointerover: (event: PointerEvent) => {
     const target = findTarget(event.target)
-    if (!target) return
+    // A row that scrolled under a resting pointer doesn't take it from the keyboard's.
+    if (!target || held) return
     adopt(target)
     core.pointerEnter(event)
   },
@@ -202,6 +218,8 @@ useListeners(ssrDocument, {
       return
     core.pointerLeave(event)
   },
+  keydown: [(event: KeyboardEvent) => rowOnKey(event, hold), true],
+  pointermove: () => held && hold(null),
   focusin: (event: FocusEvent) => {
     const target = findTarget(event.target)
     if (!target) return

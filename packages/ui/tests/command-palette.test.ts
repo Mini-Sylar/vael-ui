@@ -1,5 +1,5 @@
 import '../src/style.css'
-import { h, ref, shallowRef } from 'vue'
+import { defineComponent, h, ref, shallowRef } from 'vue'
 import { page, userEvent } from 'vitest/browser'
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
@@ -238,4 +238,19 @@ test('a footer slot sits under the list and knows the highlighted item', async (
   await userEvent.keyboard('{ArrowDown}')
   await expect.element(page.getByTestId('hint')).toHaveTextContent('on New Folder')
   expect(document.querySelector('.ui-command-palette-footer')).not.toBeNull()
+})
+
+test('its highlight glides as long as other wide lists, however far the pointer goes', async () => {
+  const items = Array.from({ length: 7 }, (_, i) => ({ id: String(i), label: `Item ${i}` }))
+  render(defineComponent({ setup: () => () => h(CommandPalette as never, { open: true, items }) }))
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  const rows = [...document.querySelectorAll<HTMLElement>('[role="option"]')]
+  const highlight = document.querySelector<HTMLElement>('.ui-command-palette-indicator')!
+  const glide = () => highlight.getAnimations().find((run) => !(run instanceof CSSTransition))
+  await userEvent.hover(rows[1]!)
+  await vi.waitFor(() => expect(highlight.getAnimations()).toHaveLength(0))
+  // Six rows at once: a jump from the keys, a glide under the pointer.
+  rows[6]!.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }))
+  await vi.waitFor(() => expect(glide()).toBeDefined())
+  expect(glide()!.effect!.getTiming().duration).toBe(200)
 })

@@ -88,6 +88,8 @@ export interface UseTooltipOptions {
   alignOffset?: MaybeRefOrGetter<number>
   /** Tracks a mouse or pen along the trigger while open, in place of `align` and `alignOffset`. */
   follow?: MaybeRefOrGetter<boolean>
+  /** Held by the keyboard on a trigger without focus: it stays while the trigger scrolls, as with focus. */
+  held?: () => boolean
   /** Delay before a cold open, ms. Warm opens are always instant. */
   openDelay?: MaybeRefOrGetter<number>
   /** Grace period after the pointer leaves, ms — long enough to travel onto the tooltip. */
@@ -795,7 +797,7 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
     const trigger = nodeOf(options)
     const box = event.target
     if (!trigger || !(box instanceof Node) || !box.contains(trigger)) return
-    if (trigger.matches(':focus-visible')) return
+    if (trigger.matches(':focus-visible') || options.held?.()) return
     clearTimers()
     requestClose('pointer', event)
   }
