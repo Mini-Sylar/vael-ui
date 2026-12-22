@@ -175,6 +175,7 @@ import '../../motion/timing.css'
 import { computed, nextTick, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useEasedHeight } from '../../composables/useEasedHeight'
+import { useListeners } from '../../composables/listen'
 import { useTabIndicator } from '../../composables/useTabIndicator'
 import '../shared/indicator.css'
 import Dialog from '../Dialog/Dialog.vue'
@@ -493,6 +494,19 @@ const { style: indicatorStyle } = useTabIndicator(() => [activeIndex.value, rows
   position: 'translate',
   glide: indicatorGlide,
 })
+
+// A heading needs a fill only at the top, where rows and the last heading pass under it. The rest
+// stay clear, so the highlight glides across them.
+function markStuck() {
+  const list = listEl.value
+  const headings = [...(list?.querySelectorAll<HTMLElement>('[role="group"]') ?? [])]
+  if (!list || !headings.length) return
+  const top = list.scrollTop + (Number.parseFloat(getComputedStyle(list).paddingTop) || 0)
+  const stuck = headings.map((el) => list.scrollTop > 0 && el.offsetTop < top + el.offsetHeight)
+  headings.forEach((el, i) => el.toggleAttribute('data-stuck', stuck[i]))
+}
+useListeners(listEl, { scroll: [markStuck, { passive: true }] })
+watch(rows, markStuck, { flush: 'post' })
 
 // The list eases its own height (with a soft edge): the panel mustn't ease the same change too.
 // The dialog gets yours without `items`, which the rows read.

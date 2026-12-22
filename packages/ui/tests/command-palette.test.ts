@@ -254,3 +254,28 @@ test('its highlight glides as long as other wide lists, however far the pointer 
   await vi.waitFor(() => expect(glide()).toBeDefined())
   expect(glide()!.effect!.getTiming().duration).toBe(200)
 })
+
+test('the highlight shows as it glides across a heading; one with rows passing under it is filled', async () => {
+  const items = Array.from({ length: 24 }, (_, i) => ({
+    id: String(i),
+    label: `Item ${i}`,
+    group: i < 3 ? undefined : i < 12 ? 'Go to' : 'Projects',
+  }))
+  render(defineComponent({ setup: () => () => h(CommandPalette as never, { open: true, items }) }))
+  await vi.waitFor(() => expect(document.querySelectorAll('[role="group"]')).toHaveLength(2))
+  const list = document.querySelector<HTMLElement>('.ui-command-palette-list')!
+  const [goTo, projects] = [...document.querySelectorAll<HTMLElement>('[role="group"]')]
+  const clear = (el: HTMLElement) => getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0)'
+  expect(clear(goTo!)).toBe(true)
+  expect(clear(projects!)).toBe(true)
+
+  list.scrollTop = goTo!.offsetTop + 40
+  await vi.waitFor(() => expect(clear(goTo!)).toBe(false))
+  expect(clear(projects!)).toBe(true)
+  // The next heading slides over the stuck one, so it's filled by the time they touch.
+  list.scrollTop = projects!.offsetTop - goTo!.offsetHeight
+  await vi.waitFor(() => expect(clear(projects!)).toBe(false))
+  list.scrollTop = 0
+  await vi.waitFor(() => expect(clear(goTo!)).toBe(true))
+  expect(clear(projects!)).toBe(true)
+})
