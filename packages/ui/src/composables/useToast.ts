@@ -1,5 +1,5 @@
-import { getCurrentScope, onScopeDispose, reactive, readonly } from 'vue'
-import type { DeepReadonly } from 'vue'
+import { getCurrentScope, markRaw, onScopeDispose, reactive, readonly } from 'vue'
+import type { Component } from 'vue'
 import { isClient } from '@vueuse/core'
 
 export type ToastVariant = 'default' | 'success' | 'error' | 'warning' | 'info' | 'loading'
@@ -13,6 +13,15 @@ export interface ToastOptions {
   id?: string
   description?: string
   variant?: ToastVariant
+  /**
+   * Icon before the title: any component, sized to a 1em box. It takes the place of the variant's own icon, except the
+   * spinner of a `loading` toast.
+   * @example
+   * ```ts
+   * toast('Link copied', { icon: LinkIcon })
+   * ```
+   */
+  icon?: Component
   /** ms. Defaults to 4000, or `Infinity` for `loading` toasts and any toast with an `action`, so
    * there's time to reach it (WCAG 2.2.1). */
   duration?: number
@@ -36,6 +45,7 @@ export interface ToastEntry {
   title: string
   description?: string
   variant: ToastVariant
+  icon?: Component
   duration: number
   action?: ToastOptions['action']
   pinned: boolean
@@ -115,6 +125,8 @@ function pushToast(
   const stays = variant === 'loading' || options.action !== undefined
   const duration = options.duration ?? (stays ? Infinity : 4000)
   const queue = queueOf(options.toaster)
+  // The queue is deeply reactive; a component must not be.
+  const icon = options.icon && markRaw(options.icon)
   const found = options.id === undefined ? undefined : findEntry(options.id)
   if (found) {
     // Same id: update the toast where it is, so it doesn't jump in the stack.
@@ -131,6 +143,7 @@ function pushToast(
       title,
       description: options.description,
       variant,
+      icon,
       duration,
       action: options.action,
       pinned: options.pinned ?? false,
@@ -146,6 +159,7 @@ function pushToast(
     title,
     description: options.description,
     variant,
+    icon,
     duration,
     action: options.action,
     pinned: options.pinned ?? false,
@@ -193,7 +207,8 @@ interface PromiseMessages<T> {
 function promise<T>(
   input: Promise<T> | (() => Promise<T>),
   messages: PromiseMessages<T>,
-  options?: ToastOptions,
+  // No `icon`: its spinner, check and error say where the promise is.
+  options?: Omit<ToastOptions, 'icon'>,
 ): Promise<T> {
   const id = pushToast(messages.loading, { ...options, variant: 'loading', duration: Infinity })
   const settled = typeof input === 'function' ? input() : input
@@ -274,7 +289,7 @@ export function useToastQueue(toaster?: string) {
     holders.set(toaster, Infinity)
   }
   return {
-    toasts: readonly(queue) as DeepReadonly<ToastEntry[]>,
+    toasts: readonly(queue) as readonly Readonly<ToastEntry>[],
     /** Dismisses one of this queue's toasts, or all of them when you omit `id`. */
     dismiss: (id?: ToastId) =>
       id === undefined ? clearQueue(queue, toaster) : removeFrom(queue, id),

@@ -3,7 +3,6 @@ import { page } from 'vitest/browser'
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { defineComponent, h } from 'vue'
-import type { DeepReadonly } from 'vue'
 import Toaster from '../src/components/Toaster/Toaster.vue'
 import { toast, useToastQueue } from '../src/composables/useToast'
 import type { ToastEntry } from '../src/composables/useToast'
@@ -12,7 +11,7 @@ import type { ToastEntry } from '../src/composables/useToast'
 // as a fresh array, so identity tells it from a kept one.
 
 function mountToaster(name: string) {
-  let held: DeepReadonly<ToastEntry[]> | undefined
+  let held: readonly Readonly<ToastEntry>[] | undefined
   const Probe = defineComponent(() => {
     held = useToastQueue(name).toasts
     return () => null

@@ -56,20 +56,16 @@
           >
             <!-- A plain toast has no icon, so its text starts at the edge, as the close button ends. -->
             <span
-              v-if="entry.variant === 'loading' || STATUS_ICONS[entry.variant]"
+              v-if="entry.variant === 'loading' || entry.icon || STATUS_ICONS[entry.variant]"
               :class="uiParts.icon.class"
               :style="uiParts.icon.style"
               aria-hidden="true"
             >
               <LoaderMark v-if="entry.variant === 'loading'" />
-              <svg
-                v-else-if="STATUS_ICONS[entry.variant]"
-                viewBox="0 0 16 16"
-                width="15"
-                height="15"
-                fill="none"
-                v-html="STATUS_ICONS[entry.variant]"
-              />
+              <slot v-else name="icon" :entry="entry">
+                <component :is="entry.icon" v-if="entry.icon" />
+                <svg v-else viewBox="0 0 16 16" fill="none" v-html="STATUS_ICONS[entry.variant]" />
+              </slot>
             </span>
             <div :class="uiParts.content.class" :style="uiParts.content.style">
               <p :class="uiParts.title.class" :style="uiParts.title.style">{{ entry.title }}</p>
@@ -206,7 +202,7 @@ const rawProps = withDefaults(
       ui?: Partial<{
         root: UiPartValue
         toast: UiPartValue
-        /** The status icon of a success, error, warning, info or loading toast. A plain one has none. */
+        /** The box around a toast's own `icon`, its status icon or its spinner. A plain toast has none. */
         icon: UiPartValue
         content: UiPartValue
         title: UiPartValue
@@ -253,6 +249,9 @@ defineSlots<{
     depth: number
     expanded: boolean
   }): unknown
+  /** Draws the icon your way, for a set of your own: `entry.variant` and `entry.icon` say which. A
+   * loading toast keeps its spinner, and a plain toast without an `icon` still has none. */
+  icon(props: { entry: ToastEntry }): unknown
 }>()
 
 // This Toaster's own queue, so two Toasters never share slots or timers.

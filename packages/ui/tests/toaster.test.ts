@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { h, nextTick, ref } from 'vue'
 import { toast, useToastQueue } from '../src/composables/useToast'
+import type { ToastEntry } from '../src/composables/useToast'
 import ToasterFixture from './fixtures/ToasterFixture.vue'
 import ToasterCustomCardFixture from './fixtures/ToasterCustomCardFixture.vue'
 import ToasterContainedFixture from './fixtures/ToasterContainedFixture.vue'
@@ -74,6 +75,58 @@ test('a plain toast has no icon space, so its text starts at the edge', async ()
   )!
   expect(plain.querySelector('.ui-toast-icon')).toBeNull()
   expect(saved.querySelector('.ui-toast-icon svg')).not.toBeNull()
+  await screen.unmount()
+})
+
+const Star = { render: () => h('svg', { class: 'star', width: 40, height: 40 }) }
+const iconOf = (title: string) =>
+  [...document.querySelectorAll('.ui-toast')]
+    .find((el) => el.textContent?.includes(title))
+    ?.querySelector('.ui-toast-icon')
+
+test("a toast's own icon replaces its status icon, follows its id, and never the spinner", async () => {
+  const warn = vi.spyOn(console, 'warn')
+  const screen = await render(ToasterFixture)
+  toast('Copied', { icon: Star, id: 'a' })
+  toast.success('Saved', { icon: Star })
+  toast.loading('Sending', { icon: Star })
+  await vi.waitFor(() => expect(document.querySelectorAll('.ui-toast').length).toBe(3))
+  const star = iconOf('Copied')!.querySelector('.star')!
+  expect(getComputedStyle(star).width).toBe('15px')
+  expect(iconOf('Saved')!.querySelectorAll('svg').length).toBe(1)
+  expect(iconOf('Saved')!.querySelector('.star')).not.toBeNull()
+  expect(iconOf('Sending')!.querySelector('.star')).toBeNull()
+  expect(iconOf('Sending')!.querySelector('.ui-loader')).not.toBeNull()
+
+  const Moon = () => h('svg', { class: 'moon' })
+  toast('Copied', { icon: Moon, id: 'a' })
+  await vi.waitFor(() => expect(iconOf('Copied')!.querySelector('.moon')).not.toBeNull())
+  toast('Copied', { id: 'a' })
+  await vi.waitFor(() => expect(iconOf('Copied')).toBeNull())
+  // A component in a reactive queue makes Vue warn.
+  expect(warn).not.toHaveBeenCalled()
+  warn.mockRestore()
+  await screen.unmount()
+})
+
+test('#icon draws every status and own icon, not the spinner, and adds none to a plain toast', async () => {
+  const screen = await render(Toaster, {
+    slots: {
+      icon: ({ entry }: { entry: ToastEntry }) =>
+        h('i', { class: 'mine' }, entry.icon ? 'own' : entry.variant),
+    },
+  })
+  toast('Plain')
+  toast.error('Failed')
+  toast('Copied', { icon: Star })
+  toast.loading('Sending')
+  await vi.waitFor(() => expect(document.querySelectorAll('.ui-toast').length).toBe(4))
+  expect(iconOf('Plain')).toBeNull()
+  expect(iconOf('Failed')!.textContent).toBe('error')
+  expect(iconOf('Copied')!.textContent).toBe('own')
+  expect(iconOf('Sending')!.querySelector('.mine')).toBeNull()
+  // The rest of the toast is still vael-ui's.
+  expect(document.querySelectorAll('.ui-toast-title').length).toBe(4)
   await screen.unmount()
 })
 
