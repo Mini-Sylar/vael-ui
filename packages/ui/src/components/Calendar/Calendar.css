@@ -94,8 +94,10 @@
     margin-inline-start: auto;
   }
   .ui-calendar-nav {
-    display: inline-grid;
-    place-items: center;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     inline-size: 1.75rem;
     block-size: 1.75rem;
     border: none;
@@ -133,11 +135,12 @@
      instead of one riding the text baseline and hopping as they swap. */
   .ui-calendar-label {
     position: relative;
-    display: inline-grid;
-    place-items: center;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     /* Centres the text's track too, so a wider name arriving while the button eases to its width
        grows out from the middle instead of hanging off the start edge. */
-    justify-content: center;
     font-size: calc(var(--ui-font-size) * 0.875);
     font-weight: 600;
     color: var(--ui-text);
@@ -187,15 +190,19 @@
     grid-template-columns: minmax(1.75rem, auto) repeat(7, minmax(2rem, 1fr));
   }
   .ui-calendar-week-number {
-    display: grid;
-    place-items: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     font-size: calc(var(--ui-font-size) * 0.6875);
     font-variant-numeric: tabular-nums;
     color: var(--ui-text-muted);
   }
   .ui-calendar-weekday {
-    display: grid;
-    place-items: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     padding-block: 0.25rem;
     font-size: calc(var(--ui-font-size) * 0.75);
     font-weight: 500;
@@ -226,8 +233,10 @@
     box-sizing: content-box;
     border-block: 1px solid transparent;
     background-clip: padding-box;
-    display: grid;
-    place-items: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     aspect-ratio: 1;
     border-radius: calc(var(--ui-radius) - 4px);
     color: var(--ui-text);
@@ -292,6 +301,7 @@
     display: flex;
     flex-direction: column;
     align-items: stretch;
+    justify-content: flex-start;
     gap: 0.25rem;
     aspect-ratio: auto;
     min-block-size: 6rem;
@@ -391,8 +401,10 @@
   .ui-calendar-year-cell {
     border: 0.125rem solid transparent;
     background-clip: padding-box;
-    display: grid;
-    place-items: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     min-block-size: 2.5rem;
     border-radius: calc(var(--ui-radius) - 4px);
     color: var(--ui-text);

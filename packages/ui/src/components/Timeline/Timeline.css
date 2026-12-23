@@ -100,8 +100,10 @@
 
   .ui-timeline-marker {
     position: relative;
-    display: grid;
-    place-items: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     flex: none;
     /* Above the line, and grows to fit a #marker larger than its size. */
     z-index: 1;

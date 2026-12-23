@@ -75,6 +75,12 @@ export function splitUiPart(value: UiPartValue | undefined): {
   return { class: value, style: undefined }
 }
 
+/** @internal A part nothing overrides: its class alone, one object shared by every instance. */
+export const plainPart = (name: string): { class: string; style: UiPartStyle | undefined } => ({
+  class: name,
+  style: undefined,
+})
+
 /**
  * Resolves one `ui.*` part into its final class + style. `override` is taken
  * as the SECOND argument (not last) so call sites read `resolveUiPart(cx,

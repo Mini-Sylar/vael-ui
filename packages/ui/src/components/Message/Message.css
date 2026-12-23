@@ -10,8 +10,10 @@
     color: var(--ui-text);
   }
   .ui-message-icon {
-    display: grid;
-    place-items: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     flex: none;
     inline-size: 1.25rem;
     block-size: 1.25rem;
@@ -87,8 +89,10 @@
     gap: 0.5rem;
   }
   .ui-message-close {
-    display: grid;
-    place-items: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     flex: none;
     inline-size: 1.5rem;
     block-size: 1.5rem;

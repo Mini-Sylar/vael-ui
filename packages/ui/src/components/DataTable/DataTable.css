@@ -106,9 +106,11 @@
     outline-offset: -2px;
   }
   .ui-datatable-sort-chevron {
-    display: inline-grid;
+    display: inline-flex;
     flex: none;
-    place-items: center;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     color: var(--ui-text-muted);
     opacity: 0.4;
     transition:

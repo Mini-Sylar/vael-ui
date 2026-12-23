@@ -42,8 +42,10 @@
     border-color: transparent;
   }
   .ui-otp-separator {
-    display: grid;
-    place-items: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     flex: none;
     color: var(--ui-text-muted);
   }
@@ -55,8 +57,10 @@
   }
   .ui-otp-cell {
     position: relative;
-    display: grid;
-    place-items: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     border: 1px solid var(--ui-border);
     background: var(--ui-surface);
     color: var(--ui-text);

@@ -155,7 +155,7 @@ function readTemplate(source, partOfVar, partsOfClass) {
     }
     if (close || NO_ELEMENT.test(tag)) continue
     const parts = new Set()
-    for (const m of attrs.matchAll(/:class="\[?\s*(?:\w+\.)?(\w+)(?:\([^)]*\))?\.class/g))
+    for (const m of attrs.matchAll(/:class="\[?\s*(?:\w+(?:\(\))?\.)?(\w+)(?:\([^)]*\))?\.class/g))
       for (const part of partOfVar[m[1]] ?? []) parts.add(part)
     for (const m of attrs.matchAll(/\sclass="([^"]+)"/g))
       for (const cls of m[1].split(/\s+/)) for (const part of partsOfClass(cls)) parts.add(part)
@@ -294,14 +294,16 @@ for (const name of readdirSync(COMPONENTS_DIR).sort()) {
   )
   for (const text of [...sources, ...forwarded])
     for (const m of text.matchAll(
-      /(?:const (\w+) = computed\(\s*\(\)\s*=>|function (\w+)\([^)]*\)\s*\{\s*return)\s*resolveUiPart\(\s*cx,\s*(?:props\.ui|themedUi\(\)|ui|\w+\(\))\?\.(\w+),\s*'(ui-[\w-]+)'/g,
+      /(?:const (\w+) = (?:computed|perRender)\(\s*\(\)\s*=>|function (\w+)\([^)]*\)\s*\{\s*return)\s*resolveUiPart\(\s*cx,\s*(?:props\.ui|themedUi\(\)|ui|\w+\(\))\?\.(\w+),\s*'(ui-[\w-]+)'/g,
     ))
       partOfVar[m[1] ?? m[2]] = [...(partOf[m[4]] ?? (m[3] in parts ? [m[3]] : []))]
   // Parts resolved together, `uiParts.step.class` in the template: `step: resolveUiPart(cx, ui?.step, 'ui-…')`.
   for (const text of [...sources, ...forwarded])
-    for (const block of text.matchAll(/const uiParts = computed\(\(\) => \{[\s\S]*?\n\}\)/g))
+    for (const block of text.matchAll(
+      /const uiParts = (?:computed|perRender)\(\(\) => \{[\s\S]*?\n\}\)/g,
+    ))
       for (const m of block[0].matchAll(
-        /(\w+):\s*resolveUiPart\(\s*cx,\s*(?:props\.ui|themedUi\(\)|ui|\w+\(\))\?\.(\w+),\s*'(ui-[\w-]+)'/g,
+        /(\w+):\s*(?:ui\?\.\w+ == null\s+\? PLAIN\.\w+\s+: )?resolveUiPart\(\s*cx,\s*(?:props\.ui|themedUi\(\)|ui|\w+\(\))\?\.(\w+),\s*'(ui-[\w-]+)'/g,
       ))
         partOfVar[m[1]] ??= [...(partOf[m[3]] ?? (m[2] in parts ? [m[2]] : []))]
   // A row SFC's `const part = computed(() => ctx.nodePart(…))`: the part its parent resolves.
@@ -360,7 +362,7 @@ for (const name of readdirSync(COMPONENTS_DIR).sort()) {
   const frames = new Set()
   for (const text of sources)
     for (const [tag] of text.matchAll(/<[A-Za-z][^<>]*?data-ui-frame[^<>]*?>/g)) {
-      const bound = tag.match(/:class="(\w+?)(?:Part\.class|Class)"/)?.[1]
+      const bound = tag.match(/:class="(\w+?)(?:Part(?:\(\))?\.class|Class(?:\(\))?)"/)?.[1]
       for (const part of partOfVar[`${bound}Part`] ?? (bound in parts ? [bound] : []))
         frames.add(part)
     }

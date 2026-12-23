@@ -1,72 +1,72 @@
 <template>
   <div
     ref="root"
-    :class="rootClass"
-    :style="[rootStyle, attrs.style as never]"
-    :data-state="dataState"
+    :class="rootClass()"
+    :style="[rootStyle(), attrs.style as never]"
+    :data-state="isInvalid() ? 'invalid' : 'idle'"
     :data-ui-frame="props.size"
     :data-focus-visible="focusVisible || undefined"
     :data-multiline="isMultiline || undefined"
     @mousedown="onFrameMousedown"
   >
-    <span v-if="$slots.start" :class="uiParts.start.class" :style="uiParts.start.style"
+    <span v-if="$slots.start" :class="uiParts().start.class" :style="uiParts().start.style"
       ><slot name="start"
     /></span>
     <!-- Vapor bug: :readonly="readonly || undefined" prevents `false` from rendering as attribute -->
     <textarea
       ref="textareaEl"
-      v-bind="restAttrs"
-      :id="(restAttrs.id as string | undefined) ?? fieldControl.id"
-      :class="uiParts.textarea.class"
-      :style="[textareaStyle, uiParts.textarea.style]"
+      v-bind="restAttrs()"
+      :id="(restAttrs().id as string | undefined) ?? fieldControl.id"
+      :class="uiParts().textarea.class"
+      :style="[textareaStyle(), uiParts().textarea.style]"
       :value="modelValue"
-      :placeholder="placeholder"
-      :disabled="isDisabled"
-      :readonly="readonly || undefined"
-      :rows="rows"
-      :aria-describedby="describedBy"
-      :aria-invalid="isInvalid || undefined"
+      :placeholder="props.placeholder"
+      :disabled="isDisabled()"
+      :readonly="props.readonly || undefined"
+      :rows="props.rows"
+      :aria-describedby="fieldControl.describedBy()"
+      :aria-invalid="isInvalid() || undefined"
       :aria-required="fieldControl.required() || undefined"
       :data-ui-display="hasSlot('display') ? 'all' : undefined"
       @input="onNativeInput"
-      @change="onNativeChange"
+      :onChange="modifiers.lazy || attrs.onChange ? onNativeChange : undefined"
       @focus="onNativeFocus"
       @blur="onNativeBlur"
     />
     <span
       v-if="$slots.display"
-      :ref="overlay.track"
+      :ref="overlay().track"
       class="ui-textarea-display"
-      :style="overlay.style.value"
+      :style="overlay().style.value"
       aria-hidden="true"
     >
       <span
         ref="displayTrack"
         class="ui-textarea-display-track"
-        :style="{ translate: `${-overlay.scroll.value.x}px ${-overlay.scroll.value.y}px` }"
+        :style="{ translate: `${-overlay().scroll.value.x}px ${-overlay().scroll.value.y}px` }"
       >
         <slot
           name="display"
           :value="modelValue"
-          :placeholder="placeholder ?? ''"
+          :placeholder="props.placeholder ?? ''"
           :focused="focused"
         />{{ '\u200b' }}</span
       >
     </span>
-    <span v-if="$slots.end" :class="uiParts.end.class" :style="uiParts.end.style"
+    <span v-if="$slots.end" :class="uiParts().end.class" :style="uiParts().end.style"
       ><slot name="end"
     /></span>
-    <div v-if="$slots['bottom-start'] || $slots['bottom-end']" :class="bottomClass">
+    <div v-if="$slots['bottom-start'] || $slots['bottom-end']" class="ui-textarea-bottom">
       <span
         v-if="$slots['bottom-start']"
-        :class="uiParts.bottomStart.class"
-        :style="uiParts.bottomStart.style"
+        :class="uiParts().bottomStart.class"
+        :style="uiParts().bottomStart.style"
         ><slot name="bottom-start"
       /></span>
       <span
         v-if="$slots['bottom-end']"
-        :class="uiParts.bottomEnd.class"
-        :style="uiParts.bottomEnd.style"
+        :class="uiParts().bottomEnd.class"
+        :style="uiParts().bottomEnd.style"
         ><slot name="bottom-end"
       /></span>
     </div>
@@ -77,22 +77,44 @@
   Frame-click delegates to textarea (see Input.vue). Auto-grow: CSS-native field-sizing
   with JavaScript fallback (Firefox); no style conflicts with fallback blockSize.
 -->
+<script lang="ts">
+const PLAIN = {
+  textarea: plainPart('ui-textarea-el'),
+  start: plainPart('ui-textarea-start'),
+  end: plainPart('ui-textarea-end'),
+  bottomStart: plainPart('ui-textarea-bottom-start'),
+  bottomEnd: plainPart('ui-textarea-bottom-end'),
+}
+</script>
+
 <script setup lang="ts">
 import type { TextareaAttrs } from '../../attrs'
 import { useModelProp } from '../../composables/useModelProp'
 import './Textarea.css'
-import { withProviderDefaults } from '../../config'
+import { injectDefaults, withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { computed, shallowRef, useAttrs, useSlots, useTemplateRef, watch } from 'vue'
+import {
+  getCurrentInstance,
+  getCurrentScope,
+  onBeforeUnmount,
+  onMounted,
+  shallowRef,
+  useAttrs,
+  useSlots,
+  useTemplateRef,
+} from 'vue'
+import { perRender, renderProps } from '../../composables/perRender'
+import { watchRendered } from '../../composables/watchRendered'
 import { autofocusOnMount } from '../../composables/autofocusOnMount'
 import { useTextOverlay } from '../../composables/useTextOverlay'
+import type { UseTextOverlayReturn } from '../../composables/useTextOverlay'
 import { useSlotPresence } from '../../composables/dom'
 import { useFieldControl } from '../../composables/useFieldControl'
 import { omitAttrs, useForwardedListener } from '../../composables/forwardedListeners'
 import { focusIsFromKeyboard } from '../../composables/useFocusVisible'
 import { useFormReset } from '../../composables/useFormReset'
-import { useClassMerge, resolveUiPart, splitUiPart } from '../../classes'
+import { plainPart, useClassMerge, resolveUiPart, splitUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'
 import { useStateMotion } from '../../motion/useStateMotion'
@@ -172,7 +194,8 @@ const modelValue = useModelProp<string>(
   () => '',
 )
 const modifiers = rawProps.modelModifiers ?? {}
-const props = withProviderDefaults(rawProps, { size: 'md' })
+const props = withProviderDefaults(renderProps(rawProps), { size: 'md' })
+const defaults = injectDefaults()
 
 defineSlots<{
   /** Inline leading content (centered on the resting height). */
@@ -214,7 +237,7 @@ function onNativeChange(event: Event) {
 
 const fieldControl = useFieldControl({
   filled: () => modelValue.value.length > 0,
-  frame: { el: () => root.value, size: () => props.size },
+  frame: { el: () => root.value, size: () => rawProps.size ?? defaults?.value.size ?? 'md' },
 })
 const focusVisible = shallowRef(false)
 const focused = shallowRef(false)
@@ -263,9 +286,8 @@ function textOffsetAt(track: HTMLElement, x: number, y: number): number | null {
   return before.toString().length
 }
 
-const isInvalid = computed(() => props.invalid || fieldControl.invalid())
-const isDisabled = computed(() => props.disabled || fieldControl.disabled())
-const dataState = computed(() => (isInvalid.value ? 'invalid' : 'idle'))
+const isInvalid = () => props.invalid || fieldControl.invalid()
+const isDisabled = () => props.disabled || fieldControl.disabled()
 
 const textareaEl = useTemplateRef<HTMLTextAreaElement>('textareaEl')
 
@@ -289,32 +311,40 @@ function checkMultiline() {
 
 const supportsFieldSizing = typeof CSS !== 'undefined' && CSS.supports('field-sizing', 'content')
 
-// Only with autoGrow: one watcher sets up the resize observer and input listener, and drops them
-// when it's turned off. Turned on later, it sizes itself at once.
-watch(
-  () => props.autoGrow && textareaEl.value,
-  (el, before, onCleanup) => {
-    if (!el) return
-    if (before === false) {
-      if (!supportsFieldSizing) adjustHeightFallback()
-      checkMultiline()
-    }
-    const onInput = () => supportsFieldSizing || adjustHeightFallback()
-    const observer = new ResizeObserver(checkMultiline)
-    observer.observe(el)
-    el.addEventListener('input', onInput)
-    onCleanup(() => {
-      observer.disconnect()
-      el.removeEventListener('input', onInput)
-    })
+// Only with autoGrow: the resize observer and input listener come and go with it. Turned on later,
+// it sizes itself at once.
+let stopGrow: (() => void) | undefined
+function grow(on: boolean) {
+  stopGrow?.()
+  stopGrow = undefined
+  const el = textareaEl.value
+  if (!on || !el) return
+  const onInput = () => supportsFieldSizing || adjustHeightFallback()
+  const observer = new ResizeObserver(checkMultiline)
+  observer.observe(el)
+  el.addEventListener('input', onInput)
+  stopGrow = () => {
+    observer.disconnect()
+    el.removeEventListener('input', onInput)
+  }
+}
+onMounted(() => grow(!!props.autoGrow))
+onBeforeUnmount(() => grow(false))
+watchRendered(
+  () => !!props.autoGrow,
+  (on) => {
+    grow(on)
+    if (!on) return
+    if (!supportsFieldSizing) adjustHeightFallback()
+    checkMultiline()
   },
-  { immediate: true },
+  { flush: 'post' },
 )
 
 const attrs = useAttrs()
 autofocusOnMount(attrs, () => textareaEl.value)
 const forward = useForwardedListener(attrs)
-const restAttrs = computed(() =>
+const restAttrs = perRender(() =>
   fieldControl.own(
     omitAttrs(attrs, [
       'class',
@@ -327,26 +357,31 @@ const restAttrs = computed(() =>
     ]),
   ),
 )
-// Yours first, then the Field's description and error.
-const describedBy = computed(() => fieldControl.describedBy())
 
-const textareaStyle = computed(() => ({
+const textareaStyle = () => ({
   '--ui-textarea-rows': String(props.rows),
   ...(props.maxRows != null ? { '--ui-textarea-max-rows': String(props.maxRows) } : {}),
-}))
+})
 
 const root = useTemplateRef<HTMLElement>('root')
 useFormReset(modelValue, () => root.value)
 const parts = useStateMotion({
   key: 'textarea',
   mainPart: 'root',
-  motion: () => props.motion,
+  motion: () => rawProps.motion,
   parts: () => ({ root: root.value, textarea: textareaEl.value }),
-  states: () => ({ invalid: isInvalid.value, disabled: isDisabled.value }),
+  states: () => ({
+    invalid: rawProps.invalid || fieldControl.invalid(),
+    disabled: rawProps.disabled || fieldControl.disabled(),
+  }),
 })
 const slots = useSlots()
-const hasSlot = useSlotPresence(slots)
-const overlay = useTextOverlay(textareaEl, root, { multiline: true })
+const hasSlot = getCurrentInstance() ? (name: string) => !!slots[name] : useSlotPresence(slots)
+// Made with the first #display: most fields never show one.
+const scope = getCurrentScope()
+let textOverlay: UseTextOverlayReturn | undefined
+const overlay = () =>
+  (textOverlay ??= scope!.run(() => useTextOverlay(textareaEl, root, { multiline: true })))!
 const cx = useClassMerge()
 const themedUi = useThemedUi(
   (theme) => theme.textarea,
@@ -354,32 +389,36 @@ const themedUi = useThemedUi(
 )
 // Same "override in the middle, attrs win last" ordering as Input.vue's
 // root — see its comment.
-const rootSplit = computed(() => splitUiPart(themedUi()?.root))
-const rootClass = computed(() =>
+const rootClass = () =>
   cx(
     'ui-textarea',
     `ui-textarea--${props.size}`,
     `ui-textarea--${props.variant ?? 'outline'}`,
-    isDisabled.value && 'ui-textarea--disabled',
+    isDisabled() && 'ui-textarea--disabled',
     props.readonly && 'ui-textarea--readonly',
     props.autoGrow && 'ui-textarea--auto-grow',
-    rootSplit.value.class,
+    splitUiPart(themedUi()?.root).class,
     attrs.class as string | undefined,
-  ),
-)
-const rootStyle = computed(() => rootSplit.value.style)
+  )
+const rootStyle = () => splitUiPart(themedUi()?.root).style
 // Parts that follow only the theme and `ui`, resolved in one pass.
-const uiParts = computed(() => {
+const uiParts = perRender(() => {
   const ui = themedUi()
   return {
-    textarea: resolveUiPart(cx, ui?.textarea, 'ui-textarea-el'),
-    start: resolveUiPart(cx, ui?.start, 'ui-textarea-start'),
-    end: resolveUiPart(cx, ui?.end, 'ui-textarea-end'),
-    bottomStart: resolveUiPart(cx, ui?.bottomStart, 'ui-textarea-bottom-start'),
-    bottomEnd: resolveUiPart(cx, ui?.bottomEnd, 'ui-textarea-bottom-end'),
+    textarea:
+      ui?.textarea == null ? PLAIN.textarea : resolveUiPart(cx, ui?.textarea, 'ui-textarea-el'),
+    start: ui?.start == null ? PLAIN.start : resolveUiPart(cx, ui?.start, 'ui-textarea-start'),
+    end: ui?.end == null ? PLAIN.end : resolveUiPart(cx, ui?.end, 'ui-textarea-end'),
+    bottomStart:
+      ui?.bottomStart == null
+        ? PLAIN.bottomStart
+        : resolveUiPart(cx, ui?.bottomStart, 'ui-textarea-bottom-start'),
+    bottomEnd:
+      ui?.bottomEnd == null
+        ? PLAIN.bottomEnd
+        : resolveUiPart(cx, ui?.bottomEnd, 'ui-textarea-bottom-end'),
   }
 })
-const bottomClass = computed(() => cx('ui-textarea-bottom'))
 
 defineExpose({
   /** Root element (the frame around the textarea). */

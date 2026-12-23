@@ -1,7 +1,8 @@
 @layer ui-components {
   .ui-progress {
     --ui-progress-color: var(--ui-primary);
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: 0.5rem;
     inline-size: 100%;
   }
@@ -23,6 +24,7 @@
   }
   .ui-progress-track {
     position: relative;
+    flex: none;
     overflow: hidden;
     border-radius: calc(var(--ui-radius) * 1000);
     background: var(--ui-muted);
@@ -100,7 +102,7 @@
   .ui-progress--ring {
     --ui-progress-ring-size: 3rem;
     display: inline-flex;
-    flex-wrap: wrap;
+    flex-flow: row wrap;
     align-items: center;
     gap: 0.75rem 1.25rem;
     inline-size: auto;

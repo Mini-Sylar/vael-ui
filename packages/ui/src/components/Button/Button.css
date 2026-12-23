@@ -120,12 +120,8 @@
   .ui-button--icon .ui-button-inner::after {
     content: '';
     position: absolute;
-    inset-block-start: 50%;
-    /* Physical, like translate: centred in either direction. */
-    left: 50%;
-    translate: -50% -50%;
-    inline-size: max(100%, 2.5rem);
-    block-size: max(100%, 2.5rem);
+    /* 2.5rem across at least, and centred: by its insets, as a transform costs memory at rest. */
+    inset: min(0px, (100% - 2.5rem) / 2);
   }
 
   .ui-button--block {
@@ -396,8 +392,10 @@
 
   .ui-button-leading,
   .ui-button-trailing {
-    display: inline-grid;
-    place-items: center;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     /* min-, not fixed: an icon larger than 1em must still fit and stay centered. */
     min-inline-size: 1em;
     min-block-size: 1em;
@@ -422,8 +420,10 @@
   }
 
   .ui-button-loader {
-    display: inline-grid;
-    place-items: center;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     opacity: 0;
     pointer-events: none;
   }

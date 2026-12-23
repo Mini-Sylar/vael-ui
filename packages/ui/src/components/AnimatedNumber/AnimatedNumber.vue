@@ -24,9 +24,7 @@
       >
         <template v-if="part.kind === 'digit'">
           <span class="ui-animated-number-placeholder" :data-glyph="part.text" />
-          <span class="ui-animated-number-reel">
-            <span v-for="glyph in glyphs" :key="glyph" :data-glyph="glyph" />
-          </span>
+          <span class="ui-animated-number-reel" :data-glyph="reel" />
         </template>
       </span>
     </TransitionGroup>
@@ -120,6 +118,8 @@ onScopeDispose(() => viewer?.disconnect())
 
 const formatter = computed(() => new Intl.NumberFormat(validLocale(props.locale), props.format))
 const glyphs = computed(() => digitGlyphs(formatter.value))
+// A line each, drawn as one text by the reel.
+const reel = computed(() => glyphs.value.join('\n'))
 const text = computed(() => formatter.value.format(props.value))
 // From `dir`, matched with `:dir()`: reading the computed `direction` forced a style recalc per update.
 function direction(): string {

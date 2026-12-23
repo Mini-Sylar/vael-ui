@@ -6,6 +6,7 @@ import { render } from 'vitest-browser-vue'
 import { h, nextTick, shallowRef } from 'vue'
 import type { Component, ComponentPublicInstance } from 'vue'
 import Button from '../src/components/Button/Button.vue'
+import Checkbox from '../src/components/Checkbox/Checkbox.vue'
 import Chip from '../src/components/Chip/Chip.vue'
 import ConfigProvider from '../src/components/ConfigProvider/ConfigProvider.vue'
 import Field from '../src/components/Field/Field.vue'
@@ -163,6 +164,33 @@ test("switches and radios don't re-render once mounted; first paint skips transi
   expect(document.querySelectorAll('[data-fresh]').length).toBe(0)
 })
 
+test('a switch, a checkbox and a radio listen only for what they use', async () => {
+  await mount(() => h(Switch, { modelValue: true }))
+  expect(listeners.sort()).toEqual(['change', 'pointerdown'])
+  listeners = []
+  await mount(() => h(Checkbox, { modelValue: true }))
+  expect(listeners).toEqual(['change'])
+  listeners = []
+  // The group's own, however many radios it has.
+  await mount(() =>
+    h(RadioGroup, { modelValue: 'a' }, () => ['a', 'b', 'c'].map((value) => h(Radio, { value }))),
+  )
+  expect(listeners.sort()).toEqual(['change', 'change', 'change', 'focusin', 'focusout'])
+})
+
+test('a switch hears a drag only while it is pressed', async () => {
+  await mount(() => h(Switch, { modelValue: true }))
+  const input = document.querySelector<HTMLInputElement>('.ui-switch-input')!
+  const names = (spy: { mock: { calls: unknown[][] } }) => spy.mock.calls.map(([name]) => name)
+  const drag = ['pointermove', 'pointerup', 'pointercancel']
+  const added = vi.spyOn(input, 'addEventListener')
+  input.dispatchEvent(new PointerEvent('pointerdown', { button: 0, bubbles: true }))
+  expect(names(added)).toEqual(drag)
+  const removed = vi.spyOn(input, 'removeEventListener')
+  input.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))
+  expect(names(removed)).toEqual(drag)
+})
+
 test("a Field doesn't re-render for what its control reports once mounted", async () => {
   await mount(
     many(10, () =>
@@ -190,7 +218,7 @@ test('an input without clearable, a display or a Field sets up only what it uses
   // Was 14: overlay observers, a loading watcher, Field reports with no Field, the start slot.
   expect(effectsOf(named('Input')[0]!)).toBeLessThanOrEqual(7)
   expect(listeners.sort()).toEqual(
-    Array.from({ length: 5 }, () => ['blur', 'change', 'focus', 'input', 'mousedown'])
+    Array.from({ length: 5 }, () => ['blur', 'focus', 'input', 'mousedown'])
       .flat()
       .sort(),
   )

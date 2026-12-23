@@ -68,6 +68,7 @@ const PER_BUILD_MODULES = new Set([
   'composables/useEasedHeight',
   'composables/listen',
   'composables/watchRendered',
+  'composables/perRender',
   'composables/useModelProp',
   'motion/later',
   'composables/useSegmentDrag',
@@ -397,8 +398,8 @@ function splitNativeTags(source, moduleId) {
 // Attrs spreads Vapor patches on their own (composables/vaporAttrs.ts), by file. The spread must
 // leave out class, style and the element's own listeners: Vue merges those, the directive doesn't.
 const ATTR_SPREADS = {
-  'Input/Input': ['restAttrs'],
-  'Textarea/Textarea': ['restAttrs'],
+  'Input/Input': ['restAttrs()'],
+  'Textarea/Textarea': ['restAttrs()'],
   'CascadeSelect/CascadeSelect': ['restAttrs'],
 }
 
@@ -408,7 +409,7 @@ function spreadAttrs(source, moduleId) {
   if (!spreads) return source
   for (const name of spreads) {
     const tagRe = new RegExp(
-      `<([\\w-]+)((?:[^>"]|"[^"]*")*?)\\s+v-bind="${name}"((?:[^>"]|"[^"]*")*)>`,
+      `<([\\w-]+)((?:[^>"]|"[^"]*")*?)\\s+v-bind="${name.replace('()', '\\(\\)')}"((?:[^>"]|"[^"]*")*)>`,
     )
     const match = source.match(tagRe)
     if (!match) throw new Error(`${moduleId}: no v-bind="${name}" to patch on its own`)

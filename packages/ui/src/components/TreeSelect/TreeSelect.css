@@ -136,8 +136,10 @@
   .ui-tree-select-chevron,
   .ui-tree-select-chevron-spacer {
     flex: none;
-    display: inline-grid;
-    place-items: center;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     inline-size: 1rem;
     block-size: 1rem;
   }

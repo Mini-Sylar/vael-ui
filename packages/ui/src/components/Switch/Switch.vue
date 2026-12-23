@@ -1,15 +1,15 @@
 <template>
   <label
     ref="root"
-    :class="rootPart.class"
-    :style="rootPart.style"
-    :data-state="dataState"
-    :data-invalid="isInvalid || undefined"
+    :class="rootPart().class"
+    :style="rootPart().style"
+    :data-state="isOn() ? 'checked' : 'unchecked'"
+    :data-invalid="isInvalid() || undefined"
     :data-dragging="dragging || undefined"
     :data-fresh="fresh.on || undefined"
-    @focusin="focusEvents.onFocusin"
-    @focusout="focusEvents.onFocusout"
-    v-bind="rootAttrs"
+    :onFocusin="focusListened() ? focusEvents.onFocusin : undefined"
+    :onFocusout="focusListened() ? focusEvents.onFocusout : undefined"
+    v-bind="controlAttrs().root"
   >
     <span class="ui-switch-control">
       <input
@@ -17,43 +17,53 @@
         type="checkbox"
         role="switch"
         :id="fieldControl.id"
-        :class="uiParts.input.class"
-        :style="uiParts.input.style"
+        :class="uiParts().input.class"
+        :style="uiParts().input.style"
         :checked="modelValue"
-        :disabled="isDisabled"
-        :name="name"
+        :disabled="isDisabled()"
+        :name="props.name"
         :aria-checked="modelValue"
         :aria-describedby="fieldControl.describedBy()"
-        :aria-invalid="isInvalid || undefined"
+        :aria-invalid="isInvalid() || undefined"
         :aria-required="fieldControl.required() || undefined"
-        :aria-readonly="readonly || undefined"
+        :aria-readonly="props.readonly || undefined"
         @change="onNativeChange"
-        @focus="onNativeFocus"
-        @blur="onNativeBlur"
+        :onFocus="fieldControl.inField ? onNativeFocus : undefined"
+        :onBlur="fieldControl.inField ? onNativeBlur : undefined"
         @pointerdown="onDragStart"
-        @pointermove="onDragMove"
-        @pointerup="onDragEnd"
-        @pointercancel="onDragCancel"
-        @click="onInputClick"
-        v-bind="ownInputAttrs"
+        :onClick="attrs.onClick || props.readonly ? onInputClick : undefined"
+        v-bind="fieldControl.own(controlAttrs().input)"
       />
       <span
         ref="trackEl"
-        :class="uiParts.track.class"
-        :style="uiParts.track.style"
+        :class="uiParts().track.class"
+        :style="uiParts().track.style"
         aria-hidden="true"
       >
-        <span ref="thumbEl" :class="uiParts.thumb.class" :style="uiParts.thumb.style" />
+        <span ref="thumbEl" :class="uiParts().thumb.class" :style="uiParts().thumb.style" />
       </span>
     </span>
-    <span v-if="label || $slots.default" :class="uiParts.label.class" :style="uiParts.label.style">
-      <slot v-if="$slots.default">{{ label }}</slot>
-      <template v-else>{{ label }}</template>
+    <span
+      v-if="props.label || $slots.default"
+      :class="uiParts().label.class"
+      :style="uiParts().label.style"
+    >
+      <slot v-if="$slots.default">{{ props.label }}</slot>
+      <template v-else>{{ props.label }}</template>
     </span>
   </label>
 </template>
 
 <!-- APG switch pattern via checkbox + role="switch"; no inline style on thumbEl for spring override -->
+<script lang="ts">
+const PLAIN = {
+  track: plainPart('ui-switch-track'),
+  thumb: plainPart('ui-switch-thumb'),
+  label: plainPart('ui-switch-label'),
+  input: plainPart('ui-switch-input'),
+}
+</script>
+
 <script setup lang="ts">
 import type { FormControlAttrs } from '../../attrs'
 import { useModelProp } from '../../composables/useModelProp'
@@ -61,7 +71,8 @@ import './Switch.css'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { computed, nextTick, shallowRef, useAttrs, useTemplateRef } from 'vue'
+import { nextTick, shallowRef, useAttrs, useTemplateRef } from 'vue'
+import { perRender, renderProps } from '../../composables/perRender'
 import { useFreshGuard } from '../../composables/dom'
 import { useComponentHaptic } from '../../composables/componentHaptic'
 import { useFieldControl } from '../../composables/useFieldControl'
@@ -72,7 +83,7 @@ import {
   useFocusEvents,
   useForwardedListener,
 } from '../../composables/forwardedListeners'
-import { useClassMerge, resolveUiPart } from '../../classes'
+import { plainPart, useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'
 import { useStateMotion } from '../../motion/useStateMotion'
@@ -83,10 +94,11 @@ defineOptions({ inheritAttrs: false })
 const attrs = useAttrs()
 // A click on the label reaches the root twice (the label, then the input it activates): the
 // consumer's `@click` is called once, from the input's.
-const { rootAttrs, inputAttrs } = useControlAttrs(attrs, ['onFocus', 'onBlur', 'onClick'])
+const controlAttrs = useControlAttrs(attrs, ['onFocus', 'onBlur', 'onClick'])
 const forward = useForwardedListener(attrs)
-const ownInputAttrs = computed(() => fieldControl.own(inputAttrs.value))
 const focusEvents = useFocusEvents(attrs, () => root.value)
+// Only a consumer's `@focus` or `@blur` needs the root to hear focus moving.
+const focusListened = () => !!(attrs.onFocus || attrs.onBlur)
 
 const rawProps = withDefaults(
   defineProps<
@@ -141,7 +153,10 @@ const modelValue = useModelProp<boolean>(
   (value) => emit('update:modelValue', value),
   () => false,
 )
-const props = withProviderDefaults(rawProps, { size: 'md', motion: true }, ['sm', 'md'])
+const props = withProviderDefaults(renderProps(rawProps), { size: 'md', motion: true }, [
+  'sm',
+  'md',
+])
 
 defineSlots<{
   /** Label content; replaces the `label` text. */
@@ -149,8 +164,8 @@ defineSlots<{
 }>()
 
 const fieldControl = useFieldControl({ filled: () => modelValue.value })
-const isDisabled = computed(() => props.disabled || fieldControl.disabled())
-const isInvalid = computed(() => props.invalid || fieldControl.invalid())
+const isDisabled = () => props.disabled || fieldControl.disabled()
+const isInvalid = () => props.invalid || fieldControl.invalid()
 
 const haptic = useComponentHaptic()
 const tick = () => haptic.selection()
@@ -173,12 +188,19 @@ function onNativeBlur() {
 const dragging = shallowRef(false)
 const dragOn = shallowRef<boolean | null>(null)
 let drag: { x: number; from: number; travel: number; dir: number; moved: boolean } | null = null
-let swallowClick = false
+// Heard only while a press is held: a switch at rest keeps no drag listeners.
+function listenDrag(input: HTMLElement, on: boolean) {
+  const set = on ? 'addEventListener' : 'removeEventListener'
+  input[set]('pointermove', onDragMove as EventListener)
+  input[set]('pointerup', onDragEnd)
+  input[set]('pointercancel', onDragCancel)
+}
 function onDragStart(event: PointerEvent) {
   const track = trackEl.value
-  if (isDisabled.value || props.readonly || event.button !== 0 || !track) return
+  if (isDisabled() || props.readonly || event.button !== 0 || !track) return
   const travel = track.offsetWidth - track.offsetHeight
   const dir = getComputedStyle(track).direction === 'rtl' ? -1 : 1
+  if (!drag) listenDrag(event.currentTarget as HTMLElement, true)
   drag = { x: event.clientX, from: modelValue.value ? travel : 0, travel, dir, moved: false }
   try {
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
@@ -207,6 +229,7 @@ function endDrag(commit: boolean) {
   if (!drag) return
   const moved = drag.moved
   drag = null
+  if (inputEl.value) listenDrag(inputEl.value, false)
   if (!moved) return
   const next = dragOn.value ?? modelValue.value
   dragging.value = false
@@ -214,8 +237,10 @@ function endDrag(commit: boolean) {
   thumbEl.value?.style.removeProperty('translate')
   if (!commit) return
   // The click that follows the release would toggle it again.
-  swallowClick = true
-  setTimeout(() => (swallowClick = false))
+  const input = inputEl.value
+  const swallow = (event: Event) => event.preventDefault()
+  input?.addEventListener('click', swallow, { once: true })
+  setTimeout(() => input?.removeEventListener('click', swallow))
   modelValue.value = next
 }
 const onDragEnd = () => endDrag(true)
@@ -227,12 +252,10 @@ function onInputClick(event: MouseEvent) {
     return event.stopPropagation()
   }
   forward('onClick', event)
-  if (!swallowClick) return
-  swallowClick = false
-  event.preventDefault()
 }
 
-const dataState = computed(() => ((dragOn.value ?? modelValue.value) ? 'checked' : 'unchecked'))
+// Follows the thumb while it's dragged across.
+const isOn = () => dragOn.value ?? modelValue.value
 
 // First paint: no transitions; cleared on the element, so it doesn't re-render the switch.
 const fresh = useFreshGuard(() => root.value)
@@ -245,15 +268,15 @@ const thumbEl = useTemplateRef<HTMLElement>('thumbEl')
 const parts = useStateMotion({
   key: 'switch',
   mainPart: 'root',
-  motion: () => props.motion,
+  motion: () => rawProps.motion,
   root: () => root.value,
   selectors: { root: '.ui-switch', track: '.ui-switch-track', thumb: '.ui-switch-thumb' },
   // `checked` follows the thumb while it's dragged across.
   states: () => ({
-    checked: dataState.value === 'checked',
-    unchecked: dataState.value !== 'checked',
-    invalid: isInvalid.value,
-    disabled: isDisabled.value,
+    checked: isOn(),
+    unchecked: !isOn(),
+    invalid: rawProps.invalid || fieldControl.invalid(),
+    disabled: rawProps.disabled || fieldControl.disabled(),
     dragging: dragging.value,
   }),
 })
@@ -265,25 +288,25 @@ const themedUi = useThemedUi(
 // Dragging across switches that share a name flips them all; one listener for the page.
 armCheckDrag()
 
-const rootPart = computed(() =>
+const rootPart = perRender(() =>
   resolveUiPart(
     cx,
     themedUi()?.root,
     'ui-switch',
     `ui-switch--${props.size}`,
-    isDisabled.value && 'ui-switch--disabled',
+    isDisabled() && 'ui-switch--disabled',
     props.readonly && 'ui-switch--readonly',
     !props.motion && 'ui-switch--no-anim',
   ),
 )
 // Parts that follow only the theme and `ui`, resolved in one pass.
-const uiParts = computed(() => {
+const uiParts = perRender(() => {
   const ui = themedUi()
   return {
-    track: resolveUiPart(cx, ui?.track, 'ui-switch-track'),
-    thumb: resolveUiPart(cx, ui?.thumb, 'ui-switch-thumb'),
-    label: resolveUiPart(cx, ui?.label, 'ui-switch-label'),
-    input: resolveUiPart(cx, ui?.input, 'ui-switch-input'),
+    track: ui?.track == null ? PLAIN.track : resolveUiPart(cx, ui?.track, 'ui-switch-track'),
+    thumb: ui?.thumb == null ? PLAIN.thumb : resolveUiPart(cx, ui?.thumb, 'ui-switch-thumb'),
+    label: ui?.label == null ? PLAIN.label : resolveUiPart(cx, ui?.label, 'ui-switch-label'),
+    input: ui?.input == null ? PLAIN.input : resolveUiPart(cx, ui?.input, 'ui-switch-input'),
   }
 })
 

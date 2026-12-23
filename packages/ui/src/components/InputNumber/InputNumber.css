@@ -19,14 +19,16 @@
     align-self: stretch;
   }
   .ui-input-number-steppers > .ui-input-number-stepper--inc {
-    place-items: end center;
+    justify-content: flex-end;
   }
   .ui-input-number-steppers > .ui-input-number-stepper--dec {
-    place-items: start center;
+    justify-content: flex-start;
   }
   .ui-input-number-stepper {
-    display: grid;
-    place-items: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     flex: 1 1 0;
     border: 0;
     background: transparent;
@@ -117,7 +119,7 @@
       inline-size: 2rem;
     }
     .ui-input-number-steppers > .ui-input-number-stepper {
-      place-items: center;
+      justify-content: center;
     }
     .ui-input-number-stepper--split.ui-input-number-stepper--sm {
       inline-size: 1.75rem;

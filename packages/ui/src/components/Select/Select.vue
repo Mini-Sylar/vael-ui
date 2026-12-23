@@ -2,9 +2,9 @@
   <!-- The clear button sits beside the combobox, not in it; a press on the frame focuses the combobox. -->
   <div
     ref="triggerEl"
-    :data-ui-frame="frameSize()"
-    :class="rootPart.class"
-    :style="[rootPart.style, attrs.style as never]"
+    :data-ui-frame="own().size"
+    :class="rootPart().class"
+    :style="[rootPart().style, attrs.style as never]"
     tabindex="-1"
     :data-state="open ? 'open' : 'closed'"
     :data-invalid="isInvalid() || undefined"
@@ -12,23 +12,26 @@
     @click="onTriggerClick"
     @focus="focusControl"
     @focusin="onTriggerFocusin"
-    @focusout="focusEvents.onFocusout"
+    :onFocusout="attrs.onFocus || attrs.onBlur ? focusEvents.onFocusout : undefined"
     @pointerenter="warm"
   >
     <!-- Start and end sit outside the combobox, so they don't join its accessible name. -->
-    <span v-if="$slots.start" :class="triggerParts.start.class" :style="triggerParts.start.style"
+    <span
+      v-if="$slots.start"
+      :class="triggerParts().start.class"
+      :style="triggerParts().start.style"
       ><slot name="start"
     /></span>
     <div
       ref="controlEl"
-      :class="triggerParts.control.class"
-      :style="triggerParts.control.style"
+      :class="triggerParts().control.class"
+      :style="triggerParts().control.style"
       role="combobox"
       :id="fieldControl.id"
-      v-bind="triggerAttrs"
+      v-bind="triggerAttrs()"
       :tabindex="isDisabled() ? -1 : 0"
       :aria-disabled="isDisabled() || undefined"
-      :aria-readonly="readonly || undefined"
+      :aria-readonly="own().readonly || undefined"
       aria-haspopup="listbox"
       :aria-expanded="open"
       :aria-controls="listboxId"
@@ -39,37 +42,37 @@
       :aria-invalid="isInvalid() || undefined"
       :aria-required="fieldControl.required() || undefined"
       @keydown="onTriggerKeydown"
-      @focus="fieldControl.onFocus"
-      @blur="fieldControl.onBlur"
+      :onFocus="fieldControl.inField ? fieldControl.onFocus : undefined"
+      :onBlur="fieldControl.inField ? fieldControl.onBlur : undefined"
     >
-      <span ref="valueEl" :class="triggerParts.value.class" :style="triggerParts.value.style">
-        <slot name="value" :selected="selectedForSlot">
+      <span ref="valueEl" :class="triggerParts().value.class" :style="triggerParts().value.style">
+        <slot name="value" :selected="selectedForSlot()">
           <!-- The placeholder is the same text element, so the first choice crossfades in too. -->
-          <template v-if="!multiple || display === 'text'">
+          <template v-if="!own().multiple || own().display === 'text'">
             <component
               :is="valueAnimated"
               v-if="valueAnimated"
-              :class="isEmpty() && triggerParts.placeholder.class"
-              :style="isEmpty() ? triggerParts.placeholder.style : undefined"
+              :class="isEmpty() && triggerParts().placeholder.class"
+              :style="isEmpty() ? triggerParts().placeholder.style : undefined"
               :value="valueShown"
               :motion="valueMotion()"
             />
             <span
               v-else
               class="ui-animated-text"
-              :class="isEmpty() && triggerParts.placeholder.class"
-              :style="isEmpty() ? triggerParts.placeholder.style : undefined"
+              :class="isEmpty() && triggerParts().placeholder.class"
+              :style="isEmpty() ? triggerParts().placeholder.style : undefined"
               :data-motion="valueMotion() ? undefined : 'off'"
               ><span class="ui-animated-text-value">{{ valueShown }}</span></span
             >
           </template>
           <span
-            v-else-if="isEmpty() && display === 'count'"
-            :class="triggerParts.placeholder.class"
-            :style="triggerParts.placeholder.style"
-            >{{ placeholder }}</span
+            v-else-if="isEmpty() && own().display === 'count'"
+            :class="triggerParts().placeholder.class"
+            :style="triggerParts().placeholder.style"
+            >{{ own().placeholder }}</span
           >
-          <span v-else-if="display === 'count'">{{ selectedCountLabel }}</span>
+          <span v-else-if="own().display === 'count'">{{ selectedCountLabel() }}</span>
           <!-- The chips group stays mounted when the last chip goes, so it leaves like the others
                instead of being unmounted with its group; the placeholder slides in behind it. -->
           <template v-else>
@@ -77,36 +80,36 @@
               v-bind="chipsTransition"
               :data-motion="motionOn() ? undefined : 'off'"
               tag="span"
-              :class="triggerParts.chips.class"
-              :style="triggerParts.chips.style"
+              :class="triggerParts().chips.class"
+              :style="triggerParts().chips.style"
             >
               <Chip
-                v-for="item in visibleChips"
+                v-for="item in visibleChips()"
                 :key="item.value ?? ''"
                 :label="item.label"
-                :removable="!readonly"
+                :removable="!own().readonly"
                 :disabled="isDisabled()"
                 @remove="removeChip(item)"
               />
               <span
-                v-if="hiddenChipCount > 0"
+                v-if="hiddenChipCount() > 0"
                 key="__overflow"
                 class="ui-chip ui-chip--md ui-select-chip--overflow"
               >
-                +{{ hiddenChipCount }}
+                +{{ hiddenChipCount() }}
               </span>
             </TransitionGroup>
             <span
               v-if="isEmpty()"
-              :class="triggerParts.placeholder.class"
-              :style="triggerParts.placeholder.style"
-              >{{ placeholder }}</span
+              :class="triggerParts().placeholder.class"
+              :style="triggerParts().placeholder.style"
+              >{{ own().placeholder }}</span
             >
           </template>
         </slot>
       </span>
     </div>
-    <span v-if="$slots.end" :class="triggerParts.end.class" :style="triggerParts.end.style"
+    <span v-if="$slots.end" :class="triggerParts().end.class" :style="triggerParts().end.style"
       ><slot name="end"
     /></span>
     <BaseTransition
@@ -123,10 +126,10 @@
       "
     >
       <button
-        v-if="clearable && !isEmpty() && !isDisabled() && !readonly"
+        v-if="own().clearable && !isEmpty() && !isDisabled() && !own().readonly"
         type="button"
-        :class="triggerParts.clear.class"
-        :style="triggerParts.clear.style"
+        :class="triggerParts().clear.class"
+        :style="triggerParts().clear.style"
         :aria-label="messages.select.clear"
         @click.stop="onClear"
         @mousedown.stop.prevent
@@ -142,9 +145,9 @@
       </button>
     </BaseTransition>
     <span
-      v-if="!readonly"
-      :class="triggerParts.chevron.class"
-      :style="triggerParts.chevron.style"
+      v-if="!own().readonly"
+      :class="triggerParts().chevron.class"
+      :style="triggerParts().chevron.style"
       :data-motion="motionOn() ? undefined : 'off'"
       aria-hidden="true"
     >
@@ -162,7 +165,7 @@
 
   <!-- The panel sets up on the first touch or open: closed, a Select costs its trigger. -->
   <SelectPanel
-    v-if="panelWanted"
+    v-if="panelWanted()"
     ref="panel"
     v-model:open="open"
     v-model:query="query"
@@ -222,12 +225,12 @@
     <template v-if="$slots.footer" #footer><slot name="footer" /></template>
   </SelectPanel>
 
-  <template v-if="name">
+  <template v-if="own().name">
     <input
-      v-if="!multiple"
+      v-if="!own().multiple"
       type="hidden"
       :form="formAttr(attrs)"
-      :name="name"
+      :name="own().name"
       :value="model ?? ''"
     />
     <template v-else>
@@ -236,7 +239,7 @@
         :key="value"
         type="hidden"
         :form="formAttr(attrs)"
-        :name="name"
+        :name="own().name"
         :value="value"
       />
     </template>
@@ -293,6 +296,17 @@ export type SelectEmittedValue<T extends SelectChoice, M, C extends boolean> =
 
 /** See the `filter` prop's own doc comment for what each value does. */
 export type SelectFilter<T> = boolean | ((item: T, query: string) => boolean)
+
+const PLAIN = {
+  value: plainPart('ui-select-value'),
+  start: plainPart('ui-select-start'),
+  end: plainPart('ui-select-end'),
+  clear: plainPart('ui-select-clear'),
+  chevron: plainPart('ui-select-chevron'),
+  control: plainPart('ui-select-control'),
+  placeholder: plainPart('ui-select-placeholder'),
+  chips: plainPart('ui-select-chips'),
+}
 </script>
 
 <script
@@ -309,7 +323,8 @@ import { useModelProp } from '../../composables/useModelProp'
 import type { PopoverCloseReason, PopoverOpenChangeDetails } from '../../composables/usePopover'
 import type { BeforeClose, SelectMotion } from '../../motion/types'
 import './Select.css'
-import { withProviderDefaults } from '../../config'
+import { injectDefaults, withProviderDefaults } from '../../config'
+import { perRender, renderProps } from '../../composables/perRender'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
 import '../shared/clear-transition.css'
@@ -336,7 +351,7 @@ import type { ScrollAlign } from '../../composables/useVirtualizer'
 import { HIDDEN_STYLE } from '../../composables/useFloatingPosition'
 import { formAttr, nativeRequired, useFieldControl } from '../../composables/useFieldControl'
 import { useFormReset } from '../../composables/useFormReset'
-import { useClassMerge, resolveUiPart } from '../../classes'
+import { plainPart, useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'
 import { useOwnerScope, useRootScope } from '../../composables/ownerScope'
@@ -369,7 +384,7 @@ const panelOwnAttrs = computed(() =>
 const listLabelledBy = () =>
   (attrs['aria-labelledby'] as string | undefined) ?? fieldControl.labelledBy()
 const listLabel = () => (listLabelledBy() ? undefined : (attrs['aria-label'] as string | undefined))
-const triggerAttrs = computed(() =>
+const triggerAttrs = perRender(() =>
   fieldControl.own(Object.fromEntries(Object.entries(attrs).filter(([key]) => isTriggerAttr(key)))),
 )
 
@@ -555,7 +570,7 @@ const open = useModelProp<boolean>(
   (value) => emit('update:open', value),
   () => false,
 )
-const props = withProviderDefaults(rawProps, { size: 'md', motion: true })
+const props = withProviderDefaults(renderProps(rawProps), { size: 'md', motion: true })
 // The clear button's Transition mounts the first time the button shows: as it is on the first
 // render, entering when it comes later.
 let clearOnce = false
@@ -568,8 +583,9 @@ const model = useModelProp<SelectValue>(rawProps, 'modelValue', (value) =>
   emit('update:modelValue', value as SelectEmittedValue<T, M, C>),
 )
 const valueSwap = useValueSwap(() => props.motion)
-// The template reads these, not `props`: its generic model type hides `props` from the template.
-const frameSize = () => props.size
+// The template reads this, not `props`: its generic model type hides `props` from the template.
+const own = () => props
+const defaults = injectDefaults()
 const motionOn = () => !!props.motion
 
 const emit = defineEmits<{
@@ -634,16 +650,16 @@ defineSlots<{
 const messages = useMessages({ select: selectMessages })
 
 const selectedSet = computed<Set<string | number | null>>(() => {
-  if (props.multiple) return new Set(Array.isArray(model.value) ? model.value : [])
+  if (rawProps.multiple) return new Set(Array.isArray(model.value) ? model.value : [])
   // Nothing picked reads as the `null` option when there is one ("Unassigned").
   if (model.value == null)
-    return new Set(props.items && options.value.some((o) => o.value === null) ? [null] : [])
+    return new Set(rawProps.items && options.value.some((o) => o.value === null) ? [null] : [])
   return new Set([model.value as string | number])
 })
 function isSelected(item: T): boolean {
   return selectedSet.value.has(item.value)
 }
-const options = computed<T[]>(() => flattenOptions(props.items))
+const options = computed<T[]>(() => flattenOptions(rawProps.items))
 // Selection always resolves against the full list — an item filtered out of view stays selected.
 const selectedItems = useRememberedSelection(
   () => options.value,
@@ -651,29 +667,26 @@ const selectedItems = useRememberedSelection(
 )
 const isEmpty = () => selectedItems.value.length === 0
 const displayLabel = () => selectedItems.value.map((item) => item.label).join(', ')
-const selectedForSlot = computed<T | T[] | null>(() =>
-  props.multiple ? selectedItems.value : (selectedItems.value[0] ?? null),
-)
-const visibleChips = computed<T[]>(() =>
+const selectedForSlot = (): T | T[] | null =>
+  props.multiple ? selectedItems.value : (selectedItems.value[0] ?? null)
+const visibleChips = perRender<T[]>(() =>
   props.maxLabels != null ? selectedItems.value.slice(0, props.maxLabels) : selectedItems.value,
 )
-const hiddenChipCount = computed(() =>
-  props.maxLabels != null ? Math.max(0, selectedItems.value.length - props.maxLabels) : 0,
-)
+const hiddenChipCount = () =>
+  props.maxLabels != null ? Math.max(0, selectedItems.value.length - props.maxLabels) : 0
 // The trigger's text, plain until it first changes, then crossfading. Chips show no text.
 const valueMotion = () => motionOn() && valueSwap()
 const { shown: valueShown, loaded: valueAnimated } = useLazyAnimatedText(
   () =>
-    props.multiple && props.display !== 'text'
+    rawProps.multiple && rawProps.display !== 'text'
       ? ''
       : isEmpty()
-        ? (props.placeholder ?? '')
+        ? (rawProps.placeholder ?? '')
         : displayLabel(),
   valueMotion,
 )
-const selectedCountLabel = computed(() =>
-  messages.value.select.selectedCount.replace('{count}', String(selectedItems.value.length)),
-)
+const selectedCountLabel = () =>
+  messages.value.select.selectedCount.replace('{count}', String(selectedItems.value.length))
 // Removing one chip is narrower than onClear (which resets the whole
 // selection) — the same array-splice selectItem itself does for a row
 // click, just entered from the trigger side instead of the panel.
@@ -686,7 +699,7 @@ function removeChip(item: T) {
 
 const fieldControl = useFieldControl({
   filled: () => !isEmpty(),
-  frame: { el: () => triggerEl.value, size: () => props.size },
+  frame: { el: () => triggerEl.value, size: () => rawProps.size ?? defaults?.value.size ?? 'md' },
 })
 const isInvalid = () => props.invalid || fieldControl.invalid()
 const isDisabled = () => props.disabled || fieldControl.disabled()
@@ -733,7 +746,7 @@ const warmed = shallowRef(false)
 // A read-only field never opens, so it never needs the panel.
 const warm = () => (warmed.value ||= !props.readonly)
 let everWanted = false
-const panelWanted = computed(() => (everWanted ||= open.value || props.forceMount || warmed.value))
+const panelWanted = () => (everWanted ||= open.value || props.forceMount || warmed.value)
 // Its parts load from the first Select on the page, long before most first opens.
 preloadSelectPanel(props.filter !== undefined)
 function onTriggerFocusin(event: FocusEvent) {
@@ -799,7 +812,7 @@ function onTriggerKeydown(event: KeyboardEvent) {
   panel.value?.onKeydown(event)
 }
 
-const rootPart = computed(() =>
+const rootPart = perRender(() =>
   resolveUiPart(
     cx,
     themedUi()?.trigger,
@@ -812,17 +825,22 @@ const rootPart = computed(() =>
   ),
 )
 // The trigger's parts in one pass: they follow only the theme and `ui`.
-const triggerParts = computed(() => {
+const triggerParts = perRender(() => {
   const ui = themedUi()
   return {
-    value: resolveUiPart(cx, ui?.value, 'ui-select-value'),
-    start: resolveUiPart(cx, ui?.start, 'ui-select-start'),
-    end: resolveUiPart(cx, ui?.end, 'ui-select-end'),
-    clear: resolveUiPart(cx, ui?.clear, 'ui-select-clear'),
-    chevron: resolveUiPart(cx, ui?.chevron, 'ui-select-chevron'),
-    control: resolveUiPart(cx, ui?.control, 'ui-select-control'),
-    placeholder: resolveUiPart(cx, ui?.placeholder, 'ui-select-placeholder'),
-    chips: resolveUiPart(cx, ui?.chips, 'ui-select-chips'),
+    value: ui?.value == null ? PLAIN.value : resolveUiPart(cx, ui?.value, 'ui-select-value'),
+    start: ui?.start == null ? PLAIN.start : resolveUiPart(cx, ui?.start, 'ui-select-start'),
+    end: ui?.end == null ? PLAIN.end : resolveUiPart(cx, ui?.end, 'ui-select-end'),
+    clear: ui?.clear == null ? PLAIN.clear : resolveUiPart(cx, ui?.clear, 'ui-select-clear'),
+    chevron:
+      ui?.chevron == null ? PLAIN.chevron : resolveUiPart(cx, ui?.chevron, 'ui-select-chevron'),
+    control:
+      ui?.control == null ? PLAIN.control : resolveUiPart(cx, ui?.control, 'ui-select-control'),
+    placeholder:
+      ui?.placeholder == null
+        ? PLAIN.placeholder
+        : resolveUiPart(cx, ui?.placeholder, 'ui-select-placeholder'),
+    chips: ui?.chips == null ? PLAIN.chips : resolveUiPart(cx, ui?.chips, 'ui-select-chips'),
   }
 })
 

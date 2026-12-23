@@ -32,14 +32,20 @@ test('its text is the value alone, for copying and for tools that read the page'
   expect(root.innerText).toBe('$48,210.50')
 })
 
+// A reel is one text of ten lines: where line `n` sits.
+function rowOf(digit: HTMLElement, n: number) {
+  const reel = digit.querySelector('.ui-animated-number-reel')!.getBoundingClientRect()
+  const height = reel.height / 10
+  return { top: reel.top + n * height, height }
+}
+
 test('the reel lands with the column showing exactly its digit', async () => {
   const screen = await render(AnimatedNumber, {
     props: { value: 7, locale: 'en-US', motion: false },
   })
   const column = screen.container.querySelector<HTMLElement>('.ui-animated-number-digit')!
-  const glyph = column.querySelectorAll<HTMLElement>('.ui-animated-number-reel > span')[7]!
   const a = column.getBoundingClientRect()
-  const b = glyph.getBoundingClientRect()
+  const b = rowOf(column, 7)
   expect(Math.abs(a.top - b.top)).toBeLessThan(1)
   expect(Math.abs(a.height - b.height)).toBeLessThan(1)
 })
@@ -64,9 +70,7 @@ test('locale follows ConfigProvider, including its numbering system', async () =
   })
   expect(screen.container.querySelector('.ui-animated-number-text')!.textContent).toBe('٤٢')
   const reel = screen.container.querySelector('.ui-animated-number-reel')!
-  expect([...reel.children].map((cell) => cell.getAttribute('data-glyph')).join('')).toBe(
-    '٠١٢٣٤٥٦٧٨٩',
-  )
+  expect(reel.getAttribute('data-glyph')!.split('\n').join('')).toBe('٠١٢٣٤٥٦٧٨٩')
 })
 
 test('motion false marks the root so the reel snaps', async () => {
@@ -184,8 +188,7 @@ test('every digit rests at the same place in its window, whatever its row height
   const digits = [...screen.container.querySelectorAll<HTMLElement>('.ui-animated-number-digit')]
   expect(digits).toHaveLength(6)
   const gaps = digits.map((digit, i) => {
-    const row = digit.querySelector('.ui-animated-number-reel')!.children[Number('987654'[i])]!
-    return row.getBoundingClientRect().top - digit.getBoundingClientRect().top
+    return rowOf(digit, Number('987654'[i])).top - digit.getBoundingClientRect().top
   })
   // The row of the shown digit sits exactly where the window starts, in every column.
   for (const gap of gaps) expect(Math.abs(gap - gaps[0]!)).toBeLessThan(0.01)
