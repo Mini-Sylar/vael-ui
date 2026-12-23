@@ -47,6 +47,13 @@ function watchContent(root: Element, extra: Element | null | undefined, schedule
   }
 }
 
+const scrollerOf = (box: Element | null) =>
+  box ?? document.scrollingElement ?? document.documentElement
+const isRtl = (scroller: Element) => getComputedStyle(scroller).direction === 'rtl'
+/** How far it has scrolled from its start: right to left, `scrollLeft` counts down from 0. */
+const scrolledFrom = (scroller: Element, vertical: boolean) =>
+  vertical ? scroller.scrollTop : isRtl(scroller) ? -scroller.scrollLeft : scroller.scrollLeft
+
 // One frame for every instance: all of them measure before any of them writes, so the page lays
 // out once however many elements follow the scroll.
 const pending = new Set<() => () => void>()
@@ -78,8 +85,8 @@ export function useScrollProgress(
 
   function measure() {
     const box = toValue(options.container) ?? null
-    const scroller = box ?? document.scrollingElement ?? document.documentElement
-    const scroll = vertical ? scroller.scrollTop : scroller.scrollLeft
+    const scroller = scrollerOf(box)
+    const scroll = scrolledFrom(scroller, vertical)
     const view = box
       ? vertical
         ? box.clientHeight
@@ -95,10 +102,16 @@ export function useScrollProgress(
       to = (vertical ? scroller.scrollHeight : scroller.scrollWidth) - view
     } else {
       const rect = el.getBoundingClientRect()
-      const origin = box ? box.getBoundingClientRect() : undefined
-      // Where the target starts, in the scroller's own coordinates.
+      const origin = box?.getBoundingClientRect()
+      // Where the target starts, from the scroller's start edge (inside its border).
+      const left = (origin?.left ?? 0) + (box?.clientLeft ?? 0)
       const start =
-        (vertical ? rect.top - (origin?.top ?? 0) : rect.left - (origin?.left ?? 0)) + scroll
+        scroll +
+        (vertical
+          ? rect.top - (origin?.top ?? 0) - (box?.clientTop ?? 0)
+          : isRtl(scroller)
+            ? left + view - rect.right
+            : rect.left - left)
       const size = vertical ? rect.height : rect.width
       const [first, last] = options.offset ?? ['start end', 'end start']
       const at = (pair: string) => {
@@ -154,7 +167,7 @@ export function useScrollLength(
   function measure() {
     frame = 0
     const box = toValue(container) ?? null
-    const scroller = box ?? document.scrollingElement ?? document.documentElement
+    const scroller = scrollerOf(box)
     length.value = Math.max(
       0,
       vertical
@@ -198,11 +211,7 @@ export function useScrollVelocity(
   const vertical = options.axis !== 'x'
   const tracker = createVelocityTracker()
   let frame = 0
-  const position = () => {
-    const box = toValue(container) ?? null
-    const scroller = box ?? document.scrollingElement ?? document.documentElement
-    return vertical ? scroller.scrollTop : scroller.scrollLeft
-  }
+  const position = () => scrolledFrom(scrollerOf(toValue(container) ?? null), vertical)
   // Read once a frame while it moves; with no new scroll the tracker's line goes flat, so it ends at 0.
   function read() {
     const next = Math.round(tracker.velocity() * 1000)

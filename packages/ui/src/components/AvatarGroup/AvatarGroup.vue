@@ -94,6 +94,7 @@ const avatarsMotion =
 const avatars = computed(() => fragmentList(props.motion === false ? undefined : avatarsMotion))
 const parts = useStateMotion({
   key: 'avatarGroup',
+  list: true,
   mainPart: 'root',
   motion: () => props.motion,
   root: () => root.value,

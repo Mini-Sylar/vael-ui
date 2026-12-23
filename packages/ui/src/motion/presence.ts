@@ -35,12 +35,16 @@ export const entryOf = (el: Element): PresenceEntry | undefined => lastEntry.get
 // Every named `v-animate` element, so `after` can wait on one that's already on the page. Held
 // weakly: a page that used a name (a view swap, a row) is let go as it unmounts.
 const byName = new Map<string, Set<WeakRef<Element>>>()
+// Per name, the size it's next looked through at: twice what was left, so rows mounting together
+// don't each walk the list.
+const sweepAt = new Map<string, number>()
 const refs = new WeakMap<Element, WeakRef<Element>>()
 export function markNamed(el: Element, name: string): void {
   let set = byName.get(name)
   if (!set) byName.set(name, (set = new Set()))
   // Rows that came and went (filters, pages) don't grow the list for good.
-  if (set.size > 64) namedOnPage(name)
+  if (set.size >= (sweepAt.get(name) ?? 64))
+    sweepAt.set(name, Math.max(64, namedOnPage(name).length * 2))
   let ref = refs.get(el)
   if (!ref) refs.set(el, (ref = new WeakRef(el)))
   set.add(ref)

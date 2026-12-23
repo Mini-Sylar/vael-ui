@@ -29,7 +29,10 @@ test("'random' without the group still spreads across the steps", () => {
 })
 
 test('the default step stops at about 0.3 s, and a step you give goes as far as you say', () => {
-  expect(staggerAt(true, 3, 40)).toBeCloseTo(0.12)
+  expect(staggerAt(true, 3, 8)).toBeCloseTo(0.12)
+  // More than 8 share the same 0.28 s evenly: none pile up at the end.
+  const starts = Array.from({ length: 16 }, (_, i) => staggerAt('end', i, 16))
+  for (let i = 1; i < 16; i++) expect(starts[i - 1]! - starts[i]!).toBeCloseTo(0.28 / 15, 4)
   expect(staggerAt(true, 39, 40)).toBeCloseTo(0.28)
   expect(staggerAt('end', 0, 40)).toBeCloseTo(0.28)
   expect(staggerAt(0.04, 39, 40)).toBeCloseTo(1.56)

@@ -18,6 +18,7 @@ export interface VelocityTracker {
  * gesture's average gets both wrong.
  */
 export function createVelocityTracker(windowMs = DEFAULT_WINDOW): VelocityTracker {
+  // Changed in place: a moving value adds one every frame.
   let times: number[] = []
   let positions: number[] = []
 
@@ -48,8 +49,8 @@ export function createVelocityTracker(windowMs = DEFAULT_WINDOW): VelocityTracke
       let drop = 0
       while (drop < times.length - 2 && times[drop + 1]! <= time - windowMs) drop++
       if (drop > 0) {
-        times = times.slice(drop)
-        positions = positions.slice(drop)
+        times.splice(0, drop)
+        positions.splice(0, drop)
       }
     },
     velocity(time = performance.now()) {

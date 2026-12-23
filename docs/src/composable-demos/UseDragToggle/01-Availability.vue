@@ -6,7 +6,7 @@
       going back puts them back. A click is still one toggle, and Tab, Space and Enter work as on
       any button. {{ free.length }} hours free.
     </p>
-    <div ref="hours" class="hours" role="group" aria-label="Hours you're free">
+    <div ref="box" class="hours" role="group" aria-label="Hours you're free">
       <Button
         v-for="hour in hours"
         :key="hour"
@@ -32,7 +32,7 @@ const set = (hour: number, on: boolean) =>
   (free.value = on ? [...free.value, hour] : free.value.filter((h) => h !== hour))
 
 useDragToggle({
-  el: useTemplateRef<HTMLElement>('hours'),
+  el: useTemplateRef<HTMLElement>('box'),
   items: '.ui-button',
   getKey: (el) => Number((el as HTMLElement).dataset.hour),
   selected: free,

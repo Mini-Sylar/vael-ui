@@ -50,6 +50,8 @@ export interface StateMotionOptions {
   states: () => Record<string, boolean | undefined>
   /** Parts with many elements (a stepper's circles): each plays its states on its own. */
   repeated?: string[]
+  /** A list: its `onAfterEnter` is per item, run by the list engine, never for the component. */
+  list?: boolean
   /** What one element of a repeated part knows, over the component's states. */
   each?: (part: string, el: Element, index: number) => Record<string, boolean | undefined>
 }
@@ -80,7 +82,7 @@ export const timingFor = (
 /** @internal Your `onAfterEnter`, once its appearance has played; at once when none plays. */
 export const afterEnterOf = (options: StateMotionOptions) => {
   const own = options.motion()
-  if (isObject(own) && typeof own.onAfterEnter === 'function') own.onAfterEnter()
+  if (!options.list && isObject(own) && typeof own.onAfterEnter === 'function') own.onAfterEnter()
 }
 
 /** @internal */

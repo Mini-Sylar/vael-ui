@@ -60,7 +60,9 @@ export function resolveTiming(
 ): ResolvedTiming {
   if (timing.duration !== undefined || timing.easing !== undefined) {
     const raw = timing.duration ?? 'var(--ui-duration-enter)'
-    const duration = typeof raw === 'number' ? raw : cssTime(token(el, cssDuration(raw)))
+    // Never negative or NaN: the browser throws on those.
+    const duration =
+      Math.max(0, typeof raw === 'number' ? raw : cssTime(token(el, cssDuration(raw)))) || 0
     // One easing per keyframe segment: the whole runs linear, each segment eases on its own.
     const given = timing.easing as string | string[] | undefined
     const easing = Array.isArray(given)

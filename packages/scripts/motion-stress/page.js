@@ -128,7 +128,11 @@
         at.o = [Math.min(at.o[0], o), Math.max(at.o[1], o)]
         ranges.set(key, at)
         const frames = series.get(el) ?? { key, label: at.label, list: [] }
-        frames.list.push([r.left, r.top, o])
+        // As painted: a panel held unseen while its motion loads hides what's in it.
+        let shown = o
+        for (let up = el.parentElement; up && shown > 0; up = up.parentElement)
+          shown *= Number.parseFloat(getComputedStyle(up).opacity)
+        frames.list.push([r.left, r.top, shown])
         series.set(el, frames)
       }
       touched.clear()

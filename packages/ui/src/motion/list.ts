@@ -113,6 +113,8 @@ export function createListMotion(options: ListMotionOptions): ListMotion {
     queueMicrotask(() => {
       capturing = false
       play()
+      // This update is played: its own reorders aren't another.
+      reorders?.takeRecords()
     })
   }
 
@@ -122,7 +124,8 @@ export function createListMotion(options: ListMotionOptions): ListMotion {
     const now = positions()
     for (const [el, rect] of now) {
       const was = before.get(el)
-      if (was) slideFrom(el, was.left - rect.left, was.top - rect.top, timingFor(el))
+      if (!was || (was.left === rect.left && was.top === rect.top)) continue
+      slideFrom(el, was.left - rect.left, was.top - rect.top, timingFor(el))
     }
     before = now
   }

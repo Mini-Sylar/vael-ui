@@ -561,6 +561,7 @@ if (listMotion)
 
 const parts = useStateMotion({
   key: 'sortable',
+  list: true,
   mainPart: 'root',
   motion: () => props.motion,
   root: () => root.value,

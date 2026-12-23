@@ -301,8 +301,8 @@ export type MotionStep<N extends string = string> = MotionTiming & {
 export type StaggerFrom = 'end' | 'center' | 'edges' | 'random'
 
 /**
- * Elements one after another: `true` spaces them by the stagger token (40 ms) in page order, for up to
- * 7 steps (about 0.3 s): later elements come in with the last one;
+ * Elements one after another: `true` spaces them by the stagger token (40 ms) in page order. More than
+ * 8 on screen share the same 7 steps (about 0.3 s) evenly;
  * `'end'`, `'center'` or `'edges'` start the wave there instead, and `'random'` shuffles the order (across a grid, `'center'` and
  * `'edges'` go by where each sits: from the middle cell, or from the corners). A number is the
  * seconds between them, however far it goes; a function gives each its own start:

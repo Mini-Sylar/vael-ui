@@ -6,6 +6,7 @@ import type { ComponentPublicInstance, ShallowRef } from 'vue'
 import { refElement } from './presence'
 import { loading } from './styleKey'
 import type { AnimateOptions, MotionValues } from './types'
+import { motionWarn } from './warn'
 
 let player: Promise<typeof import('./animatePlay')> | undefined
 const loadPlayer = () => (player ??= loading(import('./animatePlay')))
@@ -53,7 +54,7 @@ export interface AnimationControls extends PromiseLike<void> {
   play(): void
   /** Holds it where it is. */
   pause(): void
-  /** Plays it back the other way from where it is. */
+  /** Plays it back the other way from where it is; from its end, once it has played. */
   reverse(): void
   /** Stops it where it is, for good; awaiting it resolves. */
   stop(): void
@@ -86,8 +87,12 @@ function start(
   target: AnimateTarget | readonly SequenceStep[],
   values?: MotionValues,
   options: AnimateOptions = {},
+  /** Taken up again after it had ended. */
+  again?: () => void,
 ): AnimationControls {
   let runs: Animation[] = []
+  let letGo: ((runs: Animation[]) => void) | undefined
+  let turnBack: ((runs: Animation[]) => void) | undefined
   let paused = false
   let stopped = false
   let backwards = false
@@ -104,27 +109,35 @@ function start(
   const els = sequence ? [] : elementsOf(target as AnimateTarget, scope)
   if ((!sequence && !els.length) || typeof window === 'undefined') done()
   else
-    void loadPlayer().then(
-      (kit) => {
-        if (stopped) return
-        runs = sequence
-          ? kit.playSequence(sequence, (each) => elementsOf(each, scope), options.delay)
-          : els.flatMap((el, i) => kit.playOn(el, values!, options, i, els.length, els))
-        // Steered before it loaded: applied now.
-        each((run) => {
-          run.playbackRate = rate
-          if (seek !== undefined) run.currentTime = seek
-          if (backwards) run.reverse()
-          if (paused) run.pause()
-          if (finishing && Number.isFinite(run.effect?.getTiming().iterations)) run.finish()
-        })
-        const finite = runs.filter((run) => Number.isFinite(run.effect?.getTiming().iterations))
-        if (runs.length && finite.length < runs.length && sequence) return
-        if (runs.length && !finite.length) return
-        void Promise.allSettled(finite.map((run) => run.finished)).then(() => done())
-      },
-      () => done(),
-    )
+    void loadPlayer()
+      .then(
+        (kit) => {
+          if (stopped) return
+          letGo = kit.stopRuns
+          turnBack = kit.turnBack
+          runs = sequence
+            ? kit.playSequence(sequence, (each) => elementsOf(each, scope), options.delay)
+            : els.flatMap((el, i) => kit.playOn(el, values!, options, i, els.length, els))
+          // Steered before it loaded: applied now.
+          each((run) => {
+            run.playbackRate = rate
+            if (seek !== undefined) run.currentTime = seek
+            if (backwards) run.reverse()
+            if (paused) run.pause()
+            if (finishing && Number.isFinite(run.effect?.getTiming().iterations)) run.finish()
+          })
+          const finite = runs.filter((run) => Number.isFinite(run.effect?.getTiming().iterations))
+          if (runs.length && finite.length < runs.length && sequence) return
+          if (runs.length && !finite.length) return
+          void Promise.allSettled(finite.map((run) => run.finished)).then(() => done())
+        },
+        () => done(),
+        // An easing or a value the browser refuses: said so, and whoever awaits it goes on.
+      )
+      .catch((error) => {
+        done()
+        if (process.env.NODE_ENV !== 'production') motionWarn(`animate() couldn't play: ${error}`)
+      })
   return {
     play: () => {
       paused = false
@@ -135,12 +148,15 @@ function start(
       each((run) => run.pause())
     },
     reverse: () => {
+      if (stopped) return
       backwards = !backwards
-      each((run) => run.reverse())
+      if (runs.some((run) => run.playState === 'idle')) again?.()
+      turnBack?.(runs)
     },
     stop: () => {
+      seek = Number(runs[0]?.currentTime ?? seek ?? 0)
       stopped = true
-      each((run) => run.pause())
+      letGo?.(runs)
       done()
     },
     finish: () => {
@@ -159,7 +175,7 @@ function start(
     },
     set speed(value: number) {
       rate = value
-      each((run) => (run.playbackRate = value))
+      each((run) => (run.playbackRate = backwards ? -value : value))
     },
     finished,
     // Awaitable on purpose, as motion's and GSAP's are: `await animate(...)`.
@@ -224,9 +240,11 @@ export function useAnimate(
   return {
     scope,
     animate(target: AnimateTarget | readonly SequenceStep[], values?: unknown, options?: unknown) {
-      const run = isSequence(target)
-        ? start(refElement(scope.value), target, undefined, values as AnimateOptions)
-        : start(refElement(scope.value), target, values as MotionValues, options as AnimateOptions)
+      const again = () => void live.add(run)
+      const on = refElement(scope.value)
+      const run: AnimationControls = isSequence(target)
+        ? start(on, target, undefined, values as AnimateOptions, again)
+        : start(on, target, values as MotionValues, options as AnimateOptions, again)
       live.add(run)
       void run.finished.then(() => live.delete(run))
       return run

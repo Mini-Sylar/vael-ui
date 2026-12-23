@@ -151,10 +151,15 @@ const dist = join(dirname(fileURLToPath(import.meta.url)), '../ui/dist')
 // upFront +32 B (2026-12-12): a closed Select or Combobox holds its panel motion's watchers until
 // the first touch or open (`later` in useComponentMotion): fewer effects per closed field.
 // Measured 10019 B.
+// up front 9.8 → 10.15 KB (2026-12-23): elements that start or leave together are all read, then all
+// written, with one style pass and one look at what's playing: a 400-cell staggered grid starts in
+// 28 ms, from 255, and 400 rows leave in 40, from 78. Measured 10340 B.
+// up front 10.15 → 10.35 KB, morph 1.55 → 1.7 KB (2026-12-23): a long stagger shares its wave evenly
+// among what's on screen, and a morph's clip rests past the panel's own shadow. Measured 10537 and 1716 B.
 const BUDGET = {
-  upFront: 9.75 * 1024 + 40,
+  upFront: 10.35 * 1024,
   runtime: 8.35 * 1024,
-  morph: 1.55 * 1024,
+  morph: 1.7 * 1024,
   button: 1.4 * 1024,
   states: 9.3 * 1024,
   linked: 3.4 * 1024,

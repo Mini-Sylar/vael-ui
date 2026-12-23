@@ -43,6 +43,7 @@ let swapKit: Promise<typeof import('./swap')> | undefined
 const loadSwap = () => (swapKit ??= loading(import('./swap')))
 /** @internal One element's appearance on its own (`v-animate` with no component, or joining late). */
 export const appear = cssModule.appear
+export const together = cssModule.together
 
 export interface ComponentMotionOptions {
   /** Shown in warnings, e.g. `Dialog`. */
@@ -235,7 +236,8 @@ export function useComponentMotion(options: ComponentMotionOptions): ComponentMo
     const batch = joining.splice(0)
     const entries = batch.map((b) => b.entry)
     const groups = targetsOf(entries, resolved.value, true)
-    if (!groups.some((g) => g.motion.after || g.motion.steps)) return batch.forEach((b) => b.play())
+    if (!groups.some((g) => g.motion.after || g.motion.steps))
+      return together(() => batch.forEach((b) => b.play()))
     const { joinTargets } = await loading(import('./schedule'))
     await joinTargets(groups, Object.keys(currentParts()), resolved.value.spring).catch(() => {})
     for (const { el } of entries) entered(el)

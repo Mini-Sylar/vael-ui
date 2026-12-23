@@ -78,6 +78,19 @@ const numberOf = (value: unknown): [number, string] => {
   return n === undefined ? [Number.NaN, ''] : [Number(n), unit]
 }
 
+// `x` mirrors right to left. Each element's direction is checked after the tick's writes, all of
+// them together and before paint: asked between two writes, it's a style pass per element.
+let mirrored = new Set<() => (() => void) | undefined>()
+function checkMirror(turned: () => (() => void) | undefined) {
+  if (!mirrored.size)
+    queueMicrotask(() => {
+      const all = mirrored
+      mirrored = new Set()
+      for (const rewrite of [...all].map((check) => check())) rewrite?.()
+    })
+  mirrored.add(turned)
+}
+
 const shapeOf = (live: Record<string, LiveEntry>) =>
   JSON.stringify(Object.entries(live).map(([key, entry]) => [key, entry.spring ?? null]))
 
@@ -111,9 +124,18 @@ export function followLive(
   else at._uiLive = at._uiLiveStyle = undefined
   if (!Object.keys(live).length) return
 
-  // Read again as values change (not each spring frame), so a later `dir` is mirrored.
   const direction = () => getComputedStyle(el).direction === 'rtl'
   let rtl = direction()
+  // Checked again as values change (not each spring frame), so a later `dir` is mirrored.
+  let stopped = false
+  const turned = () => {
+    if (stopped || direction() === rtl) return
+    return () => {
+      rtl = !rtl
+      changed.add('x')
+      write()
+    }
+  }
   const units = new Map<string, string>()
   const current: Record<string, unknown> = {}
   const springs = new Map<string, SpringHandle>()
@@ -198,10 +220,7 @@ export function followLive(
   const effect = watchEffect(
     () => {
       void follower.bump.value
-      if ('x' in follower.readers && direction() !== rtl) {
-        rtl = !rtl
-        changed.add('x')
-      }
+      if ('x' in follower.readers) checkMirror(turned)
       for (const [key, entry] of Object.entries(follower.readers)) {
         const value = entry.read()
         const spring = springs.get(key)
@@ -229,6 +248,7 @@ export function followLive(
         return out
       })
   follower.stop = () => {
+    stopped = true
     effect()
     unpublish()
     for (const spring of springs.values()) spring.destroy()

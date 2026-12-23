@@ -21,6 +21,8 @@ test('a live x mirrors once the layout turns right-to-left', async () => {
   dir.value = 'rtl'
   await nextTick()
   x.value = 20
+  // Checked with the tick's other live values, before the next paint.
+  await nextTick()
   expect(el.style.translate).toBe('-20px')
 })
 

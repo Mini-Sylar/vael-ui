@@ -10,7 +10,7 @@ import type { Moments } from './schedule'
 import type { MotionPhase, MotionResult, MotionValues } from './types'
 import type { Runner, RunnerHost } from './host'
 import { exitOf, targetsOf } from './targets'
-import { partDelays, SHELL } from './playable'
+import { ownTiming, partDelays, SHELL } from './playable'
 import { runHook } from './hook'
 import { motionWarn } from './warn'
 
@@ -341,11 +341,7 @@ export function createRunner(host: RunnerHost): Runner {
           return playValues(entry.el, exit, {
             direction: 'out',
             engine: motion.engine,
-            timing: resolveTiming(
-              entry.el,
-              own.duration || own.spring ? own : motion.timing,
-              motion.spring,
-            ),
+            timing: resolveTiming(entry.el, ownTiming(own) ? own : motion.timing, motion.spring),
             delay: i * step,
           })
         }),

@@ -510,6 +510,7 @@ onScopeDispose(() => clearTimeout(hoverCloseTimer))
 // Its parts' states (`open`, and hover, press and focus on the trigger), once customised.
 const parts = useStateMotion({
   key: 'speedDial',
+  list: true,
   mainPart: 'trigger',
   motion: () => props.motion,
   parts: () => ({ root: root.value, trigger: triggerRef.value?.el, icon: iconEl.value }),

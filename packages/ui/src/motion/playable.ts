@@ -26,33 +26,33 @@ export const valuesAt = (
  */
 // Across a grid, how far each element sits from its middle, in cells, measured once per group.
 // Nothing for a single row or column, where page order already is the layout.
-const measured = new WeakMap<readonly Element[], number[] | null>()
+const measured = new WeakMap<readonly Element[], { cells: number[]; far: number } | null>()
 function cellsAway(all: readonly Element[], from: 'center' | 'edges', el: Element) {
   let away = measured.get(all)
   if (away === undefined) {
     const boxes = all.map((each) => each.getBoundingClientRect())
     const spread = (pick: (b: DOMRect) => number) => new Set(boxes.map((b) => Math.round(pick(b))))
-    away =
-      boxes.every((b) => b.width) && spread((b) => b.top).size > 1 && spread((b) => b.left).size > 1
-        ? (() => {
-            // The grid's middle, once: per box it made a large grid quadratic.
-            const cx =
-              (Math.min(...boxes.map((o) => o.left)) + Math.max(...boxes.map((o) => o.right))) / 2
-            const cy =
-              (Math.min(...boxes.map((o) => o.top)) + Math.max(...boxes.map((o) => o.bottom))) / 2
-            return boxes.map((b) =>
-              Math.hypot(
-                (b.left + b.width / 2 - cx) / b.width,
-                (b.top + b.height / 2 - cy) / b.height,
-              ),
-            )
-          })()
-        : null
+    away = null
+    if (
+      boxes.every((b) => b.width) &&
+      spread((b) => b.top).size > 1 &&
+      spread((b) => b.left).size > 1
+    ) {
+      // The grid's middle, once: per box it made a large grid quadratic.
+      const cx =
+        (Math.min(...boxes.map((o) => o.left)) + Math.max(...boxes.map((o) => o.right))) / 2
+      const cy =
+        (Math.min(...boxes.map((o) => o.top)) + Math.max(...boxes.map((o) => o.bottom))) / 2
+      const cells = boxes.map((b) =>
+        Math.hypot((b.left + b.width / 2 - cx) / b.width, (b.top + b.height / 2 - cy) / b.height),
+      )
+      away = { cells, far: Math.max(...cells) }
+    }
     measured.set(all, away)
   }
   const at = all.indexOf(el)
   if (!away || at < 0) return undefined
-  return from === 'center' ? away[at]! : Math.max(...away) - away[at]!
+  return { steps: from === 'center' ? away.cells[at]! : away.far - away.cells[at]!, far: away.far }
 }
 
 // 'random': one shuffle per group, so every element has its own step while the group plays.
@@ -70,9 +70,28 @@ function shuffled(all: readonly Element[], count: number): number[] {
   return order
 }
 
-// The default step (a word, or `true`) reaches this many steps, about 0.3 s in all: a long list's
-// later rows come in with the last one, not seconds after. A number you give is yours, however far.
+// The default step (a word, or `true`) takes this many steps at most, about 0.3 s in all: more
+// elements than that share it evenly. A number you give is yours, however far.
 const MAX_TOKEN_STEPS = 7
+
+// Which of a long group are on screen: they share the wave, so rows out of view don't use it up.
+const windows = new WeakMap<readonly Element[], { first: number; count: number }>()
+function windowOf(all: readonly Element[]) {
+  let found = windows.get(all)
+  if (!found) {
+    const inView = all.map((each) => {
+      const box = each.getBoundingClientRect()
+      return !!box.width && box.bottom > 0 && box.top < window.innerHeight
+    })
+    const first = inView.indexOf(true)
+    found =
+      first < 0
+        ? { first: 0, count: all.length }
+        : { first, count: inView.lastIndexOf(true) - first + 1 }
+    windows.set(all, found)
+  }
+  return found
+}
 
 export function staggerAt(
   stagger: TargetMotion['stagger'],
@@ -86,6 +105,11 @@ export function staggerAt(
   if (typeof stagger === 'number' || !stagger) return index * (stagger || 0)
   const token = el && getComputedStyle(el).getPropertyValue('--ui-duration-stagger').trim()
   const each = token ? Number.parseFloat(token) / (token.endsWith('ms') ? 1000 : 1) : 0.04
+  if (all && count === all.length && count > MAX_TOKEN_STEPS + 1) {
+    const seen = windowOf(all)
+    index = Math.min(Math.max(index - seen.first, 0), seen.count - 1)
+    count = seen.count
+  }
   const last = count - 1
   const grid =
     (stagger === 'center' || stagger === 'edges') && el && all
@@ -93,7 +117,7 @@ export function staggerAt(
       : undefined
   const steps =
     grid !== undefined
-      ? grid
+      ? grid.steps
       : stagger === 'end'
         ? last - index
         : stagger === 'random'
@@ -105,7 +129,11 @@ export function staggerAt(
             : stagger === 'edges'
               ? last / 2 - Math.abs(index - last / 2)
               : index
-  return Math.min(steps, MAX_TOKEN_STEPS) * (Number.isFinite(each) ? each : 0.04)
+  // The last one's step: past the most it may take, every step shrinks to fit.
+  const most =
+    grid !== undefined ? grid.far : stagger === 'center' || stagger === 'edges' ? last / 2 : last
+  const fit = most > MAX_TOKEN_STEPS ? MAX_TOKEN_STEPS / most : 1
+  return steps * fit * (Number.isFinite(each) ? each : 0.04)
 }
 
 // What a value may name for the CSS engine; anything else is the runtime's.

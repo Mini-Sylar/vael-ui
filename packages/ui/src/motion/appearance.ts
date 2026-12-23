@@ -4,7 +4,7 @@ import { motionSpringAt } from './styleHolder'
 import { staggerAt, valuesAt } from './playable'
 import type { MotionTiming, MotionValues, TargetMotion, Viewport } from './types'
 import { watchViewport } from './viewport'
-import { appear } from './useComponentMotion'
+import { appear, together } from './useComponentMotion'
 import { armEnter, entered } from './finish'
 import { loading } from './styleKey'
 import { holdUnseen } from './ids'
@@ -109,6 +109,11 @@ function flush() {
     void playTimeline(groups)
     return
   }
+  together(playBatch)
+  batch.clear()
+}
+
+function playBatch() {
   let played = 0
   for (const [name, items] of batch) {
     items.sort(byPage)
@@ -128,7 +133,10 @@ function flush() {
       }
       return beats
     }
-    const count = items.length - els.filter(joins).length
+    // Those that will play: rows out of view neither count nor use up the wave.
+    const count = items.filter(
+      ({ el, value }) => !joins(el) && (value.when === 'visible' || onScreen(el)),
+    ).length
     let i = -1
     items.forEach(({ el, value, again }, at) => {
       const joined = i >= 0 && joins(el)
@@ -171,7 +179,6 @@ function flush() {
       })
     })
   }
-  batch.clear()
 }
 
 /**
@@ -216,7 +223,9 @@ export function queueAppearance(
   again = false,
 ) {
   if (!batch.size) queueMicrotask(flush)
-  batch.set(name ?? '', [...(batch.get(name ?? '') ?? []), { el, value, again }])
+  const items = batch.get(name ?? '')
+  if (items) items.push({ el, value, again })
+  else batch.set(name ?? '', [{ el, value, again }])
 }
 
 /** A component's `initial` by part, its own over its style's; a repeated part element by element. */

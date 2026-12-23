@@ -242,7 +242,10 @@ export function fly(
   el.style.setProperty('opacity', '0', 'important')
   el.style.setProperty('pointer-events', 'none', 'important')
 
-  const run = ghost.animate([{ opacity: 1 }, { opacity: 1 }], {
+  // As see-through as the element itself (a disabled button), not as an entrance of its own holds it.
+  if (!own && el.hasAttribute('data-ui-m')) ghost.style.removeProperty('opacity')
+  const { opacity } = getComputedStyle(ghost)
+  const run = ghost.animate([{ opacity }, { opacity }], {
     duration: plan.duration,
     easing: plan.easing,
     delay: plan.delay ?? 0,

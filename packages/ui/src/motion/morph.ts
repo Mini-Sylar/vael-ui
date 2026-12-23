@@ -3,9 +3,22 @@
 import { springOf } from './springNames'
 import type { MotionTiming, MotionValues, Spring } from './types'
 
-// The clip rests just outside the box, so the panel's shadow shows (inset() can't interpolate to
-// `none`, so the engine removes it only once the morph has settled).
+// The clip rests outside the box, past the panel's shadow (inset() can't interpolate to `none`, so
+// the engine removes it only once the morph has settled: shadow it still cut would pop in then).
 const OUTSET = 40
+function outsets(el: Element): string {
+  const reach = [OUTSET, OUTSET, OUTSET, OUTSET]
+  for (const shadow of getComputedStyle(el).boxShadow.split(/,(?![^(]*\))/)) {
+    if (shadow.includes('inset')) continue
+    const [x = 0, y = 0, blur = 0, spread = 0] = (shadow.match(/-?[\d.]+px/g) ?? []).map(parseFloat)
+    // A blur's outer quarter is too faint to see.
+    const past = blur * 0.75 + spread
+    ;[past - y, past + x, past + y, past - x].forEach(
+      (far, side) => (reach[side] = Math.max(reach[side]!, Math.ceil(far))),
+    )
+  }
+  return reach.map((far) => `-${far}px`).join(' ')
+}
 export const MORPH_IN: MotionTiming = {
   duration: 'var(--ui-duration-drawer)',
   easing: 'var(--ui-ease-drawer)',
@@ -29,7 +42,7 @@ function drawnRadius(el: Element, box: DOMRect): string {
   const px = raw.endsWith('%') ? (n / 100) * Math.min(box.width, box.height) : n
   return `${Math.min(px, box.width / 2, box.height / 2)}px`
 }
-export const restingClip = (main: Element) => `inset(-${OUTSET}px round ${radius(main)})`
+export const restingClip = (main: Element) => `inset(${outsets(main)} round ${radius(main)})`
 
 /** Where layout put it: its box without the translate it may be carrying mid-morph. */
 function layoutBox(el: Element): DOMRect {
@@ -215,7 +228,7 @@ export function along(values: MotionValues, t: MotionTiming): MotionValues {
  */
 export function createSession() {
   let hidden: HTMLElement | null = null
-  let own = { opacity: '', transition: '' }
+  const own = { opacity: '', cursor: '', transition: '' }
   // Its return on the panel's own timeline: a timer runs late when the page is busy.
   let back: Animation | undefined
   // Its own styles back, unchanged ones left alone (an empty longhand would cut a shorthand).
@@ -225,15 +238,14 @@ export function createSession() {
   const hide = (el: HTMLElement) => {
     if (hidden !== el) {
       show()
-      own = {
-        opacity: el.style.getPropertyValue('opacity'),
-        transition: el.style.getPropertyValue('transition'),
-      }
+      for (const prop in own) own[prop as keyof typeof own] = el.style.getPropertyValue(prop)
     }
     back?.cancel()
     hidden = el
     el.style.setProperty('transition', 'none')
     el.style.setProperty('opacity', '0')
+    // Still there to the pointer, so a hover card stays open, but nothing to point a hand at.
+    el.style.setProperty('cursor', 'default')
   }
   const show = () => {
     const el = hidden
@@ -241,6 +253,7 @@ export function createSession() {
     hidden = null
     // Back at once; its own transition returns only after that.
     put(el, 'opacity', own.opacity)
+    put(el, 'cursor', own.cursor)
     void getComputedStyle(el).opacity
     put(el, 'transition', own.transition)
     back?.cancel()

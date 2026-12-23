@@ -1,7 +1,7 @@
 // `animate()` playing on one element, loaded on first use: from where it is to your values (or
 // through your keyframes), on the app's spring, and left there as inline style, as GSAP and
 // motion do. A new call stops only the values it names, from wherever they are.
-import { restPseudo } from './pseudoHold'
+import { holdPseudo, restPseudo } from './pseudoHold'
 import { prefersReducedMotion } from '../composables/dom'
 import { staggerAt } from './playable'
 import { repeating } from './repeatPlan'
@@ -80,12 +80,48 @@ function keysOf(values: MotionValues): Set<string> {
 
 /** `commitStyles()`; it throws on an element that isn't rendered. */
 function keep(run: Animation) {
+  const delay = Number(run.effect!.getTiming().delay)
   try {
     // Safari can take a run right at its end for one not started: put it 1ms past it.
     if (run.playState === 'finished' && run.playbackRate > 0)
-      run.effect!.updateTiming({ delay: Number(run.effect!.getTiming().delay) - 1 })
+      run.effect!.updateTiming({ delay: delay - 1 })
     run.commitStyles()
   } catch {}
+  run.effect!.updateTiming({ delay })
+}
+
+// The element's own style where a run that has ended began, so `reverse()` can take it back there.
+const undo = new WeakMap<Animation, [string, string][]>()
+const styleOf = (el: HTMLElement, own: Owns | undefined) =>
+  (own?.axes ? ['translate'] : [...(own?.props ?? [])]).map((prop): [string, string] => [
+    cssName(prop),
+    el.style.getPropertyValue(cssName(prop)),
+  ])
+
+/** Settled once all of them have ended: seeked or turned round meanwhile, it waits for the new end. */
+function whenOver(runs: Animation[], over: () => void) {
+  void Promise.all(runs.map((run) => run.finished)).then(
+    () =>
+      runs.some((run) => run.playState === 'running' || run.playState === 'paused')
+        ? whenOver(runs, over)
+        : over(),
+    () => {},
+  )
+}
+
+/** Each run's end becomes its element's own style, later runs over earlier ones, and they let go. */
+function rest(runs: Animation[]) {
+  const now = new Map<Element, string[]>()
+  for (const run of runs) {
+    const { target } = run.effect as KeyframeEffect
+    if (!now.has(target!)) now.set(target!, translateOf(getComputedStyle(target!).translate))
+  }
+  for (const run of runs) {
+    const { target, pseudoElement } = run.effect as KeyframeEffect
+    if (pseudoElement) continue
+    undo.set(run, styleOf(target as HTMLElement, owns.get(run)))
+    settle(run, now.get(target!))
+  }
 }
 
 /** Keeps where a run is as the element's own style, then cancels it; `now`: translate read first. */
@@ -99,6 +135,75 @@ function settle(run: Animation, now?: string[]) {
     for (const axis of own.axes) setAxis(el, axis, at[AXIS[axis]]!)
   } else keep(run)
   run.cancel()
+}
+
+/**
+ * Turns these runs round as one. Those that have ended let go of their elements: they're taken up
+ * again, each starting back when the others reach where it ended.
+ */
+export function turnBack(runs: Animation[]): void {
+  const live = runs.filter((run) => run.playState !== 'idle')
+  const ended = runs.filter((run) => run.playState === 'idle')
+  // Where they all are: with those still playing, else at the end they reached.
+  const at = live.length
+    ? Math.max(...live.map((run) => Number(run.currentTime ?? 0)))
+    : ended[0] && ended[0].playbackRate < 0
+      ? 0
+      : Math.max(...ended.map((run) => Number(run.effect!.getComputedTiming().endTime)))
+  for (const run of live) run.reverse()
+  if (!ended.length) return
+  const mine = new Set(runs)
+  const byEl = new Map<HTMLElement, Animation[]>()
+  for (const run of ended) {
+    const { target, pseudoElement } = run.effect as KeyframeEffect
+    if (pseudoElement) continue
+    const el = target as HTMLElement
+    byEl.set(el, [...(byEl.get(el) ?? []), run])
+  }
+  for (const [el, own] of byEl) {
+    const keys = own.flatMap((run) => {
+      const { axes, props } = owns.get(run)!
+      return axes ? [...axes, 'translate'] : [...props]
+    })
+    giveWay(el, new Set(keys), mine)
+    playing.set(el, [...(playing.get(el) ?? []), ...own])
+  }
+  // What each began over, the last first, so a step with no start of its own finds it again.
+  for (const run of [...ended].reverse())
+    for (const [prop, value] of undo.get(run) ?? [])
+      ((run.effect as KeyframeEffect).target as HTMLElement).style.setProperty(prop, value)
+  for (const run of ended) {
+    const { target, pseudoElement } = run.effect as KeyframeEffect
+    run.reverse()
+    run.currentTime = at
+    if (pseudoElement)
+      whenOver([run], () =>
+        restPseudo(target!, pseudoElement, onPseudo.get(target!)?.get(pseudoElement) ?? []),
+      )
+    void track(run.finished.catch(() => {}))
+  }
+  whenOver(ended, () => rest(ended))
+}
+
+/** Stopped for good where they are: what shows becomes the element's own style, and the runs go. */
+export function stopRuns(runs: Animation[]): void {
+  const live = runs.filter((run) => run.playState !== 'idle')
+  // Read before any is let go: a later run may sit on an earlier one.
+  const shown = live.map((run) => {
+    const { target, pseudoElement } = run.effect as KeyframeEffect
+    const style = getComputedStyle(target!, pseudoElement ?? undefined)
+    if (!pseudoElement) return { at: translateOf(style.translate) }
+    const look: Keyframe = {}
+    for (const prop of owns.get(run)?.props ?? [])
+      look[prop] = style.getPropertyValue(cssName(prop))
+    return { pseudoElement, look }
+  })
+  live.forEach((run, i) => {
+    const { at, pseudoElement, look } = shown[i]!
+    if (!pseudoElement) return settle(run, at)
+    holdPseudo((run.effect as KeyframeEffect).target!, pseudoElement, look!)
+    run.cancel()
+  })
 }
 
 /** What's still moving on `el` gives way where `keys` overlap it; the rest of it plays on. */
@@ -298,11 +403,7 @@ export function playOn(
           kit.onRepeats(run, onRepeat, repeats?.every ?? duration),
         )
       // Done: the end stays as its own style, and the run lets go (a sequence does it at its end).
-      if (!plan)
-        run.finished.then(
-          () => settle(run),
-          () => {},
-        )
+      if (!plan) whenOver([run], () => rest([run]))
       // settled() waits for it, unless it loops forever.
       if (Number.isFinite(run.effect?.getTiming().iterations))
         void track(run.finished.catch(() => {}))
@@ -509,18 +610,7 @@ export function playSequence(
       endDelay: total - Number(run.effect!.getComputedTiming().endTime),
     })
   // Over: each step's end stays as its own style, later steps over earlier ones.
-  if (finite.length === all.length && all.length)
-    void Promise.all(all.map((run) => run.finished)).then(
-      () => {
-        const now = new Map<Element, string[]>()
-        for (const run of all) {
-          const el = (run.effect as KeyframeEffect).target as HTMLElement
-          if (!now.has(el)) now.set(el, translateOf(getComputedStyle(el).translate))
-        }
-        for (const run of all) settle(run, now.get((run.effect as KeyframeEffect).target!))
-      },
-      () => {},
-    )
+  if (finite.length === all.length && all.length) whenOver(all, () => rest(all))
   return all
 }
 

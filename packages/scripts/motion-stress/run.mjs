@@ -190,7 +190,7 @@ async function runJob(browser, { setup, page: path }) {
   const base = { setup, page: path }
   try {
     await p.goto(`${BASE}/${path}`, { waitUntil: 'domcontentloaded', timeout: 20000 })
-    await p.waitForSelector('section.demo', { timeout: 8000 }).catch(() => {})
+    await p.waitForSelector('section.demo', { timeout: 25000 }).catch(() => {})
     await p.waitForTimeout(300)
   } catch {
     report({ ...base, demo: '', control: '', check: 'console', detail: 'page did not load' })
@@ -224,11 +224,14 @@ async function runJob(browser, { setup, page: path }) {
   const back = async (url) => {
     if (p.url() === url) return false
     await p.goto(url, { waitUntil: 'domcontentloaded' })
-    await p.waitForSelector('section.demo', { timeout: 8000 }).catch(() => {})
+    await p.waitForSelector('section.demo', { timeout: 25000 }).catch(() => {})
     return true
   }
 
   const count = await p.locator('section.demo').count()
+  // A page that never came up has nothing to press: that's no pass.
+  if (!count)
+    report({ ...base, demo: '', control: '', check: 'loaded', detail: 'no demo on the page' })
   for (let d = 0; d < count; d++) {
     loops = false
     const demo = p.locator('section.demo').nth(d)

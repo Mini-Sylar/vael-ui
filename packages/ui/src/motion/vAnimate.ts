@@ -18,6 +18,7 @@ import {
   leaveInPlace,
   notePaintedSiblings,
   placeOnLeave,
+  readLeaving,
   rememberLayout,
   watchLeaving,
   watchPaintedBox,
@@ -619,8 +620,10 @@ export const vAnimate: ObjectDirective<
   beforeUnmount(el, binding) {
     const value = valueOf(el, binding)
     const id = layoutIdOf(value)
+    const leaves = leaving(resolved(el, value))
+    if (id || leaves) readLeaving(el)
     if (id) rememberLayout(el, id)
-    if (leaving(resolved(el, value))) (el as Marked)._uiLeavingPlace = placeOnLeave(el)
+    if (leaves) (el as Marked)._uiLeavingPlace = placeOnLeave(el)
   },
   beforeUpdate(el, binding) {
     notePaintedSiblings(el)
@@ -847,9 +850,11 @@ export function vAnimateVapor(
   onScopeDispose(() => {
     const current = latest
     const id = layoutIdOf(current)
-    if (id && el.isConnected) rememberLayout(el, id)
     const leavingValue = resolved(el, current)
-    leaveIfRemoved(el, leavingValue, leaving(leavingValue) ? placeOnLeave(el) : undefined, name)
+    const leaves = leaving(leavingValue)
+    if (el.isConnected && (id || leaves)) readLeaving(el)
+    if (id && el.isConnected) rememberLayout(el, id)
+    leaveIfRemoved(el, leavingValue, leaves ? placeOnLeave(el) : undefined, name)
   })
   // Vapor has no list of the element's directives: one that can come and go watches `v-show`.
   const initialValue = latest
