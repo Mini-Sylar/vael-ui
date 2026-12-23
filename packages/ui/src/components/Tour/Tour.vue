@@ -583,7 +583,9 @@ watch(
     }
     document.addEventListener('scrollend', stopWaiting, true)
     setTimeout(stopWaiting, 1000) // scrollend fallback, in case it never fires
-    el.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' })
+    // A target taller than what shows it is read from its top.
+    const block = rect.height > bounds.bottom - bounds.top ? 'start' : 'center'
+    el.scrollIntoView({ block, behavior: reducedMotion ? 'auto' : 'smooth' })
   },
   { flush: 'post' },
 )

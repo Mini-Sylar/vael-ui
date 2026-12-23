@@ -82,15 +82,15 @@ test('closed sheets mount no Teleport and set up no observer, listener, style re
   )
   await settled()
   // Idle time: Safari has no requestIdleCallback, so it comes on a timer.
-  await vi.waitFor(() => expect(updates).toHaveLength(5))
+  await vi.waitFor(() => expect(updates).toHaveLength(1))
   counting = false
   // Each closed sheet had a Teleport, 5 observers, 9 style reads, 15 listeners and 2 re-renders.
   expect(bodyAnchors()).toBe(before)
   expect(observed).toBe(0)
   expect(styleReads).toBe(0)
   expect(listeners).toEqual([])
-  // Only each Dialog's own, setting its panel up in idle time.
-  expect(updates).toEqual(Array(5).fill('Dialog'))
+  // Only the first Dialog's own, setting its panel up in idle time.
+  expect(updates).toEqual(['Dialog'])
   screen.unmount()
 })
 

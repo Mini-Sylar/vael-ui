@@ -1,5 +1,6 @@
 import {
   computed,
+  nextTick,
   shallowRef,
   toValue,
   watch,
@@ -114,7 +115,8 @@ export function useTour<T extends TourStep = TourStep>(
   const close = options.close ?? (() => (open.value = false))
   const currentIndex = shallowRef(0)
   const isTransitioning = shallowRef(false)
-  const isStarting = shallowRef(false)
+  // One that starts open shows nothing until its first step is found, as one opened later.
+  const isStarting = shallowRef(open.value)
 
   const steps = computed(() => toValue(options.steps) ?? [])
   const total = computed(() => steps.value.length)
@@ -192,9 +194,14 @@ export function useTour<T extends TourStep = TourStep>(
   }
 
   // Reset to the first step whenever the tour (re)opens, so re-running a finished tour starts over.
-  watch(open, (value) => {
-    if (value) void goTo(0, 'open')
-  })
+  function start() {
+    // No steps yet: open, with nothing to find.
+    if (open.value && total.value) void goTo(0, 'open')
+    else isStarting.value = false
+  }
+  watch(open, start)
+  // Once mounted, so `onBeforeEnter` finds the page. Never on the server.
+  if (open.value && typeof window !== 'undefined') void nextTick(start)
 
   async function next() {
     if (isLast.value) {

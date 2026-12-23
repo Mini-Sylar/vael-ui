@@ -36,7 +36,7 @@
   .ui-datatable-head-scroll[data-frozen].scroll-fade-x {
     mask-image:
       linear-gradient(#000 0 0), linear-gradient(#000 0 0),
-      linear-gradient(to right, #000 var(--fade-right-start), transparent 99%);
+      linear-gradient(to right, #000 var(--fade-right-start), transparent 100%);
   }
   .ui-datatable-scroll-x {
     overflow-x: auto;
@@ -340,7 +340,7 @@
       transparent 0%,
       #000 var(--fade-top-end),
       #000 var(--fade-bottom-start),
-      transparent 99%
+      transparent 100%
     );
   }
   .ui-datatable-scroll-y.scroll-fade-x {
@@ -349,12 +349,16 @@
       transparent 0%,
       #000 var(--fade-left-end),
       #000 var(--fade-right-start),
-      transparent 99%
+      transparent 100%
     );
   }
   /* Frozen columns sit at the left edge, so only the right edge fades. */
   .ui-datatable-scroll-y[data-frozen].scroll-fade-x {
-    --ui-datatable-fade-x: linear-gradient(to right, #000 var(--fade-right-start), transparent 99%);
+    --ui-datatable-fade-x: linear-gradient(
+      to right,
+      #000 var(--fade-right-start),
+      transparent 100%
+    );
   }
 
   .ui-datatable[data-stacked] .ui-datatable-table,

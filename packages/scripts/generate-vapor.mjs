@@ -35,6 +35,8 @@ const PER_BUILD_MODULES = new Set([
   // Tour provides, Popover injects: always the same build's pair.
   'composables/anchorGlide',
   'motion/transitionProps',
+  // Once per build: each compiles its own panels.
+  'composables/warmFirst',
   'components/internal/statusIcons',
   'motion/ids',
   'themeParts',

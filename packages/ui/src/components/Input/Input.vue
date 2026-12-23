@@ -2,8 +2,8 @@
   <div
     ref="root"
     :class="rootClass"
-    :style="[rootStyle, attrs.style as never]"
-    :data-state="dataState"
+    :style="[rootSplit.style, attrs.style as never]"
+    :data-state="isInvalid ? 'invalid' : 'idle'"
     :data-ui-frame="props.size"
     :data-focus-visible="focusVisible || undefined"
     @mousedown="onFrameMousedown"
@@ -27,7 +27,7 @@
       :placeholder="placeholder"
       :disabled="isDisabled"
       :readonly="readonly || undefined"
-      :aria-describedby="describedBy"
+      :aria-describedby="fieldControl.describedBy()"
       :aria-invalid="isInvalid || undefined"
       :aria-required="fieldControl.required() || undefined"
       :aria-busy="loading || undefined"
@@ -92,7 +92,7 @@
     </BaseTransition>
     <!-- Mounted from the first load on, so the next ones are read out (a live region added with
          its text already in is often missed). A field that never loads skips both. -->
-    <template v-if="everLoaded">
+    <template v-if="everLoaded()">
       <span v-if="loading" class="ui-input-loader" aria-hidden="true"><LoaderMark /></span>
       <span role="status" class="ui-input-status">{{ loading ? messages.input.loading : '' }}</span>
     </template>
@@ -217,9 +217,9 @@ const modelValue = useModelProp<string>(
 )
 const modifiers = rawProps.modelModifiers ?? {}
 const props = withProviderDefaults(rawProps, { size: 'md' })
-// Latched: once on, they stay on (a computed with memory, not a watcher).
+// Latched: once on, they stay on. The template reads it, so a render sees every change.
 let loadedOnce = false
-const everLoaded = computed(() => (loadedOnce ||= rawProps.loading))
+const everLoaded = () => (loadedOnce ||= rawProps.loading)
 // The clear button's Transition mounts the first time the button shows: as it is on the first
 // render, entering when it comes later.
 let clearOnce = false
@@ -314,7 +314,6 @@ function onFrameMousedown(event: MouseEvent) {
 const messages = useMessages({ input: inputMessages })
 const isInvalid = computed(() => props.invalid || fieldControl.invalid())
 const isDisabled = computed(() => props.disabled || fieldControl.disabled())
-const dataState = computed(() => (isInvalid.value ? 'invalid' : 'idle'))
 
 const attrs = useAttrs()
 const forward = useForwardedListener(attrs)
@@ -331,8 +330,6 @@ const restAttrs = computed(() =>
     ]),
   ),
 )
-// Yours first, then the Field's description and error.
-const describedBy = computed(() => fieldControl.describedBy())
 
 const root = useTemplateRef<HTMLElement>('root')
 useFormReset(modelValue, () => root.value)
@@ -431,7 +428,6 @@ const rootClass = computed(() =>
     attrs.class as string | undefined,
   ),
 )
-const rootStyle = computed(() => rootSplit.value.style)
 // Parts that follow only the theme and `ui`, resolved in one pass.
 const uiParts = computed(() => {
   const ui = themedUi()

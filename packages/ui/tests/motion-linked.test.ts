@@ -53,7 +53,8 @@ test("a drawer's page recedes while it's open, on the drawer's curve, and comes 
   }
   expect(scale()).toBe('0.9')
   expect(seen.filter((v) => v > 0.905 && v < 0.995).length).toBeGreaterThan(3)
-  expect(getComputedStyle(page()).borderTopLeftRadius).toBe('8px')
+  // Safari's last frame can read 7.99998px.
+  expect(parseFloat(getComputedStyle(page()).borderTopLeftRadius)).toBeCloseTo(8, 2)
 
   open.value = false
   // Back from where it is: early frames are still near 0.9, not at 1 and easing away from it.

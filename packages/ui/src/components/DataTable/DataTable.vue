@@ -369,7 +369,7 @@ const emit = defineEmits<{
   'update:selection': [rows: T[]]
   /** Fires when you click a row anywhere outside its interactive descendants. */
   'row-click': [row: T]
-  /** With `cellNavigation`: a key on a focused cell that the grid doesn't use, such as Space, or Enter on a cell with no controls. `field` is undefined on the select and expand cells. */
+  /** With `cellNavigation`: a key on a focused cell that the grid doesn't use, such as Escape, Space, or Enter on a cell with no controls. `field` is undefined on the select and expand cells. */
   'cell-keydown': [event: KeyboardEvent, cell: { row: T; field: keyof T | undefined }]
   /** Virtualized only: fires near the end of `data`, to fetch the next page. */
   'reach-end': []

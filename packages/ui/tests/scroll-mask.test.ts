@@ -363,3 +363,36 @@ test('a long list keeps its bottom fade until its last 40px, however long it is'
   el.scrollTop = el.scrollHeight
   await vi.waitFor(async () => expect(await bottomRed()).toBe(0))
 })
+
+test.each(['x', 'y'] as const)(
+  'near the end of the scroll the %s fade still reaches the edge, with no blank strip',
+  async (axis) => {
+    const wide = axis === 'x'
+    const Scroller = defineComponent({
+      setup: () => () =>
+        withDirectives(
+          h(
+            'div',
+            {
+              'data-testid': 'scroller',
+              style: `overflow: auto; scrollbar-width: none; ${wide ? 'width: 400px; height: 40px' : 'width: 40px; height: 400px'}`,
+            },
+            h('div', {
+              style: `background: #000; ${wide ? 'width: 1000px; height: 40px' : 'height: 1000px'}`,
+            }),
+          ),
+          [[vScrollMask, axis]],
+        ),
+    })
+    const screen = await render(Scroller)
+    await firstReport()
+    const el = screen.container.querySelector<HTMLElement>('[data-testid="scroller"]')!
+    el.scrollTo(wide ? { left: 595 } : { top: 595 })
+    await firstReport()
+    await firstReport()
+    const at = await pixelsOf(el)
+    // 3px in from the edge: some of the black shows through.
+    const [red] = wide ? at(396, 20) : at(20, 396)
+    expect(red).toBeLessThan(250)
+  },
+)

@@ -37,7 +37,10 @@
 <script lang="ts">
 // Import then export: the Vapor generator rewrites import paths, not export-from ones.
 import type { PopoverAlign, PopoverExposed, PopoverProps, PopoverSide } from './popoverTypes'
+import { createWarmFirst } from '../../composables/warmFirst'
 export type { PopoverAlign, PopoverProps, PopoverSide }
+
+const warmFirst = createWarmFirst()
 </script>
 
 <!--
@@ -52,7 +55,6 @@ import { useModelProp } from '../../composables/useModelProp'
 import {
   computed,
   onBeforeUnmount,
-  onMounted,
   shallowRef,
   useAttrs,
   useId,
@@ -172,15 +174,8 @@ let everOpened = false
 // Set up, still closed, once the pointer or focus reaches the trigger: the click then opens at once.
 const warmed = shallowRef(false)
 const warm = () => (warmed.value = true)
-// Or in idle time after mount, for a click with no hover first (touch).
-let idleId: number | undefined
-onMounted(() => {
-  const idle = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 200))
-  idleId = idle(warm) as number
-})
-onBeforeUnmount(() => {
-  if (idleId !== undefined) (window.cancelIdleCallback ?? clearTimeout)(idleId)
-})
+// The page's first one also in idle time, for a click with no hover first (touch).
+warmFirst(warm)
 const mounted = computed(() => (everOpened ||= open.value || props.forceMount || warmed.value))
 // Nothing below reads `open` in this render, so opening re-renders the panel only.
 const model = { open }

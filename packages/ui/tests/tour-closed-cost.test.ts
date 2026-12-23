@@ -63,14 +63,19 @@ test('the spotlight fades in on the first open and the ones after', async () => 
   }
 })
 
-test('a tour opened at mount shows its spotlight at once, as before', async () => {
+test('a tour opened at mount fades its spotlight in once its step is found, as one opened later', async () => {
   const el = target()
   try {
     await render(() => h(Tour as never, { steps, open: true }), {
       global: { stubs: { transition: false } },
     })
-    const spotlight = await vi.waitFor(() => document.querySelector('.ui-tour-spotlight')!)
-    expect(spotlight.classList.contains('ui-tour-spotlight-enter-active')).toBe(false)
+    await vi.waitFor(() =>
+      expect(
+        document
+          .querySelector('.ui-tour-spotlight')
+          ?.classList.contains('ui-tour-spotlight-enter-active'),
+      ).toBe(true),
+    )
   } finally {
     el.remove()
   }

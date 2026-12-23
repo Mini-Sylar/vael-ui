@@ -1,6 +1,23 @@
 // What only runs once a panel is placed: Floating UI and the middleware around it, loaded with it.
-import { computePosition, flip, limitShift, offset, platform, shift, size } from '@floating-ui/dom'
-import type { Middleware, Placement, Platform, Rect, Side, VirtualElement } from '@floating-ui/dom'
+import {
+  computePosition,
+  detectOverflow,
+  flip,
+  limitShift,
+  offset,
+  platform,
+  shift,
+  size,
+} from '@floating-ui/dom'
+import type {
+  Middleware,
+  MiddlewareState,
+  Placement,
+  Platform,
+  Rect,
+  Side,
+  VirtualElement,
+} from '@floating-ui/dom'
 import { toValue } from 'vue'
 import type { ShallowRef } from 'vue'
 import type { Align, UseFloatingPositionOptions } from './useFloatingPosition'
@@ -46,6 +63,24 @@ const triggerOrigin: Middleware = {
         : { x: side === 'left' ? rects.floating.width : 0, y: centerY }
     return { data }
   },
+}
+
+/** Room beside a trigger that is still worth opening in; its content scrolls there. */
+const USABLE = 160
+
+// A trigger that fills the window leaves no side to open on: the panel goes over it, inside the window.
+async function fillsView(
+  state: MiddlewareState,
+  rootBoundary: Rect | 'viewport' | 'document',
+): Promise<boolean> {
+  const { reference, floating } = state.rects
+  if (reference.height < USABLE) return false
+  const past = await detectOverflow(state, {
+    elementContext: 'reference',
+    altBoundary: true,
+    rootBoundary,
+  })
+  return Math.max(-past.top, -past.bottom) < Math.min(floating.height, USABLE) + 8
 }
 
 // One pass asks each middleware for the same offset parent and direction: read them once per pass.
@@ -202,6 +237,15 @@ export function place(
           height: vv.height - (safe?.top ?? 0) - (safe?.bottom ?? 0),
         }
       : 'viewport'
+  // Asked once a pass, and only of a tall trigger.
+  let over: Promise<boolean> | undefined
+  const isOver = (state: MiddlewareState) => (over ??= fillsView(state, rootBoundary))
+  const beside = shift({ padding: 8, rootBoundary, limiter: limitShift() })
+  const flipped = flip(
+    side === 'left' || side === 'right'
+      ? { fallbackAxisSideDirection: 'end', crossAxis: false, rootBoundary }
+      : { rootBoundary },
+  )
   return computePosition(reference, floating, {
     placement: toPlacement(side, align),
     strategy: isPinned(reference.contextElement, held) ? 'fixed' : 'absolute',
@@ -218,14 +262,22 @@ export function place(
       // below or above instead of overflowing: shift only moves along the side it's on. Top and
       // bottom keep their axis; there `size` makes the panel fit by scrolling. Only room beside the
       // trigger counts: poking out above or below is shift's, or a row near the top would drop under.
-      flip(
-        side === 'left' || side === 'right'
-          ? { fallbackAxisSideDirection: 'end', crossAxis: false, rootBoundary }
-          : { rootBoundary },
-      ),
+      {
+        ...flipped,
+        // Over the trigger, above or below is only an edge of the window: it keeps the one asked for.
+        fn: async (state) =>
+          (side === 'top' || side === 'bottom') && (await isOver(state)) ? {} : flipped.fn(state),
+      },
       // Slides it into view, but no further than keeps it beside its trigger: a trigger near an
       // edge keeps its panel next to it instead of the panel parting from it.
-      shift({ padding: 8, rootBoundary, limiter: limitShift() }),
+      {
+        ...beside,
+        fn: async (state) =>
+          ((await isOver(state))
+            ? shift({ padding: 8, rootBoundary, crossAxis: true })
+            : beside
+          ).fn(state),
+      },
       size({
         padding: 8,
         rootBoundary,
