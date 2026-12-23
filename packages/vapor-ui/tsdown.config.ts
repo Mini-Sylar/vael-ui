@@ -164,6 +164,8 @@ export default defineConfig([
     // between "typed as vdom" and "compiled as vapor" is harmless).
     css: { minify: true, splitting: true, inject: true },
     minify: true,
+    // Short names between our own chunks, off by default since tsdown 0.23.11: 1% of the package.
+    outputOptions: { minifyInternalExports: true },
   },
   // The same components compiled for the server. Vue's server renderer has no Vapor runtime,
   // so a server gets string-rendering output whose HTML Vapor hydrates in the browser.
@@ -187,5 +189,6 @@ export default defineConfig([
     ],
     css: { minify: true, splitting: true, inject: true },
     minify: true,
+    outputOptions: { minifyInternalExports: true },
   },
 ])

@@ -18,6 +18,8 @@ const items = [
   ...Array.from({ length: 12 }, (_, i) => ({ id: `r${i}`, label: long(i + 3) })),
 ]
 async function open(modifier: 'marquee' | 'tooltip') {
+  // An earlier test may have left the mouse where a row opens, and a hovered row shows its tooltip.
+  await userEvent.hover(document.documentElement, { position: { x: 1, y: 1 } })
   const shown = shallowRef(true)
   await render(
     defineComponent({

@@ -31,4 +31,6 @@ export default defineConfig({
   deps: { onlyBundle: ['vue-component-type-helpers'] },
   css: { minify: true, splitting: true, inject: true },
   minify: true,
+  // Short names between our own chunks, off by default since tsdown 0.23.11: 1% of the package.
+  outputOptions: { minifyInternalExports: true },
 })
