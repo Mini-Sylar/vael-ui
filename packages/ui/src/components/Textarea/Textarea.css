@@ -4,6 +4,8 @@
     position: relative;
     display: grid;
     grid-template-columns: auto 1fr auto;
+    /* Spare height (a set height, a stretching parent) goes to the text, not the empty bottom row. */
+    grid-template-rows: 1fr auto;
     grid-template-areas:
       'start textarea end'
       'bottom bottom bottom';

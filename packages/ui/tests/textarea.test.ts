@@ -118,3 +118,21 @@ test('Textarea: variant="ghost" drops the frame and keeps the red border when in
   expect(getComputedStyle(frame('ghost')).borderTopColor).toBe('rgba(0, 0, 0, 0)')
   expect(getComputedStyle(frame('bad')).borderTopColor).not.toBe('rgba(0, 0, 0, 0)')
 })
+
+test('a set height goes to the text, and the bottom slot keeps its own', async () => {
+  const boxOf = (container: Element) => {
+    const root = container.querySelector('.ui-textarea')!.getBoundingClientRect()
+    const text = container.querySelector('textarea')!.getBoundingClientRect()
+    return { root, text }
+  }
+  const bare = boxOf((await render(Textarea, { attrs: { style: 'height: 200px' } })).container)
+  expect(bare.root.height).toBe(200)
+  // Everything but the frame's border and top padding: the text runs to the bottom edge.
+  expect(bare.text.height).toBeGreaterThan(185)
+
+  const slots = { 'bottom-end': '<span style="height: 20px">12</span>' }
+  const { container } = await render(Textarea, { attrs: { style: 'height: 200px' }, slots })
+  const bottom = container.querySelector('.ui-textarea-bottom')!.getBoundingClientRect()
+  expect(bottom.height).toBeLessThan(30)
+  expect(bottom.bottom).toBeGreaterThan(boxOf(container).root.bottom - 12)
+})

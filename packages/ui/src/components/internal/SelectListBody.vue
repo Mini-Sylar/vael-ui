@@ -318,7 +318,11 @@ defineSlots<{
 const listEl = useTemplateRef<HTMLElement>('listEl')
 const indicatorEl = useTemplateRef<HTMLElement>('indicatorEl')
 
-// The highlight slides between options, Tabs-style; a long jump (typeahead, a search) lands at once.
+// The highlight slides between options, Tabs-style. The pointer slides it as far as the view goes;
+// from the keys or a search, a jump of more than 3 rows lands at once.
+let hovered = -1
+let byPointer = false
+const rowsInView = () => (listEl.value?.clientHeight ?? 0) / (indicatorEl.value?.offsetHeight || 1)
 const { style: indicatorStyle } = useTabIndicator(
   () => [props.highlight.current.value, props.items],
   {
@@ -327,7 +331,7 @@ const { style: indicatorStyle } = useTabIndicator(
     selector: '[role="option"][data-active]',
     scroller: true,
     matchCross: true,
-    maxGlide: 3,
+    maxGlide: () => (byPointer ? rowsInView() : 3),
     motion: () => props.motion,
     indicatorEl,
     position: 'translate',
@@ -342,7 +346,10 @@ watchPostEffect(() => {
   void virtualRows.value
   void props.items
   void props.sections
-  const id = `${props.listboxId}-opt-${props.highlight.current.value}`
+  const current = props.highlight.current.value
+  byPointer = hovered === current
+  hovered = -1
+  const id = `${props.listboxId}-opt-${current}`
   for (const row of list.querySelectorAll('[role="option"][data-active]'))
     if (row.id !== id) row.removeAttribute('data-active')
   list.querySelector(`[id="${id}"]`)?.setAttribute('data-active', 'true')
@@ -394,7 +401,9 @@ function rowAt(event: Event): number {
 }
 function onListMove(event: MouseEvent) {
   const index = rowAt(event)
-  if (index >= 0 && !props.items[index]?.disabled) emit('hover', index)
+  if (index < 0 || props.items[index]?.disabled) return
+  if (index !== props.highlight.current.value) hovered = index
+  emit('hover', index)
 }
 // A press on a row leaves focus where it is, on the trigger or the input.
 function onListDown(event: MouseEvent) {
