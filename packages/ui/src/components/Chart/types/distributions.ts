@@ -286,6 +286,8 @@ const histogram = family<HistogramConfig<any>>({
     return defineChart({
       marks: [
         rect(rows, {
+          // Its middle: what the pointer's nearest range is measured to.
+          x: (r: BinRow) => (edges[r.i]! + edges[r.i + 1]!) / 2,
           x1: (r: BinRow) => edges[r.i]!,
           x2: (r: BinRow) => edges[r.i + 1]!,
           y1: 'y1',

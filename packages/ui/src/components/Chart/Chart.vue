@@ -1433,8 +1433,9 @@ function place(points: readonly ChartPoint[]) {
     tx = f.x
     ty = f.y
   }
-  const go = (sp: Spring, v: number) =>
-    hover.shown && !still() && !follow ? sp.set(v) : sp.jump(v)
+  // Still fading out from the mark before it: it glides on from there.
+  const seen = hover.shown || (!!tip.value && Number(getComputedStyle(tip.value).opacity) > 0)
+  const go = (sp: Spring, v: number) => (seen && !still() && !follow ? sp.set(v) : sp.jump(v))
   go(hover.x, x)
   go(hover.w, w)
   go(hover.y, y)
@@ -1765,19 +1766,25 @@ function withAxes(d: ChartDefinition<any, any, any>) {
   return { ...d, scales: { ...scales, x: hide('x'), y: hide('y') } } as typeof d
 }
 
-const styled = (raw: ChartDefinition<any, any, any>, d = withAxes(raw)) =>
-  ({
-    // Bars across are read row by row, so the arrow keys step through the categories.
-    focus: fam.value
+const styled = (raw: ChartDefinition<any, any, any>, d = withAxes(raw)) => {
+  const focus =
+    (d as { focus?: unknown }).focus ??
+    (fam.value
       ? (fam.value.focus ?? 'nearest')
       : polar.value
         ? 'nearest'
-        : !props.definition && cfg.value.orientation === 'horizontal'
+        : // Bars across are read row by row, so the arrow keys step through the categories.
+          !props.definition && cfg.value.orientation === 'horizontal'
           ? 'group-y'
-          : 'group-x',
+          : 'group-x')
+  return {
+    // Read by column or row, the nearest one always answers: no dead gap between wide columns.
+    ...(typeof focus === 'string' && focus !== 'nearest' ? { maxFocusDistance: Infinity } : {}),
     ...d,
+    focus,
     theme: { ...THEME, ...(d as { theme?: Partial<ChartTheme> }).theme },
-  }) as ChartDefinition<any, any, any>
+  } as ChartDefinition<any, any, any>
+}
 
 // ---- The renderer TanStack mounts: it hands over each scene; Vue draws it, the springs move it.
 const renderer: ChartRenderer = {
