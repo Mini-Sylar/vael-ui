@@ -20,7 +20,7 @@
     "docs:dev": "pnpm --filter vael-ui --filter vapor-ui --filter docs --parallel dev",
     "docs:build": "pnpm build && pnpm --filter docs build",
     "docs:preview": "pnpm build && pnpm --filter docs preview",
-    "lint": "oxlint . && eslint .",
+    "lint": "oxlint . && eslint \"**/*.vue\" --concurrency 4",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "changeset": "changeset",
