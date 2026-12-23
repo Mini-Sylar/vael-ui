@@ -1,14 +1,14 @@
 import { onMounted, onScopeDispose, watch } from 'vue'
 import type { Ref, WatchSource } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
-import { animate, motionValue } from 'motion-v'
+import { createSpring } from 'vael-ui/motion'
 
 // The leading edge moves fast and the trailing edge follows a beat later, so
 // the bar stretches toward where it's going and settles, rather than
 // teleporting. Critically damped (no bounce): it follows a click or a
 // scroll, not a flick.
-const LEAD = { type: 'spring', bounce: 0, duration: 0.3 } as const
-const TRAIL = { type: 'spring', bounce: 0, duration: 0.5 } as const
+const LEAD = { response: 0.2 }
+const TRAIL = { response: 0.34 }
 
 /**
  * Drives an absolutely positioned indicator bar to the vertical extent of the
@@ -24,17 +24,16 @@ export function useGlidingIndicator(
   source: WatchSource,
   offsetX?: number,
 ): void {
-  const top = motionValue(0)
-  const bottom = motionValue(0)
   let placed = false
 
   const paint = () => {
     const el = indicator.value
     if (!el) return
-    el.style.transform = `translateY(${top.get()}px)`
-    el.style.height = `${Math.max(0, bottom.get() - top.get())}px`
+    el.style.transform = `translateY(${top.value}px)`
+    el.style.height = `${Math.max(0, bottom.value - top.value)}px`
   }
-  const unsubscribe = [top.on('change', paint), bottom.on('change', paint)]
+  const top = createSpring(0, LEAD, paint)
+  const bottom = createSpring(0, LEAD, paint)
 
   function update(): void {
     const box = container.value
@@ -86,14 +85,17 @@ export function useGlidingIndicator(
       }
       return
     }
-    const movingDown = nextTop > top.get()
-    animate(top, nextTop, movingDown ? TRAIL : LEAD)
-    animate(bottom, nextBottom, movingDown ? LEAD : TRAIL)
+    const movingDown = nextTop > top.value
+    top.set(nextTop, movingDown ? TRAIL : LEAD)
+    bottom.set(nextBottom, movingDown ? LEAD : TRAIL)
   }
 
   // Placed in the mount's own frame, so the first paint already has the bar.
   onMounted(update)
   watch(source, () => requestAnimationFrame(update), { flush: 'post' })
   useResizeObserver(container, () => requestAnimationFrame(update))
-  onScopeDispose(() => unsubscribe.forEach((stop) => stop()))
+  onScopeDispose(() => {
+    top.destroy()
+    bottom.destroy()
+  })
 }
