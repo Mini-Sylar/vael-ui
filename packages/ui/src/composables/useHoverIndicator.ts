@@ -37,6 +37,8 @@ export interface UseHoverIndicatorOptions {
   rendered?: boolean
   /** @internal Over a disabled row the highlight stays where it was, as over a group label, and glides on from there. */
   keepOnDisabled?: boolean
+  /** @internal What the highlight takes its corners from: the selected look a theme or `ui` shaped. */
+  shapeOf?: (row: HTMLElement) => Element | null | undefined
 }
 
 const MARK = 'data-indicated'
@@ -136,6 +138,9 @@ export function useHoverIndicator(
     current?.removeAttribute(MARK)
     current = el
     el?.setAttribute(MARK, id)
+    const shape = el && options.shapeOf?.(el)
+    const highlight = shape && indicatorOf()
+    if (highlight) highlight.style.borderRadius = getComputedStyle(shape).borderRadius
     fromKeyboard = keyboard
     if (el) start()
     indicator.update()

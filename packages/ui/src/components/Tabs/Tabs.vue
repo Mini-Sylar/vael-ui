@@ -158,6 +158,8 @@ const { style: hoverStyle } = useHoverIndicator(listEl, {
   scope: '[role="tablist"]',
   orientation: () => props.orientation ?? 'horizontal',
   indicatorEl: hoverEl,
+  // An underline has no box to copy: the tab's own.
+  shapeOf: (item) => listEl.value?.querySelector(':scope > .ui-tabs-indicator--background') ?? item,
   // A long row scrolls: both highlights follow it.
   scroller: true,
 })

@@ -204,6 +204,7 @@ const { style: hoverStyle } = useHoverIndicator(root, {
   itemSelector: '.ui-select-button-option',
   orientation: 'horizontal',
   indicatorEl: hoverEl,
+  shapeOf: (option) => indicatorEl.value ?? option,
 })
 const indicatorEl = useTemplateRef<HTMLElement>('indicatorEl')
 const indicatorMotion = useIndicatorMotion({
