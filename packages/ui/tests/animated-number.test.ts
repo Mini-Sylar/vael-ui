@@ -219,3 +219,26 @@ test('its reel of digits adds nothing to the scroll height around it', async () 
   const box = document.querySelector<HTMLElement>('.box')!
   expect(box.scrollHeight).toBe(box.clientHeight)
 })
+
+// Each used to make its own two, and a formatter is slow to create.
+test('50 numbers of one format share a formatter', async () => {
+  const create = vi.spyOn(Intl, 'NumberFormat')
+  try {
+    const screen = await render({
+      render: () =>
+        h(
+          'div',
+          Array.from({ length: 50 }, (_, i) =>
+            h(AnimatedNumber, { value: i, locale: 'en-GB', format: { minimumFractionDigits: 3 } }),
+          ),
+        ),
+    })
+    await nextTick()
+    // The formatter, and the one that lists its digits.
+    expect(create.mock.calls.length).toBeLessThanOrEqual(2)
+    const texts = screen.container.querySelectorAll('.ui-animated-number-text')
+    expect(texts[49]?.textContent).toBe('49.000')
+  } finally {
+    create.mockRestore()
+  }
+})

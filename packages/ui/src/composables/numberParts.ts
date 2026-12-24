@@ -8,11 +8,16 @@ export interface NumberPart {
   digit: number
 }
 
+const glyphsOf = new WeakMap<Intl.NumberFormat, string[]>()
 /** @internal The digits 0–9 in the formatter's numbering system. */
 export function digitGlyphs(formatter: Intl.NumberFormat): string[] {
+  const known = glyphsOf.get(formatter)
+  if (known) return known
   const { locale, numberingSystem } = formatter.resolvedOptions()
   const plain = new Intl.NumberFormat(locale, { numberingSystem, useGrouping: false })
-  return Array.from({ length: 10 }, (_, digit) => plain.format(digit))
+  const glyphs = Array.from({ length: 10 }, (_, digit) => plain.format(digit))
+  glyphsOf.set(formatter, glyphs)
+  return glyphs
 }
 
 /** @internal `value` formatted and split into keyed characters, so a changed digit keeps its element. */

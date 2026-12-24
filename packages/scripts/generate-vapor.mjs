@@ -98,6 +98,7 @@ const PER_BUILD_MODULES = new Set([
   'composables/buttonGroup',
   'composables/loaderType',
   'composables/numberParts',
+  'composables/cachedNumberFormat',
   'composables/useTextOverlay',
   'composables/watchResize',
   'motion/styleHolder',

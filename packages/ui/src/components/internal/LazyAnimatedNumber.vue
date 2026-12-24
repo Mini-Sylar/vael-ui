@@ -29,6 +29,7 @@ const load = () =>
 import '../AnimatedNumber/AnimatedNumber.css'
 import { computed, onMounted, shallowRef } from 'vue'
 import { validLocale } from '../../config'
+import { cachedNumberFormat } from '../../composables/cachedNumberFormat'
 
 const props = defineProps<{
   value: number
@@ -39,7 +40,7 @@ const props = defineProps<{
 }>()
 
 const text = computed(() =>
-  new Intl.NumberFormat(validLocale(props.locale), props.format).format(props.value),
+  cachedNumberFormat(validLocale(props.locale), props.format).format(props.value),
 )
 // Unset otherwise, so AnimatedNumber follows the nearest ConfigProvider.
 const rollMotion = computed(() => (props.rollIn ? { when: 'visible' as const } : undefined))

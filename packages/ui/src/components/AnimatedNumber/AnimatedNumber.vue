@@ -55,6 +55,7 @@ import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'
 import { validLocale, withProviderDefaults } from '../../config'
+import { cachedNumberFormat } from '../../composables/cachedNumberFormat'
 import { digitGlyphs, numberParts, visualOrder } from '../../composables/numberParts'
 import { useStateMotion } from '../../motion/useStateMotion'
 import type { AnimatedNumberMotion } from '../../motion/types'
@@ -116,24 +117,33 @@ if (waits)
   })
 onScopeDispose(() => viewer?.disconnect())
 
-const formatter = computed(() => new Intl.NumberFormat(validLocale(props.locale), props.format))
+const formatter = computed(() => cachedNumberFormat(validLocale(props.locale), props.format))
 const glyphs = computed(() => digitGlyphs(formatter.value))
 // A line each, drawn as one text by the reel.
 const reel = computed(() => glyphs.value.join('\n'))
 const text = computed(() => formatter.value.format(props.value))
 // From `dir`, matched with `:dir()`: reading the computed `direction` forced a style recalc per update.
+// The element is a plain variable: read as a ref, each number in the Vapor build rendered again
+// as it mounted, and TransitionGroup measured its digits.
+let el: HTMLElement | null = null
+const firstDir = typeof document === 'undefined' ? 'ltr' : document.documentElement.dir || 'ltr'
+const mountedDir = shallowRef(firstDir)
+onMounted(() => {
+  el = root.value
+  mountedDir.value = direction()
+})
 function direction(): string {
-  const el = root.value
-  if (!el) return typeof document === 'undefined' ? 'ltr' : document.documentElement.dir || 'ltr'
+  if (!el) return firstDir
   try {
     return el.matches(':dir(rtl)') ? 'rtl' : 'ltr'
   } catch {
     return el.closest('[dir]')?.getAttribute('dir') === 'rtl' ? 'rtl' : 'ltr'
   }
 }
-const parts = computed(() =>
-  visualOrder(numberParts(formatter.value, props.value, glyphs.value), direction()),
-)
+const parts = computed(() => {
+  void mountedDir.value
+  return visualOrder(numberParts(formatter.value, props.value, glyphs.value), direction())
+})
 
 const cx = useClassMerge()
 const themedUi = useThemedUi(
