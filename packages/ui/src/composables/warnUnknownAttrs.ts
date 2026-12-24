@@ -1,9 +1,10 @@
 // Dev only: a misspelled or missing prop falls through as an HTML attribute and does nothing.
 import { getCurrentInstance, onMounted, onUpdated, useAttrs } from 'vue'
 
-// Always fine: they mean the same on every element, or Vue or a child component consumes them.
+// Always fine: they mean the same on every element, or Vue or a child component consumes them. The
+// keyboard hints are here because a browser without a touch keyboard may not know them.
 const SAFE =
-  /^(class|style|id|key|ref|role|slot|part|is|title|lang|dir|tabindex|for|xmlns(:.*)?|on[A-Z].*|aria-.*|data-.*)$/
+  /^(class|style|id|key|ref|role|slot|part|is|title|lang|dir|tabindex|for|autocapitalize|autocorrect|enterkeyhint|inputmode|xmlns(:.*)?|on[A-Z].*|aria-.*|data-.*)$/
 
 const flat = (key: string) => key.replace(/-/g, '').toLowerCase()
 const warned = new Set<string>()

@@ -93,3 +93,11 @@ test('each component and attribute warns only once', async () => {
   await new Promise((r) => setTimeout(r, 50))
   expect(warns()).toHaveLength(1)
 })
+
+test('hints for a touch keyboard never warn, in browsers that do not know them either', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  await render(Input, {
+    attrs: { autocapitalize: 'none', autocorrect: 'off', enterkeyhint: 'go', inputmode: 'email' },
+  })
+  expect(warns()).toEqual([])
+})
