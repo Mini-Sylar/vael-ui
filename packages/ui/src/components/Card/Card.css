@@ -53,6 +53,14 @@
       border-color var(--ui-color-fade, var(--ui-duration-press)) ease,
       transform var(--ui-duration-press) var(--ui-ease-out);
   }
+  /* Safari: only while hovered or pressed, as Button's contents. */
+  @supports (font: -apple-system-body) {
+    .ui-card--interactive:not(:hover, :active) {
+      will-change: auto;
+      position: relative;
+      isolation: isolate;
+    }
+  }
   @media (hover: hover) and (pointer: fine) {
     .ui-card--interactive:hover {
       border-color: var(--ui-text-muted);

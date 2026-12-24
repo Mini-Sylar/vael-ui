@@ -39,6 +39,12 @@
     /* Own layer, so the press can't shift the dot at fractional zoom (e.g. Windows scaling). */
     will-change: transform;
   }
+  /* Safari: only while hovered or pressed, as Button's contents. */
+  @supports (font: -apple-system-body) {
+    .ui-radio:not(:hover, :active) .ui-radio-control {
+      will-change: auto;
+    }
+  }
   .ui-radio-input:active:not(:disabled) + .ui-radio-control {
     --ui-press-timing: var(--ui-duration-press) var(--ui-ease-out);
     scale: 0.94;

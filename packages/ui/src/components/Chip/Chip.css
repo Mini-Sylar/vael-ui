@@ -36,6 +36,13 @@
     will-change: transform;
     transition: transform var(--ui-duration-press) var(--ui-ease-out);
   }
+  /* Safari: only while hovered or pressed, as Button's contents. */
+  @supports (font: -apple-system-body) {
+    .ui-chip-remove:not(:hover, :active) {
+      will-change: auto;
+      isolation: isolate;
+    }
+  }
   .ui-chip-remove::before {
     content: '';
     position: absolute;

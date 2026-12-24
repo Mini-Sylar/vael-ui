@@ -333,6 +333,15 @@
     will-change: transform;
     transition: scale var(--ui-press-timing);
   }
+  /* Safari: only while hovered or pressed. A layer per control made fast-scrolled lists show blank. */
+  @supports (font: -apple-system-body) {
+    .ui-button:not(:hover, :active) > .ui-button-inner {
+      will-change: auto;
+      /* What the layer gave: absolute children stay inside, a negative z-index too. */
+      position: relative;
+      isolation: isolate;
+    }
+  }
   /* `truncate` (or overflow + text-overflow) on the button reaches the label. */
   .ui-button-inner,
   .ui-button-content,
@@ -577,6 +586,12 @@
     display: inline-flex;
     pointer-events: none;
     will-change: transform;
+  }
+  /* Safari: only while hovered or pressed, as Button's contents. */
+  @supports (font: -apple-system-body) {
+    .ui-button-badge-wrapper:not(:hover, :active) > .ui-button-badge {
+      will-change: auto;
+    }
   }
 
   .ui-button-badge[data-placement='top-start'] {

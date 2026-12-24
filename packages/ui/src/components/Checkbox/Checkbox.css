@@ -50,6 +50,12 @@
     /* Own layer, so the press can't shift the tick at fractional zoom (e.g. Windows scaling). */
     will-change: transform;
   }
+  /* Safari: only while hovered or pressed, as Button's contents. */
+  @supports (font: -apple-system-body) {
+    .ui-checkbox:not(:hover, :active) .ui-checkbox-box {
+      will-change: auto;
+    }
+  }
   .ui-checkbox-input:active:not(:disabled, [aria-readonly='true']) + .ui-checkbox-box {
     --ui-press-timing: var(--ui-duration-press) var(--ui-ease-out);
     scale: 0.94;

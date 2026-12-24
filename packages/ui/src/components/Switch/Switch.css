@@ -70,6 +70,12 @@
     /* Own layer, so the press can't shift the thumb at fractional zoom (e.g. Windows scaling). */
     will-change: transform;
   }
+  /* Safari: only while hovered or pressed, as Button's contents. */
+  @supports (font: -apple-system-body) {
+    .ui-switch:not(:hover, :active, [data-dragging]) .ui-switch-thumb {
+      will-change: auto;
+    }
+  }
   /* Dragged, the thumb tracks the pointer with no lag; it eases home on release. */
   .ui-switch[data-dragging] .ui-switch-thumb {
     transition: scale var(--ui-duration-press) var(--ui-ease-out);
