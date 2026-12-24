@@ -106,15 +106,3 @@ function sampleSpring(
     arrival: Math.round((arrival < 0 ? t : arrival) * 1000),
   }
 }
-
-/** @internal The motion tokens that put drawers, toasts and numbers on one spring. Crossfades keep their own timing. */
-export function springTokens(spring: IndicatorSpring): Record<`--ui-${string}`, string> {
-  const { easing, duration } = springEasing(spring)
-  const tokens: Record<`--ui-${string}`, string> = {}
-  // Each easing, then its duration; `pop` keeps its own duration.
-  for (const name of ['drawer', 'toast', 'pop', 'number', 'spring']) {
-    tokens[`--ui-ease-${name}`] = easing
-    if (name !== 'pop') tokens[`--ui-duration-${name}`] = `${duration}ms`
-  }
-  return tokens
-}

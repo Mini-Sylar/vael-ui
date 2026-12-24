@@ -61,7 +61,8 @@ import type { UiDefaults } from '../../config'
 import type { LoaderSource } from '../../composables/loaderType'
 import type { IndicatorMode } from '../../composables/useTabIndicator'
 import { smoothSprings } from '../../motion/smooth'
-import { springOf, springTokens } from '../../motion/springEasing'
+import { springOf } from '../../motion/springEasing'
+import { springTokens } from '../../motion/springTokens'
 import type { MotionOptions } from '../../motion/springEasing'
 import {
   isMotionStyle,

@@ -4,7 +4,8 @@ import { render } from 'vitest-browser-vue'
 import { h, nextTick, shallowRef } from 'vue'
 import ConfigProvider from '../src/components/ConfigProvider/ConfigProvider.vue'
 import Badge from '../src/components/Badge/Badge.vue'
-import { springEasing, springTokens } from '../src/motion/springEasing'
+import { springEasing } from '../src/motion/springEasing'
+import { springTokens } from '../src/motion/springTokens'
 import { stepSpring } from '../src/motion/useSpringValue'
 
 test('springEasing turns a spring into a linear() curve and its settle time', () => {

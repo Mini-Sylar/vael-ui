@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test } from 'vitest'
 import { easedProgress, smooth, smoothSprings, WEBKIT } from '../src/motion/smooth'
 import { mixer, stopsOf, wipe } from '../src/motion/smoothSpring'
 import { springEasing } from '../src/motion/springEasing'
+import { firstPaintEasing } from '../src/motion/springTokens'
 
 afterEach(() => document.body.replaceChildren())
 const box = (style = '') => {
@@ -26,6 +27,33 @@ describe('stops', () => {
       [0.4, 0.5],
       [1, 1],
     ])
+  })
+})
+
+// A server-rendered entrance plays before our code: Safari needs a plain curve there.
+describe('a first paint', () => {
+  test.each([
+    { damping: 1, response: 0.32 },
+    'snappy',
+    'smooth',
+    'gentle',
+    { damping: 1, response: 0.8 },
+  ] as const)('%o looks the same as a plain curve', (spring) => {
+    const exact = springEasing(spring)
+    const paint = firstPaintEasing(spring)
+    expect(paint.easing).toMatch(/^cubic-bezier/)
+    const shown = (timing: typeof exact, at: number) => {
+      const el = box()
+      const run = el.animate({ opacity: [0, 1] }, timing)
+      run.pause()
+      run.currentTime = at
+      return Number(getComputedStyle(el).opacity)
+    }
+    for (let at = 0; at < exact.duration; at += 20)
+      expect(Math.abs(shown(paint, at) - shown(exact, at))).toBeLessThan(0.016)
+  })
+  test('a bouncy one keeps its bounce', () => {
+    expect(firstPaintEasing('bouncy')).toEqual(springEasing('bouncy'))
   })
 })
 

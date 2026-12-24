@@ -39,6 +39,7 @@ const PER_BUILD_MODULES = new Set([
   'composables/warmFirst',
   'components/internal/statusIcons',
   'motion/ids',
+  'motion/springTokens',
   'themeParts',
   'themeExtras',
   'themeExtrasLazy',

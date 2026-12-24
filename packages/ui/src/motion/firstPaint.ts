@@ -1,6 +1,6 @@
 // v-animate on the server: an element's first appearance as CSS, so it plays with the first paint
 // and no script (plan 008 §15). The same on server and client: no measuring, no randomness.
-import { springEasing } from './springEasing'
+import { firstPaintEasing } from './springTokens'
 import { DEFAULT_SPRING } from './springNames'
 import type { Spring, TargetMotion } from './types'
 import { cssDuration, cssEasing } from './ease'
@@ -53,13 +53,13 @@ export function firstPaint(motion: TargetMotion): Record<string, unknown> | unde
       }
     : motion.spring
       ? (({ duration, easing }) => ({ duration: `${Math.round(duration)}ms`, easing }))(
-          springEasing(motion.spring as Spring),
+          firstPaintEasing(motion.spring as Spring),
         )
       : // The app's spring: ConfigProvider sets these tokens from its own, in its scope.
         (({ duration, easing }) => ({
           duration: `var(--ui-duration-spring, ${Math.round(duration)}ms)`,
           easing: `var(--ui-ease-spring, ${easing})`,
-        }))(springEasing(DEFAULT_SPRING))
+        }))(firstPaintEasing(DEFAULT_SPRING))
   // A stagger by number reads the element's own `--i` (set it with v-for's index).
   const stagger =
     typeof motion.stagger === 'number'

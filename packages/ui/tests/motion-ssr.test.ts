@@ -7,7 +7,7 @@ import type { SSRContext } from 'vue/server-renderer'
 import { afterEach, expect, test, vi } from 'vitest'
 import ConfigProvider from '../src/components/ConfigProvider/ConfigProvider.vue'
 import Dialog from '../src/components/Dialog/Dialog.vue'
-import { springEasing } from '../src/motion/springEasing'
+import { firstPaintEasing } from '../src/motion/springTokens'
 import { vAnimate } from '../src/motion/vAnimate'
 import { useMotion } from '../src/motion/useMotion'
 
@@ -221,7 +221,7 @@ test("server first paint rides the provider's spring, and stays still with motio
   }
   const springy = (await served({ spring: slow })).querySelector<HTMLElement>('.spring-card')!
   expect(getComputedStyle(springy).animationDuration).toBe(
-    `${Math.round(springEasing(slow).duration) / 1000}s`,
+    `${Math.round(firstPaintEasing(slow).duration) / 1000}s`,
   )
   // Off: neither the app's spring nor a timing of its own moves it.
   const still = await served(false)
