@@ -2,6 +2,7 @@
 // scrubbed along a gesture, back to their own look as it closes. Played with the Web Animations
 // API from what's on screen, so any property works and an interruption carries on. Loaded only
 // when `linked` is set.
+import { smooth } from './smooth'
 import { onScopeDispose, watch } from 'vue'
 import type { ComputedRef } from 'vue'
 import { prefersReducedMotion } from '../composables/dom'
@@ -42,7 +43,7 @@ function animate(el: Element, frames: Keyframe[], options: KeyframeAnimationOpti
     ),
   )
   const has = (group: Keyframe[]) => group.some((f) => Object.keys(f).some((k) => k !== 'offset'))
-  return groups.filter(has).map((group) => el.animate(group, { id: ID, ...options }))
+  return groups.filter(has).map((group) => smooth(el.animate(group, { id: ID, ...options })))
 }
 
 function frameOf(el: Element, values: MotionValues | undefined): Keyframe {

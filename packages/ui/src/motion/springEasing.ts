@@ -22,6 +22,8 @@ export const FLING_SPRING: IndicatorSpring = { damping: 1, response: 0.4 }
 const MAX_SECONDS = 30
 
 const cache = new Map<string, { easing: string; duration: number; arrival: number }>()
+/** @internal The curves compiled so far. */
+export const springCurves = (): string[] => [...cache.values()].map(({ easing }) => easing)
 
 // Settled once it's within this share of the distance and has all but stopped.
 const SETTLED = 0.005

@@ -1,0 +1,185 @@
+// Safari plays linear() on the page's thread: a spring becomes keyframes there, and must look the same.
+import { afterEach, describe, expect, test } from 'vitest'
+import { easedProgress, smooth, smoothSprings, WEBKIT } from '../src/motion/smooth'
+import { mixer, stopsOf, wipe } from '../src/motion/smoothSpring'
+import { springEasing } from '../src/motion/springEasing'
+
+afterEach(() => document.body.replaceChildren())
+const box = (style = '') => {
+  const el = document.createElement('div')
+  el.style.cssText = `width: 50px; height: 50px; ${style}`
+  document.body.append(el)
+  return el
+}
+
+describe('stops', () => {
+  test('points with no place of their own sit evenly between those that have', () => {
+    expect(stopsOf('linear(0, 0.5, 0.8 80%, 1)')).toEqual([
+      [0, 0],
+      [0.4, 0.5],
+      [0.8, 0.8],
+      [1, 1],
+    ])
+    expect(stopsOf('linear(0 0%, 0.5 20% 40%, 1 100%)')).toEqual([
+      [0, 0],
+      [0.2, 0.5],
+      [0.4, 0.5],
+      [1, 1],
+    ])
+  })
+})
+
+describe('mixing', () => {
+  test.each([
+    ['translate', '100px 0px', '0px 20px', '50px 10px'],
+    ['translate', 'none', '100px', '50px 0px'],
+    ['translate', '0px 100%', '0px 0px', '0px 50%'],
+    ['scale', '0.5', 'none', '0.75 0.75'],
+    ['rotate', 'none', '-90deg', '-45deg'],
+    ['opacity', '0', '1', '0.5'],
+    ['filter', 'blur(4px)', 'none', 'blur(2px)'],
+    ['transform', 'translate(10px, 4px) scale(2, 3)', 'none', 'translate(5px, 2px) scale(1.5, 2)'],
+  ])('%s from %s to %s', (prop, from, to, half) => {
+    expect(mixer(prop, from, to)!(0.5)).toBe(half)
+  })
+  test('what is not written alike is left to the browser', () => {
+    expect(mixer('translate', '10px 0px', '50% 0px')).toBeUndefined()
+    expect(mixer('transform', 'matrix(1, 0, 0, 1, 5, 5)', 'none')).toBeUndefined()
+    expect(mixer('filter', 'brightness(2)', 'none')).toBeUndefined()
+  })
+  test('a fade never overshoots', () => {
+    expect(mixer('opacity', '0', '1')!(1.1)).toBe('1')
+  })
+})
+
+describe.runIf(WEBKIT)("in Safari's engine", () => {
+  const { easing } = springEasing({ damping: 0.6, response: 0.4 })
+  const at = (el: Element, time: number, run: Animation) => {
+    run.currentTime = time
+    const { translate, scale, opacity } = getComputedStyle(el)
+    return [...translate.split(' '), ...scale.split(' '), opacity].map(
+      (n) => Number.parseFloat(n) || 0,
+    )
+  }
+  test.each([
+    [
+      'both ends said',
+      [
+        { translate: '200px 0px', scale: '0.5' },
+        { translate: '0px 0px', scale: '1' },
+      ],
+    ],
+    ['its own look as the end', [{ translate: '200px 0px', opacity: 0 }, {}]],
+    ['one frame, at the end', [{ translate: '200px 0px', offset: 1 }]],
+  ])('%s: the same look all the way', async (_, frames) => {
+    await smoothSprings()
+    const timing = { duration: 1000, easing, fill: 'both' as const }
+    const [a, b] = [box('opacity: 0.8'), box('opacity: 0.8')]
+    const plain = a.animate(frames, timing)
+    const run = smooth(b.animate(frames, timing))
+    plain.pause()
+    run.pause()
+    await Promise.resolve()
+    expect(run.effect!.getTiming().easing).toBe('linear')
+    for (const time of [0, 90, 210, 333, 500, 800, 999]) {
+      const [want, got] = [at(a, time, plain), at(b, time, run)]
+      got.forEach((n, i) => expect(Math.abs(n - want[i]!)).toBeLessThan(0.1))
+      const eased = plain.effect!.getComputedTiming().progress!
+      expect(Math.abs(easedProgress(run) - eased)).toBeLessThan(0.002)
+    }
+  })
+
+  test('added onto another run, what it leaves out adds nothing', async () => {
+    await smoothSprings()
+    const el = box('translate: 40px 0px')
+    const run = el.animate([{}, { translate: '0px 100px' }], {
+      duration: 1000,
+      easing,
+      fill: 'both',
+      composite: 'add',
+    })
+    run.pause()
+    smooth(run)
+    await Promise.resolve()
+    expect(run.effect!.getTiming().easing).toBe('linear')
+    expect(getComputedStyle(el).translate).toBe('40px')
+  })
+
+  test('a CSS transition on a spring plays its points, and still turns back from where it is', async () => {
+    await smoothSprings()
+    const el = box(`transition: translate 400ms ${easing}`)
+    void el.offsetWidth
+    el.style.translate = '200px'
+    await expect
+      .poll(() => el.getAnimations()[0]?.effect?.getTiming().easing, { interval: 5 })
+      .toBe('linear')
+    await new Promise((go) => setTimeout(go, 60))
+    const from = Number.parseFloat(getComputedStyle(el).translate)
+    el.style.translate = ''
+    const after = Number.parseFloat(getComputedStyle(el).translate)
+    expect(Math.abs(after - from)).toBeLessThan(25)
+    await Promise.all(el.getAnimations().map((run) => run.finished))
+    expect(getComputedStyle(el).translate).toBe('none')
+  })
+
+  test('a wipe leaves its own styles as they were', () => {
+    const el = box('opacity: 0.4; transition: scale 1s')
+    const before = el.style.cssText
+    wipe([[el, { opacity: 0, scale: '0.6' }]])
+    expect(el.style.cssText).toBe(before)
+    expect(el.getAnimations()).toHaveLength(0)
+  })
+
+  // Safari draws a move added onto `translate: none` at twice its distance.
+  describe('a move added onto the element', () => {
+    const slide = (el: Element, duration = 60) =>
+      smooth(
+        el.animate([{ translate: '0px 100px' }, { translate: '0px 0px' }], {
+          duration,
+          easing,
+          composite: 'add',
+        }),
+      )
+    const base = (el: Element) => {
+      const runs = el.getAnimations().map((run) => [run, run.effect] as const)
+      for (const [run] of runs) run.effect = null
+      const { translate } = getComputedStyle(el)
+      for (const [run, effect] of runs) run.effect = effect
+      return translate
+    }
+    test('has a place under it while it runs, and none after', async () => {
+      await smoothSprings()
+      const el = box()
+      const runs = [slide(el), slide(el, 120)]
+      await Promise.resolve()
+      expect(base(el)).not.toBe('none')
+      await runs[0]!.finished
+      expect(base(el)).not.toBe('none')
+      await runs[1]!.finished
+      await expect.poll(() => getComputedStyle(el).translate).toBe('none')
+      expect(el.getAttributeNames()).toEqual(['style'])
+    })
+    test("the element's own offset wins", async () => {
+      await smoothSprings()
+      const el = box('translate: 0 10px')
+      slide(el)
+      await Promise.resolve()
+      expect(base(el)).toBe('0px 10px')
+    })
+    test('a transition under it is not started over, and hands over as it ends', async () => {
+      await smoothSprings()
+      const el = box('translate: 50px 0px')
+      void getComputedStyle(el).translate
+      el.style.transition = 'translate 50ms'
+      el.style.translate = ''
+      const [enter] = el.getAnimations()
+      const run = slide(el, 300)
+      await Promise.resolve()
+      expect(el.hasAttribute('data-ui-added')).toBe(false)
+      await enter!.finished
+      await expect.poll(() => el.hasAttribute('data-ui-added')).toBe(true)
+      run.cancel()
+      await expect.poll(() => el.hasAttribute('data-ui-added')).toBe(false)
+    })
+  })
+})

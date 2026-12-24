@@ -1,6 +1,7 @@
 // The CSS engine: static motion (values, springs, per-value timing, stagger, `after` chains) played
 // by the browser's own transitions. JS writes inline styles and waits; nothing is !important, which
 // would keep a close off the compositor. Hooks, steps and keyframe arrays go to the runtime.
+import { smoothSprings, wipe } from './smooth'
 import { cssDuration, cssEasing } from './ease'
 import { nextTick } from 'vue'
 import { pageHidden, prefersReducedMotion } from '../composables/dom'
@@ -342,7 +343,9 @@ function bringIn(
 }
 
 interface Starting {
-  el: Element
+  el: HTMLElement
+  /** It shows, and starts over from these. */
+  over?: MotionValues
   hold: () => () => void
   until?: Promise<unknown>
   /** Let go: what's playing on it now. */
@@ -361,6 +364,8 @@ export function together(run: () => unknown): void {
   }
 }
 function begin(all: Starting[]) {
+  void smoothSprings()?.catch(() => {})
+  wipe(all.flatMap(({ el, over }) => (over ? [[el, over]] : [])))
   const gos = all.map((each) => each.hold())
   // A style read, not offsetWidth: SVG elements have none, and the start look never applied.
   for (const { el } of all) void getComputedStyle(el).opacity
@@ -417,6 +422,7 @@ async function appearOnce(
     // and once loaded it plays at once.
     const wait = again || runtimeLoaded ? undefined : holdUnseen(el)
     const runtime = runtimeLoaded ?? (runtimeLoaded = await loading(import('./engine')))
+    if (again) wipe([[el, values]])
     const timed = runtime.resolveTiming(el, own, spring)
     started(el, delayMs)
     const played = runtime.playValues(el, values, {
@@ -429,7 +435,9 @@ async function appearOnce(
   }
   const start = bringIn(el, values, timing(el, own, spring, travel(values)), spring, delayMs, again)
   const running = await new Promise<Animation[]>((begun) =>
-    together(() => gathering!.push({ el, hold: start, until, begun })),
+    together(() =>
+      gathering!.push({ el, over: again ? values : undefined, hold: start, until, begun }),
+    ),
   )
   started(el, delayMs)
   await settle(el, running)
@@ -505,6 +513,7 @@ export function createCssEngine(host: RunnerHost, fallback: () => Promise<Runner
       return
     }
     const id = begin('entering')
+    void smoothSprings()?.catch(() => {})
     enteringEl = el
     const finish = () => {
       if (id !== generation) return

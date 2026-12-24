@@ -60,6 +60,7 @@ import { defaultsKey, validLocale } from '../../config'
 import type { UiDefaults } from '../../config'
 import type { LoaderSource } from '../../composables/loaderType'
 import type { IndicatorMode } from '../../composables/useTabIndicator'
+import { smoothSprings } from '../../motion/smooth'
 import { springOf, springTokens } from '../../motion/springEasing'
 import type { MotionOptions } from '../../motion/springEasing'
 import {
@@ -246,6 +247,8 @@ const DURATION_TOKENS = [
   'spring',
 ]
 // The spring's tokens land after the theme and before motion-off, which zeroes durations last.
+// Safari: the drawers and toasts on it, too.
+watchEffect(() => spring.value && void smoothSprings()?.catch(() => {}))
 const springCss = computed(() => {
   if (!spring.value) return ''
   const tokens = Object.entries(springTokens(spring.value))

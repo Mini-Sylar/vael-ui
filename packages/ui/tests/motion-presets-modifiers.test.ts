@@ -5,6 +5,7 @@ import { render } from 'vitest-browser-vue'
 import { h, shallowRef, withDirectives } from 'vue'
 import type { DirectiveArguments } from 'vue'
 import ConfigProvider from '../src/components/ConfigProvider/ConfigProvider.vue'
+import { WEBKIT } from '../src/motion/smooth'
 import { SPRINGS, springEasing } from '../src/motion/springEasing'
 import { vAnimate } from '../src/motion/vAnimate'
 import { catchAnimations, holdAtStart, runsOn, timingsOf } from './utils/startedAnimations'
@@ -64,7 +65,15 @@ test('v-animate.pop.bouncy grows in on the bouncy spring', async () => {
       .map((stop) => parseFloat(stop))
   // Safari reads its stops back to two decimals.
   const same = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]!) < 0.006)
-  expect(curves.some((c) => same(head(c), head(bouncy)))).toBe(true)
+  // Safari gets the spring's own points as keyframes once it runs (smooth.ts).
+  const points = document
+    .querySelector('.pop')!
+    .getAnimations()
+    .map((run) => (run.effect as KeyframeEffect).getKeyframes().length)
+  expect(
+    curves.some((c) => same(head(c), head(bouncy))) ||
+      (WEBKIT && points.includes(bouncy.split(',').length)),
+  ).toBe(true)
 })
 
 test('the value tunes the picked entrance: its looks merge, its timing replaces', async () => {

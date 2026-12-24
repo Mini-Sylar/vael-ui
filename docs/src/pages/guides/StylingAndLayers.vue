@@ -402,7 +402,7 @@ const motionRows = computed<TokenRow[]>(() => [
   },
   {
     name: '--ui-ease-press-release',
-    value: 'linear(…)',
+    value: 'cubic-bezier(0.27, 0.41, 0.06, 1.15)',
     description: t('stylingLayers.rows.easePressRelease'),
   },
   {

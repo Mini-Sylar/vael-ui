@@ -2,6 +2,7 @@
 // while it's on; plain values held while it's on. Never writes `transition`, so the component's own transitions keep working underneath.
 // Loaded only when a component's states are customised (useStateMotion), with the listeners for
 // hover, press and focus.
+import { smooth } from './smooth'
 import { cssDuration, cssEasing } from './ease'
 import { effectScope, onScopeDispose, shallowReactive, shallowRef, watch } from 'vue'
 import { prefersReducedMotion } from '../composables/dom'
@@ -111,8 +112,8 @@ const styleOf = (t: Target) =>
   'host' in t ? getComputedStyle(t.host, t.pseudo) : getComputedStyle(t)
 const animateOn = (t: Target, frames: Keyframe[], options: KeyframeAnimationOptions) =>
   'host' in t
-    ? t.host.animate(frames, { ...options, pseudoElement: t.pseudo })
-    : t.animate(frames, options)
+    ? smooth(t.host.animate(frames, { ...options, pseudoElement: t.pseudo }))
+    : smooth(t.animate(frames, options))
 /** An element and the pseudo-elements it has played on. */
 const withPseudos = (el: HTMLElement): Target[] => [el, ...Object.values(pseudos.get(el) ?? {})]
 /** The element's values, then each pseudo-element's. */

@@ -1,3 +1,4 @@
+import { smooth } from '../motion/smooth'
 import { computed, isRef, nextTick, onScopeDispose, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import { motionOffAt } from '../motion/styleHolder'
@@ -511,7 +512,7 @@ function useAxis(model: Ref<number>, options: UseResizableOptions = {}): UseResi
       const shift = placed || moving ? edge(was) - edge(now) : 0
       if (Math.abs(shift) > 0.5) {
         const translate = [h ? `${shift}px 0px` : `0px ${shift}px`, '0px 0px']
-        glides.push(el.animate({ translate }, { ...timing, composite: 'add' }))
+        glides.push(smooth(el.animate({ translate }, { ...timing, composite: 'add' })))
       }
     })
   }

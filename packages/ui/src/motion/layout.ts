@@ -1,6 +1,7 @@
 // Layout motion, a transform from where an element was to where it is now (FLIP: the compositor's).
 // `layoutId`: elements sharing one are one element moving between places; the newcomer starts at
 // the box of the one that just left. `layout`: the element slides to wherever layout puts it.
+import { easedProgress, smooth } from './smooth'
 import { onBeforeUpdate } from 'vue'
 import type { ComponentInternalInstance } from 'vue'
 import { pageHidden, prefersReducedMotion } from '../composables/dom'
@@ -332,7 +333,7 @@ function slide(
         { transformOrigin: '0 0', transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` },
         { transformOrigin: '0 0', transform: 'none' },
       ]
-  const run = el.animate(frames, { id: LAYOUT_ID, duration, easing, ...delayOf(timing) })
+  const run = smooth(el.animate(frames, { id: LAYOUT_ID, duration, easing, ...delayOf(timing) }))
   void track(run.finished.catch(() => {}))
   return run
 }
@@ -448,7 +449,7 @@ function shownBy(runs: Animation[]): Point {
   return runs.reduce(
     (sum, run) => {
       const start = offsets.get(run)
-      const progress = run.effect?.getComputedTiming().progress ?? 1
+      const progress = easedProgress(run)
       const o = start
         ? { x: start.x * (1 - progress), y: start.y * (1 - progress) }
         : { x: 0, y: 0 }
@@ -463,13 +464,15 @@ function slideBy(el: Element, offset: Point, timing: MotionTiming) {
   if (pageHidden()) return movedOf.get(el)?.()
   if (Math.abs(offset.x) < 0.5 && Math.abs(offset.y) < 0.5) return
   const { duration, easing } = resolveTiming(el, timing, undefined, Math.hypot(offset.x, offset.y))
-  const run = el.animate([{ translate: `${offset.x}px ${offset.y}px` }, { translate: '0px 0px' }], {
-    id: LAYOUT_ID,
-    duration,
-    easing,
-    composite: 'add',
-    ...delayOf(timing),
-  })
+  const run = smooth(
+    el.animate([{ translate: `${offset.x}px ${offset.y}px` }, { translate: '0px 0px' }], {
+      id: LAYOUT_ID,
+      duration,
+      easing,
+      composite: 'add',
+      ...delayOf(timing),
+    }),
+  )
   offsets.set(run, offset)
   void track(run.finished.catch(() => {}))
   // Interrupted by the next move: only the last one counts.
@@ -716,10 +719,12 @@ function closeGap(place: LeavingPlace, box: HTMLElement | null) {
     const x = was.left - now.left
     const y = was.top - now.top
     if (Math.abs(x) < 0.5 && Math.abs(y) < 0.5) continue
-    const run = el.animate([{ translate: `${x}px ${y}px` }, { translate: '0px 0px' }], {
-      ...timing,
-      composite: 'add',
-    })
+    const run = smooth(
+      el.animate([{ translate: `${x}px ${y}px` }, { translate: '0px 0px' }], {
+        ...timing,
+        composite: 'add',
+      }),
+    )
     void track(run.finished.catch(() => {}))
   }
 }
@@ -892,7 +897,9 @@ export function leaveInPlace(
     el.style.setProperty('transition', 'none')
     // From the look it had, not its resting one, and on before it's measured: a turn or a scale
     // moves the box's corner.
-    for (const [prop, value] of Object.entries(place.look ?? {})) el.style.setProperty(prop, value)
+    // (`none` as a place, not nothing: Safari doubles a move added onto nothing.)
+    for (const [prop, value] of Object.entries(place.look ?? {}))
+      el.style.setProperty(prop, prop === 'translate' && value === 'none' ? '0px 0px' : value)
     el.setAttribute('aria-hidden', 'true')
     if (el instanceof HTMLElement) el.inert = true
     // In a box that follows its size, it leaves inside it: the box shrinks over it, not past it.
@@ -956,19 +963,23 @@ export function leaveInPlace(
       const { duration, easing } = carried ? springEasing(resolved.spring!, carried) : resolved
       // A timed group is one value: its axis, onto the first group's.
       if (added)
-        return el.animate([{ translate: '0px 0px' }, { translate: split!.added }], {
+        return smooth(
+          el.animate([{ translate: '0px 0px' }, { translate: split!.added }], {
+            duration,
+            easing,
+            delay: group.delay * 1000,
+            fill: 'forwards',
+            composite: 'add',
+          }),
+        ).finished
+      return smooth(
+        el.animate([{ ...frame, offset: 1 }], {
           duration,
           easing,
           delay: group.delay * 1000,
           fill: 'forwards',
-          composite: 'add',
-        }).finished
-      return el.animate([{ ...frame, offset: 1 }], {
-        duration,
-        easing,
-        delay: group.delay * 1000,
-        fill: 'forwards',
-      }).finished
+        }),
+      ).finished
     })
     void track(Promise.all(runs).then(gone, gone))
   }

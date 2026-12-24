@@ -29,7 +29,8 @@ function entrance() {
     .map((a) => {
       const target = (a.effect as KeyframeEffect).target as Element
       const timing = a.effect!.getTiming()
-      const [from, to] = (a.effect as KeyframeEffect).getKeyframes()
+      const frames = (a.effect as KeyframeEffect).getKeyframes()
+      const [from, to] = [frames[0], frames.at(-1)]
       const property = a.transitionProperty
       const key = property.replace(/-(\w)/g, (_, c: string) => c.toUpperCase())
       // A sub-pixel re-measure (the row highlight) moves nothing you can see.
@@ -39,9 +40,11 @@ function entrance() {
       return [
         target.classList[0],
         property,
-        `${String(from![key])} → ${String(to![key])}`,
+        // A spring's points end on 0px where the plain transition says none.
+        `${String(from![key])} → ${String(to![key]).replace(/^0px$/, 'none')}`,
         `${String(timing.duration)}ms +${timing.delay}ms`,
-        String(timing.easing).slice(0, 40),
+        // Safari gets a spring's own points as keyframes once it runs (smooth.ts).
+        frames.length > 2 ? SPRING : String(timing.easing).slice(0, 40),
       ].join(' | ')
     })
     .filter(Boolean)

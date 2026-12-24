@@ -503,11 +503,12 @@ test('Button: pressing goes down on the press curve; letting go rises on the rel
   const button = screen.getByTestId('b').element() as HTMLElement
   const timing = () =>
     getComputedStyle(button.querySelector('.ui-button-inner')!).transitionTimingFunction
-  expect(timing()).toContain('linear(')
+  const release = timing()
   button.focus()
   await userEvent.keyboard('{ >}')
-  expect(timing()).not.toContain('linear(')
+  expect(timing()).not.toBe(release)
   await userEvent.keyboard('{/ }')
+  await vi.waitFor(() => expect(timing()).toBe(release))
 })
 
 test('Button: as="a" is not underlined; the link variant still underlines on hover', async () => {

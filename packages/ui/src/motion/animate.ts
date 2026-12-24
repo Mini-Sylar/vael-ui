@@ -4,12 +4,17 @@ import './timing.css'
 import { getCurrentScope, onScopeDispose, shallowRef } from 'vue'
 import type { ComponentPublicInstance, ShallowRef } from 'vue'
 import { refElement } from './presence'
+import { smoothSprings } from './smooth'
 import { loading } from './styleKey'
 import type { AnimateOptions, MotionValues } from './types'
 import { motionWarn } from './warn'
 
 let player: Promise<typeof import('./animatePlay')> | undefined
-const loadPlayer = () => (player ??= loading(import('./animatePlay')))
+// In Safari with what smooths its springs, so the first one is, too.
+const loadPlayer = () =>
+  (player ??= loading(
+    Promise.all([import('./animatePlay'), smoothSprings()?.catch(() => {})]).then(([kit]) => kit),
+  ))
 
 /** What `animate()` animates: an element, a component, several, or a selector. */
 export type AnimateTarget =

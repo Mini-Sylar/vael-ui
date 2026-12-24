@@ -1,4 +1,5 @@
 // Plays MotionValues on elements with WAAPI. What's running, for settled(), is tracked in timing.ts.
+import { smooth } from './smooth'
 import { prefersReducedMotion } from '../composables/dom'
 import { PRESENCE_ID, SLIDE_ID } from './ids'
 import { cssTime, easingOf, resolveTiming, token, track } from './timing'
@@ -232,14 +233,16 @@ export function playValues(el: Element, values: MotionValues, options: PlayOptio
       const length = out && !group.timing ? exitMs : duration
       const plan = repeating(group.sequence, length, own)
       const repeat = plan ?? repeatOf(own)
-      const run = el.animate(plan?.frames ?? group.sequence, {
-        id: PRESENCE_ID,
-        duration: plan?.duration ?? length,
-        easing: 'linear',
-        delay,
-        fill,
-        ...repeat,
-      })
+      const run = smooth(
+        el.animate(plan?.frames ?? group.sequence, {
+          id: PRESENCE_ID,
+          duration: plan?.duration ?? length,
+          easing: 'linear',
+          delay,
+          fill,
+          ...repeat,
+        }),
+      )
       const onRepeat = own?.onRepeat
       if (onRepeat)
         void import('./repeat').then((kit) => kit.onRepeats(run, onRepeat, plan?.every ?? length))
@@ -267,14 +270,16 @@ export function playValues(el: Element, values: MotionValues, options: PlayOptio
           ? resolveTiming(el, { spring: options.timing.spring }, undefined, group.far)
           : undefined
       runs.push(
-        el.animate(group.added ? addedFrames(moves) : frames(moves, live.moves), {
-          id: PRESENCE_ID,
-          duration: out && !own ? exitMs : (sprung?.duration ?? duration),
-          easing: out && !own ? EASE_OUT : (sprung?.easing ?? easing),
-          delay,
-          fill,
-          composite: group.added ? 'add' : 'replace',
-        }).finished,
+        smooth(
+          el.animate(group.added ? addedFrames(moves) : frames(moves, live.moves), {
+            id: PRESENCE_ID,
+            duration: out && !own ? exitMs : (sprung?.duration ?? duration),
+            easing: out && !own ? EASE_OUT : (sprung?.easing ?? easing),
+            delay,
+            fill,
+            composite: group.added ? 'add' : 'replace',
+          }),
+        ).finished,
       )
     }
     // Fades: their own timing; leaving, the exit token; on a spring, eased and capped; else yours.
@@ -337,12 +342,14 @@ export function slideFrom(
   timing: ResolvedTiming,
 ): Promise<void> {
   if (!canAnimate(el) || (!dx && !dy) || prefersReducedMotion()) return Promise.resolve()
-  const run = el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], {
-    id: SLIDE_ID,
-    duration: timing.duration,
-    easing: timing.easing,
-    composite: additive ? 'add' : 'replace',
-  })
+  const run = smooth(
+    el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], {
+      id: SLIDE_ID,
+      duration: timing.duration,
+      easing: timing.easing,
+      composite: additive ? 'add' : 'replace',
+    }),
+  )
   return track(
     run.finished.then(
       () => undefined,
@@ -365,12 +372,14 @@ export function playBetween(
   const end = to ? toKeyframe(reduced ? reduceValues(to) : to, rtl) : {}
   // Fill the end only while held mid-way; the final step lands on the element's own style.
   const before = el.getAnimations().filter((a) => a.id === PRESENCE_ID)
-  const run = el.animate([start, end], {
-    id: PRESENCE_ID,
-    duration: timing.duration,
-    easing: timing.easing,
-    fill: to ? 'forwards' : 'none',
-  })
+  const run = smooth(
+    el.animate([start, end], {
+      id: PRESENCE_ID,
+      duration: timing.duration,
+      easing: timing.easing,
+      fill: to ? 'forwards' : 'none',
+    }),
+  )
   for (const animation of before) animation.cancel()
   return track(
     run.finished.then(

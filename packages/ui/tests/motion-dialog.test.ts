@@ -553,7 +553,10 @@ test('the built-in look keeps its own timing; your values ride the spring; { spr
     const timing = move!.effect!.getTiming()
     return {
       duration: Math.round(Number(timing.duration)),
-      spring: String(timing.easing).startsWith('linear('),
+      // In Safari a spring is its own points, as keyframes (smooth.ts).
+      spring:
+        String(timing.easing).startsWith('linear(') ||
+        (move!.effect as KeyframeEffect).getKeyframes().length > 2,
     }
   }
   // Untouched: Dialog's tokens, 200ms on the strong ease-out.

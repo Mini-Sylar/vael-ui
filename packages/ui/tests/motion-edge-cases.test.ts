@@ -5,6 +5,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { defineComponent, h, shallowRef, withDirectives } from 'vue'
 import Button from '../src/components/Button/Button.vue'
+import { WEBKIT } from '../src/motion/smooth'
 import { SPRINGS, springEasing } from '../src/motion/springEasing'
 import { vAnimate } from '../src/motion/vAnimate'
 
@@ -54,13 +55,15 @@ test('a spring can ease one step of keyframes, by name or by numbers', async () 
   const steps = await vi.waitFor(() => {
     const run = button()
       .getAnimations()
-      .find((a) => (a.effect as KeyframeEffect).getKeyframes().length === 3)
+      .find((a) => (a.effect as KeyframeEffect).getKeyframes().length >= 3)
     expect(run).toBeTruthy()
     return (run!.effect as KeyframeEffect).getKeyframes().map((k) => k.easing)
   })
   window.dispatchEvent(new PointerEvent('pointerup', { button: 0 }))
   expect(steps[0]).toBe('linear')
-  expect(head(steps[1])).toBe(head(springEasing(SPRINGS.bouncy).easing))
+  // Safari gets the spring's own points as steps (smooth-spring.test.ts checks how they look).
+  if (WEBKIT) expect(steps.length).toBeGreaterThan(20)
+  else expect(head(steps[1])).toBe(head(springEasing(SPRINGS.bouncy).easing))
 })
 
 // When an element's entrance starts, in ms: its animation's delay or its transition's.

@@ -1,6 +1,7 @@
 // `animate()` playing on one element, loaded on first use: from where it is to your values (or
 // through your keyframes), on the app's spring, and left there as inline style, as GSAP and
 // motion do. A new call stops only the values it names, from wherever they are.
+import { smooth, wipe } from './smooth'
 import { holdPseudo, restPseudo } from './pseudoHold'
 import { prefersReducedMotion } from '../composables/dom'
 import { staggerAt } from './playable'
@@ -63,6 +64,7 @@ function onAxes(run: Animation, keep: Axis[], base: string[]) {
     }),
   )
   effect.composite = 'add'
+  smooth(run)
   owns.get(run)!.axes = keep
 }
 
@@ -363,15 +365,15 @@ export function playOn(
       const pair = frames.length === 2 && !own.times
       const steps = pair ? frames.map(({ easing: _, ...step }) => ({ ...step, easing })) : frames
       const repeats = repeating(steps, duration, own)
-      const run = el.animate(
-        repeats?.frames ?? (pair ? frames.map(({ easing: _, ...s }) => s) : frames),
-        {
+      wipe([[el, frames[0]!]])
+      const run = smooth(
+        el.animate(repeats?.frames ?? (pair ? frames.map(({ easing: _, ...s }) => s) : frames), {
           duration: repeats?.duration ?? duration,
           easing: pair && !repeats ? easing : 'linear',
           delay: delay + group.delay * 1000,
           fill: 'both',
           ...(repeats ?? repeatOf(own)),
-        },
+        }),
       )
       // Else the browser drops a finished run that a later one covers, even an added one.
       run.persist()
@@ -519,7 +521,7 @@ function playPseudo(
     return true
   })
   const runs = plays.map(({ frames, timing, every, onRepeat }) => {
-    const run = el.animate(frames, { ...timing, fill: 'both', pseudoElement: pseudo })
+    const run = smooth(el.animate(frames, { ...timing, fill: 'both', pseudoElement: pseudo }))
     // At rest, the ends go into a rule of ours (pseudoHold.ts) and the runs go.
     void run.finished.then(
       () => restPseudo(el, pseudo, byPseudo.get(pseudo) ?? []),

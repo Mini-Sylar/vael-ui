@@ -4,6 +4,7 @@ export { useComponentMotion } from './motion/useComponentMotion'
 export { useStateMotion } from './motion/useStateMotion'
 export { useSwapMotion } from './motion/useSwapMotion'
 export { flingTiming } from './motion/fling'
+export { smoothSprings } from './motion/smooth'
 export {
   isMotionStyle,
   mergeTargets,

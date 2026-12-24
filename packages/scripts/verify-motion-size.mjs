@@ -156,13 +156,16 @@ const dist = join(dirname(fileURLToPath(import.meta.url)), '../ui/dist')
 // 28 ms, from 255, and 400 rows leave in 40, from 78. Measured 10340 B.
 // up front 10.15 → 10.35 KB, morph 1.55 → 1.7 KB (2026-12-23): a long stagger shares its wave evenly
 // among what's on screen, and a morph's clip rests past the panel's own shadow. Measured 10537 and 1716 B.
+// up front 10.35 → 10.6 KB, runtime 8.35 → 8.4 KB, linked 3.4 → 3.45 KB (2026-12-23): Safari plays a
+// spring's linear() on the page's thread, at 60 frames a second. This is the check that hands it to
+// smoothSpring.ts, which only Safari loads, and which plays it at 120. Measured 10822, 8564 and 3498 B.
 const BUDGET = {
-  upFront: 10.35 * 1024,
-  runtime: 8.35 * 1024,
+  upFront: 10.6 * 1024,
+  runtime: 8.4 * 1024,
   morph: 1.7 * 1024,
   button: 1.4 * 1024,
   states: 9.3 * 1024,
-  linked: 3.4 * 1024,
+  linked: 3.45 * 1024,
 }
 
 // Every chunk a file pulls in statically.

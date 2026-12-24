@@ -1,5 +1,6 @@
 // Inside an open overlay: `swap` (one view leaves, the next comes in) and `resize` (the panel eases
 // to its content's new height). Web Animations from what's on screen; loaded on first use.
+import { smooth } from './smooth'
 import { onScopeDispose, watch } from 'vue'
 import type { ComputedRef, ShallowRef } from 'vue'
 import { pageHidden, prefersReducedMotion } from '../composables/dom'
@@ -63,7 +64,7 @@ function play(
   cap = Infinity,
 ) {
   const { duration, easing } = resolveTiming(el, timing, spring)
-  const run = el.animate(frames, { duration: Math.min(duration, cap), easing })
+  const run = smooth(el.animate(frames, { duration: Math.min(duration, cap), easing }))
   void track(run.finished.catch(() => {}))
   return run
 }

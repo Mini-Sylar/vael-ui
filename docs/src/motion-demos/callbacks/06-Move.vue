@@ -39,6 +39,8 @@ function shuffle() {
     const j = Math.floor(Math.random() * (i + 1))
     ;[next[i], next[j]] = [next[j]!, next[i]!]
   }
+  // Came out in the same order: the first goes last, so every press moves something.
+  if (next.every((task, i) => task === tasks.value[i])) next.push(next.shift()!)
   tasks.value = next
 }
 </script>

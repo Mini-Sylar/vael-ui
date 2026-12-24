@@ -1,5 +1,6 @@
 // A floating panel whose anchor element changes while it shows travels there instead of jumping:
 // Popover's, and so Tour's callout between steps.
+import { smooth } from '../motion/smooth'
 import { inject, onScopeDispose, watch } from 'vue'
 import type { ComputedRef, InjectionKey, Ref } from 'vue'
 import { prefersReducedMotion, restingRect } from './dom'
@@ -90,10 +91,12 @@ export function useAnchorGlide(options: {
       const dx = start.x - layout.x
       const dy = start.y - layout.y
       if (context?.still.value || (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5)) return
-      const glide = el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], {
-        duration: ms,
-        easing,
-      })
+      const glide = smooth(
+        el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], {
+          duration: ms,
+          easing,
+        }),
+      )
       glide.id = GLIDE_ID
       glide.currentTime = elapsed
     })
