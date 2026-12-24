@@ -421,7 +421,11 @@ async function appearOnce(
     // Hidden while the runtime loads, so it never shows its end state first; a replay is on screen,
     // and once loaded it plays at once.
     const wait = again || runtimeLoaded ? undefined : holdUnseen(el)
-    const runtime = runtimeLoaded ?? (runtimeLoaded = await loading(import('./engine')))
+    const runtime =
+      runtimeLoaded ?? (await loading(import('./engine')).catch(() => void wait?.cancel()))
+    // Couldn't load: shown as it ends.
+    if (!runtime) return
+    runtimeLoaded = runtime
     if (again) wipe([[el, values]])
     const timed = runtime.resolveTiming(el, own, spring)
     started(el, delayMs)

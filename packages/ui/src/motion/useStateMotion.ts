@@ -147,18 +147,24 @@ export function useStateMotion(options: StateMotionOptions): ExposedParts {
           ...(own as { initial?: object }).initial,
         }).flatMap((part) => els(part).map(holdUnseen))
     const release = () => held.forEach((run) => run.cancel())
-    void loadAppearance().then((module) => {
-      release()
-      module.appearJoining(
-        String(options.key),
-        keyStyle,
-        own,
-        els,
-        timingFor(options, style),
-        afterEnter,
-        options.root?.(),
-      )
-    }, release)
+    void loadAppearance().then(
+      (module) => {
+        release()
+        module.appearJoining(
+          String(options.key),
+          keyStyle,
+          own,
+          els,
+          timingFor(options, style),
+          afterEnter,
+          options.root?.(),
+        )
+      },
+      () => {
+        release()
+        afterEnter()
+      },
+    )
   })
   return exposed
 }

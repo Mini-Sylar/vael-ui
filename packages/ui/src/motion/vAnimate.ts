@@ -205,21 +205,29 @@ function followTarget(el: Marked, value: AnimateDirectiveValue | undefined, gone
   el._uiTargetKey = key
   el._uiHeld = true
   const play = (moving: boolean) =>
-    void loadAnimateTarget().then((module) => {
-      // Changed again before it loaded: the latest call puts the mount look back.
-      if (el._uiTargetKey !== key) return
-      el._uiTarget ??= module.holdTarget(el)
-      const off = motionOffAt(el)
-      el._uiTarget.update(
-        animate,
-        timingOf(value) ?? {},
-        motionSpringAt(el),
-        moving,
-        off,
-        call(el, 'onAfterMove'),
-      )
-      putBack(el)
-    })
+    void loadAnimateTarget().then(
+      (module) => {
+        // Changed again before it loaded: the latest call puts the mount look back.
+        if (el._uiTargetKey !== key) return
+        el._uiTarget ??= module.holdTarget(el)
+        const off = motionOffAt(el)
+        el._uiTarget.update(
+          animate,
+          timingOf(value) ?? {},
+          motionSpringAt(el),
+          moving,
+          off,
+          call(el, 'onAfterMove'),
+        )
+        putBack(el)
+      },
+      () => {
+        // Couldn't load: in its look at once.
+        if (el._uiTargetKey !== key) return
+        putBack(el)
+        el._uiShown = showNow(el, animate)
+      },
+    )
   if (changed) return play(true)
   // Its own entrance first, as with `states`: the look moves on from where the entrance ends.
   if (typeof value === 'object' && (value.initial || value.enter) && entranceArmed(el))

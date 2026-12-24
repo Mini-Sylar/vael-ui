@@ -188,7 +188,10 @@ function playBatch() {
 async function playTimeline(groups: [string, { el: HTMLElement; value: TargetMotion }[]][]) {
   const all = groups.flatMap(([, items]) => items)
   const hidden = all.map(({ el }) => holdUnseen(el))
-  const { runTargets } = await loading(import('./schedule'))
+  const show = () => hidden.forEach((run) => run.cancel())
+  const kit = await loading(import('./schedule')).catch(show)
+  // Couldn't load: shown as they end.
+  if (!kit) return all.forEach(({ el }) => entered(el))
   let alone = 0
   const targets = groups.flatMap(([name, items]) => {
     items.sort(byPage)
@@ -203,12 +206,12 @@ async function playTimeline(groups: [string, { el: HTMLElement; value: TargetMot
         ]
       : items.map((i) => ({ name: `#${alone++}`, els: [i.el], motion: i.value }))
   })
-  const playing = runTargets(targets, new Map(), {
+  const playing = kit.runTargets(targets, new Map(), {
     spring: motionSpringAt(all[0]!.el),
     signal: new AbortController().signal,
   })
   // Held at their start by now: the stand-in comes off.
-  for (const run of hidden) run.cancel()
+  show()
   await playing
 }
 

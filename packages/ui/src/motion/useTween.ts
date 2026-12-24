@@ -47,10 +47,16 @@ export function useTween(
       if (settings?.value.motion === false || prefersReducedMotion() || to === value.value)
         return void (value.value = to)
       const from = value.value
-      void loading(import('./animatePlay')).then((kit) => {
-        if (mine !== change) return
-        run = kit.tweenOn(from, to, toValue(options), (now) => (value.value = now), appSpring())
-      })
+      void loading(import('./animatePlay')).then(
+        (kit) => {
+          if (mine !== change) return
+          run = kit.tweenOn(from, to, toValue(options), (now) => (value.value = now), appSpring())
+        },
+        // What plays it couldn't be fetched (offline, a new deploy): the number is right all the same.
+        () => {
+          if (mine === change) value.value = to
+        },
+      )
     },
   )
   // Outside a component or scope it lives as long as the page.

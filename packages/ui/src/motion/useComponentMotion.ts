@@ -238,8 +238,12 @@ export function useComponentMotion(options: ComponentMotionOptions): ComponentMo
     const groups = targetsOf(entries, resolved.value, true)
     if (!groups.some((g) => g.motion.after || g.motion.steps))
       return together(() => batch.forEach((b) => b.play()))
-    const { joinTargets } = await loading(import('./schedule'))
-    await joinTargets(groups, Object.keys(currentParts()), resolved.value.spring).catch(() => {})
+    const kit = await loading(import('./schedule')).catch(() => undefined)
+    // Couldn't load: each plays its own, without the order.
+    if (!kit) return together(() => batch.forEach((b) => b.play()))
+    await kit
+      .joinTargets(groups, Object.keys(currentParts()), resolved.value.spring)
+      .catch(() => {})
     for (const { el } of entries) entered(el)
   }
 
