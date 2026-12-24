@@ -285,6 +285,7 @@ async function driver(plan: Plan, observe: (checkpoint: string, value: unknown) 
     HTMLElement: g.HTMLElement,
     Element: g.Element,
     document: g.document,
+    window: g.window,
     setTimeout: g.setTimeout,
     clearTimeout: g.clearTimeout,
     getComputedStyle: g.getComputedStyle,
@@ -292,6 +293,8 @@ async function driver(plan: Plan, observe: (checkpoint: string, value: unknown) 
   g.HTMLElement = FakeElement
   g.Element = FakeElement
   g.document = { activeElement: null }
+  // Listeners are skipped where there's no window (a server render).
+  g.window = g
   g.getComputedStyle = () => ({ direction: plan.rtl ? 'rtl' : 'ltr' })
   let now = 0
   let timers: { at: number; run: () => void; id: number }[] = []
