@@ -20,6 +20,7 @@ import type { ScrollReach } from './sortableAutoScroll'
 import { createClickGuard, inlineKey, isRtl, prefersReducedMotion } from './dom'
 import { appendToBody, removeFromBody } from './ownerScope'
 import { useLayer } from './useLayerStack'
+import { takePointer } from './pointerOwner'
 
 /**
  * Reorder engine shared by every sortable surface. All ordering/nesting
@@ -1607,6 +1608,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
       // 0 is "off" outright, not a same-tick timer that risks losing a
       // race with an immediately following pointermove.
       touchArmed = true
+      takePointer(event, dragEl)
     }
   }
 
@@ -1639,6 +1641,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
       return false
     }
     committed = true
+    takePointer(event, dragEl)
     // Read once: a style read per move, after the move's own writes, forces a recalc each time.
     dragRtl = isRtl(dragEl)
     isDragging.value = true

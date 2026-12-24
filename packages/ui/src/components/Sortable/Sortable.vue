@@ -235,6 +235,7 @@ import type {
   SortableDropDetails,
   SortableGroupHandle,
 } from '../../composables/useSortable'
+import { isOwnPress } from '../../composables/pointerOwner'
 
 defineOptions({ inheritAttrs: false })
 
@@ -855,10 +856,9 @@ onScopeDispose(() => {
   removeEventListener('resize', relayout)
 })
 // The row holding focus stays rendered while it scrolls away, so focus isn't lost.
-// A press on a field inside the row is for typing, not dragging.
-const EDITABLE = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])'
+// A press on a field inside the row is for typing, and one on a slider is the slider's.
 function onItemPointerdown(event: PointerEvent, value: string | number) {
-  if ((event.target as Element).closest(EDITABLE)) return
+  if (isOwnPress(event, event.currentTarget as Element)) return
   onHandlePointerdown(event, value)
 }
 // Keys typed into content in the row are its own; the row's keys grab, move and drop it.

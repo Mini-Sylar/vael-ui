@@ -3,6 +3,7 @@ import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { ElRef } from './dom'
 import { inlineKey, isRtl } from './dom'
 import { snapToStep } from './stepMath'
+import { takePointer } from './pointerOwner'
 
 export type SliderOrientation = 'horizontal' | 'vertical'
 
@@ -137,6 +138,7 @@ export function useSlider(
     isDragging.value = true
     windowListeners('addEventListener')
     capturedPointerId = event.pointerId
+    takePointer(event, target)
     target.setPointerCapture(event.pointerId)
     options.thumbEls?.value?.[index]?.focus({ preventScroll: true })
     setValue(index, valueFromPointer(event))

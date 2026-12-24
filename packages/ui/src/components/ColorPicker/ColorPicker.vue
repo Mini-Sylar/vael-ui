@@ -233,6 +233,7 @@ import { useFormReset } from '../../composables/useFormReset'
 import { useStateMotion } from '../../motion/useStateMotion'
 import type { ColorPickerMotion, PopoverMotion } from '../../motion/types'
 import { useOwnerScope } from '../../composables/ownerScope'
+import { takePointer } from '../../composables/pointerOwner'
 
 defineOptions({ inheritAttrs: false })
 
@@ -395,6 +396,7 @@ function setFromPointer(event: PointerEvent) {
 function onAreaPointerdown(event: PointerEvent) {
   if (event.button !== 0) return
   event.preventDefault()
+  takePointer(event, areaEl.value)
   areaEl.value?.setPointerCapture(event.pointerId)
   areaEl.value?.focus()
   dragging.value = true

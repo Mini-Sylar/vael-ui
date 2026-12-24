@@ -13,6 +13,7 @@ import {
   gestureSprings,
   limitOvershoot,
 } from './gesture'
+import { isOwnPress } from './pointerOwner'
 
 // Pan, pinch and zoom for a piece of content bigger (or smaller) than the box it sits in: an image,
 // a map, a diagram. It moves `translate` and `scale` of the content (from its top left corner), so
@@ -315,6 +316,7 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
   function onPointerdown(event: PointerEvent) {
     if (toValue(options.disabled)) return
     if (event.pointerType === 'mouse' && event.button !== 0) return
+    if (isOwnPress(event, toValue(options.el))) return
     measure()
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
     // Caught mid-flight: the fingers take over from where the springs are.

@@ -2,6 +2,7 @@ import { getCurrentScope, onScopeDispose, shallowRef, toValue, watch } from 'vue
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import { createClickGuard, isRtl } from './dom'
 import { createVelocityTracker, dampen, DRAG_THRESHOLD } from './gesture'
+import { isOwnPress } from './pointerOwner'
 
 export type SwipeRevealSide = 'leading' | 'trailing'
 
@@ -153,6 +154,7 @@ export function useSwipeReveal(
 
   function onContentPointerdown(event: PointerEvent) {
     if (isDisabled() || event.button !== 0) return
+    if (isOwnPress(event, event.currentTarget as Element)) return
     pointerId = event.pointerId
     tracking.value = true
     committed = false

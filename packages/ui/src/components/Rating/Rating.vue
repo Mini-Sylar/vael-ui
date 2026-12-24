@@ -87,6 +87,7 @@ import {
 } from '../../composables/useFocusVisible'
 import { omitAttrs, useForwardedListener } from '../../composables/forwardedListeners'
 import { useFormReset } from '../../composables/useFormReset'
+import { takePointer } from '../../composables/pointerOwner'
 import { useMessages, ratingMessages } from '../../messages'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
@@ -253,6 +254,7 @@ function onPointerLeave(event: PointerEvent) {
 function onPointerDown(event: PointerEvent) {
   try {
     if (isDisabled.value || props.readonly) return
+    takePointer(event, root.value)
     root.value?.setPointerCapture(event.pointerId)
     isTracking.value = true
     commit(valueFromPointer(event))

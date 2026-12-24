@@ -5,6 +5,7 @@ import { motionOffAt } from '../motion/styleHolder'
 import { springEasing } from '../motion/springEasing'
 import { inlineKey, isRtl, prefersReducedMotion } from './dom'
 import { dampen, gestureSprings } from './gesture'
+import { takePointer } from './pointerOwner'
 
 export type ResizeDirection = 'horizontal' | 'vertical'
 
@@ -288,6 +289,7 @@ function useAxis(model: Ref<number>, options: UseResizableOptions = {}): UseResi
     grip = edgeOf(named)
     pointerId = event.pointerId
     target = event.currentTarget as HTMLElement
+    takePointer(event, target)
     startCoord = lastCoord = coordOf(event)
     mirrored = horizontal() && isRtl(target)
     startSize = liveSize = model.value

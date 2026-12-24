@@ -72,3 +72,4 @@ export {
   resolveRowShifts,
 } from './composables/useSortable'
 export { resolveHoveredGroup, resolveAdjacentGroup } from './composables/useSortableGroup'
+export { isOwnPress, isPointerTaken, takePointer } from './composables/pointerOwner'

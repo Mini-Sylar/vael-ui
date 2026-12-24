@@ -2,6 +2,7 @@ import { effectScope, watchEffect } from 'vue'
 import type { Directive, DirectiveBinding } from 'vue'
 import { useSortable } from '../composables/useSortable'
 import type { FlatSortableRow, SortableAxis, SortableGroupHandle } from '../composables/useSortable'
+import { isOwnPress } from '../composables/pointerOwner'
 // After the render, as vdom's `updated`: a `v-if` above stops this before a stale value is read.
 const POST = { flush: 'post' } as const
 
@@ -134,7 +135,7 @@ function start(el: HTMLElement, value: DraggableValue): void {
       if (!target) return
       if (options.handle && !target.closest(options.handle)) return
       const index = childrenOf(el).findIndex((child) => child.contains(target))
-      if (index === -1) return
+      if (index === -1 || isOwnPress(event, el)) return
       engine.onHandlePointerdown(event, index)
     }
 

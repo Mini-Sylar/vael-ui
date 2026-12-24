@@ -2,6 +2,7 @@ import { computed, shallowRef, toValue, watch } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { ElRef } from './dom'
 import { snapToStep } from './stepMath'
+import { takePointer } from './pointerOwner'
 
 /** 270° sweep (−135° to +135°): standard rotary UI; gap at bottom for ambiguity. */
 export const KNOB_SWEEP_START_DEG = -135
@@ -106,6 +107,7 @@ export function useKnob(model: Ref<number>, options: UseKnobOptions): UseKnobRet
     dial.focus({ preventScroll: true })
     isDragging.value = true
     capturedPointerId = event.pointerId
+    takePointer(event, dial)
     dial.setPointerCapture(event.pointerId)
     setValue(valueFromPointer(event))
   }

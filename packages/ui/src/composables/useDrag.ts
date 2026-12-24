@@ -13,6 +13,7 @@ import {
   gestureSprings,
   screenPerTranslate,
 } from './gesture'
+import { isOwnPress, isPointerTaken, takePointer } from './pointerOwner'
 
 // A drag that decides on release: the element follows the pointer 1:1, and when it lets go you
 // say where it goes (thrown out, snapped somewhere, or back home) and it gets there on a spring
@@ -41,7 +42,10 @@ export interface DragRelease {
 }
 
 export interface UseDragOptions {
-  /** The element you drag. It moves by its own `translate`, so nothing else is restyled. */
+  /**
+   * The element you drag. It moves by its own `translate`, so nothing else is restyled. A press on a
+   * slider, in a text field or on another drag inside it stays theirs.
+   */
   el: ElRef<HTMLElement | null>
   /**
    * A CSS selector for the grab area inside `el`, such as a dialog's header: only a press there
@@ -159,6 +163,8 @@ export function useDrag(options: UseDragOptions): UseDragReturn {
   function onPointerdown(event: PointerEvent) {
     if (toValue(options.disabled) || pointerId !== null) return
     if (event.pointerType === 'mouse' && event.button !== 0) return
+    // A slider or a field inside it has a use of its own for the press.
+    if (isOwnPress(event, toValue(options.el))) return
     if (options.handle && !(event.target as Element | null)?.closest(options.handle)) {
       // A press anywhere on it catches it mid-flight; only the handle drags.
       if (moving && !isDragging.value) {
@@ -202,8 +208,9 @@ export function useDrag(options: UseDragOptions): UseDragReturn {
     if (!committed) {
       if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return
       const along = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y'
-      // One axis only, and the drag started across it: that's the page's scroll, not ours.
-      if (axis() !== 'both' && along !== axis()) {
+      // One axis only, and the drag started across it: that's the page's scroll, not ours. Or a
+      // drag inside this one took it first.
+      if ((axis() !== 'both' && along !== axis()) || isPointerTaken(event, toValue(options.el))) {
         stopListening()
         // Caught mid-flight by the press: it rests there.
         return frame()
@@ -213,6 +220,7 @@ export function useDrag(options: UseDragOptions): UseDragReturn {
       isDragging.value = true
       moving = true
       const el = toValue(options.el)
+      takePointer(event, el)
       if (el) {
         userSelect = el.style.userSelect
         el.style.userSelect = 'none'

@@ -3,6 +3,7 @@ import { useComponentHaptic } from './componentHaptic'
 import { createClickGuard } from './dom'
 import type { ElRef } from './dom'
 import { dampen } from './gesture'
+import { takePointer } from './pointerOwner'
 
 export interface UseSegmentDragOptions {
   root: ElRef<HTMLElement | null>
@@ -58,6 +59,7 @@ export function useSegmentDrag(options: UseSegmentDragOptions) {
     boxes.sort((a, b) => a.center - b.center)
     const own = boxes.find((box) => box.el === option)!
     pointer = event.pointerId
+    takePointer(event, root)
     startX = event.clientX
     grab = event.clientX - own.center
     center = own.center

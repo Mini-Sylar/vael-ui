@@ -3,6 +3,7 @@ import type { Ref } from 'vue'
 import { isClient } from '@vueuse/core'
 import type { UseSortableOptions, UseSortableReturn } from './useSortable'
 import { watchRendered } from './watchRendered'
+import { takePointer } from './pointerOwner'
 
 export type LazySortableReturn = {
   [K in keyof UseSortableReturn]: UseSortableReturn[K] extends Ref<infer V>
@@ -66,6 +67,8 @@ export function useLazySortable(
     if (isDisabled() || event.button !== 0) return
     dropHeld()
     held = { kind: 'pointer', event, value, el: options.getElement(value) }
+    // A touch still waiting for its hold may turn out to be a scroll or a swipe.
+    if (event.pointerType !== 'touch' || !touchDelay()) takePointer(event, held.el)
     lockTouch(held, true)
     window.addEventListener('pointerup', onRelease, true)
     window.addEventListener('pointercancel', onRelease, true)

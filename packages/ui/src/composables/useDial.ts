@@ -2,6 +2,7 @@ import { computed, shallowRef, toValue, watch } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { ElRef } from './dom'
 import { stepFrom } from './stepMath'
+import { takePointer } from './pointerOwner'
 
 /** 15deg-per-step mirrors mechanical mouse wheel detent; consumer-overridable. */
 export const DIAL_DEFAULT_DEGREES_PER_STEP = 15
@@ -121,6 +122,7 @@ export function useDial(model: Ref<number>, options: UseDialOptions): UseDialRet
     dial.focus({ preventScroll: true })
     isDragging.value = true
     capturedPointerId = event.pointerId
+    takePointer(event, dial)
     // Anchor baseline before capture (capture can fail).
     lastAngle = angleFromPointer(event)
     pendingStepFraction = 0

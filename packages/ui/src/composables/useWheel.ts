@@ -14,6 +14,7 @@ import {
   limitOvershoot,
 } from './gesture'
 import { wheelLayout } from './wheelLayout'
+import { isOwnPress } from './pointerOwner'
 
 // A wheel you can grab: a one-axis position you drag, throw, scroll with a mouse wheel or step with
 // keys, resting on an item. It moves a number and your items follow it (nothing native scrolls),
@@ -321,6 +322,7 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
   function onPointerdown(event: PointerEvent) {
     if (toValue(options.disabled) || pointerId !== null) return
     if (event.pointerType === 'mouse' && event.button !== 0) return
+    if (isOwnPress(event, toValue(options.el))) return
     pointerId = event.pointerId
     committed = false
     caught = moving
