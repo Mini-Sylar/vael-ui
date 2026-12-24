@@ -2,7 +2,9 @@
   .ui-accordion-item {
     border-block-end: 1px solid var(--ui-border);
   }
-  .ui-accordion-item:first-child {
+  /* The first one, also behind v-hover-indicator's highlight. */
+  .ui-accordion-item:first-child,
+  .ui-indicator:first-child + .ui-accordion-item {
     border-block-start: 1px solid var(--ui-border);
   }
   .ui-accordion-header {
