@@ -1,6 +1,9 @@
 // Safari only, loaded by smooth.ts: an animation eased by `linear()` gets the curve's own points as
 // keyframes instead, evenly eased, which its compositor can play.
 import { isTimed } from './playable'
+import { SHOWN_IN } from './smooth'
+import { stepSpring } from './springStep'
+import type { SpringHandle, SpringOptions } from './useSpringValue'
 import { springCurves } from './springEasing'
 import { cssName } from './values'
 
@@ -296,6 +299,95 @@ function look() {
 // Those already under way as this loads, too.
 look()
 document.addEventListener('transitionrun', look, { capture: true, passive: true })
+
+// Still enough to end on: createSpring's own.
+const STILL = 0.05
+const STEP = 1000 / 120
+/**
+ * `createSpring` for an element's `translate`, played by the compositor: a row making room for a
+ * drag. `css` writes a value as a translate. Where it is and how fast come from the same physics.
+ */
+export function createMoveSpring(
+  el: HTMLElement,
+  { damping, response }: SpringOptions,
+  css: (value: number) => string,
+): SpringHandle {
+  let from = { value: 0, velocity: 0 }
+  let target = 0
+  let began = 0
+  let ends = 0
+  let flight = [damping, response] as const
+  let run: Animation | undefined
+  const now = () => Number(document.timeline.currentTime ?? 0)
+  const at = (time: number) =>
+    run && time < ends
+      ? stepSpring(from, target, Math.max(0, time - began) / 1000, ...flight)
+      : { value: target, velocity: 0 }
+  function rest(value: number) {
+    run?.cancel()
+    run = undefined
+    target = value
+    el.style.translate = css(value)
+  }
+  return {
+    get value() {
+      return at(now()).value
+    },
+    get velocity() {
+      return at(now()).velocity
+    },
+    get target() {
+      return target
+    },
+    get isAnimating() {
+      return !!run && now() < ends
+    },
+    set(next, options) {
+      if (!Number.isFinite(next)) return
+      const velocity = options?.velocity
+      if (next === target && velocity === undefined) return
+      // From where it will be on screen by the time this shows; until then it goes on as it was.
+      const begin = now()
+      const start = begin + SHOWN_IN
+      const state = at(start)
+      if (Number.isFinite(velocity)) state.velocity = velocity!
+      const translate: string[] = []
+      for (let time = begin; time < start - 1; time += STEP)
+        translate.push(css(at(time).value) || '0px 0px')
+      const lead = translate.length
+      flight = [options?.damping ?? damping, options?.response ?? response]
+      let ms = 0
+      let step = state
+      while (
+        ms < 5000 &&
+        (Math.abs(step.value - next) >= STILL || Math.abs(step.velocity) >= STILL * 20)
+      ) {
+        translate.push(css(step.value) || '0px 0px')
+        ms += STEP
+        step = stepSpring(state, next, ms / 1000, ...flight)
+      }
+      rest(next)
+      if (translate.length === lead) return
+      translate.push(css(next) || '0px 0px')
+      from = state
+      began = start
+      ends = start + ms
+      run = el.animate({ translate }, { duration: lead * STEP + ms })
+      run.startTime = begin
+    },
+    jump(value) {
+      if (Number.isFinite(value)) rest(value)
+    },
+    stop() {
+      rest(at(now()).value)
+    },
+    // Whoever ends it takes the element over: nothing is written.
+    destroy() {
+      run?.cancel()
+      run = undefined
+    },
+  }
+}
 
 const MOVED = ['x', 'y', 'translate', 'scale', 'rotate', 'transform']
 const hidden = (values: Record<string, unknown>) => {

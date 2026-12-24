@@ -1,8 +1,9 @@
 // Safari plays linear() on the page's thread: a spring becomes keyframes there, and must look the same.
 import { afterEach, describe, expect, test } from 'vitest'
-import { easedProgress, smooth, smoothSprings, WEBKIT } from '../src/motion/smooth'
-import { mixer, stopsOf, wipe } from '../src/motion/smoothSpring'
+import { easedProgress, SHOWN_IN, smooth, smoothSprings, WEBKIT } from '../src/motion/smooth'
+import { createMoveSpring, mixer, stopsOf, wipe } from '../src/motion/smoothSpring'
 import { springEasing } from '../src/motion/springEasing'
+import { stepSpring } from '../src/motion/springStep'
 import { firstPaintEasing } from '../src/motion/springTokens'
 
 afterEach(() => document.body.replaceChildren())
@@ -209,5 +210,61 @@ describe.runIf(WEBKIT)("in Safari's engine", () => {
       run.cancel()
       await expect.poll(() => el.hasAttribute('data-ui-added')).toBe(false)
     })
+  })
+})
+
+// Rows making room for a drag in Safari: played by the compositor, on createSpring's physics.
+describe('a moving row', () => {
+  const config = { damping: 1, response: 0.3 }
+  const css = (value: number) => (value ? `0 ${value}px` : '')
+  const y = (el: HTMLElement) =>
+    Number.parseFloat(getComputedStyle(el).translate.split(' ')[1] ?? '0')
+  const seek = (el: HTMLElement, ms: number) => {
+    const [run] = el.getAnimations()
+    run!.pause()
+    run!.currentTime = SHOWN_IN + ms
+  }
+  const frame = () => new Promise(requestAnimationFrame)
+
+  test('is where the spring is, all the way', async () => {
+    const el = box()
+    createMoveSpring(el, config, css).set(100)
+    expect(el.style.translate).toBe('0px 100px')
+    for (const ms of [0, 40, 100, 200, 400]) {
+      seek(el, ms)
+      const { value } = stepSpring({ value: 0, velocity: 0 }, 100, ms / 1000, 1, 0.3)
+      expect(y(el)).toBeCloseTo(value, 0)
+    }
+  })
+  test('turns around mid-way from where it shows, with its speed', async () => {
+    const el = box()
+    const spring = createMoveSpring(el, config, css)
+    spring.set(100)
+    for (let i = 0; i < 6; i++) await frame()
+    const { value, velocity } = spring
+    expect(value).toBeGreaterThan(0)
+    expect(velocity).toBeGreaterThan(0)
+    expect(Math.abs(y(el) - value)).toBeLessThan(2)
+    spring.set(0)
+    expect(el.getAnimations()).toHaveLength(1)
+    expect(Math.abs(y(el) - value)).toBeLessThan(2)
+    // Still on its way out for a moment: a spring keeps its speed.
+    seek(el, 16)
+    expect(y(el)).toBeGreaterThan(value)
+  })
+  test('ends at rest, and a jump or a take-over leaves nothing playing', async () => {
+    const el = box()
+    const spring = createMoveSpring(el, config, css)
+    spring.set(10)
+    await el.getAnimations()[0]!.finished
+    await frame()
+    expect([spring.value, spring.velocity, spring.isAnimating, y(el)]).toEqual([10, 0, false, 10])
+    spring.set(50)
+    spring.jump(5)
+    expect([spring.value, y(el), el.getAnimations().length]).toEqual([5, 5, 0])
+    spring.set(50)
+    el.style.translate = '0px 7px'
+    spring.destroy()
+    expect([y(el), el.getAnimations().length]).toEqual([7, 0])
   })
 })

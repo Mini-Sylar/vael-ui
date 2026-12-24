@@ -13,6 +13,8 @@
   /* Moved with `translate`, so it stays smooth while the next page renders. */
   .ui-menu-list-indicator {
     position: absolute;
+    /* Not what a scrolled list holds still: Safari would scroll the list along with it. */
+    overflow-anchor: none;
     top: 0;
     left: 0;
     border-radius: calc(var(--ui-radius) - 4px);

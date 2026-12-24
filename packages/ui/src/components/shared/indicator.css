@@ -7,6 +7,8 @@
     top: 0;
     left: 0;
     z-index: -1;
+    /* Not what a scrolled list holds still: Safari would scroll the list along with it. */
+    overflow-anchor: none;
     border-radius: calc(var(--ui-radius) - 4px);
     background: var(--ui-indicator-bg, var(--ui-muted));
     pointer-events: none;

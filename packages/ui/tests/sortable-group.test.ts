@@ -188,9 +188,9 @@ test('leaving the list springs the rows below up instead of snapping them', asyn
   const doingBox = rowFor(screen, 'c').getBoundingClientRect()
   const release = drag(handles(screen)[0]!, doingBox.left + 10, doingBox.top + 10)
   // Alpha has lifted out of the flow; Bravo holds its place and springs up from there.
-  expect(bravo.style.translate).not.toBe('')
+  expect(getComputedStyle(bravo).translate).not.toBe('none')
   expect(Math.abs(bravo.getBoundingClientRect().top - restTop)).toBeLessThan(2)
-  await vi.waitFor(() => expect(bravo.style.translate).toBe(''))
+  await vi.waitFor(() => expect(getComputedStyle(bravo).translate).toBe('none'))
   expect(bravo.getBoundingClientRect().top).toBeLessThan(restTop)
   release()
   await vi.waitFor(() => expect(order(screen, 'doing-order')).toBe('a,c'))

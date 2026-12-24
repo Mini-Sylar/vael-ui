@@ -78,7 +78,9 @@ test('a new row mid-glide starts the glide from where the highlight shows', asyn
   }
   expect(next).toBeDefined()
   expect(before.playState).toBe('idle')
-  const [from, to] = (next!.effect as KeyframeEffect).getKeyframes()
+  // Safari's glide has a lead-in keyframe between the two.
+  const keyframes = (next!.effect as KeyframeEffect).getKeyframes()
+  const [from, to] = [keyframes[0], keyframes.at(-1)]
   const fromY = Number.parseFloat(String(from!.translate).split(' ')[1] ?? '0')
   expect(fromY).toBeGreaterThan(0)
   expect(fromY).toBeLessThan(160)
@@ -99,4 +101,11 @@ test('with motion off the highlight moves at once, with no animation', async () 
   ).toEqual([])
   const listTop = indicator().parentElement!.getBoundingClientRect().top
   expect(indicator().getBoundingClientRect().top - listTop).toBeCloseTo(120, 0)
+})
+
+test('a scrolled list never holds its place by the highlight, or Safari scrolls along with it', async () => {
+  render(List)
+  await userEvent.hover(row('One'))
+  await frames(2)
+  expect(getComputedStyle(indicator()).getPropertyValue('overflow-anchor')).toBe('none')
 })

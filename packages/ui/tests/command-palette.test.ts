@@ -5,6 +5,7 @@ import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import CommandPalette from '../src/components/CommandPalette/CommandPalette.vue'
 import type { CommandPaletteItem } from '../src/components/CommandPalette/CommandPalette.vue'
+import { SHOWN_IN } from '../src/motion/smooth'
 
 const items: CommandPaletteItem[] = [
   { id: 'new-file', label: 'New File', keywords: ['create'] },
@@ -252,7 +253,7 @@ test('its highlight glides as long as other wide lists, however far the pointer 
   // Six rows at once: a jump from the keys, a glide under the pointer.
   rows[6]!.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }))
   await vi.waitFor(() => expect(glide()).toBeDefined())
-  expect(glide()!.effect!.getTiming().duration).toBe(200)
+  expect(glide()!.effect!.getTiming().duration).toBeCloseTo(200 + SHOWN_IN, 1)
 })
 
 test('the highlight shows as it glides across a heading; one with rows passing under it is filled', async () => {

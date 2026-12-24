@@ -442,6 +442,8 @@ watch(
 
 .sidebar-indicator {
   position: absolute;
+  /* Not what the scrolled sidebar holds still: Safari would scroll it along with the bar. */
+  overflow-anchor: none;
   top: 0;
   z-index: 1;
   width: 2px;

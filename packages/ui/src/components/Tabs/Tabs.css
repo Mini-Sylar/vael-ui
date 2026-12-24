@@ -78,6 +78,8 @@
   .ui-tabs-indicator {
     position: absolute;
     z-index: -1; /* paints behind in-flow tab content without needing z-index on every tab */
+    /* Not what a scrolled list holds still: Safari would scroll the list along with it. */
+    overflow-anchor: none;
     pointer-events: none;
     inline-size: 1px;
     transform-origin: 0 0;

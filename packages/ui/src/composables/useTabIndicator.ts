@@ -32,6 +32,17 @@ import { watchResize } from './watchResize'
 import { followShared } from '../motion/followShared'
 import { watchRendered } from './watchRendered'
 
+// How far an ancestor scales `list` now. offsetWidth is rounded to whole px: only a real (>1px)
+// mismatch is a scale, worked out from the exact size.
+function scaleOf(shown: number, rounded: number, list: HTMLElement, side: 'width' | 'height') {
+  if (!rounded || Math.abs(shown - rounded) <= 1) return 1
+  const exact = Number.parseFloat(getComputedStyle(list)[side])
+  return shown / (Math.abs(exact - rounded) < 1 ? exact : rounded)
+}
+
+// Undoing a scale leaves a stray 0.00001px, which would start a glide to nowhere.
+const settle = (px: number) => Math.round(px * 1000) / 1000
+
 // Indicators that measure in the same tick or frame read first and write after, all together:
 // one at a time, each read forced the layout of the write before it.
 let deferring = false
@@ -207,9 +218,18 @@ export function useTabIndicator(
   // measuredOnce — lets the first real selection (from "nothing selected")
   // skip only the position/size transition, not the opacity fade.
   let hasAppeared = false
+  // The frame it last appeared in.
+  let appearedIn: CSSNumberish | null | undefined
   let lastStart: number | undefined
   // The item it last stood on, to tell a row that's gone from one that's only no longer active.
   let lastTab: HTMLElement | null = null
+
+  // Where it was last sent, and whether this measure is only its panel having finished opening.
+  let lastBox: number[] | undefined
+  let arrived = false
+  const isMoving = () =>
+    !!options.indicatorEl?.value?.getAnimations?.().length ||
+    [...springs.values()].some((spring) => spring.isAnimating)
 
   // Held by a drag: a resize or a selection change waits for it to let go.
   let following = false
@@ -228,7 +248,14 @@ export function useTabIndicator(
       }
     // Hidden (v-show, a force-mounted drawer closed): nothing to measure, and a zero-size read would
     // collapse it, to grow back in on reopening. It keeps its place until the list shows again.
-    if (!list.getClientRects().length) return
+    if (!list.getClientRects().length) {
+      // A hover highlight nobody saw move is in place when its list shows, not sliding from before.
+      if (toValue(options.maxGlide) !== undefined) {
+        lastStart = undefined
+        hasAppeared = false
+      }
+      return
+    }
     // Asked once a list exists: each read of fonts.ready forces a style and layout pass.
     // Already loaded (the usual case after the first paint): nothing will change the widths.
     fontsLoaded ??=
@@ -264,32 +291,36 @@ export function useTabIndicator(
     const listRect = list.getBoundingClientRect()
     const tabRect = tab.getBoundingClientRect()
     // Undo any ancestor scale (e.g. a Dialog still animating in) so px values match layout size.
-    // offsetWidth is rounded to whole px, so only treat a real (>1px) mismatch as a scale.
-    const scaleX =
-      list.offsetWidth && Math.abs(listRect.width - list.offsetWidth) > 1
-        ? listRect.width / list.offsetWidth
-        : 1
-    const scaleY =
-      list.offsetHeight && Math.abs(listRect.height - list.offsetHeight) > 1
-        ? listRect.height / list.offsetHeight
-        : 1
+    const scaleX = scaleOf(listRect.width, list.offsetWidth, list, 'width')
+    const scaleY = scaleOf(listRect.height, list.offsetHeight, list, 'height')
     // Where the row rests: a translate on it or between it and the list (rising in, a FLIP slide, a
     // GSAP tween) is left out, so the highlight is in place from the start and never moves after.
     const moved = restOffset(tab, list)
     // Only a moved row can be mid-slide; getAnimations scans the whole page's animations.
     if (moved.moving) remeasureAfterOwnAnimations(tab, list)
-    const left =
-      (tabRect.left - listRect.left) / scaleX - moved.x + (options.scroller ? list.scrollLeft : 0)
-    const top =
-      (tabRect.top - listRect.top) / scaleY - moved.y + (options.scroller ? list.scrollTop : 0)
-    const width = tabRect.width / scaleX
-    const height = tabRect.height / scaleY
+    const left = settle(
+      (tabRect.left - listRect.left) / scaleX - moved.x + (options.scroller ? list.scrollLeft : 0),
+    )
+    const top = settle(
+      (tabRect.top - listRect.top) / scaleY - moved.y + (options.scroller ? list.scrollTop : 0),
+    )
+    const width = settle(tabRect.width / scaleX)
+    const height = settle(tabRect.height / scaleY)
+    // The panel around it finished opening mid-glide: right where it was heading, it glides on.
+    const box = [left, top, width, height]
+    const same = lastBox?.every((value, i) => Math.abs(value - box[i]!) < 0.5)
+    lastBox = box
+    if (arrived && same && isMoving()) return
     const vertical = toValue(options.orientation) === 'vertical'
     // No transition on first paint; no position/size transition on first
     // appearance either (its resting size is 0, so it would visibly grow
     // in from the edge instead of fading in already at the right spot).
     const firstPaint = !measuredOnce
-    const firstAppearance = !hasAppeared
+    // Moved again before that was ever drawn (a Select reopening on its option): still appearing.
+    const frame = document.timeline?.currentTime
+    if (!hasAppeared) appearedIn = frame
+    const firstAppearance =
+      !hasAppeared || (toValue(options.maxGlide) !== undefined && frame === appearedIn)
     measuredOnce = true
     hasAppeared = true
     if (!placed.value) {
@@ -635,8 +666,12 @@ export function useTabIndicator(
         awaited.add(animation)
         animation.finished.then(
           () => {
+            const before = measuredOnce
             measuredOnce = false
+            arrived = true
             measure()
+            arrived = false
+            measuredOnce ||= before
           },
           // Cancelled before it finished: nothing to settle.
           () => {},

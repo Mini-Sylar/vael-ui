@@ -8,6 +8,15 @@ export const WEBKIT = typeof CSS !== 'undefined' && !!CSS.supports?.('font', '-a
 
 let kit: typeof Kit | undefined
 let asked: Promise<typeof Kit> | undefined
+/** @internal How long (ms) before what the page starts now is on screen: Safari shows it two or
+ * three refreshes on. A move that spends them getting going shows its first step instead of skipping it.
+ * A start in the future doesn't: Safari hands a move to its compositor only once it's under way. */
+export const SHOWN_IN = WEBKIT ? 25 : 0
+/** @internal Its code once loaded, asked for by the first call; nothing outside Safari. */
+export const smoothKit = (): typeof Kit | undefined => {
+  if (!kit) void smoothSprings()?.catch(() => {})
+  return kit
+}
 /** @internal In Safari, springs written as CSS transitions play smoothly from here on. */
 export const smoothSprings = (): Promise<typeof Kit> | undefined =>
   WEBKIT ? (asked ??= loading(import('./smoothSpring')).then((k) => (kit = k))) : undefined

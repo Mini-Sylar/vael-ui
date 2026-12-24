@@ -1,6 +1,7 @@
 import { nextTick, onScopeDispose, shallowRef, toValue, useId, watch } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import { DEFAULT_SPRING } from '../motion/springNames'
+import { smoothKit } from '../motion/smooth'
 import { createSpring } from '../motion/useSpringValue'
 import type { SpringHandle } from '../motion/useSpringValue'
 import { createVelocityTracker, DRAG_THRESHOLD } from './gesture'
@@ -614,9 +615,13 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     let spring = springs.get(value)
     if (!spring) {
       const el = options.getElement(value)
-      spring = createSpring(0, toValue(options.spring) ?? SHIFT_SPRING, (offset) => {
-        if (el) el.style.translate = shiftTranslate(value, offset)
-      })
+      const config = toValue(options.spring) ?? SHIFT_SPRING
+      const kit = el && smoothKit()
+      spring = kit
+        ? kit.createMoveSpring(el, config, (offset) => shiftTranslate(value, offset))
+        : createSpring(0, config, (offset) => {
+            if (el) el.style.translate = shiftTranslate(value, offset)
+          })
       springs.set(value, spring)
     }
     return spring
@@ -1563,6 +1568,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
   let grabAlong = 0
 
   function onHandlePointerdown(event: PointerEvent, value: string | number) {
+    smoothKit()
     if (isDisabled() || event.button !== 0 || isGrabbed.value) return
     releasePointer()
     pointerId = event.pointerId

@@ -2,6 +2,8 @@
 // timing. Each move starts from where it shows on this frame, on that frame's clock: a restarted
 // transition starts when Safari's main thread gets to it, behind where it is at 60fps.
 
+import { SHOWN_IN } from '../motion/smooth'
+
 // Stands in for `translate` in the transition list while a glide moves it: a custom property never
 // transitions, and every other slot keeps its timing.
 const GLIDING = '--ui-gliding'
@@ -33,8 +35,12 @@ export function createGlide(): IndicatorGlide {
     let slot = properties.indexOf('translate')
     if (slot < 0 && el === on) slot = properties.indexOf(GLIDING)
     if (slot < 0) return
-    // Where it shows on this frame, the glide under way included.
-    const from = css.translate
+    // Where it shows on this frame, the glide under way included, and where it is by the time this
+    // move is on screen (that glide is replaced below).
+    const now = css.translate
+    if (SHOWN_IN && run && el === on && run.playState === 'running')
+      run.currentTime = Number(run.currentTime) + SHOWN_IN
+    const from = SHOWN_IN ? css.translate : now
     properties[slot] = GLIDING
     const list = properties.join(', ')
     return () => {
@@ -51,13 +57,15 @@ export function createGlide(): IndicatorGlide {
       }
       const duration = seconds(at(css.transitionDuration)) * 1000
       if (!(duration > 0)) return stop()
+      const easing = at(css.transitionTimingFunction)
+      const whole = duration + SHOWN_IN
       const next = el.animate(
-        { translate: [from, target] },
-        {
-          duration,
-          delay: seconds(at(css.transitionDelay)) * 1000,
-          easing: at(css.transitionTimingFunction),
-        },
+        [
+          ...(SHOWN_IN ? [{ translate: now }] : []),
+          { translate: from, easing, offset: SHOWN_IN / whole },
+          { translate: target },
+        ],
+        { duration: whole, delay: seconds(at(css.transitionDelay)) * 1000 },
       )
       next.startTime = document.timeline.currentTime
       run = next
