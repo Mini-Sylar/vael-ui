@@ -157,10 +157,10 @@ export const vaelOs = defineTheme({
   input: { variant: { outline: { root: field } } },
   textarea: { variant: { outline: { root: field } } },
   otpInput: { cell: field },
-  passwordInput: { root: field },
   editable: { input: field },
   select: {
     trigger: field,
+    variant: { ghost: { trigger: { background: 'transparent' } } },
     panel: {
       ...popup,
       borderRadius: '16px',

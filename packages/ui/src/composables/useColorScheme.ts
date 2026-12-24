@@ -5,6 +5,7 @@ import {
   onMounted,
   onScopeDispose,
   shallowRef,
+  watch,
 } from 'vue'
 import type { MaybeRefOrGetter, ShallowRef } from 'vue'
 import { prefersReducedMotion } from './dom'
@@ -484,6 +485,26 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
     return result
   }
 
+  // Hydrating, it starts on what the server rendered and follows from mount: Vue leaves an attribute
+  // the two disagree on as the server wrote it.
+  const instance = getCurrentInstance()
+  const shown = { mode, resolvedMode }
+  if (instance?.vnode?.el && typeof window !== 'undefined') {
+    const initial = options.initial ?? 'system'
+    shown.mode = shallowRef(initial)
+    shown.resolvedMode = shallowRef(initial === 'dark' ? 'dark' : 'light')
+    onMounted(() =>
+      watch(
+        [mode, resolvedMode],
+        () => {
+          shown.mode.value = mode.value
+          shown.resolvedMode.value = resolvedMode.value
+        },
+        { flush: 'sync', immediate: true },
+      ),
+    )
+  }
+
   // On mount, so the server's HTML and the first client render agree. Outside a component (a store
   // made in main.ts, a plain module) there is nothing to hydrate: it starts at once.
   function start() {
@@ -515,8 +536,8 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
       onScopeDispose(() => page.disconnect(), true)
     }
   }
-  if (getCurrentInstance()) onMounted(start)
+  if (instance) onMounted(start)
   else if (typeof window !== 'undefined') start()
 
-  return { mode, resolvedMode, setMode }
+  return { ...shown, setMode }
 }
