@@ -5,6 +5,7 @@ import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import CommandPalette from '../src/components/CommandPalette/CommandPalette.vue'
 import type { CommandPaletteItem } from '../src/components/CommandPalette/CommandPalette.vue'
+import { WEBKIT } from '../src/composables/dom'
 import { SHOWN_IN } from '../src/motion/smooth'
 
 const items: CommandPaletteItem[] = [
@@ -247,13 +248,18 @@ test('its highlight glides as long as other wide lists, however far the pointer 
   await new Promise((resolve) => setTimeout(resolve, 600))
   const rows = [...document.querySelectorAll<HTMLElement>('[role="option"]')]
   const highlight = document.querySelector<HTMLElement>('.ui-command-palette-indicator')!
-  const glide = () => highlight.getAnimations().find((run) => !(run instanceof CSSTransition))
+  const glide = () =>
+    highlight
+      .getAnimations()
+      .find((run) =>
+        run instanceof CSSTransition ? run.transitionProperty === 'translate' && !WEBKIT : WEBKIT,
+      )
   await userEvent.hover(rows[1]!)
   await vi.waitFor(() => expect(highlight.getAnimations()).toHaveLength(0))
   // Six rows at once: a jump from the keys, a glide under the pointer.
   rows[6]!.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }))
   await vi.waitFor(() => expect(glide()).toBeDefined())
-  expect(glide()!.effect!.getTiming().duration).toBeCloseTo(200 + SHOWN_IN, 1)
+  expect(glide()!.effect!.getTiming().duration).toBeCloseTo(WEBKIT ? 200 + SHOWN_IN : 200, 1)
 })
 
 test('the highlight shows as it glides across a heading; one with rows passing under it is filled', async () => {

@@ -86,7 +86,11 @@ for (const [name, Component] of [
     await vi.waitFor(() => expect(marked()).toHaveLength(1))
     const highlight = document.querySelector<HTMLElement>('.ui-select-indicator')!
     const rows = [...document.querySelectorAll<HTMLElement>('[role="option"]')]
-    const glide = () => highlight.getAnimations().find((run) => !(run instanceof CSSTransition))
+    // Safari's glide is its own animation, the CSS transition elsewhere.
+    const glide = () =>
+      highlight
+        .getAnimations()
+        .find((run) => !(run instanceof CSSTransition) || run.transitionProperty === 'translate')
     const at = () => Math.round(highlight.getBoundingClientRect().top)
     const rowAt = (index: number) => Math.round(rows[index]!.getBoundingClientRect().top)
     await vi.waitFor(() => expect(at()).toBe(rowAt(0)))

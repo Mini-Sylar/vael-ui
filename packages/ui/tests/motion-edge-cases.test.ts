@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { defineComponent, h, shallowRef, withDirectives } from 'vue'
 import Button from '../src/components/Button/Button.vue'
-import { WEBKIT } from '../src/motion/smooth'
+import { WEBKIT } from '../src/composables/dom'
 import { SPRINGS, springEasing } from '../src/motion/springEasing'
 import { vAnimate } from '../src/motion/vAnimate'
 

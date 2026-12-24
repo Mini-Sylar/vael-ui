@@ -2,6 +2,7 @@
 // timing. Each move starts from where it shows on this frame, on that frame's clock: a restarted
 // transition starts when Safari's main thread gets to it, behind where it is at 60fps.
 
+import { nextTick } from 'vue'
 import { SHOWN_IN } from '../motion/smooth'
 
 // Stands in for `translate` in the transition list while a glide moves it: a custom property never
@@ -21,11 +22,35 @@ export function createGlide(): IndicatorGlide {
   let run: Animation | undefined
   let on: HTMLElement | undefined
   let property: string | undefined
+  let restore: (() => void) | undefined
   function stop() {
+    restore?.()
     run?.cancel()
     run = undefined
     if (on && on.style.transitionProperty === property) on.style.transitionProperty = ''
     on = undefined
+  }
+  /** Its own translate stays where the move starts for its first frames, after the move's writes:
+   * Safari can draw it for one frame before the animation, which showed it at its target. */
+  function hold(el: HTMLElement, now: string, target: string) {
+    let frames = 3
+    // A newer move takes its place, with a target of its own.
+    const back = () => {
+      restore = undefined
+      if (el.style.translate === now) el.style.translate = target
+    }
+    restore = back
+    const wait = () => {
+      if (restore !== back) return
+      if (frames--) requestAnimationFrame(wait)
+      else back()
+    }
+    void nextTick(() => {
+      if (restore !== back) return
+      el.style.translate = now
+      now = el.style.translate
+      wait()
+    })
   }
   /** Reads where it shows now; the returned start goes with the move's own writes. */
   function prepare(el: HTMLElement, target: string): (() => void) | undefined {
@@ -68,6 +93,7 @@ export function createGlide(): IndicatorGlide {
         { duration: whole, delay: seconds(at(css.transitionDelay)) * 1000 },
       )
       next.startTime = document.timeline.currentTime
+      hold(el, now, target)
       run = next
       next.finished.then(
         () => run === next && stop(),

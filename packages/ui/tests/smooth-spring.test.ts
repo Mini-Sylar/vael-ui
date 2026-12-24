@@ -1,6 +1,7 @@
 // Safari plays linear() on the page's thread: a spring becomes keyframes there, and must look the same.
 import { afterEach, describe, expect, test } from 'vitest'
-import { easedProgress, SHOWN_IN, smooth, smoothSprings, WEBKIT } from '../src/motion/smooth'
+import { WEBKIT } from '../src/composables/dom'
+import { easedProgress, SHOWN_IN, smooth, smoothSprings } from '../src/motion/smooth'
 import { createMoveSpring, mixer, stopsOf, wipe } from '../src/motion/smoothSpring'
 import { springEasing } from '../src/motion/springEasing'
 import { stepSpring } from '../src/motion/springStep'

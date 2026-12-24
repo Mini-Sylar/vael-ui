@@ -99,6 +99,13 @@
     gap: 0.0625rem;
     min-inline-size: 0;
   }
+  /* Safari only: the rows keep one layer, or their text moves half a pixel whenever the highlight
+     under them starts or stops. */
+  @supports (font: -apple-system-body) {
+    .ui-tree-list > .ui-tree-rows {
+      will-change: opacity;
+    }
+  }
   /* Only the root wrapper, not nested per-folder children blocks (same
      class) — those must stay flush with their row for the sticky depth math. */
   .ui-tree-list > .ui-tree-rows {

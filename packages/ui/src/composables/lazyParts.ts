@@ -1,3 +1,5 @@
+import { WEBKIT } from './dom'
+
 // Feature code components load only when it's used: a Button with `hold`, a Toaster's swipe, a
 // Tooltip's glide. The `import()`s live here, beside the code, so both builds resolve them alike.
 export const loadButtonHold = () => import('./buttonHold')
@@ -7,8 +9,10 @@ export const loadSurface = () => import('../motion/surface')
 export const loadHoverHandoff = () => import('./hoverHandoff')
 export const loadTabIndicator = () => import('./useTabIndicator')
 let glide$: typeof import('./indicatorGlide') | undefined
-/** A translate indicator's glide once loaded; the first ask starts loading it (until then, CSS). */
+/** Safari's glide for a translate indicator once loaded; the first ask starts loading it. Other
+ * browsers play the CSS transition smoothly as it is. */
 export const indicatorGlide = () => {
+  if (!WEBKIT) return
   if (glide$) return glide$.createGlide()
   void import('./indicatorGlide').then((module) => (glide$ = module))
   return undefined

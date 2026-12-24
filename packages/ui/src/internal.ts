@@ -44,6 +44,7 @@ export { normalizeText } from './composables/normalizeText'
 export { askGuard, closeContext, useCloseGuard } from './composables/useCloseGuard'
 export { defaultsKey, validLocale, withProviderDefaults } from './config'
 export {
+  WEBKIT,
   useDOMTarget,
   resolveDOMTarget,
   resolvePastDisplayContents,

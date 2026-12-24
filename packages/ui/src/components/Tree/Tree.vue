@@ -969,6 +969,7 @@ const { style: hoverStyle } = useHoverIndicator(listEl, {
   motion: () => props.motion !== false,
   indicatorEl: hoverEl,
   group: () => props.indicatorGroup,
+  keepOnDisabled: true,
   rendered: true,
 })
 

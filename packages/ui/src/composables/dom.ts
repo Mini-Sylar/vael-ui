@@ -3,6 +3,9 @@ import type { Ref, ShallowRef, MaybeRefOrGetter, Slots } from 'vue'
 import { isClient, tryOnMounted } from '@vueuse/core'
 import { watchRendered } from './watchRendered'
 
+/** @internal Safari's engine, on any device. */
+export const WEBKIT = typeof CSS !== 'undefined' && !!CSS.supports?.('font', '-apple-system-body')
+
 export type DOMTarget = HTMLElement | string | null
 
 /**

@@ -1,4 +1,4 @@
-import { WEBKIT } from '../motion/smooth'
+import { WEBKIT } from './dom'
 import type { Point } from './sortableSettle'
 
 /** One item's box in a wrapping list, relative to the list's own box, measured at grab time. */

@@ -498,6 +498,7 @@ const rowIndicator = useHoverIndicator(listEl, {
   itemSelector: '.ui-menu-item',
   scope: '.ui-menu-body',
   scroller: true,
+  keepOnDisabled: true,
   indicatorEl,
 })
 const indicatorStyle = rowIndicator.style

@@ -35,6 +35,8 @@ export interface UseHoverIndicatorOptions {
   group?: MaybeRefOrGetter<string | false | undefined>
   /** @internal The caller's template renders `enabled` and `group` (props count): a regular-build component follows them as it updates, with no watcher. */
   rendered?: boolean
+  /** @internal Over a disabled row the highlight stays where it was, as over a group label, and glides on from there. */
+  keepOnDisabled?: boolean
 }
 
 const MARK = 'data-indicated'
@@ -216,7 +218,9 @@ export function useHoverIndicator(
     if (dragging()) return BLOCKED
     // Between rows (a gap, a group label, a separator) it keeps the last one and glides on from
     // there; a row it can't take (disabled, or a nested list's) clears it.
-    return rowOf(target) ?? (target.closest(options.itemSelector) ? BLOCKED : GAP)
+    const row = target.closest(options.itemSelector)
+    if (!row || (options.keepOnDisabled && row.matches(DISABLED))) return GAP
+    return rowOf(target) ?? BLOCKED
   }
   let on: Spot = OUT
   let unwatch: (() => void) | undefined

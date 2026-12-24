@@ -325,6 +325,7 @@ const { style: hoverStyle } = useHoverIndicator(list, {
   itemSelector: '.ui-menu-list-item:not(.ui-menu-list-item--group)',
   indicatorEl: hoverEl,
   group: () => props.indicatorGroup,
+  keepOnDisabled: true,
   rendered: true,
 })
 

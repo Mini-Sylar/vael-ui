@@ -1,10 +1,8 @@
 // Safari plays a `linear()` easing (a spring) on the page's thread: 60 frames a second at most, and
 // none while the page is busy. Its own keyframes, evenly eased, play on the compositor at 120.
 import type * as Kit from './smoothSpring'
+import { WEBKIT } from '../composables/dom'
 import { loading } from './styleKey'
-
-/** @internal Safari's engine, on any device. */
-export const WEBKIT = typeof CSS !== 'undefined' && !!CSS.supports?.('font', '-apple-system-body')
 
 let kit: typeof Kit | undefined
 let asked: Promise<typeof Kit> | undefined
