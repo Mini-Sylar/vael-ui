@@ -255,8 +255,8 @@ export function useComponentMotion(options: ComponentMotionOptions): ComponentMo
     onEnter: (el: Element, done: () => void) =>
       void loadSwap().then((kit) => kit.swapIn(el, swapped(el, done), swapHost), swapped(el, done)),
     onLeave: (el: Element, done: () => void) => {
-      if (!resolved.value.off && resolved.value.swap !== 'wait') stepOut(el)
-      void loadSwap().then((kit) => kit.swapOut(el, done, swapHost), done)
+      const gone = !resolved.value.off && resolved.value.swap !== 'wait' ? stepOut(el, done) : done
+      void loadSwap().then((kit) => kit.swapOut(el, gone, swapHost), gone)
     },
   }
 

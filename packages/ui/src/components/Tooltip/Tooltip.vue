@@ -137,11 +137,16 @@ const bind = (el: HTMLElement | null) => {
 }
 // One watcher: the trigger is followed until the panel is ready, then its events replay into it.
 watch(
-  () => panel.value ?? triggerElRef.value,
-  (next) => {
-    const ready = panel.value
-    if (!ready) return bind(next as HTMLElement | null)
-    bind(null)
+  [panel, triggerElRef] as const,
+  ([ready, el], [, before]) => {
+    bind(ready ? null : el)
+    // A `triggerEl` that arrives under the pointer missed its own enter, as in Popover.
+    if (el !== before && props.triggerEl !== undefined && el?.matches(':hover')) {
+      const enter = new PointerEvent('pointerenter')
+      if (ready) void nextTick(() => panel.value?.replay(enter))
+      else onTriggerEvent(enter)
+    }
+    if (!ready) return
     const events = pending
     pending = []
     for (const event of events) ready.replay(event)

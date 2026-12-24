@@ -86,8 +86,8 @@ export function useSwapMotion(options: SwapMotionOptions): SwapMotionReturn {
         void loadSwap().then((kit) => kit.swapIn(el, end, host), end)
       },
       onLeave: (el, done) => {
-        if (!resolved.value.off && swap === 'sync') stepOut(el)
-        void loadSwap().then((kit) => kit.swapOut(el, done, host), done)
+        const gone = !resolved.value.off && swap === 'sync' ? stepOut(el, done) : done
+        void loadSwap().then((kit) => kit.swapOut(el, gone, host), gone)
       },
     }
   }

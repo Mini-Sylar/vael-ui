@@ -67,7 +67,7 @@ export function createPopoverHover(
     } else if (type === 'focusout') {
       if (open.value && !within((event as FocusEvent).relatedTarget as Node | null))
         self.close(event)
-    } else if (type === 'pointerenter' && target === positioner.value) {
+    } else if (type === 'pointerenter' && target && target === positioner.value) {
       clearTimeout(closeTimer)
     } else {
       stop()

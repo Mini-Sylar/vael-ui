@@ -28,6 +28,8 @@ export function useAnchorGlide(options: {
   /** The instance's own spring or duration; unset, the time follows how far it goes. */
   timing: () => MotionTiming | undefined
   bounds: () => Element | null | undefined
+  /** The content swaps inside the panel (`motion.swap`), so its size travels with it. */
+  swaps?: () => boolean
 }): void {
   const context = inject(anchorGlideKey, null)
   let observer: MutationObserver | undefined
@@ -66,7 +68,8 @@ export function useAnchorGlide(options: {
     if (options.off() || prefersReducedMotion()) return
     stop()
     // The new content's size lands at once, as a new card's would; only the place travels.
-    el.querySelector('[data-ui-size]')?.setAttribute(SNAP_ATTR, String(performance.now() + 150))
+    if (!options.swaps?.())
+      el.querySelector('[data-ui-size]')?.setAttribute(SNAP_ATTR, String(performance.now() + 150))
     const a = previous.getBoundingClientRect()
     const b = restingRect(next)
     const box = options.bounds()?.getBoundingClientRect()

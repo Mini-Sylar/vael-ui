@@ -308,6 +308,7 @@ useAnchorGlide({
   off: () => motion.resolved.value.off,
   timing: () => timingOf(props.motion),
   bounds: () => container.value,
+  swaps: () => !!motion.resolved.value.swap,
 })
 const teleportTarget = computed<string | HTMLElement>(
   () => props.teleportTo || container.value || 'body',

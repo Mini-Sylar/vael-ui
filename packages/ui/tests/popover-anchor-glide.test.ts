@@ -1,4 +1,5 @@
 import { expect, test, vi } from 'vitest'
+import { page } from 'vitest/browser'
 import { render } from 'vitest-browser-vue'
 import { defineComponent, h, nextTick, shallowRef } from 'vue'
 import { Popover } from '../src'
@@ -55,5 +56,40 @@ test('with motion: false it jumps', async () => {
   await frame()
   await frame()
   expect(positioner.getAnimations().some((run) => run.id === 'ui-anchor-glide')).toBe(false)
+  screen.unmount()
+})
+
+test('content that swaps takes its size along, and lands under the new anchor', async () => {
+  const { a, b, target } = setup()
+  a.style.left = '300px'
+  b.style.left = '700px'
+  await page.viewport(1100, 700)
+  const wide = (el: HTMLElement) => (el === a ? '400px' : '160px')
+  const App = defineComponent(
+    () => () =>
+      h(
+        Popover as never,
+        { triggerEl: target.value, open: true, motion: { swap: 'sync' }, 'aria-label': 'Card' },
+        () =>
+          h('div', { key: wide(target.value), style: { inlineSize: wide(target.value) } }, 'view'),
+      ),
+  )
+  const screen = await render(App, { global: { stubs: { transition: false } } })
+  await new Promise((resolve) => setTimeout(resolve, 500))
+  const panel = document.querySelector<HTMLElement>('.ui-popover-positioner')!
+  const from = panel.getBoundingClientRect().width
+  target.value = b
+  await nextTick()
+  const widths: number[] = []
+  const end = performance.now() + 600
+  while (performance.now() < end) {
+    await frame()
+    widths.push(panel.getBoundingClientRect().width)
+  }
+  const to = widths.at(-1)!
+  expect(widths.filter((w) => w < from - 20 && w > to + 20).length).toBeGreaterThan(2)
+  const box = panel.getBoundingClientRect()
+  const at = b.getBoundingClientRect()
+  expect(Math.abs(box.x + box.width / 2 - at.x - at.width / 2)).toBeLessThan(2)
   screen.unmount()
 })

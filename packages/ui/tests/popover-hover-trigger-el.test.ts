@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-vue'
 import { defineComponent, h, nextTick, shallowRef } from 'vue'
 import { Popover } from '../src'
@@ -46,5 +47,36 @@ describe('Popover openOnTriggerHover with triggerEl', () => {
     screen.unmount()
     a.remove()
     b.remove()
+  })
+
+  it('opens when the first trigger it is given is already under the pointer', async () => {
+    const el = document.createElement('button')
+    el.textContent = 'a'
+    el.style.cssText = 'position: fixed; inset: 40px auto auto 40px; width: 80px; height: 40px'
+    document.body.append(el)
+    const target = shallowRef<HTMLElement | null>(null)
+    const open = shallowRef(false)
+    const screen = await render(
+      defineComponent(
+        () => () =>
+          h(
+            Popover as never,
+            {
+              triggerEl: target.value,
+              openOnTriggerHover: true,
+              openDelay: 0,
+              open: open.value,
+              'onUpdate:open': (v: boolean) => (open.value = v),
+              'aria-label': 'Card',
+            },
+            () => 'card',
+          ),
+      ),
+    )
+    el.addEventListener('pointerenter', () => (target.value = el))
+    await userEvent.hover(el)
+    await vi.waitFor(() => expect(open.value).toBe(true))
+    screen.unmount()
+    el.remove()
   })
 })
