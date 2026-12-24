@@ -2,7 +2,7 @@
   <div
     ref="root"
     :class="rootPart.class"
-    :style="rootPart.style"
+    :style="[rootPart.style, outside.is() && !inlinePresets && { display: 'none' }]"
     :data-state="isDisabled ? 'disabled' : undefined"
     :data-motion="props.motion ? undefined : 'off'"
     v-bind="rootAttrs"
@@ -30,6 +30,7 @@
     </span>
     <Popover
       ref="popover"
+      :trigger-el="props.triggerEl"
       v-model:open="open"
       open-on-trigger-click
       side="bottom"
@@ -46,7 +47,7 @@
         },
       }"
     >
-      <template #trigger>
+      <template v-if="!outside.is()" #trigger>
         <!-- A click anywhere in the trigger opens the panel, so a custom trigger needs no wiring. -->
         <slot name="trigger" :color="modelValue" :open="open">
           <button
@@ -226,6 +227,8 @@ import { omitAttrs } from '../../composables/forwardedListeners'
 import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'
 import { useMessages, colorPickerMessages } from '../../messages'
+import { outsideTrigger } from '../../composables/dom'
+import type { TriggerRef } from '../Menu/menuTypes'
 import { useFormReset } from '../../composables/useFormReset'
 import { useStateMotion } from '../../motion/useStateMotion'
 import type { ColorPickerMotion, PopoverMotion } from '../../motion/types'
@@ -240,6 +243,13 @@ const rootAttrs = computed(() => omitAttrs(attrs, ['form']))
 const rawProps = withDefaults(
   defineProps<
     {
+      /**
+       * Your own button, when the picker isn't drawn where it's used: an element, or a component
+       * ref. ColorPicker then renders only its panel, so one can serve every row of a list. Toggle
+       * `open` from the button, and give it `aria-haspopup="dialog"` and `aria-expanded`. Tab
+       * steps into the panel, and focus goes back to the button as it closes.
+       */
+      triggerEl?: TriggerRef
       /** Colors offered as swatches, as `#rrggbb`, or `{ value, label }` to name one for screen readers ("Ocean" rather than its hex). */
       presets?: ReadonlyArray<string | ColorPickerPreset>
       /** Where the presets show: in the panel, or inline beside the swatch, which then opens the panel for any other color. @default 'panel' */
@@ -432,6 +442,8 @@ async function pickFromScreen() {
 }
 
 const root = useTemplateRef<HTMLElement>('root')
+// `triggerEl`: your own button opens it, so ColorPicker draws no swatch.
+const outside = outsideTrigger(() => rawProps.triggerEl, 'ColorPicker')
 useFormReset(modelValue, () => root.value)
 const popover = useTemplateRef<PopoverExposed>('popover')
 const swatchEl = useTemplateRef<HTMLButtonElement>('swatchEl')
@@ -491,7 +503,7 @@ watch(open, (value) => {
 defineExpose({
   /** Root element. */
   el: root,
-  /** The default swatch button; `null` with a `#trigger` slot. */
+  /** The default swatch button; `null` with a `#trigger` slot or `triggerEl`. */
   swatchEl,
   /** The open panel; `null` while closed. */
   panelEl: computed(() => popover.value?.panelEl ?? null),

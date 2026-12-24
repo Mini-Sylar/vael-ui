@@ -1,6 +1,7 @@
 <template>
   <!-- autocomplete before attrs so yours wins (autocomplete="bday"). -->
   <Input
+    v-if="!outside.is()"
     ref="inputRef"
     autocomplete="off"
     v-bind="inputAttrs"
@@ -290,6 +291,8 @@ import { useSelectPanelMotion } from '../../composables/useSelectPanelMotion'
 import type { PopoverOpenChangeDetails } from '../../composables/usePopover'
 import { formAttr, nativeRequired, useFieldControl } from '../../composables/useFieldControl'
 import RequiredInput from '../internal/RequiredInput.vue'
+import { outsideTrigger } from '../../composables/dom'
+import type { TriggerRef } from '../Menu/menuTypes'
 import { useFormReset } from '../../composables/useFormReset'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
@@ -349,6 +352,13 @@ const rawProps = withDefaults(
       view?: CalendarView
       /** Text shown in the input when nothing is selected. */
       placeholder?: string
+      /**
+       * Your own button, when the picker isn't drawn where it's used: an element, or a component
+       * ref. DatePicker then renders only its panel, so one can serve every row of a list. Toggle
+       * `open` from the button, and give it `aria-haspopup="dialog"` and `aria-expanded`. Focus
+       * moves into the panel, and back to the button as it closes.
+       */
+      triggerEl?: TriggerRef
       /**
        * Disables the input and keeps the panel from opening. A disabled parent Field also disables it.
        * @default false
@@ -818,9 +828,12 @@ function onCalendarChange(value: Date | CalendarRange | null) {
 const inputRef = useTemplateRef('inputRef')
 const el = computed(() => inputRef.value?.el ?? null)
 const inputEl = computed(() => inputRef.value?.inputEl ?? null)
+// `triggerEl`: your own button opens it, so DatePicker draws no field.
+const outside = outsideTrigger(() => rawProps.triggerEl, 'DatePicker')
+const trigger = computed(() => (outside.is() ? outside.el() : el.value))
 useFormReset(
   model,
-  () => inputEl.value,
+  () => inputEl.value ?? trigger.value,
   () => {
     resetDraft()
   },
@@ -840,7 +853,7 @@ const panelTransition = useSelectPanelMotion({
   motion: () => props.motion,
   positioner: () => positionerEl.value,
   panel: () => panelEl.value,
-  trigger: () => el.value,
+  trigger: () => trigger.value,
   placed: () => positionerStyle.value.visibility === 'visible',
   later: panelSetup,
 })
@@ -896,7 +909,8 @@ const {
   cancelClose,
   layerIndex,
 } = usePopover(shown, {
-  triggerEl: el,
+  triggerEl: trigger,
+  tabIntoPanel: outside.is,
   positionerEl,
   side: () => props.side,
   align: () => props.align,
@@ -1002,6 +1016,8 @@ panelSetup.add(() =>
     },
   ),
 )
+// Moved to another button without closing: it starts over, on that button's date.
+panelSetup.add(() => watch(trigger, () => open.value && outside.is() && nextTick(focusPanel)))
 const innerUi = computed(() => ({
   root: themedUi()?.root,
   input: themedUi()?.input,

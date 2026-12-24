@@ -416,6 +416,7 @@ const TRIGGER_SELECTOR = 'button, [role="button"], [role="combobox"], a[href]'
 const menuId = useId()
 const triggerId = useId()
 const labelledBy = shallowRef<string>()
+let named: Element | null | undefined
 // A change inside the wrapper finds the box again and re-names the menu.
 const vdom = !!getCurrentInstance()
 function onTriggerMutation() {
@@ -444,6 +445,9 @@ function syncTrigger() {
   // One hidden from screen readers (ContextMenu's anchor) can't name it.
   const shown = props.triggerEl !== undefined ? triggerElRef.value : trigger
   const label = shown?.getAttribute('aria-hidden') === 'true' ? undefined : shown
+  // Moved to another trigger: two elements can't share the id.
+  if (named !== label && named?.id === triggerId) named.removeAttribute('id')
+  named = label
   if (label && !label.id) label.id = triggerId
   labelledBy.value = label?.id || undefined
   if (!trigger) return

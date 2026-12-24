@@ -1,7 +1,8 @@
 <template>
   <!-- The clear button sits beside the combobox, not in it; a press on the frame focuses the combobox. -->
   <div
-    ref="triggerEl"
+    v-if="!outside.is()"
+    ref="frameEl"
     :data-ui-frame="props.size"
     :class="triggerPart.class"
     :style="[triggerPart.style, attrs.style as never]"
@@ -141,7 +142,7 @@
             ref="treeRef"
             v-memo="[
               labelledBy,
-              attrs['aria-label'],
+              treeLabel(),
               model,
               query,
               nodeModel,
@@ -164,7 +165,7 @@
             ]"
             :id="treeId"
             :aria-labelledby="labelledBy"
-            :aria-label="labelledBy ? undefined : (attrs['aria-label'] as string | undefined)"
+            :aria-label="treeLabel()"
             v-model="model"
             v-model:query="query"
             v-model:node="nodeModel"
@@ -257,7 +258,13 @@ import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
 import '../shared/clear-transition.css'
-import { measureClearSpace, resetLeaveStyles, startClearLeave } from '../../composables/dom'
+import {
+  measureClearSpace,
+  outsideTrigger,
+  resetLeaveStyles,
+  startClearLeave,
+} from '../../composables/dom'
+import type { TriggerRef } from '../Menu/menuTypes'
 import '../shared/select-panel.css'
 import '../shared/select-value.css'
 import {
@@ -291,7 +298,7 @@ import RequiredInput from '../internal/RequiredInput.vue'
 defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
-const focusEvents = useFocusEvents(attrs, () => triggerEl.value)
+const focusEvents = useFocusEvents(attrs, () => frameEl.value)
 // id, aria-* and data-* name and identify the combobox, so they go on the
 // trigger; the panel keeps the rest (class, style, listeners) as before.
 const isTriggerAttr = (key: string) =>
@@ -318,6 +325,13 @@ const rawProps = withDefaults(
       items: readonly T[]
       /** Text shown in the trigger while nothing is selected. */
       placeholder?: string
+      /**
+       * Your own button, when the picker isn't drawn where it's used: an element, or a component
+       * ref. TreeSelect then renders only its panel, so one can serve every row of a list. Toggle
+       * `open` from the button, and give it `aria-haspopup="tree"` and `aria-expanded`. Focus
+       * moves into the panel, and back to the button as it closes.
+       */
+      triggerEl?: TriggerRef
       /**
        * `'single'`: a click replaces the selection and closes the panel. `'multiple'`: a click toggles that node only. `'checkbox'`: checkboxes with cascading parent/child toggles.
        * @default 'single'
@@ -604,8 +618,11 @@ function onTreeSelect(node: T) {
   if (props.selectionMode === 'single') close()
 }
 
-const triggerEl = useTemplateRef<HTMLElement>('triggerEl')
-useFormReset(model, () => triggerEl.value)
+const frameEl = useTemplateRef<HTMLElement>('frameEl')
+// `triggerEl`: your own button opens it, so TreeSelect draws no trigger.
+const outside = outsideTrigger(() => rawProps.triggerEl, 'TreeSelect')
+const trigger = computed(() => (outside.is() ? outside.el() : frameEl.value))
+useFormReset(model, () => frameEl.value ?? trigger.value)
 const controlEl = useTemplateRef<HTMLElement>('controlEl')
 function focusControl() {
   controlEl.value?.focus()
@@ -620,7 +637,7 @@ const panelTransition = useSelectPanelMotion({
   motion: () => props.motion,
   positioner: () => positionerEl.value,
   panel: () => panelEl.value,
-  trigger: () => triggerEl.value,
+  trigger: () => trigger.value,
   placed: () => positionerStyle.value.visibility === 'visible',
   later: panelSetup,
 })
@@ -645,7 +662,7 @@ useOwnerScope(
   () => panelEl.value,
   '.ui-select-header,.ui-select-filter,.ui-select-search-icon,.ui-select-body,.ui-select-empty,.ui-select-group,.ui-select-group-label,.ui-select-option,.ui-select-footer',
 )
-useRootScope(() => triggerEl.value)
+useRootScope(() => frameEl.value)
 
 const {
   positionerStyle,
@@ -657,7 +674,8 @@ const {
   cancelClose,
   layerIndex,
 } = usePopover(open, {
-  triggerEl,
+  triggerEl: trigger,
+  tabIntoPanel: outside.is,
   positionerEl,
   side: () => props.side,
   align: () => props.align,
@@ -692,7 +710,7 @@ const searchText = computed(() => props.filterPlaceholder ?? messages.value.tree
 const emptyLabel = computed(() => props.emptyText ?? messages.value.treeSelect.empty)
 const fieldControl = useFieldControl({
   filled: () => !isEmpty.value,
-  frame: { el: () => triggerEl.value, size: () => props.size },
+  frame: { el: () => frameEl.value, size: () => props.size },
 })
 const isInvalid = computed(() => props.invalid || fieldControl.invalid())
 const isDisabled = computed(() => props.disabled || fieldControl.disabled())
@@ -700,6 +718,11 @@ const isDisabled = computed(() => props.disabled || fieldControl.disabled())
 const labelledBy = computed(
   () => (attrs['aria-labelledby'] as string | undefined) ?? fieldControl.labelledBy(),
 )
+// Without one, it takes the name of the button outside that opened it.
+const treeLabel = () =>
+  labelledBy.value
+    ? undefined
+    : ((attrs['aria-label'] as string | undefined) ?? (open.value ? outside.name() : undefined))
 
 function openTree() {
   if (isDisabled.value) return
@@ -718,24 +741,27 @@ function onTriggerKeydown(event: KeyboardEvent) {
   }
 }
 
+function focusTree() {
+  const tree = treeRef.value
+  const selected = selectedNodes.value[0]
+  if (props.filterable) {
+    // Focus stays in the filter; the selected row is still opened and scrolled to.
+    if (selected) tree?.focusNode(selected.value, { focus: false })
+    else tree?.initRoving()
+    tree?.filterInputRef?.inputEl?.focus()
+  } else if (selected) tree?.focusNode(selected.value)
+  else tree?.focusFirstRow()
+}
 // Gate on visibility:hidden resolution; Tree owns mechanics, TreeSelect owns policy (steal focus on open).
 watch(
   () => open.value && positionerStyle.value.visibility === 'visible',
   (ready) => {
     if (!ready) return
-    nextTick(() => {
-      const tree = treeRef.value
-      const selected = selectedNodes.value[0]
-      if (props.filterable) {
-        // Focus stays in the filter; the selected row is still opened and scrolled to.
-        if (selected) tree?.focusNode(selected.value, { focus: false })
-        else tree?.initRoving()
-        tree?.filterInputRef?.inputEl?.focus()
-      } else if (selected) tree?.focusNode(selected.value)
-      else tree?.focusFirstRow()
-    })
+    nextTick(focusTree)
   },
 )
+// Moved to another button without closing: it starts over, for that button's value.
+panelSetup.add(() => watch(trigger, () => open.value && outside.is() && nextTick(focusTree)))
 // Only steal focus back to trigger if it was inside panel when closed (don't override outside click/Tab).
 if (open.value || props.forceMount) panelSetup.start()
 function onTriggerFocusin(event: FocusEvent) {
@@ -812,9 +838,9 @@ const resolvedAlign = computed<TreeSelectAlign>(() => {
 
 defineExpose({
   /** Root element: the trigger frame. */
-  el: triggerEl,
-  /** Trigger element: the frame around the combobox and its clear button. Focusing it focuses the combobox. */
-  triggerEl,
+  el: frameEl,
+  /** Trigger element: the frame around the combobox and its clear button, or your `triggerEl`. Focusing the frame focuses the combobox. */
+  triggerEl: trigger,
   /** Panel element (null while closed). */
   panelEl,
   /** Positioning wrapper around the panel (null while closed). */

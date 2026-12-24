@@ -1,7 +1,13 @@
 <template>
-  <div ref="root" class="ui-cascade-select" :data-disabled="isDisabled || undefined">
+  <div
+    ref="root"
+    class="ui-cascade-select"
+    :style="outside.is() ? { display: 'none' } : undefined"
+    :data-disabled="isDisabled || undefined"
+  >
     <Menu
       ref="menuRef"
+      :trigger-el="props.triggerEl"
       v-model:open="open"
       :items="mappedItems"
       :open-path="openKeyPath"
@@ -68,10 +74,10 @@
           </Input>
         </div>
       </template>
-      <template #trigger="{ open: menuOpen }">
+      <template v-if="!outside.is()" #trigger="{ open: menuOpen }">
         <!-- A menu button (Menu sets its popup state); the clear button sits beside it, not in it. -->
         <div
-          ref="triggerEl"
+          ref="frameEl"
           :data-ui-frame="props.size"
           :class="triggerClass"
           :style="[triggerStyle, attrs.style as never]"
@@ -339,7 +345,13 @@ import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
 import '../shared/clear-transition.css'
-import { measureClearSpace, resetLeaveStyles, startClearLeave } from '../../composables/dom'
+import {
+  measureClearSpace,
+  outsideTrigger,
+  resetLeaveStyles,
+  startClearLeave,
+} from '../../composables/dom'
+import type { TriggerRef } from '../Menu/menuTypes'
 import { useChipRowWidth } from '../../composables/useChipRowWidth'
 import { useChipTransition } from '../../composables/useChipTransition'
 import '../shared/chip.css'
@@ -392,6 +404,13 @@ const rawProps = withDefaults(
       items: readonly T[]
       /** Text shown in the trigger when nothing is selected. */
       placeholder?: string
+      /**
+       * Your own button, when the picker isn't drawn where it's used: an element, or a component
+       * ref. CascadeSelect then renders only its panel, so one can serve every row of a list. Toggle
+       * `open` from the button, and give it `aria-haspopup="menu"` and `aria-expanded`. Focus
+       * moves into the panel, and back to the button as it closes.
+       */
+      triggerEl?: TriggerRef
       /**
        * Selects several leaves: the model becomes an array and the panel stays open on pick.
        * @default false
@@ -895,7 +914,7 @@ const messages = useMessages({ cascadeSelect: cascadeSelectMessages })
 const searchText = computed(() => props.filterPlaceholder ?? messages.value.cascadeSelect.search)
 const fieldControl = useFieldControl({
   filled: () => (props.multiple ? !isEmpty.value : model.value != null),
-  frame: { el: () => triggerEl.value, size: () => props.size },
+  frame: { el: () => frameEl.value, size: () => props.size },
 })
 // Its filter field is part of it, not the Field's control.
 endFieldScope()
@@ -904,7 +923,9 @@ const isDisabled = computed(() => props.disabled || fieldControl.disabled())
 
 const root = useTemplateRef<HTMLElement>('root')
 useFormReset(model, () => root.value)
-const triggerEl = useTemplateRef<HTMLElement>('triggerEl')
+const frameEl = useTemplateRef<HTMLElement>('frameEl')
+// `triggerEl`: your own button opens it, so CascadeSelect draws no trigger.
+const outside = outsideTrigger(() => rawProps.triggerEl, 'CascadeSelect')
 const controlEl = useTemplateRef<HTMLElement>('controlEl')
 function focusControl() {
   controlEl.value?.focus()
@@ -1017,8 +1038,8 @@ watch(open, (isOpen) => {
 defineExpose({
   /** Root element. */
   el: root,
-  /** Trigger element: the frame around the button and its clear button. Focusing it focuses the button. */
-  triggerEl,
+  /** Trigger element: the frame around the button and its clear button, or your `triggerEl`. Focusing the frame focuses the button. */
+  triggerEl: computed(() => (outside.is() ? outside.el() : frameEl.value)),
   /** Panel element (null while closed). */
   panelEl: computed(() => menuRef.value?.panelEl ?? null),
   /** Positioning wrapper around the panel (null while closed). */

@@ -640,3 +640,14 @@ export function scrollBoxOf(el: HTMLElement | null | undefined): HTMLElement | n
   }
   return null
 }
+
+/** A picker's `triggerEl`: whether its button is yours, that button, and the name it gives the panel. */
+export function outsideTrigger(triggerEl: () => unknown, component: string) {
+  const el = () => elementOf(triggerEl(), `${component} triggerEl`)
+  return {
+    // Null counts: a ref whose element isn't there yet.
+    is: () => triggerEl() !== undefined,
+    el,
+    name: () => el()?.getAttribute('aria-label') || el()?.textContent?.trim() || undefined,
+  }
+}

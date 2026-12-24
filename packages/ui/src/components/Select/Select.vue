@@ -1,7 +1,8 @@
 <template>
   <!-- The clear button sits beside the combobox, not in it; a press on the frame focuses the combobox. -->
   <div
-    ref="triggerEl"
+    v-if="!outside.is()"
+    ref="frameEl"
     :data-ui-frame="own().size"
     :class="rootPart().class"
     :style="[rootPart().style, attrs.style as never]"
@@ -199,6 +200,7 @@
     :trigger="getTrigger"
     :control="getControl"
     :typed="typed"
+    :takes-focus="outside.is()"
     @open-change="
       (value: boolean, details: PopoverOpenChangeDetails) => emit('open-change', value, details)
     "
@@ -328,7 +330,13 @@ import { perRender, renderProps } from '../../composables/perRender'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
 import '../shared/clear-transition.css'
-import { measureClearSpace, resetLeaveStyles, startClearLeave } from '../../composables/dom'
+import {
+  measureClearSpace,
+  outsideTrigger,
+  resetLeaveStyles,
+  startClearLeave,
+} from '../../composables/dom'
+import type { TriggerRef } from '../Menu/menuTypes'
 import '../shared/select-panel.css'
 import { useChipRowWidth } from '../../composables/useChipRowWidth'
 import { useChipTransition } from '../../composables/useChipTransition'
@@ -368,7 +376,7 @@ import type { SelectPanelExposed } from './SelectPanel.vue'
 defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
-const focusEvents = useFocusEvents(attrs, () => triggerEl.value)
+const focusEvents = useFocusEvents(attrs, () => frameEl.value)
 // id, aria-* and data-* name and identify the combobox, so they go on the
 // trigger; the panel keeps the rest (class, style, listeners) as before.
 const isTriggerAttr = (key: string) =>
@@ -383,7 +391,11 @@ const panelOwnAttrs = computed(() =>
 // The listbox carries the field's name, as in the APG combobox examples.
 const listLabelledBy = () =>
   (attrs['aria-labelledby'] as string | undefined) ?? fieldControl.labelledBy()
-const listLabel = () => (listLabelledBy() ? undefined : (attrs['aria-label'] as string | undefined))
+// Without a name of its own, the list takes that of the button outside that opened it.
+const listLabel = () =>
+  listLabelledBy()
+    ? undefined
+    : ((attrs['aria-label'] as string | undefined) ?? (open.value ? outside.name() : undefined))
 const triggerAttrs = perRender(() =>
   fieldControl.own(Object.fromEntries(Object.entries(attrs).filter(([key]) => isTriggerAttr(key)))),
 )
@@ -398,6 +410,13 @@ const rawProps = withDefaults(
       /** Options to choose from. Put `{ label, items }` entries among them to show options under a
        * group label, like `<optgroup>`. */
       items: ReadonlyArray<T | SelectGroupData<T>>
+      /**
+       * Your own button, when the select isn't drawn where it's used: an element, or a component
+       * ref. Select then renders only its panel, so one can serve every row of a list. Toggle
+       * `open` from the button, and give it `aria-haspopup="listbox"` and `aria-expanded`. Focus
+       * moves into the panel, and back to the button as it closes.
+       */
+      triggerEl?: TriggerRef
       /** Text shown in the trigger while nothing is selected. */
       placeholder?: string
       /**
@@ -699,7 +718,7 @@ function removeChip(item: T) {
 
 const fieldControl = useFieldControl({
   filled: () => !isEmpty(),
-  frame: { el: () => triggerEl.value, size: () => rawProps.size ?? defaults?.value.size ?? 'md' },
+  frame: { el: () => frameEl.value, size: () => rawProps.size ?? defaults?.value.size ?? 'md' },
 })
 const isInvalid = () => props.invalid || fieldControl.invalid()
 const isDisabled = () => props.disabled || fieldControl.disabled()
@@ -712,8 +731,11 @@ function onClear(event: MouseEvent) {
   controlEl.value?.focus()
 }
 
-const triggerEl = useTemplateRef<HTMLElement>('triggerEl')
-useFormReset(model, () => triggerEl.value)
+const frameEl = useTemplateRef<HTMLElement>('frameEl')
+// `triggerEl`: your own button opens it, so Select draws no trigger.
+const outside = outsideTrigger(() => rawProps.triggerEl, 'Select')
+const getTrigger = () => (outside.is() ? outside.el() : frameEl.value)
+useFormReset(model, getTrigger)
 const controlEl = useTemplateRef<HTMLElement>('controlEl')
 function focusControl() {
   controlEl.value?.focus()
@@ -733,11 +755,10 @@ const themedUi = useThemedUi(
 )
 // Vapor's v-if fragment hides the panel from this component: hand the owner's scoped-CSS ids down.
 useOwnerScope()
-useRootScope(() => triggerEl.value)
+useRootScope(() => frameEl.value)
 
 const listboxId = useId()
 const panel = useTemplateRef<SelectPanelExposed>('panel')
-const getTrigger = () => triggerEl.value
 const getControl = () => controlEl.value
 const panelMotion = () => props.motion
 // The panel sets up once the pointer or focus reaches the field, or it opens: the click then opens
@@ -846,9 +867,11 @@ const triggerParts = perRender(() => {
 
 defineExpose({
   /** Root element: the trigger frame. */
-  el: triggerEl,
-  /** Trigger element: the frame around the combobox and its clear button. Focusing it focuses the combobox. */
-  triggerEl,
+  el: frameEl,
+  /** Trigger element: the frame around the combobox and its clear button, or your `triggerEl`. Focusing the frame focuses the combobox. */
+  get triggerEl(): HTMLElement | null {
+    return getTrigger()
+  },
   /** Panel element (null while closed). */
   get panelEl(): HTMLElement | null {
     return panel.value?.panelEl ?? null

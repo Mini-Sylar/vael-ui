@@ -99,6 +99,7 @@
               listLabelledBy,
               listLabel,
             ]"
+            @keydown="onListKeydown"
             :aria-labelledby="listLabelledBy"
             :aria-label="listLabel"
             :items="filteredItems"
@@ -248,6 +249,8 @@ const props = defineProps<{
   control: () => HTMLElement | null
   /** A letter typed on the closed trigger, searched for once the list is placed. */
   typed: { key: string }
+  /** The trigger is a button outside, which can't drive a list: the panel takes focus as it opens. */
+  takesFocus: boolean
   open?: boolean
   'onUpdate:open'?: (value: boolean) => void
   query?: string
@@ -359,6 +362,7 @@ const {
   closeOnHistoryBack: () => props.closeOnHistoryBack,
   beforeClose: () => props.beforeClose,
   maxHeightCap: () => props.maxPanelHeight,
+  tabIntoPanel: () => props.takesFocus,
   onOpenChange: (value, details) => emit('open-change', value, details),
 })
 const shownStyle = clipUntilPlaced(positionerStyle)
@@ -432,6 +436,18 @@ function onKeydown(event: KeyboardEvent) {
   }
   listboxKeydown(event)
 }
+// Focus is on the list itself only when the trigger is a button outside.
+function onListKeydown(event: KeyboardEvent) {
+  if (props.takesFocus && event.target === event.currentTarget) onKeydown(event)
+}
+// Where focus goes as it opens: the search box, or with a button outside, the list.
+function takeFocus() {
+  const input = filterInputRef.value?.inputEl
+  if (props.filter || (props.takesFocus && input)) input?.focus()
+  // A field of your own in the panel may have it already.
+  if (props.takesFocus && !panelEl.value?.contains(document.activeElement))
+    listBody.value?.listEl?.focus({ preventScroll: true })
+}
 // Filter input owns focus while typing — Space must type a literal space, so only
 // forward the navigation/commit keys onto the same listbox logic the trigger uses.
 function onFilterKeydown(event: KeyboardEvent) {
@@ -462,7 +478,10 @@ function computeInitialActive(): number {
   return selectedIndex >= 0 ? selectedIndex : 0
 }
 
-useActiveDescendant(props.control, () => (open.value && !props.filter ? activeId.value : undefined))
+useActiveDescendant(
+  () => (props.takesFocus ? listBody.value?.listEl : props.control()),
+  () => (open.value && !props.filter ? activeId.value : undefined),
+)
 useActiveDescendant(
   () => filterInputRef.value?.inputEl,
   () => (open.value ? activeId.value : undefined),
@@ -485,13 +504,19 @@ watch(
         listboxKeydown(new KeyboardEvent('keydown', { key: typed }))
         props.typed.key = ''
       }
-      if (props.filter) filterInputRef.value?.inputEl?.focus()
+      takeFocus()
     })
   },
 )
 // Reopening starts unfiltered — a stale query silently hiding items would be confusing.
 watch(open, (isOpen) => {
   if (!isOpen) query.value = ''
+})
+// Moved to another button without closing: it starts over, for that button's value.
+watch(triggerEl, () => {
+  if (!open.value || !props.takesFocus) return
+  query.value = ''
+  nextTick(() => setActive(computeInitialActive()))
 })
 // Keep activeIndex valid (and pointed at something sensible) as filtering reshapes the list.
 watch(filteredItems, () => {

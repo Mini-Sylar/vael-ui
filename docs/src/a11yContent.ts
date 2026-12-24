@@ -332,6 +332,7 @@ export const a11yContent: Record<string, A11yInfo> = {
       'Opening keeps focus on the swatch. Tabbing past the last panel control closes the panel and moves on. Closing it while focus is inside returns focus to the swatch.',
       'The color area is a `role="slider"` with an `aria-valuetext` that reads saturation and brightness; hold Shift for 10% steps. The hue slider, the hex field and the eyedropper button have labels, and presets use `aria-pressed`.',
       'Right to left, ArrowLeft and ArrowRight swap on the hue slider, and its hues run from the right. On the color area they keep their direction, because saturation always runs left to right.',
+      'With `triggerEl`, Tab steps into the panel, and focus goes back to your button on close. Give the button `aria-haspopup="dialog"` and `aria-expanded`.',
     ],
   },
   Checkbox: {
@@ -461,6 +462,7 @@ export const a11yContent: Record<string, A11yInfo> = {
     notes: [
       'The trigger has `role="combobox"` with `aria-haspopup="listbox"`, `aria-expanded` and `aria-controls`. Options have `role="option"` and `aria-selected`; `multiple` adds `aria-multiselectable`, and a virtualized list adds `aria-setsize` and `aria-posinset`. Groups render as `role="group"`, named by their label.',
       'Focus stays on the trigger, and `aria-activedescendant` points at the highlighted option, starting on the selected one. With `filter`, focus moves to the search box, which becomes the combobox; Space types a space there.',
+      'With `triggerEl`, focus moves into the panel, to the search box or the list, and back to your button on close. Give the button `aria-haspopup="listbox"` and `aria-expanded`; the list takes its name.',
       'A single select closes when you pick; `multiple` stays open. Chip remove buttons are pointer only. The clear button is a Tab stop, and clearing puts focus back on the trigger.',
       'Inside a `Field`, the label names the trigger. Without one, pass `aria-label` or `aria-labelledby`.',
     ],
@@ -537,6 +539,7 @@ export const a11yContent: Record<string, A11yInfo> = {
       'Each level is a `role="menu"` named by what opened it. Options are `menuitem`s, or `menuitemcheckbox`es with `aria-checked` in `multiple`; parent options add `aria-haspopup` and `aria-expanded`. A single pick closes the menu; `multiple` keeps it open.',
       'Focus moves into the menu on open, to the selected option’s path or the first option, and returns to the trigger on close or clear. With `filter`, focus starts in the search box: ArrowDown moves to the results, Enter picks the first one, and typing or Backspace on a result goes back to the search box.',
       'Inside a `Field`, the label names the trigger. Without one, pass `aria-label` or `aria-labelledby`; the value is still read after it. Right to left, ArrowLeft and ArrowRight swap, and levels open to the left.',
+      'With `triggerEl`, focus moves into the menu and back to your button on close. Give the button `aria-haspopup="menu"` and `aria-expanded`.',
     ],
   },
   Tree: {
@@ -590,6 +593,7 @@ export const a11yContent: Record<string, A11yInfo> = {
       'On open, focus moves to the selected row, opening the folders above it, or else to the first row. With `filterable`, it moves to the search box. A single selection closes the panel; `multiple` and `checkbox` keep it open.',
       'The clear button is a Tab stop, and clearing puts focus back on the trigger.',
       'Inside a `Field`, the label names the trigger. Without one, pass `aria-label` or `aria-labelledby`. Right to left, ArrowLeft and ArrowRight swap.',
+      'With `triggerEl`, focus moves into the panel and back to your button on close. Give the button `aria-haspopup="tree"` and `aria-expanded`.',
     ],
   },
   Calendar: {
@@ -666,6 +670,7 @@ export const a11yContent: Record<string, A11yInfo> = {
       'It opens on click, ArrowDown, Enter or the calendar button, not on focus. A click keeps focus in the input for typing; the keys and the button move it to the calendar, and closing returns it to the input. The button is named “Choose date” and is out of the tab order.',
       'The panel is a non-modal `role="dialog"` named “Choose date” (the `datePicker.chooseDate` message). A range stays open until both ends are set, and `showTime` stays open for the time. The hour and minute fields are `role="spinbutton"` inputs.',
       'Inside a `Field`, the label names the input and `error` sets `aria-invalid`. Without one, pass `aria-label`. Right to left, ArrowLeft and ArrowRight swap in the calendar.',
+      'With `triggerEl`, focus moves to the calendar and back to your button on close. Give the button `aria-haspopup="dialog"` and `aria-expanded`.',
     ],
   },
   FileUpload: {
