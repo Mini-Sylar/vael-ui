@@ -3,6 +3,7 @@ import '../src/style.css'
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import VirtualizerSectionsFixture from './fixtures/VirtualizerSectionsFixture.vue'
+import { inBatches } from '../src/composables/dom'
 
 type Screen = Awaited<ReturnType<typeof render>>
 const el = (screen: Screen, id: string) => screen.getByTestId(id).element() as HTMLElement
@@ -55,7 +56,7 @@ test("the list's offset is measured, and follows the content above it", async ()
   expect(container.scrollTop).toBe(B_TOP + 50 * 40)
   await landsAtTop()
   // The window starts 8 rows above the first one in view.
-  expect(indices(screen, 'b')[0]).toBe(42)
+  expect(indices(screen, 'b')[0]).toBe(inBatches(42, 43, 100).start)
 
   await screen.rerender({ headerA: 350 })
   await vi.waitFor(async () => {
@@ -63,7 +64,7 @@ test("the list's offset is measured, and follows the content above it", async ()
     expect(container.scrollTop).toBe(B_TOP + 300 + 50 * 40)
   })
   await landsAtTop()
-  expect(indices(screen, 'b')[0]).toBe(42)
+  expect(indices(screen, 'b')[0]).toBe(inBatches(42, 43, 100).start)
 })
 
 test('a list wholly below the view renders no rows until it is within overscan', async () => {
@@ -73,7 +74,7 @@ test('a list wholly below the view renders no rows until it is within overscan',
   expect(indices(screen, 'b')).toEqual([])
   // 40px short of B's top: within its 8-row overscan, so its first rows render.
   scrollTo(container, B_TOP - 200 - 40)
-  await vi.waitFor(() => expect(indices(screen, 'b')).toEqual([0, 1, 2, 3, 4, 5, 6]))
+  await vi.waitFor(() => expect(indices(screen, 'b')).toHaveLength(inBatches(0, 7, 100).end))
   // A, now wholly above the view by more than its overscan, renders none either.
   scrollTo(container, B_TOP + 400)
   await vi.waitFor(() => expect(indices(screen, 'a')).toEqual([]))
@@ -90,7 +91,7 @@ test('scrollToIndex lands the row at the top of a box with top padding', async (
     expect(row.getBoundingClientRect().top).toBeCloseTo(container.getBoundingClientRect().top, 0)
   })
   // The window counts the padding the same way: it starts 8 rows above row 50.
-  expect(indices(screen, 'b')[0]).toBe(42)
+  expect(indices(screen, 'b')[0]).toBe(inBatches(42, 43, 100).start)
 })
 
 test('a padding change after mount moves the window with it', async () => {
@@ -102,5 +103,5 @@ test('a padding change after mount moves the window with it', async () => {
     await el(screen, 'b-to-50').click()
     expect(container.scrollTop).toBe(24 + B_TOP + 50 * 40)
   })
-  expect(indices(screen, 'b')[0]).toBe(42)
+  expect(indices(screen, 'b')[0]).toBe(inBatches(42, 43, 100).start)
 })

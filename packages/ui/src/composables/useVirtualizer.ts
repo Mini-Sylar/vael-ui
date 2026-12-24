@@ -1,6 +1,6 @@
 import { computed, nextTick, onScopeDispose, shallowRef, toValue, watch } from 'vue'
 import type { ComponentPublicInstance, MaybeRefOrGetter, Ref } from 'vue'
-import { focusTargetIn, getFocusable, scrollBoxOf, TAB_FOCUS } from './dom'
+import { focusTargetIn, getFocusable, inBatches, scrollBoxOf, TAB_FOCUS } from './dom'
 import { watchResize } from './watchResize'
 import type { ElRef } from './dom'
 
@@ -285,10 +285,14 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
     const dynamic = isDynamic.value
     const size = dynamic ? estimateSize.value : resolvedSize.value
     if (size <= 0) return EMPTY
-    const clamp = (start: number, end: number) =>
-      start > end || end < 0 || start >= total
-        ? EMPTY
-        : { start: Math.max(0, start), end: Math.min(total - 1, end) }
+    const clamp = (start: number, end: number) => {
+      if (start > end || end < 0 || start >= total) return EMPTY
+      const rows = { start: Math.max(0, start), end: Math.min(total - 1, end) }
+      // Not before the box is read: the first render has to match the server's.
+      if (!containerSize.value) return rows
+      const batch = inBatches(rows.start, rows.end + 1, total)
+      return { start: batch.start, end: batch.end - 1 }
+    }
     // Wholly below the view: only the rows within `overscan` of it, so a far list renders none.
     if (viewEnd <= 0) return clamp(0, Math.ceil(viewEnd / size) - 1 + over)
     if (dynamic) {

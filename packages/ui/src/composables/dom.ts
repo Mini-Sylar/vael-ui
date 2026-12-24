@@ -5,6 +5,14 @@ import { watchRendered } from './watchRendered'
 
 /** @internal Safari's engine, on any device. */
 export const WEBKIT = typeof CSS !== 'undefined' && !!CSS.supports?.('font', '-apple-system-body')
+/** @internal Virtual lists swap this many rows at a time. Safari's scroll misses a refresh whenever
+ * rows change, so one row at a time drops it to about 60 a second. */
+export const ROW_BATCH = WEBKIT ? 4 : 1
+/** @internal A window of rows, from `start` up to but not including `end`, widened to whole batches. */
+export const inBatches = (start: number, end: number, total: number) => ({
+  start: Math.floor(start / ROW_BATCH) * ROW_BATCH,
+  end: Math.min(total, Math.ceil(end / ROW_BATCH) * ROW_BATCH),
+})
 
 export type DOMTarget = HTMLElement | string | null
 

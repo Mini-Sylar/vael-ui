@@ -8,6 +8,8 @@ import Tree from '../src/components/Tree/Tree.vue'
 import { findTreeNode, findTreeParent, removeTreeNode } from '../src/components/Tree/Tree.vue'
 import type { TreeNode } from '../src/components/Tree/Tree.vue'
 import { catchAnimations, runsOn } from './utils/startedAnimations'
+// Safari's controls take a layer only while hovered or pressed.
+import { WEBKIT } from '../src/composables/dom'
 
 beforeAll(catchAnimations)
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -103,7 +105,9 @@ test('a small tree keeps each row checkbox on its own press layer', async () => 
   const root = screen.container.querySelector<HTMLElement>('.ui-tree-root')!
   expect(root.dataset.rows).toBeUndefined()
   const box = root.querySelector<HTMLElement>('.ui-checkbox-box')!
-  await vi.waitFor(() => expect(getComputedStyle(box).willChange).toBe('transform'))
+  await vi.waitFor(() =>
+    expect(getComputedStyle(box).willChange).toBe(WEBKIT ? 'auto' : 'transform'),
+  )
 })
 
 test('checkbox mode: checking a leaf adds its value to the array', async () => {

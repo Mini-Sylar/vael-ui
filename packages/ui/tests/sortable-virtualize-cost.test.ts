@@ -7,6 +7,10 @@ import { createApp, h, nextTick, shallowRef } from 'vue'
 import Sortable from '../src/components/Sortable/Sortable.vue'
 import { useSortableGroup } from '../src/composables/useSortableGroup'
 import { tab } from './utils/keys'
+import { ROW_BATCH } from '../src/composables/dom'
+
+// Up to a batch, less one, more at each edge.
+const BATCH = (ROW_BATCH - 1) * 2
 
 const BOX = 480
 const frames = (n = 3) =>
@@ -109,7 +113,7 @@ for (const handle of ['button', 'item'] as const)
     const screen = large.perScreen()
     expect(large.atPaint()).toBe(large.rows().length)
     expect(large.rows().length).toBeGreaterThanOrEqual(Math.floor(screen))
-    expect(large.rows().length).toBeLessThanOrEqual(Math.ceil(screen * 1.25) + 1)
+    expect(large.rows().length).toBeLessThanOrEqual(Math.ceil(screen * 1.25) + 1 + BATCH)
     // One spacer between what renders and the last row, and the list keeps its whole size.
     expect(large.host.querySelectorAll('[data-sortable-spacer]').length).toBeLessThanOrEqual(1)
     expect(large.host.scrollHeight).toBeGreaterThan(1000 * 40)
@@ -128,7 +132,7 @@ test('a whole new list (a filter, a load) renders one screen, not every row it b
   list.items.value = Array.from({ length: 1000 }, (_, i) => ({ id: 5000 + i, title: `New ${i}` }))
   await frames()
   watcher.disconnect()
-  expect(mounted).toBeLessThanOrEqual(Math.ceil(list.perScreen() * 1.25) + 2)
+  expect(mounted).toBeLessThanOrEqual(Math.ceil(list.perScreen() * 1.25) + 2 + BATCH)
 })
 
 test('a list that loads after mount, grows, or shrinks mounts one screen each time', async () => {
@@ -141,7 +145,7 @@ test('a list that loads after mount, grows, or shrinks mounts one screen each ti
         if (node instanceof HTMLElement && node.matches('[data-sortable-item]')) mounted++
   })
   watcher.observe(list.host, { childList: true, subtree: true })
-  const budget = () => Math.ceil(list.perScreen() * 1.25) + 2
+  const budget = () => Math.ceil(list.perScreen() * 1.25) + 2 + BATCH
   const make = (from: number, count: number) =>
     Array.from({ length: count }, (_, i) => ({ id: from + i, title: `Task ${from + i}` }))
   list.items.value = make(0, 1000)

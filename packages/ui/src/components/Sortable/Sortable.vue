@@ -199,7 +199,7 @@
 import type { ElementAttrs } from '../../attrs'
 import { useModelProp } from '../../composables/useModelProp'
 import { useListeners } from '../../composables/listen'
-import { FOCUSABLE_SELECTOR, getFocusable, INNER_CONTROL } from '../../composables/dom'
+import { FOCUSABLE_SELECTOR, getFocusable, inBatches, INNER_CONTROL } from '../../composables/dom'
 import './Sortable.css'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
@@ -749,6 +749,7 @@ function update(measure = true) {
     at += size + gap
   }
   if (start > end) start = end
+  else if (start < end) ({ start, end } = inBatches(start, end, list.length))
   // Mid-drag the range only grows: no row goes to rest under it.
   if (holding.value) {
     start = Math.min(start, range.value.start)

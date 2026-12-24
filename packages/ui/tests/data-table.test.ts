@@ -13,6 +13,7 @@ import DataTableDateSortFixture from './fixtures/DataTableDateSortFixture.vue'
 import type { UiPartValue } from '../src/classes'
 import DataTable from '../src/components/DataTable/DataTable.vue'
 import Column from '../src/components/Column.vue'
+import { WEBKIT } from '../src/composables/dom'
 
 // DataTable loads the drag engine on demand. Loading it up front means a test can drag as soon as
 // the table renders.
@@ -1419,7 +1420,10 @@ test('a focusable scroll strip in the split layout is a rowgroup, not a stray ch
 test('selection controls keep their press layer in a small table and go static in one too big to animate', async () => {
   const small = await renderTable({ rowCount: 3, builtinSelectable: true })
   const box = () => small.container.querySelector<HTMLElement>('tbody .ui-checkbox-box')!
-  await vi.waitFor(() => expect(getComputedStyle(box()).willChange).toBe('transform'))
+  // Safari's controls take a layer only while hovered or pressed.
+  await vi.waitFor(() =>
+    expect(getComputedStyle(box()).willChange).toBe(WEBKIT ? 'auto' : 'transform'),
+  )
   small.unmount()
 
   // Above 150 rendered rows the body is data-motion="off".

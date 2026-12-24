@@ -7,6 +7,7 @@ import { userEvent } from 'vitest/browser'
 import Select from '../src/components/Select/Select.vue'
 import VirtualizerOptionsFixture from './fixtures/VirtualizerOptionsFixture.vue'
 import { tab } from './utils/keys'
+import { inBatches } from '../src/composables/dom'
 
 const frame = () => new Promise(requestAnimationFrame)
 
@@ -291,7 +292,7 @@ test('a container that arrives after the first render keeps the size read at mou
   app.mount(host)
   // The first frame, before any resize report: the window already fits the 200px box.
   await frame()
-  expect(host.querySelectorAll('[data-virtual-index]').length).toBe(14)
+  expect(host.querySelectorAll('[data-virtual-index]').length).toBe(inBatches(0, 14, 10000).end)
   app.unmount()
   host.remove()
 })
@@ -302,7 +303,7 @@ test('a container handed over well after mount sizes the window on arrival', asy
   await screen.rerender({ ready: true })
   // In the same tick, before a layout pass could report its size.
   await nextTick()
-  expect(indices(screen)).toHaveLength(14)
+  expect(indices(screen)).toHaveLength(inBatches(0, 14, 10000).end)
 })
 
 test('a windowed Select highlight sits on its row, which a translate used to hide', async () => {
