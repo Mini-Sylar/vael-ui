@@ -224,6 +224,7 @@ const indicator = useTabIndicator(active, {
   rendered: true,
   orientation: () => props.orientation,
   indicatorEl: selectedIndicatorEl,
+  crossInset: '--ui-tabs-inset',
   scroller: true,
   indicator: indicatorMotion.spring,
   motion: () => (indicatorMotion.handsOff() || props.motion === false ? false : undefined),

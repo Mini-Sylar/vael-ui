@@ -316,5 +316,6 @@ export const vaelOs = defineTheme({
   fileUpload: {
     dropzone: { borderRadius: '20px', borderColor: 'var(--hairline)', background: 'var(--fill)' },
   },
-  sortable: { item: { ...glass, borderRadius: '14px' } },
+  // Plain rows draw themselves.
+  sortable: { variant: { card: { item: { ...glass, borderRadius: '14px' } } } },
 })

@@ -248,10 +248,13 @@ test('a jump glides: a value from outside, a key, a press on the track; a drag f
   const shown = () => Number(getComputedStyle(root).getPropertyValue('--ui-slider-p0'))
   const partway = async () => {
     await nextTick()
-    await new Promise(requestAnimationFrame)
-    await new Promise(requestAnimationFrame)
-    const now = shown()
-    return now > 0.02 && now < 0.98
+    // Safari's first frames of a transition can still show its start.
+    for (let frame = 0; frame < 12; frame++) {
+      await new Promise(requestAnimationFrame)
+      const now = shown()
+      if (now > 0.02 && now < 0.98) return true
+    }
+    return false
   }
   // Styled once at its first value, as on any page, so there's somewhere to glide from.
   expect(shown()).toBe(0)

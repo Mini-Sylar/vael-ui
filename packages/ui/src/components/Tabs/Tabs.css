@@ -125,14 +125,15 @@
     inline-size: 2px;
     block-size: auto;
   }
+  /* Inside the list's own padding, as the tabs are (useTabIndicator writes it). */
   .ui-tabs-indicator--background {
-    inset-block: 0;
+    inset-block: var(--ui-tabs-inset, 0);
     border-radius: calc(var(--ui-radius) - 4px);
     background: var(--ui-muted);
   }
   .ui-tabs--vertical .ui-tabs-indicator--background {
     inset-block: auto;
-    inset-inline: 0;
+    inset-inline: var(--ui-tabs-inset, 0);
   }
   .ui-tabs-indicator--underline {
     inset-block-end: 0;

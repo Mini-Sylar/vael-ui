@@ -110,6 +110,8 @@ export interface UseTabIndicatorOptions {
   scroller?: boolean
   /** Also match the active element on the cross axis (a list row inset by the list's padding). `'bounds'` sizing only. */
   matchCross?: boolean
+  /** @internal A custom property on the list for its cross-axis padding, for CSS that keeps the indicator inside it. */
+  crossInset?: string
   /** A move longer than this many of the active element's own lengths jumps instead of gliding (typeahead, Home/End, a filtered list). `'bounds'` sizing only. */
   maxGlide?: MaybeRefOrGetter<number | undefined>
   /** `false` moves the indicator at once, every time, for an animation of your own. */
@@ -625,6 +627,7 @@ export function useTabIndicator(
     number
   >
   const borders = new WeakMap<HTMLElement, Borders>()
+  let crossInset = '0px 0px'
   function bordersOf(list: HTMLElement): Borders {
     let cached = borders.get(list)
     if (!cached) {
@@ -636,6 +639,18 @@ export function useTabIndicator(
         borderTop: parseFloat(listStyle.borderTopWidth) || 0,
       }
       borders.set(list, cached)
+      if (options.crossInset) {
+        const inset =
+          toValue(options.orientation) === 'vertical'
+            ? `${listStyle.paddingInlineStart} ${listStyle.paddingInlineEnd}`
+            : `${listStyle.paddingBlockStart} ${listStyle.paddingBlockEnd}`
+        if (inset !== crossInset) {
+          const set = () => list.style.setProperty(options.crossInset!, inset)
+          if (deferring) writes.push(set)
+          else set()
+        }
+        crossInset = inset
+      }
     }
     return cached
   }
