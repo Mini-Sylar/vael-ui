@@ -30,15 +30,19 @@ export function focusIsFromKeyboard(): boolean {
   return modality === 'keyboard'
 }
 
-const TRAVEL = /^(Arrow(Up|Down)|Home|End|Page(Up|Down))$/
+const TRAVEL = /^(Arrow.+|Home|End|Page(Up|Down))$/
 /**
- * For a list whose field keeps the focus (a palette, a combobox): on a travel key, hands over the
- * row the field then names with `aria-activedescendant`; on any other key but Escape, null.
+ * For a list whose field, or box, keeps the focus (a palette, a grid of options): on a travel key,
+ * hands over the row it then names with `aria-activedescendant`; on any other key but Escape, null.
  */
 export function rowOnKey(event: KeyboardEvent, run: (row: HTMLElement | null) => void): void {
   // An open tooltip takes Escape itself, so the layer under it stays open.
   if (event.key === 'Escape') return
-  if (!TRAVEL.test(event.key)) return run(null)
+  // Left and Right in a field move its caret, not the row.
+  const caret =
+    (event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
+    (event.target as Element | null)?.matches?.('input,textarea,[contenteditable]')
+  if (caret || !TRAVEL.test(event.key)) return run(null)
   // Once the list has moved its highlight and rendered.
   requestAnimationFrame(() => {
     const id = document.activeElement?.getAttribute('aria-activedescendant')

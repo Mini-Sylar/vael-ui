@@ -259,7 +259,12 @@ interface Line {
   top: string
   height: string
 }
-function lineOf(el: HTMLElement, style: CSSStyleDeclaration, box: DOMRect): Line | null {
+function lineOf(
+  el: HTMLElement,
+  style: CSSStyleDeclaration,
+  box: DOMRect,
+  scale: number,
+): Line | null {
   const inner = pointAt(el, 1)?.[0].parentElement ?? el
   const trim = style.getPropertyValue('text-box-trim')
   if (inner === el && (!trim || trim === 'none')) return null
@@ -267,7 +272,7 @@ function lineOf(el: HTMLElement, style: CSSStyleDeclaration, box: DOMRect): Line
   if (!text) return null
   const own = metricsOf(fontOf(style))
   const first = inner === el ? own : metricsOf(fontOf(getComputedStyle(inner)))
-  const top = text.top - box.top - el.clientTop + first.ascent - own.ascent
+  const top = (text.top - box.top) / scale - el.clientTop + first.ascent - own.ascent
   return { top: `${top}px`, height: `${own.height}px` }
 }
 
@@ -349,13 +354,15 @@ function readTail(state: State): Read {
   const style = getComputedStyle(el)
   const rtl = style.direction === 'rtl'
   const box = el.getBoundingClientRect()
+  const scale = scaleOf(el, box)
   const look: Look = {
     box,
+    scale,
     rtl,
     font: fontOf(style),
     padStart: Number.parseFloat(rtl ? style.paddingRight : style.paddingLeft),
     inner: exactInner(el, box),
-    line: lineOf(el, style, box),
+    line: lineOf(el, style, box, scale),
   }
   // One font and no collapsed spaces: the probe draws plain text as the element does.
   if (rangesClip() && isPlain(el, text))
@@ -366,7 +373,7 @@ function readTail(state: State): Read {
     }
   const width = unclipped(
     el,
-    () => textRect(el, text.length - tail.length, text.length)?.width ?? 0,
+    () => (textRect(el, text.length - tail.length, text.length)?.width ?? 0) / scale,
   )
   return readHead(state, look, tail, width)
 }
@@ -380,6 +387,10 @@ function soleFont(el: HTMLElement, text: string, own: string): string | undefine
 }
 const isPlain = (el: HTMLElement, text: string) =>
   !el.firstElementChild && !/\s\s|[\n\t]/.test(text)
+// How far a transform around it scales it now, as it comes in: what's measured on screen is divided
+// by it, as nothing measures again when a transform ends. Under a pixel is `offsetWidth` rounding.
+const scaleOf = (el: HTMLElement, box: DOMRect) =>
+  el.offsetWidth && Math.abs(box.width - el.offsetWidth) >= 1 ? box.width / el.offsetWidth : 1
 // `clientWidth` rounds: this puts back the part of a pixel it lost.
 function exactInner(el: HTMLElement, box: DOMRect) {
   const lost = box.width - el.offsetWidth
@@ -388,6 +399,7 @@ function exactInner(el: HTMLElement, box: DOMRect) {
 
 interface Look {
   box: DOMRect
+  scale: number
   rtl: boolean
   font: string
   padStart: number
@@ -395,14 +407,26 @@ interface Look {
   line: Line | null
 }
 
+/** Where the content starts on screen. */
+interface From {
+  start: number
+  scale: number
+  rtl: boolean
+}
+const startOf = (box: DOMRect, scale: number, pad: number, rtl: boolean): From => ({
+  start: rtl ? box.right - pad * scale : box.left + pad * scale,
+  scale,
+  rtl,
+})
+
 function readHead(state: State, look: Look, tail: string, width: number, plain = false): Read {
   const el = state.text
   const text = shownText(el)
-  const { box, rtl, padStart, line } = look
+  const { box, scale, rtl, padStart, line } = look
   // A tail that takes most of the box leaves too little head to read: the plain end ellipsis.
-  if (!width || width > box.width * 0.6) return () => clearTail(state)
+  if (!width || width > (box.width / scale) * 0.6) return () => clearTail(state)
   // The browser drops whole characters before its ellipsis, leaving up to one character's room.
-  const contentStart = rtl ? box.right - padStart : box.left + padStart
+  const from = startOf(box, scale, padStart, rtl)
   const room = look.inner - padStart - width - ellipsisWidth(look.font)
   const write = (head: number) => {
     const shift = `${Math.max(0, room - head)}px`
@@ -413,14 +437,14 @@ function readHead(state: State, look: Look, tail: string, width: number, plain =
       el.setAttribute(TAIL, tail)
     }
   }
-  if (!plain) return write(unclipped(el, () => headEnd(el, text, contentStart, room, rtl).width))
-  const { texts, head } = headProbe(el, text, contentStart, room, rtl)
+  if (!plain) return write(unclipped(el, () => headEnd(el, text, room, from).width))
+  const { texts, head } = headProbe(el, text, room, from)
   return { font: look.font, texts, finish: (widths) => write(head(widths)) }
 }
 
 // WebKit rounds ranges to whole pixels: the probe settles the last character either way.
-function headProbe(el: HTMLElement, text: string, start: number, room: number, rtl: boolean) {
-  const found = headEnd(el, text, start, room, rtl)
+function headProbe(el: HTMLElement, text: string, room: number, from: From) {
+  const found = headEnd(el, text, room, from)
   const counts = [found.count - 1, found.count, found.count + 1, found.count + 2].filter(
     (count) => count >= 0 && count <= found.bounds.length,
   )
@@ -434,7 +458,7 @@ function headProbe(el: HTMLElement, text: string, start: number, room: number, r
       // The head is among them when the first fits and the last doesn't, or is the whole text.
       const among =
         fits.length > 0 && (fits.length < reach.length || counts.at(-1) === found.bounds.length)
-      return among ? fits.at(-1)! : unclipped(el, () => headEnd(el, text, start, room, rtl).width)
+      return among ? fits.at(-1)! : unclipped(el, () => headEnd(el, text, room, from).width)
     },
   }
 }
@@ -464,14 +488,14 @@ const placeTail = (state: State) => placeTails([state])
 
 // How far the visible head reaches from the content's start: the end of the last whole character
 // that fits in `room`, as the browser keeps them. Binary search over character boundaries.
-function headEnd(el: HTMLElement, text: string, start: number, room: number, rtl: boolean) {
+function headEnd(el: HTMLElement, text: string, room: number, { start, scale, rtl }: From) {
   const bounds: number[] = []
   let at = 0
   for (const char of graphemes(text)) bounds.push((at += char.length))
   const reach = (end: number) => {
     const rect = textRect(el, 0, end)
     if (!rect) return Infinity
-    return rtl ? start - rect.left : rect.right - start
+    return (rtl ? start - rect.left : rect.right - start) / scale
   }
   let low = 0
   let high = bounds.length - 1
@@ -594,6 +618,7 @@ function runPass(state: State) {
   const font = fontOf(style)
   const dots = ellipsisWidth(font)
   const box = el.getBoundingClientRect()
+  const scale = scaleOf(el, box)
   const inner = exactInner(el, box)
   const tail = state.tail ? Number.parseFloat(state.tail.width) : 0
   let rest = state.tail ? Number.parseFloat(state.tail.shift) : 0
@@ -601,17 +626,17 @@ function runPass(state: State) {
     const text = shownText(el)
     const padStart = Number.parseFloat(rtl ? style.paddingRight : style.paddingLeft)
     const padEnd = Number.parseFloat(rtl ? style.paddingLeft : style.paddingRight)
-    const start = rtl ? box.right - padStart : box.left + padStart
+    const from = startOf(box, scale, padStart, rtl)
     const room = inner - padStart - padEnd - dots
     let head: number
     const drawn = rangesClip() ? soleFont(el, text, font) : undefined
     if (drawn) {
-      const probe = unclipped(el, () => headProbe(el, text, start, room, rtl))
+      const probe = unclipped(el, () => headProbe(el, text, room, from))
       head = probe.head(measure([{ font: drawn, texts: probe.texts }])[0]!)
-    } else head = unclipped(el, () => headEnd(el, text, start, room, rtl).width)
+    } else head = unclipped(el, () => headEnd(el, text, room, from).width)
     rest = inner - padStart - head - dots
   }
-  if (!state.tail) writeLine(el, lineOf(el, style, box))
+  if (!state.tail) writeLine(el, lineOf(el, style, box, scale))
   // The fade as px: a registered length resolves `1em` against this element's font.
   el.style.setProperty(FADE_START, style.getPropertyValue('--ui-truncate-fade').trim() || '1em')
   const fade = readNumber(getComputedStyle(el), FADE_START, 0)

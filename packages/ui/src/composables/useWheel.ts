@@ -23,6 +23,8 @@ import { isOwnPress } from './pointerOwner'
 
 /** Apple's scroll deceleration (0.998 is a page; this is a short strip): where a fling would stop. */
 const DECELERATION = 0.995
+/** Let go faster than this (px/ms) is a flick: it moves at least one rest, however wide a row is. */
+const FLICK = 0.5
 /** It snaps to the nearest row this long after the last tick of a mouse wheel. */
 const WHEEL_IDLE = 60
 /** The same, while it is stretched past an end of a list. */
@@ -400,7 +402,12 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
     const reduced = prefersReducedMotion()
     // Where it would stop if left to coast (Apple's projection), then where it rests near that.
     const coast = reduced ? 0 : (pxPerSecond / 1000) * (DECELERATION / (1 - DECELERATION))
-    const to = snaps() ? l.snapNear(px + coast) : l.clamp(px + coast)
+    let to = snaps() ? l.snapNear(px + coast) : l.clamp(px + coast)
+    if (snaps() && Math.abs(pxPerSecond) > FLICK * 1000) {
+      const way = Math.sign(pxPerSecond)
+      const next = way * Math.ceil((way * rowNow()) / snapEvery()) * snapEvery()
+      to = way * Math.max(way * to, way * l.snapNear(l.pxOf(next)))
+    }
     heading.value = l.rowAt(to)
     headFor(heading.value)
     select()

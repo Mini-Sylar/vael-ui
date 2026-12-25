@@ -295,6 +295,25 @@ test('a mouse notch over large items moves one item, either way, where a trackpa
   expect(await notch(20, 250)).toBe(5)
 })
 
+test('a flick over large items moves one item, either way, and a slow drag as short goes back', async () => {
+  const drag = async (by: number, ms: number, options: Partial<UseWheelOptions> = {}) => {
+    const { el, settled } = setup(5, { size: 1000, ...options })
+    pointer(el, 'pointerdown', 500)
+    for (let i = 1; i <= 5; i++) {
+      await new Promise((resolve) => setTimeout(resolve, ms))
+      pointer(window, 'pointermove', 500 + (by / 5) * i)
+    }
+    pointer(window, 'pointerup', 500 + by)
+    return settled
+  }
+  expect(await drag(-90, 16)).toBe(6)
+  expect(await drag(90, 16)).toBe(4)
+  expect(await drag(-90, 60)).toBe(5)
+  // A page of three at a time goes a page, and a small item as far as it is thrown.
+  expect(await drag(-90, 16, { slidesToScroll: 3 })).toBe(6)
+  expect(await drag(-90, 16, { size: 36 })).toBeGreaterThan(7)
+})
+
 test('attrs give a picker its spinbutton role and values', async () => {
   const { wheel } = setup(3, { valueText: (i) => `${i} o'clock`, onSettle: undefined })
   expect(wheel.attrs.value).toEqual({

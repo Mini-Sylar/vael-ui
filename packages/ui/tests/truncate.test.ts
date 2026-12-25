@@ -57,6 +57,28 @@ test('.middle draws the tail after the ellipsis and leaves the text whole', asyn
   ).toBeGreaterThanOrEqual(0)
 })
 
+test('.middle placed while its box is scaled in lands where it does at rest', async () => {
+  const place = async (scale: string) => {
+    const text = () =>
+      withDirectives(h('span', NAME), [[vTruncate, undefined, '', { middle: true }]])
+    const screen = await render(
+      defineComponent({
+        setup: () => () => h('div', { style: { width: '160px', scale } }, [text()]),
+      }),
+    )
+    await frame()
+    const el = screen.container.querySelector<HTMLElement>('span')!
+    const read = (name: string) => Number.parseFloat(el.style.getPropertyValue(name))
+    return [read('--ui-truncate-tail-width'), read('--ui-truncate-shift')]
+  }
+  const [width, shift] = await place('')
+  for (const scale of ['0.9', '0.5', '1.2']) {
+    const [w, s] = await place(scale)
+    expect(Math.abs(w! - width!), `tail at ${scale}`).toBeLessThan(0.5)
+    expect(Math.abs(s! - shift!), `gap at ${scale}`).toBeLessThan(0.5)
+  }
+})
+
 // The widest run of blank columns between the first and last ink of an element's screenshot, in px.
 async function widestBlank(el: HTMLElement): Promise<number> {
   // With `save: false` the screenshot comes back as the base64 string itself.

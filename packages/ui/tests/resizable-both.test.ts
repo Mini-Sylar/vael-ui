@@ -1,5 +1,6 @@
 // useResizable with a pair of sizes: one handle drags both axes (a window's corner).
 import { expect, test } from 'vitest'
+import { userEvent } from 'vitest/browser'
 import { effectScope, shallowRef } from 'vue'
 import { useResizable } from '../src/composables/useResizable'
 
@@ -135,4 +136,41 @@ test("right to left, west is the screen's left, the trailing edge", async () => 
   expect(left.value).toBe(100)
   up(-40, 0)
   scope.stop()
+})
+
+// A real release runs microtasks between listeners, which a dispatched event does not.
+test('onCommit comes after both axes have settled, so what it writes stays', async () => {
+  const { width, height, left, top, el, scope } = setup()
+  scope.stop()
+  const seen: number[][] = []
+  const own = effectScope()
+  const win = own.run(() =>
+    useResizable(
+      { horizontal: width, vertical: height },
+      {
+        horizontal: { offset: left },
+        vertical: { offset: top },
+        onCommit: () => {
+          seen.push([left.value, top.value])
+          left.value = 7
+          top.value = 9
+        },
+      },
+    ),
+  )!
+  el.style.cssText = 'position: fixed; left: 20px; top: 20px; width: 40px; height: 40px'
+  el.addEventListener('pointerdown', win.onMovePointerdown)
+  const target = document.createElement('div')
+  target.style.cssText = 'position: fixed; left: 120px; top: 100px; width: 40px; height: 40px'
+  document.body.append(target)
+  await userEvent.dragAndDrop(el, target)
+  await frame()
+  await frame()
+  expect(seen).toHaveLength(1)
+  expect(seen[0]![0]).toBeGreaterThan(100)
+  expect(seen[0]![1]).toBeGreaterThan(50)
+  expect([left.value, top.value]).toEqual([7, 9])
+  own.stop()
+  target.remove()
+  el.remove()
 })

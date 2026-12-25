@@ -171,6 +171,30 @@ test('a double tap zooms in around it, and a second one zooms back out', async (
   expect(Math.round(pz.scale.value * 100) / 100).toBe(1)
 })
 
+test('two quick presses on a control inside are its own, not a double tap', async () => {
+  const { el, inner, pz } = setup({ doubleTapScale: 2 })
+  const seat = document.createElement('span')
+  seat.setAttribute('role', 'option')
+  inner.append(seat)
+  const tap = (on: Element) => {
+    on.dispatchEvent(pt(1, el, 'pointerdown', 60, 40))
+    up(el, 1, 60, 40)
+  }
+  tap(seat)
+  tap(seat)
+  await rest()
+  expect(pz.scale.value).toBe(1)
+  // Nor is one there and one beside it.
+  tap(seat)
+  tap(inner)
+  await rest()
+  expect(pz.scale.value).toBe(1)
+  tap(inner)
+  tap(inner)
+  await rest()
+  expect(Math.round(pz.scale.value)).toBe(2)
+})
+
 test('ctrl and the wheel zooms around the cursor; a plain wheel is left to the page', () => {
   const { el, pz } = setup({ maxScale: 4 })
   const plain = new WheelEvent('wheel', { deltaY: -100, cancelable: true, bubbles: true })
@@ -407,4 +431,27 @@ test('it measures the layout box, not one a layout flight or a scaled ancestor h
   expect([pz.x.value, pz.y.value]).toEqual([-50, -25])
   pz.reset({ animate: false })
   expect([pz.x.value + 0, pz.y.value + 0]).toEqual([0, 0])
+})
+
+test('the content has a layer of its own while it moves or shrinks, never as it grows or rests', async () => {
+  const { pz, inner } = setup()
+  // What each frame is painted with, while it's still growing.
+  const seen: string[] = []
+  pz.zoomTo(2)
+  while (pz.scale.value < 1.9) {
+    await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)))
+    seen.push(inner.style.willChange)
+  }
+  // Stretched from the size it was painted at, it would be blurry.
+  expect(seen.length).toBeGreaterThan(3)
+  expect(seen.filter(Boolean)).toEqual([])
+  await rest()
+  expect(pz.scale.value).toBe(2)
+  pz.panBy({ x: 20, y: 0 })
+  await expect.poll(() => inner.style.willChange).toBe('translate, scale')
+  await expect.poll(() => inner.style.willChange).toBe('')
+  pz.reset()
+  await expect.poll(() => inner.style.willChange).toBe('translate, scale')
+  await rest()
+  expect(inner.style.cssText).not.toContain('will-change')
 })

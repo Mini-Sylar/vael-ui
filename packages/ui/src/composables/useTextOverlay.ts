@@ -1,4 +1,4 @@
-import { onScopeDispose, shallowRef } from 'vue'
+import { onScopeDispose, shallowRef, watch } from 'vue'
 import type { Ref } from 'vue'
 import type { ElRef } from './dom'
 
@@ -106,19 +106,26 @@ export function useTextOverlay(
     stop?.()
     stop = undefined
     const run = ++latest
-    if (!el) return
-    queueMicrotask(() => {
-      const input = inputEl.value
-      if (run !== latest || !input) return
-      // Its first report is the first measure: after layout, before paint, so mounting forces none.
-      const observer = new ResizeObserver(measure)
-      observer.observe(input)
-      for (const type of events) input.addEventListener(type, sync)
-      stop = () => {
-        observer.disconnect()
-        for (const type of events) input.removeEventListener(type, sync)
-      }
-    })
+    if (el) queueMicrotask(() => run === latest && follow())
+  }
+  function follow() {
+    const input = inputEl.value
+    if (!input) {
+      // Vapor under a Suspense sets the input's ref only once that resolves.
+      stop = watch(inputEl, () => {
+        stop?.()
+        follow()
+      })
+      return
+    }
+    // Its first report is the first measure: after layout, before paint, so mounting forces none.
+    const observer = new ResizeObserver(measure)
+    observer.observe(input)
+    for (const type of events) input.addEventListener(type, sync)
+    stop = () => {
+      observer.disconnect()
+      for (const type of events) input.removeEventListener(type, sync)
+    }
   }
   onScopeDispose(() => track(null))
 

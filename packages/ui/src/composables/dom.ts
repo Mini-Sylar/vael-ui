@@ -130,6 +130,10 @@ export const INNER_CONTROL =
   '[role="spinbutton"], [role="textbox"], [role="searchbox"], ' +
   '[aria-haspopup]:not([aria-haspopup="false"])'
 
+/** HTML's interactive content and ARIA's widget roles: a press on one is that control's own. */
+export const CONTROL =
+  'a[href],button,input:not([type=hidden]),select,textarea,label,summary,[contenteditable]:not([contenteditable=false]),audio[controls],video[controls],[role=button],[role=link],[role=checkbox],[role=radio],[role=switch],[role=tab],[role=menuitem],[role=option],[role=slider],[role=textbox],[role=combobox],[role=spinbutton]'
+
 export const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), ' +
   'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'

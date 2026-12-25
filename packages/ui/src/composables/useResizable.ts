@@ -161,8 +161,10 @@ function useBoth(
 ): UseResizableBothReturn {
   // A corner settles both axes in one release: one commit.
   let committing = false
+  const isDragging = computed(() => horizontal.isDragging.value || vertical.isDragging.value)
   const commit = () => {
-    if (committing || !options.onCommit) return
+    // The other axis hears the same release after this one, and commits for both.
+    if (committing || !options.onCommit || isDragging.value) return
     committing = true
     queueMicrotask(() => {
       committing = false
@@ -194,7 +196,7 @@ function useBoth(
     } as { horizontal?: ResizeEdge; vertical?: ResizeEdge }
   }
   return {
-    isDragging: computed(() => horizontal.isDragging.value || vertical.isDragging.value),
+    isDragging,
     onHandlePointerdown: (event, handle) => {
       const edge = edgesOf(handle, event.currentTarget as Element | null)
       if (edge.horizontal) horizontal.onHandlePointerdown(event, edge.horizontal)

@@ -4,7 +4,7 @@ import { motionOffAt } from '../motion/styleHolder'
 import { createSpring } from '../motion/useSpringValue'
 import type { SpringName } from '../motion/springNames'
 import type { Spring } from '../motion/types'
-import { createClickGuard, prefersReducedMotion } from './dom'
+import { CONTROL, createClickGuard, prefersReducedMotion } from './dom'
 import type { ElRef } from './dom'
 import {
   createVelocityTracker,
@@ -30,6 +30,8 @@ const TAP_MS = 250
 /** Zoom per px of a mouse wheel's delta while ctrl is held (a trackpad pinch sends it too). */
 const WHEEL_ZOOM = 0.01
 const EPSILON = 0.05
+/** How long the content keeps a layer of its own once it's still, in ms. */
+const LAYER_MS = 200
 /** How much of the box a fitted element fills, leaving room around it. */
 const FIT = 0.9
 
@@ -97,8 +99,31 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
 
   // The element we last wrote to: a v-if or :key swap brings a new one, which needs the origin too.
   let styled: HTMLElement | null = null
+  // Its own layer, only while it moves: without one Chrome repaints what's behind and leaves thin
+  // lines, and kept at rest, or while it grows, the content is blurry.
+  let layered: ReturnType<typeof setTimeout> | undefined
+  let movedAt = 0
+  let grewAt = -Infinity
+  const unlayer = () => {
+    clearTimeout(layered)
+    layered = undefined
+    if (styled) styled.style.willChange = ''
+  }
+  const layer = (el: HTMLElement) => {
+    movedAt = performance.now()
+    if (movedAt - grewAt < LAYER_MS) return layered && unlayer()
+    if (layered) return
+    el.style.willChange = 'translate, scale'
+    const check = () => {
+      const left = movedAt + LAYER_MS - performance.now()
+      if (left > 1) layered = setTimeout(check, left)
+      else unlayer()
+    }
+    layered = setTimeout(check, LAYER_MS)
+  }
   const unstyle = () => {
     if (!styled) return
+    unlayer()
     styled.style.translate = ''
     styled.style.scale = ''
     styled.style.transformOrigin = ''
@@ -115,6 +140,7 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
     }
     el.style.translate = x.value || y.value ? `${x.value}px ${y.value}px` : ''
     el.style.scale = scale.value === 1 ? '' : String(scale.value)
+    if (x.value || y.value || scale.value !== 1) layer(el)
   }
   // One spring each, all on the same dynamics, so with no speed to start they cover the same share
   // of their distances at every moment: a zoom keeps the point under the finger fixed as it goes.
@@ -125,7 +151,10 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
     })
   const sx = make((v) => (x.value = v))
   const sy = make((v) => (y.value = v))
-  const ss = make((v) => (scale.value = v))
+  const ss = make((v) => {
+    if (v > scale.value) grewAt = performance.now()
+    scale.value = v
+  })
   ss.jump(1)
 
   const clickGuard = createClickGuard()
@@ -316,7 +345,8 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
   function onPointerdown(event: PointerEvent) {
     if (toValue(options.disabled)) return
     if (event.pointerType === 'mouse' && event.button !== 0) return
-    if (isOwnPress(event, toValue(options.el))) return
+    const el = toValue(options.el)
+    if (isOwnPress(event, el)) return
     measure()
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
     // Caught mid-flight: the fingers take over from where the springs are.
@@ -324,7 +354,10 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
     sy.stop()
     ss.stop()
     if (pointers.size === 1) {
-      pressAt = { t: performance.now(), x: event.clientX, y: event.clientY }
+      // Two quick presses on a control inside are that control's, not a double tap.
+      const control = (event.target as Element | null)?.closest?.(CONTROL)
+      const own = control && control !== el && el?.contains(control)
+      pressAt = { t: own ? -Infinity : performance.now(), x: event.clientX, y: event.clientY }
       committed = false
       pinched = false
       mode = 'none'
