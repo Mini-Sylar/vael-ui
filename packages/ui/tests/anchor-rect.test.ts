@@ -3,7 +3,7 @@ import '../src/style.css'
 import { userEvent } from 'vitest/browser'
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { defineComponent, h, ref } from 'vue'
+import { defineComponent, h, nextTick, ref, shallowRef } from 'vue'
 import Popover from '../src/components/Popover/Popover.vue'
 import PopoverHost from '../src/components/PopoverHost/PopoverHost.vue'
 import Tooltip from '../src/components/Tooltip/Tooltip.vue'
@@ -87,4 +87,46 @@ test('a Tooltip opens above a word you point it at', async () => {
   await vi.waitFor(() => expect(tooltip()?.style.visibility).toBe('visible'))
   const box = tooltip()!.getBoundingClientRect()
   expect(box.bottom).toBeCloseTo(range.getBoundingClientRect().top - 8, 0)
+})
+
+test('a Popover on a Range stays put while the text under it is rewritten, then follows the new one', async () => {
+  const { range, editor: field } = editor()
+  const at = shallowRef(range)
+  render(
+    defineComponent(
+      () => () =>
+        h(
+          Popover as never,
+          { open: true, triggerEl: at.value, side: 'top', motion: false, 'aria-label': 'Format' },
+          () => 'Tools',
+        ),
+    ),
+  )
+  await vi.waitFor(() => expect(panel()?.style.visibility).toBe('visible'))
+  const before = panel()!.getBoundingClientRect()
+  const seen = new Set<string>()
+  const watching = setInterval(() => {
+    const { x, y } = panel()!.getBoundingClientRect()
+    seen.add(`${Math.round(x)},${Math.round(y)}`)
+  }, 4)
+
+  // Bold, as an editor does it: the picked text is replaced, and the old Range has no box.
+  const word = field.querySelector('.word')!
+  word.replaceWith(Object.assign(document.createElement('b'), { textContent: 'answer' }))
+  expect(range.getClientRects().length).toBe(0)
+  window.dispatchEvent(new Event('resize'))
+  await new Promise((done) => setTimeout(done, 120))
+  expect([...seen]).toEqual([`${Math.round(before.x)},${Math.round(before.y)}`])
+
+  const next = document.createRange()
+  next.selectNodeContents(field.querySelector('b')!)
+  at.value = next
+  await nextTick()
+  await vi.waitFor(() =>
+    expect(panel()!.getBoundingClientRect().bottom).toBeCloseTo(
+      next.getBoundingClientRect().top - 8,
+      0,
+    ),
+  )
+  clearInterval(watching)
 })

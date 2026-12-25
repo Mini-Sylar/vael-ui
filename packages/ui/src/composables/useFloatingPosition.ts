@@ -126,6 +126,8 @@ export function useFloatingPosition(options: UseFloatingPositionOptions) {
     // A trigger hidden as its panel leaves (display: none on blur) has no box: measured, it reads
     // as 0,0 and the panel would fly to the corner on its way out. It stays where it was.
     if (context?.checkVisibility?.() === false) return
+    // Nor has a Range whose text was just rewritten (bold on a selection): it stays until it's given a new one.
+    if (reference instanceof Range && !fresh && !reference.getClientRects().length) return
     const token = ++updateToken
     const kit = floatingUi
     // The reference where it will rest: a trigger in an overlay still springing in isn't caught mid-flight.
