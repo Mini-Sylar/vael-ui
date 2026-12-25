@@ -13,7 +13,7 @@ import type { MotionPhase, MotionTiming, MotionValues, Spring, TargetMotion } fr
 import { appear } from './useComponentMotion'
 import { followSize } from './size'
 import type { FollowSize } from './size'
-import { reducePresence, toKeyframe } from './values'
+import { groupValues, reducePresence, toKeyframe } from './values'
 
 // A view with no look of its own: a quiet cross-fade, softened (transitions-polish: swap, 2px blur).
 const QUIET: MotionValues = { opacity: 0, blur: 2 }
@@ -56,19 +56,6 @@ function look(el: Element, host: SwapHost, field: 'initial' | 'exit') {
   }
 }
 
-function play(
-  el: Element,
-  frames: Keyframe[],
-  timing: MotionTiming,
-  spring: ResolvedMotion['spring'],
-  cap = Infinity,
-) {
-  const { duration, easing } = resolveTiming(el, timing, spring)
-  const run = smooth(el.animate(frames, { duration: Math.min(duration, cap), easing }))
-  void track(run.finished.catch(() => {}))
-  return run
-}
-
 /**
  * The new view comes in from its `initial`, as any late arrival does: whichever of the two starts
  * it first plays it, the other finds it already shown.
@@ -84,10 +71,32 @@ export function swapIn(el: Element, done: () => void, host: SwapHost): void {
 export function swapOut(el: Element, done: () => void, host: SwapHost): void {
   if (host.resolved.value.off || pageHidden()) return done()
   const { values, timing, spring } = look(el, host, 'exit')
-  const frame = toKeyframe(values, getComputedStyle(el).direction === 'rtl')
+  const rtl = getComputedStyle(el).direction === 'rtl'
   // One after the other, the old view holds up the new: it gets out of the way (a text swap's 150ms).
   const cap = (host.swap ?? host.resolved.value.swap) === 'wait' ? WAIT_EXIT : Infinity
-  play(el, [{ ...frame, offset: 1 }], timing, spring, cap).finished.then(done, done)
+  // A value with its own timing leaves on it, and holds its end until the last one is done.
+  let moved = false
+  const runs = groupValues(values).map((group) => {
+    const moves = 'x' in group.values || 'y' in group.values
+    const frame = toKeyframe(group.values, rtl, moves && moved ? 'transform' : 'translate')
+    moved ||= moves
+    const { duration, easing } = resolveTiming(el, group.timing ?? timing, spring)
+    const delay = Math.min(group.delay * 1000, cap)
+    return smooth(
+      el.animate([{ ...frame, offset: 1 }], {
+        duration: Object.keys(frame).length ? Math.min(duration, cap - delay) : 0,
+        easing,
+        delay,
+        fill: 'forwards',
+      }),
+    )
+  })
+  const over = () => {
+    done()
+    // Gone now. One that's only hidden (`v-show`) comes back as itself, not faded.
+    for (const run of runs) run.cancel()
+  }
+  void track(Promise.all(runs.map((run) => run.finished)).then(over, over))
 }
 
 /**

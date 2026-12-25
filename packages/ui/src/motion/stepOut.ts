@@ -11,19 +11,22 @@ export function stepOut(el: Element, done: () => void): () => void {
   // widen it, sliding anything right-aligned across. Its height too: one its parent stretched
   // would otherwise pack its rows at the top.
   const { width, height } = getComputedStyle(el)
-  Object.assign(el.style, {
+  const pinned = {
     position: 'absolute',
     top: `${el.offsetTop}px`,
     left: `${el.offsetLeft}px`,
     width,
     height,
     margin: '0',
-  })
+  }
+  const before = Object.keys(pinned).map((key) => [key, el.style[key as keyof typeof pinned]])
+  Object.assign(el.style, pinned)
   const open = parent && opensUp(parent)
-  if (!open) return done
   return () => {
-    open.cancel()
+    open?.cancel()
     done()
+    // One that's only hidden (`v-show`) comes back in the flow.
+    Object.assign(el.style, Object.fromEntries(before))
   }
 }
 
