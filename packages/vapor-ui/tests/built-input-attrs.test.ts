@@ -10,8 +10,8 @@ test('the built Vapor Input forwards attrs to its input and keeps its own keys',
   const events: string[] = []
   const control: { set?: (next: Record<string, unknown>) => void } = {}
   const app = createVaporApp(InputAttrsRoot, {
-    log: () => (e: string) => events.push(e),
-    control: () => control,
+    log: (e: string) => events.push(e),
+    control,
   })
   app.mount(host)
   try {

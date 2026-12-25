@@ -8,9 +8,7 @@ import ToastIconSlotVapor from './fixtures/ToastIconSlotVapor.vue'
 import ToastIconVapor from './fixtures/ToastIconVapor.vue'
 
 const icon = (name: string) =>
-  defineVaporComponent(() =>
-    createComponent(ToastIconVapor, { name: () => name }),
-  ) as unknown as Component
+  defineVaporComponent(() => createComponent(ToastIconVapor, { name })) as unknown as Component
 const mount = (root: Component) => {
   const host = document.createElement('div')
   document.body.append(host)

@@ -8,7 +8,7 @@ test('Input and Textarea forward consumer @input/@focus/@blur on real keystrokes
   const host = document.createElement('div')
   document.body.appendChild(host)
   const events: string[] = []
-  const app = createVaporApp(InputListenersRoot, { events: () => events })
+  const app = createVaporApp(InputListenersRoot, { events })
   app.mount(host)
   try {
     const input = host.querySelector<HTMLInputElement>('[data-testid="vapor-listeners-input"]')!

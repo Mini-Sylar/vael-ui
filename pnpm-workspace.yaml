@@ -20,18 +20,18 @@ overrides:
   'tar@<8.0.2': ^8.0.2
   'terser@<5.51.3': ^5.51.3
   'undici@>=7.0.0 <7.30.1': ^7.30.1
-  vue: 3.6.0-rc.20
-  '@vue/compiler-core': 3.6.0-rc.20
-  '@vue/compiler-dom': 3.6.0-rc.20
-  '@vue/compiler-sfc': 3.6.0-rc.20
-  '@vue/compiler-ssr': 3.6.0-rc.20
-  '@vue/compiler-vapor': 3.6.0-rc.20
-  '@vue/reactivity': 3.6.0-rc.20
-  '@vue/runtime-core': 3.6.0-rc.20
-  '@vue/runtime-dom': 3.6.0-rc.20
-  '@vue/runtime-vapor': 3.6.0-rc.20
-  '@vue/server-renderer': 3.6.0-rc.20
-  '@vue/shared': 3.6.0-rc.20
+  vue: 3.6.0-rc.21
+  '@vue/compiler-core': 3.6.0-rc.21
+  '@vue/compiler-dom': 3.6.0-rc.21
+  '@vue/compiler-sfc': 3.6.0-rc.21
+  '@vue/compiler-ssr': 3.6.0-rc.21
+  '@vue/compiler-vapor': 3.6.0-rc.21
+  '@vue/reactivity': 3.6.0-rc.21
+  '@vue/runtime-core': 3.6.0-rc.21
+  '@vue/runtime-dom': 3.6.0-rc.21
+  '@vue/runtime-vapor': 3.6.0-rc.21
+  '@vue/server-renderer': 3.6.0-rc.21
+  '@vue/shared': 3.6.0-rc.21
 # A version must be a day old before it installs: most hijacked releases are pulled within hours.
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
@@ -39,18 +39,18 @@ minimumReleaseAgeExclude:
   - vue-tsc@3.3.8 || 3.3.10
   - lint-staged@17.2.0
   - vue-component-type-helpers@3.3.8 || 3.3.10
-  - vue@3.6.0-rc.20
-  - '@vue/compiler-core@3.6.0-rc.20'
-  - '@vue/compiler-dom@3.6.0-rc.20'
-  - '@vue/compiler-sfc@3.6.0-rc.20'
-  - '@vue/compiler-ssr@3.6.0-rc.20'
-  - '@vue/compiler-vapor@3.6.0-rc.20'
-  - '@vue/reactivity@3.6.0-rc.20'
-  - '@vue/runtime-core@3.6.0-rc.20'
-  - '@vue/runtime-dom@3.6.0-rc.20'
-  - '@vue/runtime-vapor@3.6.0-rc.20'
-  - '@vue/server-renderer@3.6.0-rc.20'
-  - '@vue/shared@3.6.0-rc.20'
+  - vue@3.6.0-rc.21
+  - '@vue/compiler-core@3.6.0-rc.21'
+  - '@vue/compiler-dom@3.6.0-rc.21'
+  - '@vue/compiler-sfc@3.6.0-rc.21'
+  - '@vue/compiler-ssr@3.6.0-rc.21'
+  - '@vue/compiler-vapor@3.6.0-rc.21'
+  - '@vue/reactivity@3.6.0-rc.21'
+  - '@vue/runtime-core@3.6.0-rc.21'
+  - '@vue/runtime-dom@3.6.0-rc.21'
+  - '@vue/runtime-vapor@3.6.0-rc.21'
+  - '@vue/server-renderer@3.6.0-rc.21'
+  - '@vue/shared@3.6.0-rc.21'
   - vue-component-meta@3.3.10
   - motion-v@2.4.0 || 2.4.4 || 2.11.1
   - '@intlify/core-base@11.4.12 || 12.0.0-alpha.15'

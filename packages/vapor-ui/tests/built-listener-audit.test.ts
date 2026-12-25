@@ -13,7 +13,7 @@ beforeEach(() => {
   events.length = 0
   host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createVaporApp(ListenerAuditRoot, { events: () => events })
+  const app = createVaporApp(ListenerAuditRoot, { events })
   app.mount(host)
   unmount = () => app.unmount()
 })

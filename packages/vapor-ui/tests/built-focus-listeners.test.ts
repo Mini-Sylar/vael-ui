@@ -8,7 +8,7 @@ test('consumer @focus and @blur on wrapper-rooted controls fire once on a real T
   const host = document.createElement('div')
   document.body.appendChild(host)
   const events: string[] = []
-  const app = createVaporApp(FocusListenersRoot, { events: () => events })
+  const app = createVaporApp(FocusListenersRoot, { events })
   app.mount(host)
   try {
     // One Tab per control: each is entered and left exactly once, in order.

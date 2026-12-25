@@ -15,7 +15,7 @@ const pointer = (type: string) =>
 async function cycle(which: string) {
   const host = document.createElement('div')
   document.body.appendChild(host)
-  const app = createVaporApp(LeakRoot, { which: () => which })
+  const app = createVaporApp(LeakRoot, { which })
   app.mount(host)
   await nextTick()
   await wait(60)

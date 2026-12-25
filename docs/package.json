@@ -26,7 +26,7 @@
     "vael-ui": "workspace:*",
     "vee-validate": "^4.15.1",
     "vite-ssg": "^29.1.0",
-    "vue": "3.6.0-rc.20",
+    "vue": "3.6.0-rc.21",
     "vue-i18n": "12.0.0-alpha.24",
     "vue-router": "^5.7.6",
     "zod": "^4.6.7"
