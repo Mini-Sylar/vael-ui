@@ -491,6 +491,10 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
     const previewRect = origin.previewRect()
     const departCapture = origin.beginDepart()
     const destBefore = captureTops(dest)
+    // A list whose values are positions (`v-draggable`) already has a row by this one: there, the
+    // row that lands is the one at the drop's index.
+    const taken = !!dest.getElement(value)
+    const destCount = dest.rows().length
     const destAxis = dest.axis()
     const keyboardSourced = sessionSource === 'keyboard'
     const destGhostVelocities = new Map<HTMLElement, number>()
@@ -522,7 +526,12 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
 
     origin.finishDepart(departCapture)
 
-    const destEl = dest.getElement(value)
+    const landed = !taken
+      ? value
+      : dest.rows().length > destCount
+        ? dest.rows()[to.index]?.value
+        : undefined
+    const destEl = landed === undefined ? null : dest.getElement(landed)
     // Measured after any scroll that shows the new slot, so the column's rows glide through it.
     if (destEl) scrollIntoReach(destEl, destAxis)
     const destAfter = captureTops(dest)
@@ -536,7 +545,7 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
     // The list it left closes up behind it instead of snapping to its new size.
     origin.makeRoom(leaving, true)
     origin.makeRoom(0)
-    if (copy && destEl) dest.landCopy(copy, destEl, value, velocity)
+    if (copy && destEl) dest.landCopy(copy, destEl, landed!, velocity)
     if (!copy && destEl && previewRect) {
       const after = destAfter.get(destEl)
       if (after) {
@@ -544,7 +553,7 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
         // to the slot glides.
         const delta = { x: previewRect.left - after.x, y: previewRect.top - after.y }
         if (Math.abs(delta.x) >= 0.5 || Math.abs(delta.y) >= 0.5)
-          dest.settle(destEl, value, delta, velocity, true)
+          dest.settle(destEl, landed!, delta, velocity, true)
         else destEl.style.translate = ''
       }
     }
