@@ -7,6 +7,7 @@ import Vue from 'unplugin-vue/rolldown'
 import * as compiler from 'vue/compiler-sfc'
 import { collectBarrelEntries } from '../scripts/collect-barrel-entries.mjs'
 import { OWN_ENTRY } from '../scripts/component-names.mjs'
+import { keepDirInBuild } from '../scripts/keep-dir.mjs'
 import { clearVueTypeCache } from '../scripts/vue-type-cache.mjs'
 
 const UI_DIR = resolve(process.cwd(), '../ui')
@@ -155,6 +156,8 @@ export default defineConfig([
       useVdomCss(join(UI_DIR, 'dist/vapor')),
       Vue({ compiler, isProduction: true, template: { compilerOptions: { comments: false } } }),
       clearVueTypeCache(compiler),
+      // As in the vdom build, or no CSS file matches its twin there.
+      keepDirInBuild(),
     ],
     // No dts here: vue-tsc types a Vapor SFC as a plain callable function
     // signature, not a DefineComponent — that fails template type-checking in
@@ -186,6 +189,8 @@ export default defineConfig([
         template: { compilerOptions: { comments: false } },
       }),
       clearVueTypeCache(compiler),
+      // As in the vdom build, or no CSS file matches its twin there.
+      keepDirInBuild(),
     ],
     css: { minify: true, splitting: true, inject: true },
     minify: true,

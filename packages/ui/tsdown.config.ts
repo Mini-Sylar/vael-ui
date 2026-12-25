@@ -2,6 +2,7 @@ import { defineConfig } from 'tsdown'
 import Vue from 'unplugin-vue/rolldown'
 import * as compiler from 'vue/compiler-sfc'
 import { collectBarrelEntries } from '../scripts/collect-barrel-entries.mjs'
+import { keepDirInBuild } from '../scripts/keep-dir.mjs'
 import { clearVueTypeCache } from '../scripts/vue-type-cache.mjs'
 
 export default defineConfig({
@@ -25,6 +26,7 @@ export default defineConfig({
   plugins: [
     Vue({ compiler, isProduction: true, template: { compilerOptions: { comments: false } } }),
     clearVueTypeCache(compiler),
+    keepDirInBuild(),
   ],
   dts: { tsc: { vue: true } },
   // The one dependency the type build inlines on purpose; the hint stays quiet, a new one still errors.

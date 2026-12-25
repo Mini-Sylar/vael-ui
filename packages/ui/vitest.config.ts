@@ -1,6 +1,7 @@
 import vue from '@vitejs/plugin-vue'
 import { playwright } from '@vitest/browser-playwright'
 import { configDefaults, defineConfig } from 'vitest/config'
+import { keepDirInTests } from '../scripts/keep-dir.mjs'
 
 // These drive Chromium through its debug protocol (forced colors, garbage collection).
 const CHROMIUM_ONLY = [
@@ -12,6 +13,7 @@ const browser = process.env.VITEST_BROWSER ?? 'chromium'
 
 export default defineConfig({
   plugins: [vue()],
+  css: { postcss: { plugins: [keepDirInTests()] } },
   // Without this, Vite prebundles motion-v with its own copy of the Vue
   // runtime and every motion component crashes in renderSlot (dual instance).
   // vue/server-renderer is included up front so the SSR tests don't trigger a re-optimize mid-run.
