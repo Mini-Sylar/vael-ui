@@ -53,6 +53,8 @@ export interface StateFrame {
   instant?: boolean
   /** For an element of a repeated part: its place, for values given as a function. */
   where?: MotionWhere
+  /** The look is where the element belongs: reduced motion puts it there at once, not nowhere. */
+  lands?: boolean
   /** States to play again though they're already on (a `v-animate` target that changed). */
   again?: string[]
 }
@@ -76,11 +78,15 @@ const withoutDurations = (plays: string) => plays.replace(/"duration":[^,}\]]+/g
 const sameButDuration = (a: string | undefined, b: string) =>
   a !== undefined && withoutDurations(a) === withoutDurations(b)
 
-/** @internal A state's values: played once (keyframes) or held. Reduced motion keeps colour and opacity only. */
+/**
+ * @internal A state's values: played once (keyframes) or held. Reduced motion keeps colour and
+ * opacity only; with `lands`, the rest is held too, at its end.
+ */
 export function split(
   raw: unknown,
   reduced: boolean,
   where: MotionWhere = WHERE,
+  lands = false,
 ): { once: MotionValues; held: MotionValues } {
   const values = (typeof raw === 'function' ? raw(where) : raw) as MotionValues | undefined
   const once: Record<string, unknown> = {}
@@ -88,12 +94,17 @@ export function split(
   for (const [key, value] of Object.entries(values ?? {})) {
     // A pseudo-element's own values, split the same way.
     if (key in PSEUDO && typeof value === 'object' && !isTimed(value) && !Array.isArray(value)) {
-      const inner = split(value, reduced)
+      const inner = split(value, reduced, where, lands)
       if (Object.keys(inner.once).length) once[key] = inner.once
       if (Object.keys(inner.held).length) held[key] = inner.held
       continue
     }
-    if (reduced && !keptReduced(key)) continue
+    if (reduced && !keptReduced(key)) {
+      const end = plain(value)
+      const loops = isTimed(value) && !!(value as SequenceTiming).repeat
+      if (lands && !loops) held[key] = Array.isArray(end) ? end.at(-1) : end
+      continue
+    }
     ;(Array.isArray(plain(value)) ? once : held)[key] = value
   }
   return { once: once as MotionValues, held: held as MotionValues }
@@ -174,7 +185,19 @@ export function createStatePlayer() {
     // Held from the start through any delay; nothing held, back to its own value after.
     const fill: FillMode = Object.keys(target).length ? 'both' : 'backwards'
     const runs: Animation[] = []
-    const play = (keys: string[], timing: MotionTiming, delay: number, fade: boolean) => {
+    const still = prefersReducedMotion()
+    const play = (
+      keys: string[],
+      timing: MotionTiming,
+      delay: number,
+      fade: boolean,
+      instant = !!frame.instant,
+    ) => {
+      if (still && !instant) {
+        const moves = keys.filter((key) => !keptReduced(key))
+        play(moves, timing, 0, fade, true)
+        keys = keys.filter((key) => keptReduced(key))
+      }
       const start: Keyframe = {}
       const end: Keyframe = {}
       for (const key of keys) {
@@ -183,11 +206,11 @@ export function createStatePlayer() {
       }
       if (!keys.length) return
       const { easing, duration } = resolveTiming(el, timing, frame.spring)
-      const run = animateOn(at, frame.instant ? [end, end] : [start, end], {
+      const run = animateOn(at, instant ? [end, end] : [start, end], {
         id: STATE_ID,
-        duration: frame.instant ? 1 : fade ? Math.min(duration, FADE_CAP) : duration,
+        duration: instant ? 1 : fade ? Math.min(duration, FADE_CAP) : duration,
         easing: fade ? EASE_OUT : easing,
-        delay: frame.instant ? 0 : delay * 1000,
+        delay: instant ? 0 : delay * 1000,
         fill,
       })
       // A state's keyframes held on top would have the browser drop it as replaced.
@@ -347,7 +370,7 @@ export function createStatePlayer() {
     for (const [part, raw] of Object.entries(byPart)) {
       const el = frame.parts[part]
       if (!(el instanceof HTMLElement || el instanceof SVGElement)) continue
-      const { once: all } = split(raw, reduced, frame.where)
+      const { once: all } = split(raw, reduced, frame.where, frame.lands)
       for (const [, values] of byTarget(el as HTMLElement, all, {}))
         for (const group of groupValues(values)) {
           const own = (group.timing ?? frame.timing) as MotionTiming & SequenceTiming
@@ -441,7 +464,7 @@ export function createStatePlayer() {
         const plays = JSON.stringify(
           Object.entries(byPart).map(([part, raw]) => [
             part,
-            split(raw, reduced, frame.where).once,
+            split(raw, reduced, frame.where, frame.lands).once,
           ]),
           (_, v) => (v === Infinity ? 'Infinity' : v),
         )
@@ -475,7 +498,7 @@ export function createStatePlayer() {
         for (const [part, raw] of Object.entries(byPart)) {
           const el = frame.parts[part]
           if (!(el instanceof HTMLElement || el instanceof SVGElement)) continue
-          const { once: all, held: allHeld } = split(raw, reduced, frame.where)
+          const { once: all, held: allHeld } = split(raw, reduced, frame.where, frame.lands)
           for (const [target, keyframes, held] of byTarget(el as HTMLElement, all, allHeld)) {
             if (!targets.has(target)) targets.set(target, {})
             if (frame.flags[state]) Object.assign(targets.get(target)!, held)

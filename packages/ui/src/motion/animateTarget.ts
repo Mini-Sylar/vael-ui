@@ -109,6 +109,7 @@ export function holdTarget(el: HTMLElement) {
         parts: { target: el },
         timing,
         spring,
+        lands: !(timing as { repeat?: number }).repeat,
         // Its first look shows at once, unless it's coming back after none (`changed`).
         instant: (opening && !loops) || instant,
         again: changed && !first ? [ON] : undefined,

@@ -86,7 +86,11 @@ export function endOf(run: Animation): Keyframe {
 export function restPseudo(el: Element, pseudo: string, runs: Animation[]): void {
   const live = runs.filter((run) => run.playState !== 'idle')
   if (!live.length || live.some((run) => run.playState !== 'finished')) return
-  holdPseudo(el, pseudo, Object.assign({}, ...live.map(endOf)))
+  const ends: Keyframe = Object.assign({}, ...live.map(endOf))
+  // One adds onto another (x and y timed apart): where they stand together.
+  if (live.some((run) => (run.effect as KeyframeEffect).composite === 'add'))
+    ends.translate = getComputedStyle(el, pseudo).translate
+  holdPseudo(el, pseudo, ends)
   for (const run of live) run.cancel()
 }
 

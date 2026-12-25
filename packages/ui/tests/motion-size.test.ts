@@ -343,3 +343,31 @@ test('v-animate.size: a box whose own height is set (a sheet fitted to the scree
   expect(sizing(el())).toHaveLength(0)
   expect(el().getBoundingClientRect().height).toBe(500)
 })
+
+test('v-animate.size with an `initial` of its own comes in with it, and still follows its content', async () => {
+  const text = shallowRef('')
+  render({
+    setup: () => () =>
+      h('div', { style: { display: 'flex' } }, [
+        text.value &&
+          withDirectives(h('p', { 'data-testid': 'pill', style: { margin: 0 } }, text.value), [
+            [
+              vAnimate,
+              { initial: { opacity: 0, y: 28 }, duration: 300, easing: 'linear' },
+              undefined,
+              { size: true },
+            ],
+          ]),
+      ]),
+  })
+  text.value = 'one'
+  await nextTick()
+  const el = document.querySelector<HTMLElement>('[data-testid="pill"]')!
+  await vi.waitFor(() => expect(el.getAnimations().length).toBeGreaterThan(0))
+  expect(Number(getComputedStyle(el).opacity)).toBeLessThan(0.5)
+  await wait(400)
+  expect(getComputedStyle(el).opacity).toBe('1')
+
+  text.value = 'one and quite a few more words'
+  await vi.waitFor(() => expect(sizing(el)).toHaveLength(1))
+})

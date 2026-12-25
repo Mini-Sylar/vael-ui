@@ -20,7 +20,7 @@ import {
   toKeyframe,
   toKeyframes,
 } from './values'
-import { translateOf } from './translate'
+import { axesApart, splitAxis, translateOf } from './translate'
 
 // What only fades under reduced motion; the rest goes straight to its end.
 const FADES = /^(opacity|.*[cC]olor|fill|stroke)$/
@@ -274,7 +274,8 @@ function parts(values: MotionValues): { values: MotionValues; axes?: Axis[] }[] 
   const out: { values: MotionValues; axes?: Axis[] }[] = []
   if (Object.keys(rest).length) out.push({ values: rest as MotionValues })
   const axes = (['x', 'y'] as const).filter((axis) => ({ x, y })[axis] !== undefined)
-  if (axes.length) out.push({ values: { x, y } as MotionValues, axes })
+  if (axes.length)
+    out.push({ values: Object.fromEntries(axes.map((axis) => [axis, values[axis]])), axes })
   return out
 }
 
@@ -316,7 +317,7 @@ export function playOn(
   const spring = motionSpringAt(el)
   const delay = ((options.delay ?? 0) + staggerAt(options.stagger, index, count, el, all)) * 1000
   const runs: Animation[] = []
-  for (const group of groupValues(values))
+  for (const group of groupValues(values).flatMap(axesApart))
     for (const part of parts(group.values)) {
       const own = { ...options, ...group.timing } as MotionTiming & AnimateOptions
       const { duration, easing } = resolveTiming(el, own, spring)
@@ -392,7 +393,9 @@ export function playOn(
         const live = (playing.get(el) ?? []).some(
           (other) => owns.get(other)?.axes && other.playState !== 'idle' && !mine.runs.has(other),
         )
-        if (live || mine.spans.some(([a, b]) => a < span[1] && span[0] < b))
+        // Timed apart in one call too: `fill` has each hold the other's axis from the start.
+        const apart = runs.some((other) => owns.get(other)?.axes)
+        if (live || apart || mine.spans.some(([a, b]) => a < span[1] && span[0] < b))
           onAxes(run, part.axes, base)
         if (plan) {
           mine.spans.push(span)
@@ -468,7 +471,11 @@ function playPseudo(
     const end = Object.fromEntries(Object.entries(instant).map(([k, v]) => [k, last(v)]))
     plays.push({ frames: [frameOf(end)], timing: { duration: 0 } })
   }
-  for (const group of groupValues(values as MotionValues)) {
+  const groups = groupValues(values as MotionValues)
+    .flatMap(axesApart)
+    .flatMap((group) => parts(group.values).map((part) => ({ ...group, values: part.values })))
+  const moves = groups.filter(({ values: { x, y } }) => x != null || y != null)
+  for (const group of groups) {
     if (!Object.keys(group.values).length) continue
     const own = { ...options, ...group.timing } as MotionTiming & AnimateOptions
     const { duration, easing } = resolveTiming(el, own, spring)
@@ -490,6 +497,14 @@ function playPseudo(
           i === 0 ? { ...from, ...frame } : i === sequence.length - 1 ? { ...frame, ...to } : frame,
         )
       : [from, to]
+    // Timed apart, the second adds its axis onto the first.
+    const composite = moves.indexOf(group) > 0 ? ('add' as const) : undefined
+    if (moves.length > 1 && moves.includes(group))
+      for (const frame of frames) {
+        if (frame.translate == null) continue
+        const { held, added } = splitAxis(frame, group.values, translateOf(style.translate))
+        frame.translate = composite ? added : held
+      }
     const pair = frames.length === 2 && !own.times
     const steps = pair ? frames.map(({ easing: _, ...step }) => ({ ...step, easing })) : frames
     const repeats = repeating(steps, duration, own)
@@ -499,6 +514,7 @@ function playPseudo(
         duration: repeats?.duration ?? duration,
         easing: pair && !repeats ? easing : 'linear',
         delay: delay + group.delay * 1000,
+        composite,
         ...(repeats ?? repeatOf(own)),
       },
       every: repeats?.every ?? duration,

@@ -1,5 +1,6 @@
 // x and y on one `translate`: read it, and split it when they're timed apart.
 import type { MotionValues } from './types'
+import type { ValueGroup } from './values'
 
 /** Web Animations can add one run onto another (`composite: 'add'`). */
 export const additive =
@@ -40,4 +41,16 @@ export function splitAxis(
   const added = ['0px', '0px']
   added[own] = `calc(${parts[own]} - ${at[own]})`
   return { held: held.join(' '), added: added.join(' ') }
+}
+
+/** One axis through keyframes and the other straight there are two runs, so two groups. */
+export function axesApart(group: ValueGroup): ValueGroup[] {
+  const { x, y } = group.values
+  if (x == null || y == null || Array.isArray(x) === Array.isArray(y)) return [group]
+  const key = Array.isArray(x) ? 'x' : 'y'
+  const { [key]: listed, ...values } = group.values
+  return [
+    { ...group, values },
+    { ...group, values: { [key]: listed } },
+  ]
 }

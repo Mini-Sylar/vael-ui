@@ -5,7 +5,7 @@ import { easedProgress, smooth } from './smooth'
 import { onBeforeUpdate } from 'vue'
 import type { ComponentInternalInstance } from 'vue'
 import { pageHidden, prefersReducedMotion } from '../composables/dom'
-import { cssSize, quietAttribute, sizeTimingOf } from './size'
+import { cssSize, isEasingSize, quietAttribute, sizeTimingOf } from './size'
 import { springEasing } from './springEasing'
 import { resolveTiming, track } from './timing'
 import { speedOf } from './velocity'
@@ -581,6 +581,10 @@ export function followLayout(
         if (members.has(at)) return true
       return false
     }
+    const isSized = (node: Node) => {
+      const box = (node instanceof Element ? node : node.parentElement)?.closest('[data-ui-size]')
+      return !!box && box !== parent && parent.contains(box)
+    }
     const observer = new MutationObserver((records) => {
       // Assistive-tech state and the motion system's own marks don't move anything.
       if (
@@ -591,7 +595,9 @@ export function followLayout(
         )
       )
         return
-      relayout(parent, members)
+      // Inside something that eases to its size: that holds its size first, and places are read then.
+      if (records.some((r) => isSized(r.target))) queueMicrotask(() => relayout(parent, members))
+      else relayout(parent, members)
     })
     observer.observe(parent, {
       childList: true,
@@ -600,14 +606,16 @@ export function followLayout(
       characterData: true,
     })
     // Resized from outside (the window, a pane: its width changed): places noted again, nothing
-    // slides. A member resizing moves its siblings.
+    // slides. A member jumping to a size moves its siblings.
     let width = -1
     const resize = new ResizeObserver((entries) => {
       const own = entries.find((entry) => entry.target === parent)
       const outside = !!own && own.contentRect.width !== width
       if (own) width = own.contentRect.width
-      if (!outside && entries.some((entry) => entry.target !== parent))
-        return relayout(parent, members)
+      const resized = entries.filter((entry) => entry.target !== parent)
+      // One easing to its size carries the others along: a slide on top would trail behind it.
+      const carried = resized.every((entry) => isEasingSize(entry.target))
+      if (!outside && resized.length && !carried) return relayout(parent, members)
       for (const each of members)
         if (each.isConnected) {
           placeOf.set(each, placeIn(each, parent))

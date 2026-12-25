@@ -4,7 +4,6 @@ import { prefersReducedMotion } from '../composables/dom'
 import { PRESENCE_ID, SLIDE_ID } from './ids'
 import { cssTime, easingOf, resolveTiming, token, track } from './timing'
 import type { ResolvedTiming } from './timing'
-import type { ValueGroup } from './values'
 import type { MotionEngine, MotionValues } from './types'
 import { runHook } from './hook'
 import {
@@ -18,7 +17,7 @@ import {
   toKeyframe,
   toKeyframes,
 } from './values'
-import { additive, splitAxis, translateOf } from './translate'
+import { additive, axesApart, splitAxis, translateOf } from './translate'
 import { repeating } from './repeatPlan'
 
 export { resolveTiming, track } from './timing'
@@ -143,18 +142,6 @@ function playThrough(
 const NO_CLIP = 'inset(0px)'
 const unclipped = (value: string, key: string) =>
   key === 'clipPath' && value === 'none' ? NO_CLIP : value
-
-// One axis through keyframes and the other straight there are two runs, so two groups.
-function axesApart(group: ValueGroup): ValueGroup[] {
-  const { x, y } = group.values
-  if (x == null || y == null || Array.isArray(x) === Array.isArray(y)) return [group]
-  const key = Array.isArray(x) ? 'x' : 'y'
-  const { [key]: listed, ...values } = group.values
-  return [
-    { ...group, values },
-    { ...group, values: { [key]: listed } },
-  ]
-}
 
 /**
  * Plays from `values` to the element's own style (in), or from its style to `values` (out).

@@ -28,6 +28,11 @@ export function sizeTimingOf(box: HTMLElement): { duration: number; easing: stri
   return timing && resolveTiming(box, timing() ?? {}, undefined)
 }
 
+// Boxes easing to a new size right now: what they push along is already moving smoothly.
+const resizing = new WeakSet<Element>()
+/** Whether `box` is on its way to its content's size. */
+export const isEasingSize = (box: Element) => resizing.has(box)
+
 export interface FollowSize {
   /** Check now: call after changing content in a way the observers can't see. */
   sync: () => void
@@ -158,6 +163,7 @@ export function followSize(
     if (performance.now() < Number(el.getAttribute(SNAP_ATTR))) {
       running?.cancel()
       running = undefined
+      resizing.delete(el)
       unpin()
       target = to
       return
@@ -178,12 +184,18 @@ export function followSize(
   }
   function run(animation: Animation) {
     running = animation
+    resizing.add(el)
     animation.finished.then(
       () => {
         if (running !== animation) return
         running = undefined
         unpin()
-        requestAnimationFrame(() => running || note())
+        requestAnimationFrame(() => {
+          if (running) return
+          note()
+          // Its last step is reported at the end of this frame.
+          requestAnimationFrame(() => running || resizing.delete(el))
+        })
       },
       () => {},
     )
@@ -242,6 +254,7 @@ export function followSize(
         return
       }
       running = undefined
+      resizing.delete(el)
     }
     const box = sized()
     const before = last
@@ -310,6 +323,7 @@ export function followSize(
       changes.disconnect()
       sizes.disconnect()
       running?.cancel()
+      resizing.delete(el)
       unpin()
     },
   }

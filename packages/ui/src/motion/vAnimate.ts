@@ -423,6 +423,17 @@ const valueOf = (el: Element | undefined, binding: DirectiveBinding) =>
   withModifiers(el, binding.value as AnimateDirectiveValue | undefined, binding.modifiers)
 const hasPicks = (modifiers: Partial<Record<string, boolean>>) =>
   Object.keys(modifiers).some((name) => name !== 'size' && modifiers[name])
+// `v-animate.size` with nothing more than timing: it follows its content, and that's all it does.
+const LOOK = /^(initial|exit|enter|leave|animate|states|layout|layoutId)$/
+const onlySizes = (
+  modifiers: Partial<Record<string, boolean>>,
+  name: string | undefined,
+  value: AnimateDirectiveValue | undefined,
+) =>
+  modifiers.size &&
+  !name &&
+  !hasPicks(modifiers) &&
+  !(typeof value === 'object' && Object.keys(value).some((key) => LOOK.test(key)))
 // What a leaving element plays: a preset name on its own resolves the same way.
 const resolved = (el: Element, value: AnimateDirectiveValue | undefined) =>
   typeof value === 'string' && !findPresence(el) ? presetAround(el, value) : value
@@ -610,7 +621,7 @@ export const vAnimate: ObjectDirective<
         () => timingOf(marked._uiAnimateValue) ?? {},
         call(marked, 'onAfterMove'),
       )
-    if (!binding.arg && binding.modifiers.size && !hasPicks(binding.modifiers)) return entered(el)
+    if (onlySizes(binding.modifiers, binding.arg, value)) return entered(el)
     // Beside `v-show`: it animates as that hides and shows it.
     if ((vnode as { dirs?: { dir: unknown }[] | null }).dirs?.some((d) => d.dir === vue.vShow))
       marked._uiShownStop = followShown(marked, binding.arg)
@@ -666,10 +677,7 @@ export const vAnimate: ObjectDirective<
     // ...and arrives under the new one, from what just left under it.
     const id = layoutIdOf(value)
     if (id && id !== layoutIdOf(before)) arriveUnder(el, id, value, binding.arg)
-    if (
-      binding.value !== binding.oldValue &&
-      (binding.arg || !binding.modifiers.size || hasPicks(binding.modifiers))
-    )
+    if (binding.value !== binding.oldValue && !onlySizes(binding.modifiers, binding.arg, value))
       join(el as Marked, binding.arg, value)
   },
   unmounted(el, binding) {
@@ -812,7 +820,7 @@ export function vAnimateVapor(
     stopLayout?.()
     stopLayoutSize?.()
   })
-  if (modifiers.size && !name && !hasPicks(modifiers)) {
+  if (onlySizes(modifiers, name, latest)) {
     entered(el)
     return () => stopSize?.()
   }
