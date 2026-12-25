@@ -976,24 +976,33 @@ export function leaveInPlace(
       const carried = resolved.spring ? carry(group.values, place) : 0
       const { duration, easing } = carried ? springEasing(resolved.spring!, carried) : resolved
       // A timed group is one value: its axis, onto the first group's.
+      const keep = (run: Animation) => {
+        // Finished before the rest, neither of the two is dropped for the other.
+        if (at) run.persist()
+        return run.finished
+      }
       if (added)
-        return smooth(
-          el.animate([{ translate: '0px 0px' }, { translate: split!.added }], {
+        return keep(
+          smooth(
+            el.animate([{ translate: '0px 0px' }, { translate: split!.added }], {
+              duration,
+              easing,
+              delay: group.delay * 1000,
+              fill: 'forwards',
+              composite: 'add',
+            }),
+          ),
+        )
+      return keep(
+        smooth(
+          el.animate([{ ...frame, offset: 1 }], {
             duration,
             easing,
             delay: group.delay * 1000,
             fill: 'forwards',
-            composite: 'add',
           }),
-        ).finished
-      return smooth(
-        el.animate([{ ...frame, offset: 1 }], {
-          duration,
-          easing,
-          delay: group.delay * 1000,
-          fill: 'forwards',
-        }),
-      ).finished
+        ),
+      )
     })
     void track(Promise.all(runs).then(gone, gone))
   }

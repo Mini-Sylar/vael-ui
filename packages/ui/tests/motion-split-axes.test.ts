@@ -199,3 +199,176 @@ test("a component's items do the same: a delayed y holds while x plays, beside a
   expect(at(1999).x).toBeCloseTo(40, 0)
   expect(at(1999).y).toBeCloseTo(40, 0)
 })
+
+const STILL = { initial: { panel: { opacity: 1 } }, exit: { panel: { opacity: 1 } } }
+const REAL = { global: { stubs: { transition: false } } }
+// Thrown: straight across, up and then down. Timed on their own, and on the dialog's own timing.
+const ACROSS = { value: -80, duration: 1000, easing: 'linear' } as const
+const OVER = { value: [0, -36, 98], times: [0, 0.36, 1], duration: 1000 }
+test.each([
+  ['timed apart', { x: ACROSS, y: OVER }],
+  ['keyframes first', { y: OVER, x: ACROSS }],
+  ['on the shared timing', { x: -80, y: [0, -36, 98] }],
+])('an exit with x straight and y through keyframes goes both ways: %s', async (_, exit) => {
+  const { default: Dialog } = await import('../src/components/Dialog/Dialog.vue')
+  const open = shallowRef(true)
+  render(
+    {
+      setup: () => () =>
+        h(
+          Dialog as never,
+          { open: open.value, motion: { ...STILL, targets: { leap: { exit } } } },
+          {
+            default: ({ target }: { target: (name: string) => never }) =>
+              h('span', {
+                ref: target('leap'),
+                class: 'leap',
+                style: 'position: fixed; left: 200px; top: 200px; width: 20px; height: 20px',
+              }),
+          },
+        ),
+    },
+    REAL,
+  )
+  const el = await vi.waitUntil(() => document.querySelector('.leap'))
+  await vi.waitFor(() => expect(el.getAnimations()).toEqual([]))
+  const home = center(el)
+  open.value = false
+  await vi.waitFor(() => expect(el.getAnimations().length).toBeGreaterThan(1))
+  atStart(el)
+  expect(center(el).x - home.x).toBeCloseTo(0, 0)
+  expect(center(el).y - home.y).toBeCloseTo(0, 0)
+  atEnd(el)
+  expect(center(el).x - home.x).toBeCloseTo(-80, 0)
+  expect(center(el).y - home.y).toBeCloseTo(98, 0)
+  el.getAnimations().forEach((run) => run.finish())
+})
+
+test('an entrance with x straight and y through keyframes starts from the side and lands home', async () => {
+  const { default: Dialog } = await import('../src/components/Dialog/Dialog.vue')
+  const open = shallowRef(false)
+  render(
+    {
+      setup: () => () =>
+        h(
+          Dialog as never,
+          {
+            open: open.value,
+            motion: {
+              ...STILL,
+              targets: { leap: { initial: { x: ACROSS, y: { ...OVER, value: [98, -36, 0] } } } },
+            },
+          },
+          {
+            default: ({ target }: { target: (name: string) => never }) =>
+              h('span', {
+                ref: target('leap'),
+                class: 'leap-in',
+                style: 'position: fixed; left: 200px; top: 200px; width: 20px; height: 20px',
+              }),
+          },
+        ),
+    },
+    REAL,
+  )
+  open.value = true
+  const el = await vi.waitUntil(() => document.querySelector('.leap-in'))
+  await vi.waitFor(() => expect(el.getAnimations().length).toBeGreaterThan(1))
+  atStart(el)
+  const start = center(el)
+  atEnd(el)
+  const end = center(el)
+  expect(start.x - end.x).toBeCloseTo(-80, 0)
+  expect(start.y - end.y).toBeCloseTo(98, 0)
+})
+
+test('an entrance keeps each axis to its own timing: a delayed y waits while x plays', async () => {
+  const { default: Dialog } = await import('../src/components/Dialog/Dialog.vue')
+  const open = shallowRef(false)
+  const initial = {
+    x: { value: -80, duration: 1000, easing: 'linear' },
+    y: { value: 40, duration: 1000, easing: 'linear', delay: 1 },
+  }
+  render(
+    {
+      setup: () => () =>
+        h(
+          Dialog as never,
+          { open: open.value, motion: { ...STILL, targets: { late: { initial } } } },
+          {
+            default: ({ target }: { target: (name: string) => never }) =>
+              h('span', {
+                ref: target('late'),
+                class: 'late',
+                style: 'position: fixed; left: 200px; top: 200px; width: 20px; height: 20px',
+              }),
+          },
+        ),
+    },
+    REAL,
+  )
+  open.value = true
+  const el = await vi.waitUntil(() => document.querySelector('.late'))
+  await vi.waitFor(() => expect(el.getAnimations().length).toBeGreaterThan(1))
+  const at = (ms: number) => {
+    el.getAnimations().forEach((run) => {
+      run.pause()
+      run.currentTime = ms
+    })
+    return center(el)
+  }
+  const [half, later, home] = [at(500), at(1500), at(1999.9)]
+  // Halfway through x, y still stands where it started; halfway through y, x is home.
+  expect(half.x - home.x).toBeCloseTo(-40, 0)
+  expect(half.y - home.y).toBeCloseTo(40, 0)
+  expect(later.x - home.x).toBeCloseTo(0, 0)
+  expect(later.y - home.y).toBeCloseTo(20, 0)
+})
+
+test('x and y that finish first stay where they landed while a longer scale runs', async () => {
+  const quick = (value: number) => ({ value, duration: 60, easing: 'linear' })
+  const exit = { x: quick(-80), y: quick(98), scale: { value: '0.5', duration: 1500 } }
+  // Its own element, and one that leaves with a dialog: the two ways out.
+  const shown = shallowRef(true)
+  render({
+    setup: () => () =>
+      h('div', [
+        shown.value
+          ? withDirectives(h('div', { class: 'lands', ...box }), [[vAnimate, { exit }]])
+          : null,
+      ]),
+  })
+  const { default: Dialog } = await import('../src/components/Dialog/Dialog.vue')
+  const open = shallowRef(true)
+  render(
+    {
+      setup: () => () =>
+        h(
+          Dialog as never,
+          { open: open.value, motion: { ...STILL, targets: { land: { exit } } } },
+          {
+            default: ({ target }: { target: (name: string) => never }) =>
+              h('span', {
+                ref: target('land'),
+                class: 'lands-with',
+                style: 'position: fixed; left: 200px; top: 200px; width: 20px; height: 20px',
+              }),
+          },
+        ),
+    },
+    REAL,
+  )
+  const els = [
+    document.querySelector('.lands')!,
+    await vi.waitUntil(() => document.querySelector('.lands-with')),
+  ]
+  const homes = els.map(center)
+  shown.value = open.value = false
+  await vi.waitFor(() => els.forEach((el) => expect(el.getAnimations().length).toBeGreaterThan(1)))
+  await new Promise((done) => setTimeout(done, 400))
+  els.forEach((el, i) => {
+    expect(el.isConnected).toBe(true)
+    expect(center(el).x - homes[i]!.x).toBeCloseTo(-80, 0)
+    expect(center(el).y - homes[i]!.y).toBeCloseTo(98, 0)
+  })
+})
