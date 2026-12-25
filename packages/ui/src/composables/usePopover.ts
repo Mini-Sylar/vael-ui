@@ -4,7 +4,7 @@ import type { Side } from '@floating-ui/dom'
 import { inOpenerLayers, isComposing, useLayer } from './useLayerStack'
 import { useFloatingPosition } from './useFloatingPosition'
 import type { Align, VirtualElement } from './useFloatingPosition'
-import { focusTargetIn, getFocusable, TAB_FOCUS } from './dom'
+import { focusTargetIn, getFocusable, placeFocus, TAB_FOCUS } from './dom'
 import type { ElRef } from './dom'
 import type { Later } from '../motion/later'
 import { runOrLater } from '../motion/later'
@@ -272,7 +272,7 @@ export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
     const inPanel = !!active && !!panel?.contains(active)
     const lostFromPanel = focusWasInside && (!active || active === document.body)
     focusWasInside = false
-    if ((inPanel || lostFromPanel) && target?.isConnected) target.focus({ preventScroll: true })
+    if ((inPanel || lostFromPanel) && target?.isConnected) placeFocus(target)
   }
 
   function activate() {

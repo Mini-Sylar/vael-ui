@@ -621,7 +621,7 @@ export function useFreshGuard(root: () => Element | null | undefined): { on: boo
 }
 
 let placing = false
-/** @internal Focus a dialog moves on its own (on open, back on close): not the user's, so nothing opens on it. */
+/** @internal Focus an overlay moves on its own (on open, back on close): not the user's, so nothing opens on it. */
 export function placeFocus(el: HTMLElement): void {
   placing = true
   try {

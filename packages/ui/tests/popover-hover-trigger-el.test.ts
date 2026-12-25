@@ -79,4 +79,60 @@ describe('Popover openOnTriggerHover with triggerEl', () => {
     screen.unmount()
     el.remove()
   })
+
+  it.each([
+    [false, true],
+    [true, true],
+    // Without motion the panel is gone before the focus moves, so it comes from the page.
+    [true, false],
+  ])(
+    'stays closed on Escape from inside, as focus goes back to the trigger (own element: %s, motion: %s)',
+    async (own, motion) => {
+      const el = document.createElement('button')
+      el.textContent = 'a'
+      document.body.append(el)
+      const open = shallowRef(false)
+      const screen = await render(
+        defineComponent(
+          () => () =>
+            h(
+              Popover as never,
+              {
+                triggerEl: own ? el : undefined,
+                openOnTriggerHover: true,
+                openDelay: 0,
+                motion,
+                open: open.value,
+                'onUpdate:open': (v: boolean) => (open.value = v),
+                'aria-label': 'Card',
+              },
+              {
+                trigger: own ? undefined : () => h('button', { id: 'slot-trigger' }, 'b'),
+                default: () => h('button', { id: 'inside' }, 'inside'),
+              },
+            ),
+        ),
+      )
+      const trigger = own ? el : document.querySelector<HTMLElement>('#slot-trigger')!
+      // Tab first, so the browser counts the focus as the keyboard's.
+      await userEvent.keyboard('{Tab}')
+      trigger.focus()
+      await vi.waitFor(() => expect(open.value).toBe(true))
+      await vi.waitFor(() => {
+        const inside = document.querySelector<HTMLElement>('#inside')!
+        inside.focus()
+        expect(document.activeElement).toBe(inside)
+      })
+      await userEvent.keyboard('{Escape}')
+      await vi.waitFor(() => expect(document.activeElement).toBe(trigger))
+      await new Promise((r) => setTimeout(r, 150))
+      expect(open.value).toBe(false)
+      // Focus arriving from elsewhere still opens it.
+      trigger.blur()
+      trigger.focus()
+      await vi.waitFor(() => expect(open.value).toBe(true))
+      screen.unmount()
+      el.remove()
+    },
+  )
 })

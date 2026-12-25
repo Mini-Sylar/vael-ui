@@ -1,6 +1,7 @@
 // Popover's openOnTriggerHover, loaded only by a Popover that has it: a hover card's timers.
 import { nextTick } from 'vue'
 import type { Ref } from 'vue'
+import { focusPlaced } from './dom'
 
 type El = Readonly<Ref<HTMLElement | null>>
 
@@ -63,7 +64,7 @@ export function createPopoverHover(
       return
     if (type === 'focusin') {
       clearTimeout(closeTimer)
-      if ((target as Element).matches?.(':focus-visible')) show(event)
+      if (!focusPlaced() && (target as Element).matches?.(':focus-visible')) show(event)
     } else if (type === 'focusout') {
       if (open.value && !within((event as FocusEvent).relatedTarget as Node | null))
         self.close(event)
