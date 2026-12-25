@@ -228,12 +228,14 @@ export function useHoverIndicator(
     return rowOf(target) ?? BLOCKED
   }
   let on: Spot = OUT
+  // Its row was removed: over a label or a gap, there's nothing left to wait at.
+  const lost = () => !!current && !current.isConnected
   let unwatch: (() => void) | undefined
   function arrive(now: Exclude<Spot, typeof OUT>, at: { clientX: number; clientY: number }) {
     on = now
     pointerInside = true
     unwatch ??= watchPointer(at)
-    if (now === GAP) return
+    if (now === GAP) return void (lost() && mark(null))
     if (now === BLOCKED) return mark(null)
     mark(now)
     // In a group, the highlight comes over from the list that shows it.
@@ -254,7 +256,7 @@ export function useHoverIndicator(
   const forget = onPointerCheck((under) => {
     if (toValue(options.enabled) === false) return
     const now = spot(under)
-    if (now === on) return
+    if (now === on && !(now === GAP && lost())) return
     if (now === OUT) depart(pointer)
     else arrive(now, pointer)
     return true

@@ -2,7 +2,7 @@ import '../src/style.css'
 import { userEvent } from 'vitest/browser'
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { defineComponent, h, useTemplateRef } from 'vue'
+import { defineComponent, h, ref, useTemplateRef } from 'vue'
 import { useHoverIndicator } from '../src/composables/useHoverIndicator'
 import { WEBKIT } from '../src/composables/dom'
 
@@ -140,4 +140,36 @@ test('a scrolled list never holds its place by the highlight, or Safari scrolls 
   await userEvent.hover(row('One'))
   await frames(2)
   expect(getComputedStyle(indicator()).getPropertyValue('overflow-anchor')).toBe('none')
+})
+
+// Pinned to the section above, its row leaves from under the pointer, which is left on the heading.
+test('a highlight whose row moves to another section goes, with the pointer left on a label', async () => {
+  const pinned = ref(['Zero'])
+  const rows = ref(['One', 'Two'])
+  const Sections = defineComponent({
+    setup() {
+      const list = useTemplateRef<HTMLElement>('list')
+      const indicatorEl = useTemplateRef<HTMLElement>('indicator')
+      useHoverIndicator(list, { itemSelector: '.row', indicatorEl })
+      const button = (label: string) =>
+        h(
+          'button',
+          { key: label, class: 'row', style: 'display: block; width: 100%; height: 40px' },
+          label,
+        )
+      return () =>
+        h('div', { ref: 'list', style: 'position: relative; isolation: isolate; width: 200px' }, [
+          h('div', { ref: 'indicator', class: 'ui-indicator', 'aria-hidden': 'true' }),
+          h('div', pinned.value.map(button)),
+          h('div', { style: 'height: 40px' }, 'A label'),
+          h('div', rows.value.map(button)),
+        ])
+    },
+  })
+  render(Sections)
+  await userEvent.hover(row('One'))
+  await vi.waitFor(() => expect(getComputedStyle(indicator()).opacity).toBe('1'))
+  pinned.value = ['Zero', 'One']
+  rows.value = ['Two']
+  await vi.waitFor(() => expect(getComputedStyle(indicator()).opacity).toBe('0'))
 })
