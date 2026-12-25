@@ -20,6 +20,7 @@ import {
   placeOnLeave,
   readLeaving,
   rememberLayout,
+  unwatchPaintedBox,
   watchLeaving,
   watchPaintedBox,
 } from './layout'
@@ -670,6 +671,7 @@ export const vAnimate: ObjectDirective<
       binding.arg,
     )
     unwatchView(el)
+    unwatchPaintedBox(el)
     ;(el as Marked)._uiAnimateLeave?.()
     ;(el as Marked)._uiSizeStop?.()
     ;(el as Marked)._uiLayoutStop?.()
@@ -876,5 +878,6 @@ export function vAnimateVapor(
   onScopeDispose(() => followTarget(el as Marked, undefined, true))
   onScopeDispose(() => (el as Marked)._uiStatesStop?.())
   onScopeDispose(() => unwatchView(el))
+  onScopeDispose(() => unwatchPaintedBox(el))
   return leave
 }

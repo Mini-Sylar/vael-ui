@@ -55,6 +55,20 @@ function shownBox(el: Element): DOMRect {
 // moved it (a row inserted above). Dropped once the flush is over.
 const painted = new WeakMap<Element, DOMRect>()
 const watched = new WeakMap<ComponentInternalInstance, Set<Element>>()
+// The sets each element is in, so it leaves them as it unmounts: in a slot its owner may never
+// re-render to drop it.
+const heldIn = new WeakMap<Element, Set<Set<Element>>>()
+function hold(set: Set<Element>, el: Element): void {
+  set.add(el)
+  const held = heldIn.get(el)
+  if (held) held.add(set)
+  else heldIn.set(el, new Set([set]))
+}
+/** `el` is unmounted: nothing here keeps it. */
+export function unwatchPaintedBox(el: Element): void {
+  heldIn.get(el)?.forEach((set) => set.delete(el))
+  heldIn.delete(el)
+}
 /** Notes `el`'s box each time `owner` is about to re-render, for `rememberLayout` and leaving. */
 export function watchPaintedBox(el: Element, owner: ComponentInternalInstance | null): void {
   // A component's root is removed by the parent rendering it: noted as that one updates too.
@@ -75,7 +89,7 @@ function watchOwner(el: Element, owner: ComponentInternalInstance) {
       queueMicrotask(() => set.forEach((each) => painted.delete(each)))
     }, owner)
   }
-  els.add(el)
+  hold(els, el)
 }
 
 // Elements that can leave, by parent: a sibling patched first in the same render may move them
@@ -90,7 +104,7 @@ export function watchLeaving(el: Element): void {
   if (!parent) return
   let set = leavers.get(parent)
   if (!set) leavers.set(parent, (set = new Set()))
-  set.add(el)
+  hold(set, el)
 }
 /** `el` is about to be patched: its siblings that can leave note where they're painted. */
 export function notePaintedSiblings(el: Element): void {

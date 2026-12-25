@@ -8,6 +8,7 @@ const CHROMIUM_ONLY = [
   '**/forced-colors-indicators.test.ts',
   '**/menu-trigger-heap.test.ts',
   '**/tree-lines-heap.test.ts',
+  '**/animate-leave-heap.test.ts',
 ]
 const browser = process.env.VITEST_BROWSER ?? 'chromium'
 
