@@ -5,6 +5,7 @@ import { createStatePlayer } from './states'
 import { scrubPseudo } from './pseudoHold'
 import { createSpring } from './useSpringValue'
 import { prefersReducedMotion } from '../composables/dom'
+import type { ScrollSource } from './scrollSource'
 import { motionOffAt } from './styleHolder'
 import { easingOf } from './timing'
 import type { MotionTiming, MotionValues, PseudoValues, Spring } from './types'
@@ -14,6 +15,8 @@ const ON = 'animate'
 
 // A scrubbed sequence's length: only its share matters, since it never plays.
 const SCRUB_MS = 1000
+// A scroll drawn by the browser runs ahead of script: keyframes moved from here show a frame late.
+const canRide = typeof ScrollTimeline !== 'undefined'
 // Reduced motion or `motion: false` scrubs only these: no movement, the fade and colour stay.
 const MOVES = /^([xyz]|translate.*|scale.*|rotate.*|skew.*|perspective|transform|offset.*)$/
 const still = (values: MotionValues) =>
@@ -39,6 +42,51 @@ export function holdTarget(el: HTMLElement) {
   let chaseKey = ''
   let changes = 0
   let calm = false
+  // The scrubbed keyframes, and the scroll they ride on the browser's own timeline.
+  let frames: { steps: Keyframe[]; composite?: CompositeOperation }[] = []
+  let riding: ScrollSource | undefined
+  let unride: (() => void) | undefined
+
+  const edges = ({ from, to }: { from: number; to: number }) => ({
+    rangeStart: `${from}px`,
+    rangeEnd: `${to}px`,
+  })
+  /** The keyframes on `source`'s scroll where the browser can, else paused for `seek` to move. */
+  function run(source?: ScrollSource) {
+    const old = scrubbed
+    const place = source?.range()
+    unride?.()
+    unride = undefined
+    riding = place && source
+    const timeline =
+      place &&
+      new ScrollTimeline({ source: place.scroller, axis: place.axis } as ScrollTimelineOptions)
+    scrubbed = frames.map(({ steps, composite }) => {
+      const made = el.animate(steps, {
+        fill: 'both',
+        easing: 'linear',
+        composite,
+        ...(place ? { timeline, ...edges(place) } : { duration: SCRUB_MS }),
+      } as KeyframeAnimationOptions)
+      if (!place) made.pause()
+      return made
+    })
+    for (const before of old ?? []) before.cancel()
+    if (!place) return
+    unride = source!.onRange(() => {
+      const now = source!.range()
+      if (now?.scroller === place.scroller)
+        for (const each of scrubbed ?? []) Object.assign(each, edges(now))
+      else {
+        run()
+        seek(source!.value())
+      }
+    })
+  }
+  const seek = (at: number) => {
+    if (!riding) for (const each of scrubbed ?? []) each.currentTime = at * SCRUB_MS
+    for (const stand of stands) stand.seek(at)
+  }
   return {
     /** The look to hold now; `changed`: it differs from the last one, so its keyframes play again. */
     /** `instant`: shown at once (motion off), as on the first update. `moved`: once it's there. */
@@ -72,6 +120,7 @@ export function holdTarget(el: HTMLElement) {
       if (scrubbed) {
         for (const run of scrubbed) run.cancel()
         scrubbed = undefined
+        unride?.()
         for (const stand of stands) stand.stop()
         stands = []
         chase?.destroy()
@@ -87,7 +136,14 @@ export function holdTarget(el: HTMLElement) {
       })
     },
     /** `progress`: the keyframes held at this point, 0 to 1; `rebuild` when they changed. */
-    scrub(values: MotionValues, progress: number, timing: MotionTiming, rebuild: boolean) {
+    /** `scroll`: the scroll progress it was read from. */
+    scrub(
+      values: MotionValues,
+      progress: number,
+      timing: MotionTiming,
+      rebuild: boolean,
+      scroll?: ScrollSource,
+    ) {
       // From a held look to a scrub: let the held look go, or it stays under the keyframes.
       if (holding) {
         player.dispose()
@@ -99,37 +155,41 @@ export function holdTarget(el: HTMLElement) {
       const quiet = prefersReducedMotion() || motionOffAt(el)
       if (quiet !== calm) rebuild = true
       calm = quiet
+      // With a spring, the keyframes follow `progress` on it (a beat behind a swipe); else at once.
+      const spring = quiet ? undefined : (timing as { spring?: Spring }).spring
+      const target = Math.min(1, Math.max(0, progress))
       if (rebuild || !scrubbed) {
-        for (const run of scrubbed ?? []) run.cancel()
         for (const stand of stands) stand.stop()
         stands = []
         const rtl = getComputedStyle(el).direction === 'rtl'
         // The element's keyframes, then each pseudo-element's on a stand-in (pseudoHold.ts).
-        scrubbed = byPseudo(values).flatMap(([pseudo, mine]) => {
+        frames = byPseudo(values).flatMap(([pseudo, mine]) => {
           const stand = pseudo ? scrubPseudo(el, pseudo) : undefined
           if (stand) stands.push(stand)
+          // x and y with `times` of their own share `translate`: the second adds onto the first.
+          let moved = false
           return groupValues(quiet ? still(mine) : mine).flatMap((group) => {
             const own = (group.timing ?? timing) as MotionTiming & { times?: number[] }
-            const frames = toKeyframes(group.values, rtl, {
+            const made = toKeyframes(group.values, rtl, {
               easing: easingOf(el, own.easing) ?? 'linear',
               times: own.times,
             })
-            if (!frames) return []
-            if (stand) return [stand.add(frames)]
-            const run = el.animate(frames, { duration: SCRUB_MS, fill: 'both', easing: 'linear' })
-            run.pause()
-            return [run]
+            if (!made) return []
+            const moves = 'x' in group.values || 'y' in group.values
+            const composite = moves && moved ? 'add' : undefined
+            moved ||= moves
+            if (!stand) return [{ steps: made, composite }]
+            stand.add(made, composite)
+            return []
           })
         })
       }
-      const target = Math.min(1, Math.max(0, progress))
-      const seek = (at: number) => {
-        for (const run of scrubbed ?? []) run.currentTime = at * SCRUB_MS
-        for (const stand of stands) stand.seek(at)
-      }
-      // With a spring, the keyframes follow `progress` on it (a beat behind a swipe); else at once.
-      const spring = (timing as { spring?: Spring }).spring
-      if (!spring || quiet) {
+      // The scroll's own value, not one made from it: the browser moves the keyframes with the
+      // scroll. Only a share between the ends tells them apart.
+      const same = !spring && canRide && scroll?.range() && progress === scroll.value()
+      const on = same && (riding === scroll || (progress > 0 && progress < 1)) ? scroll : undefined
+      if (rebuild || !scrubbed || riding !== on) run(on)
+      if (!spring) {
         chase?.jump(target)
         return seek(target)
       }
@@ -148,6 +208,7 @@ export function holdTarget(el: HTMLElement) {
     stop: () => {
       player.dispose()
       chase?.destroy()
+      unride?.()
       for (const run of scrubbed ?? []) run.cancel()
       for (const stand of stands) stand.stop()
     },

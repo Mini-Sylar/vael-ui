@@ -259,6 +259,8 @@ export function createStatePlayer() {
     const rtl = getComputedStyle(el).direction === 'rtl'
     const started: Animation[] = []
     let looping = false
+    // x and y timed apart share `translate`: the second adds onto the first.
+    let moved = false
     // A value with its own timing plays on its own.
     for (const group of groupValues(values)) {
       const own = (group.timing ?? frame.timing) as MotionTiming & SequenceTiming
@@ -267,6 +269,9 @@ export function createStatePlayer() {
         times: own.times,
       })
       if (!frames) continue
+      const moves = 'x' in group.values || 'y' in group.values
+      const added = moves && moved
+      moved ||= moves
       const { duration, easing } = resolveTiming(el, own, frame.spring)
       // Two keyframes ride the spring or easing, overshoot and all; more share the time, each
       // segment eased. Capped unless you gave a duration.
@@ -288,9 +293,12 @@ export function createStatePlayer() {
           delay: group.delay * 1000,
           easing: pair && !plan ? easing : 'linear',
           fill: 'both',
+          composite: added ? 'add' : 'replace',
           ...(plan ?? repeatOf(own)),
         },
       )
+      // The browser drops a finished run that a later one covers, even one only added onto it.
+      if (added) for (const each of [...started, run]) each.persist()
       const onRepeat = own.onRepeat
       if (onRepeat)
         void import('./repeat').then((kit) => kit.onRepeats(run, onRepeat, plan?.every ?? length))

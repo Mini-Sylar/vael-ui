@@ -82,7 +82,10 @@ test('an entrance with x and y timed apart starts from both, scale or not', asyn
   expect(start.y - home.y).toBeCloseTo(36, 0)
 })
 
-test('x and y timed apart keep a translate of the element’s own underneath', async () => {
+test.each([
+  ['timed apart', 1900, 2],
+  ['on the same timing', 2000, 1],
+])('x and y %s keep a translate of the element’s own underneath', async (_, duration, runs) => {
   const shown = shallowRef(true)
   render({
     setup: () => () =>
@@ -96,7 +99,7 @@ test('x and y timed apart keep a translate of the element’s own underneath', a
                   {
                     exit: {
                       x: { value: 50, duration: 2000 },
-                      y: { value: 60, duration: 2000 },
+                      y: { value: 60, duration },
                     },
                   },
                 ],
@@ -108,7 +111,7 @@ test('x and y timed apart keep a translate of the element’s own underneath', a
   const el = document.querySelector('.split-own')!
   const home = center(el)
   shown.value = false
-  await vi.waitFor(() => expect(el.getAnimations().length).toBeGreaterThan(1))
+  await vi.waitFor(() => expect(el.getAnimations().length).toBe(runs))
   atEnd(el)
   const end = center(el)
   // From its own place (10, 20) to where the exit says (50, 60).

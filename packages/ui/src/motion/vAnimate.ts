@@ -46,6 +46,8 @@ import { motionStyleKey } from './context'
 import { prefersReducedMotion } from '../composables/dom'
 import { cssName, preparePath, toKeyframe } from './values'
 import { followLive, leaveLive, splitLive } from './live'
+import { readScroll } from './scrollSource'
+import type { ScrollSource } from './scrollSource'
 import { SPRINGS, springOf } from './springNames'
 import type { SpringName } from './springNames'
 import { BUILTIN_PRESETS } from './presets'
@@ -175,10 +177,15 @@ function followTarget(el: Marked, value: AnimateDirectiveValue | undefined, gone
       if (typeof progress !== 'function')
         return el._uiTarget?.scrub(animate, progress, timing, fresh)
       // A getter is followed here, so a scroll never re-renders the component around it.
+      let scroll: ScrollSource | undefined
       el._uiProgressStop = watch(
-        progress,
+        () => {
+          const [now, read] = readScroll(progress)
+          scroll = read
+          return now
+        },
         (now) => {
-          el._uiTarget?.scrub(animate, now, timing, fresh)
+          el._uiTarget?.scrub(animate, now, timing, fresh, scroll)
           fresh = false
         },
         { immediate: true },

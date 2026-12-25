@@ -103,10 +103,15 @@ export function scrubPseudo(el: Element, pseudo: string) {
   const runs: Animation[] = []
   const keys = new Set<string>()
   return {
-    add(frames: Keyframe[]) {
+    add(frames: Keyframe[], composite?: CompositeOperation) {
       for (const frame of frames)
         for (const key of Object.keys(frame)) if (!META.has(key)) keys.add(key)
-      const run = stand.animate(frames, { duration: 1000, fill: 'both', easing: 'linear' })
+      const run = stand.animate(frames, {
+        duration: 1000,
+        fill: 'both',
+        easing: 'linear',
+        composite,
+      })
       run.pause()
       runs.push(run)
       return run

@@ -163,13 +163,15 @@ const dist = join(dirname(fileURLToPath(import.meta.url)), '../ui/dist')
 // smoothSpring.ts, which only Safari loads, and which plays it at 120. Measured 10822, 8564 and 3498 B.
 // runtime 8.4 → 8.5 KB (2026-12-25): x and y keep to their own axis when one plays keyframes, on the
 // way in too.
+// runtime 8.5 → 8.6 KB, linked 3.45 → 3.5 KB (2026-12-25): x and y with the same timing of their own
+// share one run, and timed apart the second adds onto the first (one used to hide the other).
 const BUDGET = {
   upFront: 10.6 * 1024,
-  runtime: 8.5 * 1024,
+  runtime: 8.6 * 1024,
   morph: 2.9 * 1024,
   button: 1.4 * 1024,
   states: 9.3 * 1024,
-  linked: 3.45 * 1024,
+  linked: 3.5 * 1024,
 }
 
 // Every chunk a file pulls in statically.

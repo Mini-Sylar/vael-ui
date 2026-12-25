@@ -1,8 +1,10 @@
 // Scroll progress as a ref, from 0 to 1: the page's, or an element's way through the viewport (or a
 // scrolling container). Feed it to `v-animate`'s `progress` as a getter and the scroll never
 // re-renders your component.
-import { onScopeDispose, shallowRef, toValue, watch } from 'vue'
+import { customRef, onScopeDispose, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
+import { noteRead } from './scrollSource'
+import type { ScrollSource } from './scrollSource'
 import { createVelocityTracker } from './velocity'
 
 type Target = MaybeRefOrGetter<Element | null | undefined>
@@ -79,7 +81,29 @@ export function useScrollProgress(
   target?: Target,
   options: ScrollProgressOptions = {},
 ): Readonly<Ref<number>> {
-  const progress = shallowRef(0)
+  let at = 0
+  let range: ReturnType<ScrollSource['range']>
+  const followers = new Set<() => void>()
+  const source: ScrollSource = {
+    value: () => at,
+    range: () => range,
+    onRange(run) {
+      followers.add(run)
+      return () => followers.delete(run)
+    },
+  }
+  let changed!: () => void
+  const progress = customRef<number>((track, trigger) => {
+    changed = trigger
+    return {
+      get() {
+        track()
+        noteRead(source)
+        return at
+      },
+      set() {},
+    }
+  })
   if (typeof window === 'undefined') return progress
   const vertical = options.axis !== 'x'
 
@@ -123,7 +147,20 @@ export function useScrollProgress(
     }
     const span = to - from
     const next = span ? Math.min(1, Math.max(0, (scroll - from) / span)) : scroll >= to ? 1 : 0
-    return () => (progress.value = next)
+    const scrolls = vertical
+      ? scroller.scrollHeight > scroller.clientHeight
+      : scroller.scrollWidth > scroller.clientWidth
+    return () => {
+      const before = range
+      range = scrolls && span > 0 ? { scroller, axis: vertical ? 'y' : 'x', from, to } : undefined
+      const moved = (key: 'from' | 'to') => Math.abs((before?.[key] ?? 1e9) - (range?.[key] ?? 1e9))
+      if (before?.scroller !== range?.scroller || moved('from') > 0.1 || moved('to') > 0.1)
+        for (const run of followers) run()
+      else range = before
+      if (Object.is(at, next)) return
+      at = next
+      changed()
+    }
   }
   const schedule = () => queue(measure)
 

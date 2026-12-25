@@ -22,18 +22,18 @@ async function settledAll(): Promise<void> {
   // What the CSS engine plays (an opening, an entrance) isn't tracked: it marks the element instead.
   if (typeof document === 'undefined') return
   const running = [...document.querySelectorAll('[data-ui-m]')].flatMap((el) =>
-    el
-      .getAnimations()
-      .filter(
-        (animation) =>
-          animation.playState === 'running' &&
-          animation.effect?.getComputedTiming().iterations !== Infinity,
-      ),
+    el.getAnimations().filter((animation) => animation.playState === 'running' && ends(animation)),
   )
   if (!running.length) return
   await Promise.allSettled(running.map((animation) => animation.finished))
   return settledAll()
 }
+
+// One held at a point (`progress`) or riding the scroll never finishes.
+const ends = (animation: Animation) =>
+  animation.playState !== 'paused' &&
+  animation.effect?.getComputedTiming().iterations !== Infinity &&
+  !(animation.timeline && !(animation.timeline instanceof DocumentTimeline))
 
 const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
 // A frame first: it runs after Vue's flush, so a change the caller just made has started, or its
@@ -43,8 +43,6 @@ async function settledOn(scope: Element | null | undefined): Promise<void> {
   await frame()
   await whenLoaded()
   await frame()
-  const running = scope
-    .getAnimations({ subtree: true })
-    .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
+  const running = scope.getAnimations({ subtree: true }).filter(ends)
   await Promise.allSettled(running.map((animation) => animation.finished))
 }
