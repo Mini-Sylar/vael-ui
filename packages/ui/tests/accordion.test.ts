@@ -233,3 +233,18 @@ test('ui.title reaches the title text inside the trigger', async () => {
     .element(screen.getByText('Shipping'))
     .toHaveClass('ui-accordion-trigger-title', 'my-title')
 })
+
+test('the first item keeps its line above with a hover highlight in front of it', async () => {
+  const item = (value: string) => h(AccordionItem, { value, title: value }, () => 'Body')
+  await render(() =>
+    h(Accordion as never, null, () => [
+      h('div', { class: 'ui-indicator' }),
+      item('one'),
+      item('two'),
+    ]),
+  )
+  const lines = [...document.querySelectorAll('.ui-accordion-item')]
+    .slice(-2)
+    .map((el) => getComputedStyle(el).borderTopWidth)
+  expect(lines).toEqual(['1px', '0px'])
+})

@@ -3,7 +3,19 @@
 import { createApp, defineComponent, h, nextTick, shallowRef, useTemplateRef } from 'vue'
 import type { VNodeChild } from 'vue'
 import { afterEach, expect, test } from 'vitest'
-import { Button, Knob, Slider, Sortable, SwipeToReveal, useDrag, useWheel } from '../src'
+import {
+  Button,
+  Checkbox,
+  Knob,
+  Radio,
+  RadioGroup,
+  Slider,
+  Sortable,
+  SwipeToReveal,
+  Switch,
+  useDrag,
+  useWheel,
+} from '../src'
 import type { UseDragOptions, UseDragReturn } from '../src'
 
 const ROWS = [
@@ -103,6 +115,21 @@ test('text in a field is selected, not dragged; a button or plain text still dra
   dragFrom(host.querySelector('button')!, () => expect(drag.x.value).toBeGreaterThan(20))
   drag.reset({ animate: false })
   dragFrom(host.querySelector('b')!, () => expect(drag.x.value).toBeGreaterThan(20))
+})
+
+test('a checkbox or a radio only wants the click, so a drag can start on it; a switch drags', async () => {
+  const { host, drag } = board(() => [
+    h(Checkbox, { class: 'check', label: 'Done' }),
+    h(RadioGroup, { modelValue: 'a' }, () => h(Radio, { value: 'a', class: 'radio', label: 'A' })),
+    h(Switch, { class: 'switch', label: 'On' }),
+  ])
+  await nextTick()
+  for (const name of ['check', 'radio']) {
+    const input = host.querySelector(`.${name} input, input.${name}`)!
+    dragFrom(input, () => expect(drag.x.value).toBeGreaterThan(20))
+    drag.reset({ animate: false })
+  }
+  dragFrom(host.querySelector('[role="switch"]')!, () => expect(drag.x.value).toBe(0))
 })
 
 test('the element you drag may be a field or a slider of its own', async () => {

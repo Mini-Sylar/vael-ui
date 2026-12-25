@@ -19,7 +19,9 @@ export function isPointerTaken(event: PointerEvent, el: Element | null | undefin
   return !!holder && !!el && holder !== el && el.contains(holder)
 }
 
-const FIELD = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])'
+// A checkbox, a radio or a button only wants the click, so a drag can start on it. A switch drags.
+const FIELD =
+  'input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="file"]), [role="switch"], textarea, select, [contenteditable]:not([contenteditable="false"])'
 /** Whether a press inside `el` is not for dragging it: another drag has it, or it's in a field. */
 export function isOwnPress(event: PointerEvent, el: Element | null | undefined): boolean {
   // Taken by an earlier press: that one is over.

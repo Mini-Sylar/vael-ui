@@ -858,6 +858,8 @@ onScopeDispose(() => {
 // The row holding focus stays rendered while it scrolls away, so focus isn't lost.
 // A press on a field inside the row is for typing, and one on a slider is the slider's.
 function onItemPointerdown(event: PointerEvent, value: string | number) {
+  // Any input, a checkbox too: sorting starts from the row around it.
+  if ((event.target as Element).closest('input')) return
   if (isOwnPress(event, event.currentTarget as Element)) return
   onHandlePointerdown(event, value)
 }
