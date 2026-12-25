@@ -135,4 +135,47 @@ describe('Popover openOnTriggerHover with triggerEl', () => {
       el.remove()
     },
   )
+
+  // Safari doesn't focus a checkbox you press, and no browser focuses plain text.
+  it.each(['#check', '#text'])(
+    'stays open when a press on %s inside takes the focus nowhere, and closes on leaving',
+    async (pressed) => {
+      const open = shallowRef(false)
+      const screen = await render(
+        defineComponent(
+          () => () =>
+            h(
+              Popover as never,
+              {
+                openOnTriggerHover: true,
+                openDelay: 0,
+                closeDelay: 50,
+                open: open.value,
+                'onUpdate:open': (v: boolean) => (open.value = v),
+                'aria-label': 'Sound',
+              },
+              {
+                trigger: () => h('button', { id: 'sound' }, 'Sound'),
+                default: () => [
+                  h('input', { id: 'field' }),
+                  h('input', { id: 'check', type: 'checkbox' }),
+                  h('p', { id: 'text' }, 'Volume'),
+                ],
+              },
+            ),
+        ),
+      )
+      const find = (id: string) => document.querySelector<HTMLElement>(id)!
+      await userEvent.hover(find('#sound'))
+      await vi.waitFor(() => expect(open.value).toBe(true))
+      await userEvent.click(find('#field'))
+      expect(document.activeElement).toBe(find('#field'))
+      await userEvent.click(find(pressed))
+      await new Promise((r) => setTimeout(r, 150))
+      expect(open.value).toBe(true)
+      await userEvent.unhover(find(pressed))
+      await vi.waitFor(() => expect(open.value).toBe(false))
+      screen.unmount()
+    },
+  )
 })

@@ -37,6 +37,7 @@ export function createPopoverHover(
   }
   const within = (node: Node | null) =>
     !!node && !!(wrapper.value?.contains(node) || positioner.value?.contains(node))
+  const hovered = () => [wrapper, positioner].some((el) => el.value?.matches(':hover'))
   const self: Peer = {
     open: () => open.value,
     holds: within,
@@ -66,8 +67,9 @@ export function createPopoverHover(
       clearTimeout(closeTimer)
       if (!focusPlaced() && (target as Element).matches?.(':focus-visible')) show(event)
     } else if (type === 'focusout') {
-      if (open.value && !within((event as FocusEvent).relatedTarget as Node | null))
-        self.close(event)
+      const to = (event as FocusEvent).relatedTarget as Node | null
+      // A press on plain text inside leaves the focus nowhere: the pointer is still here, so it stays.
+      if (open.value && !within(to) && (to || !hovered())) self.close(event)
     } else if (type === 'pointerenter' && target && target === positioner.value) {
       clearTimeout(closeTimer)
     } else {
