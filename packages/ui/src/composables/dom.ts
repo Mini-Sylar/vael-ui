@@ -134,6 +134,10 @@ export const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), ' +
   'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
+/** A list's own items: its children, but not the highlight `v-hover-indicator` puts first. */
+export const itemsIn = (list: Element) =>
+  [...list.children].filter((el) => !el.classList.contains('ui-indicator')) as HTMLElement[]
+
 /** Visible Tab stops inside `root`, in DOM order. A `tabindex="-1"` button (a roving menu item) isn't one. */
 export function getFocusable(root: ParentNode): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(

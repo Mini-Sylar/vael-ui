@@ -1,3 +1,6 @@
+import '../components/shared/indicator.css'
+import '../components/shared/tokens.css'
+import '../motion/timing.css'
 import type { IndicatorStretch, Spring } from '../motion/types'
 import {
   getCurrentInstance,

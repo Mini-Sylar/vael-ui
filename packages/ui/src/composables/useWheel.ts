@@ -178,7 +178,8 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
     const n = count()
     if (!el || !n) return
     const reach = reachRows()
-    const rows = el.children
+    // `v-hover-indicator` puts its highlight before the rows.
+    const lead = el.firstElementChild?.classList.contains('ui-indicator') ? 1 : 0
     const row = rowNow()
     const near: number[] = []
     for (let k = Math.floor(row) - reach; k <= Math.ceil(row) + reach; k++) {
@@ -187,7 +188,7 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
       if (!near.includes(i)) near.push(i)
     }
     const write = (i: number, far: boolean) => {
-      const node = rows[i] as HTMLElement | undefined
+      const node = el.children[i + lead] as HTMLElement | undefined
       if (!node) return
       let offset = offsetOf(i)
       let distance = distanceOf(i)

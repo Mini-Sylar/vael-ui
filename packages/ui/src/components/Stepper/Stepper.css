@@ -175,7 +175,8 @@
   .ui-stepper--vertical .ui-stepper-step {
     position: relative;
   }
-  .ui-stepper--vertical .ui-stepper-step:not(:last-child)::after {
+  .ui-stepper--vertical
+    .ui-stepper-step:not(:nth-last-child(1 of :where(:not(.ui-indicator, [data-leaving]))))::after {
     content: '';
     position: absolute;
     inset-block: calc(1.75rem + 0.375rem) -0.375rem;
@@ -184,7 +185,10 @@
     background: var(--ui-border);
     transition: background-color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
-  .ui-stepper--vertical .ui-stepper-step[data-state='completed']:not(:last-child)::after {
+  .ui-stepper--vertical
+    .ui-stepper-step[data-state='completed']:not(
+      :nth-last-child(1 of :where(:not(.ui-indicator, [data-leaving])))
+    )::after {
     background: var(--ui-primary);
   }
 

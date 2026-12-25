@@ -914,6 +914,7 @@ export function leaveInPlace(
     // (`none` as a place, not nothing: Safari doubles a move added onto nothing.)
     for (const [prop, value] of Object.entries(place.look ?? {}))
       el.style.setProperty(prop, prop === 'translate' && value === 'none' ? '0px 0px' : value)
+    el.setAttribute('data-leaving', '')
     el.setAttribute('aria-hidden', 'true')
     if (el instanceof HTMLElement) el.inert = true
     // In a box that follows its size, it leaves inside it: the box shrinks over it, not past it.

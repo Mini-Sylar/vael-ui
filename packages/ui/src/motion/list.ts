@@ -46,8 +46,6 @@ export interface ListMotion {
   stop: () => void
 }
 
-type Pinned = HTMLElement & { _uiPinned?: true }
-
 /** Where layout put it, ignoring any transform or slide in flight. */
 const layoutRect = (el: HTMLElement): DOMRect =>
   new DOMRect(el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight)
@@ -83,7 +81,9 @@ export function createListMotion(options: ListMotionOptions): ListMotion {
   }
   const find = () => adopt(document.querySelector<HTMLElement>(`[data-ui-list="${id}"]`))
   const items = () =>
-    [...(container?.children ?? [])].filter((el) => !(el as Pinned)._uiPinned) as HTMLElement[]
+    [...(container?.children ?? [])].filter(
+      (el) => !el.hasAttribute('data-leaving'),
+    ) as HTMLElement[]
 
   const positions = () => new Map(items().map((el) => [el, layoutRect(el)]))
 
@@ -230,7 +230,7 @@ export function createListMotion(options: ListMotionOptions): ListMotion {
     batch = batch.filter((entry) => entry.el !== el)
     const motion = options.resolved()
     if (motion.off || options.quiet?.(el)) return after(el, 'onAfterLeave', 0, done)()
-    const box = el as Pinned
+    const box = el as HTMLElement
     if (options.leaving() === 'pop') {
       // Lifted out where it was painted, so the others slide up under it while it fades. Read
       // from this update's capture: a neighbour lifted out just before would have moved it.
@@ -244,11 +244,12 @@ export function createListMotion(options: ListMotionOptions): ListMotion {
         margin: '0',
         pointerEvents: 'none',
       })
-      box._uiPinned = true
+      // CSS that asks which item is first or last passes over it.
+      box.setAttribute('data-leaving', '')
     }
     // Held in place until now: the rest slide on from where they are, not from before it left.
     const finish = () => {
-      if (!box._uiPinned) before = positions()
+      if (!box.hasAttribute('data-leaving')) before = positions()
       done()
     }
     // Items leaving in the same tick are one group: each knows its place in it, in page order.

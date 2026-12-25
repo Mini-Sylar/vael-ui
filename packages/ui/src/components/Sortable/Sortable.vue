@@ -684,6 +684,9 @@ function prepare(): boolean {
 }
 watch(holding, (held) => held || (wanted.value = false))
 
+// Through its list: `v-hover-indicator` puts a highlight before it.
+const firstRow = (el: HTMLElement) => el.querySelector(':scope > ul')?.firstElementChild
+
 let scroller: HTMLElement | null = null
 let readEmpty = false
 let rtl = false
@@ -698,7 +701,7 @@ function readLayout() {
   rtl = x && style.direction === 'rtl'
   scroller = findScrollParent(el, props.axis)
   // An empty list overflows nothing, so its scroller is read again once rows are in.
-  readEmpty = !el.firstElementChild?.firstElementChild
+  readEmpty = !firstRow(el)
 }
 // Positions along the axis, growing from the list's start (right to left in a RTL row).
 function startOf(box: DOMRect) {
@@ -708,7 +711,7 @@ function startOf(box: DOMRect) {
 function update(measure = true) {
   const el = root.value
   if (!windowed.value || !el) return
-  const first = el.firstElementChild?.firstElementChild
+  const first = firstRow(el)
   // Not laid out (a page KeepAlive holds, a closed panel): every row would read 0 and all render.
   if (!first || !el.getClientRects().length) return
   if (readEmpty) readLayout()

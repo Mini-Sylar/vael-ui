@@ -1,5 +1,6 @@
 import { shallowRef, toValue } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
+import { itemsIn } from './dom'
 import type { ElRef } from './dom'
 import { canStart, startDragToggle } from './dragToggle'
 import { useListeners } from './listen'
@@ -38,14 +39,14 @@ export function useDragToggle<K = number>(options: UseDragToggleOptions<K>): Use
 
   function itemsOf(box: HTMLElement): Element[] {
     const selector = toValue(options.items)
-    const all = selector ? [...box.querySelectorAll(selector)] : [...box.children]
-    return all.filter((el) => !off(el))
+    return selector ? [...box.querySelectorAll(selector)] : itemsIn(box)
   }
 
   function onPointerdown(event: PointerEvent) {
     const box = options.el.value
     if (!box || toValue(options.disabled) || !canStart(event)) return
-    const items = itemsOf(box)
+    const all = itemsOf(box)
+    const items = all.filter((el) => !off(el))
     const itemOf = (target: EventTarget | null) => {
       if (!(target instanceof Element)) return null
       for (let el: Element | null = target; el && el !== box; el = el.parentElement)
@@ -54,7 +55,7 @@ export function useDragToggle<K = number>(options: UseDragToggleOptions<K>): Use
     }
     const first = itemOf(event.target)
     if (!first) return
-    const keys = new Map(items.map((el, i) => [el, options.getKey ? options.getKey(el, i) : i]))
+    const keys = new Map(all.map((el, i) => [el, options.getKey ? options.getKey(el, i) : i]))
     const isOn = (el: Element) => options.selected.value.includes(keys.get(el) as K)
     startDragToggle(
       event,

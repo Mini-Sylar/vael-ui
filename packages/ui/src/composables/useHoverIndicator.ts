@@ -1,3 +1,6 @@
+import '../components/shared/indicator.css'
+import '../components/shared/tokens.css'
+import '../motion/timing.css'
 import { effectScope, isRef, onScopeDispose, shallowRef, toValue, watch } from 'vue'
 import type { EffectScope } from 'vue'
 import { useListeners } from './listen'

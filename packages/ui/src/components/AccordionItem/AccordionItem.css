@@ -2,9 +2,8 @@
   .ui-accordion-item {
     border-block-end: 1px solid var(--ui-border);
   }
-  /* The first one, also behind v-hover-indicator's highlight. */
-  .ui-accordion-item:first-child,
-  .ui-indicator:first-child + .ui-accordion-item {
+  /* First passes over v-hover-indicator's highlight and an item on its way out. */
+  .ui-accordion-item:nth-child(1 of :where(:not(.ui-indicator, [data-leaving]))) {
     border-block-start: 1px solid var(--ui-border);
   }
   .ui-accordion-header {
