@@ -45,7 +45,7 @@ import { holdAround, motionOffAt, motionSpringAt, motionStyleAt } from './styleH
 import { motionStyleKey } from './context'
 import { prefersReducedMotion } from '../composables/dom'
 import { cssName, preparePath, toKeyframe } from './values'
-import { followLive, splitLive } from './live'
+import { followLive, leaveLive, splitLive } from './live'
 import { SPRINGS, springOf } from './springNames'
 import type { SpringName } from './springNames'
 import { BUILTIN_PRESETS } from './presets'
@@ -148,6 +148,8 @@ function followPseudoLive(
 
 /** `animate`: the look it holds, moving to each new one as it changes (from the states player). */
 function followTarget(el: Marked, value: AnimateDirectiveValue | undefined, gone = false) {
+  // Its panel may still be playing an exit with it inside: it goes as it looks, never back to rest.
+  if (gone) leaveLive(el)
   // Live values (a getter, a ref) are followed on their own; the rest is held or scrubbed.
   const { live, fixed: own } = splitLive(objectOf(value)?.animate)
   const instant = () => motionOffAt(el) || prefersReducedMotion()
@@ -158,8 +160,8 @@ function followTarget(el: Marked, value: AnimateDirectiveValue | undefined, gone
   if (!animate) {
     el._uiTarget?.stop()
     el._uiTarget = el._uiTargetKey = undefined
-    putBack(el)
     if (gone) el._uiHeld = false
+    else putBack(el)
     return
   }
   const key = JSON.stringify(animate)

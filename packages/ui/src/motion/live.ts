@@ -57,7 +57,8 @@ interface Follower {
   readers: Record<string, LiveEntry>
   shape: string
   bump: ShallowRef<number>
-  stop: () => void
+  /** `keep`: its last look stays, for an element that goes with its panel's exit. */
+  stop: (keep?: boolean) => void
   /** The CSS its values make now, by property name. */
   style: () => Record<string, string>
 }
@@ -93,6 +94,13 @@ function checkMirror(turned: () => (() => void) | undefined) {
 
 const shapeOf = (live: Record<string, LiveEntry>) =>
   JSON.stringify(Object.entries(live).map(([key, entry]) => [key, entry.spring ?? null]))
+
+/** Vue let go of `el`: nothing is followed now, and it keeps the look it had while it leaves. */
+export function leaveLive(el: HTMLElement): void {
+  const at = el as Following
+  at._uiLive?.stop(true)
+  at._uiLive = at._uiLiveStyle = undefined
+}
 
 /**
  * Follows `live` on `el`; with none, stops following. `keep` names the keys a held look now
@@ -247,11 +255,12 @@ export function followLive(
           out[key] = springs.get(key)?.velocity ?? t.velocity() * 1000
         return out
       })
-  follower.stop = () => {
+  follower.stop = (keepLook) => {
     stopped = true
     effect()
     unpublish()
     for (const spring of springs.values()) spring.destroy()
+    if (keepLook) return
     // What no held look takes over goes back to the element's own style.
     const kept = new Set(Object.keys(toKeyframe(Object.fromEntries(keep.map((k) => [k, 0])))))
     for (const prop of written) if (!kept.has(prop)) setStyle(el, prop, '')
