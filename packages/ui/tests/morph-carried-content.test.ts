@@ -4,7 +4,7 @@ import '../src/style.css'
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { entryOf, presenceFor } from '../src/motion/presence'
-import { restingClip } from '../src/motion/morph'
+import { resting } from '../src/motion/morph'
 import MorphCarriedFixture from './fixtures/MorphCarriedFixture.vue'
 
 test('content around a carried label never blanks after the panel lands', async () => {
@@ -32,6 +32,6 @@ test("the resting clip reaches past the panel's shadow", () => {
   const el = document.createElement('div')
   el.style.boxShadow = '0 24px 48px rgb(0 0 0 / 0.1)'
   document.body.append(el)
-  expect(restingClip(el)).toContain('-40px -40px -60px -40px')
+  expect(resting(el, [0, 0]).clip).toContain('-40px -40px -60px -40px')
   el.remove()
 })

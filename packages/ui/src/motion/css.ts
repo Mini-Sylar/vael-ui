@@ -604,6 +604,7 @@ export function createCssEngine(host: RunnerHost, fallback: () => Promise<Runner
       })
     }
     let rest = ''
+    const caught = !!main?.hasAttribute('data-ui-m')
     if (kit && source && main) {
       const t = morphTiming(m, kit.MORPH_IN)
       rest = (held ??= kit.createSession()).open(
@@ -617,6 +618,7 @@ export function createCssEngine(host: RunnerHost, fallback: () => Promise<Runner
           return timed.arrival
         },
         morphOf(m).hide !== false,
+        turned?.get(host.mainPart)?.el === main ? undefined : turned?.get(host.mainPart)?.look,
       )
     }
     // The starting look applies with transitions off (an element already on screen would otherwise
@@ -627,6 +629,7 @@ export function createCssEngine(host: RunnerHost, fallback: () => Promise<Runner
     for (const go of gos) go()
     // The clip can't interpolate to `none`: it goes to its resting inset, removed once settled.
     if (rest) for (const node of [main, mirror]) node?.style.setProperty('clip-path', rest)
+    if (rest && caught) for (const node of [main, mirror]) if (node) kit!.inStep(node)
     // Looked up once the frame that starts them has painted: here they forced a style pass.
     await new Promise((go) =>
       pageHidden() ? setTimeout(go) : requestAnimationFrame(() => setTimeout(go)),
@@ -705,6 +708,7 @@ export function createCssEngine(host: RunnerHost, fallback: () => Promise<Runner
         }),
       ...morphed.map(([node, values]): [HTMLElement, MotionValues, number] => [node, values, 0]),
     ]
+    const caught = morphed.length > 0 && !!main?.hasAttribute('data-ui-m')
     // The mirror leaves as the main part does.
     for (const [node, values, delay] of moving)
       if (mirror && node === main) moving.push([mirror, values, delay])
@@ -732,6 +736,7 @@ export function createCssEngine(host: RunnerHost, fallback: () => Promise<Runner
         )
       for (const prop of running) put(node, prop, now.getPropertyValue(prop))
     }
+    if (caught) for (const node of [main, mirror]) if (node) kit!.inStep(node)
     sampleWhileLeaving(id, own)
     await settle(el)
     // Back where it came from: the source shows again as the panel goes.

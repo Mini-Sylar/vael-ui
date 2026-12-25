@@ -1,12 +1,13 @@
 // morph: a component grows from another element's box and back into it. Loaded only by
 // components that set `morph`: translate plus clip-path, played by the CSS engine.
 import { springOf } from './springNames'
+import { resolveTiming } from './timing'
 import type { MotionTiming, MotionValues, Spring } from './types'
 
 // The clip rests outside the box, past the panel's shadow (inset() can't interpolate to `none`, so
 // the engine removes it only once the morph has settled: shadow it still cut would pop in then).
 const OUTSET = 40
-function outsets(el: Element): string {
+function outsets(el: Element): number[] {
   const reach = [OUTSET, OUTSET, OUTSET, OUTSET]
   for (const shadow of getComputedStyle(el).boxShadow.split(/,(?![^(]*\))/)) {
     if (shadow.includes('inset')) continue
@@ -17,7 +18,7 @@ function outsets(el: Element): string {
       (far, side) => (reach[side] = Math.max(reach[side]!, Math.ceil(far))),
     )
   }
-  return reach.map((far) => `-${far}px`).join(' ')
+  return reach
 }
 export const MORPH_IN: MotionTiming = {
   duration: 'var(--ui-duration-drawer)',
@@ -42,7 +43,62 @@ function drawnRadius(el: Element, box: DOMRect): string {
   const px = raw.endsWith('%') ? (n / 100) * Math.min(box.width, box.height) : n
   return `${Math.min(px, box.width / 2, box.height / 2)}px`
 }
-export const restingClip = (main: Element) => `inset(${outsets(main)} round ${radius(main)})`
+
+/** How far the source is inside the main part: top and bottom, left and right. */
+const insets = (from: DOMRect, to: DOMRect): [number, number] => [
+  Math.max(0, (to.height - from.height) / 2),
+  Math.max(0, (to.width - from.width) / 2),
+]
+/** The clip at rest, and the share of its way that lies past the box: the same on every side. */
+export function resting(main: Element, inside: [number, number]): { share: number; clip: string } {
+  const reach = outsets(main)
+  // A side that hardly moves can't drift: it keeps its own reach.
+  const moves = (side: number) => inside[side % 2]! > 4
+  const share = Math.max(0, ...reach.map((far, i) => (moves(i) ? far / inside[i % 2]! : 0)))
+  const sides = reach.map((far, i) => `-${moves(i) ? share * inside[i % 2]! : far}px`)
+  return { share, clip: `inset(${sides.join(' ')} round ${radius(main)})` }
+}
+
+const STEPS = 40
+/** How much of the way to the box's edge a clip has left: 1 on the source, 0 there or past it. */
+function wayLeft(clip: string, inside: [number, number]): number {
+  const [top = 0, right = top] = (/^inset\(([^r)]+)/.exec(clip)?.[1] ?? '')
+    .split(' ')
+    .map(parseFloat)
+  const left = inside[0] > inside[1] ? top / inside[0] : right / inside[1]
+  return Math.min(1, Math.max(0, left || 0))
+}
+/**
+ * Caught mid-way, the clip takes as long as the move: a browser shortens a transition that turns
+ * back by how far it had got, and the two, on curves of their own, had got to different places.
+ */
+export function inStep(main: Element): void {
+  const run = (prop: string) =>
+    main.getAnimations().find((a) => (a as CSSTransition).transitionProperty === prop)?.effect
+  const duration = run('translate')?.getTiming().duration
+  if (typeof duration === 'number') run('clip-path')?.updateTiming({ duration })
+}
+/**
+ * The clip's curve: `t`'s own to the box's edge, and the room for its shadow apart from that, once
+ * it's there. All on one curve, the clip was past the edge while the box still moved, so an edge the
+ * two share went past the source and drifted back.
+ */
+function clipTiming(el: Element, t: MotionTiming, share: number): MotionTiming {
+  const { duration, easing } = resolveTiming(el, t)
+  // An animation of nothing, for the browser to work the curve out.
+  const curve = new KeyframeEffect(null, null, { duration: STEPS, easing, fill: 'both' })
+  const run = new Animation(curve)
+  const way = Array.from({ length: STEPS + 1 }, (_, i) => {
+    run.currentTime = i
+    return curve.getComputedTiming().progress ?? 1
+  })
+  const from = way.findIndex((at) => at >= 0.97)
+  const points = way.map((at, i) => {
+    const room = Math.min(1, Math.max(0, (i - from) / (STEPS - from)))
+    return +((at + share * room * room) / (1 + share)).toFixed(4)
+  })
+  return { duration, easing: `linear(${points.join(', ')})` }
+}
 
 /** Where layout put it: its box without the translate it may be carrying mid-morph. */
 function layoutBox(el: Element): DOMRect {
@@ -69,18 +125,25 @@ function fill(el: Element): string {
  * The main part sitting on `source`'s box: moved to its centre, clipped to its size and corners,
  * in its colour (both filled), so it reads as the button becoming the panel, not a box on top.
  */
-export function onto(source: Element, main: Element, t: MotionTiming): MotionValues {
+export function onto(
+  source: Element,
+  main: Element,
+  t: MotionTiming,
+  clip: MotionTiming = t,
+): MotionValues {
   const from = source.getBoundingClientRect()
   const to = layoutBox(main)
-  const ix = Math.max(0, (to.width - from.width) / 2)
-  const iy = Math.max(0, (to.height - from.height) / 2)
+  const [iy, ix] = insets(from, to)
   const timed = <V>(value: V) => ({ value, ...t }) as never
   const colour = fill(source)
   const own = getComputedStyle(main).backgroundColor
   return {
     x: timed(Math.round(from.left + from.width / 2 - (to.left + to.width / 2))),
     y: timed(Math.round(from.top + from.height / 2 - (to.top + to.height / 2))),
-    clipPath: timed(`inset(${iy}px ${ix}px round ${drawnRadius(source, from)})`),
+    clipPath: {
+      value: `inset(${iy}px ${ix}px round ${drawnRadius(source, from)})`,
+      ...clip,
+    } as never,
     ...(clear(colour) || clear(own) || colour === own ? {} : { backgroundColor: timed(colour) }),
   }
 }
@@ -128,6 +191,29 @@ function around(root: Element, keep: Element[]): HTMLElement[] {
   return out
 }
 
+type Timed = MotionTiming & { value: number }
+/** `panel`'s values, from where the one it replaces had got to, its colour part of the way too. */
+function goingOn(
+  from: MotionValues,
+  panel: MotionValues,
+  main: Element,
+  left: number,
+): MotionValues {
+  const { x, clipPath, backgroundColor } = panel as Record<string, Timed | undefined>
+  const own = getComputedStyle(main).backgroundColor
+  const at = (value: unknown, like = x) => ({ ...like, value }) as never
+  return {
+    translate: at(from.translate ?? '0px 0px'),
+    opacity: at(from.opacity ?? 1),
+    clipPath: at(from.clipPath ?? `inset(0px round ${radius(main)})`, clipPath),
+    ...(backgroundColor && {
+      backgroundColor: at(
+        `color-mix(in srgb, ${backgroundColor.value} ${Math.round(left * 100)}%, ${own})`,
+      ),
+    }),
+  }
+}
+
 /**
  * Opening: the main part starts as the source itself, on its box and in its colour, and its
  * content fades in once under way. `start` is the engine's (it returns the arrival in ms).
@@ -138,13 +224,31 @@ export function morphEnter(
   main: HTMLElement,
   t: MotionTiming,
   start: (node: HTMLElement, values: MotionValues, t: MotionTiming) => number,
+  /** Where the one it replaces was, still closing: it goes on from there. */
+  from?: MotionValues,
 ): string {
-  const panel = onto(source, main, t)
+  const inside = insets(source.getBoundingClientRect(), layoutBox(main))
+  const rest = resting(main, inside)
+  // Caught mid-close there's less of the way left to the box's edge.
+  const now = String(from ? from.clipPath : getComputedStyle(main).clipPath)
+  const left = wayLeft(now, inside)
+  const clip = clipTiming(main, t, left > 0.01 ? rest.share / left : rest.share)
+  const panel = onto(source, main, t, clip)
   const matched = pairs(source, main)
   // Measured before the panel takes its starting offset.
   const carries = matched.map(([el, match]) => [el, carried(el, match, panel, t)] as const)
-  const landed = start(main, panel, t)
-  for (const [el, values] of carries) start(el, values, t)
+  const landed = start(main, from ? goingOn(from, panel, main, left) : panel, t)
+  for (const [el, { x, y }] of carries)
+    start(
+      el,
+      from
+        ? {
+            x: { ...(x as Timed), value: plainOf(x) * left },
+            y: { ...(y as Timed), value: plainOf(y) * left },
+          }
+        : { x, y },
+      t,
+    )
   for (const child of around(
     main,
     matched.map(([el]) => el),
@@ -154,7 +258,7 @@ export function morphEnter(
       { opacity: { value: 0, duration: 220, easing: EASE_OUT, delay: (landed * 0.25) / 1000 } },
       t,
     )
-  return restingClip(main)
+  return rest.clip
 }
 
 /**
@@ -172,9 +276,9 @@ export function morphLeave(
   /** The close's arrival (ms): the panel fades off the source in its last share, as it lands. */
   arrival = 0,
 ): [HTMLElement, MotionValues][] {
-  // From the resting inset (clip-path can't interpolate from `none`), with transitions off. Caught
+  // From its own edge (clip-path can't interpolate from `none`), with transitions off. Caught
   // mid-open, it's already clipped: it carries on from there.
-  const clip = restingClip(main)
+  const clip = `inset(0px round ${radius(main)})`
   for (const el of [main, mirror])
     if (el && getComputedStyle(el).clipPath === 'none') {
       const transition = el.style.getPropertyValue('transition')
@@ -268,8 +372,9 @@ export function createSession() {
       t: MotionTiming,
       start: (node: HTMLElement, values: MotionValues, t: MotionTiming) => number,
       hideIt: boolean,
+      from?: MotionValues,
     ) {
-      const rest = morphEnter(source, main, t, start)
+      const rest = morphEnter(source, main, t, start, from)
       if (hideIt) hide(source)
       return rest
     },
