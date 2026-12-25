@@ -4,9 +4,10 @@ import { motionOffAt } from '../motion/styleHolder'
 import { createSpring } from '../motion/useSpringValue'
 import type { SpringName } from '../motion/springNames'
 import type { Spring } from '../motion/types'
-import { createClickGuard, itemsIn, prefersReducedMotion } from './dom'
+import { CONTROL, createClickGuard, itemsIn, prefersReducedMotion } from './dom'
 import type { ElRef } from './dom'
 import { DRAG_THRESHOLD, gestureSprings } from './gesture'
+import { isOwnPress, isPointerTaken } from './pointerOwner'
 import { AUTO_SCROLL_EDGE, AUTO_SCROLL_MAX_SPEED, findScrollParent } from './sortableAutoScroll'
 
 // A drag-select band: drag across empty space in a box and everything it touches is selected. The
@@ -14,7 +15,8 @@ import { AUTO_SCROLL_EDGE, AUTO_SCROLL_MAX_SPEED, findScrollParent } from './sor
 // by their position among them, or by what `getKey` reads off each.
 // An item is judged in the content of whatever scrolls it, so a column that scrolls by itself keeps
 // what went past, and a row a virtual list stops drawing is remembered where it was.
-// A press on a control inside (a button, a link, a field) is the control's own.
+// A press on a control inside (a button, a link, a field) is the control's own. So is one on an item,
+// unless the markup says the items are only there to be picked: options in a multi-select list.
 // A mouse or pen draws it at once; a touch has to press and hold first, so a swipe still scrolls.
 
 /** How long a touch holds still before it starts a band, in ms. */
@@ -25,8 +27,9 @@ export interface UseDragSelectOptions<K = number> {
   el: ElRef<HTMLElement | null>
   /**
    * A CSS selector for the items at any depth in the box, for example the cards in a board's
-   * columns. Pressing an item doesn't start a band, and an item the band never reached in a column
-   * that scrolls isn't selected. Default: the box's children.
+   * columns. A drag that starts on an item is that item's own, unless the items are options of a
+   * list that takes several (`role="option"` in `aria-multiselectable="true"`) and don't drag. An
+   * item the band never reached in a column that scrolls isn't selected. Default: the box's children.
    */
   items?: MaybeRefOrGetter<string | undefined>
   /** Ignores the pointer. */
@@ -53,7 +56,8 @@ export interface UseDragSelectOptions<K = number> {
 export interface UseDragSelectReturn<K = number> {
   /**
    * The band, in px from the box's top left, live. Draw it inside the box (`position: absolute`,
-   * `pointer-events: none`) and link its look to these with `v-animate` live values.
+   * `pointer-events: none`) and link its look to these with `v-animate` live values. Give `x` as
+   * text, `` x: () => `${x.value}px` ``: a plain number is mirrored in a right-to-left page.
    */
   x: Ref<number>
   y: Ref<number>
@@ -100,9 +104,18 @@ interface Spot {
   frame: number
 }
 let warned = false
-// HTML's interactive content and ARIA's widget roles: a press on one is that control's own.
-const CONTROL =
-  'a[href],button,input:not([type=hidden]),select,textarea,label,summary,[contenteditable]:not([contenteditable=false]),audio[controls],video[controls],[role=button],[role=link],[role=checkbox],[role=radio],[role=switch],[role=tab],[role=menuitem],[role=option],[role=slider],[role=textbox],[role=combobox],[role=spinbutton]'
+
+/** What a multi-select list calls its items. */
+const PICKED = '[role=option],[role=gridcell],[role=row]'
+/** Whether a drag on this item selects: it's there to be picked, and nothing under the press drags. */
+function isPickable(item: Element, target: Element, box: Element) {
+  const drags = target.closest('[draggable=true]')
+  return (
+    item.matches(PICKED) &&
+    !!item.closest('[aria-multiselectable=true]') &&
+    !(drags && box.contains(drags))
+  )
+}
 
 // Where a band that began at `p` starts in content that has since scrolled by `d`.
 const anchor = (p: number, lo: number, hi: number, d: number) =>
@@ -129,6 +142,8 @@ export function useDragSelect<K = number>(
 
   let pointerId: number | null = null
   let committed = false
+  // The press began on an item, whose click is the list's own.
+  let onItem = false
   let origin = { x: 0, y: 0 }
   let from = { x: 0, y: 0 }
   let last = { x: 0, y: 0 }
@@ -460,15 +475,17 @@ export function useDragSelect<K = number>(
       (target.clientHeight && event.offsetY > target.clientHeight)
     )
       return
-    // On an item, a drag is that item's own.
+    // Another drag has it already.
+    if (isOwnPress(event, box)) return
+    // On an item, a drag is that item's own, unless it's only there to be picked.
     const match = toValue(options.items)
-    const on = match ? target.closest(match) : undefined
-    if (on && box.contains(on) && isItem(on)) return
+    let on: Element | null = target
+    if (match) on = target.closest(match)
+    else while (on && on.parentElement !== box) on = on.parentElement
+    onItem = !!on && on !== box && box.contains(on) && isItem(on)
+    if (onItem && !isPickable(on!, target, box)) return
     const control = target.closest(CONTROL)
-    if (control && control !== box && box.contains(control)) return
-    if (!match)
-      for (let node: Node | null = target; node && node !== box; node = node.parentNode)
-        if (node.parentNode === box && isItem(node as Element)) return
+    if (control && control !== box && box.contains(control) && !(onItem && control === on)) return
     pointerId = event.pointerId
     committed = false
     chainByParent = new WeakMap()
@@ -500,6 +517,7 @@ export function useDragSelect<K = number>(
     window.addEventListener('pointercancel', onPointerup)
     window.addEventListener('keydown', onKeydown, true)
     window.addEventListener('blur', stop)
+    if (onItem) window.addEventListener('dragstart', holdDrag, true)
     if (holding) {
       // A swipe before the hold ends is a scroll. Once held, the band owns the touch.
       window.addEventListener('touchmove', holdTouch, { passive: false })
@@ -535,6 +553,11 @@ export function useDragSelect<K = number>(
     event.preventDefault()
   }
 
+  // A picture or a link in the item would be dragged by the browser instead.
+  function holdDrag(event: Event) {
+    event.preventDefault()
+  }
+
   function stop() {
     window.clearTimeout(holdTimer)
     holding = false
@@ -546,6 +569,7 @@ export function useDragSelect<K = number>(
     window.removeEventListener('pointercancel', onPointerup)
     window.removeEventListener('keydown', onKeydown, true)
     window.removeEventListener('blur', stop)
+    window.removeEventListener('dragstart', holdDrag, true)
     cancelAnimationFrame(frame)
     pointerId = null
     const box = el()
@@ -569,6 +593,8 @@ export function useDragSelect<K = number>(
     }
     if (!committed) {
       if (Math.hypot(last.x - origin.x, last.y - origin.y) < DRAG_THRESHOLD) return
+      // Something inside that drags took it first, such as a row being sorted.
+      if (isPointerTaken(event, el())) return stop()
       begin()
     }
     update()
@@ -578,7 +604,8 @@ export function useDragSelect<K = number>(
   function onPointerup(event: PointerEvent) {
     if (event.pointerId !== pointerId) return
     // A click on empty space, not a drag, selects nothing.
-    if (!committed && mode === 'replace' && event.type === 'pointerup') selected.value = []
+    if (!committed && !onItem && mode === 'replace' && event.type === 'pointerup')
+      selected.value = []
     if (committed && event.type !== 'pointerup') {
       selected.value = base
       frozen = true

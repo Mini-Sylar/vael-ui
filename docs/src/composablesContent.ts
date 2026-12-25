@@ -1725,7 +1725,7 @@ const pz = usePanZoom({ el: useTemplateRef('box'), maxScale: 6 })
         name: 'options.items',
         type: 'MaybeRefOrGetter<string>',
         description:
-          "A CSS selector for the items at any depth in the box, for example the cards in a board's columns. Pressing an item doesn't start a band, and an item the band never reached in a column that scrolls isn't selected. Default: the box's children.",
+          "A CSS selector for the items at any depth in the box, for example the cards in a board's columns. A drag that starts on an item is that item's own, unless the items are options of a list that takes several (`role=\"option\"` in `aria-multiselectable=\"true\"`) and don't drag: then a band starts anywhere, and a plain click stays the list's. An item the band never reached in a column that scrolls isn't selected. Default: the box's children.",
       },
       {
         name: 'options.getKey',

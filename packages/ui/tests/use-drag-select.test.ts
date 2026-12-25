@@ -3,6 +3,7 @@
 import { effectScope, shallowRef, watch } from 'vue'
 import { afterEach, expect, test, vi } from 'vitest'
 import { useDragSelect } from '../src/composables/useDragSelect'
+import { takePointer } from '../src/composables/pointerOwner'
 import type { UseDragSelectOptions, UseDragSelectReturn } from '../src/composables/useDragSelect'
 
 const scopes: ReturnType<typeof effectScope>[] = []
@@ -467,4 +468,83 @@ test('a press on a control inside the box is the control’s own, its empty spac
   }
   drag(box, [5, 5], [180, 90])
   expect(select.selected.value).toEqual([0, 1, 4, 5])
+})
+
+// A multi-select list: the same grid, its cards are options that are only there to be picked.
+function listbox(options: Partial<UseDragSelectOptions> = {}) {
+  const all = setup(options)
+  all.box.setAttribute('role', 'listbox')
+  all.box.setAttribute('aria-multiselectable', 'true')
+  for (const card of all.box.children) card.setAttribute('role', 'option')
+  const dragFrom = (el: Element, a: [number, number], b: [number, number], init: object = {}) => {
+    all.fire('pointerdown', el, all.at(...a), init)
+    all.fire('pointermove', window, all.at(...b), init)
+    all.fire('pointerup', window, all.at(...b), init)
+  }
+  return { ...all, dragFrom, cards: [...all.box.children] }
+}
+
+test.each([undefined, '[role=option]'])(
+  'options of a multi-select list: a drag starts on one and picks it too (items: %s)',
+  (items) => {
+    const { select, dragFrom, cards } = listbox({ items })
+    dragFrom(cards[0]!, [40, 40], [100, 50])
+    expect(select.selected.value).toEqual([0, 1])
+    dragFrom(cards[2]!, [160, 40], [165, 100], { shiftKey: true })
+    expect(select.selected.value).toEqual([0, 1, 2, 6])
+  },
+)
+
+test('options of a multi-select list: a plain press leaves the selection to the list', () => {
+  const { select, dragFrom, cards } = listbox()
+  dragFrom(cards[0]!, [40, 40], [100, 50])
+  dragFrom(cards[7]!, [225, 110], [225, 110])
+  expect(select.selected.value).toEqual([0, 1])
+  const click = new MouseEvent('click', { bubbles: true, cancelable: true })
+  cards[7]!.dispatchEvent(click)
+  expect(click.defaultPrevented).toBe(false)
+})
+
+test('options of a multi-select list: one that drags, or a button in it, keeps its press', () => {
+  const { select, dragFrom, cards } = listbox()
+  cards[0]!.setAttribute('draggable', 'true')
+  dragFrom(cards[0]!, [40, 40], [100, 50])
+  const button = document.createElement('button')
+  cards[1]!.append(button)
+  dragFrom(button, [100, 40], [160, 50])
+  expect(select.selected.value).toEqual([])
+})
+
+test('options of a multi-select list: a drag inside that took the press keeps it', () => {
+  const { select, dragFrom, cards } = listbox()
+  cards[0]!.addEventListener('pointerdown', () =>
+    window.addEventListener('pointermove', (e) => takePointer(e, cards[0]), { once: true }),
+  )
+  dragFrom(cards[0]!, [40, 40], [100, 50])
+  expect(select.isDragging.value).toBe(false)
+  expect(select.selected.value).toEqual([])
+})
+
+test('options of a multi-select list: the browser does not drag a picture in one', () => {
+  const { at, fire, cards } = listbox()
+  const start = () => {
+    const event = new Event('dragstart', { bubbles: true, cancelable: true })
+    cards[0]!.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  expect(start()).toBe(false)
+  fire('pointerdown', cards[0]!, at(40, 40))
+  expect(start()).toBe(true)
+  fire('pointerup', window, at(40, 40))
+  expect(start()).toBe(false)
+})
+
+test('options of a multi-select list: a finger that holds still on one starts there', async () => {
+  const { select, at, fire, cards } = listbox()
+  const touch = { pointerType: 'touch' }
+  fire('pointerdown', cards[0]!, at(40, 40), touch)
+  await wait(420)
+  fire('pointermove', window, at(100, 50), touch)
+  fire('pointerup', window, at(100, 50), touch)
+  expect(select.selected.value).toEqual([0, 1])
 })
