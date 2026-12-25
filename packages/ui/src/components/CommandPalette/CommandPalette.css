@@ -89,7 +89,10 @@
     align-items: center;
     justify-content: center;
   }
-  .ui-command-palette-list:has(.ui-command-palette-empty) {
+  /* Only the message is centred: it's still here for a moment when rows come back. */
+  .ui-command-palette-list:has(
+      > .ui-command-palette-empty:not(.ui-command-palette-row-leave-active)
+    ):not(:has(> [role='option']:not(.ui-command-palette-row-leave-active))) {
     display: flex;
     flex-direction: column;
     align-items: center;

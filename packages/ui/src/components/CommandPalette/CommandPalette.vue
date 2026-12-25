@@ -505,7 +505,11 @@ function markStuck() {
   const stuck = headings.map((el) => list.scrollTop > 0 && el.offsetTop < top + el.offsetHeight)
   headings.forEach((el, i) => el.toggleAttribute('data-stuck', stuck[i]))
 }
-useListeners(listEl, { scroll: [markStuck, { passive: true }] })
+// A press on a row leaves focus in the input, so typing goes on when a pick keeps it open.
+function keepTyping(event: MouseEvent) {
+  if ((event.target as Element).closest('[role="option"]')) event.preventDefault()
+}
+useListeners(listEl, { scroll: [markStuck, { passive: true }], mousedown: keepTyping })
 watch(rows, markStuck, { flush: 'post' })
 
 // The list eases its own height (with a soft edge): the panel mustn't ease the same change too.
