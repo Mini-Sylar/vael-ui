@@ -210,7 +210,9 @@ apart, and every new component, directive or composable follows them:
 3. **Helpers and leaving items don't count.** `v-hover-indicator` puts a highlight before the rows,
    and an item on its way out is still in the page. In CSS, the first item is
    `:nth-child(1 of :where(:not(.ui-indicator, [data-leaving])))`, never `:first-child`. In code,
-   read a list with `itemsIn()` (`dom.ts`), never `el.children`.
+   read a list with `itemsIn()` (`dom.ts`), never `el.children`. `tests/list-positions.test.ts`
+   reads the source and fails on either; a real exception goes in its list, with the reason. A look
+   that depends on a row's place (a stripe) comes from the data, as an attribute on the row.
 4. **A feature brings its own CSS.** It imports the file its attributes and classes need, as
    `useSortable` does. A rule in `Sortable.css` isn't there for someone who only uses the composable.
 5. **Features tell each other through an attribute:** `data-sortable-source` (its place while a

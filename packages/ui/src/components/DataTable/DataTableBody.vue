@@ -18,6 +18,7 @@
         :role="roles.row"
         :class="trPart('ui-datatable-tr--placeholder').class"
         :style="trPart().style"
+        :data-striped="n % 2 === 0 || undefined"
         aria-hidden="true"
       >
         <td
@@ -114,6 +115,7 @@
       :style="trPart().style"
       :data-selected="entry.kind === 'row' && isSelected(entry.row) ? '' : undefined"
       :data-row-key="entry.key"
+      :data-striped="entry.striped || undefined"
       :id="entry.kind === 'expansion' ? expansionId(entry.row) : undefined"
       :tabindex="entry.kind === 'row' ? rowTabIndex(entry.row) : undefined"
       :aria-selected="entry.kind === 'row' ? ariaSelected(entry.row) : undefined"
@@ -270,6 +272,7 @@
       :style="trPart().style"
       :data-selected="entry.kind === 'row' && isSelected(entry.row) ? '' : undefined"
       :data-row-key="entry.key"
+      :data-striped="entry.striped || undefined"
       :id="entry.kind === 'expansion' ? expansionId(entry.row) : undefined"
       :tabindex="entry.kind === 'row' ? rowTabIndex(entry.row) : undefined"
       :aria-selected="entry.kind === 'row' ? ariaSelected(entry.row) : undefined"
@@ -406,6 +409,7 @@ export interface TableRowEntry<T> {
   kind: 'row' | 'expansion'
   row: T
   key: string
+  striped: boolean
 }
 
 // Bar lengths in em, by row and column: they size the columns as text would (a percentage of a

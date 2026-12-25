@@ -68,6 +68,7 @@ function readChildren(container: HTMLElement): HTMLElement[] {
       (child): child is HTMLElement =>
         child instanceof HTMLElement &&
         !child.hasAttribute('data-sortable-preview') &&
+        !child.hasAttribute('data-leaving') &&
         child.getAttribute('aria-hidden') !== 'true',
     )
     .map(boxOf)

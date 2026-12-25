@@ -241,7 +241,10 @@ export function createSettler(options: {
     },
     watch(el, value) {
       hold(el)
-      if (!rows.has(value))
+      const previous = rows.get(value)
+      // Another element still landing under this value keeps going under a key of its own.
+      if (previous && previous.el !== el && previous.el.isConnected) rows.set(Symbol(), previous)
+      if (!previous || (previous.el !== el && previous.el.isConnected))
         rows.set(value, {
           el,
           value,

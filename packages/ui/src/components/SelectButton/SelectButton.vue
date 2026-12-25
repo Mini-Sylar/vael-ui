@@ -213,7 +213,9 @@ const indicatorMotion = useIndicatorMotion({
   indicator: () => indicatorEl.value,
   parts: () => parts(),
 })
-const { style: indicatorStyle, follow } = useTabIndicator(modelValue, {
+// The order too: options of one width changing places resize nothing.
+const placeKey = () => `${modelValue.value}|${props.items?.map((item) => item.value)}`
+const { style: indicatorStyle, follow } = useTabIndicator(placeKey, {
   listEl: root,
   rendered: true,
   selector: '[data-checked]',

@@ -219,7 +219,8 @@ const indicatorMotion = useIndicatorMotion({
   indicator: () => selectedIndicatorEl.value,
   parts: () => parts(),
 })
-const indicator = useTabIndicator(active, {
+// The order too: tabs of one width changing places resize nothing.
+const indicator = useTabIndicator(() => `${active.value}|${props.items}`, {
   listEl,
   rendered: true,
   orientation: () => props.orientation,

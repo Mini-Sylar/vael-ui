@@ -89,7 +89,12 @@
       inset-inline-start var(--ui-duration-press) var(--ui-ease-in-out),
       inline-size var(--ui-duration-press) var(--ui-ease-in-out),
       inset-block-start var(--ui-duration-press) var(--ui-ease-in-out),
-      block-size var(--ui-duration-press) var(--ui-ease-in-out);
+      block-size var(--ui-duration-press) var(--ui-ease-in-out),
+      opacity var(--ui-duration-press) var(--ui-ease-out);
+  }
+  /* Tabs being reordered slide out from over it: it shows again under where the drop lands. */
+  .ui-tabs:has(> [data-sortable-source]) > .ui-tabs-indicator {
+    opacity: 0;
   }
   .ui-tabs--vertical .ui-tabs-indicator {
     inline-size: auto;

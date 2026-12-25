@@ -4,7 +4,7 @@ import { motionOffAt } from '../motion/styleHolder'
 import { createSpring } from '../motion/useSpringValue'
 import type { SpringName } from '../motion/springNames'
 import type { Spring } from '../motion/types'
-import { createClickGuard, prefersReducedMotion } from './dom'
+import { createClickGuard, itemsIn, prefersReducedMotion } from './dom'
 import type { ElRef } from './dom'
 import { DRAG_THRESHOLD, gestureSprings } from './gesture'
 import { AUTO_SCROLL_EDGE, AUTO_SCROLL_MAX_SPEED, findScrollParent } from './sortableAutoScroll'
@@ -186,7 +186,7 @@ export function useDragSelect<K = number>(
   }
   const itemsOf = (box: HTMLElement) => {
     const match = toValue(options.items)
-    return match ? [...box.querySelectorAll(match)] : [...box.children]
+    return match ? [...box.querySelectorAll(match)] : itemsIn(box)
   }
   // What scrolls or clips each item inside the box, found once per band.
   let chainByParent = new WeakMap<Element, Chain | null>()

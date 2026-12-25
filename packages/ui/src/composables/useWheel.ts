@@ -4,7 +4,7 @@ import type { SpringName } from '../motion/springNames'
 import type { Spring } from '../motion/types'
 import { motionOffAt } from '../motion/styleHolder'
 import { createSpring } from '../motion/useSpringValue'
-import { createClickGuard, isRtl, prefersReducedMotion } from './dom'
+import { createClickGuard, isRtl, itemsIn, prefersReducedMotion } from './dom'
 import type { ElRef } from './dom'
 import {
   createVelocityTracker,
@@ -178,8 +178,7 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
     const n = count()
     if (!el || !n) return
     const reach = reachRows()
-    // `v-hover-indicator` puts its highlight before the rows.
-    const lead = el.firstElementChild?.classList.contains('ui-indicator') ? 1 : 0
+    const rows = itemsIn(el)
     const row = rowNow()
     const near: number[] = []
     for (let k = Math.floor(row) - reach; k <= Math.ceil(row) + reach; k++) {
@@ -188,7 +187,7 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
       if (!near.includes(i)) near.push(i)
     }
     const write = (i: number, far: boolean) => {
-      const node = el.children[i + lead] as HTMLElement | undefined
+      const node = rows[i]
       if (!node) return
       let offset = offsetOf(i)
       let distance = distanceOf(i)

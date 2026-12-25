@@ -252,9 +252,10 @@ const parts = useStateMotion({
 })
 
 // Sliding indicator (Tabs pattern) for nav-item transitions; guards against non-matching active (page outside this list).
-const hasActiveMatch = computed(() =>
-  flatRows.value.some((row) => row.kind === 'item' && isActive(row.entry)),
+const activeRow = computed(() =>
+  flatRows.value.findIndex((row) => row.kind === 'item' && isActive(row.entry)),
 )
+const hasActiveMatch = computed(() => activeRow.value >= 0)
 const pageIndicatorEl = useTemplateRef<HTMLElement>('pageIndicatorEl')
 const indicatorMotion = useIndicatorMotion({
   name: 'MenuList',
@@ -263,7 +264,8 @@ const indicatorMotion = useIndicatorMotion({
   parts: () => parts(),
 })
 const { style: indicatorStyle, placed: indicatorPlaced } = useTabIndicator(
-  computed(() => props.active),
+  // Its place too: rows changing order resize nothing.
+  () => `${activeRow.value}|${props.active}`,
   {
     listEl: list,
     orientation: 'vertical',

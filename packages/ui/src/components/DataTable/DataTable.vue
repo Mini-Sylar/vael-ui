@@ -574,11 +574,14 @@ function toggleExpand(row: T) {
 
 const tableRowEntries = computed<TableRowEntry<T>[]>(() => {
   const entries: TableRowEntry<T>[] = []
+  // By place in the data, not in the page: spacers, expansions and leaving rows are rows there too.
+  let striped = true
   for (const row of pagedData.value) {
     const key = String(getRowKey(row))
-    entries.push({ kind: 'row', row, key })
+    striped = props.stripedRows && !striped
+    entries.push({ kind: 'row', row, key, striped })
     if (hasSlot('expansion') && (stacked.value || isExpanded(row))) {
-      entries.push({ kind: 'expansion', row, key: `${key}-expansion` })
+      entries.push({ kind: 'expansion', row, key: `${key}-expansion`, striped })
     }
   }
   return entries

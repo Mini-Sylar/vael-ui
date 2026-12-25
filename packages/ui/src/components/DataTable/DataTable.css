@@ -144,7 +144,8 @@
     white-space: nowrap;
     border-block-end: 1px solid var(--ui-border);
   }
-  .ui-datatable-tr:last-child .ui-datatable-td {
+  .ui-datatable-tr:nth-last-child(1 of :where(:not(.ui-indicator, [data-leaving])))
+    .ui-datatable-td {
     border-block-end: none;
   }
   /* Stripes and selection are see-through, so the sliding row hover (.ui-indicator) shows under
@@ -158,11 +159,11 @@
   .ui-datatable-hover {
     border-radius: 0;
   }
-  .ui-datatable--striped .ui-datatable-tr:nth-child(even) .ui-datatable-td {
+  .ui-datatable--striped .ui-datatable-tr[data-striped] .ui-datatable-td {
     background: color-mix(in oklch, var(--ui-primary) 3%, transparent);
   }
   .ui-datatable--striped
-    .ui-datatable-tr:nth-child(even)
+    .ui-datatable-tr[data-striped]
     .ui-datatable-td:is(.ui-datatable-td--frozen, .ui-datatable-td--frozen-end) {
     background: color-mix(in oklch, var(--ui-primary) 3%, var(--ui-surface));
   }
@@ -375,7 +376,8 @@
     padding: 0.625rem 0.75rem;
     border-block-end: 1px solid var(--ui-border);
   }
-  .ui-datatable[data-stacked] .ui-datatable-tr:last-child {
+  .ui-datatable[data-stacked]
+    .ui-datatable-tr:nth-last-child(1 of :where(:not(.ui-indicator, [data-leaving]))) {
     border-block-end: none;
   }
   .ui-datatable[data-stacked] .ui-datatable-td {

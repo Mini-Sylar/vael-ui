@@ -1,5 +1,5 @@
 // Two features on one element or list. Each works alone; these hold them together.
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-vue'
 import { defineComponent, h, ref, withDirectives } from 'vue'
@@ -9,7 +9,14 @@ import AvatarGroup from '../src/components/AvatarGroup/AvatarGroup.vue'
 import Avatar from '../src/components/Avatar/Avatar.vue'
 import Button from '../src/components/Button/Button.vue'
 import ButtonGroup from '../src/components/ButtonGroup/ButtonGroup.vue'
+import DataTable from '../src/components/DataTable/DataTable.vue'
+import Dialog from '../src/components/Dialog/Dialog.vue'
+import Drawer from '../src/components/Drawer/Drawer.vue'
+import MenuList from '../src/components/MenuList/MenuList.vue'
+import Popover from '../src/components/Popover/Popover.vue'
+import SelectButton from '../src/components/SelectButton/SelectButton.vue'
 import Sortable from '../src/components/Sortable/Sortable.vue'
+import Tabs from '../src/components/Tabs/Tabs.vue'
 import Toolbar from '../src/components/Toolbar/Toolbar.vue'
 import { useDragToggle } from '../src/composables/useDragToggle'
 import { useSortableGroup } from '../src/composables/useSortableGroup'
@@ -287,4 +294,273 @@ test('useWheel with v-hover-indicator: each row gets its own offset', async () =
       row.style.getPropertyValue('--ui-wheel-offset'),
     )
   await expect.poll(offsets).toEqual(['0', '1', '2', '3'])
+})
+
+const people = (n: number) => Array.from({ length: n }, (_, i) => ({ id: i, name: `P${i}` }))
+const nameColumn = {
+  columns: ({ Column }: { Column: any }) => [h(Column, { field: 'name', label: 'Name' })],
+}
+/** Each row on screen, and whether it is striped. */
+const stripes = (root: Element) =>
+  [...root.querySelectorAll<HTMLElement>('tbody tr[data-row-key]')]
+    .filter((row) => !row.classList.contains('ui-datatable-tr--expansion'))
+    .map((row) => {
+      const fill = getComputedStyle(row.querySelector('td')!).backgroundColor
+      return [row.dataset.rowKey!, fill !== 'rgba(0, 0, 0, 0)'] as const
+    })
+
+test('striped and virtual: a row keeps its stripe as the table scrolls', async () => {
+  const { container } = await render(() =>
+    h(
+      DataTable as any,
+      {
+        data: people(300),
+        rowKey: 'id',
+        stripedRows: true,
+        virtualize: true,
+        scrollHeight: '300px',
+      },
+      nameColumn,
+    ),
+  )
+  await pause(200)
+  const scroller = [...container.querySelectorAll('*')].find(
+    (el) => el.scrollHeight > el.clientHeight + 100 && getComputedStyle(el).overflowY === 'auto',
+  )!
+  const seen = new Set<string>()
+  const wrong = new Set<string>()
+  for (let i = 0; i < 20; i++) {
+    scroller.scrollTop = i * 37
+    await frame()
+    await frame()
+    for (const [key, on] of stripes(container)) {
+      seen.add(key)
+      if (on !== (Number(key) % 2 === 1)) wrong.add(key)
+    }
+  }
+  expect(seen.size).toBeGreaterThan(20)
+  expect([...wrong]).toEqual([])
+})
+
+// The table's own `<TransitionGroup>`, not the test tool's stand-in for it.
+const real = { global: { stubs: { transition: false, 'transition-group': false } } }
+
+test('striped with an expanded row: the rows below keep their stripes', async () => {
+  const { container } = await render(
+    () =>
+      h(
+        DataTable as any,
+        { data: people(5), rowKey: 'id', stripedRows: true },
+        { ...nameColumn, expansion: () => 'More' },
+      ),
+    real,
+  )
+  await pause(100)
+  const before = stripes(container)
+  expect(before.map(([, on]) => on)).toEqual([false, true, false, true, false])
+  container.querySelector<HTMLElement>('tbody button')!.click()
+  await vi.waitFor(() =>
+    expect(container.querySelector('.ui-datatable-tr--expansion')).not.toBeNull(),
+  )
+  await pause(100)
+  expect(stripes(container)).toEqual(before)
+})
+
+test('striped, and a row leaves: the others take their new stripes at once', async () => {
+  const data = ref(people(6))
+  const { container } = await render(
+    () =>
+      h(
+        DataTable as any,
+        {
+          data: data.value,
+          rowKey: 'id',
+          stripedRows: true,
+          motion: { exit: { row: { opacity: 0, duration: 1000 } } },
+        },
+        nameColumn,
+      ),
+    real,
+  )
+  await pause(200)
+  data.value = data.value.filter((row) => row.id !== 1)
+  await frame()
+  expect(container.querySelector('tr[data-row-key="1"]')).not.toBeNull()
+  const staying = stripes(container).filter(([key]) => key !== '1')
+  expect(staying.map(([, on]) => on)).toEqual([false, true, false, true, false])
+})
+
+const sameWidth = 'inline-size: 300px'
+const order = ['aaa', 'bbb', 'ccc', 'ddd']
+test.each([
+  [
+    'Tabs',
+    (items: string[]) => h(Tabs as any, { items, active: 'ccc', style: sameWidth }),
+    '.ui-tabs-indicator',
+    '[aria-selected="true"]',
+  ],
+  [
+    'SelectButton',
+    (items: string[]) =>
+      h(SelectButton as any, {
+        items: items.map((value) => ({ value, label: value })),
+        modelValue: 'ccc',
+      }),
+    '.ui-select-button-indicator',
+    '[data-checked]',
+  ],
+  [
+    'MenuList',
+    (items: string[]) =>
+      h(MenuList as any, {
+        items: items.map((value) => ({ value, label: value })),
+        active: 'ccc',
+        style: sameWidth,
+      }),
+    '.ui-menu-list-indicator',
+    '[aria-current="page"]',
+  ],
+] as const)(
+  '%s: items change order, and the highlight goes with the selected one',
+  async (_, view, highlight, selected) => {
+    const items = ref([...order])
+    const { container } = await render(() => view(items.value))
+    const off = () => {
+      const from = container.querySelector(highlight)!.getBoundingClientRect()
+      const to = container.querySelector(selected)!.getBoundingClientRect()
+      return Math.hypot(from.x - to.x, from.y - to.y)
+    }
+    await vi.waitFor(() => expect(off()).toBeLessThan(1.5))
+    for (const next of [
+      ['ccc', 'aaa', 'bbb', 'ddd'],
+      ['ddd', 'aaa', 'bbb', 'ccc'],
+    ]) {
+      items.value = next
+      await pause(400)
+      expect(off()).toBeLessThan(1.5)
+    }
+  },
+)
+
+test('v-draggable on Tabs: the highlight goes while a tab is held, and lands under the drop', async () => {
+  const items = ref(['One', 'Two', 'Three', 'Four'])
+  const { container } = await render(() =>
+    withDirectives(
+      h(Tabs as any, { items: items.value, active: 'One', style: 'inline-size: fit-content' }),
+      [[vDraggable as Directive, { items: items.value, axis: 'x' }]],
+    ),
+  )
+  await pause(200)
+  const highlight = container.querySelector<HTMLElement>('.ui-tabs-indicator')!
+  const tab = container.querySelector<HTMLElement>('[role="tab"]')!
+  const { left, top, height } = tab.getBoundingClientRect()
+  const y = top + height / 2
+  point(tab, 'pointerdown', left + 10, y)
+  for (let i = 1; i <= 12; i++) {
+    point(tab, 'pointermove', left + 10 + i * 9, y)
+    await frame()
+  }
+  await vi.waitFor(() => expect(getComputedStyle(highlight).opacity).toBe('0'))
+  // The neighbour has made room and rests: it's only watched from here.
+  await pause(400)
+  point(tab, 'pointerup', left + 118, y)
+  await vi.waitFor(() => expect(items.value[0]).toBe('Two'))
+  await vi.waitFor(() => {
+    const to = container.querySelector('[aria-selected="true"]')!.getBoundingClientRect()
+    expect(getComputedStyle(highlight).opacity).toBe('1')
+    expect(to.x).toBeGreaterThan(20)
+    expect(Math.abs(highlight.getBoundingClientRect().x - to.x)).toBeLessThan(1)
+  })
+  // Every tab has landed: none is left marked as still settling.
+  await vi.waitFor(
+    () => expect(container.querySelectorAll('[data-sortable-settling]')).toHaveLength(0),
+    { timeout: 2500 },
+  )
+})
+
+test.each([
+  ['Dialog', Dialog],
+  ['Drawer', Drawer],
+])('Popover in a %s: Escape and a press outside close only the popover', async (_, Outer) => {
+  const outer = ref(true)
+  const inner = ref(false)
+  await render(() =>
+    h(
+      Outer as any,
+      {
+        open: outer.value,
+        'onUpdate:open': (on: boolean) => (outer.value = on),
+        title: 'Settings',
+      },
+      () => [
+        h('p', { id: 'pair-text' }, 'Some text in the panel'),
+        h(
+          Popover as any,
+          {
+            open: inner.value,
+            'onUpdate:open': (on: boolean) => (inner.value = on),
+            openOnTriggerClick: true,
+          },
+          {
+            trigger: () => h(Button as any, { id: 'pair-more' }, () => 'More'),
+            default: () => h(Button as any, { id: 'pair-in' }, () => 'Inside'),
+          },
+        ),
+      ],
+    ),
+  )
+  const show = async () => {
+    await userEvent.click(document.querySelector('#pair-more')!)
+    await vi.waitFor(() => expect(document.querySelector('#pair-in')).not.toBeNull())
+    await pause(250)
+  }
+  await pause(600)
+  await show()
+  await userEvent.click(document.querySelector('#pair-in')!)
+  expect([outer.value, inner.value]).toEqual([true, true])
+  await userEvent.keyboard('{Escape}')
+  await vi.waitFor(() => expect([outer.value, inner.value]).toEqual([true, false]))
+  // The keyboard goes on in the outer panel (a click in Safari focuses no button).
+  await userEvent.tab()
+  const panel = document.querySelector('#pair-text')!.closest('[role="dialog"]')!
+  expect(panel.contains(document.activeElement)).toBe(true)
+  await pause(250)
+  await show()
+  await userEvent.click(document.querySelector('#pair-text')!)
+  await vi.waitFor(() => expect([outer.value, inner.value]).toEqual([true, false]))
+})
+
+test('v-draggable while a row plays its exit: the drop counts only the rows that stay', async () => {
+  const items = ref(['a', 'b', 'c', 'd'])
+  const { container } = await render(
+    defineComponent(
+      () => () =>
+        withDirectives(
+          h(
+            'ul',
+            { style: 'position: relative; margin: 0; padding: 0; inline-size: 200px' },
+            items.value.map((name) =>
+              withDirectives(h('li', { key: name, style: 'block-size: 40px' }, name), [
+                [vAnimate as Directive, { exit: { opacity: 0, duration: 3000 } }],
+              ]),
+            ),
+          ),
+          [[vDraggable as Directive, { items: items.value }]],
+        ),
+    ),
+  )
+  await pause(100)
+  items.value.splice(0, 1)
+  await frame()
+  await frame()
+  expect(container.querySelector('[data-leaving]')).not.toBeNull()
+  const row = [...container.querySelectorAll('li')].find((li) => li.textContent === 'b')!
+  const { left, top } = row.getBoundingClientRect()
+  point(row, 'pointerdown', left + 20, top + 20)
+  for (let i = 1; i <= 10; i++) {
+    point(row, 'pointermove', left + 20, top + 20 + i * 9)
+    await frame()
+  }
+  point(row, 'pointerup', left + 20, top + 110)
+  await vi.waitFor(() => expect(items.value).toEqual(['c', 'd', 'b']))
 })
