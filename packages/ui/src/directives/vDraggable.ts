@@ -31,26 +31,14 @@ export interface DraggableOptions<T = unknown> {
 
 export type DraggableValue<T = unknown> = T[] | DraggableOptions<T> | undefined
 
-const state = new WeakMap<HTMLElement, () => void>()
+const state = new WeakMap<
+  HTMLElement,
+  { stop: () => void; update: (options: DraggableOptions) => boolean }
+>()
 
 function normalize<T>(value: DraggableValue<T> | null | undefined): DraggableOptions<T> | null {
   if (!value) return null
   return Array.isArray(value) ? { items: value } : value
-}
-
-function sameValue(a: DraggableValue, b: DraggableValue | null): boolean {
-  const na = normalize(a)
-  const nb = normalize(b)
-  if (na === nb) return true
-  if (!na || !nb) return false
-  return (
-    na.items === nb.items &&
-    na.axis === nb.axis &&
-    na.disabled === nb.disabled &&
-    na.handle === nb.handle &&
-    na.group === nb.group &&
-    na.groupId === nb.groupId
-  )
 }
 
 // A row with no box of its own (`display: contents`, as a ContextMenu or Tooltip wrapping a card
@@ -99,7 +87,7 @@ function start(el: HTMLElement, value: DraggableValue): void {
   stop(el)
   const resolved = normalize(value)
   if (!resolved || resolved.disabled) return
-  const options = resolved
+  let options = resolved
 
   const scope = effectScope(true)
   scope.run(() => {
@@ -147,16 +135,33 @@ function start(el: HTMLElement, value: DraggableValue): void {
 
     el.addEventListener('pointerdown', onPointerdown)
     el.addEventListener('click', onClickCapture, true)
-    state.set(el, () => {
-      el.removeEventListener('pointerdown', onPointerdown)
-      el.removeEventListener('click', onClickCapture, true)
-      scope.stop()
+    state.set(el, {
+      stop: () => {
+        el.removeEventListener('pointerdown', onPointerdown)
+        el.removeEventListener('click', onClickCapture, true)
+        scope.stop()
+      },
+      // A drop often hands back a new array. The row still landing, and the click that ends its
+      // drag, belong to this engine: it takes the new options on. Rows changing under a held one,
+      // or another group, start over.
+      update(next) {
+        if (next.group !== options.group || next.groupId !== options.groupId) return false
+        if (engine.isGrabbed.value && next.items !== options.items) return false
+        options = next
+        return true
+      },
     })
   })
 }
 
+/** Carries on with `value`, or starts over when it can't. */
+function update(el: HTMLElement, value: DraggableValue): void {
+  const next = normalize(value)
+  if (!next || next.disabled || !state.get(el)?.update(next)) start(el, value)
+}
+
 function stop(el: HTMLElement): void {
-  state.get(el)?.()
+  state.get(el)?.stop()
   state.delete(el)
 }
 
@@ -166,8 +171,7 @@ export const vDraggable: Directive<HTMLElement, DraggableValue> = {
     start(el, binding.value)
   },
   updated(el, binding) {
-    if (sameValue(binding.value, binding.oldValue)) return
-    start(el, binding.value)
+    update(el, binding.value)
   },
   unmounted(el) {
     stop(el)
@@ -181,7 +185,7 @@ export function vDraggableVapor(
   value?: (() => DraggableValue) | DirectiveBinding<DraggableValue>,
 ): (() => void) | void {
   watchEffect(() => {
-    start(el, typeof value === 'function' ? value() : value?.value)
+    update(el, typeof value === 'function' ? value() : value?.value)
   }, POST)
   return () => stop(el)
 }

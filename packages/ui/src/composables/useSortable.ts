@@ -1,3 +1,4 @@
+import '../components/shared/sortable-lift.css'
 import { nextTick, onScopeDispose, shallowRef, toValue, useId, watch } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import { DEFAULT_SPRING } from '../motion/springNames'
@@ -591,6 +592,21 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
       ? { start: rect.left, size: rect.width }
       : { start: rect.top, size: rect.height }
   }
+  /** Its slot along the axis: a row with a scale of its own (a zoom on hover, a dock's icon under
+   * the pointer) keeps the room it's laid out in, not the size it's drawn at. */
+  function layoutBand(el: HTMLElement | null): SortableBand {
+    const drawn = bandOf(el)
+    const x = axis() === 'x'
+    const size = (x ? el?.offsetWidth : el?.offsetHeight) ?? 0
+    const parent = el?.offsetParent
+    if (!el || !(parent instanceof HTMLElement) || Math.abs(drawn.size - size) < 1) return drawn
+    const box = parent.getBoundingClientRect()
+    const ratio = x ? box.width / parent.offsetWidth : box.height / parent.offsetHeight
+    const inside = x
+      ? parent.clientLeft + el.offsetLeft - parent.scrollLeft
+      : parent.clientTop + el.offsetTop - parent.scrollTop
+    return { start: (x ? box.left : box.top) + inside * ratio, size: size * ratio }
+  }
   function translateFor(offset: number): string {
     if (offset === 0) return ''
     return axis() === 'x' ? `${offset}px 0` : `0 ${offset}px`
@@ -707,11 +723,12 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
 
     draggedValues.value = new Set(excluded.removed.map((row) => row.value))
     blockHeight = 0
-    for (const row of excluded.removed) blockHeight += bandOf(options.getElement(row.value)).size
+    for (const row of excluded.removed)
+      blockHeight += layoutBand(options.getElement(row.value)).size
 
     bands = remaining.map((row, index) => ({
       value: row.value,
-      ...bandOf(options.getElement(row.value)),
+      ...layoutBand(options.getElement(row.value)),
       wasBelowSource: index >= sourceSlot,
     }))
     // From the FULL (pre-exclusion) list's first two rows — always truly
@@ -722,8 +739,8 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     slotOf = new Map(all.map((row, index) => [row.value, index]))
     rowGap = 0
     if (all.length >= 2) {
-      const first = bandOf(options.getElement(all[0]!.value))
-      const second = bandOf(options.getElement(all[1]!.value))
+      const first = layoutBand(options.getElement(all[0]!.value))
+      const second = layoutBand(options.getElement(all[1]!.value))
       rowGap = Math.max(0, second.start - (first.start + first.size))
     }
 
@@ -1436,6 +1453,10 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     // place. Pin both axes and drop it to a plain block.
     const computed = getComputedStyle(sourceEl)
     if (computed.display.startsWith('table')) target.style.display = 'block'
+    // It keeps a scale or a turn of its own, so its box is the one from before that.
+    const turned = [computed.transform, computed.scale, computed.rotate].some(
+      (value) => value !== 'none',
+    )
     // A transparent source (an inactive tab, an unselected chip) clones as
     // bare floating text. Fallback only — DataTable/Tree's own opaque
     // `[data-sortable-preview]` styles already resolve non-transparent here.
@@ -1448,8 +1469,8 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     }
     Object.assign(target.style, {
       boxSizing: 'border-box',
-      inlineSize: `${rect.width}px`,
-      blockSize: `${rect.height}px`,
+      inlineSize: `${turned ? sourceEl.offsetWidth : rect.width}px`,
+      blockSize: `${turned ? sourceEl.offsetHeight : rect.height}px`,
       insetInlineStart: `${rect.left}px`,
       insetBlockStart: `${rect.top}px`,
       translate: '',
@@ -1458,13 +1479,21 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     // z-index, a transform, isolation) can't paint over it, a transformed one can't trap it, and a
     // list inside a drawer or dialog (above the drag's own z-index) can't hide it.
     liftToTop(target)
+    let { left, top } = rect
+    if (turned) {
+      const now = target.getBoundingClientRect()
+      left += left - now.left
+      top += top - now.top
+      target.style.insetInlineStart = `${left}px`
+      target.style.insetBlockStart = `${top}px`
+    }
     previewEl = target
     previewIsCopy = mode === 'clone'
     // Respect where the row was actually grabbed, so it doesn't jump to a
     // different point under the cursor on the first move. No pointer at all
     // (a keyboard grab) just keeps it exactly over the row it started on.
-    grabOffsetX = event ? event.clientX - rect.left : 0
-    grabOffsetY = event ? event.clientY - rect.top : 0
+    grabOffsetX = event ? event.clientX - left : 0
+    grabOffsetY = event ? event.clientY - top : 0
   }
 
   function movePreview(event: PointerEvent) {
@@ -1645,7 +1674,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     // Read once: a style read per move, after the move's own writes, forces a recalc each time.
     dragRtl = isRtl(dragEl)
     isDragging.value = true
-    grabAlong = (axis() === 'x' ? startX : startY) - bandOf(dragEl).start
+    grabAlong = (axis() === 'x' ? startX : startY) - layoutBand(dragEl).start
     startAutoScroll()
     try {
       dragEl?.setPointerCapture(pointerId!)
