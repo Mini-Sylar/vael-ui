@@ -227,7 +227,7 @@ import { omitAttrs } from '../../composables/forwardedListeners'
 import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'
 import { useMessages, colorPickerMessages } from '../../messages'
-import { outsideTrigger } from '../../composables/dom'
+import { outsideTrigger, PRESS_FOCUS } from '../../composables/dom'
 import type { TriggerRef } from '../Menu/menuTypes'
 import { useFormReset } from '../../composables/useFormReset'
 import { useStateMotion } from '../../motion/useStateMotion'
@@ -398,7 +398,7 @@ function onAreaPointerdown(event: PointerEvent) {
   event.preventDefault()
   takePointer(event, areaEl.value)
   areaEl.value?.setPointerCapture(event.pointerId)
-  areaEl.value?.focus()
+  areaEl.value?.focus(PRESS_FOCUS)
   dragging.value = true
   setFromPointer(event)
 }

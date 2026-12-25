@@ -1,6 +1,7 @@
 import { computed, shallowRef, toValue, watch } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { ElRef } from './dom'
+import { PRESS_FOCUS } from './dom'
 import { stepFrom } from './stepMath'
 import { takePointer } from './pointerOwner'
 
@@ -119,7 +120,7 @@ export function useDial(model: Ref<number>, options: UseDialOptions): UseDialRet
     if (isDisabled()) return
     event.preventDefault()
     const dial = event.currentTarget as HTMLElement
-    dial.focus({ preventScroll: true })
+    dial.focus(PRESS_FOCUS)
     isDragging.value = true
     capturedPointerId = event.pointerId
     takePointer(event, dial)

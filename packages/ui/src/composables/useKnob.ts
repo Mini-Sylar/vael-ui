@@ -1,6 +1,7 @@
 import { computed, shallowRef, toValue, watch } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { ElRef } from './dom'
+import { PRESS_FOCUS } from './dom'
 import { snapToStep } from './stepMath'
 import { takePointer } from './pointerOwner'
 
@@ -104,7 +105,7 @@ export function useKnob(model: Ref<number>, options: UseKnobOptions): UseKnobRet
     if (isDisabled()) return
     event.preventDefault()
     const dial = event.currentTarget as HTMLElement
-    dial.focus({ preventScroll: true })
+    dial.focus(PRESS_FOCUS)
     isDragging.value = true
     capturedPointerId = event.pointerId
     takePointer(event, dial)

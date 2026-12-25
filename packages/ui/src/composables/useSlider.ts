@@ -1,7 +1,7 @@
 import { computed, onScopeDispose, shallowRef, toValue } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { ElRef } from './dom'
-import { inlineKey, isRtl } from './dom'
+import { inlineKey, isRtl, PRESS_FOCUS } from './dom'
 import { snapToStep } from './stepMath'
 import { takePointer } from './pointerOwner'
 
@@ -133,15 +133,32 @@ export function useSlider(
 
   let capturedPointerId: number | null = null
 
-  function beginDrag(index: number, event: PointerEvent, target: HTMLElement) {
+  // Both thumbs on one value: which one is meant shows in the way the pointer then goes, wherever
+  // on them it was pressed. Until it has gone somewhere, neither moves.
+  let pile: { raw: number; at: number } | null = null
+  const along = (event: PointerEvent) =>
+    orientation() === 'vertical' ? event.clientY : event.clientX
+
+  function beginDrag(pressed: number, event: PointerEvent, target: HTMLElement) {
+    const raw = valueFromPointer(event)
+    let index = pressed
+    pile = null
+    if (isRange()) {
+      const [v0, v1] = values()
+      if (v0 === v1) {
+        if (target !== options.trackEl.value || clampToStep(raw) === v0)
+          pile = { raw, at: along(event) }
+        else index = raw < v0 ? 0 : 1
+      }
+    }
     activeThumb.value = index
     isDragging.value = true
     windowListeners('addEventListener')
     capturedPointerId = event.pointerId
     takePointer(event, target)
     target.setPointerCapture(event.pointerId)
-    options.thumbEls?.value?.[index]?.focus({ preventScroll: true })
-    setValue(index, valueFromPointer(event))
+    options.thumbEls?.value?.[index]?.focus(PRESS_FOCUS)
+    if (!pile) setValue(index, raw)
   }
 
   function onThumbPointerdown(index: number, event: PointerEvent) {
@@ -160,7 +177,17 @@ export function useSlider(
   function onPointerMove(event: PointerEvent) {
     if (!isDragging.value || activeThumb.value === null) return
     if (capturedPointerId !== null && event.pointerId !== capturedPointerId) return
-    setValue(activeThumb.value, valueFromPointer(event), true)
+    const raw = valueFromPointer(event)
+    if (pile) {
+      if (raw === pile.raw || Math.abs(along(event) - pile.at) < 3) return
+      const index = raw < pile.raw ? 0 : 1
+      pile = null
+      if (index !== activeThumb.value) {
+        activeThumb.value = index
+        options.thumbEls?.value?.[index]?.focus(PRESS_FOCUS)
+      }
+    }
+    setValue(activeThumb.value, raw, true)
   }
 
   function endDrag(event: PointerEvent) {

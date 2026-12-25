@@ -77,7 +77,7 @@ import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
 import { computed, shallowRef, useAttrs, useTemplateRef } from 'vue'
-import { inlineKey, isRtl } from '../../composables/dom'
+import { inlineKey, isRtl, PRESS_FOCUS } from '../../composables/dom'
 import { formAttr, nativeRequired, useFieldControl } from '../../composables/useFieldControl'
 import RequiredInput from '../internal/RequiredInput.vue'
 import {
@@ -258,7 +258,7 @@ function onPointerDown(event: PointerEvent) {
     root.value?.setPointerCapture(event.pointerId)
     isTracking.value = true
     commit(valueFromPointer(event))
-    root.value?.focus()
+    root.value?.focus(PRESS_FOCUS)
   } finally {
     forward('onPointerdown', event)
   }
