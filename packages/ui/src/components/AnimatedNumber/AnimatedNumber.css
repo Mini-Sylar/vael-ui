@@ -23,6 +23,10 @@
   .ui-animated-number-symbol {
     display: inline-block;
   }
+  /* A space alone in its box would collapse: `172 cm` read `172cm`. */
+  .ui-animated-number-symbol {
+    white-space: pre;
+  }
   /* The hidden glyph sets the column's width and baseline; the reel rolls over it. Clipped by
      paint containment: overflow would move WebKit's baseline to the bottom edge, and clip-path
      left the reel's nine hidden rows in the scroll height of every box around it. */

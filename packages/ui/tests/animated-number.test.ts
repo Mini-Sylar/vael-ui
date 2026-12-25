@@ -32,6 +32,21 @@ test('its text is the value alone, for copying and for tools that read the page'
   expect(root.innerText).toBe('$48,210.50')
 })
 
+test('the space before a unit shows', async () => {
+  const screen = await render(AnimatedNumber, {
+    props: { value: 172, locale: 'en-US', format: { style: 'unit', unit: 'centimeter' } },
+  })
+  const space = screen.container.querySelector<HTMLElement>('[data-glyph^=" "]')!
+  expect(getComputedStyle(space, '::before').content).toMatch(/^" /)
+  const bare = document.createElement('span')
+  bare.style.font = getComputedStyle(space).font
+  bare.textContent = space.dataset.glyph!.trim()
+  screen.container.append(bare)
+  expect(space.getBoundingClientRect().width).toBeGreaterThan(
+    bare.getBoundingClientRect().width + 1,
+  )
+})
+
 // A reel is one text of ten lines: where line `n` sits.
 function rowOf(digit: HTMLElement, n: number) {
   const reel = digit.querySelector('.ui-animated-number-reel')!.getBoundingClientRect()
