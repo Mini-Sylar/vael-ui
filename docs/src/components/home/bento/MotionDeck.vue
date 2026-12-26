@@ -12,7 +12,7 @@
             opacity: { value: () => mapRange(slot(i), [2, 3], [1, 0]), spring: true },
           },
           exit: () => ({
-            x: { value: gone * width() * 1.6, spring: 'smooth' },
+            x: { value: `${gone * width() * 1.6}px`, spring: 'smooth' },
             rotate: { value: gone * 25, spring: 'smooth' },
             opacity: { value: 0, duration: 450, easing: 'cubic-bezier(0.7, 0, 0.84, 0)' },
           }),

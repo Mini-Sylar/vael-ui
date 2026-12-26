@@ -373,9 +373,14 @@ export function useDrag(options: UseDragOptions): UseDragReturn {
           : { x: sx.velocity, y: sy.velocity },
       )
       onCleanup(() => {
-        unpublish()
+        // Its component is going, not the element swapped: its exit reads where it is, and how fast
+        // it's moving, after this.
+        if (toValue(options.el) === el) queueMicrotask(unpublish)
+        else {
+          unpublish()
+          el.style.translate = ''
+        }
         el.style.touchAction = previous
-        el.style.translate = ''
         el.removeEventListener('pointerdown', onPointerdown)
         el.removeEventListener('click', onClickCapture, true)
         el.removeEventListener('dragstart', onDragstart)

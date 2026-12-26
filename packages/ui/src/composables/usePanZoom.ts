@@ -681,7 +681,9 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
         el.removeEventListener('gesturechange', onGesturechange)
         el.removeEventListener('gestureend', onGestureend)
         observer?.disconnect()
-        unstyle()
+        // Its component is going, not the element swapped: it leaves as it was zoomed.
+        if (toValue(options.el) === el) unlayer()
+        else unstyle()
       })
     },
     { immediate: true, flush: 'post' },

@@ -991,7 +991,7 @@ export function leaveInPlace(
       if (split && !added) frame.translate = split.held
       const resolved = resolveTiming(el, group.timing ?? timing)
       // A spring carries on at the speed it was moving: a thrown card keeps going, it doesn't stop.
-      const carried = resolved.spring ? carry(group.values, place) : 0
+      const carried = resolved.spring ? carry(group.values, place, rtl) : 0
       const { duration, easing } = carried ? springEasing(resolved.spring!, carried) : resolved
       // A timed group is one value: its axis, onto the first group's.
       const keep = (run: Animation) => {
@@ -1028,7 +1028,7 @@ export function leaveInPlace(
 
 // The speed an exit's spring starts at, relative to how far it goes (per second): for the one
 // moving value in `values` that was moving as it left, from where it was to where it's going.
-function carry(values: MotionValues, place: LeavingPlace): number {
+function carry(values: MotionValues, place: LeavingPlace, rtl: boolean): number {
   const look = place.look ?? {}
   const now: Record<string, number> = {}
   const [tx = '0', ty = '0'] = (look.translate ?? '').split(' ')
@@ -1041,7 +1041,10 @@ function carry(values: MotionValues, place: LeavingPlace): number {
   )
   if (keys.length !== 1) return 0
   const key = keys[0]!
-  const to = Number((values as Record<string, unknown>)[key])
+  // As it's drawn: a number for `x` mirrors right to left, text (`'600px'`) is the screen's own.
+  const raw = (values as Record<string, unknown>)[key]
+  const text = /^(-?[\d.]+)(px|deg)?$/.exec(String(raw))
+  const to = text ? Number(text[1]) * (rtl && key === 'x' && typeof raw === 'number' ? -1 : 1) : NaN
   const distance = to - now[key]!
   if (!Number.isFinite(to) || Math.abs(distance) < 0.5) return 0
   return place.speed![key]! / distance

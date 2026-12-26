@@ -108,13 +108,13 @@ test('mapRange lines up a range that runs downward, such as a scroll back to the
 })
 
 test('an exit on a spring starts at the speed the element was moving', async () => {
-  const travelled = async (speed: number) => {
+  const travelled = async (speed: number, x: number | string = 600, dir = 'ltr') => {
     const shown = shallowRef(true)
     const screen = await render(() =>
-      h('div', { style: 'position: relative; height: 40px' }, [
+      h('div', { dir, style: 'position: relative; height: 40px' }, [
         shown.value
           ? withDirectives(h('div', { 'data-p': '', style: 'width: 40px; height: 40px' }), [
-              [vAnimate, { exit: { x: { value: 600, spring: 'smooth' } } }],
+              [vAnimate, { exit: { x: { value: x, spring: 'smooth' } } }],
             ])
           : null,
       ]),
@@ -131,14 +131,19 @@ test('an exit on a spring starts at the speed the element was moving', async () 
       run.pause()
       run.currentTime = 50
     }
-    const x = parseFloat(getComputedStyle(leaving).translate) || 0
+    const now = parseFloat(getComputedStyle(leaving).translate) || 0
     stop()
     screen.unmount()
-    return x
+    return now
   }
   const still = await travelled(0)
   const thrown = await travelled(4000)
   expect(thrown).toBeGreaterThan(still + 40)
+  // Text is the screen's own side, the same either way round.
+  expect(await travelled(4000, '600px')).toBeCloseTo(thrown, 0)
+  expect(await travelled(4000, '600px', 'rtl')).toBeCloseTo(thrown, 0)
+  // A number mirrors, and so does which way the speed helps.
+  expect(await travelled(-4000, 600, 'rtl')).toBeCloseTo(-thrown, 0)
 })
 
 test('a live value writes only its own CSS, so another writer (a drag) keeps the rest', async () => {
