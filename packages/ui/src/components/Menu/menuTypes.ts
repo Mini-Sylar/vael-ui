@@ -171,6 +171,8 @@ export interface MenuProps<T extends MenuItemData = MenuItemData> {
     panel: UiPartValue
     header: UiPartValue
     footer: UiPartValue
+    /** The scrolling box around the rows, between the header and footer. */
+    body: UiPartValue
     /** Each row. */
     item: UiPartValue
     /** The icon at the start of an item. */

@@ -260,6 +260,8 @@ const rawProps = withDefaults(
       /** Class and style overrides for each part. */
       ui?: Partial<{
         panel: UiPartValue
+        /** The box around the search field, the list and the footer. */
+        body: UiPartValue
         input: UiPartValue
         list: UiPartValue
         groupLabel: UiPartValue
@@ -665,7 +667,7 @@ const themedUi = useThemedUi(
 )
 const dialogUi = computed(() => ({
   panel: resolveUiPart(cx, themedUi()?.panel, 'ui-command-palette-panel'),
-  body: 'ui-command-palette-body',
+  body: resolveUiPart(cx, themedUi()?.body, 'ui-command-palette-body'),
 }))
 // Parts that follow only the theme and `ui`, resolved in one pass.
 const uiParts = computed(() => {

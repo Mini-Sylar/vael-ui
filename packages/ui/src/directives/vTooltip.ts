@@ -125,6 +125,17 @@ const resolvedTargets = new WeakMap<HTMLElement, HTMLElement>()
 // Shared by both the VDOM directive object below and vTooltipVapor — apply
 // (or update) the current value against whatever target `el` last resolved
 // to, registering a fresh target the first time a real value shows up.
+// `null`, or an empty text with no keys: no tooltip.
+const isNone = (value: TooltipDirectiveValue): value is null | undefined | '' => {
+  if (value == null) return true
+  const content = typeof value === 'string' ? value : value.content
+  return (
+    typeof content === 'string' &&
+    !content.trim() &&
+    !(value as TooltipDirectiveOptions).keys?.length
+  )
+}
+
 function apply(
   el: HTMLElement,
   value: string | TooltipDirectiveOptions,
@@ -156,7 +167,7 @@ function teardown(el: HTMLElement) {
 // v-tooltip.bottom="'text'".
 export const vTooltip: Directive<HTMLElement, TooltipDirectiveValue> = {
   mounted(el, binding) {
-    if (binding.value == null) return
+    if (isNone(binding.value)) return
     apply(el, binding.value, binding.modifiers)
   },
   // `undefined`/`null` means "no tooltip" — the common case is a computed
@@ -164,9 +175,8 @@ export const vTooltip: Directive<HTMLElement, TooltipDirectiveValue> = {
   // this both tears an existing target down and lets one start being bound
   // later (mount-time absence isn't final either way).
   updated(el, binding) {
-    if (binding.value == null) {
-      if (binding.oldValue == null) return
-      teardown(el)
+    if (isNone(binding.value)) {
+      if (resolvedTargets.has(el)) teardown(el)
       return
     }
     apply(el, binding.value, binding.modifiers)
@@ -196,7 +206,7 @@ export function vTooltipVapor(
   const picked = typeof value === 'object' && value ? value.modifiers : modifiers
   watchEffect(() => {
     const current = typeof value === 'function' ? value() : value?.value
-    if (current == null) {
+    if (isNone(current)) {
       if (resolvedTargets.has(el)) teardown(el)
       return
     }

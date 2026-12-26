@@ -313,3 +313,79 @@ test('a release reports the point and the element under it, past the dragged one
   expect(seen).toEqual({ point: { x: 330, y: 40 }, drop: target })
   target.remove()
 })
+
+const drag20 = (at: number) => {
+  for (let i = 0; i < 20; i++) move(at, 0)
+}
+
+test('bounds: a pull past an end gives less and less, and goes back to the end', async () => {
+  const { el, drag, rested } = setup({
+    axis: 'x',
+    bounds: { x: [0, 100] },
+    onRelease: ({ offset }) => offset,
+  })
+  press(el, 0, 0)
+  drag20(60)
+  expect(Math.round(drag.x.value)).toBe(60)
+  drag20(150)
+  expect(drag.x.value).toBeGreaterThan(110)
+  expect(drag.x.value).toBeLessThan(150)
+  release(150, 0)
+  expect(await rested()).toEqual({ x: 100, y: 0 })
+})
+
+test('bounds: one way only, and a throw never lands outside', async () => {
+  const { el, drag, rested } = setup({ axis: 'x', bounds: { x: [0, Infinity] } })
+  press(el, 0, 0)
+  drag20(-100)
+  expect(drag.x.value).toBeGreaterThan(-70)
+  release(-100, 0)
+  await rested()
+  // Already at that end: it stays.
+  drag.throwTo({ x: -200, y: 0 })
+  expect(drag.x.value).toBe(0)
+  drag.throwTo({ x: 400, y: 0 })
+  expect(await rested()).toEqual({ x: 400, y: 0 })
+})
+
+test('bounds: thrown hard at an end, it barely passes it, and `projected` stops there', async () => {
+  let projected = 0
+  const { el, drag, rested } = setup({
+    axis: 'x',
+    bounds: { x: [0, 100] },
+    onRelease: (at) => ((projected = at.projected.x), at.projected),
+  })
+  let most = 0
+  const scope = effectScope()
+  scopes.push(scope)
+  press(el, 0, 0)
+  for (let x = 20; x <= 80; x += 20) {
+    move(x, 0)
+    await new Promise((resolve) => setTimeout(resolve, 8))
+  }
+  scope.run(() => watchEffect(() => (most = Math.max(most, drag.x.value))))
+  release(80, 0)
+  expect(projected).toBe(100)
+  expect(await rested()).toEqual({ x: 100, y: 0 })
+  expect(most).toBeLessThan(118)
+})
+
+test('bounds: caught past an end, it carries on from there, and a tap lets it back in', async () => {
+  const { el, drag, rested } = setup({ axis: 'x', bounds: { x: [0, 100] } })
+  press(el, 0, 0)
+  drag20(160)
+  const held = drag.x.value
+  release(160, 0)
+  press(el, 160, 0)
+  move(169, 0)
+  // No jump: the give already there isn't given twice.
+  expect(Math.abs(drag.x.value - held)).toBeLessThan(6)
+  release(169, 0)
+  await rested()
+  press(el, 0, 0)
+  drag20(160)
+  release(160, 0)
+  press(el, 160, 0)
+  release(160, 0)
+  expect((await rested()).x).toBe(100)
+})

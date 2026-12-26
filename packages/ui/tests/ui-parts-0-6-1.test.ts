@@ -10,6 +10,8 @@ import TreeSelect from '../src/components/TreeSelect/TreeSelect.vue'
 import Combobox from '../src/components/Combobox/Combobox.vue'
 import Field from '../src/components/Field/Field.vue'
 import Input from '../src/components/Input/Input.vue'
+import Textarea from '../src/components/Textarea/Textarea.vue'
+import OtpInput from '../src/components/OtpInput/OtpInput.vue'
 import Tour from '../src/components/Tour/Tour.vue'
 import FileUpload from '../src/components/FileUpload/FileUpload.vue'
 import Progress from '../src/components/Progress/Progress.vue'
@@ -278,4 +280,24 @@ test('Chart: legendItem', async () => {
   await nextTick()
   await expectParts(['legendItem'], { legendItem: 'ui-chart-legend-item' })
   expect(host.querySelectorAll('.x-legendItem')).toHaveLength(2)
+})
+
+test('Menu and CommandPalette: body', async () => {
+  render(() => h(Menu as never, { open: true, items: options, ui: uiFor(['body']) }))
+  await expectParts(['body'], { body: 'ui-menu-body' })
+  document.body.innerHTML = ''
+  render(() => h(CommandPalette as never, { open: true, items: options, ui: uiFor(['body']) }))
+  await expectParts(['body'], { body: 'ui-command-palette-body' })
+})
+
+test('Input and Textarea: display. OtpInput: ring', async () => {
+  render(() => h(Input as never, { modelValue: 'a', animated: true, ui: uiFor(['display']) }))
+  await expectParts(['display'], { display: 'ui-input-display' })
+  document.body.innerHTML = ''
+  render(() =>
+    h(Textarea as never, { modelValue: 'a', ui: uiFor(['display']) }, { display: () => 'a' }),
+  )
+  await expectParts(['display'], { display: 'ui-textarea-display' })
+  render(() => h(OtpInput as never, { ui: uiFor(['ring']) }))
+  await expectParts(['ring'], { ring: 'ui-otp-ring' })
 })

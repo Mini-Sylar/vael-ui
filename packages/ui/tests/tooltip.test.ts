@@ -526,3 +526,17 @@ test('a tooltip opened by keyboard focus stays when the page scrolls the trigger
   await new Promise((r) => setTimeout(r, 200))
   expect(tip()).not.toBeNull()
 })
+
+test('v-tooltip with an empty text shows none; a text that arrives later does', async () => {
+  const text = shallowRef('')
+  await render(() => [
+    h(TooltipHost as never, { openDelay: 0 }),
+    withDirectives(h('button', { class: 'maybe' }, 'Save'), [[vTooltip, text.value]]),
+  ])
+  const button = document.querySelector('.maybe')!
+  expect(button.hasAttribute('data-ui-tooltip')).toBe(false)
+  text.value = 'Saved a minute ago'
+  await expect.poll(() => button.hasAttribute('data-ui-tooltip')).toBe(true)
+  text.value = ' '
+  await expect.poll(() => button.hasAttribute('data-ui-tooltip')).toBe(false)
+})

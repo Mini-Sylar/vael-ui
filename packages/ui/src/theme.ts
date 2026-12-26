@@ -224,6 +224,7 @@ interface UiThemeBase {
       start: UiPartValue
       end: UiPartValue
       clear: UiPartValue
+      display: UiPartValue
     }>
   }
   inputNumber?: {
@@ -259,6 +260,7 @@ interface UiThemeBase {
       input: UiPartValue
       cells: UiPartValue
       cell: UiPartValue
+      ring: UiPartValue
       separator: UiPartValue
     }>
   }
@@ -282,6 +284,7 @@ interface UiThemeBase {
       end: UiPartValue
       bottomStart: UiPartValue
       bottomEnd: UiPartValue
+      display: UiPartValue
     }>
   }
   checkbox?: {
@@ -389,6 +392,7 @@ interface UiThemeBase {
       panel: UiPartValue
       header: UiPartValue
       footer: UiPartValue
+      body: UiPartValue
       item: UiPartValue
       icon: UiPartValue
       chevron: UiPartValue
@@ -613,6 +617,7 @@ interface UiThemeBase {
   commandPalette?: {
     ui?: Partial<{
       panel: UiPartValue
+      body: UiPartValue
       input: UiPartValue
       list: UiPartValue
       groupLabel: UiPartValue

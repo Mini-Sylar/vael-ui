@@ -85,7 +85,7 @@ import { useThemedUi } from '../../theme'
 import { useStateMotion } from '../../motion/useStateMotion'
 import { motionSettingsKey, useMotionStyle } from '../../motion/context'
 import { useSpringValue } from '../../motion/useSpringValue'
-import { isRtl, prefersReducedMotion } from '../../composables/dom'
+import { isRtl } from '../../composables/dom'
 import type { Spring, SwipeToRevealMotion } from '../../motion/types'
 import { DEFAULT_SPRING, springOf } from '../../motion/springNames'
 
@@ -270,12 +270,9 @@ const {
   ),
   epsilon: 0.1,
 })
-watch(
-  offset,
-  (next) =>
-    isDragging.value || !props.motion || prefersReducedMotion() ? jump(next) : glide(next),
-  { flush: 'sync' },
-)
+watch(offset, (next) => (isDragging.value || !props.motion ? jump(next) : glide(next)), {
+  flush: 'sync',
+})
 
 // 0 → 1: how far each edge is revealed on screen. Exposed for consumer-driven effects; also
 // drives the opt-in `revealScale` grow-in.

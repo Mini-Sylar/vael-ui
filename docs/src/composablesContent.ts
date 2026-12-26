@@ -1897,6 +1897,12 @@ const drag = useDrag({
         description: 'Ignores the pointer, for a drag that applies only some of the time.',
       },
       {
+        name: 'options.bounds',
+        type: 'MaybeRefOrGetter<{ x?: [number, number]; y?: [number, number] }>',
+        description:
+          'How far it goes, in px from home: `{ x: [0, 240] }`. A pull past an end gives less and less, and it never rests outside. `{ x: [0, Infinity] }` lets it go one way only. Pass a getter for a size that changes.',
+      },
+      {
         name: 'options.onRelease',
         type: '(release) => { x, y } | null',
         description:
@@ -2054,7 +2060,7 @@ const shown = useTween(total, { duration: 600, easing: 'out' })`,
         name: 'jump(value)',
         type: '(value: number) => void',
         description:
-          'Moves to `value` at once, with zero velocity. Use it for the first placement, while a drag follows the pointer, and under reduced motion.',
+          'Moves to `value` at once, with zero velocity. Use it for the first placement and while a drag follows the pointer. `useSpringValue` does this for you on `set()` under reduced motion or `motion: false`; with `createSpring`, check yourself.',
       },
       {
         name: 'stop()',

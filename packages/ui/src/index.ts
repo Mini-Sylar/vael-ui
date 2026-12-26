@@ -576,7 +576,13 @@ export type { UseDragSelectOptions, UseDragSelectReturn } from './composables/us
 export { useDragToggle } from './composables/useDragToggle'
 export type { UseDragToggleOptions, UseDragToggleReturn } from './composables/useDragToggle'
 export { useDrag } from './composables/useDrag'
-export type { DragPoint, DragRelease, UseDragOptions, UseDragReturn } from './composables/useDrag'
+export type {
+  DragBounds,
+  DragPoint,
+  DragRelease,
+  UseDragOptions,
+  UseDragReturn,
+} from './composables/useDrag'
 export type {
   SwipeRevealSide,
   UseSwipeRevealOptions,

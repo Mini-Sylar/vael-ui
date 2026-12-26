@@ -66,6 +66,11 @@ export function dampen(overshoot: number, range = 60): number {
   return range * Math.log(1 + overshoot / range)
 }
 
+/** The pull behind a dampened distance: a press that catches it past an end carries on from there. */
+export function undampen(shown: number, range = 60): number {
+  return range * (Math.exp(shown / range) - 1)
+}
+
 /**
  * How many screen px one px of `translate` moves `el`, along each axis: 1, unless an ancestor is
  * scaled (a preview at half size), where a drag of 100 px must move it 200 translate px to stay

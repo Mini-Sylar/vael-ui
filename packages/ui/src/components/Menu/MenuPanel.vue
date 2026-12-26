@@ -46,11 +46,11 @@
             :role="input ? 'listbox' : 'menu'"
             :aria-label="ownLabel"
             :aria-labelledby="ownLabel ? undefined : labelledBy"
-            class="ui-menu-body"
+            :class="uiParts.body.class"
             v-scroll-mask="scrollFade"
             :data-virtual="virtualActive || undefined"
             :tabindex="virtualActive ? -1 : undefined"
-            :style="virtualListStyle"
+            :style="[uiParts.body.style, virtualListStyle]"
             @keydown="onListKeydown"
             @focusin="onListFocusin"
             @pointermove="onListPointermove"
@@ -513,7 +513,7 @@ const themeScope = inject(themeScopeKey, undefined)
 useOwnerScope(
   () => positionerEl.value,
   () => panelEl.value,
-  '.ui-menu-header,.ui-menu-item-icon,.ui-menu-item-chevron,.ui-menu-group,.ui-menu-group-label,.ui-menu-footer',
+  '.ui-menu-header,.ui-menu-body,.ui-menu-item-icon,.ui-menu-item-chevron,.ui-menu-group,.ui-menu-group-label,.ui-menu-footer',
 )
 // Each level's panel carries `data-level`, so CSS can style one level, like a second menu.
 const level = inject(menuLevelKey, 0) + 1
@@ -1199,6 +1199,7 @@ const uiParts = computed(() => {
     panel: resolveUiPart(cx, ui?.panel, 'ui-menu-panel'),
     header: resolveUiPart(cx, ui?.header, 'ui-menu-header'),
     footer: resolveUiPart(cx, ui?.footer, 'ui-menu-footer'),
+    body: resolveUiPart(cx, ui?.body, 'ui-menu-body'),
     item: resolveUiPart(cx, ui?.item, 'ui-menu-item'),
     icon: resolveUiPart(cx, ui?.icon, 'ui-menu-item-icon'),
     chevron: resolveUiPart(cx, ui?.chevron, 'ui-menu-item-chevron'),

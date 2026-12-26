@@ -36,8 +36,8 @@
     <span
       v-if="$slots.display"
       :ref="overlay().track"
-      class="ui-textarea-display"
-      :style="overlay().style.value"
+      :class="uiParts().display.class"
+      :style="[uiParts().display.style, overlay().style.value]"
       aria-hidden="true"
     >
       <span
@@ -84,6 +84,7 @@ const PLAIN = {
   end: plainPart('ui-textarea-end'),
   bottomStart: plainPart('ui-textarea-bottom-start'),
   bottomEnd: plainPart('ui-textarea-bottom-end'),
+  display: plainPart('ui-textarea-display'),
 }
 </script>
 
@@ -163,6 +164,8 @@ const rawProps = withDefaults(
         end: UiPartValue
         bottomStart: UiPartValue
         bottomEnd: UiPartValue
+        /** The text drawn over the textarea, with a `#display` slot. */
+        display: UiPartValue
       }>
     } & {
       /** Textarea value. Supports the `.trim` and `.lazy` modifiers. @default '' */
@@ -417,6 +420,8 @@ const uiParts = perRender(() => {
       ui?.bottomEnd == null
         ? PLAIN.bottomEnd
         : resolveUiPart(cx, ui?.bottomEnd, 'ui-textarea-bottom-end'),
+    display:
+      ui?.display == null ? PLAIN.display : resolveUiPart(cx, ui?.display, 'ui-textarea-display'),
   }
 })
 

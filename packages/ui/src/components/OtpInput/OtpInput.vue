@@ -46,9 +46,9 @@
       <span
         v-if="!hasCustomCell"
         ref="ringEl"
-        class="ui-otp-ring"
+        :class="uiParts.ring.class"
         :data-caret="activeCellEmpty || undefined"
-        :style="ringStyle"
+        :style="[uiParts.ring.style, ringStyle]"
       />
     </div>
     <input
@@ -150,6 +150,8 @@ const rawProps = withDefaults(
         /** The row that holds the cells and separators; set `gap` or `justifyContent` here. */
         cells: UiPartValue
         cell: UiPartValue
+        /** The ring that slides to the active cell. */
+        ring: UiPartValue
         separator: UiPartValue
       }>
     } & {
@@ -434,6 +436,7 @@ const uiParts = computed(() => {
   return {
     input: resolveUiPart(cx, ui?.input, 'ui-otp-input'),
     cells: resolveUiPart(cx, ui?.cells, 'ui-otp-cells'),
+    ring: resolveUiPart(cx, ui?.ring, 'ui-otp-ring'),
     separator: resolveUiPart(cx, ui?.separator, 'ui-otp-separator'),
   }
 })

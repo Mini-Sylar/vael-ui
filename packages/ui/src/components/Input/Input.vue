@@ -40,8 +40,8 @@
     <span
       v-if="overlayOn()"
       :ref="overlay().track"
-      class="ui-input-display"
-      :style="overlay().style.value"
+      :class="uiParts().display.class"
+      :style="[uiParts().display.style, overlay().style.value]"
       aria-hidden="true"
     >
       <span
@@ -115,6 +115,7 @@ const PLAIN = {
   start: plain('start'),
   end: plain('end'),
   clear: plain('clear'),
+  display: plain('display'),
 }
 </script>
 
@@ -205,6 +206,8 @@ const rawProps = withDefaults(
         end: UiPartValue
         /** The clear button. */
         clear: UiPartValue
+        /** The text drawn over the input, with `animated` or a `#display` slot. */
+        display: UiPartValue
       }>
       /** Animates its states, like a shake when it turns invalid: `{ states: { invalid: { root: { x: [0, -6, 6, -3, 0] } } } }`. */
       motion?: InputMotion
@@ -471,6 +474,8 @@ const uiParts = perRender(() => {
     start: ui?.start == null ? PLAIN.start : resolveUiPart(cx, ui?.start, 'ui-input-start'),
     end: ui?.end == null ? PLAIN.end : resolveUiPart(cx, ui?.end, 'ui-input-end'),
     clear: ui?.clear == null ? PLAIN.clear : resolveUiPart(cx, ui?.clear, 'ui-input-clear'),
+    display:
+      ui?.display == null ? PLAIN.display : resolveUiPart(cx, ui?.display, 'ui-input-display'),
   }
 })
 
