@@ -604,6 +604,7 @@ type ReplayMotion = {
 // Exemplars, one per kind; M3–M5 add the rest from each component's `ui` keys and real states.
 /** Dialog's parts, by their `ui` names: the elements its `motion` can animate. */
 export type DialogPart =
+  | 'root'
   | 'overlay'
   | 'panel'
   | 'header'

@@ -308,7 +308,7 @@ async function signOut() {
         name: 'toast(title, options?)',
         type: 'number | string',
         description:
-          "Shows a toast with the default variant and returns its id for `dismiss(id)`: a number, or your own `id`. Showing an `id` that's already on screen updates that toast instead of adding another. Options: `id`, `description`, `variant`, `icon` (a component, shown before the title in place of the variant's own icon), `action: { label, onClick }`, and `duration` in ms (default 4000, or `Infinity` for loading toasts and toasts with an action; `Infinity` keeps it until someone closes it). `pinned` shows the toast in its own section, where newer toasts can't cover it. `toaster` sends it to the `<Toaster>` with that `name` instead of the unnamed one.",
+          "Shows a toast with the default variant and returns its id for `dismiss(id)`: a number, or your own `id`. Showing an `id` that's already on screen updates that toast instead of adding another. Options: `id`, `description`, `variant`, `icon` (a component, shown before the title in place of the variant's own icon), `action: { label, onClick }`, and `duration` in ms (default 4000, or `Infinity` for loading toasts and toasts with an action; `Infinity` keeps it until someone closes it). `pinned` shows the toast in its own section, where newer toasts can't cover it. `toaster` sends it to the `<Toaster>` with that `name` instead of the unnamed one. `data` carries anything of yours to the Toaster's default slot, as `entry.data`.",
       },
       {
         name: 'toast.success / .error / .warning / .info / .loading',

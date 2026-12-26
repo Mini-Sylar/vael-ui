@@ -150,6 +150,8 @@ export interface BottomSheetProps {
   container?: DOMTarget
   /** Class and style overrides for each part. */
   ui?: Partial<{
+    /** The box around the backdrop and panel: its `padding` is the room kept around the panel. */
+    root: UiPartValue
     /** The backdrop. Its colour is `--ui-overlay`; a `background` here replaces it. */
     overlay: UiPartValue
     panel: UiPartValue
@@ -465,6 +467,7 @@ const panelPart = computed(() =>
 const uiParts = computed(() => {
   const ui = themedUi()
   return {
+    root: resolveUiPart(cx, ui?.root, 'ui-bottom-sheet'),
     overlay: resolveUiPart(cx, ui?.overlay, 'ui-bottom-sheet-overlay'),
     handleZone: resolveUiPart(cx, ui?.handleZone, 'ui-bottom-sheet-handle-zone'),
     handle: resolveUiPart(cx, ui?.handle, 'ui-bottom-sheet-handle'),
@@ -475,6 +478,7 @@ const uiParts = computed(() => {
   }
 })
 const dialogUi = computed(() => ({
+  root: { class: uiParts.value.root.class, style: uiParts.value.root.style },
   overlay: { class: uiParts.value.overlay.class, style: uiParts.value.overlay.style },
   panel: { class: panelPart.value.class, style: panelPart.value.style },
   body: 'ui-bottom-sheet-body',

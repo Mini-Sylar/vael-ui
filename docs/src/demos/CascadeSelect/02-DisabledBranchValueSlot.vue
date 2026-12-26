@@ -4,12 +4,14 @@
     <p class="note">
       “France” is disabled, so you can’t open it or reach any city under it. The
       <code>#value</code> slot replaces the trigger’s label with a breadcrumb:
-      <code>path</code> holds each level’s <code>value</code>, mapped back to labels here.
+      <code>pathItems</code> is each level’s item, from the continent to the city.
     </p>
     <Field style="max-inline-size: 16rem" label="City">
       <CascadeSelect v-model="city2" :items="geographyWithDisabled" placeholder="Pick a city">
-        <template #value="{ selected, path: p }">
-          <span v-if="selected">{{ pathLabels(p).join(' / ') }}</span>
+        <template #value="{ pathItems }">
+          <span v-if="pathItems.length">
+            {{ pathItems.map((item) => item.label).join(' / ') }}
+          </span>
           <span v-else>Pick a city</span>
         </template>
       </CascadeSelect>
@@ -20,7 +22,7 @@
 <script setup lang="ts">
 import { shallowRef } from 'vue'
 import { CascadeSelect, Field } from 'vael-ui'
-import type { CascadeSelectItem, CascadeSelectPath } from 'vael-ui'
+import type { CascadeSelectItem } from 'vael-ui'
 
 const geography: CascadeSelectItem[] = [
   {
@@ -96,16 +98,4 @@ const geographyWithDisabled: CascadeSelectItem[] = geography.map((continent) =>
 )
 
 const city2 = shallowRef<string | number | null>(null)
-
-function pathLabels(path: CascadeSelectPath): string[] {
-  const labels: string[] = []
-  let level: readonly CascadeSelectItem[] | undefined = geographyWithDisabled
-  for (const value of path) {
-    const node: CascadeSelectItem | undefined = level?.find((item) => item.value === value)
-    if (!node) break
-    labels.push(node.label)
-    level = node.children
-  }
-  return labels
-}
 </script>

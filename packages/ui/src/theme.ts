@@ -147,6 +147,7 @@ interface UiThemeBase {
   }
   dialog?: {
     ui?: Partial<{
+      root: UiPartValue
       overlay: UiPartValue
       panel: UiPartValue
       header: UiPartValue
@@ -161,6 +162,7 @@ interface UiThemeBase {
   /** A Drawer's parts: Dialog's, styled apart from `theme.dialog` (which reaches drawers too). */
   drawer?: {
     ui?: Partial<{
+      root: UiPartValue
       overlay: UiPartValue
       panel: UiPartValue
       header: UiPartValue
@@ -382,6 +384,7 @@ interface UiThemeBase {
   }
   bottomSheet?: {
     ui?: Partial<{
+      root: UiPartValue
       overlay: UiPartValue
       panel: UiPartValue
       handleZone: UiPartValue

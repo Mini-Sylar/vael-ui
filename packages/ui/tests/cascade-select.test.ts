@@ -5,7 +5,7 @@ import { render } from 'vitest-browser-vue'
 import CascadeSelectFixture from './fixtures/CascadeSelectFixture.vue'
 import CascadeSelect from '../src/components/CascadeSelect/CascadeSelect.vue'
 import Field from '../src/components/Field/Field.vue'
-import { h } from 'vue'
+import { h, nextTick, shallowRef } from 'vue'
 
 beforeEach(() => {
   // Teleported positioners can outlive a fixture torn down mid-transition —
@@ -542,4 +542,24 @@ test('reopened on a value, hovering a row on its path keeps the deeper columns o
   await new Promise((r) => setTimeout(r, 300))
   expect(screen.getByRole('menu').elements().length).toBe(3)
   await expect.element(screen.getByRole('menuitem', { name: 'Button.vue' })).toBeVisible()
+})
+
+test('#value gets the items along the path, for a breadcrumb of their labels', async () => {
+  const items = [
+    { label: 'Africa', value: 'africa', children: [{ label: 'Ghana', value: 'gh' }] },
+    { label: 'Europe', value: 'europe', children: [{ label: 'Spain', value: 'es' }] },
+  ]
+  const slot = vi.fn(() => 'value')
+  const props = shallowRef<Record<string, unknown>>({ items, modelValue: 'es' })
+  await render(() => h(CascadeSelect as never, props.value, { value: slot }))
+  const last = () => (slot.mock.lastCall as unknown as [{ pathItems: unknown }])[0].pathItems
+  expect(last()).toEqual([items[1], items[1]!.children[0]])
+  props.value = { items, modelValue: null }
+  await nextTick()
+  expect(last()).toEqual([])
+  document.body.innerHTML = ''
+  await render(() =>
+    h(CascadeSelect as never, { items, multiple: true, modelValue: ['gh', 'es'] }, { value: slot }),
+  )
+  expect(last()).toEqual(items.map((item) => [item, item.children[0]]))
 })

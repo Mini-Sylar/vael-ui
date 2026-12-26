@@ -23,10 +23,9 @@
     <div v-scroll-mask.x.fixed class="v-scroll-mask-belt">
       <div
         v-animate="{
-          animate: { x: ['0%', '-50%'] },
-          duration: 24000,
-          easing: 'linear',
-          repeat: Infinity,
+          animate: {
+            x: { value: ['0%', '-50%'], duration: 24000, easing: 'linear', repeat: Infinity },
+          },
         }"
         class="belt"
       >

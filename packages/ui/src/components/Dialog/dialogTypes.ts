@@ -90,6 +90,8 @@ export interface DialogProps {
   maximizable?: boolean
   /** Class and style overrides for each part. */
   ui?: Partial<{
+    /** The box around the backdrop and panel: its `padding` is the room kept around the panel. */
+    root: UiPartValue
     /** The backdrop. Its colour is `--ui-overlay`; a `background` here replaces it. */
     overlay: UiPartValue
     panel: UiPartValue

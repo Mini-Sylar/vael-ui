@@ -28,7 +28,8 @@ const props = withDefaults(
     minWidth?: string | number
     /**
      * Takes the room the other columns leave, and no more: a long value (an email that doesn't
-     * wrap) ends in an ellipsis instead of widening the table past its container. @default false
+     * wrap) ends in an ellipsis instead of widening the table past its container. Give it a
+     * `minWidth` too, so a narrow table scrolls instead of squeezing it away. @default false
      */
     fill?: boolean
     /** Unset, inherits DataTable's `resizableColumns`; `true` or `false` overrides it for this column. */

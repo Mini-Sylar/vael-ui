@@ -364,3 +364,17 @@ test("a parent's new value shows in the field, but not while someone is typing i
   await screen.rerender({ modelValue: 30 })
   expect(input.value).toBe('12')
 })
+
+test('#increment and #decrement draw the stepper icons, in both layouts', async () => {
+  for (const stepperPosition of ['end', 'split'] as const) {
+    const screen = await render(InputNumber, {
+      props: { modelValue: 1, stepperPosition },
+      slots: { increment: () => h('b', 'more'), decrement: () => h('b', 'less') },
+    })
+    const icon = (name: string) => screen.getByRole('button', { name }).element()
+    expect(icon('Increase').innerHTML).toContain('more')
+    expect(icon('Decrease').innerHTML).toContain('less')
+    expect(screen.container.querySelector('.ui-input-number-stepper svg')).toBeNull()
+    await screen.unmount()
+  }
+})

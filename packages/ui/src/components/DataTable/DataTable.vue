@@ -179,6 +179,7 @@ import ColumnImpl from '../Column.vue'
 import { radioGroupKey } from '../RadioGroup/radioGroupTypes'
 import { provideDataTableContext } from '../../composables/useDataTableContext'
 import type { RegisteredColumn } from '../../composables/useDataTableContext'
+import type { ScrollAlign } from '../../composables/useVirtualizer'
 import { useLazyVirtualizer } from '../../composables/lazyVirtualizer'
 import { loadColumnFollow, useLazySortable } from '../../composables/useLazySortable'
 import type { SortableDropDetails } from '../../composables/useSortable'
@@ -655,6 +656,21 @@ async function focusRowEntry(entryIndex: number) {
   if (virtualizeActive.value) virtualizer.scrollToIndex(entryIndex)
   await nextTick()
   findRowElement(entry.key)?.focus()
+}
+async function scrollToRow(rowKey: string | number, align: ScrollAlign = 'nearest') {
+  const key = String(rowKey)
+  if (props.rows && !props.lazy) {
+    const at = sortedData.value.findIndex((row) => String(getRowKey(row)) === key)
+    if (at !== -1) page.value = Math.floor(at / props.rows) + 1
+  }
+  const index = tableRowEntries.value.findIndex((entry) => entry.key === key)
+  if (index === -1) return
+  // Tab goes on from here.
+  focusedRowKey.value = key
+  if (virtualizeActive.value) virtualizer.scrollToIndex(index, align)
+  await nextTick()
+  // Nothing is left to do inside a virtual table; this brings the table itself into view.
+  findRowElement(key)?.scrollIntoView({ block: virtualizeActive.value ? 'nearest' : align })
 }
 /** How many rows PageUp and PageDown move: what's in view, less one to keep your place. */
 function rowsInView(rowEl: EventTarget | null): number {
@@ -1570,5 +1586,11 @@ defineExpose({
   el: root,
   /** The hover and keyboard highlight, sliding between body rows. With `motion: false` it moves at once, for your own animation. */
   highlightEl: hoverEl,
+  /**
+   * Scrolls to the row with this key, turning to its page first. `align` is where it lands:
+   * `'nearest'` (the default) moves only as far as it must. A `lazy` table only knows the page in
+   * `data`.
+   */
+  scrollToRow,
 })
 </script>

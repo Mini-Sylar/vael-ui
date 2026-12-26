@@ -45,9 +45,11 @@
         @pointerup="onStepperUp"
         @pointerleave="onStepperUp"
       >
-        <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true" fill="none">
-          <path d="M2 5h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-        </svg>
+        <slot name="decrement">
+          <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true" fill="none">
+            <path d="M2 5h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          </svg>
+        </slot>
       </button>
     </template>
     <template v-if="$slots.display || animated" #display="displayProps">
@@ -81,15 +83,17 @@
           @pointerup="onStepperUp"
           @pointerleave="onStepperUp"
         >
-          <svg viewBox="0 0 12 10" width="10" height="8" aria-hidden="true" fill="none">
-            <path
-              d="M2 7l4-4 4 4"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
+          <slot name="increment">
+            <svg viewBox="0 0 12 10" width="10" height="8" aria-hidden="true" fill="none">
+              <path
+                d="M2 7l4-4 4 4"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </slot>
         </button>
         <button
           type="button"
@@ -104,15 +108,17 @@
           @pointerup="onStepperUp"
           @pointerleave="onStepperUp"
         >
-          <svg viewBox="0 0 12 10" width="10" height="8" aria-hidden="true" fill="none">
-            <path
-              d="M2 3l4 4 4-4"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
+          <slot name="decrement">
+            <svg viewBox="0 0 12 10" width="10" height="8" aria-hidden="true" fill="none">
+              <path
+                d="M2 3l4 4 4-4"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </slot>
         </button>
       </span>
       <button
@@ -129,9 +135,16 @@
         @pointerup="onStepperUp"
         @pointerleave="onStepperUp"
       >
-        <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true" fill="none">
-          <path d="M5 2v6M2 5h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-        </svg>
+        <slot name="increment">
+          <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true" fill="none">
+            <path
+              d="M5 2v6M2 5h6"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+            />
+          </svg>
+        </slot>
       </button>
     </template>
   </Input>
@@ -300,6 +313,10 @@ defineSlots<{
    * rolling digits of `animated`. `value` is the formatted text.
    */
   display(props: { value: string; placeholder: string; focused: boolean }): unknown
+  /** The icon in the button that adds a step, in place of the chevron, or the plus with `'split'`. */
+  increment(): unknown
+  /** The icon in the button that takes a step away, in place of the chevron, or the minus with `'split'`. */
+  decrement(): unknown
 }>()
 
 const numberFormat = useNumberFormat({

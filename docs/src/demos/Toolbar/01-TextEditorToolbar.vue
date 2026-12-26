@@ -19,7 +19,7 @@
         <Button size="sm" variant="ghost" icon v-model:pressed="underline" aria-label="Underline">
           <PhTextUnderline weight="bold" />
         </Button>
-        <span class="ui-toolbar-separator" role="separator" />
+        <Separator orientation="vertical" />
         <Menu :items="alignItems" @select="onAlignSelect">
           <template #trigger>
             <Button size="sm" variant="ghost" icon :aria-label="`Align: ${alignLabel}`">
@@ -37,7 +37,7 @@
 
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
-import { Button, Toolbar, Menu } from 'vael-ui'
+import { Button, Menu, Separator, Toolbar } from 'vael-ui'
 import type { MenuItemData } from 'vael-ui'
 import {
   PhTextAlignCenter,

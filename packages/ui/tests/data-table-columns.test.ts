@@ -322,3 +322,28 @@ test('DataTable: a fill column takes what is left and ends a long value in an el
   const cell = table.querySelector<HTMLElement>('td')!
   expect(getComputedStyle(cell).textOverflow).toBe('ellipsis')
 })
+
+test('DataTable: a fill column with a minWidth stops there, and the table scrolls', async () => {
+  const DataTable = (await import('../src/components/DataTable/DataTable.vue')).default
+  const screen = await render(() =>
+    h('div', { style: 'inline-size: 260px' }, [
+      h(
+        DataTable as never,
+        { data: [{ id: 1, name: 'Alex Morgan', role: 'Admin', team: 'Design' }], rowKey: 'id' },
+        {
+          columns: ({ Column }: { Column: unknown }) => [
+            h(Column as never, { field: 'name', fill: true, minWidth: '10rem' }),
+            h(Column as never, { field: 'role', width: 120 }),
+            h(Column as never, { field: 'team', width: 120 }),
+          ],
+        },
+      ),
+    ]),
+  )
+  const cell = await vi.waitFor(() => {
+    const el = screen.container.querySelector<HTMLElement>('td')
+    expect(el).toBeTruthy()
+    return el!
+  })
+  expect(cell.offsetWidth).toBe(160)
+})

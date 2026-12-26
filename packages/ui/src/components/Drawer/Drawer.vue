@@ -126,6 +126,7 @@ const themedUi = useThemedUi(
 const cx = useClassMerge()
 // Its own classes on Dialog's parts, so a theme's `drawer` reaches them and not a dialog's.
 const dialogUi = computed(() => ({
+  root: resolveUiPart(cx, themedUi()?.root, 'ui-drawer'),
   overlay: resolveUiPart(cx, themedUi()?.overlay, 'ui-drawer-overlay'),
   panel: resolveUiPart(cx, themedUi()?.panel, 'ui-drawer-panel'),
   header: resolveUiPart(cx, themedUi()?.header, 'ui-drawer-header'),

@@ -108,7 +108,12 @@
             @blur="onTriggerBlur"
           >
             <span ref="valueEl" :class="uiParts.value.class" :style="uiParts.value.style">
-              <slot name="value" :selected="selectedForSlot" :path="pathForSlot">
+              <slot
+                name="value"
+                :selected="selectedForSlot"
+                :path="pathForSlot"
+                :path-items="pathItemsForSlot"
+              >
                 <!-- The placeholder is the same text element, so the first choice crossfades in too. -->
                 <template v-if="!multiple">
                   <component
@@ -377,7 +382,7 @@ import {
   searchLeaves,
   textMatcher,
 } from '../../composables/cascadePaths'
-import type { CascadeEntry } from '../../composables/cascadePaths'
+import type { CascadeEntry, CascadeRow } from '../../composables/cascadePaths'
 import { useEasedHeight } from '../../composables/useEasedHeight'
 import type { MenuAlign, MenuItemData, MenuSide } from '../Menu/Menu.vue'
 import type { PopoverOpenChangeDetails } from '../../composables/usePopover'
@@ -611,10 +616,13 @@ defineSlots<{
   start(): unknown
   /** Content before the built-in clear button and chevron. */
   end(): unknown
-  /** Custom trigger content; receives the selected leaf and its path, or arrays of both. */
+  /** Custom trigger content. `path` is the values from the root to the selected leaf, and
+   * `pathItems` the items themselves, for a breadcrumb of their labels. With `multiple`, each
+   * prop is an array with one entry per selection. */
   value(props: {
     selected: V extends unknown[] ? T[] : T | null
     path: V extends unknown[] ? CascadeSelectPath[] : CascadeSelectPath
+    pathItems: V extends unknown[] ? T[][] : T[]
   }): unknown
   /** Content above the row list, forwarded to the underlying Menu's `#header`. */
   header(): unknown
@@ -627,11 +635,6 @@ defineSlots<{
   footer(): unknown
 }>()
 
-interface LeafMatch {
-  item: CascadeSelectItem
-  path: CascadeSelectPath
-}
-
 const selectedValues = computed<(string | number)[]>(() => {
   const value = model.value
   if (props.multiple) return Array.isArray(value) ? value : []
@@ -640,7 +643,9 @@ const selectedValues = computed<(string | number)[]>(() => {
 const selectedSet = computed(() => new Set(selectedValues.value))
 
 // Derive from model + tree at render time, not capture at selection; handles programmatic resets.
-const selectedMatches = computed<LeafMatch[]>(() => findLeaves(props.items, selectedSet.value))
+const selectedMatches = computed(() =>
+  findLeaves<CascadeSelectItem>(props.items, selectedSet.value),
+)
 const selectedItem = computed(() =>
   props.multiple ? null : ((selectedMatches.value[0]?.item as T | undefined) ?? null),
 )
@@ -660,6 +665,10 @@ const pathForSlot = computed(
       ? selectedMatches.value.map((match) => match.path)
       : selectedPath.value) as V extends unknown[] ? CascadeSelectPath[] : CascadeSelectPath,
 )
+const pathItemsForSlot = computed(() => {
+  const paths = selectedMatches.value.map((match) => [...match.ancestors, match.item])
+  return (props.multiple ? paths : (paths[0] ?? [])) as V extends unknown[] ? T[][] : T[]
+})
 const displayLabel = computed(() =>
   selectedMatches.value.map((match) => match.item.label).join(', '),
 )
@@ -688,10 +697,7 @@ const selectedCountLabel = computed(() =>
 )
 
 // Rebuilt each render: maps synthetic Menu keys back to their node, path and ancestors.
-interface MenuNode extends LeafMatch {
-  ancestors: CascadeSelectItem[]
-}
-const nodeByKey = new Map<string, MenuNode>()
+const nodeByKey = new Map<string, CascadeRow<CascadeSelectItem>>()
 let nodeSeq = 0
 
 // Rows on a selected path get `data-cascade-selected`.
@@ -725,7 +731,7 @@ function matcher(): (item: CascadeSelectItem, ancestors: CascadeSelectItem[]) =>
   }
   return textMatcher(q)
 }
-function searchResults(): MenuNode[] {
+function searchResults(): CascadeRow<CascadeSelectItem>[] {
   return searchLeaves(props.items, matcher())
 }
 

@@ -14,12 +14,12 @@
         v-if="forceMount || open"
         v-show="open"
         ref="root"
-        class="ui-dialog"
         :class="[
+          uiParts.root.class,
           `ui-dialog--${position}`,
           { 'ui-dialog--open': open, 'ui-dialog--edge': isEdgePanel },
         ]"
-        :style="rootStyle"
+        :style="[rootStyle, uiParts.root.style]"
         :data-ui-theme="themeScope"
         :data-state="isClosing ? 'closing' : 'open'"
         :data-maximized="maximized"
@@ -523,6 +523,7 @@ const motion = useComponentMotion({
     const panel = panelEl.value
     const inner = (name: string) => panel?.querySelector(`.ui-dialog-${name}`) ?? null
     return {
+      root: rootEl.value,
       panel,
       overlay: overlayEl.value,
       header: inner('header'),
@@ -670,6 +671,7 @@ async function toggleMaximize() {
 const uiParts = computed(() => {
   const ui = themedUi()
   return {
+    root: resolveUiPart(cx, ui?.root, 'ui-dialog'),
     overlay: resolveUiPart(cx, ui?.overlay, 'ui-dialog-overlay'),
     header: resolveUiPart(cx, ui?.header, 'ui-dialog-header'),
     title: resolveUiPart(cx, ui?.title, 'ui-dialog-title'),

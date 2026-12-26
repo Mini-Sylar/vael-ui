@@ -364,7 +364,7 @@ export function createRunner(host: RunnerHost): Runner {
     if (reverse) {
       // What's inside the panel (its title, body, footer) closes before it, last first, as the
       // targets do; then the panel and what's around it.
-      const outer = new Set([host.mainPart, 'overlay', 'positioner'])
+      const outer = new Set([host.mainPart, 'root', 'overlay', 'positioner'])
       const inner = all.filter((part) => !outer.has(part) && leaveOf(part)).reverse()
       // Reopened meanwhile: the stages still to come would fade out what's coming back in.
       await content()

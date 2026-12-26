@@ -3,7 +3,7 @@ import '../src/style.css'
 import { userEvent } from 'vitest/browser'
 import { afterEach, expect, test } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { h, nextTick } from 'vue'
+import { h, nextTick, shallowRef } from 'vue'
 import Select from '../src/components/Select/Select.vue'
 import CascadeSelect from '../src/components/CascadeSelect/CascadeSelect.vue'
 import TreeSelect from '../src/components/TreeSelect/TreeSelect.vue'
@@ -16,6 +16,9 @@ import Tour from '../src/components/Tour/Tour.vue'
 import FileUpload from '../src/components/FileUpload/FileUpload.vue'
 import Progress from '../src/components/Progress/Progress.vue'
 import Timeline from '../src/components/Timeline/Timeline.vue'
+import Dialog from '../src/components/Dialog/Dialog.vue'
+import Drawer from '../src/components/Drawer/Drawer.vue'
+import BottomSheet from '../src/components/BottomSheet/BottomSheet.vue'
 import Dock from '../src/components/Dock/Dock.vue'
 import Rating from '../src/components/Rating/Rating.vue'
 import Menu from '../src/components/Menu/Menu.vue'
@@ -438,4 +441,44 @@ test('a theme styles a ContextMenu’s rows, and their disabled state, apart fro
   await expect.poll(() => color('Pinned')).toBe('rgb(1, 2, 3)')
   await expect.poll(() => color('Old')).toBe('rgb(4, 5, 6)')
   expect(color('Plain')).not.toBe('rgb(1, 2, 3)')
+})
+
+test('Dialog, Drawer, BottomSheet: root, whose padding is the room around the panel', async () => {
+  for (const [component, extra] of [
+    [Dialog, ''],
+    [Drawer, 'ui-drawer'],
+    [BottomSheet, 'ui-bottom-sheet'],
+  ] as const) {
+    const padding = {
+      root: { class: 'x-root', style: { outlineColor: 'red', paddingTop: '77px' } },
+    }
+    render(() => h(component as never, { open: true, title: 'Hello', ui: padding }))
+    await expectParts(['root'], { root: 'ui-dialog' })
+    const root = document.querySelector<HTMLElement>('.x-root')!
+    if (extra) expect(root.classList.contains(extra)).toBe(true)
+    expect(root.classList.contains('ui-dialog--open')).toBe(true)
+    expect(getComputedStyle(root).paddingTop).toBe('77px')
+    document.body.innerHTML = ''
+  }
+})
+
+test('Dialog: motion.initial.root moves the box, in and out', async () => {
+  const open = shallowRef(false)
+  render(
+    () =>
+      h(Dialog as never, {
+        open: open.value,
+        title: 'Hello',
+        motion: { initial: { root: { opacity: 0 } }, exitOrder: 'reverse', duration: 400 },
+      }),
+    { global: { stubs: { transition: false } } },
+  )
+  const moving = () => !!document.querySelector('.ui-dialog')?.getAnimations().length
+  await nextTick()
+  open.value = true
+  await expect.poll(moving, { interval: 10 }).toBe(true)
+  await expect.poll(moving).toBe(false)
+  open.value = false
+  await expect.poll(moving, { interval: 10 }).toBe(true)
+  await expect.poll(() => document.querySelector('.ui-dialog')).toBeNull()
 })

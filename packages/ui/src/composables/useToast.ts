@@ -1,4 +1,4 @@
-import { getCurrentScope, markRaw, onScopeDispose, reactive, readonly } from 'vue'
+import { getCurrentScope, onScopeDispose, shallowReactive } from 'vue'
 import type { Component } from 'vue'
 import { isClient } from '@vueuse/core'
 
@@ -38,6 +38,15 @@ export interface ToastOptions {
    * ```
    */
   toaster?: string
+  /**
+   * Anything of yours for the Toaster's default slot to draw, such as a picture or a progress
+   * ref. It arrives as `entry.data`, the same object you passed.
+   * @example
+   * ```ts
+   * toast('Photo added', { data: { src: '/beach.jpg' } })
+   * ```
+   */
+  data?: unknown
 }
 
 export interface ToastEntry {
@@ -51,6 +60,8 @@ export interface ToastEntry {
   pinned: boolean
   /** The `name` of the `<Toaster>` this toast shows in, or `undefined` for the unnamed one. */
   toaster?: string
+  /** What you passed as `data`. */
+  data?: unknown
 }
 
 interface InternalEntry extends ToastEntry {
@@ -72,7 +83,8 @@ const holders = new Map<string | undefined, number>()
 function queueOf(toaster: string | undefined) {
   let queue = queues.get(toaster)
   if (!queue) {
-    queue = reactive<InternalEntry[]>([])
+    // Shallow, like each entry: an icon or your `data` stays the object you passed.
+    queue = shallowReactive<InternalEntry[]>([])
     queues.set(toaster, queue)
   }
   return queue
@@ -125,8 +137,6 @@ function pushToast(
   const stays = variant === 'loading' || options.action !== undefined
   const duration = options.duration ?? (stays ? Infinity : 4000)
   const queue = queueOf(options.toaster)
-  // The queue is deeply reactive; a component must not be.
-  const icon = options.icon && markRaw(options.icon)
   const found = options.id === undefined ? undefined : findEntry(options.id)
   if (found) {
     // Same id: update the toast where it is, so it doesn't jump in the stack.
@@ -143,32 +153,34 @@ function pushToast(
       title,
       description: options.description,
       variant,
-      icon,
+      icon: options.icon,
       duration,
       action: options.action,
       pinned: options.pinned ?? false,
       toaster: options.toaster,
+      data: options.data,
       remaining: duration,
     })
     scheduleTimer(existing)
     return existing.id
   }
   const id = options.id ?? nextId++
-  const entry: InternalEntry = {
+  const entry = shallowReactive<InternalEntry>({
     id,
     title,
     description: options.description,
     variant,
-    icon,
+    icon: options.icon,
     duration,
     action: options.action,
     pinned: options.pinned ?? false,
     toaster: options.toaster,
+    data: options.data,
     remaining: duration,
     waiting: false,
     timer: null,
     segmentStartedAt: 0,
-  }
+  })
   queue.push(entry)
   scheduleTimer(entry)
   return id
@@ -289,7 +301,7 @@ export function useToastQueue(toaster?: string) {
     holders.set(toaster, Infinity)
   }
   return {
-    toasts: readonly(queue) as readonly Readonly<ToastEntry>[],
+    toasts: queue as readonly Readonly<ToastEntry>[],
     /** Dismisses one of this queue's toasts, or all of them when you omit `id`. */
     dismiss: (id?: ToastId) =>
       id === undefined ? clearQueue(queue, toaster) : removeFrom(queue, id),

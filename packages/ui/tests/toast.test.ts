@@ -1,5 +1,6 @@
 /** Pure composable-level behavior — queue mutation, variants, promise flow. */
 import { beforeEach, expect, expectTypeOf, test, vi } from 'vitest'
+import { nextTick, shallowRef, watchEffect } from 'vue'
 import { toast, useToastQueue } from '../src/composables/useToast'
 
 const { dismiss: dismissAll } = useToastQueue()
@@ -234,4 +235,34 @@ test('toasts with an action stay by default; errors time out; an explicit durati
   expect(duration(toast.error('Failed', { duration: Infinity }))).toBe(Infinity)
   expect(duration(toast.success('Saved'))).toBe(4000)
   dismiss()
+})
+
+test('data arrives as the object you passed, and an update replaces it', async () => {
+  const { toasts } = useToastQueue()
+  const photo = { src: '/beach.jpg', progress: shallowRef(0) }
+  toast('Uploading', { id: 'photo', data: photo })
+  const entry = toasts.find((t) => t.id === 'photo')!
+  expect(entry.data).toBe(photo)
+
+  const seen = vi.fn()
+  const stop = watchEffect(() => seen(entry.title, entry.data))
+  const done = { src: '/beach-large.jpg' }
+  toast('Uploaded', { id: 'photo', data: done })
+  await nextTick()
+  expect(seen).toHaveBeenLastCalledWith('Uploaded', done)
+  stop()
+
+  await toast.promise(
+    Promise.resolve(),
+    {
+      loading: 'Saving…',
+      success: 'Saved',
+      error: 'Failed',
+    },
+    { id: 'save', data: photo },
+  )
+  await nextTick()
+  const saved = toasts.find((t) => t.id === 'save')!
+  expect(saved.title).toBe('Saved')
+  expect(saved.data).toBe(photo)
 })
