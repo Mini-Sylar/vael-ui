@@ -267,8 +267,14 @@ export function playValues(el: Element, values: MotionValues, options: PlayOptio
     const { moves, fades } = splitFrame(group.frame)
     const live = splitFrame(current[i]!)
     // Back to its own style; a clip it doesn't have rests at no inset, as `none` can't be reached.
-    const rest = (frame: Keyframe): Keyframe =>
-      'clipPath' in frame && style.clipPath === 'none' ? { clipPath: NO_CLIP } : {}
+    // A size rests at its measured one, as `auto` can't either (autoSize.ts does the same).
+    const rest = (frame: Keyframe): Keyframe => {
+      const end: Keyframe = {}
+      for (const key of ['width', 'height', 'inlineSize', 'blockSize'] as const)
+        if (key in frame) end[key] = style[key]
+      if ('clipPath' in frame && style.clipPath === 'none') end.clipPath = NO_CLIP
+      return end
+    }
     const frames = (frame: Keyframe, from: Keyframe) => {
       const start = interrupted || out ? from : frame
       return out ? [start, frame] : [start, rest(frame)]

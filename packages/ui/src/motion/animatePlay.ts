@@ -1,6 +1,7 @@
 // `animate()` playing on one element, loaded on first use: from where it is to your values (or
 // through your keyframes), on the app's spring, and left there as inline style, as GSAP and
 // motion do. A new call stops only the values it names, from wherever they are.
+import { throughAuto } from './autoSize'
 import { smooth, wipe } from './smooth'
 import { holdPseudo, restPseudo } from './pseudoHold'
 import { prefersReducedMotion } from '../composables/dom'
@@ -368,13 +369,22 @@ export function playOn(
       const repeats = repeating(steps, duration, own)
       wipe([[el, frames[0]!]])
       const run = smooth(
-        el.animate(repeats?.frames ?? (pair ? frames.map(({ easing: _, ...s }) => s) : frames), {
-          duration: repeats?.duration ?? duration,
-          easing: pair && !repeats ? easing : 'linear',
-          delay: delay + group.delay * 1000,
-          fill: 'both',
-          ...(repeats ?? repeatOf(own)),
-        }),
+        el.animate(
+          repeats?.frames ??
+            (pair
+              ? throughAuto(
+                  el,
+                  frames.map(({ easing: _, ...s }) => s),
+                )
+              : frames),
+          {
+            duration: repeats?.duration ?? duration,
+            easing: pair && !repeats ? easing : 'linear',
+            delay: delay + group.delay * 1000,
+            fill: 'both',
+            ...(repeats ?? repeatOf(own)),
+          },
+        ),
       )
       // Else the browser drops a finished run that a later one covers, even an added one.
       run.persist()

@@ -2,6 +2,7 @@
 // while it's on; plain values held while it's on. Never writes `transition`, so the component's own transitions keep working underneath.
 // Loaded only when a component's states are customised (useStateMotion), with the listeners for
 // hover, press and focus.
+import { SIZE, sizesOf, throughAuto } from './autoSize'
 import { smooth } from './smooth'
 import { cssDuration, cssEasing } from './ease'
 import { effectScope, onScopeDispose, shallowReactive, shallowRef, watch } from 'vue'
@@ -194,10 +195,11 @@ export function createStatePlayer() {
       delay: number,
       fade: boolean,
       instant = !!frame.instant,
+      stays = fill,
     ) => {
       if (still && !instant) {
         const moves = keys.filter((key) => !keptReduced(key))
-        play(moves, timing, 0, fade, true)
+        play(moves, timing, 0, fade, true, stays)
         keys = keys.filter((key) => keptReduced(key))
       }
       const start: Keyframe = {}
@@ -205,15 +207,18 @@ export function createStatePlayer() {
       for (const key of keys) {
         start[key] = from[key]
         if (key in target) end[key] = target[key]
+        // Back to its own size, as measured now: `auto` can't be eased to.
+        else if (SIZE.test(key)) Object.assign(end, sizesOf(style, { [key]: '' }))
       }
       if (!keys.length) return
       const { easing, duration } = resolveTiming(el, timing, frame.spring)
-      const run = animateOn(at, instant ? [end, end] : [start, end], {
+      const frames = instant ? [end, end] : at === el ? throughAuto(el, [start, end]) : [start, end]
+      const run = animateOn(at, frames, {
         id: STATE_ID,
         duration: instant ? 1 : fade ? Math.min(duration, FADE_CAP) : duration,
         easing: fade ? EASE_OUT : easing,
         delay: instant ? 0 : delay * 1000,
-        fill,
+        fill: stays,
       })
       // A state's keyframes held on top would have the browser drop it as replaced.
       run.persist()
@@ -227,6 +232,10 @@ export function createStatePlayer() {
       own.forEach((key) => shared.delete(key))
       play(own, group.timing ?? frame.timing, group.delay, false)
     }
+    // A size going back to the element's own lets go once there, so it follows its content again.
+    const back = keys.filter((key) => !(key in target) && SIZE.test(key))
+    back.forEach((key) => shared.delete(key))
+    play(back, frame.timing, 0, false, undefined, 'backwards')
     const { moves, fades } = splitFrame(Object.fromEntries([...shared].map((key) => [key, ''])))
     // Movement rides the spring; fades ease, capped, so nothing bounces see-through.
     play(Object.keys(moves), frame.timing, 0, false)
