@@ -116,10 +116,13 @@
   /* The hit area sits on the inner layer, so the root's ::after stays free for a theme. */
   .ui-button--icon .ui-button-inner {
     position: relative;
+    isolation: isolate;
   }
   .ui-button--icon .ui-button-inner::after {
     content: '';
     position: absolute;
+    /* Under the icon, so a tooltip on the icon itself gets the pointer. */
+    z-index: -1;
     /* 2.5rem across at least, and centred: by its insets, as a transform costs memory at rest. */
     inset: min(0px, (100% - 2.5rem) / 2);
   }

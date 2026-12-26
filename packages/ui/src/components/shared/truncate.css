@@ -23,6 +23,8 @@
   /* Middle: the text keeps its end ellipsis and leaves room for the tail, drawn after it. */
   [data-ui-truncate-tail] {
     position: relative;
+    /* The tail's room comes out of the width you gave it. */
+    box-sizing: border-box;
     padding-inline-end: var(--ui-truncate-tail-width);
   }
   /* Empty alt text: a screen reader reads the element's own text once, in full. */

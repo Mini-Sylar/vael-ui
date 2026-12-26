@@ -330,3 +330,43 @@ test('Tab from a cell passes over the controls in other cells and leaves the tab
   before.remove()
   after.remove()
 })
+
+test('PageDown and PageUp move by the rows in view, in a grid of cells and in one of rows', async () => {
+  const { container, rerender } = await renderGrid({ scrollHeight: '110px' })
+  cell(container, 1, 1).focus()
+  await press('{PageDown}')
+  const reached = Number(document.activeElement!.parentElement!.dataset.rowKey)
+  expect(reached).toBeGreaterThan(1)
+  expect(document.activeElement).toBe(cell(container, reached, 1))
+  await press('{PageDown}{PageDown}')
+  expect(document.activeElement).toBe(cell(container, 3, 1))
+  await press('{PageUp}{PageUp}{PageUp}')
+  expect(document.activeElement).toBe(cell(container, 1, 1))
+  await rerender({ scrollHeight: undefined })
+})
+
+test('PageDown moves the focus between selectable rows', async () => {
+  const rows = Array.from({ length: 100 }, (_, id) => ({ id, name: `Row ${id}` }))
+  const { container } = await render(DataTable, {
+    props: {
+      data: rows,
+      rowKey: 'id',
+      selectable: true,
+      selectionMode: 'row',
+      scrollHeight: '300px',
+      virtualize: true,
+    },
+    slots: { columns: ({ Column }: any) => h(Column, { field: 'name', label: 'Name' }) },
+  })
+  const at = () => Number((document.activeElement as HTMLElement).dataset.rowKey)
+  await vi.waitFor(() => expect(container.querySelector('[data-row-key="0"]')).not.toBeNull())
+  container.querySelector<HTMLElement>('[data-row-key="0"]')!.focus()
+  await press('{PageDown}')
+  await vi.waitFor(() => expect(at()).toBeGreaterThan(2))
+  const page = at()
+  expect(page).toBeLessThan(12)
+  await press('{PageDown}')
+  await vi.waitFor(() => expect(at()).toBe(page * 2))
+  await press('{PageUp}{PageUp}')
+  await vi.waitFor(() => expect(at()).toBe(0))
+})

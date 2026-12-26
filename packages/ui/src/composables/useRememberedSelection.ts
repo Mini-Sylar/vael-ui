@@ -6,11 +6,13 @@ type Value = string | number | null
 /**
  * The selected items: from `options` when they're in it, else as they were when last seen there.
  * A remote search replaces `items` with each response, and a choice missing from it keeps its label
- * and chip instead of reading as cleared. A value that was never in `options` stays unresolved.
+ * and chip instead of reading as cleared. A value that was never in `options` stays unresolved,
+ * unless `unlisted` makes an item of it.
  */
 export function useRememberedSelection<T extends { value: Value }>(
   options: () => readonly T[],
   selected: () => ReadonlySet<Value>,
+  unlisted?: (value: Value) => T | undefined,
 ): ComputedRef<T[]> {
   const seen = new Map<Value, T>()
   // Remembers on every change, read or not: a single Combobox only asks once the item is gone.
@@ -30,8 +32,9 @@ export function useRememberedSelection<T extends { value: Value }>(
     const shown = new Set(found.map((item) => item.value))
     const kept: T[] = []
     for (const value of values) {
-      const item = seen.get(value)
-      if (item && !shown.has(value)) kept.push(item)
+      if (shown.has(value)) continue
+      const item = seen.get(value) ?? unlisted?.(value)
+      if (item) kept.push(item)
     }
     return kept.length ? [...found, ...kept] : found
   })

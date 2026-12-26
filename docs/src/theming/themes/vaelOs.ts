@@ -201,7 +201,7 @@ export const vaelOs = defineTheme({
     thumb: { background: '#ffffff', boxShadow: '0 1px 3px rgb(0 0 0 / 0.25)' },
   },
   slider: {
-    track: { background: 'var(--fill-hover)', blockSize: '4px', borderRadius: '999px' },
+    track: { background: 'var(--fill-hover)', borderRadius: '999px' },
     fill: { background: signal, borderRadius: '999px' },
     thumb: {
       inlineSize: '18px',

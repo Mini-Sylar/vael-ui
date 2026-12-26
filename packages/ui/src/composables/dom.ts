@@ -14,7 +14,8 @@ export const inBatches = (start: number, end: number, total: number) => ({
   end: Math.min(total, Math.ceil(end / ROW_BATCH) * ROW_BATCH),
 })
 
-export type DOMTarget = HTMLElement | string | null
+/** An element, a component that exposes `el` (every vael-ui component with a root), or a selector. */
+export type DOMTarget = HTMLElement | { el: HTMLElement | null } | string | null
 
 /**
  * What a DOM-element option should accept instead of a plain `Ref<T>` — every consumer here only
@@ -40,7 +41,7 @@ export function resolveDOMTarget(target: DOMTarget | undefined): HTMLElement | n
       return null
     }
   }
-  return target
+  return 'nodeType' in target ? target : elementOf(target)
 }
 
 function hasZeroRect(el: HTMLElement): boolean {
@@ -83,7 +84,7 @@ export interface UseDOMTargetReturn {
 }
 
 /**
- * Normalises any `DOMTarget` — element, ref, `useTemplateRef`, getter, or selector —
+ * Normalises any `DOMTarget` — element, component ref, ref, `useTemplateRef`, getter, or selector —
  * into a plain element ref.
  *
  * This is the only place selectors are understood. The primitives downstream

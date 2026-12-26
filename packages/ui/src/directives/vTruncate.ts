@@ -74,6 +74,8 @@ interface State {
   size?: { width: number; height: number }
   /** The tail and its width as last set, to put back if a style binding wipes them. */
   tail?: Tail
+  /** The text reads the other way from the page, and has its own `dir` while it's cut. */
+  turned?: boolean
   off: () => void
 }
 
@@ -334,9 +336,33 @@ function writeTail(el: HTMLElement, tail: Tail) {
   el.style.setProperty('--ui-truncate-shift', tail.shift)
   writeLine(el, tail.line)
 }
+// Which way text reads: by its first letter, as `dir="auto"` decides.
+const RTL =
+  /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Adlam}]/u
+const readsRtl = (text: string) => {
+  const letter = /\p{L}/u.exec(text)?.[0]
+  return letter === undefined ? undefined : RTL.test(letter)
+}
+// A name that reads the other way from the page is cut at its own end: `Report….pdf` in an Arabic
+// page too, where the page's direction would cut its start. Only while it's cut: whole, it stays put.
+function turn(state: State, text: string) {
+  const el = state.text
+  if (!state.turned && el.hasAttribute('dir')) return
+  const reads = readsRtl(text)
+  const page = getComputedStyle(state.turned ? (el.parentElement ?? el) : el).direction === 'rtl'
+  state.turned = reads !== undefined && reads !== page
+  if (state.turned) el.dir = reads ? 'rtl' : 'ltr'
+  else el.removeAttribute('dir')
+}
+function turnBack(state: State) {
+  if (!state.turned) return
+  state.turned = false
+  state.text.removeAttribute('dir')
+}
 function clearTail(state: State) {
   const el = state.text
   state.tail = undefined
+  turnBack(state)
   el.removeAttribute(TAIL)
   el.style.removeProperty('--ui-truncate-tail-width')
   el.style.removeProperty('--ui-truncate-shift')
@@ -350,6 +376,7 @@ function readTail(state: State): Read {
   const el = state.text
   const text = shownText(el)
   if (!state.middle || !text || !overflows(state)) return () => clearTail(state)
+  turn(state, text)
   const tail = truncateTail(text, state.options.tail)
   const style = getComputedStyle(el)
   const rtl = style.direction === 'rtl'
@@ -1046,6 +1073,7 @@ function stop(host: HTMLElement) {
   if (state.slide) cancelAnimationFrame(state.slide.frame)
   // Only a slide moves it: a write lays the page out, on every row a virtualized list lets go.
   if (state.slide) state.text.scrollLeft = 0
+  turnBack(state)
   for (const el of new Set([host, state.text])) {
     for (const name of ['', '-inline', '-tail', '-run'])
       el.removeAttribute(`data-ui-truncate${name}`)

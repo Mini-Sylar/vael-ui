@@ -6,6 +6,7 @@ import { h, shallowRef } from 'vue'
 import ComboboxFixture from './fixtures/ComboboxFixture.vue'
 import ComboboxFormFixture from './fixtures/ComboboxFormFixture.vue'
 import Combobox from '../src/components/Combobox/Combobox.vue'
+import Field from '../src/components/Field/Field.vue'
 
 beforeEach(() => {
   // Teleported positioners can outlive a fixture torn down mid-transition.
@@ -584,6 +585,12 @@ test('multiple + allowCustom: Enter on the Create row adds the raw text as a new
   await userEvent.keyboard('{Enter}')
   await expect.element(screen.getByTestId('model')).toHaveTextContent('["Elderberry"]')
   await expect.element(screen.getByTestId('open-state')).toHaveTextContent('open')
+
+  // `items` doesn't list it, and it still shows, and comes out like any other.
+  const chip = () => document.querySelector('.ui-combobox-chips .ui-chip')
+  expect(chip()?.textContent).toContain('Elderberry')
+  chip()!.querySelector('button')!.click()
+  await expect.element(screen.getByTestId('model')).toHaveTextContent('[]')
 })
 
 test('header and footer slots render around the listbox only when provided, with a live count in header', async () => {
@@ -835,4 +842,17 @@ test('a Combobox a Drawer focuses on open stays closed, so the first Escape clos
 
   await userEvent.keyboard('{Escape}')
   await vi.waitFor(() => expect(open.value).toBe(false))
+})
+
+test('multiple: with chips on several lines, the text stays inside the field in a grid form', async () => {
+  const items = ['Apple', 'Banana', 'Cherry', 'Cranberry'].map((label) => ({ label, value: label }))
+  await render(() =>
+    h('form', { style: 'display: grid; width: 230px' }, [
+      h(Field, { label: 'Fruit' }, () =>
+        h(Combobox as any, { items, multiple: true, modelValue: items.map((item) => item.value) }),
+      ),
+    ]),
+  )
+  const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
+  expect(box('.ui-input-el').bottom).toBeLessThanOrEqual(box('.ui-input').bottom)
 })

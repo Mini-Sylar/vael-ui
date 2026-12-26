@@ -13,6 +13,7 @@ import type { Align } from './useFloatingPosition'
 import { resolveDOMTarget, type DOMTarget } from './dom'
 
 export interface TourStep {
+  /** What the step points at: an element, a component's ref, or a selector. `null` centres the callout. */
   target: DOMTarget
   /** Steps sharing a group cluster together (for a "Section 2 of 3" progress UI), in first-seen order, even when they aren't adjacent in `steps`. */
   group?: string
@@ -20,6 +21,7 @@ export interface TourStep {
   description?: string
   side?: Side
   align?: Align
+  /** Space between the target and the callout, in pixels. Unset, 8, or clear of a wider spotlight. */
   sideOffset?: number
   alignOffset?: number
   spotlightPadding?: number

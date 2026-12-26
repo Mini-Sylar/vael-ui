@@ -104,7 +104,11 @@ export function useTextOverlay(
   // keeps no watcher. Its input's ref is set later in the same flush, so they wait for it.
   let stop: (() => void) | undefined
   let latest = 0
+  let tracked: unknown = null
   function track(el: unknown) {
+    // Vue calls a function ref on every render: starting over each time would render again, for ever.
+    if (el === tracked) return
+    tracked = el
     stop?.()
     stop = undefined
     const run = ++latest

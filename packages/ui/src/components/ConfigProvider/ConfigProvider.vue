@@ -1,10 +1,12 @@
 <template>
   <component :is="'style'" v-if="safeThemeCss" :data-ui-style="scopeId" :innerHTML="safeThemeCss" />
   <svg v-if="filters.length" width="0" height="0" aria-hidden="true" style="position: absolute">
+    <!-- sRGB, like CSS `blur()`: SVG's own default is linear, which shifts dark colours. -->
     <filter
       v-for="f in filters"
       :id="f.id"
       :key="f.id"
+      color-interpolation-filters="sRGB"
       x="-50%"
       y="-50%"
       width="200%"

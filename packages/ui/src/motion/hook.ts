@@ -13,6 +13,8 @@ export async function runHook(
   signal: AbortSignal,
   parts: Element[],
 ): Promise<void> {
+  // What was moving already isn't this hook's: a parent's own hook may be animating the same element.
+  const still = dev?.resting(parts)
   let result: MotionResult
   try {
     result = run()
@@ -38,27 +40,25 @@ export async function runHook(
     () => (stoppable?.kill ?? stoppable?.stop ?? stoppable?.cancel)?.call(stoppable),
     { once: true },
   )
-  let finished: Promise<void>
-  if (typeof Animation !== 'undefined' && result instanceof Animation)
-    finished = result.finished.then(
-      () => undefined,
-      () => undefined,
-    )
-  else if (result && typeof (result as { then?: unknown }).then === 'function')
-    finished = new Promise<void>((resolve) =>
-      (result as { then: (f: () => void, r: (e: unknown) => void) => unknown }).then(
+  // An animation's own promise rejects when it's cancelled, which is fine; a hook's says why.
+  const wait = (
+    typeof Animation !== 'undefined' && result instanceof Animation ? result.finished : result
+  ) as { then?: (f: () => void, r: (e: unknown) => void) => unknown } | undefined
+  const finished = new Promise<void>((resolve) => {
+    if (typeof wait?.then === 'function')
+      wait.then(
         () => resolve(),
         (error) => {
-          if (process.env.NODE_ENV !== 'production')
+          if (process.env.NODE_ENV !== 'production' && wait === result)
             motionWarn(`${name} ${phase}: the hook's promise rejected: ${String(error)}`)
           resolve()
         },
-      ),
-    )
-  else {
-    if (process.env.NODE_ENV !== 'production') dev?.warnUnreturned(name, phase, parts)
-    finished = Promise.resolve()
-  }
+      )
+    else {
+      if (still) dev?.warnUnreturned(name, phase, still)
+      resolve()
+    }
+  })
   let timer: ReturnType<typeof setTimeout> | undefined
   const cap = new Promise<void>((resolve) => {
     timer = setTimeout(() => {

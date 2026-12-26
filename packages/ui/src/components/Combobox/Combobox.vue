@@ -601,6 +601,9 @@ const chosen = useRememberedSelection(
           ? []
           : [model.value as string | number],
     ),
+  // Typed text that became a value has a chip too, or nobody could see it or take it out.
+  (value) =>
+    rawProps.multiple && rawProps.allowCustom ? ({ label: String(value), value } as T) : undefined,
 )
 // The chips, with `multiple` only.
 const visibleChips = perRender<T[]>(() =>

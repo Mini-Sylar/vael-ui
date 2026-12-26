@@ -3,7 +3,7 @@
     ref="spotlight"
     :target-el="targetEl"
     :active="shown"
-    :padding="currentStep?.spotlightPadding ?? spotlightPadding"
+    :padding="spotlightGap"
     :radius="currentStep?.spotlightRadius ?? spotlightRadius"
     :instant="isScrolling"
     :glide="!!props.motion"
@@ -26,7 +26,7 @@
     :trigger-el="targetEl"
     :side="currentStep?.side"
     :align="currentStep?.align"
-    :side-offset="currentStep?.sideOffset"
+    :side-offset="currentStep?.sideOffset ?? Math.max(8, spotlightGap + 4)"
     :align-offset="currentStep?.alignOffset"
     :close-on-esc="closeOnEsc"
     :close-on-outside="closeOnOverlay"
@@ -142,7 +142,7 @@ export type { TourStep, TourGroup, TourStepChangeDetails, TourEndDetails }
 export interface TourProps<T extends TourStep = TourStep> {
   /**
    * Steps to walk through, in order: `{ target, title, description }`, where `target` is the
-   * element (or a selector) the step points at. A step can also set its callout's `side`, `align`
+   * element (or a component's ref, or a selector) the step points at. A step can also set its callout's `side`, `align`
    * and spotlight, and a `group` for "Section 2 of 3".
    */
   steps: readonly T[]
@@ -388,6 +388,8 @@ watch(stepIndex, (value) => {
 const { el: targetEl, refresh: refreshTargetEl } = useDOMTarget(
   () => currentStep.value?.target ?? null,
 )
+
+const spotlightGap = computed(() => currentStep.value?.spotlightPadding ?? props.spotlightPadding)
 
 // A positioning context, or the spotlight's and positioner's coordinates resolve against another ancestor.
 const { el: container } = useDOMTarget(() => props.container ?? null, true, true)

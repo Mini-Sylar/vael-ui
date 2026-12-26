@@ -281,6 +281,13 @@
     .ui-calendar-hover {
     border-width: 0.125rem;
   }
+  /* A range's ends are solid. Picked under the pointer, one changes shape and would show it. */
+  .ui-calendar-body:has(
+      :is(.ui-calendar-cell--range-start, .ui-calendar-cell--range-end)[data-indicated]
+    )
+    .ui-calendar-hover {
+    visibility: hidden;
+  }
   .ui-calendar-cell--blank {
     visibility: hidden;
     pointer-events: none;

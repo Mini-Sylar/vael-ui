@@ -228,7 +228,7 @@ const rawProps = withDefaults(
       /**
        * Makes the body a grid you move through cell by cell, as a spreadsheet or a planner: one Tab
        * stop (Tab from a cell leaves the grid), the arrow keys go between cells, Home and End to the row's ends (with Ctrl, the first
-       * and last cell), Enter or F2 into the cell's own controls, and Escape from them back to the
+       * and last cell), PageUp and PageDown by what's in view, Enter or F2 into the cell's own controls, and Escape from them back to the
        * cell. For a table whose cells hold controls of their own (a list to drag, a picker). Mark
        * the column that names each row `row-header`. With `selectionMode: 'row'`, rows are no
        * longer Tab stops of their own. @default false
@@ -656,6 +656,12 @@ async function focusRowEntry(entryIndex: number) {
   await nextTick()
   findRowElement(entry.key)?.focus()
 }
+/** How many rows PageUp and PageDown move: what's in view, less one to keep your place. */
+function rowsInView(rowEl: EventTarget | null): number {
+  const body = bodyScrollEl.value
+  const view = body && body.scrollHeight > body.clientHeight ? body.clientHeight : innerHeight
+  return Math.max(1, Math.floor(view / ((rowEl as HTMLElement | null)?.offsetHeight || 40)) - 1)
+}
 function onRowFocus(row: T, event: FocusEvent) {
   if (event.target === event.currentTarget) focusedRowKey.value = String(getRowKey(row))
 }
@@ -676,6 +682,12 @@ function onRowKeydown(row: T, event: KeyboardEvent) {
       break
     case 'ArrowUp':
       target = rowIndices[Math.max(position - 1, 0)]
+      break
+    case 'PageDown':
+      target = rowIndices[Math.min(position + rowsInView(event.target), rowIndices.length - 1)]
+      break
+    case 'PageUp':
+      target = rowIndices[Math.max(position - rowsInView(event.target), 0)]
       break
     case 'Home':
       target = rowIndices[0]
@@ -841,6 +853,12 @@ function onCellKeydown(event: KeyboardEvent) {
       break
     case 'ArrowUp':
       row = Math.max(position - 1, 0)
+      break
+    case 'PageDown':
+      row = Math.min(position + rowsInView(cell.parentElement), rowIndices.length - 1)
+      break
+    case 'PageUp':
+      row = Math.max(position - rowsInView(cell.parentElement), 0)
       break
     case 'Home':
       col = 0

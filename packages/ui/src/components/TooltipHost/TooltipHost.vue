@@ -185,6 +185,14 @@ function findTarget(node: EventTarget | null): HTMLElement | null {
   return node.closest<HTMLElement>(`[${TOOLTIP_ATTR}]`)
 }
 
+// The keyboard lands on the control, so a hint on what's inside it (a button's icon) shows then too.
+const CONTROL = 'button, a[href], [role="menuitem"]'
+function focusTarget(node: EventTarget | null): HTMLElement | null {
+  const own = findTarget(node)
+  if (own || !(node instanceof Element) || !node.matches(CONTROL)) return own
+  return node.querySelector<HTMLElement>(`[${TOOLTIP_ATTR}]`)
+}
+
 function adopt(target: HTMLElement) {
   if (currentEl.value === target) return
   if (open.value) core.beginTravel()
@@ -221,13 +229,13 @@ useListeners(ssrDocument, {
   keydown: [(event: KeyboardEvent) => rowOnKey(event, hold), true],
   pointermove: () => held && hold(null),
   focusin: (event: FocusEvent) => {
-    const target = findTarget(event.target)
+    const target = focusTarget(event.target)
     if (!target) return
     adopt(target)
     core.focusEnter()
   },
   focusout: (event: FocusEvent) => {
-    const target = findTarget(event.target)
+    const target = focusTarget(event.target)
     if (target && target === currentEl.value) core.focusLeave(event)
   },
   pointerdown: [
@@ -241,13 +249,17 @@ useListeners(ssrDocument, {
 
 const tooltipId = useId()
 
+// Inside a control, the control is what's read out.
+const described = (el: HTMLElement) => el.closest<HTMLElement>(CONTROL) ?? el
+
 // A hint that only repeats the target's name isn't added as its description.
 watch(
   [open, currentEl, content] as const,
   ([isOpen, el], previous) => {
     const previousEl = previous?.[1]
-    if (previousEl && previousEl !== el) setDescribedBy(previousEl, tooltipId, false)
-    if (el) setDescribedBy(el, tooltipId, isOpen && !repeatsName(el, panelEl.value))
+    if (previousEl && previousEl !== el) setDescribedBy(described(previousEl), tooltipId, false)
+    if (el)
+      setDescribedBy(described(el), tooltipId, isOpen && !repeatsName(described(el), panelEl.value))
   },
   { flush: 'post' },
 )

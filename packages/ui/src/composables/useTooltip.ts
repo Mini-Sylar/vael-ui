@@ -633,8 +633,8 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
     // Touch owns its own trigger (long-press, below) - WebKit can mark a tapped button's resulting focus as `:focus-visible`, which would otherwise open the tooltip on every plain tap.
     if (lastPointerWasTouch) return
     const trigger = nodeOf(options)
-    // Only :focus-visible (mouse clicks would fight click-dismiss).
-    if (!trigger?.matches(':focus-visible')) return
+    // Only :focus-visible (mouse clicks would fight click-dismiss), on it or the control it's in.
+    if (!trigger?.closest(':focus-visible')) return
     clearTimers()
     if (isClosing.value) {
       cancelClose()

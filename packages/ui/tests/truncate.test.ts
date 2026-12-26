@@ -780,3 +780,49 @@ test('the crossfade paints a dimmed inner span in its own colour, not the label 
   await vi.waitFor(() => expect(el.hasAttribute('data-ui-truncate-run')).toBe(false))
   expect(el.style.getPropertyValue('--ui-truncate-color')).toBe('')
 })
+
+test('a middle ending stays inside the width you gave the text, without a box-sizing reset', async () => {
+  const text = mountText({ middle: true })
+  Object.assign(text.style, { display: 'block', boxSizing: '', maxWidth: '100%', width: '100%' })
+  await vi.waitFor(() => expect(text.dataset.uiTruncateTail).toBe('l-v2.pdf'))
+  expect(text.getBoundingClientRect().width).toBeCloseTo(160, 0)
+})
+
+test('a name that reads the other way from the page is cut at its own end', async () => {
+  const width = shallowRef(160)
+  const Host = defineComponent({
+    setup: () => () =>
+      h('div', { dir: 'rtl', style: { width: `${width.value}px` } }, [
+        withDirectives(h('span', { 'data-testid': 'text' }, NAME), [
+          [vTruncate, undefined, '', { middle: true }],
+        ]),
+      ]),
+  })
+  const screen = await render(Host)
+  const el = document.querySelector<HTMLElement>('[data-testid="text"]')!
+  await vi.waitFor(() => expect(el.getAttribute('data-ui-truncate-tail')).toBe('l-v2.pdf'))
+  // Its first letters show, and the ending comes after them.
+  const range = document.createRange()
+  range.setStart(el.firstChild!, 0)
+  range.setEnd(el.firstChild!, 1)
+  expect(range.getBoundingClientRect().left).toBeCloseTo(el.getBoundingClientRect().left, 0)
+  expect(getComputedStyle(el).paddingRight).not.toBe('0px')
+  // Whole again, it goes back to the page's direction.
+  width.value = 600
+  await vi.waitFor(() => expect(el.hasAttribute('data-ui-truncate-tail')).toBe(false))
+  expect(el.hasAttribute('dir')).toBe(false)
+  screen.unmount()
+})
+
+test('a `dir` you set on the text is left alone', async () => {
+  await render(() =>
+    h('div', { dir: 'rtl', style: 'width: 160px' }, [
+      withDirectives(h('span', { 'data-testid': 'text', dir: 'rtl' }, NAME), [
+        [vTruncate, undefined, '', { middle: true }],
+      ]),
+    ]),
+  )
+  const el = document.querySelector<HTMLElement>('[data-testid="text"]')!
+  await vi.waitFor(() => expect(el.hasAttribute('data-ui-truncate-tail')).toBe(true))
+  expect(el.getAttribute('dir')).toBe('rtl')
+})

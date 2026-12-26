@@ -1074,6 +1074,8 @@ const { style: hoverStyle } = useHoverIndicator(bodyEl, {
   itemSelector:
     '.ui-calendar-cell:not(.ui-calendar-cell--blank), .ui-calendar-month-cell, .ui-calendar-year-cell',
   scope: '.ui-calendar-body',
+  // Round days, or a range's flat side: the highlight is shaped the same.
+  shapeOf: (cell) => cell,
   motion: () => motionOn.value,
   indicatorEl: hoverEl,
 })
