@@ -1,6 +1,9 @@
 import { expect, test } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { h, shallowRef } from 'vue'
+import { defineChart } from '@tanstack/charts'
+import { lineY } from '@tanstack/charts/line'
+import { scaleLinear } from '@tanstack/charts/scales/linear'
 import Chart from '../src/components/Chart/Chart.vue'
 import { sectorOf, sectorPath } from '../src/components/Chart/chartData'
 
@@ -157,3 +160,68 @@ test('a bar whose row comes back while it leaves is whole again', async () => {
   expect(box()).toBeCloseTo(full, 0)
   host.remove()
 })
+
+test('a line whose data changes every frame keeps up with it', async () => {
+  const rows = (n: number) => [
+    { x: 0, y: 0 },
+    { x: 1, y: n },
+    { x: 2, y: 100 },
+  ]
+  const { data, marks, still } = mount({ type: 'line', x: 'x', y: 'y' }, rows(0))
+  const height = () => {
+    const [, mid] = marks()[0]!.getAttribute('d')!.split('L')
+    return Number(mid!.split(',')[1])
+  }
+  await expect.poll(() => marks()[0]?.getAttribute('d')).toBeTruthy()
+  await expect.poll(still).toBe(true)
+  const from = height()
+  const start = performance.now()
+  let share = 0
+  while (share < 0.8) {
+    share = Math.min(0.8, (performance.now() - start) / 600)
+    data.value = rows(share * 100)
+    await frame()
+  }
+  const during = height()
+  data.value = rows(80)
+  await expect
+    .poll(async () => {
+      const at = height()
+      await frame()
+      await frame()
+      return at !== during && at === height()
+    })
+    .toBe(true)
+  // Restarting from a standstill each frame left it under a third of the way.
+  expect((from - during) / (from - height())).toBeGreaterThan(0.5)
+})
+
+const definitionOf = (dashed: boolean, rows: number[]) =>
+  defineChart({
+    marks: [
+      lineY(
+        rows.map((y, x) => ({ x, y })),
+        { id: 'a', x: 'x', y: 'y', ...(dashed ? { strokeDasharray: '2 6' } : {}) },
+      ),
+    ],
+    scales: { x: { scale: scaleLinear }, y: { scale: scaleLinear } },
+  })
+for (const dashed of [true, false])
+  test(`a definition's ${dashed ? 'dashed line keeps its dashes' : 'line draws in'} when its look draws it`, async () => {
+    const host = document.createElement('div')
+    host.style.width = '480px'
+    document.body.append(host)
+    render(
+      () =>
+        h(Chart as any, {
+          definition: definitionOf(dashed, [1, 3, 2]),
+          motion: { initial: { line: { pathLength: 0 } }, duration: 400 },
+        }),
+      { container: host },
+    )
+    const line = () => host.querySelector<SVGPathElement>('.ui-chart-layer--marks path')
+    await expect.poll(() => line()?.getAttribute('d')).toBeTruthy()
+    await expect.poll(() => line()!.getAttribute('pathLength')).toBe(dashed ? null : '1')
+    await expect.poll(() => host.getAnimations({ subtree: true }).length).toBe(0)
+    if (dashed) expect(getComputedStyle(line()!).strokeDasharray).toBe('2px, 6px')
+  })

@@ -791,3 +791,30 @@ test("a theme's `ui` entry is left to the component, with no warning", () => {
   expect(warn).not.toHaveBeenCalled()
   expect(css.join('')).not.toContain('text-box')
 })
+
+test('a theme’s selected day leaves the days inside a range as one band', async () => {
+  const theme = {
+    calendar: { cell: { borderRadius: '99px', selected: { background: 'rgb(1, 2, 3)' } } },
+  } as UiTheme
+  const day = (n: number) => new Date(2026, 5, n)
+  const screen = await render(ui.ConfigProvider as any, {
+    props: { theme },
+    slots: {
+      default: () =>
+        h(ui.Calendar as any, {
+          selectionMode: 'range',
+          modelValue: { start: day(9), end: day(12) },
+        }),
+    },
+  })
+  const cell = (n: number) =>
+    getComputedStyle(document.querySelector(`[data-date="2026-06-${String(n).padStart(2, '0')}"]`)!)
+  await vi.waitFor(() => expect(cell(9).backgroundColor).toBe('rgb(1, 2, 3)'))
+  expect(cell(12).backgroundColor).toBe('rgb(1, 2, 3)')
+  expect(cell(10).backgroundColor).not.toBe('rgb(1, 2, 3)')
+  await vi.waitFor(() => expect(cell(10).borderStartStartRadius).toBe('0px'))
+  // The ends join the band on the side that faces it.
+  expect(cell(9).borderStartEndRadius).toBe('0px')
+  expect(cell(9).borderStartStartRadius).toBe('99px')
+  await screen.unmount()
+})

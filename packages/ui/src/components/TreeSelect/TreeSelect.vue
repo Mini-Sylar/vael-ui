@@ -245,7 +245,7 @@ export type TreeSelectNode = TreeNode
 
 export type TreeSelectSide = Side
 export type TreeSelectAlign = Align
-export type TreeSelectSelectionMode = TreeSelectionMode
+export type TreeSelectSelectionMode = Exclude<TreeSelectionMode, 'none'>
 </script>
 
 <script setup lang="ts" generic="T extends TreeSelectNode = TreeSelectNode">

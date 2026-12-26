@@ -42,6 +42,11 @@
     display: flex;
     flex-direction: column;
   }
+  /* A calendar given a width fills it with bigger days. Three months or more can wrap unevenly,
+     so those keep their size. */
+  .ui-calendar-panes--fill > .ui-calendar-pane {
+    flex-grow: 1;
+  }
   .ui-calendar-pane-head {
     position: relative;
     display: flex;
@@ -248,10 +253,12 @@
       transform var(--ui-duration-press) var(--ui-ease-out),
       border-radius var(--ui-duration-press) var(--ui-ease-out);
   }
-  /* Not on in-range days, where a pressed day would punch a gap in the band. */
+  /* Not on a range's days, where a pressed one would punch a gap in the band. */
   .ui-calendar-cell:active:not(
       .ui-calendar-cell--disabled,
       .ui-calendar-cell--in-range,
+      .ui-calendar-cell--join-end,
+      .ui-calendar-cell--join-start,
       .ui-calendar-cell--blank
     ) {
     transform: scale(0.94);

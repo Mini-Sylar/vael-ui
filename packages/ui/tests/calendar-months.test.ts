@@ -108,3 +108,29 @@ test('an endpoint flattens only the corners facing the band', async () => {
   await expect.poll(joins).toEqual(['join-end'])
   expect(cell('2024-06-20')!.classList.contains('ui-calendar-cell--join-start')).toBe(true)
 })
+
+test('given a width, the days fill it; on its own it stays as wide as its days', async () => {
+  const at = (props: object, box = 900) =>
+    render(
+      { render: () => h('div', { style: { width: `${box}px` } }, h(Calendar, props)) },
+      {},
+    ).then((screen) => {
+      const root = screen.container.querySelector<HTMLElement>('.ui-calendar-root')!
+      const weeks = [...root.querySelectorAll<HTMLElement>('.ui-calendar-weekdays')]
+      const widths = weeks.map((week) => week.getBoundingClientRect().width)
+      const inside = root.clientWidth - 2 * parseFloat(getComputedStyle(root).paddingLeft)
+      return { root, widths, inside }
+    })
+  const full = { style: 'inline-size: 100%' }
+
+  const alone = await at({})
+  expect(alone.root.offsetWidth).toBeLessThan(300)
+  const one = await at(full, 500)
+  expect(one.widths[0]).toBeCloseTo(one.inside, 0)
+  const two = await at({ ...full, months: 2 })
+  expect(two.widths[0]).toBeCloseTo((two.inside - 24) / 2, 0)
+  expect(two.widths[1]).toBeCloseTo(two.widths[0]!, 0)
+  // Three can wrap as two and one, so none of them grows.
+  const three = await at({ ...full, months: 3 }, 600)
+  expect(three.widths[2]).toBeCloseTo(alone.widths[0]!, 0)
+})

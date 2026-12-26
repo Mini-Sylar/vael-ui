@@ -388,30 +388,57 @@ test('a closed row shows nothing of its actions', async () => {
   await vi.waitFor(() => expect(getComputedStyle(actions).opacity).toBe('1'))
 })
 
-// At rest the row is see-through, so a list's hover highlight or selection behind it shows.
-test('a closed row is see-through and an open one covers its actions', async () => {
-  const row = shallowRef<{
-    reveal: (side?: 'leading' | 'trailing') => void
-    close: () => void
-  } | null>(null)
+// The row never paints a fill, so a glass or tinted host shows the same while it's swiped.
+test.each(['ltr', 'rtl'])('the actions end where the row starts, %s', async (dir) => {
+  const screen = await render({
+    setup: () => () =>
+      h('div', { dir, style: 'inline-size: 300px' }, [
+        h(
+          SwipeToReveal,
+          {},
+          {
+            default: () => h('div', { style: 'block-size: 40px' }, 'Row'),
+            'trailing-actions': () => h('button', { style: 'inline-size: 100px' }, 'Archive'),
+          },
+        ),
+      ]),
+  })
+  const content = screen.container.querySelector<HTMLElement>('.ui-swipe-reveal-content')!
+  const actions = screen.container.querySelector<HTMLElement>('[data-side="trailing"]')!
+  // The panel's size is reported after a frame.
+  for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
+  const way = dir === 'rtl' ? 1 : -1
+  pointerdown(content, 150)
+  pointermove(150 + way * 20)
+  pointermove(150 + way * 40)
+  await nextTick()
+  expect(getComputedStyle(content).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+  // What's cut off can't be hit.
+  const { left, right, top } = content.getBoundingClientRect()
+  const edge = dir === 'rtl' ? left : right
+  const hit = (x: number) => document.elementsFromPoint(x, top + 10).includes(actions)
+  expect([hit(edge + way * 3), hit(edge - way * 3)]).toEqual([false, true])
+  pointerup(150 + way * 40)
+})
+
+test('Escape on an action puts focus back in the row', async () => {
   const screen = await render({
     setup: () => () =>
       h(
         SwipeToReveal,
-        { ref: row, motion: false },
+        {},
         {
-          default: () => h('div', { style: 'block-size: 40px' }, 'Row'),
-          'trailing-actions': () => h('button', { style: 'inline-size: 80px' }, 'Archive'),
+          default: () => [h('button', 'Open'), h('button', 'More')],
+          'trailing-actions': () => h('button', 'Archive'),
         },
       ),
   })
-  const content = screen.container.querySelector<HTMLElement>('.ui-swipe-reveal-content')!
-  const bg = () => getComputedStyle(content).backgroundColor
-  expect(bg()).toBe('rgba(0, 0, 0, 0)')
-  row.value!.reveal('trailing')
-  await vi.waitFor(() => expect(bg()).not.toBe('rgba(0, 0, 0, 0)'))
-  row.value!.close()
-  await vi.waitFor(() => expect(bg()).toBe('rgba(0, 0, 0, 0)'))
+  const [, more, archive] = screen.container.querySelectorAll('button')
+  more!.focus()
+  await tab()
+  expect(document.activeElement).toBe(archive)
+  await userEvent.keyboard('{Escape}')
+  expect(document.activeElement).toBe(more)
 })
 
 test('a press outside an open row closes it, so one row is open at a time', async () => {

@@ -17,7 +17,8 @@ const STATES = {
   highlighted: '[data-active]',
   open: "[data-state='open'],[aria-expanded='true']",
   current: '[aria-current]',
-  selected: "[aria-selected='true'],[data-selected]",
+  // The days inside a range are selected too, and keep the band's look.
+  selected: "[aria-selected='true']:not(:where(.ui-calendar-cell--in-range)),[data-selected]",
   checked:
     "[data-state='checked'],[data-checked],[aria-checked='true'],:checked,:has(> input:checked)",
   indeterminate: "[data-state='indeterminate'],[aria-checked='mixed']",

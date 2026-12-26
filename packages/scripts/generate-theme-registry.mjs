@@ -537,6 +537,8 @@ const PAINT =
   /^(color|background(-color|-image)?|border(-[a-z]+)*|box-shadow|outline(-[a-z]+)*|opacity|filter|text-decoration(-[a-z]+)*|font-weight|fill|stroke|padding(-[a-z]+)*|margin(-[a-z]+)*|--ui-[\w-]+-(bg|border))$/
 // Transition classes are motion, and the theme's states own the box variables they set.
 const MOTION = /-(enter|leave)-(active|from|to)$/
+// What's picked, written as a modifier alone (`.ui-calendar-cell--in-range`).
+const PICKED = '(?:selected|range-start|range-end|in-range|join-start|join-end)'
 const FRAME = new Map()
 // Classes Field's joins name beside `[data-ui-frame]`.
 const FRAME_CLASS = /^ui-button$/
@@ -549,7 +551,7 @@ for (const c of Object.values(components)) {
   const modifiers = new Set([...c.variant.values, ...c.size.values])
   const holds = {}
   for (const [part, cls] of Object.entries(c.parts)) {
-    const own = new RegExp(`\\.${cls}(?![\\w-])`)
+    const own = new RegExp(`\\.${cls}(?:--${PICKED})?(?![\\w-])`)
     const found = new Map()
     for (const [list, props] of CSS_RULES)
       for (const selector of splitTop(list, ',')) {

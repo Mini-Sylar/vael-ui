@@ -53,7 +53,9 @@
       :data-invalid-drop="isReordering && !isValidDrop ? '' : undefined"
       :data-drop-pending="isDropPending ? '' : undefined"
       :data-sticky="stickyScroll ? '' : undefined"
-      :aria-multiselectable="selectionMode !== 'single' || undefined"
+      :aria-multiselectable="
+        selectionMode === 'multiple' || selectionMode === 'checkbox' || undefined
+      "
       :class="uiParts.list.class"
       :style="uiParts.list.style"
       v-scroll-mask="scrollFade"
@@ -202,7 +204,7 @@ export interface TreeNode {
   disabled?: boolean
 }
 
-export type TreeSelectionMode = 'single' | 'multiple' | 'checkbox'
+export type TreeSelectionMode = 'single' | 'multiple' | 'checkbox' | 'none'
 
 // Depth-first search, exported so a consumer editing `items` directly
 // (Tree owns no copy of it — see the SFC comment below) doesn't need to
@@ -324,7 +326,7 @@ const rawProps = withDefaults(
       /** Tree data: `TreeNode` objects (`value`, `label`, optional `children`) or your own extension of them. */
       items: readonly T[]
       /**
-       * `'single'`: a click replaces the selection. `'multiple'`: a click toggles that node; Shift+click and Shift+Space add the rows from the last one picked, Shift+Arrow moves and toggles, Ctrl/Cmd+A picks every visible row. `'checkbox'`: checkboxes with cascading parent/child toggles.
+       * `'single'`: a click replaces the selection. `'multiple'`: a click toggles that node; Shift+click and Shift+Space add the rows from the last one picked, Shift+Arrow moves and toggles, Ctrl/Cmd+A picks every visible row. `'checkbox'`: checkboxes with cascading parent/child toggles. `'none'`: nothing can be selected, and a click or Enter on a folder opens it.
        * @default 'single'
        */
       selectionMode?: TreeSelectionMode
@@ -614,6 +616,7 @@ function toggleMultiple(node: TreeNode) {
 }
 function activateNode(node: TreeNode) {
   if (node.disabled) return
+  if (props.selectionMode === 'none') return toggleExpand(node)
   if (props.selectionMode === 'checkbox') {
     // Checkbox mode never puts a folder's own value in the model — it
     // collects leaves — so selectableFolders doesn't apply here.
@@ -1108,7 +1111,9 @@ function onTreeNavigationKeydown(event: KeyboardEvent) {
       if (active === activeRow) {
         event.preventDefault()
         const row = flatRows.value[currentIndex]
-        if (row) activateNode(row.node)
+        if (!row) return
+        if (props.selectionMode === 'none') toggleExpandInstantly(row.node)
+        else activateNode(row.node)
       }
       return
     default:
@@ -1178,7 +1183,8 @@ function onRowClick(node: TreeNode, event: MouseEvent) {
   const control = target.closest(`.ui-tree-chevron, .ui-checkbox, ${INNER_CONTROL}`)
   if (control && control !== event.currentTarget) return
   if (event.shiftKey && props.selectionMode === 'multiple') return selectRange(node)
-  if (props.expandOnRowClick) toggleExpand(node)
+  // With nothing to select, activating a folder is what opens it.
+  if (props.expandOnRowClick && props.selectionMode !== 'none') toggleExpand(node)
   activateNode(node)
 }
 

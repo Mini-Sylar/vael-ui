@@ -9,7 +9,8 @@ export type PullToRefreshState = 'idle' | 'pulling' | 'ready' | 'loading' | 'don
 export interface UsePullToRefreshOptions {
   /** The scrollable element the gesture engages on — only when its `scrollTop` is 0 and the drag moves down. */
   scrollEl: ElRef<HTMLElement | null>
-  onRefresh: () => Promise<void> | void
+  /** Runs on release. Return `false`, or a promise of it, to close without the `done` state. */
+  onRefresh: () => boolean | void | Promise<boolean | void>
   /** Px the zone can be dragged to before rubber-band resistance takes over. Default 80. */
   maxPull?: MaybeRefOrGetter<number | undefined>
   /** Px past which a release commits to a refresh. Default 60. */
@@ -66,6 +67,11 @@ export function usePullToRefresh(options: UsePullToRefreshOptions): UsePullToRef
     return toValue(options.doneHoldMs) ?? DEFAULT_DONE_HOLD_MS
   }
 
+  /** Where the content waits: where it would at the default `maxPull`, unless the ends say otherwise. */
+  function restValue(): number {
+    return Math.min(maxPullValue(), Math.max(thresholdValue(), DEFAULT_MAX_PULL))
+  }
+
   const progress = computed(() => Math.min(1, pullDistance.value / thresholdValue()))
 
   type DragSource = { kind: 'touch' | 'pointer'; id: number }
@@ -96,13 +102,16 @@ export function usePullToRefresh(options: UsePullToRefreshOptions): UsePullToRef
     const myToken = Symbol('pull-to-refresh')
     refreshToken = myToken
     state.value = 'loading'
-    pullDistance.value = maxPullValue()
+    pullDistance.value = restValue()
+    let updated: boolean | void
     try {
-      await options.onRefresh()
+      updated = await options.onRefresh()
     } catch {
-      // Settle to idle regardless — never get stuck in `loading`.
+      updated = false
     }
     if (refreshToken !== myToken) return
+    // Nothing was updated, so it closes without saying so.
+    if (updated === false) return settleZero()
     state.value = 'done'
     await wait(doneHoldValue())
     if (refreshToken !== myToken) return

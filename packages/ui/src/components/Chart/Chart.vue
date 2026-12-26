@@ -464,8 +464,16 @@ function resample(pts: Points, count: number): Points {
   return out
 }
 
-const mix = (a: Points, b: Points, t: number): Points =>
-  a.map((p, i) => [p[0]! + (b[i]![0]! - p[0]!) * t, p[1]! + (b[i]![1]! - p[1]!) * t])
+/** Each point `t` of the way from `a` to `b`, plus `k` of the speed it came in with. */
+const mix = (a: Points, b: Points, t: number, speed?: Points, k = 0): Points =>
+  a.map((p, i) =>
+    p.map((from, axis) => from + (b[i]![axis]! - from) * t + (speed ? speed[i]![axis]! * k : 0)),
+  )
+/** How fast `mix` is moving each point, in px a second. */
+const speedOf = (a: Points, b: Points, t: number, speed?: Points, k = 0): Points =>
+  a.map((p, i) =>
+    p.map((from, axis) => (b[i]![axis]! - from) * t + (speed ? speed[i]![axis]! * k : 0)),
+  )
 
 defineSlots<{
   /** The tooltip's content: `title`, `rows` (`label`, `value`, `formatted`, `color`) and `points`. */
@@ -638,7 +646,8 @@ const paint = (n: Leaf) => {
   const s = (n.style ?? {}) as Record<string, any>
   const own = (n.kind === 'rect' || n.kind === 'dot') && colorFor(n.key)
   if (own) return { fill: own, opacity: s.opacity }
-  // A family's marks keep their own opacity, width and dashes; built-in ones take the CSS.
+  // A family's marks keep their own opacity and width; built-in ones take the CSS. Dashes are
+  // always the chart's own.
   const extra = fam.value
     ? {
         fillOpacity: s.fillOpacity,
@@ -646,7 +655,9 @@ const paint = (n: Leaf) => {
         strokeOpacity: s.strokeOpacity,
         strokeDasharray: s.strokeDasharray,
       }
-    : {}
+    : s.strokeDasharray
+      ? { strokeDasharray: s.strokeDasharray }
+      : {}
   if (n.kind === 'polyline') return { stroke: s.stroke, ...extra, fillOpacity: undefined }
   if (n.kind === 'label') {
     const fill = s.fill && !String(s.fill).includes('--ui-text') ? { fill: s.fill } : {}
@@ -792,6 +803,8 @@ interface Live {
   springs: Record<string, Spring>
   write: () => void
   points?: Points
+  /** A morphing path's speed at each point; nothing at rest. */
+  speed?: () => Points | undefined
   /** The staggered entrance, until it starts. */
   timer?: ReturnType<typeof setTimeout>
   /** Below zero, as last drawn: where it grows from and shrinks to. */
@@ -922,6 +935,10 @@ function writer(n: Leaf, l: Live, r: number): () => void {
   }
 }
 
+// `pathLength`: a line that was drawn in before, whose dash is only how that ended.
+const isDashed = (el: Element) =>
+  !el.hasAttribute('pathLength') && getComputedStyle(el).strokeDasharray !== 'none'
+
 /** Fades a mark in, then lets go of its opacity, so CSS (a dimmed mark) has it back. */
 function fadeIn(l: Live, options: AnimateOptions, from?: number) {
   const el = l.el as SVGElement
@@ -975,7 +992,10 @@ function paintScene() {
       const points = pointsOf(n)
       if (!l || l.el !== el) {
         const part = partOf(n, layer.role)
-        const own = !calm && part && initials.value[part] ? part : undefined
+        const look = part && initials.value[part]
+        // Drawing a line you dashed would stretch its dashes over the whole path: it fades in.
+        const drawn = !!look && 'pathLength' in look && isDashed(el)
+        const own = !calm && look && !drawn ? part : undefined
         const from = calm || own ? target : enterFrom(n, target)
         const fresh: Live = { el, springs: {}, write: () => {}, points }
         for (const [k, v] of Object.entries(from))
@@ -996,8 +1016,7 @@ function paintScene() {
           continue
         }
         if (n.kind === 'polyline') {
-          // A line you dashed fades in: drawing it would stretch your dashes over the whole path.
-          if (firstPaint && getComputedStyle(el).strokeDasharray === 'none')
+          if (firstPaint && !isDashed(el))
             void animate(
               el,
               { pathLength: [0, 1] },
@@ -1046,17 +1065,30 @@ function paintScene() {
         const a = resample(l.points ?? points, count)
         const b = resample(points, count)
         const ll = l
+        // Data that changes again on the way (a drag) keeps each point's speed, or it never keeps up.
+        const moving = calm ? undefined : ll.speed?.()
+        const speed = moving && resample(moving, count)
+        ll.springs.kick?.destroy()
         ll.springs.t?.destroy()
         if (calm) {
+          ll.speed = undefined
           ll.points = points
           ll.write()
           continue
         }
-        ll.springs.t = createSpring(0, spring(), (t) => {
-          ll.points = t >= 1 ? points : mix(a, b, t)
+        const fine = { ...spring(), epsilon: 0.001 }
+        const kick = createSpring(0, fine)
+        const t = createSpring(0, fine, (at) => {
+          ll.points = t.isAnimating ? mix(a, b, at, speed, kick.value) : points
           ll.write()
         })
-        ll.springs.t.set(1)
+        ll.springs.kick = kick
+        ll.springs.t = t
+        ll.speed = () =>
+          t.isAnimating ? speedOf(a, b, t.velocity, speed, kick.velocity) : undefined
+        // Before `t`, so each frame reads this frame's kick.
+        if (speed) kick.set(0, { velocity: 1 })
+        t.set(1)
         continue
       }
       for (const [k, v] of Object.entries(target))

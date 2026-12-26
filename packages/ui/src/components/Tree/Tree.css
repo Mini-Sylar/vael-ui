@@ -227,6 +227,10 @@
   .ui-tree-root[data-motion='off'] .ui-tree-row-highlight {
     animation: none;
   }
+  /* `selectionMode="none"`: a leaf has nothing to press. */
+  .ui-tree-row[role]:not([aria-selected], [aria-checked], [aria-expanded]) {
+    cursor: default;
+  }
   .ui-tree-row--disabled {
     opacity: 0.5;
     cursor: not-allowed;

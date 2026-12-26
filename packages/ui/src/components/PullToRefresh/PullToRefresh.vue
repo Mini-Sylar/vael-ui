@@ -63,8 +63,11 @@ import type { UiPartValue } from '../../classes'
 import type { PullToRefreshMotion } from '../../motion/types'
 
 export interface PullToRefreshProps {
-  /** Runs when you release a pull past `threshold`. The spinner shows until its promise settles. */
-  onRefresh: () => Promise<void> | void
+  /**
+   * Runs when you release a pull past `threshold`. The spinner shows until its promise settles.
+   * Return `false`, or a promise of it, to close without saying "Updated"; a rejection does too.
+   */
+  onRefresh: () => boolean | void | Promise<boolean | void>
   /** How far you pull, in pixels, before the refresh triggers. */
   threshold?: number
   /** Maximum pull distance in pixels; the pull stops growing past it. */

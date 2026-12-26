@@ -267,10 +267,8 @@ test('an onRefresh that rejects still settles back to idle instead of getting st
   await settle()
 
   await screen.getByTestId('programmatic-refresh').click()
-  await vi.waitFor(() => expect(['loading', 'done']).toContain(state()))
+  await vi.waitFor(() => expect(onRefresh).toHaveBeenCalledTimes(1))
   await vi.waitFor(() => expect(state()).toBe('idle'), { timeout: 2000 })
-
-  expect(onRefresh).toHaveBeenCalledTimes(1)
 })
 
 // ── Touch input ─────────────────────────────────────────────────────────────
@@ -383,4 +381,48 @@ test('ui.track reaches the box around the content, beside its own slide', async 
   expect(track.classList.contains('my-track')).toBe(true)
   expect(getComputedStyle(track).display).toBe('flex')
   expect(track.textContent).toBe('content')
+})
+
+test('a refresh that fails closes without saying "Updated"', async () => {
+  let fail = () => {}
+  const onRefresh = () => new Promise<void>((_, reject) => (fail = () => reject(new Error('off'))))
+  const screen = await render(PullToRefreshFixture, { props: { onRefresh } })
+  const said: string[] = []
+  const status = screen.container.querySelector('[role="status"]')!
+  new MutationObserver(() => said.push(status.textContent!)).observe(status, {
+    childList: true,
+    characterData: true,
+    subtree: true,
+  })
+  screen.container.querySelector<HTMLElement>('[data-testid="programmatic-refresh"]')!.click()
+  await vi.waitFor(() => expect(state()).toBe('loading'))
+  fail()
+  await vi.waitFor(() => expect(state()).toBe('idle'))
+  expect(said).not.toContain('Updated')
+})
+
+test('a long maxPull is room to pull, not where the content waits', async () => {
+  const screen = await render(PullToRefreshFixture, {
+    props: { onRefresh: () => new Promise<void>(() => {}), maxPull: 160 },
+  })
+  screen.container.querySelector<HTMLElement>('[data-testid="programmatic-refresh"]')!.click()
+  await vi.waitFor(() => expect(state()).toBe('loading'))
+  await vi.waitFor(() => expect(zoneHeight()).toBeCloseTo(80, 0))
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  expect(zoneHeight()).toBeCloseTo(80, 0)
+})
+
+test.each([
+  ['false', () => false],
+  ['a promise of false', () => Promise.resolve(false)],
+])('returning %s closes without the tick', async (_, onRefresh) => {
+  const screen = await render(PullToRefreshFixture, { props: { onRefresh } })
+  const seen = new Set<string>()
+  new MutationObserver(() => seen.add(root().dataset.state!)).observe(root(), {
+    attributeFilter: ['data-state'],
+  })
+  screen.container.querySelector<HTMLElement>('[data-testid="programmatic-refresh"]')!.click()
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  expect(state()).toBe('idle')
+  expect(seen.has('done')).toBe(false)
 })

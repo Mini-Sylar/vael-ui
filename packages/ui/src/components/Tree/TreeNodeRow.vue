@@ -17,7 +17,11 @@
       :aria-expanded="hasChildren() && !pinned ? expanded : undefined"
       :aria-disabled="(!pinned && node.disabled) || undefined"
       :aria-selected="
-        !pinned && ctx.selectionMode !== 'checkbox' ? (checked ? 'true' : 'false') : undefined
+        !pinned && (ctx.selectionMode === 'single' || ctx.selectionMode === 'multiple')
+          ? checked
+            ? 'true'
+            : 'false'
+          : undefined
       "
       :aria-checked="!pinned && ctx.selectionMode === 'checkbox' ? ariaChecked() : undefined"
       :aria-roledescription="ctx.reorderable && !pinned ? ctx.roleDescription : undefined"

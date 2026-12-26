@@ -140,6 +140,7 @@
             v-if="navLevel === 'date'"
             :class="[
               'ui-calendar-panes',
+              panes.length < 3 && 'ui-calendar-panes--fill',
               yearButtons &&
                 (splitMonths ? 'ui-calendar-panes--year-nav-split' : 'ui-calendar-panes--year-nav'),
             ]"

@@ -774,3 +774,35 @@ test('v-model:expanded: the model opens folders, and a click or expandAll writes
   tree.value!.expandAll()
   await vi.waitFor(() => expect([...open.value].sort()).toEqual(['fruit', 'veg']))
 })
+
+test('selection-mode="none": nothing is selected, and a folder opens by click or Enter', async () => {
+  const onChange = vi.fn()
+  const onSelect = vi.fn()
+  await render(Tree, {
+    props: {
+      items: [{ label: 'Docs', value: 'docs', children: [{ label: 'Read me', value: 'readme' }] }],
+      selectionMode: 'none',
+      // A click still toggles once, not twice.
+      expandOnRowClick: true,
+      modelValue: 'docs',
+      filterable: false,
+      onChange,
+      onSelect,
+    },
+  })
+  const docs = rowByLabel('Docs')!
+  expect(docs.hasAttribute('aria-selected')).toBe(false)
+  expect(docs.classList.contains('ui-tree-row--selected')).toBe(false)
+  await userEvent.click(docs)
+  await vi.waitFor(() => expect(rowByLabel('Read me')).toBeDefined())
+  const leaf = rowByLabel('Read me')!
+  expect(getComputedStyle(leaf).cursor).toBe('default')
+  expect(getComputedStyle(docs).cursor).toBe('pointer')
+  await userEvent.click(leaf)
+  docs.focus()
+  await userEvent.keyboard('{Enter}')
+  await vi.waitFor(() => expect(docs.getAttribute('aria-expanded')).toBe('false'))
+  expect(document.querySelector('[role="tree"]')!.hasAttribute('aria-multiselectable')).toBe(false)
+  expect(onChange).not.toHaveBeenCalled()
+  expect(onSelect).not.toHaveBeenCalled()
+})

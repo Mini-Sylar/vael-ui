@@ -2091,9 +2091,9 @@ const { state, pullDistance } = usePullToRefresh({
         },
         {
           name: 'onRefresh',
-          type: '() => Promise<void> | void',
+          type: '() => boolean | void | Promise<boolean | void>',
           description:
-            'Runs the refresh, while `state` is `loading`. A rejection still settles back to `idle` and the error is dropped, so handle it inside. Required.',
+            'Runs the refresh, while `state` is `loading`. Return `false`, or a promise of it, to go back to `idle` without `done`. A rejection does the same and the error is dropped, so handle it inside. Required.',
         },
         {
           name: 'threshold',

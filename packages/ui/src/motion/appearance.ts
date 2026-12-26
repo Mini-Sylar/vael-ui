@@ -2,6 +2,7 @@
 // those that mount together play in page order, up to a budget, and only where they're seen.
 import { motionSpringAt } from './styleHolder'
 import { staggerAt, valuesAt } from './playable'
+import { preparePath } from './values'
 import type { MotionTiming, MotionValues, TargetMotion, Viewport } from './types'
 import { watchViewport } from './viewport'
 import { appear, together } from './useComponentMotion'
@@ -286,6 +287,8 @@ export function appearParts(
           pending++
           armEnter(el, one)
         }
+        // A stroke it draws measures 1 long, as with `v-animate`.
+        preparePath(el, values)
         queueAppearance(
           el as HTMLElement,
           `${key}:${part}`,
