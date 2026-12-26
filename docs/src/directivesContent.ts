@@ -272,6 +272,12 @@ export const directivesContent: Record<string, DirectiveContent> = {
         description:
           'Sets the axis, as the value does: `v-scroll-mask.x` fades the sides of a box that scrolls across.',
       },
+      {
+        name: '.fixed',
+        type: '—',
+        description:
+          'Keeps every edge faded, wherever the scroll is: `v-scroll-mask.x.fixed`. For a box whose content you move yourself, such as a marquee or a carousel. Set `--fade-size` on the box for a longer or shorter fade.',
+      },
     ],
   },
   vTruncate: {

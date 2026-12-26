@@ -396,3 +396,41 @@ test.each(['x', 'y'] as const)(
     expect(red).toBeLessThan(250)
   },
 )
+
+test('.fixed fades both ends of a box that does not scroll, and watches nothing', async () => {
+  const observe = vi.spyOn(ResizeObserver.prototype, 'observe')
+  const on = shallowRef<boolean | 'x'>('x')
+  render(
+    defineComponent({
+      setup: () => () =>
+        withDirectives(
+          h(
+            'div',
+            {
+              'data-testid': 'belt',
+              style: 'width: 200px; height: 20px; overflow: hidden; background: rgb(255 0 0)',
+            },
+            h('div', { style: 'width: 1000px; height: 20px; transform: translateX(-100px)' }),
+          ),
+          [[vScrollMask, on.value, '', { fixed: true }]],
+        ),
+    }),
+  )
+  const belt = document.querySelector<HTMLElement>('[data-testid=belt]')!
+  document.body.style.background = '#fff'
+  const green = async () => {
+    const at = await pixelsOf(belt)
+    return [at(2, 10)[1]!, at(100, 10)[1]!, at(197, 10)[1]!]
+  }
+  const [left, middle, right] = await green()
+  expect(left).toBeGreaterThan(200)
+  expect(middle).toBeLessThan(5)
+  expect(right).toBeGreaterThan(200)
+  expect(observe.mock.calls.some(([el]) => el === belt)).toBe(false)
+
+  on.value = false
+  await nextTick()
+  expect(await green()).toEqual([0, 0, 0])
+  expect(belt.className).toBe('')
+  document.body.style.background = ''
+})

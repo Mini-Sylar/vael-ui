@@ -109,6 +109,22 @@ function check(el: HTMLElement, axis: ScrollMaskAxis) {
   if (state.get(el)?.onScroll) applyManualFade(el, axis)
 }
 
+// `.fixed`: every edge faded for good, whatever scrolls, for a box whose content you move yourself
+// (a marquee, a wheel). CSS alone, so nothing is watched or measured.
+function startFixed(el: HTMLElement, axis: ScrollMaskAxis) {
+  if (state.has(el)) stop(el)
+  el.classList.add('scroll-fade-fixed')
+  el.classList.toggle('scroll-fade', axis !== 'x')
+  el.classList.toggle('scroll-fade-x', axis !== 'y')
+}
+
+function apply(el: HTMLElement, value: ScrollMaskValue, modifiers?: Modifiers) {
+  if (value === false) return stop(el)
+  const axis = resolveAxis(value, modifiers)
+  if (modifiers?.fixed) startFixed(el, axis)
+  else start(el, axis)
+}
+
 function start(el: HTMLElement, axis: ScrollMaskAxis) {
   const existing = state.get(el)
   if (existing) {
@@ -197,17 +213,15 @@ function stop(el: HTMLElement, keepLook = false) {
   state.delete(el)
   scrollMasked.delete(el)
   if (keepLook) return
-  el.classList.remove('scroll-fade', 'scroll-fade-x', 'scroll-fade-manual')
+  el.classList.remove('scroll-fade', 'scroll-fade-x', 'scroll-fade-manual', 'scroll-fade-fixed')
 }
 
 export const vScrollMask: Directive<HTMLElement, ScrollMaskValue> = {
   mounted(el, binding) {
-    if (binding.value === false) return
-    start(el, resolveAxis(binding.value, binding.modifiers))
+    if (binding.value !== false) apply(el, binding.value, binding.modifiers)
   },
   updated(el, binding) {
-    if (binding.value === false) stop(el)
-    else start(el, resolveAxis(binding.value, binding.modifiers))
+    apply(el, binding.value, binding.modifiers)
   },
   unmounted(el) {
     stop(el, true)
@@ -231,8 +245,7 @@ export function vScrollMaskVapor(
   const picked = typeof value === 'object' && value ? value.modifiers : modifiers
   watchEffect(() => {
     const current = typeof value === 'function' ? value() : value?.value
-    if (current === false) stop(el)
-    else start(el, resolveAxis(current, picked))
+    apply(el, current, picked)
   }, POST)
   return () => stop(el, true)
 }
