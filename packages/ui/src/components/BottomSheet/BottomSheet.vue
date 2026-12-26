@@ -332,6 +332,15 @@ function initialFocus() {
   )
 }
 
+// The built-in look, played by the motion engine: the panel rises from below and goes back down,
+// its backdrop fading on the same timing. The engine moves `translate`; the drag owns `transform`.
+const DRAWER = { duration: 'var(--ui-duration-drawer)', easing: 'var(--ui-ease-drawer)' } as const
+const FADE = { duration: 'var(--ui-duration-drawer)', easing: 'var(--ui-ease-out)' } as const
+const DRAWER_EXIT = {
+  duration: 'var(--ui-duration-drawer-exit)',
+  easing: 'var(--ui-ease-drawer)',
+} as const
+
 // Nesting auto-detected: a sheet tells the one it's in how open it is, mid-drag too, and how many
 // are over it, so a stack of three steps back twice.
 const parentSheet = inject(nestingKey, null)
@@ -349,7 +358,8 @@ provide(nestingKey, (sheet, count, timing) => {
   if (open.value) tellParent(1, timing)
 })
 if (parentSheet) {
-  if (open.value) tellParent(1, null)
+  // Mounted open (a `v-if`), it slides in: the one behind steps back with it, as on any open.
+  if (open.value) tellParent(1, DRAWER)
   watch(open, (value) => tellParent(value ? 1 : 0, value ? DRAWER : leaving.value))
   onScopeDispose(() => tellParent(0, DRAWER_EXIT))
 }
@@ -367,14 +377,6 @@ async function beforeClose(context: CloseContext<DialogCloseReason>) {
   return allowed
 }
 
-// The built-in look, played by the motion engine: the panel rises from below and goes back down,
-// its backdrop fading on the same timing. The engine moves `translate`; the drag owns `transform`.
-const DRAWER = { duration: 'var(--ui-duration-drawer)', easing: 'var(--ui-ease-drawer)' } as const
-const FADE = { duration: 'var(--ui-duration-drawer)', easing: 'var(--ui-ease-out)' } as const
-const DRAWER_EXIT = {
-  duration: 'var(--ui-duration-drawer-exit)',
-  easing: 'var(--ui-ease-drawer)',
-} as const
 // Every close leaves on one spring over what's left of the panel's height (your `motion.spring`,
 // the app's, or a fling's): a flick carries on at the finger's speed, the X or Escape start from
 // rest. The backdrop rides the same spring, so the two leave together.

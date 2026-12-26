@@ -14,7 +14,7 @@ import { LAYOUT_ID } from './ids'
 import { layoutMoved } from './layoutMoved'
 import { runHook } from './hook'
 import { motionOffAt } from './styleHolder'
-import { groupValues, plain, reducePresence, toKeyframe } from './values'
+import { cssName, groupValues, plain, reducePresence, toKeyframe } from './values'
 import { additive, splitAxis, translateOf } from './translate'
 import { markNamed, markSliding } from './presence'
 import { fly, flightBox, needsFlight, turnOf } from './flight'
@@ -681,6 +681,10 @@ function leavingRead(el: HTMLElement | SVGSVGElement): LeavingRead {
   const style = getComputedStyle(el)
   const look: Record<string, string> = {}
   for (const prop of HELD_LOOK) look[prop] = style.getPropertyValue(prop)
+  // And whatever else it was playing: a loop along a path leaves from where it had got to.
+  for (const run of el.getAnimations())
+    for (const key of Object.keys((run.effect as KeyframeEffect | null)?.getKeyframes()[0] ?? {}))
+      if (!NOT_LOOK.test(key)) look[cssName(key)] ??= style.getPropertyValue(cssName(key))
   // What its live values had it at (a band's size): clearing them as it goes mustn't change its look.
   Object.assign(
     look,
@@ -760,6 +764,8 @@ function closeGap(place: LeavingPlace, box: HTMLElement | null) {
   }
 }
 const HELD_LOOK = ['translate', 'scale', 'rotate', 'transform', 'opacity', 'filter', 'clip-path']
+// A keyframe's own fields, and what placing it out of the flow writes.
+const NOT_LOOK = /^(offset|computedOffset|easing|composite|width|height|margin.*|top|left)$/
 
 /** Its size without its look: caught mid-animation (a strike half drawn), it keeps that look. */
 function sizeOf(el: Element, style: CSSStyleDeclaration, { width, height }: DOMRect) {

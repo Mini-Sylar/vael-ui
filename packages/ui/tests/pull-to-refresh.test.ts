@@ -426,3 +426,20 @@ test.each([
   expect(state()).toBe('idle')
   expect(seen.has('done')).toBe(false)
 })
+
+test('it slides shut with its tick, and only then goes back to the arrow', async () => {
+  await render(PullToRefreshFixture, { props: { onRefresh: async () => {} } })
+  await settle()
+  const label = () => document.querySelector('.ui-pull-to-refresh-label')!.textContent
+  const seen: string[] = []
+  document.querySelector<HTMLElement>('[data-testid="programmatic-refresh"]')!.click()
+  await vi.waitFor(() => expect(root().dataset.state).toBe('done'))
+  await vi.waitFor(() => expect(root().dataset.state).toBe('idle'), { timeout: 1500 })
+  while (zoneHeight() > 0.5) {
+    seen.push(label()!)
+    await new Promise(requestAnimationFrame)
+  }
+  expect(seen.length).toBeGreaterThan(2)
+  expect(new Set(seen)).toEqual(new Set(['Updated']))
+  await vi.waitFor(() => expect(label()).toBe('Pull to refresh'))
+})

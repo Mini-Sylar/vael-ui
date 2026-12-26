@@ -405,6 +405,14 @@ export function createStatePlayer() {
     return true
   }
 
+  /** The element `run` plays on and how it looks now; none for a pseudo-element or one off the page. */
+  function lookOf(run: Animation): [HTMLElement | null, Record<string, string>] {
+    const { target, pseudoElement } = run.effect as KeyframeEffect
+    return target?.isConnected && !pseudoElement
+      ? [target as HTMLElement, readRun(run)]
+      : [null, {}]
+  }
+
   /** Cancels `run` at once, its last frame out of a pseudo-element's rule. */
   function drop(run: Animation) {
     const effect = run.effect as KeyframeEffect | null
@@ -563,7 +571,9 @@ export function createStatePlayer() {
       }
       return { entered: report, left }
     },
-    dispose() {
+    /** `gone`: its element went, maybe inside a panel still fading: it stays as it looked. */
+    dispose(gone = false) {
+      const looks = gone ? [...loops.values(), ...ends.values()].flat().map(lookOf) : []
       for (const [at, { runs }] of holds) {
         for (const run of runs) run.cancel()
         if ('host' in at)
@@ -574,6 +584,8 @@ export function createStatePlayer() {
       loops.clear()
       for (const runs of ends.values()) runs.forEach(drop)
       ends.clear()
+      for (const [el, look] of looks)
+        for (const key in look) el?.style.setProperty(cssName(key), look[key]!)
     },
   }
 }
@@ -914,10 +926,10 @@ export function startStates(ctx: StatesContext): void {
 
   onScopeDispose(() => {
     unlisten?.()
-    player.dispose()
+    player.dispose(true)
     for (const one of ones.values()) {
       one.stop?.()
-      one.player.dispose()
+      one.player.dispose(true)
     }
   })
 }

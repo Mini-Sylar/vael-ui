@@ -206,8 +206,8 @@ export function holdTarget(el: HTMLElement) {
       if (rebuild) seek(chase.value)
       chase.set(target)
     },
-    stop: () => {
-      player.dispose()
+    stop: (gone = false) => {
+      player.dispose(gone)
       chase?.destroy()
       unride?.()
       for (const run of scrubbed ?? []) run.cancel()

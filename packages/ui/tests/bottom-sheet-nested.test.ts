@@ -146,3 +146,18 @@ test('a second drag tracks the finger too, not the first one’s settle', async 
     expect(top()).toBeCloseTo(at, 0)
   }
 })
+
+test('one mounted already open eases the sheet behind it back, not in one jump', async () => {
+  const state = stack(2)
+  state.gone = true
+  await rest()
+  expect(scaleOf(0)).toBe(1)
+  state.gone = false
+  await nextTick()
+  await frames()
+  const early = scaleOf(0)
+  await rest()
+  const back = scaleOf(0)
+  expect(back).toBeLessThan(1)
+  expect(early).toBeGreaterThan(back)
+})

@@ -160,7 +160,7 @@ function followTarget(el: Marked, value: AnimateDirectiveValue | undefined, gone
   el._uiProgressStop?.()
   el._uiProgressStop = undefined
   if (!animate) {
-    el._uiTarget?.stop()
+    el._uiTarget?.stop(gone)
     el._uiTarget = el._uiTargetKey = undefined
     if (gone) el._uiHeld = false
     else putBack(el)
