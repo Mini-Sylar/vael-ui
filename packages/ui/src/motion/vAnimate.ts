@@ -44,7 +44,7 @@ import { motionWarn } from './warn'
 import { holdAround, motionOffAt, motionSpringAt, motionStyleAt } from './styleHolder'
 import { motionStyleKey } from './context'
 import { prefersReducedMotion } from '../composables/dom'
-import { cssName, preparePath, toKeyframe } from './values'
+import { cssName, isTimed, plain, preparePath, toKeyframe } from './values'
 import { followLive, leaveLive, splitLive } from './live'
 import { readScroll } from './scrollSource'
 import type { ScrollSource } from './scrollSource'
@@ -214,6 +214,7 @@ function followTarget(el: Marked, value: AnimateDirectiveValue | undefined, gone
   const changed = el._uiTargetKey !== undefined || !!el._uiHeld
   el._uiTargetKey = key
   el._uiHeld = true
+  const loops = !!(timingOf(value) as { repeat?: number } | undefined)?.repeat
   const play = (moving: boolean) =>
     void loadAnimateTarget().then(
       (module) => {
@@ -235,7 +236,7 @@ function followTarget(el: Marked, value: AnimateDirectiveValue | undefined, gone
         // Couldn't load: in its look at once.
         if (el._uiTargetKey !== key) return
         putBack(el)
-        el._uiShown = showNow(el, animate)
+        el._uiShown = showNow(el, animate, loops)
       },
     )
   if (changed) return play(true)
@@ -243,7 +244,7 @@ function followTarget(el: Marked, value: AnimateDirectiveValue | undefined, gone
   if (typeof value === 'object' && (value.initial || value.enter) && entranceArmed(el))
     return onceEntered(el, () => void (el._uiTargetKey === key && play(true)))
   // Mounting: shown in that look at once, so nothing flashes while its player loads.
-  el._uiShown = showNow(el, animate)
+  el._uiShown = showNow(el, animate, loops)
   play(false)
 }
 function putBack(el: Marked) {
@@ -253,11 +254,20 @@ function putBack(el: Marked) {
 const propOf = (key: string) => (key.startsWith('--') ? key : cssName(key))
 const put = (el: HTMLElement, prop: string, value: string) =>
   value ? el.style.setProperty(prop, value) : el.style.removeProperty(prop)
+/** Keyframes that end, at their end: the look they rest in. A loop starts from its first. */
+const ended = (values: MotionValues, loops: boolean) =>
+  Object.fromEntries(
+    Object.entries(values).map(([key, raw]) => {
+      const value = plain(raw)
+      const repeats = isTimed(raw) ? !!(raw as { repeat?: number }).repeat : loops
+      return [key, Array.isArray(value) && !repeats ? value.at(-1) : raw]
+    }),
+  ) as MotionValues
 /** Writes a look inline, returning what each property was before. */
-function showNow(el: HTMLElement, values: MotionValues): [string, string][] {
+function showNow(el: HTMLElement, values: MotionValues, loops: boolean): [string, string][] {
   // A pseudo-element's look has no inline style: its player shows it.
   const { '::before': _b, '::after': _a, ...own } = values as MotionValues & PseudoValues
-  const frame = toKeyframe(own, getComputedStyle(el).direction === 'rtl')
+  const frame = toKeyframe(ended(own, loops), getComputedStyle(el).direction === 'rtl')
   return Object.entries(frame).map(([key, value]) => {
     const prop = propOf(key)
     const before = el.style.getPropertyValue(prop)
@@ -659,8 +669,10 @@ export const vAnimate: ObjectDirective<
     // Another `layoutId` on the same element (a detail showing another card): it leaves under the
     // old one, from where it's painted, for whoever comes back under it.
     const was = layoutIdOf(binding.oldValue as AnimateDirectiveValue | undefined)
-    if (was && was !== layoutIdOf(binding.value as AnimateDirectiveValue | undefined))
-      rememberLayout(el, was)
+    if (was && was !== layoutIdOf(binding.value as AnimateDirectiveValue | undefined)) {
+      rememberLayout(el, was, true)
+      delete el.dataset.layoutId
+    }
   },
   updated(el, binding) {
     const value = valueOf(el, binding)
@@ -840,7 +852,8 @@ export function vAnimateVapor(
     const was = layoutIdOf(before)
     const now = layoutIdOf(current)
     if (arrived && was !== now) {
-      if (was) rememberLayout(el, was)
+      if (was) rememberLayout(el, was, true)
+      delete el.dataset.layoutId
       if (now) arriveUnder(el, now, current, name)
     }
     before = current

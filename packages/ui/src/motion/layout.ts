@@ -25,7 +25,15 @@ import type { Turn } from './flight'
 const FRESH = 34
 // Every box that just left under an id, with where it sat (its parent), so each newcomer can take
 // the one nearest it: two copies of a tab row on a page each keep their own underline.
-type Left = { box: DOMRect; at: number; near: Element | null; el: Element; turn?: Turn }
+type Left = {
+  box: DOMRect
+  at: number
+  near: Element | null
+  el: Element
+  turn?: Turn
+  /** It gave the id up and is still in the page. */
+  stays: boolean
+}
 const boxes = new Map<string, Left[]>()
 const fresh = (left: { at: number }) => performance.now() - left.at <= FRESH
 // How deep the nearest element holding both sits: deeper is closer.
@@ -165,8 +173,8 @@ export function readLeaving(el: Element): void {
   }
 }
 
-/** Leaving: where it was, for whoever arrives next under the same id. */
-export function rememberLayout(el: Element, id: string): void {
+/** Leaving, or `stays` and only gave the id up: where it was, for whoever arrives next under it. */
+export function rememberLayout(el: Element, id: string, stays = false): void {
   const read = ahead.get(el)
   const box = painted.get(el) ?? read?.box ?? shownBox(el)
   if (!box.width && !box.height) return
@@ -177,6 +185,7 @@ export function rememberLayout(el: Element, id: string): void {
     near: el.parentElement,
     el,
     turn: read ? read.turn : turnOf(el),
+    stays,
   }
   boxes.set(id, [...(boxes.get(id) ?? []), left])
   queueMicrotask(() => (left.at = performance.now()))
@@ -215,7 +224,7 @@ export function arriveLayout(
     if (!before) return otherwise()
     // Its twin is flying in from where it was: a node a Transition still holds (a closing dialog's
     // panel) would show a second copy under it, so it goes at once.
-    if (before.el.isConnected && before.el instanceof HTMLElement)
+    if (!before.stays && before.el.isConnected && before.el instanceof HTMLElement)
       before.el.style.visibility = 'hidden'
     if (prefersReducedMotion() || pageHidden() || motionOffAt(el)) return moved?.()
     const now = el.getBoundingClientRect()

@@ -371,3 +371,23 @@ test('v-animate.size with an `initial` of its own comes in with it, and still fo
   text.value = 'one and quite a few more words'
   await vi.waitFor(() => expect(sizing(el)).toHaveLength(1))
 })
+
+test('v-animate.size: its width changing from outside mid-way leaves the height easing', async () => {
+  const { rows, width, el } = box(1)
+  await frame()
+  rows.value = 6
+  await nextTick()
+  await frame()
+  // A bar opening out around it, a panel being resized.
+  for (const w of [340, 380, 420]) {
+    width.value = w
+    await nextTick()
+    await frame()
+  }
+  await frame()
+  expect(sizing(el())).toHaveLength(1)
+  expect(el().getBoundingClientRect().height).toBeLessThan(110)
+  expect(el().getBoundingClientRect().width).toBe(438)
+  await vi.waitFor(() => expect(sizing(el())).toHaveLength(0), { timeout: 1000 })
+  expect(el().getBoundingClientRect().height).toBeCloseTo(138, 0)
+})

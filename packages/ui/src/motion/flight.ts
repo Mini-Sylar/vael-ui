@@ -2,9 +2,9 @@
 // ancestor with `overflow` (a card, a scroller, a dialog's panel). Where that would happen, a copy
 // flies in the top layer instead, over everything, and homes in on the real one's box every frame,
 // so a target that is still moving (a drawer sliding in) is landed on, not where it was.
+import './flight.css'
+
 const ghosts = new WeakMap<Element, HTMLElement>()
-// What an element's own opacity and pointer-events were before a flight hid it.
-const hidden = new WeakMap<HTMLElement, (readonly [string, string, string])[]>()
 
 /** Where it shows now, if a copy is flying for it. */
 export const flightBox = (el: Element): DOMRect | undefined =>
@@ -193,6 +193,7 @@ export function fly(
   const leftCut = cutOf(from, leaving)
   const ghost = el.cloneNode(true) as HTMLElement
   ghost.removeAttribute('id')
+  ghost.removeAttribute('data-ui-flying')
   const unique = (root: Element) => {
     for (const each of root.querySelectorAll('[id]')) each.removeAttribute('id')
   }
@@ -201,9 +202,6 @@ export function fly(
   ghost.inert = true
   ghost.setAttribute('popover', 'manual')
   for (const prop of KEEP) ghost.style.setProperty(prop, style.getPropertyValue(prop))
-  // A flight already under way left the real one faded: the copy shows what it had before.
-  const own = hidden.get(el)?.find(([prop]) => prop === 'opacity')
-  if (own) ghost.style.setProperty('opacity', own[1], own[2])
   Object.assign(ghost.style, {
     position: 'fixed',
     inset: '0 auto auto 0',
@@ -230,20 +228,11 @@ export function fly(
     ghost.remove()
     return undefined
   }
-  // Faded, not visibility: hidden, so focus can land in it mid-flight (a lightbox closing).
-  // Important, so its own animations can't show it under the ghost.
-  const held =
-    hidden.get(el) ??
-    ['opacity', 'pointer-events'].map(
-      (prop) =>
-        [prop, el.style.getPropertyValue(prop), el.style.getPropertyPriority(prop)] as const,
-    )
-  hidden.set(el, held)
-  el.style.setProperty('opacity', '0', 'important')
-  el.style.setProperty('pointer-events', 'none', 'important')
+  // By an attribute, not its inline style: an entrance or your `:style` may write that meanwhile.
+  el.setAttribute('data-ui-flying', '')
 
   // As see-through as the element itself (a disabled button), not as an entrance of its own holds it.
-  if (!own && el.hasAttribute('data-ui-m')) ghost.style.removeProperty('opacity')
+  if (el.hasAttribute('data-ui-m')) ghost.style.removeProperty('opacity')
   const { opacity } = getComputedStyle(ghost)
   const run = ghost.animate([{ opacity }, { opacity }], {
     duration: plan.duration,
@@ -317,11 +306,11 @@ export function fly(
     // A later flight of the same element shows it when that one lands.
     if (ghosts.get(el) !== ghost) return
     ghosts.delete(el)
-    hidden.delete(el)
-    if (!el.isConnected) return
-    for (const [prop, value, priority] of held)
-      if (value) el.style.setProperty(prop, value, priority)
-      else el.style.removeProperty(prop)
+    el.removeAttribute('data-ui-flying')
+    // Shown at once: a transition of its own would fade it in from nothing.
+    void getComputedStyle(el).opacity
+    for (const each of el.getAnimations())
+      if ((each as CSSTransition).transitionProperty === 'opacity') each.finish()
   }
   run.finished.then(land, land)
   return run

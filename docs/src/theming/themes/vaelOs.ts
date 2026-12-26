@@ -278,8 +278,10 @@ export const vaelOs = defineTheme({
 
   // A bar that fills is live: a thin line in the signal colour.
   progress: {
+    // The variable, so a segment and the other variants keep a color of their own.
+    root: { '--ui-primary': signal },
     track: { background: 'var(--fill-hover)', blockSize: '4px', borderRadius: '999px' },
-    fill: { background: signal, borderRadius: '999px' },
+    fill: { borderRadius: '999px' },
   },
   tag: {
     root: {

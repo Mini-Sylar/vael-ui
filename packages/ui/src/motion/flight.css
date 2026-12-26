@@ -1,0 +1,8 @@
+@layer ui-components {
+  /* The real one waits unseen while its copy flies. Faded, so focus can land in it (a lightbox
+     closing). Important, so nothing playing on it shows it under the copy. */
+  [data-ui-flying] {
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+}

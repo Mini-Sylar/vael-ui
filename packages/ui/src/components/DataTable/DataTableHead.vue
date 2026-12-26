@@ -4,7 +4,12 @@
     :style="theadPart.style"
     :role="split ? 'presentation' : undefined"
   >
-    <tr ref="rowEl" class="ui-datatable-tr" :role="split ? 'row' : undefined">
+    <tr
+      ref="rowEl"
+      class="ui-datatable-tr"
+      :role="split ? 'row' : undefined"
+      :aria-rowindex="counted ? 1 : undefined"
+    >
       <th
         v-if="selectColumnRendered"
         scope="col"
@@ -179,6 +184,8 @@ const props = defineProps<{
   consumeColumnClick: () => boolean
   /** scrollHeight layout: head and body are separate tables joined by ARIA roles. */
   split: boolean
+  /** Only some rows are drawn, so rows carry their `aria-rowindex`; the header is row 1. */
+  counted?: boolean
   ui?: Partial<{
     thead: UiPartValue
     th: UiPartValue

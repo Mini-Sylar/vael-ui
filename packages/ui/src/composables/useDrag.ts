@@ -11,6 +11,7 @@ import {
   createVelocityTracker,
   DRAG_THRESHOLD,
   gestureSprings,
+  holdText,
   screenPerTranslate,
 } from './gesture'
 import { isOwnPress, isPointerTaken, takePointer } from './pointerOwner'
@@ -158,7 +159,7 @@ export function useDrag(options: UseDragOptions): UseDragReturn {
   let slack = { x: 0, y: 0 }
   // Screen px per px of translate: 1 unless an ancestor is scaled.
   let unit = { x: 1, y: 1 }
-  let userSelect = ''
+  let freeText: (() => void) | undefined
 
   function onPointerdown(event: PointerEvent) {
     if (toValue(options.disabled) || pointerId !== null) return
@@ -197,8 +198,8 @@ export function useDrag(options: UseDragOptions): UseDragReturn {
     window.removeEventListener('pointercancel', onPointerup)
     window.removeEventListener('keydown', onKeydown, true)
     pointerId = null
-    const el = toValue(options.el)
-    if (el && committed) el.style.userSelect = userSelect
+    freeText?.()
+    freeText = undefined
   }
 
   function onPointermove(event: PointerEvent) {
@@ -221,9 +222,8 @@ export function useDrag(options: UseDragOptions): UseDragReturn {
       moving = true
       const el = toValue(options.el)
       takePointer(event, el)
+      freeText = holdText(el)
       if (el) {
-        userSelect = el.style.userSelect
-        el.style.userSelect = 'none'
         try {
           el.setPointerCapture(event.pointerId)
         } catch {

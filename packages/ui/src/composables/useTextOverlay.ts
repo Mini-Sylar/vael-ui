@@ -11,6 +11,20 @@ export interface UseTextOverlayReturn {
   track: (el: unknown) => void
 }
 
+// Longhands: `font` reads back empty once `font-variant-numeric` is set (InputNumber).
+const TEXT_STYLES = [
+  'fontFamily',
+  'fontSize',
+  'fontWeight',
+  'fontStyle',
+  'fontStretch',
+  'fontVariantNumeric',
+  'fontFeatureSettings',
+  'letterSpacing',
+  'textAlign',
+  'direction',
+] as const
+
 /**
  * @internal Places an element exactly over an input's text, in its font, while it's mounted.
  * Rects stay fractional: offsetLeft and friends round, which nudges the text half a pixel.
@@ -49,22 +63,10 @@ export function useTextOverlay(
     const height = box.height - startY - endY
     const left = box.left - px(frameCss, 'border-left-width') + startX
     const top = box.top - px(frameCss, 'border-top-width') + startY
-    // Longhands: `font` reads back empty once `font-variant-numeric` is set (InputNumber).
-    const shared = {
-      left: `${left}px`,
-      top: `${top}px`,
-      // Inherited when it is the frame's own, so a later font change reaches it.
-      ...(css.fontFamily === frameCss.fontFamily ? {} : { fontFamily: css.fontFamily }),
-      fontSize: css.fontSize,
-      fontWeight: css.fontWeight,
-      fontStyle: css.fontStyle,
-      fontStretch: css.fontStretch,
-      fontVariantNumeric: css.fontVariantNumeric,
-      fontFeatureSettings: css.fontFeatureSettings,
-      letterSpacing: css.letterSpacing,
-      textAlign: css.textAlign,
-      direction: css.direction,
-    }
+    // What it has in common with the frame is inherited, so a later change reaches it too.
+    const text: Record<string, string> = {}
+    for (const name of TEXT_STYLES) if (css[name] !== frameCss[name]) text[name] = css[name]
+    const shared = { left: `${left}px`, top: `${top}px`, ...text }
     // A textarea wraps inside its client width, which leaves out the scrollbar.
     style.value = options.multiline
       ? {

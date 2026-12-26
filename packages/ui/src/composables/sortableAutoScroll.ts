@@ -1,3 +1,4 @@
+import type { SpringHandle } from '../motion/useSpringValue'
 import type { SortableAxis } from './useSortable'
 
 export const AUTO_SCROLL_EDGE = 48
@@ -91,6 +92,19 @@ export function visibleExtent(el: HTMLElement, axis: SortableAxis): [number, num
     box = isPage(box) ? null : findScrollParent(box.parentElement, axis)
   }
   return [Math.max(start, 0), Math.min(end, x ? window.innerWidth : window.innerHeight)]
+}
+
+/** Whether a row spanning `start` to `end` is within a window's length of the window. One further
+ * away can't be seen moving, so it goes straight to its place instead of costing every frame. */
+export function inSight(start: number, end: number, axis: SortableAxis): boolean {
+  const length = axis === 'x' ? window.innerWidth : window.innerHeight
+  return end > -length && start < length * 2
+}
+
+/** Points a row's spring at `target`, or puts it there at once. */
+export function moveRow(spring: SpringHandle, target: number, instant: boolean, velocity?: number) {
+  if (!instant) spring.set(target, velocity === undefined ? undefined : { velocity })
+  else if (spring.isAnimating || spring.value !== target) spring.jump(target)
 }
 
 /** How far autoscroll may take each box around the dragged row during one drag: as far as it

@@ -11,9 +11,10 @@ import {
   dampen,
   DRAG_THRESHOLD,
   gestureSprings,
+  holdText,
   limitOvershoot,
 } from './gesture'
-import { isOwnPress } from './pointerOwner'
+import { isOwnPress, isPointerTaken } from './pointerOwner'
 
 // Pan, pinch and zoom for a piece of content bigger (or smaller) than the box it sits in: an image,
 // a map, a diagram. It moves `translate` and `scale` of the content (from its top left corner), so
@@ -316,7 +317,7 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
   let started = { x: 0, y: 0, s: 1 }
   let pressAt = { t: 0, x: 0, y: 0 }
   let lastTap = { t: 0, x: 0, y: 0 }
-  let userSelect = ''
+  let freeText: (() => void) | undefined
   // Pan: where the pointer and the content were when it began, and the threshold not yet followed.
   let panFrom = { px: 0, py: 0, tx: 0, ty: 0 }
   let slack = { x: 0, y: 0 }
@@ -381,12 +382,9 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
     committed = true
     isDragging.value = true
     const el = toValue(options.el)
-    if (el) {
-      userSelect = el.style.userSelect
-      el.style.userSelect = 'none'
-    }
+    freeText = holdText(el)
     try {
-      toValue(options.el)?.setPointerCapture(event.pointerId)
+      el?.setPointerCapture(event.pointerId)
     } catch {
       // A synthetic pointer can't be captured; the window listeners still follow it.
     }
@@ -403,6 +401,12 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
     const dy = event.clientY - panFrom.py
     if (!committed) {
       if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return
+      // Something inside took it: a card dragged across the canvas doesn't pan it too.
+      if (isPointerTaken(event, toValue(options.el))) {
+        pointers.delete(event.pointerId)
+        stopListening()
+        return release(false)
+      }
       const o = overflows(scale.value)
       // Nothing to pan at this size: the press stays a click, or becomes a pinch.
       if (!o.x && !o.y) return
@@ -466,8 +470,8 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
     window.removeEventListener('pointerup', onPointerup)
     window.removeEventListener('pointercancel', onPointerup)
     window.removeEventListener('keydown', onEscape, true)
-    const el = toValue(options.el)
-    if (el && committed) el.style.userSelect = userSelect
+    freeText?.()
+    freeText = undefined
     mode = 'none'
   }
 

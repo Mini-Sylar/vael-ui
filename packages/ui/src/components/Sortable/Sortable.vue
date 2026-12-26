@@ -499,16 +499,16 @@ const {
     // because the bound array may be a shared constant.
     const next = [...items.value]
     if (!moveTreeNode(next, value, to, { getKey: keyOf, getChildren: () => undefined })) return
-    // Moving the row in the DOM can drop the focus a keyboard drop left on its handle.
-    const focused = document.activeElement as HTMLElement | null
-    const handle = elementFor(value)?.querySelector<HTMLElement>('.ui-sortable-handle')
+    // Moving the row in the DOM drops the focus a keyboard drop left on it, or on its handle.
+    const active = document.activeElement as HTMLElement | null
+    const focused = elementFor(value)?.contains(active) ? active : null
     items.value = next
     tick()
     emit('reorder', value, to)
-    if (handle && focused === handle)
+    if (focused)
       void nextTick(() => {
-        if (handle.isConnected && document.activeElement !== handle)
-          handle.focus({ preventScroll: true })
+        if (focused.isConnected && document.activeElement !== focused)
+          focused.focus({ preventScroll: true })
       })
   },
 })

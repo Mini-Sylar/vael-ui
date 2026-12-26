@@ -246,7 +246,10 @@ export function followSize(
       // Only our own animation resizing a child it stretches (a dialog's body), or nothing new:
       // carry on from where it was. Restarting on each of these made it crawl.
       const natural = measure()
-      if (close(natural.height, target.height) && close(natural.width, target.width)) {
+      // So does a width moved from outside while only the height eases: that's its container's.
+      const same = close(natural.width, target.width) || (!changed && !held)
+      if (close(natural.height, target.height) && same) {
+        target = last = natural
         if (held) pin()
         animation.currentTime = at
         animation.play()

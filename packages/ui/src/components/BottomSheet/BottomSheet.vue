@@ -72,7 +72,7 @@
 
 <script lang="ts">
 import type { InjectionKey } from 'vue'
-import type { SheetSnapPoint } from '../../composables/useSheetDrag'
+import type { SheetSnapPoint, SheetTiming } from '../../composables/useSheetDrag'
 import type { UiPartValue } from '../../classes'
 import type { DOMTarget } from '../../composables/dom'
 import type { BeforeClose, CloseContext, DialogMotion, Spring } from '../../motion/types'
@@ -81,8 +81,9 @@ export type { SheetSnapPoint }
 /** Why the sheet is closing: a dialog's reasons, plus `'drag'` when it was dragged away. */
 export type SheetCloseReason = DialogCloseReason | 'drag'
 
-// Nested sheet announces open state; parent recedes Vaul-style (no consumer wiring).
-const nestingKey: InjectionKey<{ onNestedOpenChange: (open: boolean) => void }> =
+// A nested sheet says how many sheets it is, itself and those over it; parent recedes Vaul-style
+// (no consumer wiring).
+const nestingKey: InjectionKey<(sheet: symbol, count: number, timing: SheetTiming | null) => void> =
   Symbol('ui-bottom-sheet-nesting')
 
 const DEFAULT_SNAP_POINTS: SheetSnapPoint[] = [
@@ -171,7 +172,16 @@ import { useModelProp } from '../../composables/useModelProp'
 // Dialog import (and its CSS) must precede BottomSheet.css: this panel
 // carries both .ui-dialog-panel and .ui-bottom-sheet-panel, and the latter's
 // overrides (e.g. max-block-size) need to win the cascade.
-import { computed, inject, provide, shallowRef, useId, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  inject,
+  onScopeDispose,
+  provide,
+  shallowRef,
+  useId,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import Dialog from '../Dialog/Dialog.vue'
 import type { DialogExposed } from '../Dialog/dialogTypes'
 import './BottomSheet.css'
@@ -293,8 +303,10 @@ const { activeSnap, isDragging, setReceded, settle } = useSheetDrag(open, {
   dismissible: () => props.dismissible,
   onDismiss: dismissFromDrag,
   // `linked` elements follow the drag, then the settle or the close.
-  onProgress: (progress, timing) =>
-    (gesture.value = progress === null ? { settle: timing ?? DRAWER } : { progress }),
+  onProgress(progress, timing) {
+    gesture.value = progress === null ? { settle: timing ?? DRAWER } : { progress }
+    tellParent(progress ?? 1, progress === null ? (timing ?? DRAWER) : null)
+  },
   bounds: () => resolveDOMTarget(props.container ?? null),
 })
 
@@ -320,10 +332,27 @@ function initialFocus() {
   )
 }
 
-// Nesting auto-detected: instance tells ancestor when opening/closing.
+// Nesting auto-detected: a sheet tells the one it's in how open it is, mid-drag too, and how many
+// are over it, so a stack of three steps back twice.
 const parentSheet = inject(nestingKey, null)
-provide(nestingKey, { onNestedOpenChange: setReceded })
-if (parentSheet) watch(open, (value) => parentSheet.onNestedOpenChange(value))
+const self = Symbol()
+const over = new Map<symbol, number>()
+let sheetsOver = 0
+function tellParent(shown: number, timing: SheetTiming | null) {
+  parentSheet?.(self, shown && shown + sheetsOver, timing)
+}
+provide(nestingKey, (sheet, count, timing) => {
+  if (count) over.set(sheet, count)
+  else over.delete(sheet)
+  sheetsOver = Math.max(0, ...over.values())
+  setReceded(sheetsOver, timing)
+  if (open.value) tellParent(1, timing)
+})
+if (parentSheet) {
+  if (open.value) tellParent(1, null)
+  watch(open, (value) => tellParent(value ? 1 : 0, value ? DRAWER : leaving.value))
+  onScopeDispose(() => tellParent(0, DRAWER_EXIT))
+}
 // Your guard, asked with the drag's release speed. While it decides, a dragged sheet stays where
 // it was let go; refused, it springs back to rest. Deciding only: the exit is the engine's.
 async function beforeClose(context: CloseContext<DialogCloseReason>) {
@@ -368,15 +397,21 @@ const motionSettings = inject(motionSettingsKey, undefined)
 const ownMotion = computed(() =>
   overStyleKey<DialogMotion>(motionStyle?.value?.bottomSheet, props.motion),
 )
-const sheetLook = computed<DialogMotion>(() => {
-  const speed = Math.max(0, velocityAtClose.value)
+const ownSpring = computed(() => {
   const own = typeof ownMotion.value === 'object' ? (ownMotion.value.spring as Spring) : undefined
   // As a Dialog's: yours, the style's `bottomSheet` then `dialog` key, the style's, then the app's.
   const style = motionStyle?.value
-  const styled = springOf(own ?? (style?.dialog?.spring as Spring | undefined) ?? style?.spring)
-  const yours = styled ?? springOf(motionSettings?.value.spring)
+  return springOf(own ?? (style?.dialog?.spring as Spring | undefined) ?? style?.spring)
+})
+const leaving = computed(() => {
+  const yours = ownSpring.value ?? springOf(motionSettings?.value.spring)
   const left = leftAtClose.value
-  const leave = left === null ? DRAWER_EXIT : flingTiming(left, speed, yours)
+  return left === null ? DRAWER_EXIT : flingTiming(left, Math.max(0, velocityAtClose.value), yours)
+})
+const sheetLook = computed<DialogMotion>(() => {
+  const styled = ownSpring.value
+  const left = leftAtClose.value
+  const leave = leaving.value
   // The open rides that spring when one is set below the app; else the drawer tokens.
   const rise = styled ? { spring: styled } : DRAWER
   return {

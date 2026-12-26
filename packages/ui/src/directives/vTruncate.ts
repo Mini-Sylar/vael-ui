@@ -913,13 +913,19 @@ function watchReveals() {
 // read one by one, each read after the last one's write restyled the page (every row of a
 // virtualized list, on every frame of a scroll).
 const unchecked = new Set<HTMLElement>()
+/** Its line is cut to its letters (`text-box-trim`), so a line's top isn't where its text goes. */
+const isTrimmed = (el: Element | null) =>
+  !/^(none)?$/.test((el && getComputedStyle(el).getPropertyValue('text-box-trim')) ?? '')
 const afterCheck: (() => void)[] = []
 function flushMarks() {
   const els = [...unchecked].filter((el) => el.isConnected)
   const then = afterCheck.splice(0)
   unchecked.clear()
-  const inline = els.filter((el) => getComputedStyle(el).display === 'inline')
-  for (const el of inline) el.setAttribute('data-ui-truncate-inline', '')
+  const inline = els
+    .filter((el) => getComputedStyle(el).display === 'inline')
+    .map((el) => [el, isTrimmed(el.parentElement)] as const)
+  for (const [el, trimmed] of inline)
+    el.setAttribute('data-ui-truncate-inline', trimmed ? 'trimmed' : '')
   for (const run of then) run()
   placeTails(mounted.splice(0))
 }

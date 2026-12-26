@@ -13,6 +13,12 @@
     max-inline-size: 100%;
     vertical-align: top;
   }
+  /* In a trimmed line (a Button's label) its middle goes on the letters' middle, where plain text is. */
+  [data-ui-truncate-inline='trimmed'] {
+    position: relative;
+    inset-block-start: calc(0.5ex - 0.5cap);
+    vertical-align: middle;
+  }
 
   /* Middle: the text keeps its end ellipsis and leaves room for the tail, drawn after it. */
   [data-ui-truncate-tail] {

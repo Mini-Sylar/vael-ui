@@ -1157,6 +1157,55 @@ test('virtualize: scrolling the container windows in later rows', async () => {
   })
 })
 
+test('virtualize: a screen reader is told how many rows there are and which one each is', async () => {
+  const screen = await render(DataTableVirtualizeFixture, { props: { rowCount: 2000 } })
+  const table = () => screen.container.querySelector('[role="table"], [role="grid"]')!
+  await vi.waitFor(() => expect(table().getAttribute('aria-rowcount')).toBe('2001'))
+  expect(headerCells(screen.container)[0]!.closest('tr')!.getAttribute('aria-rowindex')).toBe('1')
+
+  const scrollEl = screen.container.querySelector<HTMLElement>('.ui-datatable-scroll-y')!
+  scrollEl.scrollTop = 20000
+  await vi.waitFor(() => {
+    const row = screen.container.querySelector<HTMLElement>('[data-virtual-index]')!
+    expect(Number(row.dataset.virtualIndex)).toBeGreaterThan(200)
+    expect(Number(row.getAttribute('aria-rowindex'))).toBe(Number(row.dataset.virtualIndex) + 2)
+  })
+})
+
+test.each(['sm', 'md', 'lg'] as const)(
+  'virtualize: no gap above the first row at size %s',
+  async (size) => {
+    const screen = await render(DataTableVirtualizeFixture, { props: { rowCount: 200, size } })
+    const row = await vi.waitFor(() => {
+      const el = screen.container.querySelector('[data-virtual-index="0"]')
+      expect(el).not.toBeNull()
+      return el!
+    })
+    const body = screen.container.querySelector('.ui-datatable-scroll-y')!
+    expect(row.getBoundingClientRect().top - body.getBoundingClientRect().top).toBeLessThan(1)
+  },
+)
+
+test.each(['sm', 'md', 'lg'] as const)(
+  'size %s: a sortable header starts where its cells do',
+  async (size) => {
+    const screen = await renderTable({ rowCount: 2, size })
+    const label = screen.container.querySelector(
+      '.ui-datatable-sort-button .ui-datatable-th-label',
+    )!
+    const th = label.closest('th')!
+    const td = screen.container.querySelectorAll('tbody tr')[0]!.children[th.cellIndex]!
+    const pad = (el: Element) => parseFloat(getComputedStyle(el).paddingInlineStart)
+    const start = label.getBoundingClientRect().left + pad(label) - th.getBoundingClientRect().left
+    expect(Math.abs(start - pad(td))).toBeLessThan(1)
+  },
+)
+
+test('every row drawn: the browser counts them, so nothing is said twice', async () => {
+  const screen = await renderTable({ rowCount: 3, showStatusColumn: false })
+  expect(screen.container.querySelector('[aria-rowcount], [aria-rowindex]')).toBeNull()
+})
+
 test('virtualize: reach-end fires once the window nears the last row, then re-arms only when data grows', async () => {
   const screen = await render(DataTableVirtualizeFixture, {
     props: { rowCount: 8, virtualize: true },

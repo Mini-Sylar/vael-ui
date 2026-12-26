@@ -20,6 +20,7 @@
       v-bind="scrollHeight ? tableName : undefined"
       :aria-multiselectable="(scrollHeight && multiselectable) || undefined"
       :aria-busy="(scrollHeight && loading) || undefined"
+      :aria-rowcount="rowCount"
     >
       <template v-if="scrollHeight">
         <!-- The body is the real scroller. The head strip mirrors it and is its own
@@ -1387,8 +1388,15 @@ watchRendered(
 )
 onBeforeUnmount(() => columnFollow?.stop())
 
+// Only some rows are drawn: a screen reader is told how many there are, the header one of them.
+const rowCount = computed(() =>
+  props.scrollHeight && virtualizeActive.value && tableRowEntries.value.length > 0
+    ? tableRowEntries.value.length + 1
+    : undefined,
+)
 const headProps = computed(() => ({
   split: !!props.scrollHeight,
+  counted: rowCount.value !== undefined,
   selectColumnRendered: selectColumnRendered.value,
   expansionColumnRendered: expansionColumnRendered.value,
   columns: orderedColumns.value,

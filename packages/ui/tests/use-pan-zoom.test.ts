@@ -3,6 +3,7 @@
 import { effectScope, shallowRef } from 'vue'
 import { afterEach, expect, test } from 'vitest'
 import { usePanZoom } from '../src/composables/usePanZoom'
+import { useDrag } from '../src/composables/useDrag'
 import type { UsePanZoomOptions, UsePanZoomReturn } from '../src/composables/usePanZoom'
 
 const scopes: ReturnType<typeof effectScope>[] = []
@@ -454,4 +455,26 @@ test('the content has a layer of its own while it moves or shrinks, never as it 
   await expect.poll(() => inner.style.willChange).toBe('translate, scale')
   await rest()
   expect(inner.style.cssText).not.toContain('will-change')
+})
+
+test('dragging something on the canvas moves it, and the canvas stays', async () => {
+  const { el, inner, pz } = setup({}, { w: 400, h: 300 })
+  const card = inner.appendChild(document.createElement('div'))
+  card.style.cssText = 'width: 60px; height: 40px'
+  let drag!: ReturnType<typeof useDrag>
+  scopes[0]!.run(
+    () => (drag = useDrag({ el: shallowRef(card), onRelease: ({ offset }) => offset })),
+  )
+  await new Promise(requestAnimationFrame)
+  pz.panBy({ x: 0, y: 0 }, { animate: false })
+  down(card, 1, 20, 20)
+  for (const x of [22, 30, 50, 70]) move(card, 1, x, 20)
+  expect(drag.x.value).toBeGreaterThan(20)
+  expect([pz.x.value + 0, pz.isDragging.value]).toEqual([0, false])
+  up(card, 1, 70, 20)
+  // The canvas itself still pans after it.
+  down(el, 2, 150, 80)
+  for (const x of [140, 120, 100]) move(el, 2, x, 80)
+  expect(pz.x.value).toBeLessThan(-20)
+  up(el, 2, 100, 80)
 })

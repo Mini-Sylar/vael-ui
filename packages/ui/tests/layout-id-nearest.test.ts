@@ -3,7 +3,7 @@
 import '../src/style.css'
 import { expect, test } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { defineComponent, h, shallowRef, withDirectives } from 'vue'
+import { defineComponent, h, nextTick, shallowRef, withDirectives } from 'vue'
 import { vAnimate } from '../src/motion/vAnimate'
 
 // A tab row of your own, used twice on a page: each underline is `layoutId: 'underline'`.
@@ -57,4 +57,32 @@ test('the same layoutId in two copies of a component: each travels within its ow
   expect(left('one')).toBeLessThan(200)
   expect(left('two')).toBeGreaterThan(0)
   expect(left('two')).toBeLessThan(200)
+})
+
+test('a layoutId handed from one element to another that both stay: the first stays shown', async () => {
+  const chosen = shallowRef(0)
+  render(() =>
+    h(
+      'div',
+      { style: { display: 'flex', gap: '20px' } },
+      [0, 1].map((i) =>
+        withDirectives(
+          h(
+            'div',
+            { key: i, id: `kept-${i}`, style: { width: '60px', height: '60px' } },
+            String(i),
+          ),
+          [[vAnimate, { layoutId: chosen.value === i ? 'chosen' : undefined, duration: 100 }]],
+        ),
+      ),
+    ),
+  )
+  const first = document.querySelector<HTMLElement>('#kept-0')!
+  await new Promise(requestAnimationFrame)
+  chosen.value = 1
+  await nextTick()
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  expect(getComputedStyle(first).visibility).toBe('visible')
+  expect(first.dataset.layoutId).toBeUndefined()
+  expect(document.querySelector<HTMLElement>('#kept-1')!.dataset.layoutId).toBe('chosen')
 })

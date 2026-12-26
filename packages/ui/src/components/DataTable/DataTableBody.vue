@@ -106,6 +106,7 @@
       :key="entry.key"
       :ref="measureRow(virtualItems[i]!.index)"
       :data-virtual-index="virtualItems[i]!.index"
+      :aria-rowindex="virtualItems[i]!.index + 2"
       :class="
         trPart(
           entry.kind === 'expansion' && 'ui-datatable-tr--expansion',

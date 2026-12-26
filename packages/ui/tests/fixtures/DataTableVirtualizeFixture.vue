@@ -10,6 +10,7 @@
     scroll-height="200px"
     :virtualize="virtualize"
     :selectable="selectable"
+    :size="size"
     selection-mode="row"
     @reach-end="reachEndCount++"
     @reach-start="reachStartCount++"
@@ -34,8 +35,9 @@ const props = withDefaults(
     rowCount?: number
     virtualize?: boolean | { itemSize?: number; overscan?: number; estimateSize?: number }
     selectable?: boolean
+    size?: 'sm' | 'md' | 'lg'
   }>(),
-  { rowCount: 1000, virtualize: true, selectable: false },
+  { rowCount: 1000, virtualize: true, selectable: false, size: undefined },
 )
 
 // Reactive to `rowCount` — the reach-end re-arm test rerenders with a larger

@@ -17,7 +17,13 @@ import type {
 } from './useSortable'
 import { createSpring } from '../motion/useSpringValue'
 import type { SpringHandle } from '../motion/useSpringValue'
-import { contentOffset, findScrollParent, scrollIntoReach } from './sortableAutoScroll'
+import {
+  contentOffset,
+  findScrollParent,
+  inSight,
+  moveRow,
+  scrollIntoReach,
+} from './sortableAutoScroll'
 import type { Point } from './sortableSettle'
 import { prefersReducedMotion } from './dom'
 import { nearestSlot, slotAt, slotOffset, translateOf } from './sortableGrid'
@@ -123,8 +129,9 @@ function captureTops(binding: GroupMemberBinding): Map<HTMLElement, Point> {
 }
 
 function focusHandle(el: HTMLElement) {
-  const handle = el.querySelector<HTMLElement>('button, [tabindex]') ?? el
-  handle.focus()
+  // The row itself when it's what you hold (`handle="item"`), not a button in its card.
+  const handle = el.tabIndex < 0 && el.querySelector<HTMLElement>('button, [tabindex]')
+  ;(handle || el).focus()
 }
 
 /**
@@ -223,11 +230,16 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
       insertionIndex,
       layout ? 1 : blockSize,
     )
-    for (const [value, shift] of shifts) {
+    const near = ghostSight(axis)
+    for (const [home, band] of ghostBands.entries()) {
+      const { value } = band
+      const shift = shifts.get(value) ?? 0
+      const still = instant || !near(band)
       let spring = ghostSprings.get(value)
+      // Out of sight and in place already: nothing to move.
+      if (!spring && !near(band) && shift === 0) continue
       let settling: ReturnType<typeof createSpring> | undefined
       if (!spring) {
-        const home = ghostBands.findIndex((band) => band.value === value)
         // Still settling from a moment ago (the pointer came straight back): it takes over from
         // there, so two springs never write the same row.
         const row = hostBinding.getElement(value)
@@ -243,9 +255,14 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
         })
         ghostSprings.set(value, spring)
       }
-      if (instant) spring.jump(shift)
-      else spring.set(shift, settling ? { velocity: settling.velocity } : undefined)
+      moveRow(spring, shift, still, settling?.velocity)
     }
+  }
+
+  /** Whether a frozen band is near enough to the window to be seen moving, wherever it scrolled. */
+  function ghostSight(axis: SortableAxis): (band: { start: number; size: number }) => boolean {
+    const scrolled = contentOffset(ghostScrollEl, axis) - ghostOffsetAtFreeze
+    return ({ start, size }) => inSight(start - scrolled, start - scrolled + size, axis)
   }
 
   /** Springs a foreign host's ghost gap closed. Springs are abandoned, not
@@ -254,11 +271,14 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
   function settleGhost() {
     const instant = reducedMotion()
     const host = currentHostId == null ? undefined : members.get(currentHostId)
-    for (const [value, spring] of ghostSprings) {
-      if (instant) spring.jump(0)
-      else spring.set(0)
-      const row = host?.getElement(value)
-      if (row && !instant) settlingGhosts.set(row, spring)
+    const near = ghostSight(host?.axis() ?? 'y')
+    for (const band of ghostBands) {
+      const spring = ghostSprings.get(band.value)
+      if (!spring) continue
+      const still = instant || !near(band)
+      moveRow(spring, 0, still)
+      const row = host?.getElement(band.value)
+      if (row && !still) settlingGhosts.set(row, spring)
     }
     ghostSprings = new Map()
     ghostBands = []
@@ -574,6 +594,8 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
       if (rowValue == null || !after) continue
       const delta = { x: before.x - after.x, y: before.y - after.y }
       if (Math.abs(delta.x) < 0.5 && Math.abs(delta.y) < 0.5) continue
+      const [from, to] = [before[destAxis], after[destAxis]]
+      if (!inSight(Math.min(from, to), Math.max(from, to) + leaving, destAxis)) continue
       const carried = destGhostVelocities.get(el) ?? 0
       dest.settle(
         el,

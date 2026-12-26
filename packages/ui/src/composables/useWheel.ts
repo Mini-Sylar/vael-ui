@@ -11,6 +11,7 @@ import {
   dampen,
   DRAG_THRESHOLD,
   gestureSprings,
+  holdText,
   limitOvershoot,
 } from './gesture'
 import { wheelLayout } from './wheelLayout'
@@ -317,7 +318,7 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
   let slack = 0
   // Screen px per px along the axis: 1 unless it or an ancestor is scaled.
   let scale = 1
-  let userSelect = ''
+  let freeText: (() => void) | undefined
   const along = (event: { clientX: number; clientY: number }) =>
     axis() === 'x' ? event.clientX : event.clientY
 
@@ -356,9 +357,8 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
       slack = Math.sign(delta) * DRAG_THRESHOLD
       isDragging.value = true
       const el = toValue(options.el)
+      freeText = holdText(el)
       if (el) {
-        userSelect = el.style.userSelect
-        el.style.userSelect = 'none'
         try {
           el.setPointerCapture(event.pointerId)
         } catch {
@@ -389,8 +389,8 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
         return
       }
     } else {
-      const el = toValue(options.el)
-      if (el) el.style.userSelect = userSelect
+      freeText?.()
+      freeText = undefined
       isDragging.value = false
       clickGuard.arm()
       // A cancelled touch carries no real position: the drag's own samples are all there is.
@@ -595,8 +595,9 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
       observer?.observe(el)
       onCleanup(() => {
         el.style.touchAction = previous
-        // Let go mid-drag (unmounted, or a new element): the old one gets its user-select back.
-        if (pointerId !== null && committed) el.style.userSelect = userSelect
+        // Let go mid-drag (unmounted, or a new element): text can be selected again.
+        freeText?.()
+        freeText = undefined
         el.removeEventListener('pointerdown', onPointerdown)
         el.removeEventListener('wheel', onWheel)
         el.removeEventListener('click', onClickCapture, true)

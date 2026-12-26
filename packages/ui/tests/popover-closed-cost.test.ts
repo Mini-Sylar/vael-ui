@@ -199,6 +199,6 @@ test('mounting 200 closed Comboboxes and 200 DatePickers forces no layout; the t
       Number.parseFloat(css.borderLeftWidth) +
       Number.parseFloat(css.paddingLeft)
     expect(Math.abs(overlay.getBoundingClientRect().left - left)).toBeLessThan(0.5)
-    expect(overlay.style.fontSize).toBe(css.fontSize)
+    expect(getComputedStyle(overlay).fontSize).toBe(css.fontSize)
   })
 })

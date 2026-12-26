@@ -142,10 +142,25 @@ export const FOCUSABLE_SELECTOR =
 export const itemsIn = (list: Element) =>
   [...list.children].filter((el) => !el.matches('.ui-indicator, [data-leaving]')) as HTMLElement[]
 
-/** Visible Tab stops inside `root`, in DOM order. A `tabindex="-1"` button (a roving menu item) isn't one. */
+/**
+ * Visible Tab stops inside `root`, in DOM order. A `tabindex="-1"` button (a roving menu item) isn't
+ * one, nor is a radio beside its group's checked one.
+ */
 export function getFocusable(root: ParentNode): HTMLElement[] {
-  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-    (el) => el.tabIndex >= 0 && el.getClientRects().length > 0,
+  const all = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+  const isRadio = (el: HTMLElement): el is HTMLInputElement =>
+    el instanceof HTMLInputElement && el.type === 'radio' && el.name !== ''
+  const checked = all.filter((el) => isRadio(el) && el.checked) as HTMLInputElement[]
+  return all.filter(
+    (el) =>
+      el.tabIndex >= 0 &&
+      el.getClientRects().length > 0 &&
+      !(
+        checked.length > 0 &&
+        isRadio(el) &&
+        !el.checked &&
+        checked.some((one) => one.name === el.name && one.form === el.form)
+      ),
   )
 }
 

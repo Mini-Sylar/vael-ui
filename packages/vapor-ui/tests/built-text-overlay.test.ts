@@ -45,7 +45,7 @@ test.each(
       const own = field.getBoundingClientRect()
       const left = own.left + parseFloat(css.borderLeftWidth) + parseFloat(css.paddingLeft)
       expect(drawn.getBoundingClientRect().left).toBeCloseTo(left, 0)
-      expect(drawn.style.fontSize).toBe(css.fontSize)
+      expect(getComputedStyle(drawn).fontSize).toBe(css.fontSize)
     })
   } finally {
     app.unmount()
