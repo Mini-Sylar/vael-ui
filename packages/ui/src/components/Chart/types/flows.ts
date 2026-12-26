@@ -1,6 +1,6 @@
 // Flows chart types: sankey (what moves), network (what connects) and map (where values fall).
 import { defineChart } from '@tanstack/charts'
-import type { ChartDefinition } from '@tanstack/charts'
+import type { ChartDefinition, ChartPoint } from '@tanstack/charts'
 import { dot } from '@tanstack/charts/dot'
 import { geoShape } from '@tanstack/charts/geo'
 import { decorative } from '@tanstack/charts/mark/decorative'
@@ -143,6 +143,8 @@ interface SankeyLinkRow {
   source: string
   target: string
   value: number
+  /** Its row's place in `data`; none once it sums several. */
+  at: number | undefined
 }
 interface SankeyBand {
   kind: 'band'
@@ -155,15 +157,17 @@ interface SankeyBand {
 /** Rows as links: one per source and target, values added; self-links, empty flows and back-edges left out. */
 function sankeyLinks(c: SankeyConfig<any>): SankeyLinkRow[] {
   const by = new Map<string, SankeyLinkRow>()
-  for (const r of c.data) {
+  for (const [at, r] of c.data.entries()) {
     const source = str(r[c.source])
     const target = str(r[c.target])
     const value = Number(r[c.value])
     if (!source || !target || source === target || !(value > 0)) continue
     const k = `${source}\u0000${target}`
     const l = by.get(k)
-    if (l) l.value += value
-    else by.set(k, { source, target, value })
+    if (l) {
+      l.value += value
+      l.at = undefined
+    } else by.set(k, { source, target, value, at })
   }
   // In row order, a link whose target already reaches its source would close a cycle: dropped.
   const next = new Map<string, string[]>()
@@ -219,6 +223,14 @@ function bandRing(x0: number, y0: number, x1: number, y1: number, w: number): Pt
 
 // Roughly how wide a label is, for the room beside the outer columns.
 const labelWidth = (s: string) => s.length * 6.6 + 10
+
+/** What a point joins: a link's two nodes, or the node itself. */
+const endsOf = (p: ChartPoint): string[] => {
+  const d = p.datum as { properties?: SankeyBand; key?: unknown }
+  return d.properties?.kind === 'band'
+    ? [d.properties.source, d.properties.target]
+    : [String(d.key)]
+}
 
 const sankey = family<SankeyConfig<any>>({
   build(c, ctx) {
@@ -353,13 +365,19 @@ const sankey = family<SankeyConfig<any>>({
   focus: 'nearest',
   rects: 'tiles',
   follow: true,
+  rowAt(p, c) {
+    const [from, to] = endsOf(p)
+    return to === undefined
+      ? undefined
+      : sankeyLinks(c).find((l) => l.source === from && l.target === to)?.at
+  },
   // A focused node keeps its links lit; a focused link keeps its two nodes.
-  related(p, c) {
-    const k = String(p.key)
-    return sankeyLinks(c).flatMap((l) => {
-      const band = `${l.source}→${l.target}`
-      return k === band ? [l.source, l.target] : k === l.source || k === l.target ? [band] : []
-    })
+  related(p) {
+    const ends = endsOf(p)
+    return (o) => {
+      const others = endsOf(o)
+      return others.length !== ends.length && others.some((id) => ends.includes(id))
+    }
   },
 })
 
@@ -691,6 +709,11 @@ const map = family<MapConfig<any>>({
   },
   focus: 'nearest',
   follow: true,
+  // The last row for a shape is the one it's coloured by.
+  rowAt(p, c) {
+    const id = featureId(p.datum as MapFeature, c.match)
+    return c.data.findLastIndex((r) => str(r[c.id]) === id && Number.isFinite(Number(r[c.value])))
+  },
   // Fading the other regions would shift the colour scale they are read by.
   dim: false,
 })

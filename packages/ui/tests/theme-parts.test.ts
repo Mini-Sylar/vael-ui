@@ -599,6 +599,43 @@ test('a variant or state styles its own instance, not one of its kind nested ins
   await screen.unmount()
 })
 
+test('a selected folder’s look stays on its own row, not on the rows inside it', async () => {
+  const C = ui as unknown as Record<string, never>
+  const screen = await render({
+    render: () =>
+      h(
+        C.ConfigProvider,
+        {
+          theme: {
+            tree: {
+              label: { selected: { color: 'rgb(7, 7, 7)' } },
+              chevron: { open: { color: 'rgb(8, 8, 8)' } },
+            },
+          },
+        },
+        () =>
+          h(C.Tree, {
+            modelValue: 'a',
+            expanded: ['a'],
+            items: [
+              {
+                value: 'a',
+                label: 'Photos',
+                children: [{ value: 'b', label: 'Lisbon', children: [{ value: 'c', label: 'c' }] }],
+              },
+            ],
+          }),
+      ),
+  })
+  const part = (value: string, name: string) =>
+    getComputedStyle(document.querySelector(`[data-tree-value="${value}"] .ui-tree-${name}`)!).color
+  await vi.waitFor(() => expect(part('a', 'label')).toBe('rgb(7, 7, 7)'))
+  await vi.waitFor(() => expect(part('a', 'chevron')).toBe('rgb(8, 8, 8)'))
+  expect(part('b', 'label')).not.toBe('rgb(7, 7, 7)')
+  expect(part('b', 'chevron')).not.toBe('rgb(8, 8, 8)')
+  await screen.unmount()
+})
+
 test('a Dialog backdrop takes a theme’s background', async () => {
   const C = ui as unknown as Record<string, never>
   const screen = await render({

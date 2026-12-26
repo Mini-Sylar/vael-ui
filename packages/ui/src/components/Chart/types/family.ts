@@ -94,8 +94,10 @@ export interface Family<C> {
   around?: boolean
   /** Labels in drawn order, each left out where it would cover a dot or a label before it. @default false */
   thin?: boolean
-  /** Keys of marks that stay lit with a focused point, such as a sankey node's links. @default none */
-  related?(point: ChartPoint, c: C): readonly string[]
+  /** The points that stay lit with a focused one, such as a sankey node's links. @default none */
+  related?(point: ChartPoint, c: C): (other: ChartPoint) => boolean
+  /** Which row a point was drawn from, by its place in `data`. @default its datum's `$i` */
+  rowAt?(point: ChartPoint, c: C): number | undefined
 }
 
 /** Typed by its config: `export const scatter = family<ScatterConfig<any>>({ … })`. */

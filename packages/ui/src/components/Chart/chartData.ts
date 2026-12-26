@@ -28,6 +28,8 @@ export interface MarkRow<T> {
   series: string
   key: string
   row: T
+  /** The row's place in the data. */
+  $i: number
   si: number
 }
 
@@ -60,6 +62,7 @@ export function toMarks<T extends Record<string, unknown>>(
         series: s.label,
         key: `${s.key}:${xs[ri]}`,
         row: r,
+        $i: ri,
         si: s.i,
       }
     }),
@@ -71,6 +74,8 @@ export interface Slice<T> {
   name: string
   value: number
   row: T
+  /** Its row's place in the data. */
+  $i: number
 }
 /** A pie's slices: a row each with a value above zero, in row order, each with its own key. */
 export function toSlices<T extends Record<string, unknown>>(
@@ -80,10 +85,11 @@ export function toSlices<T extends Record<string, unknown>>(
 ): Slice<T>[] {
   const unique = uniqueKeys()
   return rows
-    .filter((r) => Number(r[value]) > 0)
-    .map((r) => {
+    .map((r, i) => [r, i] as const)
+    .filter(([r]) => Number(r[value]) > 0)
+    .map(([r, i]) => {
       const n = textOf(r[name])
-      return { key: unique(n), name: n, value: Number(r[value]), row: r }
+      return { key: unique(n), name: n, value: Number(r[value]), row: r, $i: i }
     })
 }
 
@@ -134,6 +140,84 @@ export function shapePath(n: {
       ),
     )
     .join('')
+}
+
+/** A slice or ring segment: angles in thousandths of a radian from the top, clockwise; radii in px. */
+export type Sector = Record<'a0' | 'a1' | 'r0' | 'r1' | 'rc', number>
+
+const TAU = Math.PI * 2
+const MILLI = 1000
+
+/** The sector a whole shape draws, read back from its outline; none for a map or a contour. */
+export function sectorOf(n: {
+  path?: string
+  points?: readonly (readonly [number, number])[]
+}): Sector | undefined {
+  // Only an arc is drawn with `A`, and only straight sides join it.
+  if (!n.path?.includes('A') || /[^MALZ\d\s.,e-]/.test(n.path) || !n.points?.length)
+    return undefined
+  let a0 = Infinity
+  let a1 = -Infinity
+  let r0 = Infinity
+  let r1 = 0
+  let last: number | undefined
+  for (const [x, y] of n.points) {
+    const r = Math.hypot(x, y)
+    r0 = Math.min(r0, r)
+    r1 = Math.max(r1, r)
+    if (r < 0.01) continue
+    let a = Math.atan2(x, -y)
+    // Followed round the outline, so a sector past half a turn keeps its width.
+    if (last !== undefined) a += Math.round((last - a) / TAU) * TAU
+    last = a
+    a0 = Math.min(a0, a)
+    a1 = Math.max(a1, a)
+  }
+  if (last === undefined) return undefined
+  const turn = Math.floor((a0 + 1e-6) / TAU) * TAU
+  // A rounded corner is the first arc in the path; a square one starts with the outer edge.
+  const first = Number(/A([\d.e-]+)/.exec(n.path)?.[1])
+  return {
+    a0: (a0 - turn) * MILLI,
+    a1: (a1 - turn) * MILLI,
+    r0: r0 < 0.01 ? 0 : r0,
+    r1,
+    rc: first < r1 * 0.9 ? first : 0,
+  }
+}
+
+/** A sector's outline round (0, 0), for the frames between two of TanStack's own. */
+export function sectorPath(s: Sector): string {
+  const a0 = s.a0 / MILLI
+  const sweep = Math.max(0, Math.min(s.a1 / MILLI - a0, TAU))
+  const r1 = Math.max(0, s.r1)
+  const r0 = Math.max(0, Math.min(s.r0, r1))
+  const at = (a: number, r: number) => `${num(r * Math.sin(a))},${num(-r * Math.cos(a))}`
+  const mid = a0 + sweep / 2
+  const a1 = a0 + sweep
+  // Two arcs each way, so a full turn draws too.
+  const edge = (r: number, to: number, cw: 0 | 1) =>
+    `A${num(r)},${num(r)} 0 0,${cw} ${at(mid, r)}A${num(r)},${num(r)} 0 0,${cw} ${at(to, r)}`
+  if (sweep >= TAU - 1e-4)
+    return `M${at(a0, r1)}${edge(r1, a1, 1)}Z` + (r0 ? `M${at(a1, r0)}${edge(r0, a0, 0)}Z` : '')
+  const half = Math.min(sweep / 2, Math.PI / 2)
+  const sin = Math.sin(half)
+  const rc = Math.max(0, Math.min(s.rc, (r1 - r0) / 2))
+  const co = Math.min(rc, (r1 * sin) / (1 + sin))
+  const ci = Math.min(rc, sin < 1 ? (r0 * sin) / (1 - sin) : rc)
+  if (rc < 0.01)
+    return `M${at(a0, r1)}${edge(r1, a1, 1)}L${at(a1, r0)}${r0 ? edge(r0, a0, 0) : ''}Z`
+  const to = r1 > co ? Math.asin(co / (r1 - co)) : 0
+  const so = Math.sqrt(Math.max(0, (r1 - co) ** 2 - co ** 2))
+  const ti = r0 + ci > 0 ? Math.asin(ci / (r0 + ci)) : 0
+  const si = Math.sqrt(Math.max(0, (r0 + ci) ** 2 - ci ** 2))
+  const corner = (r: number, a: number, d: number) => `A${num(r)},${num(r)} 0 0,1 ${at(a, d)}`
+  return (
+    `M${at(a0, so)}${corner(co, a0 + to, r1)}${edge(r1, a1 - to, 1)}${corner(co, a1, so)}` +
+    `L${at(a1, si)}` +
+    (r0 ? `${corner(ci, a1 - ti, r0)}${edge(r0, a0 + ti, 0)}${corner(ci, a0, si)}` : '') +
+    'Z'
+  )
 }
 
 export interface Box {

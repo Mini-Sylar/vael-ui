@@ -253,7 +253,7 @@ function selectors(
 }
 
 // Not through another of its kind without the mark: a plain Message nested in an error one, a
-// closed item in an open one, a child node of a selected one. `:where()` keeps the weight as written.
+// closed item in an open one, a row in the block after a selected folder's. `:where()` keeps the weight as written.
 const nearest = (above: string, between: string, own: string) =>
   `:where(:not(${above} ${between} ${own}))`
 
@@ -285,7 +285,7 @@ function stateSelector(def: Def, base: string, part: string, state: PartState): 
       if (!def.outer.includes(owner))
         forms.push(
           `${before}${carrier} ~ ${own}`,
-          `${before}${carrier} ~ :not(${def.part(owner)}) ${own}`,
+          `${before}${carrier} ~ :not(${def.part(owner)}) ${own}${nearest(`${carrier} ~ *`, `${def.part(owner)}:not(${marks})`, own)}`,
         )
     }
   }

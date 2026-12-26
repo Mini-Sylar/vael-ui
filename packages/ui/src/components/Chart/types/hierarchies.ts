@@ -66,7 +66,7 @@ const amount = (v: unknown) => {
 const keysOf = (p: string | readonly string[]) => (typeof p === 'string' ? [p] : [...p])
 
 interface HNode {
-  /** Index path from the root, as TanStack's canonical id ends: `0/2`. */
+  /** Its names from the root, as TanStack's canonical id ends: `Europe/France`. */
   id: string
   names: string[]
   value: number
@@ -78,13 +78,15 @@ interface HNode {
   rank: number
   siblings: number
   children: HNode[]
+  /** The rows whose path ends here, by their place in `data`. */
+  rows: number[]
 }
 interface Tree {
   root: HNode
   groups: HNode[]
   byId: Map<string, HNode>
-  /** One row per leaf, for TanStack: `$path` is `r/0/2`. */
-  leaves: { $path: string; $value: number }[]
+  /** What each node holds itself, for TanStack: `$path` is `r/Europe/France`. */
+  leaves: { $path: string; $value: number; $group: boolean }[]
 }
 
 // One tree per data array, rebuilt when a drawn cell changes (rows edited or pushed in place).
@@ -96,29 +98,42 @@ const cellsOf = (data: readonly Row[], keys: readonly string[], value: string) =
 const same = (a: readonly unknown[], b: readonly unknown[]) =>
   a.length === b.length && a.every((v, i) => Object.is(v, b[i]))
 
-/** Rows grouped by each path key in turn; leaves sum the rows they hold. */
+// A name as one segment of an id, whatever it holds.
+const segment = (name: string) => name.replace(/[%/\\]/g, encodeURIComponent) || '%'
+
+/** A row's names; missing ones at its end leave it on the level above. */
+function pathOf(r: Row, keys: readonly string[]) {
+  let end = keys.length
+  while (end > 1 && r[keys[end - 1]!] == null) end--
+  return keys.slice(0, end).map((k) => String(r[k] ?? ''))
+}
+
+/** Rows grouped by each path key in turn; a node adds up the rows on its path and below it. */
 function hierarchy(data: readonly Row[], path: string | readonly string[], value: string): Tree {
   const keys = keysOf(path)
   const memo = `${keys.join('\u0000')}\u0001${value}`
   const cells = cellsOf(data, keys, value)
   const cached = trees.get(data)?.get(memo)
   if (cached && same(cached.cells, cells)) return cached.tree
-  type Raw = { name: string; value: number; kids: Map<string, Raw> }
-  const top: Raw = { name: '', value: 0, kids: new Map() }
-  for (const r of data) {
+  type Raw = { name: string; value: number; own: number; rows: number[]; kids: Map<string, Raw> }
+  const raw = (name: string): Raw => ({ name, value: 0, own: 0, rows: [], kids: new Map() })
+  const top = raw('')
+  for (const [i, r] of data.entries()) {
     const v = amount(r[value])
     let at = top
     at.value += v
-    for (const k of keys) {
-      const name = String(r[k] ?? '')
+    for (const name of pathOf(r, keys)) {
       let next = at.kids.get(name)
-      if (!next) at.kids.set(name, (next = { name, value: 0, kids: new Map() }))
+      if (!next) at.kids.set(name, (next = raw(name)))
       next.value += v
       at = next
     }
+    at.own += v
+    at.rows.push(i)
   }
   const byId = new Map<string, HNode>()
-  const leaves: Tree['leaves'] = []
+  // The root has a row of its own, or TanStack drops it when it holds one group or none.
+  const leaves: Tree['leaves'] = [{ $path: 'r', $value: 0, $group: false }]
   const walk = (raw: Raw, names: string[], id: string, parent: number, group: number): HNode => {
     const node: HNode = {
       id,
@@ -129,22 +144,24 @@ function hierarchy(data: readonly Row[], path: string | readonly string[], value
       rank: 0,
       siblings: 1,
       children: [],
+      rows: raw.rows,
     }
-    // First-seen order sets the id (and a group's colour); rank follows value.
+    // First-seen order sets a group's colour; rank follows value.
     const kids = [...raw.kids.values()]
     const order = kids
       .map((k, i) => [k.value, i] as const)
       .sort((a, b) => b[0] - a[0] || a[1] - b[1])
       .map(([, i]) => i)
     node.children = kids.map((k, i) => {
-      const cid = id ? `${id}/${i}` : String(i)
+      const cid = id ? `${id}/${segment(k.name)}` : segment(k.name)
       const child = walk(k, [...names, k.name], cid, raw.value, id ? group : i)
       child.rank = order.indexOf(i)
       child.siblings = kids.length
       return child
     })
     if (id) byId.set(id, node)
-    if (!kids.length && id && raw.value > 0) leaves.push({ $path: `r/${id}`, $value: raw.value })
+    if (id && raw.own > 0)
+      leaves.push({ $path: `r/${id}`, $value: raw.own, $group: kids.length > 0 })
     return node
   }
   const root = walk(top, [], '', top.value, 0)
@@ -154,8 +171,19 @@ function hierarchy(data: readonly Row[], path: string | readonly string[], value
   return tree
 }
 
-/** A TanStack node's id (`/r/0/2`) as ours (`0/2`). */
-const ownId = (id: string) => id.split('/').filter(Boolean).slice(1).join('/')
+// The tile for what a group holds itself, beside its children's.
+const REST = '/%rest'
+/** A TanStack node's id (`/r/Europe/France`) as ours (`Europe/France`). */
+const ownId = (id: string) => id.replace(REST, '').split('/').filter(Boolean).slice(1).join('/')
+const nodeAt = (p: ChartPoint | undefined, c: TreemapConfig<Row> | SunburstConfig<Row>) => {
+  const id = (p?.datum as { id?: string } | undefined)?.id
+  return id == null ? undefined : hierarchy(c.data, c.path, c.value).byId.get(ownId(id))
+}
+/** The row a node stands for; none when several end there. */
+const nodeRow = (p: ChartPoint, c: TreemapConfig<Row> | SunburstConfig<Row>) => {
+  const rows = nodeAt(p, c)?.rows
+  return rows?.length === 1 ? rows[0] : undefined
+}
 
 /** An outer group in its colour; inside it, smaller siblings in lighter steps toward the surface. */
 function tone(n: HNode, ctx: FamilyContext): string {
@@ -191,9 +219,7 @@ function nodeTooltip(
   c: TreemapConfig<Row> | SunburstConfig<Row>,
   ctx: FamilyContext,
 ) {
-  const p = points[0]
-  const id = (p?.datum as { id?: string } | undefined)?.id
-  const n = id == null ? undefined : hierarchy(c.data, c.path, c.value).byId.get(ownId(id))
+  const n = nodeAt(points[0], c)
   if (!n) return null
   const color = ctx.color(undefined, n.group)
   return {
@@ -219,7 +245,7 @@ const treemapFamily = family<TreemapConfig<Row>>({
     return defineChart({
       marks: [
         treemap(tree.leaves, {
-          path: '$path',
+          path: (d) => (d.$group ? d.$path + REST : d.$path),
           value: '$value',
           sort: (a, b) => b.value - a.value,
           paddingInner: 2,
@@ -244,6 +270,7 @@ const treemapFamily = family<TreemapConfig<Row>>({
   },
   legend: (c, ctx) => groupLegend(c, ctx),
   tooltip: nodeTooltip,
+  rowAt: nodeRow,
   drawn: hierarchyDrawn,
   focus: 'nearest',
   rects: 'tiles',
@@ -280,6 +307,16 @@ const sunburstFamily = family<SunburstConfig<Row>>({
   },
   legend: (c, ctx) => groupLegend(c, ctx),
   tooltip: nodeTooltip,
+  rowAt: nodeRow,
+  // A focused ring keeps everything inside it lit, and the groups it sits in.
+  related(p, c) {
+    const n = nodeAt(p, c)
+    if (!n) return () => false
+    return (o) => {
+      const id = nodeAt(o, c)?.id
+      return !!id && (id.startsWith(`${n.id}/`) || n.id.startsWith(`${id}/`))
+    }
+  },
   drawn: hierarchyDrawn,
   focus: 'nearest',
   follow: true,
@@ -345,6 +382,7 @@ const waffleFamily = family<WaffleConfig<Row>>({
 
 // ---- Funnel.
 interface Stage {
+  $i: number
   $key: string
   $name: string
   $value: number
@@ -354,6 +392,7 @@ interface Stage {
 const stagesOf = (c: FunnelConfig<Row>, ctx: FamilyContext): Stage[] => {
   const values = c.data.map((r) => amount(r[c.value]))
   return c.data.map((r, i) => ({
+    $i: i,
     $key: `${i}`,
     $name: ctx.formatText(r[c.name]),
     $value: values[i]!,

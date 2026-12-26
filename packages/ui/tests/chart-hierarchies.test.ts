@@ -127,14 +127,14 @@ test('rows edited or pushed in place redraw when a new chart object comes', asyn
   await expect.poll(() => marks(host, 'path.ui-chart-bar')).toBe(7)
   const c = chart.value as never
   expect(
-    hierarchiesFamilies.treemap!.tooltip!([{ datum: { id: '/r/0/1' } } as never], c, ctx),
+    hierarchiesFamilies.treemap!.tooltip!([{ datum: { id: '/r/Europe/Italy' } } as never], c, ctx),
   ).toMatchObject({ rows: [{ formatted: '310' }, {}] })
   data[1]!.guests = 999
   data.push({ region: 'Asia', country: 'Vietnam', guests: 70 })
   chart.value = { ...chart.value }
   await expect.poll(() => marks(host, 'path.ui-chart-bar')).toBe(8)
   expect(
-    hierarchiesFamilies.treemap!.tooltip!([{ datum: { id: '/r/0/1' } } as never], c, ctx),
+    hierarchiesFamilies.treemap!.tooltip!([{ datum: { id: '/r/Europe/Italy' } } as never], c, ctx),
   ).toMatchObject({ rows: [{ formatted: '999' }, {}] })
   expect(hierarchiesFamilies.treemap!.legend!(c, ctx)).toHaveLength(3)
   host.remove()
@@ -149,11 +149,15 @@ test('a single path key makes each row its own group', async () => {
 
 test('treemap and sunburst tooltips show the path, the value and the share of the parent', async () => {
   const c = { type: 'treemap', data: trips, path: ['region', 'country'], value: 'guests' } as const
-  const leaf = hierarchiesFamilies.treemap!.tooltip!([{ datum: { id: '/r/0/1' } } as never], c, ctx)
+  const leaf = hierarchiesFamilies.treemap!.tooltip!(
+    [{ datum: { id: '/r/Europe/Italy' } } as never],
+    c,
+    ctx,
+  )
   expect(leaf).toMatchObject({ title: 'Europe / Italy' })
   expect(leaf!.rows.map((r) => r.formatted)).toEqual(['310', '31.3%'])
   const ring = hierarchiesFamilies.sunburst!.tooltip!(
-    [{ datum: { id: '/r/1' } } as never],
+    [{ datum: { id: '/r/Asia' } } as never],
     { ...c, type: 'sunburst' },
     ctx,
   )

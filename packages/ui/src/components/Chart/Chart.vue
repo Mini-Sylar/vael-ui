@@ -328,6 +328,8 @@ import {
   toSlices,
   tilePath,
   shapePath,
+  sectorOf,
+  sectorPath,
 } from './chartData'
 import { FAMILIES, isFamily, loadFamily } from './types/index'
 import { chartMessages, useMessages } from '../../messages'
@@ -355,7 +357,7 @@ import { animate } from '../../motion/animate'
 import { loading, motionSettingsKey, useMotionStyle } from '../../motion/context'
 import { holdUnseen } from '../../motion/ids'
 import { loadAppearance } from '../../composables/lazyParts'
-import type { MotionTiming } from '../../motion/types'
+import type { AnimateOptions, MotionTiming } from '../../motion/types'
 import { createSpring } from '../../motion/useSpringValue'
 import { springOf } from '../../motion/springNames'
 import type { SceneNode } from '@tanstack/charts'
@@ -410,6 +412,11 @@ function geometry(n: Leaf): Record<string, number> {
       return { cx: n.x + n.tx, cy: n.y + n.ty, r: n.radius }
     case 'label':
       return { x: n.x + n.tx, y: n.y + n.ty }
+    case 'area': {
+      // A slice turns and grows about its centre; its outline's points would cut across the circle.
+      const s = sectorOf(n)
+      return s ? { ...s, cx: n.tx, cy: n.ty } : {}
+    }
     default:
       return {}
   }
@@ -789,6 +796,8 @@ interface Live {
   timer?: ReturnType<typeof setTimeout>
   /** Below zero, as last drawn: where it grows from and shrinks to. */
   below?: boolean
+  /** Fading out: its row left the data. */
+  gone?: boolean
 }
 const live = new Map<string, Live>()
 const drop = (l: Live) => {
@@ -894,6 +903,15 @@ function writer(n: Leaf, l: Live, r: number): () => void {
     default: {
       // A map's outline or a contour's rings come whole; they don't morph.
       const whole = shapePath(n as { path?: string })
+      if (whole && l.springs.a0) {
+        const to = geometry(n)
+        return () => {
+          const there = Object.entries(to).every(([k, v]) => Math.abs(g(k) - v) < 0.01)
+          const at = { a0: g('a0'), a1: g('a1'), r0: g('r0'), r1: g('r1'), rc: g('rc') }
+          el.setAttribute('d', there ? whole : sectorPath(at))
+          el.setAttribute('transform', `translate(${num(g('cx'))} ${num(g('cy'))})`)
+        }
+      }
       if (whole)
         return () => {
           el.setAttribute('d', whole)
@@ -904,6 +922,14 @@ function writer(n: Leaf, l: Live, r: number): () => void {
   }
 }
 
+/** Fades a mark in, then lets go of its opacity, so CSS (a dimmed mark) has it back. */
+function fadeIn(l: Live, options: AnimateOptions, from?: number) {
+  const el = l.el as SVGElement
+  void animate(el, { opacity: from === undefined ? 1 : [from, 1] }, options).then(() => {
+    if (!l.gone) el.style.removeProperty('opacity')
+  })
+}
+
 function paintScene() {
   const svg = root.value?.querySelector('svg')
   if (!svg || waiting.value) return
@@ -912,12 +938,13 @@ function paintScene() {
   const seen = new Set<string>()
   let bars = 0
   let lines = 0
-  // Many rects (a waffle's hundred squares) share ~0.6 s of stagger instead of 0.028 s each.
-  const rects = layers.value.reduce(
-    (n, l) => n + (l.role === 'marks' ? l.nodes.filter((m) => m.kind === 'rect').length : 0),
-    0,
-  )
-  const each = Math.min(step(), 0.6 / Math.max(1, rects))
+  // Many marks (a waffle's hundred squares, a sunburst's files) share ~0.6 s of stagger.
+  const shared = (kind: Leaf['kind'], gap: number) => {
+    const marks = layers.value.filter((l) => l.role === 'marks').flatMap((l) => l.nodes)
+    return Math.min(gap, 0.6 / Math.max(1, marks.filter((m) => m.kind === kind).length))
+  }
+  const each = shared('rect', step())
+  const slice = shared('area', step() * 3)
   const entrance = firstPaint
   const appearing: Partial<Record<ChartPart, Element[]>> = {}
   for (const layer of layers.value)
@@ -940,6 +967,7 @@ function paintScene() {
             sp.h!.set(0)
           }
         }
+        if (l) l.gone = true
         animate(el, { opacity: 0 }, { duration: n.kind === 'rect' ? 240 : 160 })
         continue
       }
@@ -964,7 +992,7 @@ function paintScene() {
         const frame = layer.role !== 'marks'
         if (n.kind === 'label' || n.kind === 'rule' || (frame && n.kind !== 'rect')) {
           // A new tick on a data change waits for the moving ones to clear its place.
-          animate(el, { opacity: [0, 1] }, { duration: 240, delay: firstPaint ? 0 : 0.14 })
+          fadeIn(fresh, { duration: 240, delay: firstPaint ? 0 : 0.14 }, 0)
           continue
         }
         if (n.kind === 'polyline') {
@@ -978,18 +1006,13 @@ function paintScene() {
               el.removeAttribute('pathLength')
               ;(el as SVGElement).style.removeProperty('stroke-dasharray')
             })
-          else
-            animate(
-              el,
-              { opacity: [0, 1] },
-              { duration: firstPaint ? 500 : 200, delay: firstPaint ? 0.36 : 0 },
-            )
+          else fadeIn(fresh, { duration: firstPaint ? 500 : 200, delay: firstPaint ? 0.36 : 0 }, 0)
           continue
         }
         if (n.kind === 'area') {
           // Slices one after another round the circle; a series' area under its line.
-          const delay = !firstPaint ? 0 : polar.value ? 0.08 + lines++ * step() * 3 : 0.36
-          animate(el, { opacity: [0, 1] }, { duration: polar.value ? 360 : 500, delay })
+          const delay = !firstPaint ? 0 : polar.value ? 0.08 + lines++ * slice : 0.36
+          fadeIn(fresh, { duration: polar.value ? 360 : 500, delay }, 0)
           continue
         }
         const delay = firstPaint ? (n.kind === 'rect' ? 120 + bars++ * each * 1000 : 560) : 0
@@ -1003,11 +1026,21 @@ function paintScene() {
       clearTimeout(l.timer)
       l.timer = undefined
       l.write = writer(n, l, r)
-      if ((n.kind === 'polyline' || n.kind === 'area') && shapePath(n as { path?: string })) {
+      // Its row came back while it was fading out.
+      if (l.gone) {
+        l.gone = false
+        fadeIn(l, { duration: 160 })
+      }
+      const sector = 'a0' in target && !!l.springs.a0
+      if (
+        !sector &&
+        (n.kind === 'polyline' || n.kind === 'area') &&
+        shapePath(n as { path?: string })
+      ) {
         l.write()
         continue
       }
-      if (n.kind === 'polyline' || n.kind === 'area') {
+      if (!sector && (n.kind === 'polyline' || n.kind === 'area')) {
         // A path morphs from what's on screen to the new points on one spring.
         const count = Math.max(points.length, l.points?.length ?? 0)
         const a = resample(l.points ?? points, count)
@@ -1155,7 +1188,11 @@ const ownKey = (n: Leaf) =>
 const lit = computed(() => {
   const keys = new Set(focus.value.map((p) => p.key))
   const related = fam.value?.related
-  if (related) for (const p of focus.value) for (const k of related(p, props.chart)) keys.add(k)
+  if (related)
+    for (const p of focus.value) {
+      const stays = related(p, props.chart)
+      for (const o of scene.value?.points ?? []) if (stays(o)) keys.add(o.key)
+    }
   return keys
 })
 const focused = (n: Leaf) => lit.value.has(ownKey(n))
@@ -1296,14 +1333,14 @@ function onFocus(points: readonly ChartPoint[]) {
   void nextTick(() => place(points))
 }
 
-// The user's row behind a point: the datum itself, or the row a bar or slice was made from.
-const rowSet = computed(() => new Set<unknown>(toRaw(cfg.value.data).map((r) => toRaw(r))))
+// The user's row behind a point, by its place in the data they hold now: a chart whose values
+// didn't change keeps its layout, and the rows it was drawn from may be gone.
 function rowOf(p: ChartPoint): T | undefined {
-  const d = p.datum as { row?: unknown } | null
-  if (!d || typeof d !== 'object') return undefined
-  const own = toRaw(d)
-  if (rowSet.value.has(own)) return own as unknown as T
-  return rowSet.value.has(toRaw(d.row)) ? (toRaw(d.row) as T) : undefined
+  if (props.definition) return undefined
+  const at = fam.value?.rowAt
+    ? fam.value.rowAt(p, props.chart)
+    : (p.datum as { $i?: number } | null)?.$i
+  return at === undefined ? undefined : toRaw(toRaw(cfg.value.data)[at])
 }
 function onSelect(point: ChartPoint | null) {
   if (!point) return
@@ -1691,7 +1728,12 @@ function fromData(): ChartDefinition<any, any, any> {
 // Pie and donut: TanStack lays out the angles, a slice per row with a value above zero.
 function fromSlices(): ChartDefinition<any, any, any> {
   // Own field names, so a row's keys never meet the layout's (`value`, `index`, `angle`…).
-  const rows = slices.value.map((sl) => ({ $key: sl.key, $name: sl.name, $value: sl.value }))
+  const rows = slices.value.map((sl) => ({
+    $key: sl.key,
+    $name: sl.name,
+    $value: sl.value,
+    $i: sl.$i,
+  }))
   const name = (r: { $key: string }) => r.$key
   const arcs = pieLayout(rows, { value: (r) => r.$value })
   return defineChart({

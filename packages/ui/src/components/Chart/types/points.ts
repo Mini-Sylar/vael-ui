@@ -93,6 +93,7 @@ interface Dot {
   $s?: number
   $g: string
   $row: Row
+  $i: number
 }
 const groups = (c: ScatterConfig<Row>) =>
   c.by ? [...distinct(c.data, c.by).keys()] : [c.y as string]
@@ -103,13 +104,15 @@ const scatter = family<ScatterConfig<Row>>({
   build(c, ctx) {
     const names = groups(c)
     const rows: Dot[] = c.data
-      .filter((r) => r[c.x] != null && r[c.y] != null)
-      .map((r) => ({
+      .map((r, i) => [r, i] as const)
+      .filter(([r]) => r[c.x] != null && r[c.y] != null)
+      .map(([r, i]) => ({
         $x: r[c.x] instanceof Date ? r[c.x] : Number(r[c.x]),
         $y: Number(r[c.y]),
         $s: c.size ? Math.max(0, Number(r[c.size]) || 0) : undefined,
         $g: c.by ? keyText(r[c.by]) : (c.y as string),
         $row: r,
+        $i: i,
       }))
     const time = rows[0]?.$x instanceof Date
     // Area follows the value: the radius grows with its square root.
@@ -205,6 +208,7 @@ interface Cell {
   $v: number
   $step: number
   $row: Row
+  $i: number
 }
 const extent = (c: HeatmapConfig<Row>) => {
   const vs = c.data.map((r) => Number(r[c.value])).filter(Number.isFinite)
@@ -217,8 +221,9 @@ const heatmap = family<HeatmapConfig<Row>>({
     const ys = distinct(c.data, c.y)
     const [min, max] = extent(c) as [number, number]
     const rows: Cell[] = c.data
-      .filter((r) => r[c.x] != null && r[c.y] != null && Number.isFinite(Number(r[c.value])))
-      .map((r) => {
+      .map((r, i) => [r, i] as const)
+      .filter(([r]) => r[c.x] != null && r[c.y] != null && Number.isFinite(Number(r[c.value])))
+      .map(([r, i]) => {
         const v = Number(r[c.value])
         return {
           $x: keyText(r[c.x]),
@@ -226,6 +231,7 @@ const heatmap = family<HeatmapConfig<Row>>({
           $v: v,
           $step: stepOf(v, min, max),
           $row: r,
+          $i: i,
         }
       })
     const steps = Array.from({ length: STEPS }, (_, i) => `s${i}`)

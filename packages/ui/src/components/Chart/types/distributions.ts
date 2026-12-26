@@ -489,7 +489,7 @@ const ridgeline = family<RidgelineConfig<any>>({
       ],
       scales: {
         x: {
-          scale: scaleLinear().domain([lo, hi]),
+          scale: scaleLinear().domain(lo <= hi ? [lo, hi] : [0, 1]),
           grid: c.grid ?? true,
           axis: c.format ? { ticks: { format: c.format } } : undefined,
         },

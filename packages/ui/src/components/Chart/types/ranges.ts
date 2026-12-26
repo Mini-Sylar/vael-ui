@@ -210,8 +210,9 @@ const candleColor = (ctx: FamilyContext) => ({
 const candlestick = family<CandlestickConfig<any>>({
   build(c, ctx) {
     const paint = candleColor(ctx)
-    const rows = (c.data as Row[]).map((r): Row => ({
+    const rows = (c.data as Row[]).map((r, i): Row => ({
       ...r,
+      $i: i,
       $x: textOf(r[c.x]),
       $dir: Number(r[c.close]) >= Number(r[c.open]) ? 'up' : 'down',
     }))
@@ -375,7 +376,13 @@ const difference = family<DifferenceConfig<any>>({
         // The two lines, one group each, so a month focuses both values; the fill's own lines stay unpainted.
         lineY(
           [a!, b!].flatMap((sr) =>
-            (c.data as Row[]).map((r) => ({ x: r[c.x], y: r[sr.key], s: sr.label, $row: r })),
+            (c.data as Row[]).map((r, i) => ({
+              x: r[c.x],
+              y: r[sr.key],
+              s: sr.label,
+              $row: r,
+              $i: i,
+            })),
           ),
           { x: 'x', y: 'y', color: 's', key: (p: Row) => `${p.s}|${textOf(p.x)}` } as never,
         ),
