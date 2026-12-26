@@ -74,6 +74,19 @@ test("a folding block doesn't hold the run past it", async () => {
   expect(run.isConnected).toBe(true)
 })
 
+test('a folder opening in a list that fits never makes it scroll', async () => {
+  await mount({ expanded: undefined, defaultExpanded: undefined })
+  const list = document.querySelector<HTMLElement>('.ui-tree-list')!
+  ;(document.querySelector('.ui-tree-chevron') as HTMLElement).click()
+  await vi.waitFor(() => expect(document.querySelector('[data-folding]')).not.toBeNull())
+  let most = 0
+  while (document.querySelector('[data-folding]')) {
+    most = Math.max(most, list.scrollHeight - list.clientHeight)
+    await new Promise(requestAnimationFrame)
+  }
+  expect(most).toBeLessThanOrEqual(1)
+})
+
 test('the line part styles every line box', async () => {
   await mount({ ui: { line: 'my-line' } })
   expect(lineOf('components')).toHaveClass('my-line')

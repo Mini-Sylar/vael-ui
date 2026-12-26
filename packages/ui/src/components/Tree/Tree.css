@@ -548,6 +548,8 @@
   /* A first child's reach crosses the top of its folding block: clipped only below. */
   .ui-tree-root[data-lines] .ui-tree-rows[data-folding] {
     overflow: visible;
+    /* What's clipped below isn't there to scroll to, so no scrollbar flashes. */
+    contain: layout;
     clip-path: inset(calc(-1 * var(--ui-tree-row-height, 2.0625rem)) 0 0 0);
   }
   /* A pinned row stands for its folder; a dragged one has left its place. */
