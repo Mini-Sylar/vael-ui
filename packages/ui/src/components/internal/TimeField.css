@@ -68,7 +68,7 @@
     cursor: not-allowed;
   }
 
-  @media (hover: none) and (pointer: coarse) {
+  @media (pointer: coarse) {
     .ui-time-field-input {
       padding-block: 0.875rem;
       font-size: max(var(--ui-touch-font-size), 1em);

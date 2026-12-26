@@ -2,7 +2,7 @@ import '../src/style.css'
 import { page, userEvent } from 'vitest/browser'
 import { expect, test } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { h, shallowRef } from 'vue'
+import { createApp, h, nextTick, ref, shallowRef } from 'vue'
 import ButtonGroupFixture from './fixtures/ButtonGroupFixture.vue'
 import ButtonGroup from '../src/components/ButtonGroup/ButtonGroup.vue'
 import Button from '../src/components/Button/Button.vue'
@@ -157,4 +157,56 @@ test('attached: a segment wrapped in a Menu trigger or a SplitButton still joins
   } finally {
     await screen.unmount()
   }
+})
+
+test.each([false, true])(
+  'a v-model that starts out undefined toggles (multiple: %s)',
+  (multiple) => {
+    const picked = ref<unknown>()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const app = createApp({
+      render: () =>
+        h(
+          ButtonGroup,
+          {
+            multiple,
+            modelValue: picked.value as never,
+            'onUpdate:modelValue': (value: unknown) => (picked.value = value),
+          },
+          () => [1, 2].map((n) => h(Button, { value: n }, () => String(n))),
+        ),
+    })
+    app.mount(host)
+    const [first, second] = host.querySelectorAll('button')
+    expect(first!.getAttribute('aria-pressed')).toBe('false')
+    second!.click()
+    expect(picked.value).toEqual(multiple ? [2] : 2)
+    app.unmount()
+    host.remove()
+  },
+)
+
+test('Button: a v-model:pressed that starts out undefined turns on', async () => {
+  const on = ref<boolean>()
+  const host = document.createElement('div')
+  document.body.append(host)
+  const app = createApp({
+    render: () =>
+      h(
+        Button,
+        { pressed: on.value, 'onUpdate:pressed': (value: boolean) => (on.value = value) },
+        () => 'Star',
+      ),
+  })
+  app.mount(host)
+  const button = host.querySelector('button')!
+  expect(button.getAttribute('aria-pressed')).toBe('false')
+  button.click()
+  await nextTick()
+  expect([on.value, button.getAttribute('aria-pressed')]).toEqual([true, 'true'])
+  button.click()
+  expect(on.value).toBe(false)
+  app.unmount()
+  host.remove()
 })

@@ -206,6 +206,7 @@ import '../shared/tokens.css'
 import '../../motion/timing.css'
 import {
   computed,
+  getCurrentInstance,
   nextTick,
   onBeforeUnmount,
   onScopeDispose,
@@ -594,13 +595,20 @@ const itemHandle = computed(() => props.handle === 'item')
 type RowEntry = { key: string | number; item: T; index: number; rest: boolean; size: number }
 type Entry = (RowEntry & { gap?: undefined }) | { key: string; gap: number }
 const ESTIMATE = 48
-const virtual = computed(() => props.virtualize !== false && typeof window !== 'undefined')
+const virtual = computed(() => props.virtualize !== false)
 const estimate = computed(() =>
   typeof props.virtualize === 'number' ? props.virtualize : ESTIMATE,
 )
 const sizes = new Map<string | number, number>()
 const sizeOf = (key: string | number) => sizes.get(key) ?? estimate.value
-const range = shallowRef({ start: 0, end: 0 })
+// The server can't measure, so it sends a screenful, and hydration starts from the same rows. A fresh
+// vdom mount measures before anything paints: none until then. (Vapor has no instance to ask.)
+const instance = getCurrentInstance()
+const unserved = typeof window !== 'undefined' && !!instance && !instance.vnode?.el
+const range = shallowRef({
+  start: 0,
+  end: unserved || !items.value.length ? 0 : Math.ceil(640 / estimate.value),
+})
 // Rendered whatever the range: a row just added (its content would come in a tick late and nudge
 // it), the row holding focus, and the first and last rows.
 const fresh = shallowReactive(new Set<string | number>())

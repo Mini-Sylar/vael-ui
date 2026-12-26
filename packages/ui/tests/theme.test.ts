@@ -125,8 +125,9 @@ test('the document root font size also scales component text', async () => {
 })
 
 // Every form control shares one touch rule, so none drifts to a different size than its neighbors.
+// Not `(hover: none)`: Samsung phones say they hover.
 test('every form control shares the same touch font-size floor', () => {
-  const TOUCH = '(hover: none) and (pointer: coarse)'
+  const TOUCH = '(pointer: coarse)'
   const floored = new Set<string>()
   const queries = new Set<string>()
   const walk = (rules: CSSRuleList, media?: string) => {

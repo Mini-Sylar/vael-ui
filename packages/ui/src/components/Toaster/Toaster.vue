@@ -500,11 +500,30 @@ function onToasterEnter() {
   hovered.value = true
   openStack()
 }
-function onToasterLeave() {
+function onToasterLeave(event: PointerEvent) {
   if (activeSwipeId.value != null) return
+  // A finger leaves as it lifts, so a tap opens the stack until the next press somewhere else.
+  if (event.pointerType === 'touch' && visible.value.length > 1) return void (tapped.value = true)
   hovered.value = false
   closeStack()
 }
+const tapped = shallowRef(false)
+// Down to one, there's no stack to hold open.
+watch(
+  () => tapped.value && visible.value.length > 1,
+  (on, _, onCleanup) => {
+    if (!on) return void (tapped.value = false)
+    const elsewhere = (event: PointerEvent) => {
+      if (!toasterEl.value?.contains(event.target as Node)) tapped.value = false
+    }
+    window.addEventListener('pointerdown', elsewhere, true)
+    onCleanup(() => {
+      window.removeEventListener('pointerdown', elsewhere, true)
+      hovered.value = false
+      closeStack()
+    })
+  },
+)
 // Where focus came from, so dismissing the last toast by keyboard can hand it back.
 let returnFocusEl: HTMLElement | null = null
 // Collapsed back cards hide their content, so keyboard focus expands the stack too.

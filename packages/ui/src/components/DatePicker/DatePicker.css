@@ -61,7 +61,7 @@
   .ui-date-picker-ampm {
     margin-inline-start: 0.25rem;
   }
-  @media (hover: none) and (pointer: coarse) {
+  @media (pointer: coarse) {
     .ui-date-picker-ampm .ui-select-button-option.ui-select-button-option {
       block-size: 2.25rem;
       block-size: round(2.25rem, 2px);

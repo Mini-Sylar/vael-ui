@@ -79,6 +79,7 @@ export function unwatchPaintedBox(el: Element): void {
 }
 /** Notes `el`'s box each time `owner` is about to re-render, for `rememberLayout` and leaving. */
 export function watchPaintedBox(el: Element, owner: ComponentInternalInstance | null): void {
+  noticeScrolls()
   // A component's root is removed by the parent rendering it: noted as that one updates too.
   for (let at = owner; at; at = at.parent as ComponentInternalInstance | null) {
     watchOwner(el, at)
@@ -715,13 +716,34 @@ export function placeOnLeave(el: Element): LeavingPlace | undefined {
   }
 }
 
+// What has scrolled, noted as it scrolls. Asking everything inside a leaving element instead lays
+// all of it out, even what `content-visibility` skips.
+const scrollers = new Set<WeakRef<Element>>()
+const noticed = new WeakSet<Element>()
+let noticing = false
+function noticeScrolls() {
+  if (noticing) return
+  noticing = true
+  // Scroll events don't bubble, but they are captured on the way down.
+  document.addEventListener(
+    'scroll',
+    ({ target }) => {
+      if (!(target instanceof Element) || noticed.has(target)) return
+      noticed.add(target)
+      scrollers.add(new WeakRef(target))
+    },
+    { capture: true, passive: true },
+  )
+}
+
 /** It and its descendants that are scrolled away from the start. */
 function scrolledIn(el: Element) {
   const scrolled: { el: Element; left: number; top: number }[] = []
-  const walker = document.createTreeWalker(el, NodeFilter.SHOW_ELEMENT)
-  for (let node: Node | null = el; node; node = walker.nextNode()) {
-    const { scrollLeft: left, scrollTop: top } = node as Element
-    if (left || top) scrolled.push({ el: node as Element, left, top })
+  for (const ref of scrollers) {
+    const each = ref.deref()
+    if (!each) scrollers.delete(ref)
+    else if (el.contains(each) && (each.scrollLeft || each.scrollTop))
+      scrolled.push({ el: each, left: each.scrollLeft, top: each.scrollTop })
   }
   return scrolled.length ? scrolled : undefined
 }

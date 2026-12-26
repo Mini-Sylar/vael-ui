@@ -94,7 +94,7 @@
     color: var(--ui-text-muted);
   }
 
-  @media (hover: none) and (pointer: coarse) {
+  @media (pointer: coarse) {
     .ui-select-trigger--sm {
       font-size: max(var(--ui-touch-font-size), round(calc(var(--ui-font-size) * 0.8125), 1px));
     }

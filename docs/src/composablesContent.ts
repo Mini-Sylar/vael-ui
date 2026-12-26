@@ -1706,7 +1706,7 @@ const pz = usePanZoom({ el: useTemplateRef('box'), maxScale: 6 })
   },
   useDragSelect: {
     description:
-      "Drag across empty space in a box and everything the band touches is selected. The box's children are the items, by their position among them, so a `v-for` list needs no selectors or attributes. When the items sit deeper, such as cards in a board's columns, pass `items` a CSS selector. Shift adds to the selection, ctrl or cmd toggles, a click on empty space clears it, and Escape during a drag puts it back. Near an edge of whatever scrolls, a column inside the box included, it scrolls and the band grows with it. What scrolls out of view under the band stays selected. In a virtual list, pass `getKey` so rows are selected by id. A press on a control inside, such as a button, a link or a field, is the control's own. Anything else that should not start a band takes `@pointerdown.stop`. A mouse or a pen draws the band at once. A touch has to press and hold first, then drag, so a swipe still scrolls. It is pointer only, so pair it with checkboxes or keys for everyone else.",
+      "Drag across empty space in a box and everything the band touches is selected. The box's children are the items, by their position among them, so a `v-for` list needs no selectors or attributes. When the items sit deeper, such as cards in a board's columns, pass `items` a CSS selector. Shift adds to the selection, ctrl or cmd toggles, a click on empty space clears it, and Escape during a drag puts it back. Near an edge of whatever scrolls, a column inside the box included, it scrolls and the band grows with it. What scrolls out of view under the band stays selected. In a virtual list, pass `getKey` so rows are selected by id. A press on a control inside, such as a button, a link or a field, is the control's own. Anything else that should not start a band takes `@pointerdown.stop`. A mouse or a pen draws the band at once. A touch has to press and hold first, then drag, so a swipe still scrolls; where you set `touch-action: none`, such as on the boxes of a list of checkboxes, it starts at once. It is pointer only, so pair it with checkboxes or keys for everyone else.",
     installNames: ['useDragSelect'],
     hasLiveDemo: true,
     params: [
@@ -1725,7 +1725,7 @@ const pz = usePanZoom({ el: useTemplateRef('box'), maxScale: 6 })
         name: 'options.items',
         type: 'MaybeRefOrGetter<string>',
         description:
-          "A CSS selector for the items at any depth in the box, for example the cards in a board's columns. A drag that starts on an item is that item's own, unless the items are options of a list that takes several (`role=\"option\"` in `aria-multiselectable=\"true\"`) and don't drag: then a band starts anywhere, and a plain click stays the list's. An item the band never reached in a column that scrolls isn't selected. Default: the box's children.",
+          "A CSS selector for the items at any depth in the box, for example the cards in a board's columns. A drag that starts on an item is that item's own, unless the items are options of a list that takes several (`role=\"option\"` in `aria-multiselectable=\"true\"`) and don't drag: then a band starts anywhere, and a plain click stays the list's. Items that are checkboxes, such as a `Checkbox` per row, work the same way: a drag from one that's off ticks the rest, and from one that's on unticks them. An item the band never reached in a column that scrolls isn't selected. Default: the box's children.",
       },
       {
         name: 'options.getKey',

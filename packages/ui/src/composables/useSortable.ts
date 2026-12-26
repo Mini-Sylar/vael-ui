@@ -1342,26 +1342,6 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     if (touchHoldTimer != null) clearTimeout(touchHoldTimer)
     touchHoldTimer = null
   }
-  // Nearest scrollable ancestor along the sort axis — driven by hand while
-  // the hold is pending (see manualScrolling in onPointerMove), since
-  // touch-action: none takes native scrolling off the table entirely.
-  let touchScrollEl: HTMLElement | null = null
-  let manualScrolling = false
-  let lastScrollPos = 0
-  function findScrollableAncestor(el: HTMLElement | null): HTMLElement | null {
-    const prop = axis() === 'x' ? 'overflowX' : 'overflowY'
-    const overflows = (node: Element) =>
-      axis() === 'x' ? node.scrollWidth > node.clientWidth : node.scrollHeight > node.clientHeight
-    let node = el?.parentElement ?? null
-    while (node && node !== document.body && node !== document.documentElement) {
-      const style = getComputedStyle(node)
-      if (/(auto|scroll)/.test(style[prop]) && overflows(node)) return node
-      node = node.parentElement
-    }
-    // Most lists aren't boxed in their own container — the page scrolls.
-    const page = document.scrollingElement
-    return page instanceof HTMLElement && overflows(page) ? page : null
-  }
   let grabOffsetX = 0
   let grabOffsetY = 0
 
@@ -1633,14 +1613,10 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     dragEl = options.getElement(value)
 
     clearTouchHoldTimer()
-    manualScrolling = false
-    touchScrollEl = null
     const delay = touchDelay()
     if (event.pointerType === 'touch' && delay > 0) {
+      // Until the hold ends the touch is the browser's: a swipe scrolls whatever it can, either way.
       touchArmed = false
-      touchScrollEl = findScrollableAncestor(dragEl)
-      // Now, synchronously — see this variable's own comment above.
-      if (dragEl) dragEl.style.touchAction = 'none'
       const heldPointerId = pointerId
       touchHoldTimer = setTimeout(() => {
         touchHoldTimer = null
@@ -1727,42 +1703,17 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     if (pointerId === null || event.pointerId !== pointerId || pendingValue == null) return
     lastPointerEvent = event
 
-    if (manualScrolling) {
-      // touch-action was already 'none' — we are the scroll now.
-      if (touchScrollEl) {
-        const pos = axis() === 'x' ? event.clientX : event.clientY
-        if (axis() === 'x') touchScrollEl.scrollLeft -= pos - lastScrollPos
-        else touchScrollEl.scrollTop -= pos - lastScrollPos
-        lastScrollPos = pos
-      }
-      return
-    }
-
-    // A pending touch hold owns this gesture from its very first move —
-    // never the browser's compositor, which can otherwise commit to a
-    // native scroll before our own threshold check runs.
-    if (!committed && !touchArmed) event.preventDefault()
-
     const dx = event.clientX - startX
     const dy = event.clientY - startY
 
     if (!committed) {
       if (Math.abs(dy) < DRAG_THRESHOLD && Math.abs(dx) < DRAG_THRESHOLD) return
       if (!touchArmed) {
-        // Moved before the hold completed — this is a scroll, not a drag.
+        // Moved before the hold ended: a scroll, not a drag.
         clearTouchHoldTimer()
-        if (dragEl) dragEl.style.touchAction = ''
-        if (touchScrollEl) {
-          manualScrolling = true
-          // Apply the move that crossed the threshold too, or those first
-          // few px go missing.
-          if (axis() === 'x') touchScrollEl.scrollLeft -= dx
-          else touchScrollEl.scrollTop -= dy
-          lastScrollPos = axis() === 'x' ? event.clientX : event.clientY
-        } else {
-          releasePointer()
-          pendingValue = null
-        }
+        releasePointer()
+        pendingValue = null
+        dragEl = null
         return
       }
       if (!commitDrag(event)) return
@@ -1872,14 +1823,11 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
   function endPointer(event: PointerEvent) {
     if (pointerId === null || event.pointerId !== pointerId) return
     clearTouchHoldTimer()
-    manualScrolling = false
-    touchScrollEl = null
     const wasCommitted = committed
     releasePointer()
     pendingValue = null
     committed = false
     if (!wasCommitted) {
-      if (dragEl) dragEl.style.touchAction = ''
       dragEl = null
       return
     }
@@ -1917,9 +1865,9 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
 
   // Window listeners live only while they have work; an idle non-passive touchmove slows page scrolls.
   function onTouchMove(event: TouchEvent) {
-    // preventDefault() on a PointerEvent doesn't reliably cancel a touch
-    // scroll; only the real TouchEvent does. Backs up touch-action: none.
-    if (pointerId !== null && isTouchPointer) event.preventDefault()
+    // Only a TouchEvent can stop a scroll. Backs up `touch-action: none`.
+    if (pointerId !== null && isTouchPointer && touchArmed && event.cancelable)
+      event.preventDefault()
   }
   let pointerListening = false
   // A held row selects none of the text it passes. Refused, not `user-select`: that restyles the page.

@@ -202,7 +202,7 @@
     }
   }
 
-  @media (hover: none) and (pointer: coarse) {
+  @media (pointer: coarse) {
     .ui-tree-select-trigger--sm {
       font-size: max(var(--ui-touch-font-size), round(calc(var(--ui-font-size) * 0.8125), 1px));
     }
@@ -215,7 +215,7 @@
   }
 
   /* Touch has no hover: the press itself shows the row was hit. */
-  @media (hover: none) and (pointer: coarse) {
+  @media (pointer: coarse) {
     .ui-tree-select-row:active:not(.ui-tree-select-row--disabled, .ui-tree-select-row--selected) {
       background: var(--ui-muted);
     }

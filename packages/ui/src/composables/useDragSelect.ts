@@ -16,8 +16,10 @@ import { AUTO_SCROLL_EDGE, AUTO_SCROLL_MAX_SPEED, findScrollParent } from './sor
 // An item is judged in the content of whatever scrolls it, so a column that scrolls by itself keeps
 // what went past, and a row a virtual list stops drawing is remembered where it was.
 // A press on a control inside (a button, a link, a field) is the control's own. So is one on an item,
-// unless the markup says the items are only there to be picked: options in a multi-select list.
-// A mouse or pen draws it at once; a touch has to press and hold first, so a swipe still scrolls.
+// unless the markup says the items are only there to be picked: options in a multi-select list, or
+// checkboxes.
+// A mouse or pen draws it at once; a touch has to press and hold first, so a swipe still scrolls,
+// except where `touch-action: none` says nothing scrolls.
 
 /** How long a touch holds still before it starts a band, in ms. */
 const HOLD = 350
@@ -28,8 +30,9 @@ export interface UseDragSelectOptions<K = number> {
   /**
    * A CSS selector for the items at any depth in the box, for example the cards in a board's
    * columns. A drag that starts on an item is that item's own, unless the items are options of a
-   * list that takes several (`role="option"` in `aria-multiselectable="true"`) and don't drag. An
-   * item the band never reached in a column that scrolls isn't selected. Default: the box's children.
+   * list that takes several (`role="option"` in `aria-multiselectable="true"`) or checkboxes, and
+   * don't drag. An item the band never reached in a column that scrolls isn't selected. Default: the
+   * box's children.
    */
   items?: MaybeRefOrGetter<string | undefined>
   /** Ignores the pointer. */
@@ -107,14 +110,19 @@ let warned = false
 
 /** What a multi-select list calls its items. */
 const PICKED = '[role=option],[role=gridcell],[role=row]'
+/** The checkbox an item is: itself, or the one it labels. */
+function checkboxOf(item: Element) {
+  const input = item instanceof HTMLLabelElement ? item.control : item
+  return input instanceof HTMLInputElement && input.type === 'checkbox' ? input : null
+}
 /** Whether a drag on this item selects: it's there to be picked, and nothing under the press drags. */
 function isPickable(item: Element, target: Element, box: Element) {
   const drags = target.closest('[draggable=true]')
-  return (
-    item.matches(PICKED) &&
-    !!item.closest('[aria-multiselectable=true]') &&
-    !(drags && box.contains(drags))
-  )
+  if (drags && box.contains(drags)) return false
+  const checkbox = checkboxOf(item)
+  return checkbox
+    ? !checkbox.disabled
+    : item.matches(PICKED) && !!item.closest('[aria-multiselectable=true]')
 }
 
 // Where a band that began at `p` starts in content that has since scrolled by `d`.
@@ -159,8 +167,9 @@ export function useDragSelect<K = number>(
   let rtl = false
   // Boxes inside that scroll by themselves, found as their items are.
   let inner: { el: HTMLElement; x: boolean; y: boolean }[] = []
-  // Shift adds to what's selected, ctrl or cmd toggles, plain replaces.
-  let mode: 'replace' | 'add' | 'toggle' = 'replace'
+  // Shift adds to what's selected, ctrl or cmd toggles, plain replaces. From a checkbox, the rest
+  // follow it: on from one that's off, off from one that's on.
+  let mode: 'replace' | 'add' | 'toggle' | 'remove' = 'replace'
   let frame = 0
   let before = 0
   // The band is where this frame's last move put it.
@@ -406,7 +415,10 @@ export function useDragSelect<K = number>(
         ? keys
         : mode === 'add'
           ? [...base, ...keys.filter((k) => !baseSet.has(k))]
-          : [...base.filter((k) => !covered.has(k)), ...keys.filter((k) => !baseSet.has(k))]
+          : [
+              ...base.filter((k) => !covered.has(k)),
+              ...(mode === 'toggle' ? keys.filter((k) => !baseSet.has(k)) : []),
+            ]
     if (typeof next[0] === 'number') (next as number[]).sort((a, b) => a - b)
     if (next.length !== selected.value.length || next.some((v, i) => v !== selected.value[i]))
       selected.value = next
@@ -485,7 +497,15 @@ export function useDragSelect<K = number>(
     onItem = !!on && on !== box && box.contains(on) && isItem(on)
     if (onItem && !isPickable(on!, target, box)) return
     const control = target.closest(CONTROL)
-    if (control && control !== box && box.contains(control) && !(onItem && control === on)) return
+    const checkbox = onItem ? checkboxOf(on!) : null
+    if (
+      control &&
+      control !== box &&
+      box.contains(control) &&
+      !(onItem && control === on) &&
+      control !== checkbox
+    )
+      return
     pointerId = event.pointerId
     committed = false
     chainByParent = new WeakMap()
@@ -496,7 +516,8 @@ export function useDragSelect<K = number>(
     count = -1
     rtl = getComputedStyle(box).direction === 'rtl'
     origin = { x: event.clientX, y: event.clientY }
-    holding = event.pointerType === 'touch'
+    const touch = event.pointerType === 'touch'
+    holding = touch && getComputedStyle(target).touchAction !== 'none'
     last = { ...origin }
     from = inBox(box, event.clientX, event.clientY)
     // The last band, still catching up, is done.
@@ -509,7 +530,8 @@ export function useDragSelect<K = number>(
     sy.jump(from.y)
     base = selected.value
     baseSet = new Set(base)
-    mode = event.shiftKey ? 'add' : event.ctrlKey || event.metaKey ? 'toggle' : 'replace'
+    if (checkbox) mode = checkbox.checked ? 'remove' : 'add'
+    else mode = event.shiftKey ? 'add' : event.ctrlKey || event.metaKey ? 'toggle' : 'replace'
     userSelect = box.style.userSelect
     box.style.userSelect = 'none'
     window.addEventListener('pointermove', onPointermove)
@@ -518,12 +540,12 @@ export function useDragSelect<K = number>(
     window.addEventListener('keydown', onKeydown, true)
     window.addEventListener('blur', stop)
     if (onItem) window.addEventListener('dragstart', holdDrag, true)
-    if (holding) {
+    if (touch) {
       // A swipe before the hold ends is a scroll. Once held, the band owns the touch.
       window.addEventListener('touchmove', holdTouch, { passive: false })
       window.addEventListener('contextmenu', holdMenu, true)
       box.style.setProperty('-webkit-touch-callout', 'none')
-      holdTimer = window.setTimeout(startBand, HOLD)
+      if (holding) holdTimer = window.setTimeout(startBand, HOLD)
     }
   }
   // The band starts where the press was, so it never shows where the last one ended.

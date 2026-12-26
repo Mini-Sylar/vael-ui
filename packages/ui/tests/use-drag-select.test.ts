@@ -495,6 +495,65 @@ test.each([undefined, '[role=option]'])(
   },
 )
 
+// Rows that are checkboxes, 30 px each, the box itself first.
+function checkRows() {
+  const all = setup({ items: 'label' })
+  all.box.style.cssText = 'position: relative; width: 200px; margin: 20px'
+  const rows = Array.from({ length: 4 }, () => {
+    const row = document.createElement('label')
+    row.style.cssText = 'display: flex; height: 30px'
+    const input = document.createElement('input')
+    input.type = 'checkbox'
+    row.append(input, 'Row')
+    return row
+  })
+  all.box.replaceChildren(...rows)
+  const stop = watch(
+    all.select.selected,
+    (on) => rows.forEach((row, i) => ((row.control as HTMLInputElement).checked = on.includes(i))),
+    { flush: 'sync' },
+  )
+  scopes.push({ stop } as never)
+  return { ...all, rows }
+}
+
+test('checkboxes: a drag from one ticks the rest it touches, and from a ticked one unticks them', () => {
+  const { select, at, fire, rows } = checkRows()
+  const drag = (el: Element, a: [number, number], b: [number, number]) => {
+    fire('pointerdown', el, at(...a))
+    fire('pointermove', window, at(...b))
+    fire('pointerup', window, at(...b))
+  }
+  // From the row's words, then from the box itself: the second adds to the first.
+  drag(rows[0]!, [90, 15], [90, 45])
+  expect(select.selected.value).toEqual([0, 1])
+  drag(rows[3]!.control!, [6, 99], [6, 117])
+  expect(select.selected.value).toEqual([0, 1, 3])
+  drag(rows[1]!, [90, 45], [90, 105])
+  expect(select.selected.value).toEqual([0])
+  // A press that doesn't move is the checkbox's own.
+  drag(rows[2]!, [90, 75], [90, 75])
+  expect(select.selected.value).toEqual([0])
+  ;(rows[2]!.control as HTMLInputElement).disabled = true
+  drag(rows[2]!, [90, 75], [90, 105])
+  expect(select.selected.value).toEqual([0])
+})
+
+test('a touch where nothing scrolls draws a band at once, without a hold', () => {
+  const { select, at, fire, rows } = checkRows()
+  const touch = { pointerType: 'touch' }
+  const input = rows[0]!.control!
+  fire('pointerdown', input, at(6, 15), touch)
+  fire('pointermove', window, at(6, 75), touch)
+  fire('pointerup', window, at(6, 75), touch)
+  expect(select.selected.value).toEqual([])
+  input.style.touchAction = 'none'
+  fire('pointerdown', input, at(6, 15), touch)
+  fire('pointermove', window, at(6, 75), touch)
+  fire('pointerup', window, at(6, 75), touch)
+  expect(select.selected.value).toEqual([0, 1, 2])
+})
+
 test('options of a multi-select list: a plain press leaves the selection to the list', () => {
   const { select, dragFrom, cards } = listbox()
   dragFrom(cards[0]!, [40, 40], [100, 50])

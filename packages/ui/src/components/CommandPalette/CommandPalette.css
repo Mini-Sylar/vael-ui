@@ -35,7 +35,7 @@
   .ui-command-palette-input::placeholder {
     color: var(--ui-text-muted);
   }
-  @media (hover: none) and (pointer: coarse) {
+  @media (pointer: coarse) {
     .ui-command-palette-input {
       font-size: max(var(--ui-touch-font-size), calc(var(--ui-font-size) * 0.9375));
     }

@@ -268,6 +268,8 @@ const rawProps = withDefaults(
       /** Opt-in standalone toggle: `v-model:pressed` turns it on and off and sets `aria-pressed`.
        * Style the on state with `[aria-pressed='true']`, or Tailwind's `aria-pressed:`. */
       pressed?: boolean
+      /** Read to tell a `v-model` that starts out `undefined` from no toggle. */
+      'onUpdate:pressed'?: (pressed: boolean) => void
       /** Animates its states, like a label that sinks while pressed: `{ states: { active: { label: { scale: '0.94' } } } }`. `false` also turns off the press scale. */
       motion?: ButtonMotion
     } & /* @vue-ignore */ LinkAttrs<'disabled' | 'size' | 'type' | 'value'>
@@ -339,7 +341,8 @@ let ownFor: boolean | undefined | typeof DROPPED = DROPPED
 const pressedNow = () => {
   const own = ownPressed.value
   if (ownFor !== props.pressed) ownFor = DROPPED
-  return own !== undefined && ownFor !== DROPPED ? own : props.pressed
+  if (own !== undefined && ownFor !== DROPPED) return own
+  return props.pressed ?? (props['onUpdate:pressed'] ? false : undefined)
 }
 const setPressed = (next: boolean) => {
   const bound = instance?.vnode.props

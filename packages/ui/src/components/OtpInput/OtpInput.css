@@ -219,7 +219,7 @@
     }
   }
 
-  @media (hover: none) and (pointer: coarse) {
+  @media (pointer: coarse) {
     .ui-otp-input {
       font-size: max(var(--ui-touch-font-size), 1em);
     }

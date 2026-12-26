@@ -584,7 +584,7 @@
   }
 
   /* Touch has no hover: the press itself shows the month or year was hit. */
-  @media (hover: none) and (pointer: coarse) {
+  @media (pointer: coarse) {
     .ui-calendar-month-cell:active:not(.ui-calendar-month-cell--disabled):not(
         .ui-calendar-month-cell--selected
       ),

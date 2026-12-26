@@ -243,7 +243,7 @@
     background: color-mix(in srgb, var(--ui-primary) 8%, transparent);
   }
 
-  @media (hover: none) and (pointer: coarse) {
+  @media (pointer: coarse) {
     .ui-cascade-select-trigger--sm {
       font-size: max(var(--ui-touch-font-size), round(calc(var(--ui-font-size) * 0.8125), 1px));
     }

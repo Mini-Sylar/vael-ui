@@ -96,7 +96,7 @@
     outline: none;
   }
   /* Touch has no hover: the press itself shows the row was hit. */
-  @media (hover: none) and (pointer: coarse) {
+  @media (pointer: coarse) {
     .ui-menu-list-item:active:not(:disabled):not([aria-disabled='true']):not(
         [aria-current='page']
       ) {

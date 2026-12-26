@@ -140,9 +140,16 @@ try {
 const vaporConditionEntry = `
 import { createSSRApp, h, withDirectives } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { Button } from 'vael-ui'
+import { Button, Sortable } from 'vael-ui'
 import { vAnimate, vAnimateVapor } from 'vael-ui/motion'
 export const html = () => renderToString(createSSRApp({ render: () => h(Button, null, () => 'x') }))
+const items = Array.from({ length: 500 }, (_, id) => ({ id, label: 'Row ' + id }))
+export const rows = async () =>
+  (
+    await renderToString(
+      createSSRApp({ render: () => h(Sortable, { items, itemKey: 'id', virtualize: true }) }),
+    )
+  ).split('data-sortable-item').length - 1
 export const appears = () =>
   Promise.all(
     [vAnimate, vAnimateVapor].map((directive) =>
@@ -174,9 +181,11 @@ const vaporVite = await createServer({
   ],
 })
 try {
-  const { html, appears } = await vaporVite.ssrLoadModule('virtual:verify-ssr-vapor')
+  const { html, rows, appears } = await vaporVite.ssrLoadModule('virtual:verify-ssr-vapor')
   if (!(await html()).includes('ui-button'))
     problems.push("'vael-ui' with the vapor condition rendered no Button")
+  const count = await rows()
+  if (count > 20) problems.push(`a virtualized Sortable server-renders ${count} of 500 rows`)
   if (!(await appears()).every((out) => out.includes('data-ui-appear')))
     problems.push("'vael-ui/motion' with the vapor condition renders no v-animate appearance")
 } catch (error) {

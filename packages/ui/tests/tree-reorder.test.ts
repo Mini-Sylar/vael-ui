@@ -234,47 +234,41 @@ test('previewMode "element" moves the real row itself instead of a floating clon
   await vi.waitFor(() => expect(getComputedStyle(row).position).not.toBe('fixed'))
 })
 
-test('touch: an early move scrolls the page when the row has no closer scroll container', async () => {
-  // Most real pages don't box a Tree in its own overflow:auto container —
-  // the page itself scrolls. Without a fallback to document.scrollingElement,
-  // touch-action: none (set the instant the hold begins, so a real drag
-  // isn't lost to the browser's own scroll decision) leaves an early move
-  // with nothing to scroll at all, on either axis.
-  const spacer = document.createElement('div')
-  spacer.style.blockSize = '3000px'
-  document.body.appendChild(spacer)
-  window.scrollTo(0, 0)
-
-  try {
-    const screen = await render(TreeReorderFixture)
-    const row = rowFor(screen, 'a')
-    const box = row.getBoundingClientRect()
-
+test('touch: the browser scrolls until the hold ends, then the row has the finger', async () => {
+  const screen = await render(TreeReorderFixture)
+  const row = rowFor(screen, 'a')
+  const box = row.getBoundingClientRect()
+  const at = { clientX: box.left + 10, clientY: box.top + box.height / 2 }
+  const send = (type: string, by = 0) =>
     row.dispatchEvent(
-      new PointerEvent('pointerdown', {
+      new PointerEvent(type, {
         bubbles: true,
         pointerId: 7,
         button: 0,
         pointerType: 'touch',
-        clientX: box.left + 10,
-        clientY: box.top + box.height / 2,
+        ...at,
+        clientY: at.clientY + by,
       }),
     )
-    window.dispatchEvent(
-      new PointerEvent('pointermove', {
-        bubbles: true,
-        pointerId: 7,
-        pointerType: 'touch',
-        clientX: box.left + 10,
-        clientY: box.top + box.height / 2 - 60,
-      }),
-    )
-    expect(window.scrollY).toBeGreaterThan(0)
-    window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 7 }))
-  } finally {
-    spacer.remove()
-    window.scrollTo(0, 0)
-  }
+  /** Whether a touch moving now may still scroll. */
+  const scrolls = () =>
+    row.dispatchEvent(new Event('touchmove', { bubbles: true, cancelable: true }))
+
+  // A swipe: never the row's, however long it goes on.
+  send('pointerdown')
+  expect(scrolls()).toBe(true)
+  send('pointermove', -60)
+  expect(scrolls()).toBe(true)
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  expect(row.hasAttribute('data-dragging')).toBe(false)
+  send('pointerup', -60)
+
+  // Held still, it's picked up.
+  send('pointerdown')
+  await vi.waitFor(() => expect(row.hasAttribute('data-dragging')).toBe(true), { timeout: 1000 })
+  expect(scrolls()).toBe(false)
+  send('pointerup')
+  await vi.waitFor(() => expect(row.hasAttribute('data-dragging')).toBe(false))
 })
 
 test('touch: moving past the threshold before the hold completes cancels the pending grab', async () => {

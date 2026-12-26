@@ -1011,3 +1011,24 @@ test.each(['ltr', 'rtl'])('a centred toaster is in the middle of the screen (%s)
     document.documentElement.removeAttribute('dir')
   }
 })
+
+test('a tap opens the stack and keeps it open until a press elsewhere', async () => {
+  await render(ToasterFixture)
+  for (const text of ['One', 'Two', 'Three']) toast(text, { duration: Infinity })
+  await vi.waitFor(() => expect(document.querySelectorAll('.ui-toast')).toHaveLength(3))
+  const toaster = document.querySelector<HTMLElement>('.ui-toaster')!
+  const open = () => toaster.dataset.expanded === 'true'
+  const touch = (type: string, on: Element) =>
+    on.dispatchEvent(
+      new PointerEvent(type, {
+        pointerType: 'touch',
+        bubbles: type !== 'pointerenter' && type !== 'pointerleave',
+      }),
+    )
+  touch('pointerenter', toaster)
+  touch('pointerleave', toaster)
+  await nextTick()
+  expect(open()).toBe(true)
+  touch('pointerdown', document.body)
+  await vi.waitFor(() => expect(open()).toBe(false))
+})

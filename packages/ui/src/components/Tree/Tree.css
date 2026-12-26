@@ -129,13 +129,6 @@
     cursor: pointer;
     user-select: none;
   }
-  /* Static, not set from JS — the browser reads touch-action at the moment
-     of contact, before any handler runs, so setting it reactively is
-     always too late. useSortable's touchDragDelay drives scrolling by hand
-     instead once a hold loses to an early move. */
-  .ui-tree[data-reorderable] .ui-tree-row {
-    touch-action: none;
-  }
   /* Hover and focus backgrounds are the sliding .ui-indicator; a stuck row covers it, so it paints its own. */
   .ui-tree-list {
     position: relative;
@@ -609,7 +602,7 @@
   }
 
   /* Touch has no hover: the press itself shows the row was hit. */
-  @media (hover: none) and (pointer: coarse) {
+  @media (pointer: coarse) {
     .ui-tree-row:active:not(.ui-tree-row--disabled, .ui-tree-row--selected) {
       background: var(--ui-muted);
     }
