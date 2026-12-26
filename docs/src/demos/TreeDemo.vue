@@ -337,6 +337,23 @@
     </section>
 
     <section class="demo">
+      <h3>A tree to read</h3>
+      <p>
+        <code>selection-mode="none"</code> is for a tree people only read, such as an outline or a
+        log. Rows can't be selected, and a click or <Kbd>Enter</Kbd> on a folder opens it.
+      </p>
+      <div class="tree-demo-sidebar">
+        <Tree
+          v-model:expanded="readOpen"
+          :items="fileTree"
+          selection-mode="none"
+          show-lines="guides"
+          aria-label="Files to read"
+        />
+      </div>
+    </section>
+
+    <section class="demo">
       <h3>A large tree: 12,280 rows</h3>
       <p>
         Past 500 visible rows, a tree renders only the rows in view, so this one opens, scrolls and
@@ -400,6 +417,7 @@ const guardedTree = ref<TreeNode[]>([
 const treeDropError = ref('')
 const openFolders = ref<(string | number)[]>(['src'])
 const linesOpen = ref<(string | number)[]>(['src', 'src/components', 'src/components/forms'])
+const readOpen = ref<(string | number)[]>(['src', 'src/components'])
 const linesRun = shallowRef(0)
 const lineLooks = [
   { label: 'Connectors', value: 'connectors' },

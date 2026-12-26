@@ -85,6 +85,7 @@ export const candy = defineTheme({
     // Tabs draw no border of their own, so the style is set here too.
     root: {
       ...block,
+      inlineSize: 'fit-content',
       borderStyle: 'solid',
       borderColor: 'var(--ui-border)',
       borderRadius: 'var(--ui-radius)',

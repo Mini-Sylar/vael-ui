@@ -1,5 +1,11 @@
 // The motion API contract (plans/008, plans/009 M0). Types only; the runtime implements them.
-import type { ComponentPublicInstance, CSSProperties, Ref, TransitionProps } from 'vue'
+import type {
+  ComponentPublicInstance,
+  CSSProperties,
+  MaybeRefOrGetter,
+  Ref,
+  TransitionProps,
+} from 'vue'
 import type { SpringName } from './springNames'
 import type { BuiltinPreset } from './presets'
 import type { SpringOptions } from './useSpringValue'
@@ -1402,6 +1408,11 @@ export type TweenOptions = MotionTiming & {
 
 /** When it counts as in view, for `when: 'visible'` and `states.inView`. */
 export interface Viewport {
+  /**
+   * The scrolling box it sits in, to measure there instead of in the window: `margin` counts from
+   * the box's edges. In a template, a getter: `root: () => list`.
+   */
+  root?: MaybeRefOrGetter<Element | null | undefined>
   /** How much of it must show: `'some'` (any of it), `'all'`, or a share from 0 to 1. @default 'some' */
   amount?: 'some' | 'all' | number
   /** Grows or shrinks the viewport it must enter, as CSS margin: `'0px 0px -20% 0px'`. */

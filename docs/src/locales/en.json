@@ -1335,7 +1335,7 @@
         },
         "inView": {
           "title": "While it's in view",
-          "body": "<code>states.inView</code> holds a look while the element is on screen and lets it go when it scrolls away. <code>viewport</code> sets when it counts: <code>amount</code> (<code>'some'</code>, <code>'all'</code> or 0 to 1), a <code>margin</code> around the screen, and <code>once</code> to keep it once seen. <code>when: 'visible'</code> takes the same <code>viewport</code>. Give <code>inView</code> its own <code>viewport</code> when it should count differently from <code>when: 'visible'</code>, and <code>onAfterEnter</code> and <code>onAfterLeave</code> to run your code as it turns on and off, such as marking the section you're reading."
+          "body": "<code>states.inView</code> holds a look while the element is on screen and lets it go when it scrolls away. <code>viewport</code> sets when it counts: <code>amount</code> (<code>'some'</code>, <code>'all'</code> or 0 to 1), a <code>margin</code> around the screen, and <code>once</code> to keep it once seen. <code>when: 'visible'</code> takes the same <code>viewport</code>. Give <code>inView</code> its own <code>viewport</code> when it should count differently from <code>when: 'visible'</code>, and <code>onAfterEnter</code> and <code>onAfterLeave</code> to run your code as it turns on and off, such as marking the section you're reading. In a box that scrolls, <code>root</code> measures from the box instead of the screen: <code>root: () =&gt; list</code>."
         },
         "progress": {
           "title": "Linked to scroll",
@@ -1926,7 +1926,7 @@
         },
         "server": {
           "title": "Errors from your server",
-          "body": "Put what your server rejects on the field with <code>setErrors</code>. The error shows at once and clears when that field changes. Try <code>taken{'@'}example.com</code>."
+          "body": "Put what your server rejects on the field with <code>setErrors</code>. The error shows at once and clears when that field changes. Set while <code>onSubmit</code> runs, it also takes focus to the field. Try <code>taken{'@'}example.com</code>."
         },
         "buttons": {
           "title": "Two buttons, one form",
@@ -1993,7 +1993,7 @@
         },
         "steps": {
           "title": "Steps",
-          "body": "Each step is a group in the schema. <code>validate('account')</code> checks one group and shows only its errors. A step that isn’t on screen keeps what was typed, and the final submit checks every step."
+          "body": "Each step is a group in the schema. <code>validate('account')</code> checks one group and shows only its errors. Add <code>{'{'} focus: true {'}'}</code> and a step that isn’t valid moves focus to its first invalid field. A step that isn’t on screen keeps what was typed, and the final submit checks every step."
         },
         "unions": {
           "title": "Unions",
@@ -2109,7 +2109,7 @@
         "errorList": "The errors that are showing, as <code>{'{'} path, message {'}'}</code>.",
         "allErrors": "Every error, shown or not.",
         "reset": "<code>reset(values?)</code>: back to the defaults, or to new ones. Nothing dirty or touched.",
-        "validateFn": "<code>validate(path?)</code>: checks the form or one group, shows its errors, and resolves to whether it’s valid.",
+        "validateFn": "<code>validate(path?, options?)</code>: checks the form or one group, shows its errors, and resolves to whether it’s valid. With <code>{'{'} focus: true {'}'}</code>, focus goes to the first invalid field.",
         "setValue": "<code>setValue(path, value)</code>, as a user edit.",
         "setValues": "<code>setValues(values)</code>, without marking anything dirty.",
         "setErrors": "<code>setErrors({'{'} path: message {'}'})</code>, such as a server’s. Each clears when its field changes.",

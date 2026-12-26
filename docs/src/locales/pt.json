@@ -1335,7 +1335,7 @@
         },
         "inView": {
           "title": "Enquanto está à vista",
-          "body": "<code>states.inView</code> mantém um visual enquanto o elemento está na tela e o solta quando ele sai rolando. <code>viewport</code> define quando conta: <code>amount</code> (<code>'some'</code>, <code>'all'</code> ou de 0 a 1), uma <code>margin</code> em volta da tela e <code>once</code> para manter depois de visto. <code>when: 'visible'</code> aceita o mesmo <code>viewport</code>. Dá a <code>inView</code> o seu próprio <code>viewport</code> quando deve contar de forma diferente de <code>when: 'visible'</code>, e <code>onAfterEnter</code> e <code>onAfterLeave</code> para correr o teu código quando liga e desliga, por exemplo para marcar a secção que se está a ler."
+          "body": "<code>states.inView</code> mantém um visual enquanto o elemento está na tela e o solta quando ele sai rolando. <code>viewport</code> define quando conta: <code>amount</code> (<code>'some'</code>, <code>'all'</code> ou de 0 a 1), uma <code>margin</code> em volta da tela e <code>once</code> para manter depois de visto. <code>when: 'visible'</code> aceita o mesmo <code>viewport</code>. Dá a <code>inView</code> o seu próprio <code>viewport</code> quando deve contar de forma diferente de <code>when: 'visible'</code>, e <code>onAfterEnter</code> e <code>onAfterLeave</code> para correr o teu código quando liga e desliga, por exemplo para marcar a secção que se está a ler. Numa caixa com scroll, <code>root</code> mede a partir da caixa em vez da tela: <code>root: () =&gt; list</code>."
         },
         "progress": {
           "title": "Ligado à rolagem",
@@ -1926,7 +1926,7 @@
         },
         "server": {
           "title": "Erros do seu servidor",
-          "body": "Coloque no campo o que o seu servidor rejeita com <code>setErrors</code>. O erro aparece na hora e some quando aquele campo muda. Experimente <code>taken{'@'}example.com</code>."
+          "body": "Coloque no campo o que o seu servidor rejeita com <code>setErrors</code>. O erro aparece na hora e some quando aquele campo muda. Definido enquanto <code>onSubmit</code> roda, ele também leva o foco ao campo. Experimente <code>taken{'@'}example.com</code>."
         },
         "buttons": {
           "title": "Dois botões, um formulário",
@@ -1993,7 +1993,7 @@
         },
         "steps": {
           "title": "Etapas",
-          "body": "Cada etapa é um grupo no schema. <code>validate('account')</code> verifica um grupo e mostra só os erros dele. Uma etapa que não está na tela mantém o que foi digitado, e o envio final verifica todas as etapas."
+          "body": "Cada etapa é um grupo no schema. <code>validate('account')</code> verifica um grupo e mostra só os erros dele. Com <code>{'{'} focus: true {'}'}</code>, uma etapa inválida leva o foco ao seu primeiro campo inválido. Uma etapa que não está na tela mantém o que foi digitado, e o envio final verifica todas as etapas."
         },
         "unions": {
           "title": "Uniões",
@@ -2109,7 +2109,7 @@
         "errorList": "Os erros que estão aparecendo, como <code>{'{'} path, message {'}'}</code>.",
         "allErrors": "Todos os erros, visíveis ou não.",
         "reset": "<code>reset(values?)</code>: volta aos valores padrão, ou a novos. Nada fica dirty nem touched.",
-        "validateFn": "<code>validate(path?)</code>: verifica o formulário ou um grupo, mostra os erros dele e resolve indicando se é válido.",
+        "validateFn": "<code>validate(path?, options?)</code>: verifica o formulário ou um grupo, mostra os erros dele e resolve indicando se é válido. Com <code>{'{'} focus: true {'}'}</code>, o foco vai para o primeiro campo inválido.",
         "setValue": "<code>setValue(path, value)</code>, como uma edição do usuário.",
         "setValues": "<code>setValues(values)</code>, sem marcar nada como dirty.",
         "setErrors": "<code>setErrors({'{'} path: message {'}'})</code>, como os de um servidor. Cada um some quando o campo dele muda.",

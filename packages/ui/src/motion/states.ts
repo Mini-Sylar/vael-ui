@@ -960,7 +960,7 @@ export function holdElementStates(
         stop = () => (live = false)
         void import('./viewport').then((kit) => {
           if (!live) return
-          stop = kit.watchViewport(el, inViewport(), '0px', (now) => {
+          stop = kit.watchViewport(el, inViewport, '0px', (now) => {
             seen.value = now || (!!inViewport()?.once && seen.value)
           })
         })

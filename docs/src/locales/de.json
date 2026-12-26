@@ -1335,7 +1335,7 @@
         },
         "inView": {
           "title": "Solange es sichtbar ist",
-          "body": "<code>states.inView</code> hält einen Look, solange das Element auf dem Bildschirm ist, und lässt ihn los, wenn es wegscrollt. <code>viewport</code> legt fest, wann es zählt: <code>amount</code> (<code>'some'</code>, <code>'all'</code> oder 0 bis 1), ein <code>margin</code> um den Bildschirm und <code>once</code>, um ihn nach dem ersten Mal zu behalten. <code>when: 'visible'</code> nimmt denselben <code>viewport</code>. Gib <code>inView</code> ein eigenes <code>viewport</code>, wenn es anders zählen soll als <code>when: 'visible'</code>, und <code>onAfterEnter</code> und <code>onAfterLeave</code>, um deinen Code beim Ein- und Ausschalten auszuführen, etwa um den Abschnitt zu markieren, den man gerade liest."
+          "body": "<code>states.inView</code> hält einen Look, solange das Element auf dem Bildschirm ist, und lässt ihn los, wenn es wegscrollt. <code>viewport</code> legt fest, wann es zählt: <code>amount</code> (<code>'some'</code>, <code>'all'</code> oder 0 bis 1), ein <code>margin</code> um den Bildschirm und <code>once</code>, um ihn nach dem ersten Mal zu behalten. <code>when: 'visible'</code> nimmt denselben <code>viewport</code>. Gib <code>inView</code> ein eigenes <code>viewport</code>, wenn es anders zählen soll als <code>when: 'visible'</code>, und <code>onAfterEnter</code> und <code>onAfterLeave</code>, um deinen Code beim Ein- und Ausschalten auszuführen, etwa um den Abschnitt zu markieren, den man gerade liest. In einer scrollenden Box misst <code>root</code> von der Box statt vom Bildschirm aus: <code>root: () =&gt; list</code>."
         },
         "progress": {
           "title": "Am Scrollen hängend",
@@ -1926,7 +1926,7 @@
         },
         "server": {
           "title": "Fehler von Ihrem Server",
-          "body": "Setzen Sie, was Ihr Server ablehnt, mit <code>setErrors</code> auf das Feld. Der Fehler erscheint sofort und verschwindet, wenn sich dieses Feld ändert. Probieren Sie <code>taken{'@'}example.com</code>."
+          "body": "Setzen Sie, was Ihr Server ablehnt, mit <code>setErrors</code> auf das Feld. Der Fehler erscheint sofort und verschwindet, wenn sich dieses Feld ändert. Wird er gesetzt, während <code>onSubmit</code> läuft, erhält das Feld auch den Fokus. Probieren Sie <code>taken{'@'}example.com</code>."
         },
         "buttons": {
           "title": "Zwei Buttons, ein Formular",
@@ -1993,7 +1993,7 @@
         },
         "steps": {
           "title": "Schritte",
-          "body": "Jeder Schritt ist eine Gruppe im Schema. <code>validate('account')</code> prüft eine Gruppe und zeigt nur ihre Fehler. Ein Schritt, der nicht auf dem Bildschirm ist, behält, was getippt wurde, und das letzte Absenden prüft jeden Schritt."
+          "body": "Jeder Schritt ist eine Gruppe im Schema. <code>validate('account')</code> prüft eine Gruppe und zeigt nur ihre Fehler. Mit <code>{'{'} focus: true {'}'}</code> setzt ein ungültiger Schritt den Fokus auf sein erstes ungültiges Feld. Ein Schritt, der nicht auf dem Bildschirm ist, behält, was getippt wurde, und das letzte Absenden prüft jeden Schritt."
         },
         "unions": {
           "title": "Unions",
@@ -2109,7 +2109,7 @@
         "errorList": "Die angezeigten Fehler, als <code>{'{'} path, message {'}'}</code>.",
         "allErrors": "Jeder Fehler, angezeigt oder nicht.",
         "reset": "<code>reset(values?)</code>: zurück zu den Standardwerten oder zu neuen. Nichts ist dirty oder touched.",
-        "validateFn": "<code>validate(path?)</code>: prüft das Formular oder eine Gruppe, zeigt deren Fehler und löst damit auf, ob sie gültig ist.",
+        "validateFn": "<code>validate(path?, options?)</code>: prüft das Formular oder eine Gruppe, zeigt deren Fehler und löst damit auf, ob sie gültig ist. Mit <code>{'{'} focus: true {'}'}</code> geht der Fokus auf das erste ungültige Feld.",
         "setValue": "<code>setValue(path, value)</code>, wie eine Nutzereingabe.",
         "setValues": "<code>setValues(values)</code>, ohne etwas als dirty zu markieren.",
         "setErrors": "<code>setErrors({'{'} path: message {'}'})</code>, etwa die eines Servers. Jeder verschwindet, wenn sich sein Feld ändert.",

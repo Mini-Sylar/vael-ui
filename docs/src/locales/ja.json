@@ -1335,7 +1335,7 @@
         },
         "inView": {
           "title": "画面に入っている間",
-          "body": "<code>states.inView</code> は要素が画面にある間その見た目を保ち、スクロールで出ると戻します。<code>viewport</code> で数え方を決めます：<code>amount</code>（<code>'some'</code>、<code>'all'</code>、または 0〜1）、画面の周りの <code>margin</code>、一度見えたら保つ <code>once</code>。<code>when: 'visible'</code> も同じ <code>viewport</code> を受け取ります。 <code>when: 'visible'</code> と判定を変えたいときは、<code>inView</code> に専用の <code>viewport</code> を指定します。<code>onAfterEnter</code> と <code>onAfterLeave</code> を渡すと、状態がオンやオフになったときにコードを実行できます。読んでいるセクションに目次で印を付ける、といった使い方です。"
+          "body": "<code>states.inView</code> は要素が画面にある間その見た目を保ち、スクロールで出ると戻します。<code>viewport</code> で数え方を決めます：<code>amount</code>（<code>'some'</code>、<code>'all'</code>、または 0〜1）、画面の周りの <code>margin</code>、一度見えたら保つ <code>once</code>。<code>when: 'visible'</code> も同じ <code>viewport</code> を受け取ります。 <code>when: 'visible'</code> と判定を変えたいときは、<code>inView</code> に専用の <code>viewport</code> を指定します。<code>onAfterEnter</code> と <code>onAfterLeave</code> を渡すと、状態がオンやオフになったときにコードを実行できます。読んでいるセクションに目次で印を付ける、といった使い方です。スクロールする枠の中では、<code>root</code> を渡すと画面ではなくその枠を基準に測ります：<code>root: () =&gt; list</code>。"
         },
         "progress": {
           "title": "スクロールに連動",
@@ -1926,7 +1926,7 @@
         },
         "server": {
           "title": "サーバーからのエラー",
-          "body": "サーバーが拒否した内容は <code>setErrors</code> でフィールドに設定します。エラーはすぐに表示され、そのフィールドが変わると消えます。<code>taken{'@'}example.com</code> を試してください。"
+          "body": "サーバーが拒否した内容は <code>setErrors</code> でフィールドに設定します。エラーはすぐに表示され、そのフィールドが変わると消えます。<code>onSubmit</code> の実行中に設定すると、フォーカスもそのフィールドに移ります。<code>taken{'@'}example.com</code> を試してください。"
         },
         "buttons": {
           "title": "ひとつのフォームに 2 つのボタン",
@@ -1993,7 +1993,7 @@
         },
         "steps": {
           "title": "ステップ",
-          "body": "各ステップはスキーマの中のグループです。<code>validate('account')</code> はひとつのグループをチェックし、そのエラーだけを表示します。画面にないステップも入力内容を保ち、最後の送信ですべてのステップをチェックします。"
+          "body": "各ステップはスキーマの中のグループです。<code>validate('account')</code> はひとつのグループをチェックし、そのエラーだけを表示します。<code>{'{'} focus: true {'}'}</code> を付けると、有効でないステップでは最初の無効なフィールドにフォーカスが移ります。画面にないステップも入力内容を保ち、最後の送信ですべてのステップをチェックします。"
         },
         "unions": {
           "title": "ユニオン",
@@ -2109,7 +2109,7 @@
         "errorList": "表示中のエラー。<code>{'{'} path, message {'}'}</code> の形式です。",
         "allErrors": "表示の有無にかかわらず、すべてのエラー。",
         "reset": "<code>reset(values?)</code>：初期値に戻すか、新しい初期値にします。dirty も touched もなくなります。",
-        "validateFn": "<code>validate(path?)</code>：フォームまたはひとつのグループをチェックしてエラーを表示し、有効かどうかで解決します。",
+        "validateFn": "<code>validate(path?, options?)</code>：フォームまたはひとつのグループをチェックしてエラーを表示し、有効かどうかで解決します。<code>{'{'} focus: true {'}'}</code> を付けると、最初の無効なフィールドにフォーカスが移ります。",
         "setValue": "<code>setValue(path, value)</code>。ユーザーの編集として扱います。",
         "setValues": "<code>setValues(values)</code>。何も dirty にしません。",
         "setErrors": "<code>setErrors({'{'} path: message {'}'})</code>。サーバーからのエラーなどに使います。それぞれ、そのフィールドが変わると消えます。",

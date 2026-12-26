@@ -102,7 +102,8 @@ export const brutalist = defineTheme({
 
   // Small things
   tabs: {
-    root: block,
+    // As wide as its tabs: a track stretched by a grid or a column leaves a dead strip.
+    root: { ...block, inlineSize: 'fit-content' },
     item: { selected: { color: 'var(--ui-primary-contrast)' } },
     indicator: { background: 'var(--ui-primary)', borderRadius: 0 },
   },

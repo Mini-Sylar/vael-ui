@@ -1335,7 +1335,7 @@
         },
         "inView": {
           "title": "Tant qu'il est visible",
-          "body": "<code>states.inView</code> garde une apparence tant que l'élément est à l'écran et la relâche quand il défile hors de vue. <code>viewport</code> fixe quand il compte : <code>amount</code> (<code>'some'</code>, <code>'all'</code> ou de 0 à 1), une <code>margin</code> autour de l'écran, et <code>once</code> pour la garder une fois vu. <code>when: 'visible'</code> prend le même <code>viewport</code>. Donne à <code>inView</code> son propre <code>viewport</code> quand il doit compter autrement que <code>when: 'visible'</code>, et <code>onAfterEnter</code> et <code>onAfterLeave</code> pour lancer ton code quand il s'active et se désactive, par exemple pour marquer la section en cours de lecture."
+          "body": "<code>states.inView</code> garde une apparence tant que l'élément est à l'écran et la relâche quand il défile hors de vue. <code>viewport</code> fixe quand il compte : <code>amount</code> (<code>'some'</code>, <code>'all'</code> ou de 0 à 1), une <code>margin</code> autour de l'écran, et <code>once</code> pour la garder une fois vu. <code>when: 'visible'</code> prend le même <code>viewport</code>. Donne à <code>inView</code> son propre <code>viewport</code> quand il doit compter autrement que <code>when: 'visible'</code>, et <code>onAfterEnter</code> et <code>onAfterLeave</code> pour lancer ton code quand il s'active et se désactive, par exemple pour marquer la section en cours de lecture. Dans une boîte qui défile, <code>root</code> mesure depuis la boîte et non l'écran : <code>root: () =&gt; list</code>."
         },
         "progress": {
           "title": "Lié au défilement",
@@ -1926,7 +1926,7 @@
         },
         "server": {
           "title": "Les erreurs de votre serveur",
-          "body": "Placez ce que votre serveur refuse sur le champ avec <code>setErrors</code>. L'erreur s'affiche aussitôt et disparaît quand ce champ change. Essayez <code>taken{'@'}example.com</code>."
+          "body": "Placez ce que votre serveur refuse sur le champ avec <code>setErrors</code>. L'erreur s'affiche aussitôt et disparaît quand ce champ change. Définie pendant l'exécution de <code>onSubmit</code>, elle place aussi le focus sur le champ. Essayez <code>taken{'@'}example.com</code>."
         },
         "buttons": {
           "title": "Deux boutons, un formulaire",
@@ -1993,7 +1993,7 @@
         },
         "steps": {
           "title": "Étapes",
-          "body": "Chaque étape est un groupe dans le schéma. <code>validate('account')</code> vérifie un groupe et n'affiche que ses erreurs. Une étape qui n'est pas à l'écran garde ce qui a été tapé, et la soumission finale vérifie chaque étape."
+          "body": "Chaque étape est un groupe dans le schéma. <code>validate('account')</code> vérifie un groupe et n'affiche que ses erreurs. Avec <code>{'{'} focus: true {'}'}</code>, une étape non valide place le focus sur son premier champ non valide. Une étape qui n'est pas à l'écran garde ce qui a été tapé, et la soumission finale vérifie chaque étape."
         },
         "unions": {
           "title": "Unions",
@@ -2109,7 +2109,7 @@
         "errorList": "Les erreurs affichées, sous forme de <code>{'{'} path, message {'}'}</code>.",
         "allErrors": "Toutes les erreurs, affichées ou non.",
         "reset": "<code>reset(values?)</code> : revient aux valeurs par défaut, ou à de nouvelles. Plus rien de modifié ni de touché.",
-        "validateFn": "<code>validate(path?)</code> : vérifie le formulaire ou un groupe, affiche ses erreurs et se résout en indiquant s'il est valide.",
+        "validateFn": "<code>validate(path?, options?)</code> : vérifie le formulaire ou un groupe, affiche ses erreurs et se résout en indiquant s'il est valide. Avec <code>{'{'} focus: true {'}'}</code>, le focus va au premier champ non valide.",
         "setValue": "<code>setValue(path, value)</code>, comme une modification de l'utilisateur.",
         "setValues": "<code>setValues(values)</code>, sans rien marquer comme modifié.",
         "setErrors": "<code>setErrors({'{'} path: message {'}'})</code>, comme celles d'un serveur. Chacune disparaît quand son champ change.",

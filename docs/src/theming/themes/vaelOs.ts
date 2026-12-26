@@ -218,7 +218,14 @@ export const vaelOs = defineTheme({
     option: { borderRadius: '999px', checked: { color: 'var(--ui-text)' } },
   },
   tabs: {
-    root: { background: 'var(--fill)', padding: '3px', gap: '2px', borderRadius: '999px' },
+    // As wide as its tabs: a track stretched by a grid or a column leaves a dead strip.
+    root: {
+      inlineSize: 'fit-content',
+      background: 'var(--fill)',
+      padding: '3px',
+      gap: '2px',
+      borderRadius: '999px',
+    },
     indicator: lifted,
     item: { borderRadius: '999px', selected: { color: 'var(--ui-text)' } },
   },

@@ -1060,3 +1060,29 @@ test('Sortable @activate: a click on a row or Enter opens it; a control inside, 
   await vi.waitFor(() => expect(items.value.map((i) => i.value)).not.toEqual(['a', 'b', 'c']))
   expect(activate).toHaveBeenCalledTimes(2)
 })
+
+test('Sortable: a list that goes away while a row is held still says the drag ended, once', async () => {
+  const shown = ref(true)
+  const started = vi.fn()
+  const ended = vi.fn()
+  const screen = await render(() =>
+    shown.value
+      ? h(
+          Sortable as never,
+          {
+            items: [{ value: 'a' }, { value: 'b' }],
+            handle: 'item',
+            onDragStart: started,
+            onDragEnd: ended,
+          },
+          { item: ({ item }: { item: { value: string } }) => h('span', item.value) },
+        )
+      : h('p'),
+  )
+  screen.container.querySelector<HTMLElement>('.ui-sortable-item')!.focus()
+  await userEvent.keyboard(' ')
+  await vi.waitFor(() => expect(started).toHaveBeenCalledTimes(1))
+  shown.value = false
+  await vi.waitFor(() => expect(ended).toHaveBeenCalledTimes(1))
+  expect(ended).toHaveBeenCalledWith('a')
+})

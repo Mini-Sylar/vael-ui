@@ -1751,7 +1751,7 @@ const pz = usePanZoom({ el: useTemplateRef('box'), maxScale: 6 })
         name: 'x, y, width, height',
         type: 'Ref<number>',
         description:
-          'The band, in px from the top left of the box, live. Draw it inside the box with `position: absolute` and `pointer-events: none`, and link its look to these with `v-animate` live values.',
+          'The band, in px from the top left of the box, live. Draw it inside the box with `position: absolute` and `pointer-events: none`, and link its look to these with `v-animate` live values. Give `x` as text, `` x: () => `${x.value}px` ``: a plain number is mirrored in a right-to-left page.',
       },
       {
         name: 'stretch',
@@ -1860,7 +1860,7 @@ const drag = useDrag({
     ref="notice"
     v-animate="{
       animate: { opacity: () => mapRange(Math.abs(drag.x.value), [0, width()], [1, 0.2]) },
-      exit: () => ({ x: { value: gone * width() * 1.2, spring: 'smooth' }, opacity: 0 }),
+      exit: () => ({ x: { value: \`\${gone * width() * 1.2}px\`, spring: 'smooth' }, opacity: 0 }),
     }"
   >
     Your export is ready

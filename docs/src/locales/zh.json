@@ -1335,7 +1335,7 @@
         },
         "inView": {
           "title": "在视野中时",
-          "body": "<code>states.inView</code> 在元素位于屏幕上时保持一种外观，滚出视野后恢复。<code>viewport</code> 决定何时算作可见：<code>amount</code>（<code>'some'</code>、<code>'all'</code> 或 0 到 1）、屏幕周围的 <code>margin</code>，以及看到一次后保持的 <code>once</code>。<code>when: 'visible'</code> 也接受同样的 <code>viewport</code>。 当 <code>inView</code> 的判定需要与 <code>when: 'visible'</code> 不同时，给它自己的 <code>viewport</code>；再给它 <code>onAfterEnter</code> 和 <code>onAfterLeave</code>，就能在状态开启和关闭时运行你的代码，比如在目录中标出正在阅读的章节。"
+          "body": "<code>states.inView</code> 在元素位于屏幕上时保持一种外观，滚出视野后恢复。<code>viewport</code> 决定何时算作可见：<code>amount</code>（<code>'some'</code>、<code>'all'</code> 或 0 到 1）、屏幕周围的 <code>margin</code>，以及看到一次后保持的 <code>once</code>。<code>when: 'visible'</code> 也接受同样的 <code>viewport</code>。 当 <code>inView</code> 的判定需要与 <code>when: 'visible'</code> 不同时，给它自己的 <code>viewport</code>；再给它 <code>onAfterEnter</code> 和 <code>onAfterLeave</code>，就能在状态开启和关闭时运行你的代码，比如在目录中标出正在阅读的章节。在可滚动的容器里，<code>root</code> 会以该容器而不是屏幕为准：<code>root: () =&gt; list</code>。"
         },
         "progress": {
           "title": "跟随滚动",
@@ -1926,7 +1926,7 @@
         },
         "server": {
           "title": "来自服务器的错误",
-          "body": "用 <code>setErrors</code> 把服务器拒绝的内容放到对应字段上。错误会立即显示，并在该字段变化时清除。试试 <code>taken{'@'}example.com</code>。"
+          "body": "用 <code>setErrors</code> 把服务器拒绝的内容放到对应字段上。错误会立即显示，并在该字段变化时清除。在 <code>onSubmit</code> 运行期间设置时，焦点也会移到该字段。试试 <code>taken{'@'}example.com</code>。"
         },
         "buttons": {
           "title": "一个表单，两个按钮",
@@ -1993,7 +1993,7 @@
         },
         "steps": {
           "title": "分步",
-          "body": "每一步都是 schema 中的一个分组。<code>validate('account')</code> 检查一个分组，只显示它的错误。不在屏幕上的步骤会保留已输入的内容，最终提交会检查每一步。"
+          "body": "每一步都是 schema 中的一个分组。<code>validate('account')</code> 检查一个分组，只显示它的错误。加上 <code>{'{'} focus: true {'}'}</code> 后，若该步无效，焦点会移到其中第一个无效字段。不在屏幕上的步骤会保留已输入的内容，最终提交会检查每一步。"
         },
         "unions": {
           "title": "联合类型",
@@ -2109,7 +2109,7 @@
         "errorList": "正在显示的错误，形式为 <code>{'{'} path, message {'}'}</code>。",
         "allErrors": "所有错误，无论是否显示。",
         "reset": "<code>reset(values?)</code>：回到默认值，或设定新的默认值。所有内容都变为未修改、未离开。",
-        "validateFn": "<code>validate(path?)</code>：检查整个表单或一个分组，显示其错误，并返回是否有效。",
+        "validateFn": "<code>validate(path?, options?)</code>：检查整个表单或一个分组，显示其错误，并返回是否有效。加上 <code>{'{'} focus: true {'}'}</code> 后，焦点会移到第一个无效字段。",
         "setValue": "<code>setValue(path, value)</code>，视同用户编辑。",
         "setValues": "<code>setValues(values)</code>，不会标记任何内容为已修改。",
         "setErrors": "<code>setErrors({'{'} path: message {'}'})</code>，例如来自服务器的错误。每个错误在其字段变化时清除。",

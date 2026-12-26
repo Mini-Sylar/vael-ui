@@ -42,7 +42,7 @@ jobs:
       - name: Playwright image matches the lockfile
         run: |
           installed=$(node -p "require('./packages/ui/node_modules/playwright/package.json').version")
-          if [ "$installed" != "1.66.0" ]; then
+          if [ "$installed" != "1.66.1" ]; then
             echo "playwright is $installed: change the image tag in this workflow to v$installed-noble"
             exit 1
           fi

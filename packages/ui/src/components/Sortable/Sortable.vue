@@ -207,6 +207,7 @@ import '../../motion/timing.css'
 import {
   computed,
   nextTick,
+  onBeforeUnmount,
   onScopeDispose,
   shallowReactive,
   shallowRef,
@@ -577,9 +578,14 @@ const parts = useStateMotion({
 let draggedValue: string | number | null = null
 watch(isGrabbed, (grabbed) => {
   if (grabbed) emit('drag-start', (draggedValue = activeValue.value!))
-  else if (draggedValue != null) emit('drag-end', draggedValue)
-  if (!grabbed) draggedValue = null
+  else endDrag()
 })
+function endDrag() {
+  if (draggedValue != null) emit('drag-end', draggedValue)
+  draggedValue = null
+}
+// A drop can take this list away with it, before the watcher runs.
+onBeforeUnmount(endDrag)
 
 const itemHandle = computed(() => props.handle === 'item')
 

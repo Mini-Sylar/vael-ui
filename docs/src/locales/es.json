@@ -1335,7 +1335,7 @@
         },
         "inView": {
           "title": "Mientras está a la vista",
-          "body": "<code>states.inView</code> mantiene un aspecto mientras el elemento está en pantalla y lo suelta cuando sale al hacer scroll. <code>viewport</code> define cuándo cuenta: <code>amount</code> (<code>'some'</code>, <code>'all'</code> o de 0 a 1), un <code>margin</code> alrededor de la pantalla y <code>once</code> para conservarlo una vez visto. <code>when: 'visible'</code> acepta el mismo <code>viewport</code>. Da a <code>inView</code> su propio <code>viewport</code> cuando deba contar distinto que <code>when: 'visible'</code>, y <code>onAfterEnter</code> y <code>onAfterLeave</code> para ejecutar tu código al activarse y desactivarse, por ejemplo para marcar la sección que se está leyendo."
+          "body": "<code>states.inView</code> mantiene un aspecto mientras el elemento está en pantalla y lo suelta cuando sale al hacer scroll. <code>viewport</code> define cuándo cuenta: <code>amount</code> (<code>'some'</code>, <code>'all'</code> o de 0 a 1), un <code>margin</code> alrededor de la pantalla y <code>once</code> para conservarlo una vez visto. <code>when: 'visible'</code> acepta el mismo <code>viewport</code>. Da a <code>inView</code> su propio <code>viewport</code> cuando deba contar distinto que <code>when: 'visible'</code>, y <code>onAfterEnter</code> y <code>onAfterLeave</code> para ejecutar tu código al activarse y desactivarse, por ejemplo para marcar la sección que se está leyendo. En una caja con scroll, <code>root</code> mide desde la caja en vez de la pantalla: <code>root: () =&gt; list</code>."
         },
         "progress": {
           "title": "Ligado al scroll",
@@ -1926,7 +1926,7 @@
         },
         "server": {
           "title": "Errores de tu servidor",
-          "body": "Pon en el campo lo que rechaza tu servidor con <code>setErrors</code>. El error aparece al momento y se borra cuando cambia ese campo. Prueba <code>taken{'@'}example.com</code>."
+          "body": "Pon en el campo lo que rechaza tu servidor con <code>setErrors</code>. El error aparece al momento y se borra cuando cambia ese campo. Si lo pones mientras se ejecuta <code>onSubmit</code>, el foco también va al campo. Prueba <code>taken{'@'}example.com</code>."
         },
         "buttons": {
           "title": "Dos botones, un formulario",
@@ -1993,7 +1993,7 @@
         },
         "steps": {
           "title": "Pasos",
-          "body": "Cada paso es un grupo del esquema. <code>validate('account')</code> comprueba un grupo y solo muestra sus errores. Un paso que no está en pantalla conserva lo escrito, y el envío final comprueba todos los pasos."
+          "body": "Cada paso es un grupo del esquema. <code>validate('account')</code> comprueba un grupo y solo muestra sus errores. Con <code>{'{'} focus: true {'}'}</code>, un paso no válido lleva el foco a su primer campo no válido. Un paso que no está en pantalla conserva lo escrito, y el envío final comprueba todos los pasos."
         },
         "unions": {
           "title": "Uniones",
@@ -2109,7 +2109,7 @@
         "errorList": "Los errores visibles, como <code>{'{'} path, message {'}'}</code>.",
         "allErrors": "Todos los errores, visibles o no.",
         "reset": "<code>reset(values?)</code>: vuelve a los valores por defecto, o a otros nuevos. Nada queda modificado ni tocado.",
-        "validateFn": "<code>validate(path?)</code>: comprueba el formulario o un grupo, muestra sus errores y se resuelve indicando si es válido.",
+        "validateFn": "<code>validate(path?, options?)</code>: comprueba el formulario o un grupo, muestra sus errores y se resuelve indicando si es válido. Con <code>{'{'} focus: true {'}'}</code>, el foco va al primer campo no válido.",
         "setValue": "<code>setValue(path, value)</code>, como una edición del usuario.",
         "setValues": "<code>setValues(values)</code>, sin marcar nada como modificado.",
         "setErrors": "<code>setErrors({'{'} path: message {'}'})</code>, como los de un servidor. Cada uno se borra cuando cambia su campo.",

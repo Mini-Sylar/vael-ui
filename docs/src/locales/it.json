@@ -1335,7 +1335,7 @@
         },
         "inView": {
           "title": "Finché è visibile",
-          "body": "<code>states.inView</code> mantiene un aspetto finché l'elemento è sullo schermo e lo lascia quando esce scorrendo. <code>viewport</code> stabilisce quando conta: <code>amount</code> (<code>'some'</code>, <code>'all'</code> o da 0 a 1), un <code>margin</code> intorno allo schermo e <code>once</code> per tenerlo una volta visto. <code>when: 'visible'</code> accetta lo stesso <code>viewport</code>. Dai a <code>inView</code> un suo <code>viewport</code> quando deve contare in modo diverso da <code>when: 'visible'</code>, e <code>onAfterEnter</code> e <code>onAfterLeave</code> per eseguire il tuo codice quando si attiva e si disattiva, per esempio per evidenziare la sezione che si sta leggendo."
+          "body": "<code>states.inView</code> mantiene un aspetto finché l'elemento è sullo schermo e lo lascia quando esce scorrendo. <code>viewport</code> stabilisce quando conta: <code>amount</code> (<code>'some'</code>, <code>'all'</code> o da 0 a 1), un <code>margin</code> intorno allo schermo e <code>once</code> per tenerlo una volta visto. <code>when: 'visible'</code> accetta lo stesso <code>viewport</code>. Dai a <code>inView</code> un suo <code>viewport</code> quando deve contare in modo diverso da <code>when: 'visible'</code>, e <code>onAfterEnter</code> e <code>onAfterLeave</code> per eseguire il tuo codice quando si attiva e si disattiva, per esempio per evidenziare la sezione che si sta leggendo. In un riquadro che scorre, <code>root</code> misura dal riquadro invece che dallo schermo: <code>root: () =&gt; list</code>."
         },
         "progress": {
           "title": "Legato allo scorrimento",
@@ -1926,7 +1926,7 @@
         },
         "server": {
           "title": "Errori dal tuo server",
-          "body": "Metti sul campo ciò che il tuo server rifiuta con <code>setErrors</code>. L'errore compare subito e sparisce quando quel campo cambia. Prova <code>taken{'@'}example.com</code>."
+          "body": "Metti sul campo ciò che il tuo server rifiuta con <code>setErrors</code>. L'errore compare subito e sparisce quando quel campo cambia. Se lo imposti mentre <code>onSubmit</code> è in corso, anche il focus va sul campo. Prova <code>taken{'@'}example.com</code>."
         },
         "buttons": {
           "title": "Due pulsanti, un modulo",
@@ -1993,7 +1993,7 @@
         },
         "steps": {
           "title": "Passaggi",
-          "body": "Ogni passaggio è un gruppo nello schema. <code>validate('account')</code> controlla un gruppo e mostra solo i suoi errori. Un passaggio che non è sullo schermo mantiene ciò che è stato scritto, e l'invio finale controlla ogni passaggio."
+          "body": "Ogni passaggio è un gruppo nello schema. <code>validate('account')</code> controlla un gruppo e mostra solo i suoi errori. Con <code>{'{'} focus: true {'}'}</code>, un passaggio non valido porta il focus sul suo primo campo non valido. Un passaggio che non è sullo schermo mantiene ciò che è stato scritto, e l'invio finale controlla ogni passaggio."
         },
         "unions": {
           "title": "Unioni",
@@ -2109,7 +2109,7 @@
         "errorList": "Gli errori visibili, come <code>{'{'} path, message {'}'}</code>.",
         "allErrors": "Ogni errore, visibile o no.",
         "reset": "<code>reset(values?)</code>: torna ai valori predefiniti, o a valori nuovi. Niente resta dirty o touched.",
-        "validateFn": "<code>validate(path?)</code>: controlla il modulo o un gruppo, ne mostra gli errori, e si risolve indicando se è valido.",
+        "validateFn": "<code>validate(path?, options?)</code>: controlla il modulo o un gruppo, ne mostra gli errori, e si risolve indicando se è valido. Con <code>{'{'} focus: true {'}'}</code>, il focus va sul primo campo non valido.",
         "setValue": "<code>setValue(path, value)</code>, come una modifica dell'utente.",
         "setValues": "<code>setValues(values)</code>, senza segnare niente come dirty.",
         "setErrors": "<code>setErrors({'{'} path: message {'}'})</code>, come quelli di un server. Ognuno sparisce quando il suo campo cambia.",

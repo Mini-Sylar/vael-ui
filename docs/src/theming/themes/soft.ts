@@ -82,7 +82,10 @@ export const soft = defineTheme({
   dataTable: { root: { ...flat, boxShadow: raised } },
 
   // Small things
-  tabs: { root: { ...well, borderRadius: 'var(--ui-radius)' }, indicator: bump },
+  tabs: {
+    root: { ...well, inlineSize: 'fit-content', borderRadius: 'var(--ui-radius)' },
+    indicator: bump,
+  },
   tag: { root: bump },
   chip: { root: bump },
   kbd: { root: bump },

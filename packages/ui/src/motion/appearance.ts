@@ -16,11 +16,16 @@ import { leavingUnder } from './presence'
 const watching = new WeakMap<Element, () => void>()
 function inView(el: Element, viewport: Viewport | undefined): Promise<void> {
   return new Promise((resolve) => {
-    const stop = watchViewport(el, viewport, '0px 0px -10% 0px', (seen) => {
-      if (!seen) return
-      unwatchView(el)
-      resolve()
-    })
+    const stop = watchViewport(
+      el,
+      () => viewport,
+      '0px 0px -10% 0px',
+      (seen) => {
+        if (!seen) return
+        unwatchView(el)
+        resolve()
+      },
+    )
     watching.set(el, stop)
   })
 }
