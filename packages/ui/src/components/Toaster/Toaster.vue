@@ -428,7 +428,8 @@ const rootStyle = computed(() => {
   }
   if (contained.value) style.pointerEvents = 'auto'
   if (xPos.value === 'center') {
-    style.insetInlineStart = '50%'
+    // `translate` has no inline axis, so the edge it works from is the physical one too.
+    style.left = '50%'
     style.translate = '-50% 0'
   } else {
     style[xPos.value === 'left' ? 'insetInlineStart' : 'insetInlineEnd'] = edge(xPos.value)

@@ -41,6 +41,7 @@
         :data-disabled="atMin || undefined"
         :aria-label="messages.inputNumber.decrement"
         @pointerdown.prevent="onStepperDown(-step)"
+        @click="onStepperClick($event, -step)"
         @pointerup="onStepperUp"
         @pointerleave="onStepperUp"
       >
@@ -76,6 +77,7 @@
           :data-disabled="atMax || undefined"
           :aria-label="messages.inputNumber.increment"
           @pointerdown.prevent="onStepperDown(step)"
+          @click="onStepperClick($event, step)"
           @pointerup="onStepperUp"
           @pointerleave="onStepperUp"
         >
@@ -98,6 +100,7 @@
           :data-disabled="atMin || undefined"
           :aria-label="messages.inputNumber.decrement"
           @pointerdown.prevent="onStepperDown(-step)"
+          @click="onStepperClick($event, -step)"
           @pointerup="onStepperUp"
           @pointerleave="onStepperUp"
         >
@@ -122,6 +125,7 @@
         :data-disabled="atMax || undefined"
         :aria-label="messages.inputNumber.increment"
         @pointerdown.prevent="onStepperDown(step)"
+        @click="onStepperClick($event, step)"
         @pointerup="onStepperUp"
         @pointerleave="onStepperUp"
       >
@@ -485,6 +489,10 @@ function onStepperDown(delta: number) {
 }
 function onStepperUp() {
   clearRepeat()
+}
+// A screen reader or voice control clicks with no pointer press before it.
+function onStepperClick(event: MouseEvent, delta: number) {
+  if (!event.detail) applyStep(delta)
 }
 onScopeDispose(clearRepeat)
 

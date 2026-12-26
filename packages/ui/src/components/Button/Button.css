@@ -597,21 +597,34 @@
   .ui-button-badge[data-placement='top-start'] {
     inset-block-start: 0;
     inset-inline-start: 0;
-    translate: -50% -50%;
   }
   .ui-button-badge[data-placement='top-end'] {
     inset-block-start: 0;
     inset-inline-end: 0;
-    translate: 50% -50%;
   }
   .ui-button-badge[data-placement='bottom-start'] {
     inset-block-end: 0;
     inset-inline-start: 0;
-    translate: -50% 50%;
   }
   .ui-button-badge[data-placement='bottom-end'] {
     inset-block-end: 0;
     inset-inline-end: 0;
+  }
+  /* `translate` is physical: the same corner is the other one, right to left. */
+  .ui-button-badge[data-placement='top-start'],
+  .ui-button-badge[data-placement='top-end']:dir(rtl) {
+    translate: -50% -50%;
+  }
+  .ui-button-badge[data-placement='top-end'],
+  .ui-button-badge[data-placement='top-start']:dir(rtl) {
+    translate: 50% -50%;
+  }
+  .ui-button-badge[data-placement='bottom-start'],
+  .ui-button-badge[data-placement='bottom-end']:dir(rtl) {
+    translate: -50% 50%;
+  }
+  .ui-button-badge[data-placement='bottom-end'],
+  .ui-button-badge[data-placement='bottom-start']:dir(rtl) {
     translate: 50% 50%;
   }
 }

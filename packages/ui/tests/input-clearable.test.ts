@@ -103,3 +103,16 @@ for (const [name, comp, clearClass, empty, value] of [
     await vi.waitFor(() => expect(later.container.querySelector(clearClass)).not.toBeNull())
     expect(later.container.querySelector(clearClass)!.className).toContain('ui-clear-enter')
   })
+
+// The browser's cross sits at the field's end and empties it when pressed.
+test('clearable: a search field shows one cross, not the browser’s as well', async () => {
+  const { Wrapper, model } = clearableInput('milk', { type: 'search' })
+  const screen = await render(Wrapper, { global: { stubs: { transition: false } } })
+  const input = screen.container.querySelector('input')!
+  const cross = screen.container.querySelector('.ui-input-clear')!
+  await Promise.all(cross.getAnimations({ subtree: true }).map((run) => run.finished))
+  const box = input.getBoundingClientRect()
+  for (const inset of [10, 14])
+    await userEvent.click(input, { position: { x: box.width - inset, y: box.height / 2 } })
+  expect(model.value).toBe('milk')
+})

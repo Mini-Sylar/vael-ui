@@ -182,11 +182,16 @@
   .ui-dialog:not([data-contained]).ui-dialog--right .ui-dialog-panel {
     padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px);
   }
-  .ui-dialog:not([data-contained]).ui-dialog--left .ui-dialog-panel {
-    padding-inline-start: env(safe-area-inset-left, 0px);
+  /* Right to left, the `left` side is the right one, notch and all. */
+  .ui-dialog:not([data-contained]).ui-dialog--left .ui-dialog-panel,
+  .ui-dialog:not([data-contained]).ui-dialog--right .ui-dialog-panel:dir(rtl) {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: 0;
   }
-  .ui-dialog:not([data-contained]).ui-dialog--right .ui-dialog-panel {
-    padding-inline-end: env(safe-area-inset-right, 0px);
+  .ui-dialog:not([data-contained]).ui-dialog--right .ui-dialog-panel,
+  .ui-dialog:not([data-contained]).ui-dialog--left .ui-dialog-panel:dir(rtl) {
+    padding-left: 0;
+    padding-right: env(safe-area-inset-right, 0px);
   }
   .ui-dialog--left .ui-dialog-panel--sm,
   .ui-dialog--right .ui-dialog-panel--sm {
@@ -223,7 +228,8 @@
     border-end-end-radius: 0;
   }
   .ui-dialog:not([data-contained]).ui-dialog--edge .ui-dialog-panel {
-    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
   }
   .ui-dialog:not([data-contained]).ui-dialog--edge.ui-dialog--top .ui-dialog-panel {
     padding-block-start: env(safe-area-inset-top, 0px);
@@ -235,12 +241,14 @@
      toward that edge, over the panel's outline on that side: out of sight at rest, and what shows in the gap
      while it bounces. It is an
      offset copy of the panel with no spread, so it never spills along the edge of a contained one. */
-  .ui-dialog--left .ui-dialog-panel {
+  .ui-dialog--left .ui-dialog-panel,
+  .ui-dialog--right .ui-dialog-panel:dir(rtl) {
     box-shadow:
       -8rem 0 0 0 var(--ui-surface),
       var(--ui-panel-shadow);
   }
-  .ui-dialog--right .ui-dialog-panel {
+  .ui-dialog--right .ui-dialog-panel,
+  .ui-dialog--left .ui-dialog-panel:dir(rtl) {
     box-shadow:
       8rem 0 0 0 var(--ui-surface),
       var(--ui-panel-shadow);

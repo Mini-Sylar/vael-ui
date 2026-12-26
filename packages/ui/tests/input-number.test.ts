@@ -104,6 +104,16 @@ test('press-and-hold on a stepper repeats the step beyond the first click', asyn
   inc.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 }))
 })
 
+// A screen reader or voice control: a click with no pointer press. A pointer's own click adds nothing.
+test('a stepper answers a click without a pointer press, and steps once for one with it', async () => {
+  const screen = await render(InputNumberFixture, { props: { step: 1 } })
+  const inc = basicIncrement(screen)
+  inc.click()
+  await expect.element(screen.getByTestId('basic-value')).toHaveTextContent('1')
+  await userEvent.click(inc)
+  await expect.element(screen.getByTestId('basic-value')).toHaveTextContent('2')
+})
+
 test('spinbutton ARIA reflects the current value and bounds', async () => {
   const screen = await render(InputNumberFixture, { props: { min: 0, max: 10 } })
   const input = basicInput(screen)

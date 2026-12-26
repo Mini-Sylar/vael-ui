@@ -997,3 +997,17 @@ test('the close icon sits inside its button, centred, with no button or svg rese
   expect(Math.abs(icon.left + icon.width / 2 - (box.left + box.width / 2))).toBeLessThan(0.5)
   expect(Math.abs(icon.top + icon.height / 2 - (box.top + box.height / 2))).toBeLessThan(0.5)
 })
+
+test.each(['ltr', 'rtl'])('a centred toaster is in the middle of the screen (%s)', async (dir) => {
+  document.documentElement.dir = dir
+  try {
+    await render(Toaster, { props: { position: 'bottom-center' } })
+    toast('Saved')
+    await vi.waitFor(() => expect(document.querySelector('.ui-toast')).not.toBeNull())
+    const box = document.querySelector('.ui-toaster')!.getBoundingClientRect()
+    const middle = document.documentElement.clientWidth / 2
+    expect(Math.abs(box.left + box.width / 2 - middle)).toBeLessThan(1)
+  } finally {
+    document.documentElement.removeAttribute('dir')
+  }
+})

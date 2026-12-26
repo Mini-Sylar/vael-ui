@@ -106,6 +106,10 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  /* The browser's own cross on a search field, where ours shows. */
+  .ui-input-el[type='search']:has(~ .ui-input-clear)::-webkit-search-cancel-button {
+    display: none;
+  }
   /* clearable: Select's clear button, a 24px target with a circle painted behind the icon. */
   .ui-input-clear {
     position: relative;

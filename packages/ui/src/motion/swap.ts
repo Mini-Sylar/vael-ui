@@ -3,7 +3,7 @@
 import { smooth } from './smooth'
 import { onScopeDispose, watch } from 'vue'
 import type { ComputedRef, ShallowRef } from 'vue'
-import { pageHidden, prefersReducedMotion } from '../composables/dom'
+import { getFocusable, pageHidden, prefersReducedMotion } from '../composables/dom'
 import { springOf } from './springNames'
 import type { ResolvedMotion } from './context'
 import { isTimed, ownTiming, valuesAt } from './playable'
@@ -28,6 +28,8 @@ export interface SwapHost {
   part?: string
   /** This swap's own mode (a label waits while its grid cross-fades). */
   swap?: 'sync' | 'wait'
+  /** The view that left with the focus in it. */
+  focused?: Element
 }
 
 /** The look an element asked for under `v-animate`, or the quiet default. */
@@ -56,11 +58,27 @@ function look(el: Element, host: SwapHost, field: 'initial' | 'exit') {
   }
 }
 
+/** Focus that left with the old view would land on the page. The new view's `[autofocus]` takes it,
+ * else the panel, else (a panel that can't) the view's first control. */
+function passFocus(el: Element, host: SwapHost): void {
+  const { focused } = host
+  host.focused = undefined
+  const now = document.activeElement
+  // Your own code may have placed it already.
+  if (!focused || (now !== document.body && !focused.contains(now))) return
+  const panel = el.closest<HTMLElement>('[tabindex]')
+  const next =
+    el.querySelector<HTMLElement>('[autofocus]') ??
+    (host.root()?.contains(panel) ? panel : getFocusable(el as HTMLElement)[0])
+  next?.focus({ preventScroll: true })
+}
+
 /**
  * The new view comes in from its `initial`, as any late arrival does: whichever of the two starts
  * it first plays it, the other finds it already shown.
  */
 export function swapIn(el: Element, done: () => void, host: SwapHost): void {
+  passFocus(el, host)
   if (host.resolved.value.off || !(el instanceof HTMLElement || el instanceof SVGElement))
     return done()
   const { values, timing, spring } = look(el, host, 'initial')
@@ -69,6 +87,8 @@ export function swapIn(el: Element, done: () => void, host: SwapHost): void {
 
 /** The old view leaves to its `exit` (cross-fading, it has already stepped out of the flow). */
 export function swapOut(el: Element, done: () => void, host: SwapHost): void {
+  // A part of a component (a calendar's grid) looks after its own.
+  if (!host.part && el.contains(document.activeElement)) host.focused = el
   if (host.resolved.value.off || pageHidden()) return done()
   const { values, timing, spring } = look(el, host, 'exit')
   const rtl = getComputedStyle(el).direction === 'rtl'
