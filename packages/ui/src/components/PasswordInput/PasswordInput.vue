@@ -286,6 +286,8 @@ const rawProps = withDefaults(
         root: UiPartValue
         frame: UiPartValue
         input: UiPartValue
+        /** The text drawn over the input, with a `#display` slot. */
+        display: UiPartValue
         toggle: UiPartValue
         hint: UiPartValue
         hintList: UiPartValue
@@ -433,7 +435,11 @@ const themedUi = useThemedUi(
   (theme) => theme.passwordInput,
   () => props.ui,
 )
-const innerUi = computed(() => ({ root: themedUi()?.frame, input: themedUi()?.input }))
+const innerUi = computed(() => ({
+  root: themedUi()?.frame,
+  input: themedUi()?.input,
+  display: resolveUiPart(cx, themedUi()?.display, 'ui-password-input-display'),
+}))
 // Two roots (the field and the hints popover), so attrs are routed by hand:
 // class and style to the wrapper, everything else to the input.
 const attrs = useAttrs()

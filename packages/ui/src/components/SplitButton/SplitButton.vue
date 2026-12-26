@@ -33,12 +33,7 @@
       :motion="menuMotion"
       :teleport-to="teleportTo"
       :scroll-fade="scrollFade"
-      :ui="{
-        positioner: themedUi()?.positioner,
-        panel: themedUi()?.panel,
-        header: themedUi()?.header,
-        footer: themedUi()?.footer,
-      }"
+      :ui="menuUi"
       @open-change="(value, details) => emit('open-change', value, details)"
       @select="(item, details) => emit('select', item, details)"
     >
@@ -181,6 +176,26 @@ const rawProps = withDefaults(
         panel: UiPartValue
         header: UiPartValue
         footer: UiPartValue
+        /** The scrolling box around the rows. */
+        body: UiPartValue
+        /** Each row. */
+        item: UiPartValue
+        /** The icon at the start of an item. */
+        icon: UiPartValue
+        /** An item's text. */
+        itemLabel: UiPartValue
+        /** An item's `shortcut` text. */
+        shortcut: UiPartValue
+        /** A group's box, around its label and rows. */
+        group: UiPartValue
+        /** A group's label. */
+        groupLabel: UiPartValue
+        /** The line between items. */
+        separator: UiPartValue
+        /** The check on a checked item. */
+        check: UiPartValue
+        /** The line shown when `items` is empty. */
+        empty: UiPartValue
         /** The chevron inside the menu trigger. */
         chevron: UiPartValue
       }>
@@ -269,6 +284,25 @@ const themedUi = useThemedUi(
   () => props.ui,
 )
 // Theme override, then attrs win last (see Input.vue).
+const menuUi = computed(() => {
+  const ui = themedUi()
+  return {
+    positioner: ui?.positioner,
+    panel: ui?.panel,
+    header: ui?.header,
+    footer: ui?.footer,
+    body: resolveUiPart(cx, ui?.body, 'ui-split-button-body'),
+    item: resolveUiPart(cx, ui?.item, 'ui-split-button-item'),
+    icon: resolveUiPart(cx, ui?.icon, 'ui-split-button-icon'),
+    itemLabel: resolveUiPart(cx, ui?.itemLabel, 'ui-split-button-item-label'),
+    shortcut: resolveUiPart(cx, ui?.shortcut, 'ui-split-button-shortcut'),
+    group: resolveUiPart(cx, ui?.group, 'ui-split-button-group'),
+    groupLabel: resolveUiPart(cx, ui?.groupLabel, 'ui-split-button-group-label'),
+    separator: resolveUiPart(cx, ui?.separator, 'ui-split-button-separator'),
+    check: resolveUiPart(cx, ui?.check, 'ui-split-button-check'),
+    empty: resolveUiPart(cx, ui?.empty, 'ui-split-button-empty'),
+  }
+})
 const rootSplit = computed(() => splitUiPart(themedUi()?.root))
 const rootClass = computed(() =>
   cx(

@@ -59,13 +59,13 @@
         <div class="ui-tour-default-content">
           <div
             v-if="groups.length > 1 || currentStep?.title"
-            :class="contentParts.header.class"
-            :style="contentParts.header.style"
+            :class="uiParts.header.class"
+            :style="uiParts.header.style"
           >
             <p
               v-if="groups.length > 1"
-              :class="contentParts.progress.class"
-              :style="contentParts.progress.style"
+              :class="uiParts.progress.class"
+              :style="uiParts.progress.style"
             >
               {{
                 messages.tour.stepOf
@@ -76,8 +76,8 @@
             <h2
               v-if="currentStep?.title"
               :id="titleId"
-              :class="contentParts.title.class"
-              :style="contentParts.title.style"
+              :class="uiParts.title.class"
+              :style="uiParts.title.style"
             >
               {{ currentStep.title }}
             </h2>
@@ -85,25 +85,38 @@
           <p
             v-if="currentStep?.description"
             :id="descriptionId"
-            :class="contentParts.description.class"
-            :style="contentParts.description.style"
+            :class="uiParts.description.class"
+            :style="uiParts.description.style"
           >
             {{ currentStep.description }}
           </p>
-          <div :class="contentParts.actions.class" :style="contentParts.actions.style">
+          <div :class="uiParts.actions.class" :style="uiParts.actions.style">
             <button
               v-if="!isFirst"
               type="button"
-              class="ui-tour-back"
+              :class="uiParts.back.class"
+              :style="uiParts.back.style"
               :disabled="isTransitioning"
               @click="prev()"
             >
               {{ messages.tour.back }}
             </button>
-            <button type="button" class="ui-tour-skip" :disabled="isTransitioning" @click="skip()">
+            <button
+              type="button"
+              :class="uiParts.skip.class"
+              :style="uiParts.skip.style"
+              :disabled="isTransitioning"
+              @click="skip()"
+            >
               {{ messages.tour.skip }}
             </button>
-            <button type="button" class="ui-tour-next" :disabled="isTransitioning" @click="next()">
+            <button
+              type="button"
+              :class="uiParts.next.class"
+              :style="uiParts.next.style"
+              :disabled="isTransitioning"
+              @click="next()"
+            >
               {{ isLast ? messages.tour.done : messages.tour.next }}
             </button>
           </div>
@@ -187,6 +200,12 @@ export interface TourProps<T extends TourStep = TourStep> {
     progress: UiPartValue
     /** The row of Back, Skip and Next buttons. */
     actions: UiPartValue
+    /** The Back button. */
+    back: UiPartValue
+    /** The Skip button. */
+    skip: UiPartValue
+    /** The Next button, which says Done on the last step. */
+    next: UiPartValue
   }>
 }
 </script>
@@ -706,7 +725,7 @@ const cx = useClassMerge()
 const spotlightUi = computed(() => withZIndex(themedUi()?.spotlight, spotlightZIndex.value))
 // Its own classes on Popover's parts, so a theme's `tour` reaches them and `popover` doesn't.
 const panelUi = computed(() => resolveUiPart(cx, themedUi()?.panel, 'ui-tour-panel'))
-const contentParts = computed(() => {
+const uiParts = computed(() => {
   const ui = themedUi()
   return {
     header: resolveUiPart(cx, ui?.header, 'ui-tour-header'),
@@ -714,6 +733,9 @@ const contentParts = computed(() => {
     description: resolveUiPart(cx, ui?.description, 'ui-tour-description'),
     progress: resolveUiPart(cx, ui?.progress, 'ui-tour-progress'),
     actions: resolveUiPart(cx, ui?.actions, 'ui-tour-actions'),
+    back: resolveUiPart(cx, ui?.back, 'ui-tour-back'),
+    skip: resolveUiPart(cx, ui?.skip, 'ui-tour-skip'),
+    next: resolveUiPart(cx, ui?.next, 'ui-tour-next'),
   }
 })
 const positionerUi = computed<UiPartValue>(() =>

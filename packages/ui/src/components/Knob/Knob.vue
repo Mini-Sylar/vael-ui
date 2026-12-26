@@ -40,7 +40,7 @@
           pathLength="100"
         />
       </svg>
-      <span class="ui-knob-face" />
+      <span :class="uiParts.face.class" :style="uiParts.face.style" />
       <span class="ui-knob-indicator-pivot">
         <span ref="indicatorEl" :class="uiParts.indicator.class" :style="uiParts.indicator.style" />
       </span>
@@ -124,6 +124,8 @@ const props = withDefaults(
         track: UiPartValue
         fill: UiPartValue
         indicator: UiPartValue
+        /** The cap that turns. */
+        face: UiPartValue
       }>
       /** How it moves: its appearance (`{ initial: { root: { opacity: 0, scale: 0.9 } } }`) and its states, like `active` while you turn it (`{ states: { active: { indicator: { scale: '1.2' } } } }`). `false` turns its own animation off. */
       motion?: KnobMotion
@@ -224,6 +226,7 @@ const uiParts = computed(() => {
     dial: resolveUiPart(cx, ui?.dial, 'ui-knob-dial'),
     track: resolveUiPart(cx, ui?.track, 'ui-knob-track'),
     fill: resolveUiPart(cx, ui?.fill, 'ui-knob-fill'),
+    face: resolveUiPart(cx, ui?.face, 'ui-knob-face'),
     indicator: resolveUiPart(cx, ui?.indicator, 'ui-knob-indicator'),
   }
 })

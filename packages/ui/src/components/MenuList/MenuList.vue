@@ -38,7 +38,7 @@
           <span v-if="row.entry.icon" :class="uiParts.icon.class" :style="uiParts.icon.style">
             <component :is="row.entry.icon" />
           </span>
-          <span class="ui-menu-list-item-label">
+          <span :class="uiParts.itemLabel.class" :style="uiParts.itemLabel.style">
             <slot v-if="$slots.label" name="label" :item="row.entry as T" :is-group="true">{{
               row.entry.label
             }}</slot>
@@ -63,7 +63,7 @@
           <span v-if="row.entry.icon" :class="uiParts.icon.class" :style="uiParts.icon.style">
             <component :is="row.entry.icon" />
           </span>
-          <span class="ui-menu-list-item-label">
+          <span :class="uiParts.itemLabel.class" :style="uiParts.itemLabel.style">
             <slot v-if="$slots.label" name="label" :item="row.entry as T" :is-group="false">{{
               row.entry.label
             }}</slot>
@@ -113,6 +113,8 @@ export interface MenuListProps<T extends MenuItemData = MenuItemData> {
     icon: UiPartValue
     /** The current page's fill, sliding between rows. Set `--ui-menu-list-current-bg` and `--ui-menu-list-current-color` on `root` to recolour it and the current row's text. */
     indicator: UiPartValue
+    /** The text of an item or group label. */
+    itemLabel: UiPartValue
     /** An item's `shortcut` text. */
     shortcut: UiPartValue
   }>
@@ -345,6 +347,7 @@ const uiParts = computed(() => {
     icon: resolveUiPart(cx, ui?.icon, 'ui-menu-list-item-icon'),
     indicator: resolveUiPart(cx, ui?.indicator, 'ui-menu-list-indicator'),
     separator: resolveUiPart(cx, ui?.separator, 'ui-menu-list-separator'),
+    itemLabel: resolveUiPart(cx, ui?.itemLabel, 'ui-menu-list-item-label'),
     shortcut: resolveUiPart(cx, ui?.shortcut, 'ui-menu-list-item-shortcut'),
   }
 })

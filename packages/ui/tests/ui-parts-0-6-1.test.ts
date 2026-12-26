@@ -23,6 +23,16 @@ import MenuList from '../src/components/MenuList/MenuList.vue'
 import CommandPalette from '../src/components/CommandPalette/CommandPalette.vue'
 import Chart from '../src/components/Chart/Chart.vue'
 import Button from '../src/components/Button/Button.vue'
+import ContextMenu from '../src/components/ContextMenu/ContextMenu.vue'
+import SplitButton from '../src/components/SplitButton/SplitButton.vue'
+import InputNumber from '../src/components/InputNumber/InputNumber.vue'
+import DatePicker from '../src/components/DatePicker/DatePicker.vue'
+import PasswordInput from '../src/components/PasswordInput/PasswordInput.vue'
+import ColorPicker from '../src/components/ColorPicker/ColorPicker.vue'
+import Knob from '../src/components/Knob/Knob.vue'
+import Dial from '../src/components/Dial/Dial.vue'
+import Calendar from '../src/components/Calendar/Calendar.vue'
+import ConfigProvider from '../src/components/ConfigProvider/ConfigProvider.vue'
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -137,7 +147,7 @@ test('Field: required', async () => {
   await expectParts(['required'], { required: 'ui-field-required' })
 })
 
-test('Tour: header, title, description, progress, actions', async () => {
+test('Tour: header, title, description, progress, actions, and its buttons', async () => {
   const a = document.createElement('div')
   a.id = 'tour-a'
   document.body.append(a)
@@ -152,16 +162,20 @@ test('Tour: header, title, description, progress, actions', async () => {
         { target: '#tour-a', title: 'One', description: 'First', group: 'Intro' },
         { target: '#tour-b', title: 'Two', group: 'More' },
       ],
-      ui: uiFor(['header', 'title', 'description', 'progress', 'actions']),
+      ui: uiFor(['header', 'title', 'description', 'progress', 'actions', 'back', 'skip', 'next']),
     }),
   )
-  await expectParts(['header', 'title', 'description', 'progress', 'actions'], {
+  await expectParts(['header', 'title', 'description', 'progress', 'actions', 'skip', 'next'], {
+    skip: 'ui-tour-skip',
+    next: 'ui-tour-next',
     header: 'ui-tour-header',
     title: 'ui-tour-title',
     description: 'ui-tour-description',
     progress: 'ui-tour-progress',
     actions: 'ui-tour-actions',
   })
+  await userEvent.click(document.querySelector('.ui-tour-next')!)
+  await expectParts(['back'], { back: 'ui-tour-back' })
 })
 
 test('FileUpload: text, itemName, itemSize', async () => {
@@ -300,4 +314,128 @@ test('Input and Textarea: display. OtpInput: ring', async () => {
   await expectParts(['display'], { display: 'ui-textarea-display' })
   render(() => h(OtpInput as never, { ui: uiFor(['ring']) }))
   await expectParts(['ring'], { ring: 'ui-otp-ring' })
+})
+
+const Icon = () => h('svg')
+const rows = [
+  { type: 'group', label: 'File', items: [{ label: 'Open', icon: Icon, shortcut: 'O' }] },
+  { type: 'separator' },
+  { label: 'Pinned', checked: true },
+  { label: 'Old', disabled: true },
+  { label: 'More', items: [{ label: 'Rename' }] },
+]
+const rowParts = {
+  body: 'ui-menu-body',
+  item: 'ui-menu-item',
+  icon: 'ui-menu-item-icon',
+  itemLabel: 'ui-menu-item-label',
+  shortcut: 'ui-menu-item-shortcut',
+  group: 'ui-menu-group',
+  groupLabel: 'ui-menu-group-label',
+  separator: 'ui-menu-separator',
+  check: 'ui-menu-item-check',
+}
+
+test.each([
+  ['Menu', Menu, { ...rowParts, chevron: 'ui-menu-item-chevron' }],
+  ['ContextMenu', ContextMenu, { ...rowParts, chevron: 'ui-menu-item-chevron' }],
+  ['SplitButton', SplitButton, rowParts],
+])('%s: every part of its rows, and its empty line', async (_, Component, base) => {
+  const keys = Object.keys(base)
+  render(() => h(Component as never, { open: true, items: rows, ui: uiFor(keys) }))
+  await expectParts(keys, base)
+  document.body.innerHTML = ''
+  render(() => h(Component as never, { open: true, items: [], ui: uiFor(['empty']) }))
+  await expectParts(['empty'], { empty: 'ui-menu-empty' })
+})
+
+test('MenuList: itemLabel. CascadeSelect: option, optionLabel, empty', async () => {
+  render(() => h(MenuList as never, { items: options, ui: uiFor(['itemLabel']) }))
+  await expectParts(['itemLabel'], { itemLabel: 'ui-menu-list-item-label' })
+  render(() =>
+    h(CascadeSelect as never, { open: true, items: options, ui: uiFor(['option', 'optionLabel']) }),
+  )
+  await expectParts(['option', 'optionLabel'], {
+    option: 'ui-menu-item',
+    optionLabel: 'ui-menu-item-label',
+  })
+  document.body.innerHTML = ''
+  render(() => h(CascadeSelect as never, { open: true, items: [], ui: uiFor(['empty']) }))
+  await expectParts(['empty'], { empty: 'ui-cascade-select-empty' })
+})
+
+test.each([
+  ['InputNumber', InputNumber, 4],
+  ['Combobox', Combobox, null],
+  ['DatePicker', DatePicker, null],
+  ['PasswordInput', PasswordInput, 'a'],
+])('%s: display', async (_, Component, modelValue) => {
+  render(() =>
+    h(
+      Component as never,
+      { modelValue, items: options, ui: uiFor(['display']) },
+      { display: () => 'a' },
+    ),
+  )
+  await expectParts(['display'], { display: 'ui-input-display' })
+})
+
+test('InputNumber: steppers. Knob: face. Dial: value', async () => {
+  render(() => h(InputNumber as never, { modelValue: 1, ui: uiFor(['steppers']) }))
+  await expectParts(['steppers'], { steppers: 'ui-input-number-steppers' })
+  render(() => h(Knob as never, { modelValue: 1, ui: uiFor(['face']) }))
+  await expectParts(['face'], { face: 'ui-knob-face' })
+  render(() => h(Dial as never, { modelValue: 1, showValue: true, ui: uiFor(['value']) }))
+  await expectParts(['value'], { value: 'ui-dial-value' })
+})
+
+test('ColorPicker: area, areaThumb, hue, row', async () => {
+  const base = {
+    area: 'ui-color-picker-area',
+    areaThumb: 'ui-color-picker-area-thumb',
+    hue: 'ui-color-picker-hue',
+    row: 'ui-color-picker-row',
+  }
+  render(() => h(ColorPicker as never, { open: true, ui: uiFor(Object.keys(base)) }))
+  await expectParts(Object.keys(base), base)
+})
+
+test.each([
+  ['Calendar', Calendar],
+  ['DatePicker', DatePicker],
+])('%s: weekNumber, monthCell, yearCell', async (_, Component) => {
+  const base = {
+    weekNumber: 'ui-calendar-week-number',
+    monthCell: 'ui-calendar-month-cell',
+    yearCell: 'ui-calendar-year-cell',
+  }
+  render(() =>
+    h(Component as never, { open: true, showWeekNumbers: true, ui: uiFor(Object.keys(base)) }),
+  )
+  await expectParts(['weekNumber'], base)
+  for (const key of ['monthCell', 'yearCell']) {
+    await userEvent.click(document.querySelector('.ui-calendar-label--button')!)
+    await expectParts([key], base)
+  }
+})
+
+test('a theme styles a ContextMenu’s rows, and their disabled state, apart from a Menu’s', async () => {
+  const theme = {
+    contextMenu: { item: { color: 'rgb(1, 2, 3)', disabled: { color: 'rgb(4, 5, 6)' } } },
+  }
+  render(() =>
+    h(ConfigProvider, { theme: theme as never }, () => [
+      h(ContextMenu as never, { open: true, items: rows }),
+      h(Menu as never, { open: true, items: [{ label: 'Plain' }] }),
+    ]),
+  )
+  const color = (text: string) => {
+    const row = [...document.querySelectorAll('.ui-menu-item')].find((el) =>
+      el.textContent!.includes(text),
+    )
+    return row && getComputedStyle(row).color
+  }
+  await expect.poll(() => color('Pinned')).toBe('rgb(1, 2, 3)')
+  await expect.poll(() => color('Old')).toBe('rgb(4, 5, 6)')
+  expect(color('Plain')).not.toBe('rgb(1, 2, 3)')
 })

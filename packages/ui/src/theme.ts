@@ -107,6 +107,16 @@ interface UiThemeBase {
       header: UiPartValue
       footer: UiPartValue
       chevron: UiPartValue
+      body: UiPartValue
+      item: UiPartValue
+      icon: UiPartValue
+      itemLabel: UiPartValue
+      shortcut: UiPartValue
+      group: UiPartValue
+      groupLabel: UiPartValue
+      separator: UiPartValue
+      check: UiPartValue
+      empty: UiPartValue
     }>
   }
   loader?: { ui?: Partial<{ root: UiPartValue }> }
@@ -233,6 +243,8 @@ interface UiThemeBase {
       input: UiPartValue
       increment: UiPartValue
       decrement: UiPartValue
+      steppers: UiPartValue
+      display: UiPartValue
     }>
   }
   editable?: {
@@ -252,6 +264,11 @@ interface UiThemeBase {
       value: UiPartValue
       presets: UiPartValue
       preset: UiPartValue
+      area: UiPartValue
+      areaThumb: UiPartValue
+      hue: UiPartValue
+      row: UiPartValue
+      eyedropper: UiPartValue
     }>
   }
   otpInput?: {
@@ -274,6 +291,7 @@ interface UiThemeBase {
       hintList: UiPartValue
       hintItem: UiPartValue
       hintIcon: UiPartValue
+      display: UiPartValue
     }>
   }
   textarea?: {
@@ -402,6 +420,7 @@ interface UiThemeBase {
       separator: UiPartValue
       check: UiPartValue
       empty: UiPartValue
+      itemLabel: UiPartValue
     }>
   }
   menuList?: {
@@ -412,6 +431,7 @@ interface UiThemeBase {
       icon: UiPartValue
       indicator: UiPartValue
       shortcut: UiPartValue
+      itemLabel: UiPartValue
     }>
   }
   tooltip?: { ui?: Partial<{ positioner: UiPartValue; panel: UiPartValue }> }
@@ -422,6 +442,7 @@ interface UiThemeBase {
       track: UiPartValue
       fill: UiPartValue
       indicator: UiPartValue
+      face: UiPartValue
     }>
   }
   dial?: {
@@ -432,6 +453,7 @@ interface UiThemeBase {
       fill: UiPartValue
       ticks: UiPartValue
       face: UiPartValue
+      value: UiPartValue
     }>
   }
   cascadeSelect?: {
@@ -452,6 +474,9 @@ interface UiThemeBase {
       placeholder: UiPartValue
       chips: UiPartValue
       path: UiPartValue
+      option: UiPartValue
+      optionLabel: UiPartValue
+      empty: UiPartValue
     }>
   }
   select?: {
@@ -497,6 +522,7 @@ interface UiThemeBase {
       chevron: UiPartValue
       createIcon: UiPartValue
       chips: UiPartValue
+      display: UiPartValue
     }>
   }
   slider?: {
@@ -572,6 +598,9 @@ interface UiThemeBase {
       weekday: UiPartValue
       grid: UiPartValue
       cell: UiPartValue
+      weekNumber: UiPartValue
+      monthCell: UiPartValue
+      yearCell: UiPartValue
     }>
   }
   datePicker?: {
@@ -592,6 +621,10 @@ interface UiThemeBase {
       ampm: UiPartValue
       footer: UiPartValue
       icon: UiPartValue
+      weekNumber: UiPartValue
+      monthCell: UiPartValue
+      yearCell: UiPartValue
+      display: UiPartValue
     }>
   }
   /** Forwarded straight into the wrapped `<Menu>`'s own `ui` prop — same positioner/panel keys, themeable separately from plain `theme.menu`. */
@@ -601,6 +634,17 @@ interface UiThemeBase {
       panel: UiPartValue
       header: UiPartValue
       footer: UiPartValue
+      body: UiPartValue
+      item: UiPartValue
+      icon: UiPartValue
+      itemLabel: UiPartValue
+      shortcut: UiPartValue
+      chevron: UiPartValue
+      group: UiPartValue
+      groupLabel: UiPartValue
+      separator: UiPartValue
+      check: UiPartValue
+      empty: UiPartValue
     }>
   }
   speedDial?: {
@@ -640,6 +684,9 @@ interface UiThemeBase {
       description: UiPartValue
       progress: UiPartValue
       actions: UiPartValue
+      back: UiPartValue
+      skip: UiPartValue
+      next: UiPartValue
     }>
   }
   sortable?: {

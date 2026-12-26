@@ -136,7 +136,7 @@
                       >
                         <component :is="entry.icon" />
                       </span>
-                      <span class="ui-menu-item-label">
+                      <span :class="uiParts.itemLabel.class" :style="uiParts.itemLabel.style">
                         <slot v-if="$slots.label" name="label" :item="entry">{{
                           entry.label
                         }}</slot>
@@ -1203,6 +1203,7 @@ const uiParts = computed(() => {
     item: resolveUiPart(cx, ui?.item, 'ui-menu-item'),
     icon: resolveUiPart(cx, ui?.icon, 'ui-menu-item-icon'),
     chevron: resolveUiPart(cx, ui?.chevron, 'ui-menu-item-chevron'),
+    itemLabel: resolveUiPart(cx, ui?.itemLabel, 'ui-menu-item-label'),
     shortcut: resolveUiPart(cx, ui?.shortcut, 'ui-menu-item-shortcut'),
     separator: resolveUiPart(cx, ui?.separator, 'ui-menu-separator'),
     check: resolveUiPart(cx, ui?.check, 'ui-menu-item-check'),

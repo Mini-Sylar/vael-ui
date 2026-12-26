@@ -459,6 +459,8 @@ const rawProps = withDefaults(
       ui?: Partial<{
         root: UiPartValue
         input: UiPartValue
+        /** The text drawn over the input, with a `#display` slot. */
+        display: UiPartValue
         positioner: UiPartValue
         panel: UiPartValue
         header: UiPartValue
@@ -468,6 +470,12 @@ const rawProps = withDefaults(
         weekday: UiPartValue
         grid: UiPartValue
         cell: UiPartValue
+        /** A week's number, with `showWeekNumbers`. */
+        weekNumber: UiPartValue
+        /** Each month, when choosing a month. */
+        monthCell: UiPartValue
+        /** Each year, when choosing a year. */
+        yearCell: UiPartValue
         time: UiPartValue
         /** The hour and the minute boxes in `time`, each with its own steppers. */
         timeField: UiPartValue
@@ -1021,6 +1029,7 @@ panelSetup.add(() => watch(trigger, () => open.value && outside.is() && nextTick
 const innerUi = computed(() => ({
   root: themedUi()?.root,
   input: themedUi()?.input,
+  display: resolveUiPart(cx, themedUi()?.display, 'ui-date-picker-display'),
 }))
 const calendarUi = computed(() => ({
   header: themedUi()?.header,
@@ -1030,6 +1039,9 @@ const calendarUi = computed(() => ({
   weekday: themedUi()?.weekday,
   grid: themedUi()?.grid,
   cell: themedUi()?.cell,
+  weekNumber: themedUi()?.weekNumber,
+  monthCell: themedUi()?.monthCell,
+  yearCell: themedUi()?.yearCell,
 }))
 // Parts that follow only the theme and `ui`, resolved in one pass.
 const uiParts = computed(() => {

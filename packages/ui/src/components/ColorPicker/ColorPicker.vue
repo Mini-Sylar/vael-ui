@@ -69,8 +69,8 @@
         <!-- Saturation across, brightness up: the whole plane is a target, so the thumb tracks the pointer 1:1. -->
         <div
           ref="areaEl"
-          class="ui-color-picker-area"
-          :style="{ '--ui-color-picker-hue': hueColor }"
+          :class="uiParts.area.class"
+          :style="[{ '--ui-color-picker-hue': hueColor }, uiParts.area.style]"
           role="slider"
           tabindex="0"
           :aria-label="messages.colorPicker.saturationAndBrightness"
@@ -87,12 +87,15 @@
         >
           <span
             ref="thumbEl"
-            class="ui-color-picker-area-thumb"
-            :style="{
-              left: `${hsv.s * 100}%`,
-              top: `${(1 - hsv.v) * 100}%`,
-              '--ui-color-picker-value': modelValue,
-            }"
+            :class="uiParts.areaThumb.class"
+            :style="[
+              uiParts.areaThumb.style,
+              {
+                left: `${hsv.s * 100}%`,
+                top: `${(1 - hsv.v) * 100}%`,
+                '--ui-color-picker-value': modelValue,
+              },
+            ]"
           />
         </div>
         <Slider
@@ -103,7 +106,7 @@
           :value-text="hueText"
           :ui="hueUi"
         />
-        <div class="ui-color-picker-row">
+        <div :class="uiParts.row.class" :style="uiParts.row.style">
           <Input
             :model-value="modelValue"
             size="sm"
@@ -118,7 +121,8 @@
           <button
             v-if="showEyeDropper && eyeDropperSupported"
             type="button"
-            class="ui-color-picker-eyedropper"
+            :class="uiParts.eyedropper.class"
+            :style="uiParts.eyedropper.style"
             :aria-label="messages.colorPicker.pickFromScreen"
             @click="pickFromScreen"
           >
@@ -282,6 +286,16 @@ const rawProps = withDefaults(
         value: UiPartValue
         presets: UiPartValue
         preset: UiPartValue
+        /** The square that picks saturation and brightness. */
+        area: UiPartValue
+        /** The handle on that square. */
+        areaThumb: UiPartValue
+        /** The hue slider. */
+        hue: UiPartValue
+        /** The row with the hex field and the eyedropper. */
+        row: UiPartValue
+        /** The button that picks a colour from the screen. */
+        eyedropper: UiPartValue
       }>
     } & {
       /** The color as `#rrggbb`. @default '#000000' */
@@ -324,7 +338,9 @@ const open = useModelProp<boolean>(
   () => false,
 )
 // Hands a consumer's scoped CSS on to the teleported panel inside, and to its parts there.
-useOwnerScope('.ui-color-picker-value,.ui-color-picker-presets,.ui-color-picker-preset')
+useOwnerScope(
+  '.ui-color-picker-area,.ui-color-picker-area-thumb,.ui-color-picker-hue,.ui-color-picker-row,.ui-color-picker-eyedropper,.ui-color-picker-value,.ui-color-picker-presets,.ui-color-picker-preset',
+)
 
 const props = withProviderDefaults(rawProps, { motion: true })
 
@@ -487,6 +503,10 @@ const uiParts = computed(() => {
     panel: resolveUiPart(cx, ui?.panel, 'ui-color-picker-panel'),
     presets: resolveUiPart(cx, ui?.presets, 'ui-color-picker-presets'),
     preset: resolveUiPart(cx, ui?.preset, 'ui-color-picker-preset'),
+    area: resolveUiPart(cx, ui?.area, 'ui-color-picker-area'),
+    areaThumb: resolveUiPart(cx, ui?.areaThumb, 'ui-color-picker-area-thumb'),
+    row: resolveUiPart(cx, ui?.row, 'ui-color-picker-row'),
+    eyedropper: resolveUiPart(cx, ui?.eyedropper, 'ui-color-picker-eyedropper'),
   }
 })
 // Stable props: placing the panel re-renders its content, and the slider and field skip it.
@@ -494,7 +514,9 @@ const valueUi = computed(() => ({
   root: resolveUiPart(cx, themedUi()?.value, 'ui-color-picker-value'),
 }))
 const hueText = (value: number) => `${Math.round(value)}°`
-const hueUi = { root: 'ui-color-picker-hue' }
+const hueUi = computed(() => ({
+  root: resolveUiPart(cx, themedUi()?.hue, 'ui-color-picker-hue'),
+}))
 // The teleported panel can't inherit the root's custom property, so it's read and passed along.
 const radius = shallowRef('')
 watch(open, (value) => {

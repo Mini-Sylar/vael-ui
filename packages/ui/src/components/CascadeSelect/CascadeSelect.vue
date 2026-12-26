@@ -23,12 +23,7 @@
       :motion="menuMotion"
       :teleport-to="teleportTo"
       :scroll-fade="scrollFade"
-      :ui="{
-        positioner: themedUi()?.positioner,
-        panel: panelUi,
-        header: themedUi()?.header,
-        footer: themedUi()?.footer,
-      }"
+      :ui="menuUi"
       @open-change="onOpenChange"
       @select="onMenuSelect"
     >
@@ -233,7 +228,7 @@
       </template>
       <!-- Empty tree: fall through to Menu's #default escape hatch. Non-empty: use #item to reproduce Menu's label+chevron. -->
       <template v-if="mappedItems.length === 0" #default>
-        <div class="ui-cascade-select-empty" role="presentation">
+        <div :class="uiParts.empty.class" :style="uiParts.empty.style" role="presentation">
           <slot name="empty">{{ messages.cascadeSelect.empty }}</slot>
         </div>
       </template>
@@ -244,7 +239,9 @@
           :has-children="!!entry.items"
           :path="pathOf(entry) as T[]"
         >
-          <span class="ui-menu-item-label">{{ entry.label }}</span>
+          <span :class="uiParts.optionLabel.class" :style="uiParts.optionLabel.style">{{
+            entry.label
+          }}</span>
           <!-- The leading space keeps "Accra Africa / Ghana" apart when read as one name. -->
           <span
             v-if="searching && pathOf(entry).length"
@@ -510,6 +507,12 @@ const rawProps = withDefaults(
         chips: UiPartValue
         /** The parent path after a match while searching, such as "Africa / Ghana". */
         path: UiPartValue
+        /** Each row. */
+        option: UiPartValue
+        /** A row's text. */
+        optionLabel: UiPartValue
+        /** The line shown when nothing matches. */
+        empty: UiPartValue
       }>
     } & {
       /** Whether the panel is open. @default false */
@@ -986,6 +989,13 @@ const themedUi = useThemedUi(
   (theme) => theme.cascadeSelect,
   () => props.ui,
 )
+const menuUi = computed(() => ({
+  positioner: themedUi()?.positioner,
+  panel: panelUi.value,
+  header: themedUi()?.header,
+  footer: themedUi()?.footer,
+  item: resolveUiPart(cx, themedUi()?.option, 'ui-cascade-select-option'),
+}))
 const triggerSplit = computed(() => splitUiPart(themedUi()?.trigger))
 const triggerClass = computed(() =>
   cx(
@@ -1013,6 +1023,13 @@ const uiParts = computed(() => {
     placeholder: resolveUiPart(cx, ui?.placeholder, 'ui-cascade-select-placeholder'),
     chips: resolveUiPart(cx, ui?.chips, 'ui-cascade-select-chips'),
     path: resolveUiPart(cx, ui?.path, 'ui-cascade-select-path'),
+    optionLabel: resolveUiPart(
+      cx,
+      ui?.optionLabel,
+      'ui-menu-item-label',
+      'ui-cascade-select-option-label',
+    ),
+    empty: resolveUiPart(cx, ui?.empty, 'ui-cascade-select-empty'),
   }
 })
 

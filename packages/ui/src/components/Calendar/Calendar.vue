@@ -171,7 +171,11 @@
                 :style="uiParts.weekdays.style"
                 aria-hidden="true"
               >
-                <span v-if="showWeekNumbers" class="ui-calendar-week-number" />
+                <span
+                  v-if="showWeekNumbers"
+                  :class="uiParts.weekNumber.class"
+                  :style="uiParts.weekNumber.style"
+                />
                 <span
                   v-for="(label, i) in weekdayLabels"
                   :key="i"
@@ -202,7 +206,8 @@
                       <div
                         v-if="showWeekNumbers"
                         role="rowheader"
-                        class="ui-calendar-week-number"
+                        :class="uiParts.weekNumber.class"
+                        :style="uiParts.weekNumber.style"
                         :aria-label="weekLabel(week)"
                       >
                         {{ isoWeek(week) }}
@@ -261,11 +266,14 @@
                     :tabindex="month.getMonth() === viewDate.getMonth() ? 0 : -1"
                     :aria-selected="isMonthSelected(month) || undefined"
                     :aria-disabled="isMonthDisabled(month) || undefined"
-                    class="ui-calendar-month-cell"
-                    :class="{
-                      'ui-calendar-month-cell--selected': isMonthSelected(month),
-                      'ui-calendar-month-cell--disabled': isMonthDisabled(month),
-                    }"
+                    :class="[
+                      uiParts.monthCell.class,
+                      {
+                        'ui-calendar-month-cell--selected': isMonthSelected(month),
+                        'ui-calendar-month-cell--disabled': isMonthDisabled(month),
+                      },
+                    ]"
+                    :style="uiParts.monthCell.style"
                     @click="onMonthPick(month)"
                     @keydown.enter="onMonthPick(month)"
                     @keydown.space.prevent="onMonthPick(month)"
@@ -300,11 +308,14 @@
                     :tabindex="year === yearStop ? 0 : -1"
                     :aria-selected="isYearSelected(year) || undefined"
                     :aria-disabled="isYearDisabled(year) || undefined"
-                    class="ui-calendar-year-cell"
-                    :class="{
-                      'ui-calendar-year-cell--selected': isYearSelected(year),
-                      'ui-calendar-year-cell--disabled': isYearDisabled(year),
-                    }"
+                    :class="[
+                      uiParts.yearCell.class,
+                      {
+                        'ui-calendar-year-cell--selected': isYearSelected(year),
+                        'ui-calendar-year-cell--disabled': isYearDisabled(year),
+                      },
+                    ]"
+                    :style="uiParts.yearCell.style"
                     @click="onYearPick(year)"
                     @keydown.enter="onYearPick(year)"
                     @keydown.space.prevent="onYearPick(year)"
@@ -425,6 +436,12 @@ const rawProps = withDefaults(
         weekday: UiPartValue
         grid: UiPartValue
         cell: UiPartValue
+        /** A week's number, with `showWeekNumbers`. */
+        weekNumber: UiPartValue
+        /** Each month, when choosing a month. */
+        monthCell: UiPartValue
+        /** Each year, when choosing a year. */
+        yearCell: UiPartValue
       }>
     } & {
       /** Selected date, or `{ start, end }` in `range` mode. @default null */
@@ -1284,6 +1301,9 @@ const uiParts = computed(() => {
     weekdays: resolveUiPart(cx, ui?.weekdays, 'ui-calendar-weekdays'),
     weekday: resolveUiPart(cx, ui?.weekday, 'ui-calendar-weekday'),
     grid: resolveUiPart(cx, ui?.grid, 'ui-calendar-grid'),
+    weekNumber: resolveUiPart(cx, ui?.weekNumber, 'ui-calendar-week-number'),
+    monthCell: resolveUiPart(cx, ui?.monthCell, 'ui-calendar-month-cell'),
+    yearCell: resolveUiPart(cx, ui?.yearCell, 'ui-calendar-year-cell'),
   }
 })
 // With several months, a neighbouring month's days are blank: each date shows once.

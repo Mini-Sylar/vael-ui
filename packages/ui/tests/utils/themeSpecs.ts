@@ -32,6 +32,10 @@ const menu = [
   { label: 'More', value: 'more', items: [{ label: 'Archive', value: 'archive' }] },
   { label: 'Delete', value: 'delete', disabled: true },
 ]
+const groupedMenu = [
+  ...menu,
+  { type: 'group', label: 'Recent', icon: StarIcon, items: [{ label: 'Alex Morgan' }] },
+]
 const text = (s: string) => () => s
 
 export interface Spec {
@@ -347,25 +351,29 @@ export const SPECS: Record<string, Spec | Spec[]> = {
     ],
   },
   dial: { render: () => n('Dial', { modelValue: 30, showValue: true, min: 0, max: 100 }) },
-  contextMenu: {
-    render: () =>
-      n(
-        'ContextMenu',
-        { items: menu },
-        { default: text('Right-click'), header: text('Head'), footer: text('Foot') },
-      ),
-    open: () => {
-      const trigger = document.querySelector<HTMLElement>('.ui-context-menu-trigger')
-      trigger?.dispatchEvent(
-        new MouseEvent('contextmenu', {
-          bubbles: true,
-          cancelable: true,
-          clientX: 40,
-          clientY: 40,
-        }),
-      )
+  contextMenu: [
+    {
+      render: () =>
+        n(
+          'ContextMenu',
+          { items: groupedMenu },
+          { default: text('Right-click'), header: text('Head'), footer: text('Foot') },
+        ),
+      open: () => {
+        const trigger = document.querySelector<HTMLElement>('.ui-context-menu-trigger')
+        trigger?.dispatchEvent(
+          new MouseEvent('contextmenu', {
+            bubbles: true,
+            cancelable: true,
+            clientX: 40,
+            clientY: 40,
+          }),
+        )
+      },
     },
-  },
+    // Nothing in `items`: the empty line.
+    { render: () => n('ContextMenu', { items: [], open: true }, text('Right-click')) },
+  ],
   drawer: {
     render: () =>
       n(
@@ -426,7 +434,7 @@ export const SPECS: Record<string, Spec | Spec[]> = {
       n('Input', { modelValue: '', animated: true, placeholder: 'Name' }),
     ],
   },
-  inputNumber: { render: () => n('InputNumber', { modelValue: 3 }) },
+  inputNumber: { render: () => n('InputNumber', { modelValue: 3, animated: true }) },
   kbd: { render: () => n('Kbd', {}, text('K')) },
   knob: { render: () => n('Knob', { modelValue: 30 }) },
   loader: { render: () => [n('Loader', { label: 'Loading' }), n('Loader', { type: 'dots' })] },
@@ -436,10 +444,7 @@ export const SPECS: Record<string, Spec | Spec[]> = {
         n(
           'Menu',
           {
-            items: [
-              ...menu,
-              { type: 'group', label: 'Recent', icon: StarIcon, items: [{ label: 'Alex Morgan' }] },
-            ],
+            items: [...groupedMenu],
             open: true,
           },
           {
@@ -478,6 +483,7 @@ export const SPECS: Record<string, Spec | Spec[]> = {
         hintPlacement: 'inline',
         rules: [{ label: 'Eight letters', test: (v: string) => v.length >= 8 }],
       }),
+      n('PasswordInput', { modelValue: 'abc' }, { display: text('abc') }),
     ],
   },
   popover: {
@@ -578,9 +584,11 @@ export const SPECS: Record<string, Spec | Spec[]> = {
         ],
       }),
   },
-  splitButton: {
-    render: () => n('SplitButton', { items: menu, open: true }, text('Save')),
-  },
+  splitButton: [
+    { render: () => n('SplitButton', { items: groupedMenu, open: true }, text('Save')) },
+    // Nothing in `items`: the empty line.
+    { render: () => n('SplitButton', { items: [], open: true }, text('Save')) },
+  ],
   stepper: {
     render: () =>
       n('Stepper', {

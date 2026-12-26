@@ -177,6 +177,8 @@ export interface MenuProps<T extends MenuItemData = MenuItemData> {
     item: UiPartValue
     /** The icon at the start of an item. */
     icon: UiPartValue
+    /** An item's text. */
+    itemLabel: UiPartValue
     /** The chevron at the end of an item that opens a submenu. */
     chevron: UiPartValue
     /** An item's `shortcut` text. Give it `truncate` and a `max-width` to end a long one in "…". */

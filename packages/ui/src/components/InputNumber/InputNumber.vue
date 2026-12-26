@@ -66,7 +66,7 @@
     </template>
     <template #end>
       <slot name="end" />
-      <span v-if="showColumnControls" class="ui-input-number-steppers">
+      <span v-if="showColumnControls" :class="steppersPart.class" :style="steppersPart.style">
         <button
           type="button"
           tabindex="-1"
@@ -236,6 +236,10 @@ const rawProps = withDefaults(
         input: UiPartValue
         increment: UiPartValue
         decrement: UiPartValue
+        /** The box around the two stepper buttons, with `controls="column"`. */
+        steppers: UiPartValue
+        /** The text drawn over the input, with `animated` or a `#display` slot. */
+        display: UiPartValue
       }>
     } & {
       /** Numeric value; `null` when the field is empty. @default null */
@@ -555,7 +559,11 @@ const themedUi = useThemedUi(
 const innerUi = computed(() => ({
   root: resolveUiPart(cx, themedUi()?.root, 'ui-input-number'),
   input: resolveUiPart(cx, themedUi()?.input, 'ui-input-number-input'),
+  display: resolveUiPart(cx, themedUi()?.display, 'ui-input-number-display'),
 }))
+const steppersPart = computed(() =>
+  resolveUiPart(cx, themedUi()?.steppers, 'ui-input-number-steppers'),
+)
 const incPart = computed(() =>
   resolveUiPart(
     cx,

@@ -111,6 +111,28 @@ export interface ContextMenuProps<T extends MenuItemData = MenuItemData> {
     panel: UiPartValue
     header: UiPartValue
     footer: UiPartValue
+    /** The scrolling box around the rows. */
+    body: UiPartValue
+    /** Each row. */
+    item: UiPartValue
+    /** The icon at the start of an item. */
+    icon: UiPartValue
+    /** An item's text. */
+    itemLabel: UiPartValue
+    /** An item's `shortcut` text. */
+    shortcut: UiPartValue
+    /** The chevron on an item that opens a submenu. */
+    chevron: UiPartValue
+    /** A group's box, around its label and rows. */
+    group: UiPartValue
+    /** A group's label. */
+    groupLabel: UiPartValue
+    /** The line between items. */
+    separator: UiPartValue
+    /** The check on a checked item. */
+    check: UiPartValue
+    /** The line shown when `items` is empty. */
+    empty: UiPartValue
   }>
 }
 </script>
@@ -367,12 +389,26 @@ const themedUi = useThemedUi(
 )
 const cx = useClassMerge()
 // Its own classes on Menu's parts, so a theme's `contextMenu` reaches them and `menu` doesn't.
-const menuUi = computed(() => ({
-  positioner: resolveUiPart(cx, themedUi()?.positioner, 'ui-context-menu-positioner'),
-  panel: resolveUiPart(cx, themedUi()?.panel, 'ui-context-menu-panel'),
-  header: resolveUiPart(cx, themedUi()?.header, 'ui-context-menu-header'),
-  footer: resolveUiPart(cx, themedUi()?.footer, 'ui-context-menu-footer'),
-}))
+const menuUi = computed(() => {
+  const ui = themedUi()
+  return {
+    positioner: resolveUiPart(cx, ui?.positioner, 'ui-context-menu-positioner'),
+    panel: resolveUiPart(cx, ui?.panel, 'ui-context-menu-panel'),
+    header: resolveUiPart(cx, ui?.header, 'ui-context-menu-header'),
+    footer: resolveUiPart(cx, ui?.footer, 'ui-context-menu-footer'),
+    body: resolveUiPart(cx, ui?.body, 'ui-context-menu-body'),
+    item: resolveUiPart(cx, ui?.item, 'ui-context-menu-item'),
+    icon: resolveUiPart(cx, ui?.icon, 'ui-context-menu-icon'),
+    itemLabel: resolveUiPart(cx, ui?.itemLabel, 'ui-context-menu-item-label'),
+    shortcut: resolveUiPart(cx, ui?.shortcut, 'ui-context-menu-shortcut'),
+    chevron: resolveUiPart(cx, ui?.chevron, 'ui-context-menu-chevron'),
+    group: resolveUiPart(cx, ui?.group, 'ui-context-menu-group'),
+    groupLabel: resolveUiPart(cx, ui?.groupLabel, 'ui-context-menu-group-label'),
+    separator: resolveUiPart(cx, ui?.separator, 'ui-context-menu-separator'),
+    check: resolveUiPart(cx, ui?.check, 'ui-context-menu-check'),
+    empty: resolveUiPart(cx, ui?.empty, 'ui-context-menu-empty'),
+  }
+})
 
 defineExpose({
   /** Element wrapping the default slot; listens for right-click and long-press. */

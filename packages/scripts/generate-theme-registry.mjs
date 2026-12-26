@@ -126,8 +126,21 @@ const ATTR_STATES = [
   [/^(?:data-active)$/, ['highlighted']],
   [/^(?:data-dragging)$/, ['dragging']],
 ]
-// Components that render another and hand it these `ui` keys (TreeSelect's rows are Tree's).
-const FORWARDS = { TreeSelect: { Tree: ['node'] } }
+// Components that render another and hand it `ui` keys: its key, then the name they give it
+// (TreeSelect's rows are Tree's).
+const MENU_ROWS = {
+  item: 'item',
+  icon: 'icon',
+  shortcut: 'shortcut',
+  separator: 'separator',
+  check: 'check',
+}
+const FORWARDS = {
+  TreeSelect: { Tree: { node: 'node' } },
+  ContextMenu: { Menu: MENU_ROWS },
+  SplitButton: { Menu: MENU_ROWS },
+  CascadeSelect: { Menu: { item: 'option' } },
+}
 // States a script sets on an element (the select list marks its highlighted option itself).
 const SCRIPT_STATES = { 'ui-select-option': ['highlighted'] }
 const DATA_STATES = ['open', 'checked', 'indeterminate', 'invalid']
@@ -261,9 +274,22 @@ for (const name of readdirSync(COMPONENTS_DIR).sort()) {
   const partOf = {}
   for (const [part, cls] of Object.entries(parts))
     for (const c of new Set([cls, ...(candidates[part] ?? [])])) (partOf[c] ??= new Set()).add(part)
+  // Parts handed to another component sit on its elements, with its classes and its CSS.
+  let handedCss = ''
+  for (const [child, names] of Object.entries(FORWARDS[name] ?? {})) {
+    const childDir = join(COMPONENTS_DIR, child)
+    for (const f of readdirSync(childDir).filter((f) => f.endsWith('.vue')))
+      for (const [key, classes] of uiParts(
+        readFileSync(join(childDir, f), 'utf8'),
+        /^(?:props\.ui|ui|themedUi\(\)|\w+\(\))\?\.(\w+)$/,
+      ))
+        if (names[key] in parts) for (const c of classes) (partOf[c] ??= new Set()).add(names[key])
+    const file = join(childDir, `${child}.css`)
+    if (existsSync(file)) handedCss += readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  }
   // state → the parts whose own element carries it.
   const owners = {}
-  for (const m of css.matchAll(
+  for (const m of (css + handedCss).matchAll(
     // A pseudo-class's argument may hold one level of its own: `:has(… :not(:disabled))`.
     /\.(ui-[\w-]+?)(?:--[\w-]+)?((?:\[[^\]]+\]|:[\w-]+(?:\((?:[^()]|\([^()]*\))*\))?)+)/g,
   )) {
@@ -286,7 +312,7 @@ for (const name of readdirSync(COMPONENTS_DIR).sort()) {
   // `const triggerPart = computed(() => resolveUiPart(…))` or `function pagePart() { return resolveUiPart(…) }`.
   const partOfVar = {}
   // The component it hands its `ui` to (TreeSelect's Tree): those parts' states are read there too.
-  const handed = Object.values(FORWARDS[name] ?? {}).flat()
+  const handed = Object.values(FORWARDS[name] ?? {}).flatMap(Object.values)
   const forwarded = Object.keys(FORWARDS[name] ?? {}).flatMap((child) =>
     readdirSync(join(COMPONENTS_DIR, child))
       .filter((f) => f.endsWith('.vue'))

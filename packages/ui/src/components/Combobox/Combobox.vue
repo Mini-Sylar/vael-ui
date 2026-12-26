@@ -396,6 +396,8 @@ const rawProps = withDefaults(
       ui?: Partial<{
         root: UiPartValue
         input: UiPartValue
+        /** The text drawn over the input, with a `#display` slot. */
+        display: UiPartValue
         positioner: UiPartValue
         panel: UiPartValue
         header: UiPartValue
@@ -843,6 +845,7 @@ const innerUi = computed(() => ({
     rawProps.multiple && rawProps.maxLabels == null && 'ui-combobox-input--wrap',
   ),
   input: themedUi()?.input,
+  display: resolveUiPart(cx, themedUi()?.display, 'ui-combobox-display'),
 }))
 const uiParts = perRender(() => {
   const ui = themedUi()
