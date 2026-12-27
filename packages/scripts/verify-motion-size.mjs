@@ -167,12 +167,20 @@ const dist = join(dirname(fileURLToPath(import.meta.url)), '../ui/dist')
 // share one run, and timed apart the second adds onto the first (one used to hide the other).
 // morph 2.9 → 3.15 KB (2026-12-27): the panel and its clip keep one clock in Chrome, and the shadow
 // fades in as the panel lands. Only a component that morphs loads it. Measured 3139 B.
+// up front 10.4 → 10.42 KB, morph 3.15 → 3.3 KB (2026-12-27): a morph's content stays in the box's
+// corner as it closes, and what the button and the panel share goes home as one. Measured 10653 and
+// 3341 B.
 // up front 10.6 → 10.4 KB, runtime 8.6 → 8.85 KB (2026-12-27): the book of names `after` and `swap` read
 // moved to its own chunk, loaded by what uses names. Measured 10551 and 9056 B.
+// up front 10.42 → 10.45 KB, morph 3.3 → 3.63 KB (2026-12-27): what a button and its panel share takes
+// its match's size too, and one still on a trip of its own is caught where it shows. Measured 10691
+// and 3699 B.
+// up front 10.45 → 10.47 KB (2026-12-27): the engine tells its own looks from an element's own styles
+// by what the browser stored. Measured 10704 B.
 const BUDGET = {
-  upFront: 10.4 * 1024,
+  upFront: 10.47 * 1024,
   runtime: 8.85 * 1024,
-  morph: 3.15 * 1024,
+  morph: 3.63 * 1024,
   button: 1.4 * 1024,
   states: 9.3 * 1024,
   linked: 3.5 * 1024,

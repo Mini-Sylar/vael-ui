@@ -39,6 +39,7 @@ import { computed, shallowRef, useTemplateRef } from 'vue'
 import DialogPanel from './DialogPanel.vue'
 import { useOwnerScope } from '../../composables/ownerScope'
 import type { DialogOpenChangeDetails } from '../../composables/useDialog'
+import { preloadMotion } from '../../motion/useComponentMotion'
 import type { DialogMotion, MotionPhase, MotionRef } from '../../motion/types'
 
 defineOptions({ inheritAttrs: false })
@@ -140,6 +141,7 @@ let everOpened = false
 // The page's first one is set up, still closed, in idle time: the first open doesn't wait for its code.
 const warmed = shallowRef(false)
 warmFirst(() => (warmed.value = true))
+preloadMotion('dialog', () => props.motion)
 const mounted = computed(() => (everOpened ||= open.value || props.forceMount || warmed.value))
 const panel = useTemplateRef<DialogExposed>('panel')
 

@@ -1,5 +1,6 @@
 // morph: a component grows from another element's box and back into it. Loaded only by
 // components that set `morph`: translate plus clip-path, played by the CSS engine.
+import { LAYOUT_ID } from './ids'
 import { springOf } from './springNames'
 import { resolveTiming } from './timing'
 import type { MotionTiming, MotionValues, Spring } from './types'
@@ -138,16 +139,36 @@ function shadowIn(main: HTMLElement, { duration, edge }: { duration: number; edg
   )
 }
 
-/** Where layout put it: its box without the translate it may be carrying mid-morph. */
+const originOf = (style: CSSStyleDeclaration) =>
+  style.transformOrigin.split(' ').map(Number.parseFloat) as [number, number]
+
+/** Where layout put it: its box without the translate and scale it may be carrying mid-morph. */
 function layoutBox(el: Element): DOMRect {
   const box = el.getBoundingClientRect()
-  const [x = '0', y = '0'] = getComputedStyle(el).translate.split(' ')
+  const style = getComputedStyle(el)
+  const [x = '0', y = '0'] = style.translate.split(' ')
+  const size = Number.parseFloat(style.scale) || 1
+  const [ox, oy] = originOf(style)
   return new DOMRect(
-    box.left - (Number.parseFloat(x) || 0),
-    box.top - (Number.parseFloat(y) || 0),
-    box.width,
-    box.height,
+    box.left - (Number.parseFloat(x) || 0) - ox * (1 - size),
+    box.top - (Number.parseFloat(y) || 0) - oy * (1 - size),
+    box.width / size,
+    box.height / size,
   )
+}
+
+/** The move and the scale that put `el`, laid out at `at`, on `box`. Scaled only when the two are
+ * the same shape (a face, an icon): a line of text in a wider box would be stretched. */
+function placing(el: Element, at: DOMRect, box: DOMRect): { x: number; y: number; size: number } {
+  const wide = box.width / at.width
+  const same = Math.abs(wide / (box.height / at.height) - 1) < 0.05
+  const size = same && Math.abs(wide - 1) > 0.02 ? wide : 1
+  const [ox, oy] = originOf(getComputedStyle(el))
+  return {
+    x: box.left - at.left - ox * (1 - size),
+    y: box.top - at.top - oy * (1 - size),
+    size,
+  }
 }
 
 // Zero alpha only: `rgb(255, 0, 0)` ends in `, 0)` too.
@@ -173,11 +194,13 @@ export function onto(
   const to = layoutBox(main)
   const [iy, ix] = insets(from, to)
   const timed = <V>(value: V) => ({ value, ...t }) as never
+  // In px, not a number: a number for `x` mirrors in right-to-left layouts, and this is measured.
+  const by = (distance: number) => timed(`${Math.round(distance)}px`)
   const colour = fill(source)
   const own = getComputedStyle(main).backgroundColor
   return {
-    x: timed(Math.round(from.left + from.width / 2 - (to.left + to.width / 2))),
-    y: timed(Math.round(from.top + from.height / 2 - (to.top + to.height / 2))),
+    x: by(from.left + from.width / 2 - (to.left + to.width / 2)),
+    y: by(from.top + from.height / 2 - (to.top + to.height / 2)),
     clipPath: {
       value: `inset(${iy}px ${ix}px round ${drawnRadius(source, from)})`,
       ...clip,
@@ -187,7 +210,7 @@ export function onto(
 }
 
 const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)'
-const plainOf = (raw: unknown) => (raw as { value: number }).value
+const pxOf = (raw: unknown) => Number.parseFloat((raw as { value: string }).value)
 
 /** Elements of the panel with a match in the source under the same `layoutId`. */
 export function pairs(source: Element, main: Element): [HTMLElement, Element][] {
@@ -200,22 +223,57 @@ export function pairs(source: Element, main: Element): [HTMLElement, Element][] 
 }
 
 /**
- * Where a matched element sits while the panel is on the source: on its match, less the panel's
- * own offset, so on the same curve it travels straight between the two.
+ * Where a matched element sits while the panel is on the source: on its match and at its size, less
+ * the panel's own offset, so on the same curve it travels straight between the two.
  */
 function carried(
   el: HTMLElement,
   match: Element,
+  main: Element,
   panel: MotionValues,
   t: MotionTiming,
 ): MotionValues {
-  const from = match.getBoundingClientRect()
-  const to = el.getBoundingClientRect()
-  const timed = (value: number) => ({ value: Math.round(value), ...t }) as never
+  // Its place with the panel at rest too: either may be on its way.
+  const at = layoutBox(el)
+  const shown = main.getBoundingClientRect()
+  const rest = layoutBox(main)
+  at.x += rest.left - shown.left
+  at.y += rest.top - shown.top
+  const { x, y, size } = placing(el, at, match.getBoundingClientRect())
+  const timed = (value: string) => ({ value, ...t }) as never
   return {
-    x: timed(from.left - to.left - plainOf(panel.x)),
-    y: timed(from.top - to.top - plainOf(panel.y)),
+    x: timed(`${Math.round(x - pxOf(panel.x))}px`),
+    y: timed(`${Math.round(y - pxOf(panel.y))}px`),
+    ...(size !== 1 || getComputedStyle(el).scale !== 'none' ? { scale: timed(`${size}`) } : {}),
   }
+}
+
+/**
+ * Matched elements still on a `layoutId` trip of their own (two faces changing places), with how
+ * each looks right now. The trip is over: left to play, it held them off the way home.
+ */
+export function midTrip(
+  source: Element,
+  main: Element,
+): [HTMLElement, { translate: string; scale: string }][] {
+  return pairs(source, main).flatMap(([el]) => {
+    const trips = el.getAnimations().filter((run) => run.id === LAYOUT_ID)
+    if (!trips.length) return []
+    const shown = el.getBoundingClientRect()
+    for (const trip of trips) trip.cancel()
+    const { x, y, size } = placing(el, layoutBox(el), shown)
+    return [[el, { translate: `${x}px ${y}px`, scale: `${size}` }]]
+  })
+}
+
+/**
+ * The content's place while the panel is on the source: moved by what the clip takes from its start
+ * and top, so it stays in the corner of the box you see. Riding on the panel's centre, a heading
+ * went out over the top edge, and every row lost its first letters.
+ */
+function cornered(inside: [number, number], t: MotionTiming, left = 1): MotionValues {
+  const timed = (value: number) => ({ value: Math.round(value * left), ...t }) as never
+  return { x: timed(inside[1]), y: timed(inside[0]) }
 }
 
 /** The panel's content to fade: everything but the matched elements, and around them, not over. */
@@ -229,7 +287,7 @@ function around(root: Element, keep: Element[]): HTMLElement[] {
   return out
 }
 
-type Timed = MotionTiming & { value: number }
+type Timed = MotionTiming & { value: string }
 /** `panel`'s values, from where the one it replaces had got to, its colour part of the way too. */
 function goingOn(
   from: MotionValues,
@@ -269,23 +327,27 @@ export function morphEnter(
   const rest = resting(main, inside)
   // Caught mid-close there's less of the way left to the box's edge.
   const now = String(from ? from.clipPath : getComputedStyle(main).clipPath)
+  // 0 on a fresh open, not clipped yet: its content stays put and fades in once under way. Moved
+  // out past the edge, WebKit scrolled the panel to what it focused.
   const left = wayLeft(now, inside)
   const { edge, ...clip } = clipTiming(main, t, left > 0.01 ? rest.share / left : rest.share)
   const panel = onto(source, main, t, clip)
   const matched = pairs(source, main)
   // Measured before the panel takes its starting offset.
-  const carries = matched.map(([el, match]) => [el, carried(el, match, panel, t)] as const)
+  const carries = matched.map(([el, match]) => [el, carried(el, match, main, panel, t)] as const)
   shadowIn(main, { duration: clip.duration, edge })
   const landed = start(main, from ? goingOn(from, panel, main, left) : panel, t)
-  for (const [el, { x, y }] of carries)
+  const share = from ? left : 1
+  for (const [el, { x, y, scale }] of carries)
     start(
       el,
-      from
-        ? {
-            x: { ...(x as Timed), value: plainOf(x) * left },
-            y: { ...(y as Timed), value: plainOf(y) * left },
-          }
-        : { x, y },
+      {
+        x: { ...(x as Timed), value: `${pxOf(x) * share}px` },
+        y: { ...(y as Timed), value: `${pxOf(y) * share}px` },
+        ...(scale
+          ? { scale: { ...(scale as Timed), value: `${1 + (pxOf(scale) - 1) * share}` } }
+          : {}),
+      },
       t,
     )
   for (const child of around(
@@ -294,7 +356,10 @@ export function morphEnter(
   ))
     start(
       child,
-      { opacity: { value: 0, duration: 220, easing: EASE_OUT, delay: (landed * 0.25) / 1000 } },
+      {
+        ...cornered(inside, t, left),
+        opacity: { value: 0, duration: 220, easing: EASE_OUT, delay: (landed * 0.25) / 1000 },
+      },
       t,
     )
   return rest.clip
@@ -337,18 +402,19 @@ export function morphLeave(
   }
   const panel = onto(source, main, t)
   const matched = pairs(source, main)
+  const corner = cornered(insets(source.getBoundingClientRect(), layoutBox(main)), t)
   return [
     [main, { ...panel, ...fade }],
     ...matched.map(([el, match]): [HTMLElement, MotionValues] => [
       el,
-      carried(el, match, panel, t),
+      carried(el, match, main, panel, t),
     ]),
     ...around(
       main,
       matched.map(([el]) => el),
     ).map((child): [HTMLElement, MotionValues] => [
       child,
-      { opacity: { value: 0, duration: 120, easing: EASE_OUT } },
+      { ...corner, opacity: { value: 0, duration: 120, easing: EASE_OUT } },
     ]),
   ]
 }
@@ -375,6 +441,8 @@ export function createSession() {
   const own = { opacity: '', cursor: '', transition: '' }
   // Its return on the panel's own timeline: a timer runs late when the page is busy.
   let back: Animation | undefined
+  // Its matched elements, on their way back into it beside the panel's.
+  let riding: Animation[] = []
   // Its own styles back, unchanged ones left alone (an empty longhand would cut a shorthand).
   const put = (el: HTMLElement, prop: string, value: string) =>
     el.style.getPropertyValue(prop) === value ||
@@ -414,6 +482,8 @@ export function createSession() {
       hideIt: boolean,
       from?: MotionValues,
     ) {
+      // Measured where they rest.
+      for (const ride of riding.splice(0)) ride.cancel()
       const rest = morphEnter(source, main, t, start, from)
       if (hideIt) hide(source)
       return rest
@@ -436,6 +506,30 @@ export function createSession() {
           fill: 'forwards',
         })
       return morphed
+    },
+    /** The close has started: what the source and the panel share goes home as one. The source shows
+     * again before the panel's has arrived, and the two were seen side by side. */
+    ride(source: Element, main: HTMLElement) {
+      if (hidden !== source) return
+      const shared = pairs(source, main).map(([el, match]) => {
+        const from = placing(match, match.getBoundingClientRect(), el.getBoundingClientRect())
+        const run = el
+          .getAnimations()
+          .find((a) => (a as CSSTransition).transitionProperty === 'translate')
+        const { duration, easing } = run?.effect?.getTiming() ?? {}
+        return [match, from, { duration, easing }] as const
+      })
+      riding = shared
+        .filter(([, , { duration }]) => duration)
+        .map(([match, { x, y, size }, t]) =>
+          match.animate(
+            [
+              { translate: `${x}px ${y}px`, scale: `${size}` },
+              { translate: '0px 0px', scale: '1' },
+            ],
+            { ...t, composite: 'add' },
+          ),
+        )
     },
   }
 }

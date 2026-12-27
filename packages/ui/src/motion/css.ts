@@ -221,12 +221,14 @@ const keep = (el: HTMLElement) => {
 // Unchanged, left alone: removing a longhand that's empty would cut it out of a shorthand (an
 // overlay's inline `background`), and the overlay would lose its colour.
 const put = (el: HTMLElement, prop: string, value: string | undefined) => {
+  if (el.style.getPropertyValue(prop) !== (value ?? '')) {
+    if (value) el.style.setProperty(prop, value)
+    else el.style.removeProperty(prop)
+  }
+  // As the browser stores it (`-30% 0px` is `-30%`): as written, it'd read as someone else's.
   const ours = written.get(el) ?? {}
-  ours[prop] = value ?? ''
+  ours[prop] = el.style.getPropertyValue(prop)
   written.set(el, ours)
-  if (el.style.getPropertyValue(prop) === (value ?? '')) return
-  if (value) el.style.setProperty(prop, value)
-  else el.style.removeProperty(prop)
 }
 const hold = (el: HTMLElement, values: Staged['values']) => {
   for (const [prop, value] of Object.entries(values)) put(el, prop, value)
@@ -336,8 +338,7 @@ function bringIn(
       node.setAttribute('data-ui-m', '')
       release(node)
       // A clip can't reach `none`: it wipes to no inset, and its own value returns once settled.
-      if (unclipped && !node.style.getPropertyValue('clip-path'))
-        node.style.setProperty('clip-path', NO_CLIP)
+      if (unclipped && !node.style.getPropertyValue('clip-path')) put(node, 'clip-path', NO_CLIP)
     }
   }
 }
@@ -628,7 +629,7 @@ export function createCssEngine(host: RunnerHost, fallback: () => Promise<Runner
     void (el as HTMLElement).offsetWidth
     for (const go of gos) go()
     // The clip can't interpolate to `none`: it goes to its resting inset, removed once settled.
-    if (rest) for (const node of [main, mirror]) node?.style.setProperty('clip-path', rest)
+    if (rest) for (const node of [main, mirror]) if (node) put(node, 'clip-path', rest)
     if (rest) for (const [node] of moving) kit!.inStep(node, caught)
     // Looked up once the frame that starts them has painted: here they forced a style pass.
     await new Promise((go) =>
@@ -665,6 +666,15 @@ export function createCssEngine(host: RunnerHost, fallback: () => Promise<Runner
     const mirror = host.mirror?.() as HTMLElement | null | undefined
     // Their own styles noted before the morph sets the resting clip.
     if (kit && main) keep(main)
+    // What the two share, still on a trip of its own, goes home from where it shows.
+    if (kit && source && main)
+      for (const [node, look] of kit.midTrip(source, main)) {
+        keep(node)
+        ownTransition(node)
+        put(node, 'transition', 'none')
+        hold(node, look)
+        void node.offsetWidth
+      }
     if (mirror) keep(mirror)
     const closeTiming = kit ? kit.closing(morphTiming(m, kit.MORPH_OUT)) : {}
     const arrival = main ? timing(main, closeTiming, spring).arrival : 0
@@ -713,14 +723,15 @@ export function createCssEngine(host: RunnerHost, fallback: () => Promise<Runner
     for (const [node, values, delay] of moving)
       if (mirror && node === main) moving.push([mirror, values, delay])
     for (const [node, values, delay] of moving) {
-      keep(node)
+      // Noted above, before the morph clipped them: noted again, the clip would be their own.
+      if (!kit || (node !== main && node !== mirror)) keep(node)
       node.setAttribute('data-ui-m', '')
       const next = stage(node, values, base, spring, delay, true)
       const now = getComputedStyle(node)
       // Clipped from none: from no inset instead, which it can wipe from.
       if (next.values['clip-path'] && now.clipPath === 'none') {
         node.style.setProperty('transition', next.place)
-        node.style.setProperty('clip-path', NO_CLIP)
+        put(node, 'clip-path', NO_CLIP)
         void now.clipPath
       }
       // Transitions and values in one change: a style read between them would make a value snap.
@@ -736,7 +747,10 @@ export function createCssEngine(host: RunnerHost, fallback: () => Promise<Runner
         )
       for (const prop of running) put(node, prop, now.getPropertyValue(prop))
     }
-    if (morphed.length) for (const [node] of moving) kit!.inStep(node, caught)
+    if (morphed.length) {
+      for (const [node] of moving) kit!.inStep(node, caught)
+      held?.ride(source!, main!)
+    }
     sampleWhileLeaving(id, own)
     await settle(el)
     // Back where it came from: the source shows again as the panel goes.

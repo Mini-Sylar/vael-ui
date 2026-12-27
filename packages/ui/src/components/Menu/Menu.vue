@@ -87,6 +87,7 @@ import {
   watch,
   watchEffect,
 } from 'vue'
+import { preloadMotion } from '../../motion/useComponentMotion'
 import MenuPanel from './MenuPanel.vue'
 import { elementOf, resolvePastDisplayContents } from '../../composables/dom'
 import { useOwnerScope, useRootScope } from '../../composables/ownerScope'
@@ -231,6 +232,7 @@ let everOpened = false
 // Set up, still closed, once the pointer or focus reaches the trigger: the click then opens at once.
 const warmed = shallowRef(false)
 const warm = () => (warmed.value = true)
+preloadMotion('menu', () => props.motion)
 const mounted = computed(() => (everOpened ||= open.value || props.forceMount || warmed.value))
 
 const triggerWrapper = useTemplateRef<HTMLElement>('triggerWrapper')

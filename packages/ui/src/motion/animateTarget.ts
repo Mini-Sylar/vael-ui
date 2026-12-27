@@ -1,7 +1,7 @@
 // v-animate's `animate`: a look the element holds, moving from what's on screen to each new one as
 // it changes (a spring by default). Keyframe arrays play once per change; `repeat` loops them; with
 // `progress` they're held at that point instead (scrubbed by a swipe or a scroll).
-import { createStatePlayer } from './states'
+import { createStatePlayer, lookOf } from './states'
 import { scrubPseudo } from './pseudoHold'
 import { createSpring } from './useSpringValue'
 import { prefersReducedMotion } from '../composables/dom'
@@ -9,7 +9,7 @@ import type { ScrollSource } from './scrollSource'
 import { motionOffAt } from './styleHolder'
 import { easingOf } from './timing'
 import type { MotionTiming, MotionValues, PseudoValues, Spring } from './types'
-import { groupValues, toKeyframes } from './values'
+import { cssName, groupValues, toKeyframes } from './values'
 
 const ON = 'animate'
 
@@ -207,11 +207,15 @@ export function holdTarget(el: HTMLElement) {
       chase.set(target)
     },
     stop: (gone = false) => {
+      // Its scrubbed look too, read before anything lets go.
+      const looks = gone ? (scrubbed ?? []).map(lookOf) : []
       player.dispose(gone)
       chase?.destroy()
       unride?.()
       for (const run of scrubbed ?? []) run.cancel()
       for (const stand of stands) stand.stop()
+      for (const [at, look] of looks)
+        for (const key in look) at?.style.setProperty(cssName(key), look[key]!)
     },
   }
 }

@@ -79,6 +79,7 @@ import {
 } from '../../composables/useFloatingPosition'
 import { loadPopoverHover } from '../../composables/lazyParts'
 import type { PopoverHover } from '../../composables/popoverHover'
+import { preloadMotion } from '../../motion/useComponentMotion'
 import type { MotionPhase, MotionRef, PopoverMotion } from '../../motion/types'
 import type { Placement } from '@floating-ui/dom'
 
@@ -176,6 +177,7 @@ const warmed = shallowRef(false)
 const warm = () => (warmed.value = true)
 // The page's first one also in idle time, for a click with no hover first (touch).
 warmFirst(warm)
+preloadMotion('popover', () => props.motion)
 const mounted = computed(() => (everOpened ||= open.value || props.forceMount || warmed.value))
 // Nothing below reads `open` in this render, so opening re-renders the panel only.
 const model = { open }

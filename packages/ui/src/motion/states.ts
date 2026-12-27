@@ -158,6 +158,31 @@ interface Held {
   target: Keyframe
 }
 
+// `translate: 0px` and `none` look the same: compared as the same.
+const IDENTITY: Record<string, RegExp> = {
+  translate: /^(0px ?)+$/,
+  scale: /^(1 ?)+$/,
+  rotate: /^0deg$/,
+}
+const shownAs = (key: string, value: string) => (IDENTITY[key]?.test(value) ? 'none' : value)
+/** What shows now of the properties `run` animates. */
+function readRun(run: Animation): Record<string, string> {
+  const effect = run.effect as KeyframeEffect | null
+  const el = effect?.target
+  const style = el ? getComputedStyle(el, effect.pseudoElement ?? undefined) : undefined
+  const out: Record<string, string> = {}
+  for (const key of Object.keys(effect?.getKeyframes()[0] ?? {}))
+    if (!['offset', 'easing', 'composite', 'computedOffset'].includes(key))
+      out[key] = shownAs(key, style?.getPropertyValue(cssName(key)) ?? '')
+  return out
+}
+
+/** The element `run` plays on and how it looks now; none for a pseudo-element or one off the page. */
+export function lookOf(run: Animation): [HTMLElement | null, Record<string, string>] {
+  const { target, pseudoElement } = run.effect as KeyframeEffect
+  return target?.isConnected && !pseudoElement ? [target as HTMLElement, readRun(run)] : [null, {}]
+}
+
 export function createStatePlayer() {
   const holds = new Map<Target, Held>()
   let before: Record<string, boolean> = {}
@@ -254,25 +279,6 @@ export function createStatePlayer() {
         () => {},
       )
     return runs
-  }
-
-  // `translate: 0px` and `none` look the same: compared as the same.
-  const IDENTITY: Record<string, RegExp> = {
-    translate: /^(0px ?)+$/,
-    scale: /^(1 ?)+$/,
-    rotate: /^0deg$/,
-  }
-  const plain = (key: string, value: string) => (IDENTITY[key]?.test(value) ? 'none' : value)
-  /** What shows now of the properties `run` animates. */
-  function readRun(run: Animation): Record<string, string> {
-    const effect = run.effect as KeyframeEffect | null
-    const el = effect?.target
-    const style = el ? getComputedStyle(el, effect.pseudoElement ?? undefined) : undefined
-    const out: Record<string, string> = {}
-    for (const key of Object.keys(effect?.getKeyframes()[0] ?? {}))
-      if (!['offset', 'easing', 'composite', 'computedOffset'].includes(key))
-        out[key] = plain(key, style?.getPropertyValue(cssName(key)) ?? '')
-    return out
   }
 
   // Keyframes repeating forever, by state: they stop, easing home, when the state turns off.
@@ -403,14 +409,6 @@ export function createStatePlayer() {
       run.updatePlaybackRate(base / paces[i]!)
     })
     return true
-  }
-
-  /** The element `run` plays on and how it looks now; none for a pseudo-element or one off the page. */
-  function lookOf(run: Animation): [HTMLElement | null, Record<string, string>] {
-    const { target, pseudoElement } = run.effect as KeyframeEffect
-    return target?.isConnected && !pseudoElement
-      ? [target as HTMLElement, readRun(run)]
-      : [null, {}]
   }
 
   /** Cancels `run` at once, its last frame out of a pseudo-element's rule. */
@@ -573,7 +571,15 @@ export function createStatePlayer() {
     },
     /** `gone`: its element went, maybe inside a panel still fading: it stays as it looked. */
     dispose(gone = false) {
-      const looks = gone ? [...loops.values(), ...ends.values()].flat().map(lookOf) : []
+      const looks: ReturnType<typeof lookOf>[] = []
+      if (gone) {
+        for (const [at, { runs, target }] of holds)
+          // There already, it looks as it's told to: nothing to read.
+          if (at instanceof HTMLElement && runs.every((run) => run.playState === 'finished'))
+            looks.push([at, target as Record<string, string>])
+          else looks.push(...runs.map(lookOf))
+        looks.push(...[...loops.values(), ...ends.values()].flat().map(lookOf))
+      }
       for (const [at, { runs }] of holds) {
         for (const run of runs) run.cancel()
         if ('host' in at)
@@ -585,7 +591,7 @@ export function createStatePlayer() {
       for (const runs of ends.values()) runs.forEach(drop)
       ends.clear()
       for (const [el, look] of looks)
-        for (const key in look) el?.style.setProperty(cssName(key), look[key]!)
+        for (const key in look) el?.style.setProperty(cssName(key), String(look[key]))
     },
   }
 }
