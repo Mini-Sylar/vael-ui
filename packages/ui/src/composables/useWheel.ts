@@ -490,14 +490,17 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
       }
       return
     }
-    spring.stop()
+    // A trackpad's small deltas move it 1:1, like a finger. A mouse notch (100 or more) is eased
+    // down to about a row and a half, so one click doesn't skip rows, and glides there: all of it
+    // in one frame read as dropped frames. The next notch goes on from where that one is heading.
+    const mag = Math.abs(delta)
+    const glides = mag > WHEEL_FINE && !motionOff() && !prefersReducedMotion()
+    const from = glides && moving ? l.pxOf(heading.value) : px
+    if (!glides) spring.stop()
     moving = true
     settleRow = null
-    // A trackpad's small deltas move it 1:1, like a finger. A mouse notch (100 or more) is eased
-    // down to about a row and a half, so one click doesn't skip rows.
-    const mag = Math.abs(delta)
     // Where this run of events started, and whether a mouse notch was among them.
-    notchFrom ??= rowNow()
+    notchFrom ??= l.rowAt(from)
     if (mag > WHEEL_FINE) notched = true
     const eased = mag <= WHEEL_FINE ? mag : WHEEL_FINE + (mag - WHEEL_FINE) * 0.45
     // Past an end the pull stretches only a little: there is no finger, and trackpad momentum
@@ -505,25 +508,25 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
     const stretch = Math.min(l.pitch * 0.3, 12)
     const moved = Math.sign(delta) * eased
     const next = loops()
-      ? px + moved
-      : Math.min(l.hi + stretch, Math.max(l.lo - stretch, soft(px + moved)))
+      ? from + moved
+      : Math.min(l.hi + stretch, Math.max(l.lo - stretch, soft(from + moved)))
     heading.value = l.rowAt(next)
     // The snap is pending before the jump, so the jump's frame isn't taken for rest.
     window.clearTimeout(wheelTimer)
     wheelTimer = window.setTimeout(
       () => {
         wheelTimer = 0
-        const now = rowNow()
+        const now = heading.value
         let to = snaps() ? Math.round(now / snapEvery()) * snapEvery() : now
         // Over large items a notch eases to less than half of one: it still moves one, that way.
-        const from = notchFrom ?? now
+        const began = notchFrom ?? now
         if (
           snaps() &&
           notched &&
-          to === Math.round(from / snapEvery()) * snapEvery() &&
-          now !== from
+          to === Math.round(began / snapEvery()) * snapEvery() &&
+          now !== began
         )
-          to += Math.sign(now - from) * snapEvery()
+          to += Math.sign(now - began) * snapEvery()
         notchFrom = null
         notched = false
         goTo(to)
@@ -531,7 +534,8 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
       },
       !loops() && (next < l.lo - 0.5 || next > l.hi + 0.5) ? WHEEL_IDLE_STRETCHED : WHEEL_IDLE,
     )
-    spring.jump(next)
+    if (glides) spring.set(next, springs().settle)
+    else spring.jump(next)
   }
 
   function onKeydown(event: KeyboardEvent) {

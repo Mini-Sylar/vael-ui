@@ -123,7 +123,7 @@ test('a vertical mouse wheel over a horizontal wheel is left to the page', async
   const across = new WheelEvent('wheel', { deltaX: 120, cancelable: true, bubbles: true })
   el.dispatchEvent(across)
   expect(across.defaultPrevented).toBe(true)
-  expect(wheel.position.value).toBeGreaterThan(3)
+  await expect.poll(() => wheel.position.value).toBeGreaterThan(3)
 })
 
 test('at an end, pushing further on is left to the page', () => {
@@ -328,4 +328,26 @@ test('attrs give a picker its spinbutton role and values', async () => {
   wheel.goTo(5, { animate: false })
   await nextTick()
   expect(wheel.attrs.value['aria-valuenow']).toBe(5)
+})
+
+test('a mouse notch glides, and the next goes on from where that one is heading', async () => {
+  const { el, wheel, model } = setup(2, { size: 40 })
+  const seen: number[] = []
+  const scope = effectScope()
+  scopes.push(scope)
+  scope.run(() => watchEffect(() => seen.push(wheel.position.value)))
+  const notch = () =>
+    el.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, cancelable: true, bubbles: true }))
+  notch()
+  expect(wheel.position.value).toBe(2)
+  for (let i = 0; i < 3; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    notch()
+  }
+  await expect.poll(() => wheel.position.value, { timeout: 3000 }).toBe(10)
+  expect(model.value).toBe(10)
+  const steps = seen.slice(1).map((at, i) => at - seen[i]!)
+  // Never back, and never a row and a half in one frame.
+  expect(Math.min(...steps)).toBeGreaterThan(-0.05)
+  expect(Math.max(...steps)).toBeLessThan(1)
 })

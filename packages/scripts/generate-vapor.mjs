@@ -74,6 +74,7 @@ const PER_BUILD_MODULES = new Set([
   'composables/watchRendered',
   'composables/perRender',
   'composables/useModelProp',
+  'composables/sidewaysWheel',
   'motion/later',
   'composables/useSegmentDrag',
   'composables/useFold',

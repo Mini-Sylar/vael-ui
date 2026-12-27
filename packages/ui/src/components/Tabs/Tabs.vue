@@ -8,6 +8,7 @@
     v-scroll-mask="props.orientation === 'vertical' ? false : 'x'"
     data-scroll-fit
     @keydown="onKeydown"
+    @wheel="onWheel"
     v-bind="attrs"
   >
     <div
@@ -61,6 +62,8 @@ import { computed, normalizeStyle, useAttrs, useId, useTemplateRef } from 'vue'
 import type { ShallowRef } from 'vue'
 import { useTabs } from '../../composables/useTabs'
 import { useTabIndicator } from '../../composables/useTabIndicator'
+import { createSidewaysWheel } from '../../composables/sidewaysWheel'
+import { motionOffAt } from '../../motion/styleHolder'
 import { vScrollMask } from '../../directives/vScrollMask'
 import { useHoverIndicator } from '../../composables/useHoverIndicator'
 import '../shared/indicator.css'
@@ -184,6 +187,9 @@ const { select, onKeydown, focused } = useTabs<T>(active, {
   activation: () => props.activation,
   onChange: (item) => emit('change', item),
 })
+
+const sideways = createSidewaysWheel(() => props.motion === false || motionOffAt(listEl.value!))
+const onWheel = (event: WheelEvent) => props.orientation !== 'vertical' && sideways(event)
 
 const listPart = computed(() =>
   resolveUiPart(
