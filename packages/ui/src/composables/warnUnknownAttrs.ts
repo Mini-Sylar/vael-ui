@@ -62,7 +62,10 @@ export function warnUnknownAttrs() {
   const nameOf = (type: unknown) =>
     (type as { name?: string; __name?: string }).name ?? (type as { __name?: string }).__name
   const own = nameOf(instance.type) ?? 'component'
-  const outer = instance.parent && nameOf(instance.parent.type)
+  // Past the wrapper of a panel that loads apart.
+  let parent = instance.parent
+  while (parent && nameOf(parent.type)?.endsWith('AsyncComponentWrapper')) parent = parent.parent
+  const outer = parent && nameOf(parent.type)
   // A panel set up by its component on first open (DialogPanel in Dialog) is named as that one.
   const name = outer && own === `${outer}Panel` ? outer : own
   // Checked once it renders, and again on each update: a panel's attributes land when it opens.

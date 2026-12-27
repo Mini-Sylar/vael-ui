@@ -67,7 +67,8 @@ export type ThemedComponent<
   size?: [Z] extends [never] ? never : { [K in Z]?: Parts<P> }
 }
 
-interface Def {
+/** @internal */
+export interface Def {
   root: string
   /** A part's selector, with a modifier (`--sm`) on its class. */
   part: (name: string, modifier?: string) => string
@@ -80,6 +81,8 @@ interface Def {
   before: boolean
   /** Parts on an outermost element, the root's included. */
   outer: string[]
+  /** Whether a part can sit in the one that carries a state, around it, and after it. */
+  can: (owner: string, part: string) => boolean[]
 }
 
 const kebab = (key: string) =>
@@ -96,13 +99,15 @@ const classList = (names: string | undefined) =>
     .join(',')
 
 const defs = new Map<string, Def>()
-function defOf(name: string): Def | undefined {
+/** @internal */
+export function defOf(name: string): Def | undefined {
   const row = REGISTRY[name]
   if (!row) return undefined
   let def = defs.get(name)
   if (!def) {
     const odd = row[1]
-    const flags = pairs(row[3] ?? '')
+    const flags = pairs(row[3])
+    const outer = ['root', ...(flags.outer?.split(',') ?? [])]
     // A class, or [class, inside these, not inside these, not this] where other components share it.
     const part = (name: string, modifier = '') => {
       const [cls, within, outside, raw] = ([] as string[]).concat(
@@ -121,7 +126,12 @@ function defOf(name: string): Def | undefined {
       variant: flags.variant ?? 'root',
       size: flags.size ?? 'root',
       before: 'before' in flags,
-      outer: ['root', ...(flags.outer?.split(',') ?? [])],
+      outer,
+      can: (owner, part) => {
+        // Unread: any place but after an outermost element, whose siblings are other instances.
+        const lists = (row[4][owner] ?? (outer.includes(owner) ? '*|*' : '*|*|*')).split('|')
+        return [0, 1, 2].map((i) => lists[i] === '*' || !!lists[i]?.split(' ').includes(part))
+      },
     }
     defs.set(name, def)
   }
@@ -278,19 +288,30 @@ function stateSelector(def: Def, base: string, part: string, state: PartState): 
         before.replace(def.part(owner), carrier) + own + (guard === -1 ? '' : base.slice(guard)),
       )
     else {
-      forms.push(
-        `${before}${carrier} ${own}${nearest(carrier, `${def.part(owner)}:not(${marks})`, own)}`,
-        `${base}:has(${carrier})`,
-      )
+      // Only the places the two can have: a selector that never matches still costs the browser
+      // on every element it adds.
+      const [inside, around, after] = def.can(owner, part)
+      if (inside)
+        forms.push(
+          `${before}${carrier} ${own}${nearest(carrier, `${def.part(owner)}:not(${marks})`, own)}`,
+        )
+      if (around) forms.push(`${base}:has(${carrier})`)
       // Not into a later carrier of the same kind: a selected row's cells, not the next row's.
-      if (!def.outer.includes(owner))
+      if (after)
         forms.push(
           `${before}${carrier} ~ ${own}`,
           `${before}${carrier} ~ :not(${def.part(owner)}) ${own}${nearest(`${carrier} ~ *`, `${def.part(owner)}:not(${marks})`, own)}`,
         )
+      // `:is()` weighs as its heaviest form, matched or not, and the order states win in rests on
+      // that: one left out leaves its weight behind, on a form nothing matches.
+      const outermost = def.outer.includes(owner)
+      if (outermost ? !inside && !around : !after)
+        forms.push(
+          `${base}:not(*, ${state === 'checked' ? 'a' : ''}${def.part(owner)}[x]${outermost ? '' : def.part(owner)})`,
+        )
     }
   }
-  return forms.length > 1 ? `:is(${forms.join(', ')})` : forms[0]!
+  return forms.length > 1 ? `:is(${[...new Set(forms)].join(', ')})` : forms[0]!
 }
 
 // Where a theme's property and a component's overlap, the narrower of the two (`border-color` of

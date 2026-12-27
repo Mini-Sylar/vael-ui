@@ -147,31 +147,151 @@ const DATA_STATES = ['open', 'checked', 'indeterminate', 'invalid']
 // Wrappers that render no element of their own.
 const NO_ELEMENT = /^(?:Transition|TransitionGroup|template|slot|KeepAlive|Teleport)$/
 
+const TAGS =
+  /<(\/?)([A-Za-z][\w-]*)((?:\s+(?:[^\s"'>=/][^\s"'>=]*)(?:=(?:"[^"]*"|'[^']*'))?)*)\s*(\/?)>/g
+const templateOf = (source) => source.match(/<template>([\s\S]*)<\/template>/)?.[1] ?? ''
+// The parts an element is, by the class it binds.
+function partsOn(attrs, partOfVar, partsOfClass) {
+  const parts = new Set()
+  for (const m of attrs.matchAll(/:class="\[?\s*(?:\w+(?:\(\))?\.)?(\w+)(?:\([^)]*\))?\.class/g))
+    for (const part of partOfVar[m[1]] ?? []) parts.add(part)
+  for (const m of attrs.matchAll(/\sclass="([^"]+)"/g))
+    for (const cls of m[1].split(/\s+/)) for (const part of partsOfClass(cls)) parts.add(part)
+  return parts
+}
+
+// How the parts can sit to each other: `in` (inside it), `holds` (around it), `after` (inside or
+// on a later sibling), each as "owner part". `known` are the parts whose place was read.
+const VOID = /^(?:input|img|br|hr|col|wbr|path|circle|rect|line|polyline)$/
+function readPlaces(files, main, partOfVar, partsOfClass, partNames) {
+  const places = {
+    in: new Set(),
+    holds: new Set(),
+    after: new Set(),
+    known: new Set(),
+    unread: new Set(),
+  }
+  // Every part a class binding names, `triggerParts().start.class` by its key too.
+  const partsAt = (attrs) => {
+    const parts = partsOn(attrs, partOfVar, partsOfClass)
+    let unread = false
+    for (const [, value] of attrs.matchAll(/:class="([^"]*)"/g)) {
+      for (const [cls] of value.matchAll(/ui-[\w-]+/g))
+        for (const part of partsOfClass(cls)) parts.add(part)
+      // Calls without what they are given: `tdPart(isFrozen(i) && '…').class` is `tdPart.class`.
+      let bare = value
+      while (/\([^()]*\)/.test(bare)) bare = bare.replace(/\([^()]*\)/g, '')
+      for (const [, path] of bare.matchAll(/([\w.]+)\??\.class\b/g)) {
+        const names = path.split('.')
+        const name = names.at(-1)
+        const short = name.replace(/Part$/, '')
+        const ends = partNames.filter((part) =>
+          part.endsWith(short[0].toUpperCase() + short.slice(1)),
+        )
+        // By its key, or handed on under a shorter name (`chevron` for `expandChevron`): any it fits.
+        const key = [name, short].find((part) => partNames.includes(part))
+        const named = key ? [key] : ends
+        // `parts.value.class` is the part `value`, or a ref of one part.
+        const found = [partOfVar[name], named, partOfVar[names.at(-2)]].find((list) => list?.length)
+        // One of an object of parts with a name no theme has isn't a part.
+        if (!found && (names.length < 2 || name.endsWith('Part'))) unread = true
+        for (const part of found ?? []) parts.add(part)
+      }
+    }
+    if (unread && !parts.size) places.unread.add(attrs)
+    return parts
+  }
+  // Its element tree, with the SFCs of its own it renders in place (a tree's row holds rows: twice).
+  const build = (file, path) => {
+    const top = { parts: new Set(), children: [] }
+    const stack = [top]
+    for (const [, close, tag, attrs, selfClose] of templateOf(files[file])
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .matchAll(TAGS)) {
+      if (close) {
+        const at = stack.findLastIndex((node) => node.name === tag)
+        if (at > 0) stack.length = at
+        continue
+      }
+      const node = {
+        // A TransitionGroup with a `tag` is that element.
+        tag: tag === 'TransitionGroup' && /\stag="/.test(attrs) ? 'ul' : tag,
+        name: tag,
+        loop: /\sv-for="/.test(attrs),
+        parts: partsAt(attrs),
+        children: [],
+      }
+      if (files[tag] && path.filter((name) => name === tag).length < 2)
+        node.inner = build(tag, [...path, tag])
+      stack.at(-1).children.push(node)
+      if (!selfClose && !VOID.test(tag)) stack.push(node)
+    }
+    return top.children
+  }
+  const all = (nodes) =>
+    nodes.flatMap((node) => [...node.parts, ...all(node.children), ...all(node.inner ?? [])])
+  const add = (kind, owners, parts) => {
+    for (const owner of owners) for (const part of parts) places[kind].add(`${owner} ${part}`)
+  }
+  const walk = (nodes, above, loose) => {
+    // A wrapper that renders no element puts its children among its siblings.
+    const flat = nodes.flatMap(function open(node) {
+      if (!NO_ELEMENT.test(node.tag)) return [node]
+      const inside = node.children.flatMap(open)
+      // A loop over several elements: each comes after the others, a turn later.
+      if (node.loop) for (const child of inside) child.around = inside
+      return inside
+    })
+    flat.forEach((node, i) => {
+      const own = [...node.parts]
+      for (const part of own) places.known.add(part)
+      add('in', above, own)
+      add('holds', own, above)
+      // Slots of a component land where it puts them, in any order.
+      const later = loose
+        ? flat.filter((_, j) => j !== i)
+        : [...(node.around ?? []).filter((other) => other !== node), ...flat.slice(i + 1)]
+      add('after', own, all(later))
+      const inside = [...above, ...own]
+      walk(node.children, inside, /^[A-Z]/.test(node.tag))
+      if (node.inner) {
+        walk(node.inner, inside, false)
+        // What it is given and what it renders: either may be around the other.
+        const [given, rendered] = [all(node.children), all(node.inner)]
+        for (const kind of ['in', 'holds', 'after']) {
+          add(kind, given, rendered)
+          add(kind, rendered, given)
+        }
+      }
+    })
+  }
+  // The one element of its own at the top is the root, however its class is put together.
+  const tree = build(main, [main])
+  const top = tree.filter((node) => node.tag !== 'Teleport')
+  if (top.length === 1 && !top[0].parts.size) top[0].parts.add('root')
+  walk(tree, [], false)
+  // An element whose part can't be told could be any of them.
+  if (places.unread.size) places.known.clear()
+  return places
+}
+
 // What a template says about its parts: the states each element binds, which parts sit on the
 // outermost element (of the component, or of what it teleports), and which are teleported.
 function readTemplate(source, partOfVar, partsOfClass) {
-  const template = source.match(/<template>([\s\S]*)<\/template>/)?.[1] ?? ''
   const states = {}
   const outer = new Set()
   const away = new Set()
   const seen = new Set()
   let first = true
   let teleports = 0
-  const tags = template.matchAll(
-    /<(\/?)([A-Za-z][\w-]*)((?:\s+(?:[^\s"'>=]+)(?:=(?:"[^"]*"|'[^']*'))?)*)\s*(\/?)>/g,
-  )
-  for (const [, close, tag, attrs, selfClose] of tags) {
+  for (const [, close, tag, attrs, selfClose] of templateOf(source).matchAll(TAGS)) {
     if (tag === 'Teleport') {
       teleports += close ? -1 : selfClose ? 0 : 1
       if (!close) first = true
       continue
     }
     if (close || NO_ELEMENT.test(tag)) continue
-    const parts = new Set()
-    for (const m of attrs.matchAll(/:class="\[?\s*(?:\w+(?:\(\))?\.)?(\w+)(?:\([^)]*\))?\.class/g))
-      for (const part of partOfVar[m[1]] ?? []) parts.add(part)
-    for (const m of attrs.matchAll(/\sclass="([^"]+)"/g))
-      for (const cls of m[1].split(/\s+/)) for (const part of partsOfClass(cls)) parts.add(part)
+    const parts = partsOn(attrs, partOfVar, partsOfClass)
     if (first) for (const part of parts) outer.add(part)
     first = false
     for (const part of parts) {
@@ -369,6 +489,17 @@ for (const name of readdirSync(COMPONENTS_DIR).sort()) {
         away.add(part)
   }
 
+  const places = readPlaces(
+    {
+      [name]: source,
+      ...Object.fromEntries(internalFiles.map((f, i) => [f.match(/(\w+)\.vue$/)[1], internals[i]])),
+    },
+    name,
+    partOfVar,
+    (cls) => [...(partOf[cls] ?? [])],
+    Object.keys(parts),
+  )
+
   // Which element takes the prop's class (`ui-select-trigger--sm`), read from where it's built.
   const partOfClass = (cls) => Object.keys(parts).find((part) => parts[part] === cls)
   const modifiers = (prop) => {
@@ -416,6 +547,7 @@ for (const name of readdirSync(COMPONENTS_DIR).sort()) {
     owners: Object.fromEntries(Object.entries(owners).map(([k, v]) => [k, [...v]])),
     outer,
     away,
+    places,
     frames,
     paintsBefore,
   }
@@ -464,6 +596,15 @@ for (const c of Object.values(components))
       for (const owned of Object.values(c.owners))
         if (owned.includes(part)) owned.splice(owned.indexOf(part), 1, 'root')
       if (c.away.delete(part)) c.away.add('root')
+      for (const [kind, set] of Object.entries(c.places))
+        c.places[kind] = new Set(
+          [...set].map((pair) =>
+            pair
+              .split(' ')
+              .map((p) => (p === part ? 'root' : p))
+              .join(' '),
+          ),
+        )
     }
 
 // A part a theme styles in one form only: a ring's track is its square box (its visible track is
@@ -606,8 +747,27 @@ const rows = Object.entries(components)
       c.paintsBefore && 'before',
       outer.length && `outer=${outer.join(',')}`,
     ].filter(Boolean)
-    const row = [c.root.slice(3), parts, owners]
-    if (flags.length) row.push(flags.join(' '))
+    // Where each part can sit to one that carries a state. What nobody read stays possible: a part
+    // is in every list, and a carrier has no entry.
+    const others = (owner) => Object.keys(c.parts).filter((part) => part !== owner)
+    const can = (kind, owner) => {
+      const list = others(owner).filter(
+        (part) => !c.places.known.has(part) || c.places[kind].has(`${owner} ${part}`),
+      )
+      return list.length && list.length === others(owner).length ? '*' : list.join(' ')
+    }
+    const places = Object.fromEntries(
+      [...new Set(Object.values(c.owners).flat())]
+        .filter((owner) => owner in c.parts && c.places.known.has(owner) && others(owner).length)
+        .map((owner) => [
+          owner,
+          // A state on an outermost element reaches only what is inside it.
+          [can('in', owner), can('holds', owner), c.outer.has(owner) ? '' : can('after', owner)]
+            .join('|')
+            .replace(/\|+$/, ''),
+        ]),
+    )
+    const row = [c.root.slice(3), parts, owners, flags.join(' '), places]
     return `  ${name}: ${JSON.stringify(row)},`
   })
   .join('\n')
@@ -656,10 +816,10 @@ ${holds}
 /** Field's rules for any control's frame. */
 export const FRAME_HOLDS: [string, string][] = ${JSON.stringify([...FRAME].map(([selector, props]) => [selector, props.join(' ')]))}
 
-/** [root class, off-pattern part classes, which part carries each state, flags]. */
+/** [root class, off-pattern part classes, which part carries each state, flags, by that part: the parts that can sit in it, around it, after it]. */
 export const REGISTRY: Record<
   string,
-  [string, Record<string, string | string[]>, string, string?]
+  [string, Record<string, string | string[]>, string, string, Record<string, string>]
 > = {
 ${rows}
 }

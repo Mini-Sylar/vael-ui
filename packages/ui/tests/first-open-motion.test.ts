@@ -139,6 +139,8 @@ async function firstOpen(view: View, settleFirst: boolean) {
   const open = shallowRef(false)
   const screen = await render(() => view(open.value, (v) => (open.value = v)), stubs)
   if (settleFirst) await wait(100)
+  // Drawn once closed: a chevron opened in the frame it mounts has nothing to turn from.
+  else document.querySelector('.ui-select-chevron, .ui-combobox-chevron')?.getBoundingClientRect()
   open.value = true
   await nextTick()
   // Opened before its panel's code is in: the entrance starts once it is.
