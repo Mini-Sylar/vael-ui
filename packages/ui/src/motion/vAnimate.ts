@@ -10,7 +10,8 @@ import type {
   ShallowRef,
   VNode,
 } from 'vue'
-import { findPresence, markLeaving, markNamed } from './presence'
+import { findPresence } from './presence'
+import { markLeaving, markNamed } from './named'
 import {
   arriveLayout,
   exitFrom,

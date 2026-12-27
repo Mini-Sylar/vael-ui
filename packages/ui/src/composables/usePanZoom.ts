@@ -4,7 +4,8 @@ import { motionOffAt } from '../motion/styleHolder'
 import { createSpring } from '../motion/useSpringValue'
 import type { SpringName } from '../motion/springNames'
 import type { Spring } from '../motion/types'
-import { CONTROL, createClickGuard, prefersReducedMotion } from './dom'
+import { prefersReducedMotion } from './dom'
+import { CONTROL, createClickGuard } from './dragDom'
 import type { ElRef } from './dom'
 import {
   createVelocityTracker,

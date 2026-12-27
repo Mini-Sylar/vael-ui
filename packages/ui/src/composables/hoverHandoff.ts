@@ -1,5 +1,6 @@
 import { toValue } from 'vue'
-import { prefersReducedMotion, revealShift } from './dom'
+import { prefersReducedMotion } from './dom'
+import { revealShift } from './listScroll'
 import { onFreshFrame } from '../motion/freshFrame'
 import type { UseHoverIndicatorOptions } from './useHoverIndicator'
 import { onPointerCheck, pointer, watchPointer } from './pointerWatch'

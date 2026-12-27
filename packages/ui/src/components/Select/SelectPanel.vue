@@ -156,19 +156,10 @@ import type { ScrollAlign } from '../../composables/useVirtualizer'
 import type { Placement } from '@floating-ui/dom'
 import { lazyComponent } from '../../composables/lazyComponent'
 // Shared by every Select in the app, so loaded from module scope: made inside one instance's setup,
-// they'd keep that instance (and its page) alive for good.
-const loadListBody = () => import('../internal/SelectListBody.vue')
+// it'd keep that instance (and its page) alive for good.
 const loadFilterInput = () => import('../Input/Input.vue')
-const listBodyPart = () => lazyComponent('SelectListBody', () => defineAsyncComponent(loadListBody))
 const filterInputPart = () =>
   lazyComponent('FilterInput', () => defineAsyncComponent(loadFilterInput))
-
-/** @internal Fetches the panel's parts ahead, once for the page, so a first open doesn't wait. */
-export function preloadSelectPanel(filter: boolean) {
-  if (typeof window === 'undefined') return
-  void listBodyPart().load()
-  if (filter) void filterInputPart().load()
-}
 
 /** @internal What Select reads from its panel. */
 export interface SelectPanelExposed {
@@ -211,7 +202,9 @@ import { themeScopeKey, useThemedUi } from '../../theme'
 import { useOwnerScope } from '../../composables/ownerScope'
 import { useMessages, selectMessages } from '../../messages'
 import { normalizeText } from '../../composables/normalizeText'
-import { groupSections, holdTicks, isGroup } from '../../composables/selectGroups'
+import { isGroup } from '../../composables/selectGroups'
+import { groupSections, holdTicks } from '../../composables/selectSections'
+import SelectListBody from '../internal/SelectListBody.vue'
 
 defineOptions({ inheritAttrs: false })
 
@@ -395,20 +388,14 @@ const {
 
 // Held in a stable object, with the active id written to the element: a highlight move re-renders nothing here.
 const highlight = { current: activeIndex }
-// The list and the filter field load apart; opened before they have, the panel waits and comes in
-// with them.
-const selectListBody = listBodyPart()
+// The filter field loads apart; opened before it has, the panel waits and comes in with it.
 const filterInput = filterInputPart()
-const SelectListBody = selectListBody.component
 // The filter field is part of the select, not the Field's control.
 endFieldScope()
 const FilterInput = filterInput.component
 const hasFilter = () => props.filter !== undefined
-void selectListBody.load()
 if (hasFilter()) void filterInput.load()
-const panelReady = computed(
-  () => selectListBody.ready.value && (!hasFilter() || filterInput.ready.value),
-)
+const panelReady = computed(() => !hasFilter() || filterInput.ready.value)
 // The Teleport and Transition wait for the first open: set up from a hover, it renders nothing yet.
 let everShown = false
 const panelMounted = computed(() => (everShown ||= open.value || props.forceMount))

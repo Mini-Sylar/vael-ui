@@ -9,7 +9,7 @@ import { appear, together } from './useComponentMotion'
 import { armEnter, entered } from './finish'
 import { loading } from './styleKey'
 import { holdUnseen } from './ids'
-import { leavingUnder } from './presence'
+import { leavingUnder } from './named'
 
 // `when: 'visible'`: settles once the element scrolls into view, by default a little past the edge
 // so it starts where it's seen (useInView's margin), once.

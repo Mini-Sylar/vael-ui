@@ -1,6 +1,6 @@
 import { shallowRef, toValue } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
-import { itemsIn } from './dom'
+import { itemsIn } from './dragDom'
 import type { ElRef } from './dom'
 import { canStart, startDragToggle } from './dragToggle'
 import { useListeners } from './listen'

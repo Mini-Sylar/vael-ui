@@ -28,7 +28,7 @@ const CSS_ALLOWED: Allowed = {
 }
 const CODE_ALLOWED: Allowed = {
   // The two readers, which leave them out.
-  'dom.ts': ['[...list.children]'],
+  'dragDom.ts': ['[...list.children]'],
   'vDraggable.ts': ['Array.from(container.children)'],
   // Filtered on the next line.
   'list.ts': ['[...(container?.children ?? [])]'],

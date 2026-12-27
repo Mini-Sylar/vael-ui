@@ -24,6 +24,13 @@ let menuInput$: typeof import('./menuInput') | undefined
 export const loadMenuInput = () => import('./menuInput').then((module) => (menuInput$ = module))
 export const menuInput = () => menuInput$
 export const loadToastStates = () => import('../motion/toastStates')
+/** A panel that travels to a new anchor; asked for as the panel sets up. */
+export const loadAnchorGlide = () => import('./anchorGlide')
+let cells$: typeof import('./cellNavigation') | undefined
+/** DataTable's `cellNavigation`; once loaded, `loadedCellNavigation()` hands it over in the same tick. */
+export const loadCellNavigation = () =>
+  import('./cellNavigation').then((module) => (cells$ = module))
+export const loadedCellNavigation = () => cells$
 export const loadDateText = () => import('./dateText')
 export const loadAppearance = () => import('../motion/appearance')
 const CHECK_DRAG = Symbol.for('vael-ui:check-drag')

@@ -125,8 +125,12 @@ test('Select with filter: the search box is the combobox while the panel is open
   })
   const trigger = screen.getByRole('combobox', { name: 'Fruit' })
   await trigger.click()
-  const search = document.querySelector<HTMLInputElement>('.ui-select-filter input')!
-  await vi.waitFor(() => expect(document.activeElement).toBe(search))
+  // The panel's code loads after the first render.
+  const search = await vi.waitFor(() => {
+    const input = document.querySelector<HTMLInputElement>('.ui-select-filter input')!
+    expect(document.activeElement).toBe(input)
+    return input
+  })
   const listbox = document.querySelector('[role="listbox"]')!
   expect(search.getAttribute('role')).toBe('combobox')
   expect(search.getAttribute('aria-expanded')).toBe('true')

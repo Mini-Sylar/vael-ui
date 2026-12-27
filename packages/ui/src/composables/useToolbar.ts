@@ -1,7 +1,8 @@
 import { computed, onMounted, onScopeDispose, shallowRef, toValue } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { ElRef } from './dom'
-import { inlineKey, itemsIn } from './dom'
+import { inlineKey } from './dom'
+import { itemsIn } from './dragDom'
 
 export interface UseToolbarOptions {
   /** Horizontal toolbars use ←/→, vertical use ↑/↓ (per the APG toolbar pattern). */

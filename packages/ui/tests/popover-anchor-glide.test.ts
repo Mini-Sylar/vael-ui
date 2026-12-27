@@ -3,6 +3,7 @@ import { page } from 'vitest/browser'
 import { render } from 'vitest-browser-vue'
 import { defineComponent, h, nextTick, shallowRef } from 'vue'
 import { Popover } from '../src'
+import { loadAnchorGlide } from '../src/composables/lazyParts'
 
 const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
 
@@ -27,6 +28,8 @@ function setup(motion?: false) {
 test('an element triggerEl changing while open glides the panel there', async () => {
   const { b, target, App } = setup()
   const screen = await render(App)
+  // Loaded as the panel sets up; a move before that jumps.
+  await loadAnchorGlide()
   await frame()
   await frame()
   const positioner = document.querySelector<HTMLElement>('.ui-popover-positioner')!

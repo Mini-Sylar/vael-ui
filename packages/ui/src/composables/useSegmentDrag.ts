@@ -1,6 +1,6 @@
 import { onScopeDispose } from 'vue'
 import { useComponentHaptic } from './componentHaptic'
-import { createClickGuard } from './dom'
+import { createClickGuard } from './dragDom'
 import type { ElRef } from './dom'
 import { dampen } from './gesture'
 import { takePointer } from './pointerOwner'

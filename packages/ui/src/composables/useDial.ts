@@ -1,7 +1,7 @@
 import { computed, shallowRef, toValue, watch } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { ElRef } from './dom'
-import { PRESS_FOCUS } from './dom'
+import { PRESS_FOCUS } from './dragDom'
 import { stepFrom } from './stepMath'
 import { takePointer } from './pointerOwner'
 

@@ -33,7 +33,7 @@ const SHARED_MODULES = new Set([
 const PER_BUILD_MODULES = new Set([
   'composables/vaporAttrs',
   // Tour provides, Popover injects: always the same build's pair.
-  'composables/anchorGlide',
+  'composables/anchorGlideKey',
   'motion/transitionProps',
   // Once per build: each compiles its own panels.
   'composables/warmFirst',
@@ -50,6 +50,9 @@ const PER_BUILD_MODULES = new Set([
   'composables/valueSwap',
   'composables/useFocusableScroller',
   'composables/selectGroups',
+  'composables/selectSections',
+  'composables/dragDom',
+  'composables/listScroll',
   'composables/useRememberedSelection',
   'composables/useVirtualTree',
   'composables/lazyVirtualTree',
@@ -102,6 +105,7 @@ const PER_BUILD_MODULES = new Set([
   'composables/useTextOverlay',
   'composables/watchResize',
   'motion/styleHolder',
+  'motion/holdStyle',
   'motion/hook',
   'components/Chart/chartData',
   'components/Chart/types/index',

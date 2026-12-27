@@ -86,7 +86,16 @@
 import './Popover.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { BaseTransition, computed, inject, useAttrs, useTemplateRef, watch } from 'vue'
+import {
+  BaseTransition,
+  computed,
+  getCurrentScope,
+  inject,
+  useAttrs,
+  useTemplateRef,
+  watch,
+} from 'vue'
+import { anchorGlideKey } from '../../composables/anchorGlideKey'
 import { isVirtualElement } from '../../composables/useFloatingPosition'
 import { transitionProps } from '../../motion/transitionProps'
 import { useAttrListeners } from '../../composables/forwardedListeners'
@@ -100,10 +109,8 @@ import { panelWidthStyle } from '../../composables/panelWidth'
 import type { PopoverAlign, PopoverProps, PopoverSide } from './popoverTypes'
 import { vScrollMask } from '../../directives/vScrollMask'
 import { useComponentMotion } from '../../motion/useComponentMotion'
-import { loadSurface } from '../../composables/lazyParts'
+import { loadAnchorGlide, loadSurface } from '../../composables/lazyParts'
 import { whenPlaced } from '../../composables/useSelectPanelMotion'
-import { useAnchorGlide } from '../../composables/anchorGlide'
-import { timingOf } from '../../composables/tourGlide'
 import type { MotionPhase, MotionRef, PopoverMotion } from '../../motion/types'
 
 defineOptions({ inheritAttrs: false })
@@ -301,15 +308,25 @@ const container = computed(() => props.scopeEl ?? null)
 // teleportTo has no default of its own, so an explicit teleportTo="body" is still
 // distinguishable from never setting it, and can win over container either way.
 // An anchor element changing while it shows: it travels there.
-useAnchorGlide({
-  positioner: () => positionerEl.value,
-  anchor: () => triggerElRef.value,
-  open: () => open.value,
-  off: () => motion.resolved.value.off,
-  timing: () => timingOf(props.motion),
-  bounds: () => container.value,
-  swaps: () => !!motion.resolved.value.swap,
-})
+const glideContext = inject(anchorGlideKey, null)
+const glideScope = getCurrentScope()!
+if (typeof window !== 'undefined')
+  void loadAnchorGlide().then(
+    ({ useAnchorGlide }) =>
+      glideScope.active &&
+      glideScope.run(() =>
+        useAnchorGlide({
+          context: glideContext,
+          positioner: () => positionerEl.value,
+          anchor: () => triggerElRef.value,
+          open: () => open.value,
+          off: () => motion.resolved.value.off,
+          motion: () => props.motion,
+          bounds: () => container.value,
+          swaps: () => !!motion.resolved.value.swap,
+        }),
+      ),
+  )
 const teleportTarget = computed<string | HTMLElement>(
   () => props.teleportTo || container.value || 'body',
 )

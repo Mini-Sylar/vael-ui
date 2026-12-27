@@ -172,6 +172,8 @@
 </template>
 
 <script lang="ts">
+import { defineAsyncComponent } from 'vue'
+import { lazyComponent, preloadParts } from '../../composables/lazyComponent'
 import { plainPart } from '../../classes'
 import { useValueSwap } from '../../composables/valueSwap'
 import type { PanelWidth } from '../../composables/panelWidth'
@@ -184,6 +186,11 @@ import type {
   SelectChoice,
 } from '../internal/SelectListBody.vue'
 import type { SelectVirtualizeConfig } from '../Select/Select.vue'
+// The panel and its list load apart, once for the page: from module scope, or one instance's setup
+// would keep that instance (and its page) alive for good.
+const loadPanel = () => import('./ComboboxPanel.vue')
+const panelPart = () => lazyComponent('ComboboxPanel', () => defineAsyncComponent(loadPanel))
+
 const PLAIN = {
   clear: plainPart('ui-combobox-clear'),
   chevron: plainPart('ui-combobox-chevron'),
@@ -250,7 +257,6 @@ import {
 } from 'vue'
 import { transitionProps } from '../../motion/transitionProps'
 import Input from '../Input/Input.vue'
-import ComboboxPanel, { preloadComboboxPanel } from './ComboboxPanel.vue'
 import type { ComboboxPanelExposed, ComboboxPanelField } from './ComboboxPanel.vue'
 import { HIDDEN_STYLE } from '../../composables/useFloatingPosition'
 import { perRender, renderProps } from '../../composables/perRender'
@@ -642,12 +648,16 @@ const listboxId = useId()
 
 const panel = useTemplateRef<ComboboxPanelExposed>('panel')
 // The panel sets up once the pointer or focus reaches the field, or it opens: a field nobody
-// touches never pays for it. Its list loads from the first Combobox on the page.
+// touches never pays for it. Fetched from the first Combobox on the page.
 const warmed = shallowRef(false)
 const warm = () => (warmed.value = true)
 let everWanted = false
-const panelWanted = () => (everWanted ||= open.value || !!props.forceMount || warmed.value)
-onMounted(preloadComboboxPanel)
+// Once its code is here, too: a server leaves an open list to the browser.
+const panelWanted = () =>
+  (everWanted ||= open.value || !!props.forceMount || warmed.value) && part.ready.value
+const part = panelPart()
+const ComboboxPanel = part.component
+onMounted(() => preloadParts(part))
 let handed: ComboboxPanelField<T> | undefined
 const panelField = () =>
   (handed ??= {
@@ -780,6 +790,11 @@ function onInputKeydown(event: KeyboardEvent) {
   // usePopover's capture-phase listener has already closed the panel by now, so this can't sit behind the `open` check below.
   if (event.key === 'Escape') {
     if (props.closeOnEsc && queryDirty.value) revertQuery()
+    // Before its panel is there, nothing else has closed it.
+    if (props.closeOnEsc && open.value && !panel.value) {
+      event.preventDefault()
+      close()
+    }
     return
   }
   // Backspace on empty query removes last chip (tag-input convention).
@@ -805,7 +820,9 @@ function onInputKeydown(event: KeyboardEvent) {
     return
   }
   if (event.key === 'Enter') event.preventDefault()
-  panel.value?.onKeydown(event)
+  if (panel.value) panel.value.onKeydown(event)
+  // Entered before the panel's code arrived: what's typed still counts.
+  else if (event.key === 'Enter' && props.allowCustom) commitCustom('enter')
 }
 
 // Never preventDefault: focus still moves on, this only decides what's committed first.

@@ -14,7 +14,9 @@ async function renderGrid(props: Record<string, unknown> = {}) {
     props,
     global: { stubs: { 'transition-group': false } },
   })
-  await nextTick()
+  // The grid's keys load with the first table that asks for them.
+  if (props.cellNavigation !== false && screen.container.querySelector('[data-cell]'))
+    await vi.waitFor(() => expect(stops(screen.container)).toHaveLength(1))
   return screen
 }
 const cell = (root: HTMLElement, row: number, index: number) =>

@@ -1,6 +1,7 @@
 import { computed, nextTick, onScopeDispose, shallowRef, toValue, watch } from 'vue'
 import type { ComponentPublicInstance, MaybeRefOrGetter, Ref } from 'vue'
-import { focusTargetIn, getFocusable, inBatches, scrollBoxOf, TAB_FOCUS } from './dom'
+import { focusTargetIn, getFocusable, scrollBoxOf, TAB_FOCUS } from './dom'
+import { inBatches } from './listScroll'
 import { watchResize } from './watchResize'
 import type { ElRef } from './dom'
 

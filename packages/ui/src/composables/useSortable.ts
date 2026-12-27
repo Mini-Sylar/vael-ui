@@ -20,8 +20,9 @@ import {
   visibleExtent,
 } from './sortableAutoScroll'
 import type { ScrollReach } from './sortableAutoScroll'
-import { createClickGuard, inlineKey, isRtl, prefersReducedMotion } from './dom'
-import { appendToBody, removeFromBody } from './ownerScope'
+import { inlineKey, isRtl, prefersReducedMotion } from './dom'
+import { createClickGuard } from './dragDom'
+import { appendToBody, removeFromBody } from './bodyCopy'
 import { useLayer } from './useLayerStack'
 import { takePointer } from './pointerOwner'
 

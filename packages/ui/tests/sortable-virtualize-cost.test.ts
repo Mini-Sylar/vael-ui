@@ -7,7 +7,7 @@ import { createApp, h, nextTick, shallowRef } from 'vue'
 import Sortable from '../src/components/Sortable/Sortable.vue'
 import { useSortableGroup } from '../src/composables/useSortableGroup'
 import { tab } from './utils/keys'
-import { ROW_BATCH } from '../src/composables/dom'
+import { ROW_BATCH } from '../src/composables/listScroll'
 
 // Up to a batch, less one, more at each edge.
 const BATCH = (ROW_BATCH - 1) * 2

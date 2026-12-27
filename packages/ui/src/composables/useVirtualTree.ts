@@ -1,7 +1,7 @@
 import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 import type { ComputedRef } from 'vue'
 import { defaultWindow } from '@vueuse/core'
-import { inBatches } from './dom'
+import { inBatches } from './listScroll'
 import { useListeners } from './listen'
 import { watchResize } from './watchResize'
 import {

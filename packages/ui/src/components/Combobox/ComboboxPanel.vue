@@ -2,7 +2,7 @@
   <Teleport v-if="panelMounted()" :to="given.teleportTo ?? 'body'">
     <BaseTransition v-bind="transitionProps({ name: 'ui-select', appear: true }, panelTransition)">
       <div
-        v-if="(given.forceMount || open) && selectListBody.ready.value"
+        v-if="given.forceMount || open"
         v-show="open"
         ref="positioner"
         :class="uiParts().positioner.class"
@@ -122,7 +122,6 @@
 </template>
 
 <script lang="ts">
-import { defineAsyncComponent } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import type { Placement, Side } from '@floating-ui/dom'
 import type { Align } from '../../composables/useFloatingPosition'
@@ -138,17 +137,7 @@ import type {
   SelectGroupSlotData,
   SelectListSection,
 } from '../internal/SelectListBody.vue'
-import { lazyComponent } from '../../composables/lazyComponent'
 import { plainPart } from '../../classes'
-// Shared by every Combobox in the app, so loaded from module scope: made inside one instance's setup,
-// it'd keep that instance (and its page) alive for good.
-const loadListBody = () => import('../internal/SelectListBody.vue')
-const listBodyPart = () => lazyComponent('SelectListBody', () => defineAsyncComponent(loadListBody))
-
-/** @internal Fetches the list ahead, once for the page, so a first open doesn't wait. */
-export function preloadComboboxPanel() {
-  if (typeof window !== 'undefined') void listBodyPart().load()
-}
 
 /** @internal What the panel reads of its Combobox: one object for life, so a render hands it nothing new. */
 export interface ComboboxPanelField<T extends SelectChoice> {
@@ -221,6 +210,7 @@ const PLAIN = { createIcon: plainPart('ui-combobox-create-icon') }
 
 <script setup lang="ts" generic="T extends SelectChoice">
 import { BaseTransition, computed, inject, nextTick, useTemplateRef, watch } from 'vue'
+import SelectListBody from '../internal/SelectListBody.vue'
 import { withProviderDefaults } from '../../config'
 import { perRender } from '../../composables/perRender'
 import { panelWidthStyle } from '../../composables/panelWidth'
@@ -235,7 +225,8 @@ import { themeScopeKey, useThemedUi } from '../../theme'
 import { useOwnerScope } from '../../composables/ownerScope'
 import { useMessages, comboboxMessages } from '../../messages'
 import { normalizeText } from '../../composables/normalizeText'
-import { groupSections, holdTicks, isGroup } from '../../composables/selectGroups'
+import { isGroup } from '../../composables/selectGroups'
+import { groupSections, holdTicks } from '../../composables/selectSections'
 
 defineOptions({ inheritAttrs: false })
 
@@ -414,10 +405,6 @@ const {
 
 // Held in a stable object, with the active id written to the element: a highlight move re-renders nothing here.
 const highlight = { current: activeIndex }
-// The list loads apart; opened before it has, the panel waits and comes in with it.
-const selectListBody = listBodyPart()
-const SelectListBody = selectListBody.component
-void selectListBody.load()
 // The Teleport and Transition wait for the first open: set up from a hover, it renders nothing yet.
 let everShown = false
 const panelMounted = () => (everShown ||= open.value || !!given.forceMount)

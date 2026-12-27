@@ -7,7 +7,7 @@ import { userEvent } from 'vitest/browser'
 import Select from '../src/components/Select/Select.vue'
 import VirtualizerOptionsFixture from './fixtures/VirtualizerOptionsFixture.vue'
 import { tab } from './utils/keys'
-import { inBatches } from '../src/composables/dom'
+import { inBatches } from '../src/composables/listScroll'
 
 const frame = () => new Promise(requestAnimationFrame)
 

@@ -256,6 +256,8 @@
 </template>
 
 <script lang="ts">
+import { defineAsyncComponent } from 'vue'
+import { lazyComponent, preloadParts } from '../../composables/lazyComponent'
 import { useValueSwap } from '../../composables/valueSwap'
 import type { PanelWidth } from '../../composables/panelWidth'
 import type { Placement, Side } from '@floating-ui/dom'
@@ -298,6 +300,12 @@ export type SelectEmittedValue<T extends SelectChoice, M, C extends boolean> =
 
 /** See the `filter` prop's own doc comment for what each value does. */
 export type SelectFilter<T> = boolean | ((item: T, query: string) => boolean)
+
+// The panel, its list and what they run on load apart, once for the page: from module scope, or one
+// instance's setup would keep that instance (and its page) alive for good.
+const loadPanel = () => import('./SelectPanel.vue')
+const panelPart = () => lazyComponent('SelectPanel', () => defineAsyncComponent(loadPanel))
+const loadFilterInput = () => import('../Input/Input.vue')
 
 const PLAIN = {
   value: plainPart('ui-select-value'),
@@ -370,7 +378,6 @@ import { chipFocusFallbackKey } from '../Chip/chipTypes'
 import { useLazyAnimatedText } from '../internal/LazyAnimatedText.vue'
 import RequiredInput from '../internal/RequiredInput.vue'
 import { useRememberedSelection } from '../../composables/useRememberedSelection'
-import SelectPanel, { preloadSelectPanel } from './SelectPanel.vue'
 import type { SelectPanelExposed } from './SelectPanel.vue'
 
 defineOptions({ inheritAttrs: false })
@@ -767,9 +774,15 @@ const warmed = shallowRef(false)
 // A read-only field never opens, so it never needs the panel.
 const warm = () => (warmed.value ||= !props.readonly)
 let everWanted = false
-const panelWanted = () => (everWanted ||= open.value || props.forceMount || warmed.value)
-// Its parts load from the first Select on the page, long before most first opens.
-preloadSelectPanel(props.filter !== undefined)
+// Once its code is here, too: a server leaves an open list to the browser.
+const panelWanted = () =>
+  (everWanted ||= open.value || props.forceMount || warmed.value) && part.ready.value
+// Fetched from the first Select on the page, long before most first opens; opened before it has
+// arrived, the panel comes in with it.
+const part = panelPart()
+const SelectPanel = part.component
+preloadParts(part)
+if (typeof window !== 'undefined' && props.filter !== undefined) void loadFilterInput()
 function onTriggerFocusin(event: FocusEvent) {
   warm()
   focusEvents.onFocusin(event)
@@ -797,10 +810,15 @@ function openSelect() {
   if (isLocked()) return
   open.value = true
 }
+// Opened and closed before its panel is there: nothing to defer to.
+function close() {
+  if (panel.value) panel.value.close()
+  else open.value = false
+}
 // Close goes through usePopover (respects beforeClose); open doesn't (nothing to defer).
 function onTriggerClick() {
   if (isLocked()) return
-  if (open.value) panel.value?.close()
+  if (open.value) close()
   else openSelect()
 }
 // A letter typed on the closed field, for the panel to search once its list is placed.
@@ -830,7 +848,12 @@ function onTriggerKeydown(event: KeyboardEvent) {
     }
     return
   }
-  panel.value?.onKeydown(event)
+  if (panel.value) panel.value.onKeydown(event)
+  // The panel closes itself on Escape once it's there.
+  else if (event.key === 'Escape' && props.closeOnEsc) {
+    event.preventDefault()
+    close()
+  }
 }
 
 const rootPart = perRender(() =>
@@ -907,7 +930,7 @@ defineExpose({
   /** Opens the panel (no-op while disabled). */
   open: openSelect,
   /** Closes the panel, running `@open-change` and `beforeClose` first. */
-  close: (): void => panel.value?.close(),
+  close,
   /** Cancels a close pending in `beforeClose` and keeps the panel open. */
   cancelClose: (): void => panel.value?.cancelClose(),
   /** Index of the highlighted row in the filtered list (-1 for none). */

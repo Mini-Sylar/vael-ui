@@ -28,7 +28,8 @@
 import fc from 'fast-check'
 import { effectScope, shallowRef } from 'vue'
 import { differs, oracleProperty, pass } from '@tanstack/oracles'
-import { flattenOptions, groupSections } from '../../src/composables/selectGroups'
+import { flattenOptions } from '../../src/composables/selectGroups'
+import { groupSections } from '../../src/composables/selectSections'
 import { useRememberedSelection } from '../../src/composables/useRememberedSelection'
 
 type Option = { label: string; value: string | number | null; disabled?: boolean }

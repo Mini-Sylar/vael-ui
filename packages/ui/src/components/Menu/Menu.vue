@@ -76,6 +76,7 @@ import { forwardedProps, useModelProp } from '../../composables/useModelProp'
 import {
   computed,
   getCurrentInstance,
+  getCurrentScope,
   onBeforeUpdate,
   onMounted,
   onScopeDispose,
@@ -102,7 +103,7 @@ import {
 } from '../../composables/lazyParts'
 import { watchRendered } from '../../composables/watchRendered'
 import type { PopoverCloseReason, PopoverOpenChangeDetails } from '../../composables/usePopover'
-import type { TriggerWord } from '../../composables/menuInput'
+import type { FieldWord } from '../../composables/menuInput'
 import type { MenuGroup as Group } from './menuTypes'
 
 defineOptions({ inheritAttrs: false })
@@ -283,107 +284,41 @@ function panelProps() {
   return rest
 }
 
-// `trigger`: the word it starts in the field opens the menu, reports its query and gets the pick.
-const word = shallowRef<TriggerWord | null>(null)
-// Put away on this word (Escape, a click away): it stays closed until another word.
-let dismissedAt: number | null = null
-// Opened by hand (a shortcut sets `open`): the word at the caret then, while it lasts.
-let handAt: number | null = null
-// Menu's own write to `open`, as you type: not a hand open.
-let syncing = false
-// The trigger at the caret: a function decides it from the text before the caret.
-function triggerHere(field: HTMLElement): string | RegExp | null {
-  const trigger = props.trigger
-  if (typeof trigger !== 'function') return trigger || null
-  const caret = (field as HTMLTextAreaElement).selectionStart
-  if (typeof caret !== 'number') return null
-  return trigger((field as HTMLTextAreaElement).value.slice(0, caret)) || null
-}
-function findWord(field: HTMLElement): TriggerWord | null {
-  const loaded = menuInput()
-  const trigger = triggerHere(field)
-  if (!loaded || !trigger) return null
-  const typed = loaded.triggerWord(field, trigger)
-  if (typed || handAt === null) return typed
-  const here = loaded.caretWord(field)
-  if (here?.start !== handAt) return null
-  return { ...here, prefix: typeof trigger === 'string' ? trigger : '' }
-}
-// Typing opens it; a click or an arrow key only moves or closes an open one, as in an editor.
-function syncWord(event?: Event) {
-  const field = fieldEl.value
-  if (!field || !props.trigger || !menuInput()) return
-  const next = findWord(field)
-  if (!next) handAt = null
-  if (next && next.query !== word.value?.query) emit('update:query', next.query)
-  word.value = next
-  if (next?.start !== dismissedAt) dismissedAt = null
-  const show = !!next && dismissedAt === null && (open.value || !event || event.type === 'input')
-  if (open.value === show) return
-  syncing = true
-  open.value = show
-  syncing = false
-}
-// Only a Menu given a field watches it; a button's menu sets up nothing for this.
+// The word a field's `trigger` starts opens the menu, reports its query and gets the pick. Its code
+// loads with the field: a button's menu sets up nothing for this.
+let fieldWord: FieldWord<T> | undefined
 if (drivesByField) {
-  // Opened by your code, not a typed trigger: it takes the word at the caret.
+  const scope = getCurrentScope()!
   watch(
-    open,
-    (now) => {
-      if (!now) handAt = null
-      const field = fieldEl.value
-      const loaded = menuInput()
-      if (!now || syncing || !field || !props.trigger || !loaded) return
-      dismissedAt = null
-      const trigger = triggerHere(field)
-      if (!trigger) return
-      handAt = loaded.triggerWord(field, trigger) ? null : (loaded.caretWord(field)?.start ?? null)
-      word.value = findWord(field)
-      if (word.value) emit('update:query', word.value.query)
-    },
-    { flush: 'sync' },
-  )
-  // Whether there's a trigger, not which: an inline `/regex/` is new on every render.
-  watch(
-    [fieldEl, () => !!props.trigger],
-    ([field, trigger], _, onCleanup) => {
-      // Ready before the first key reaches the field.
-      if (field) void loadMenuInput()
-      if (!field || !trigger) {
-        word.value = null
-        return
+    fieldEl,
+    (field) => {
+      if (!field || fieldWord) return
+      const start = ({ createFieldWord }: typeof import('../../composables/menuInput')) => {
+        if (!scope.active) return
+        fieldWord ??= scope.run(() =>
+          createFieldWord<T>({
+            field: fieldEl,
+            open,
+            trigger: () => props.trigger,
+            insertText: (item) => props.insertText?.(item),
+            onQuery: (query) => emit('update:query', query),
+          }),
+        )
       }
-      let stop: (() => void) | undefined
-      let gone = false
       // Loaded already, it listens at once: a key typed meanwhile would go unread.
       const loaded = menuInput()
-      if (loaded) stop = loaded.watchField(field, syncWord)
-      else
-        void loadMenuInput().then((later) => {
-          if (!gone) stop = later.watchField(field, syncWord)
-        })
-      onCleanup(() => {
-        gone = true
-        stop?.()
-      })
+      if (loaded) start(loaded)
+      else void loadMenuInput().then(start)
     },
     { immediate: true },
   )
 }
 function onOpenChange(value: boolean, details: PopoverOpenChangeDetails) {
-  if (!value && word.value) dismissedAt = word.value.start
+  if (!value) fieldWord?.dismiss()
   emit('open-change', value, details)
 }
 function onSelect(item: T, details: MenuSelectDetails) {
-  const field = fieldEl.value
-  const loaded = menuInput()
-  const at = field && loaded ? findWord(field) : null
-  if (at && field && loaded) {
-    // The word it writes may match again (code completion): closed until the next word.
-    dismissedAt = at.start
-    handAt = null
-    loaded.replaceWord(field, at, props.insertText?.(item) ?? `${at.prefix}${item.label} `)
-  }
+  fieldWord?.pick(item)
   emit('select', item, details)
 }
 

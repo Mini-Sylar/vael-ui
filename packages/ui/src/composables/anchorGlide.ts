@@ -1,37 +1,30 @@
 // A floating panel whose anchor element changes while it shows travels there instead of jumping:
 // Popover's, and so Tour's callout between steps.
 import { smooth } from '../motion/smooth'
-import { inject, onScopeDispose, watch } from 'vue'
-import type { ComputedRef, InjectionKey, Ref } from 'vue'
+import { onScopeDispose, watch } from 'vue'
 import { prefersReducedMotion, restingRect } from './dom'
-import { glideOf } from './tourGlide'
+import { glideOf, timingOf } from './tourGlide'
+import type { AnchorGlideContext } from './anchorGlideKey'
 import { SNAP_ATTR } from '../motion/ids'
-import type { MotionTiming } from '../motion/types'
-
-/** @internal Tour's say over its callout's glide: the spotlight's timing, and a jump while it scrolls. */
-export interface AnchorGlideContext {
-  timing: ComputedRef<MotionTiming | undefined>
-  still: Ref<boolean>
-}
-/** @internal */
-export const anchorGlideKey: InjectionKey<AnchorGlideContext> = Symbol('anchorGlide')
 
 const GLIDE_ID = 'ui-anchor-glide'
 
 /** @internal */
 export function useAnchorGlide(options: {
+  /** Tour's, when the panel is its callout. */
+  context: AnchorGlideContext | null
   positioner: () => HTMLElement | null | undefined
   anchor: () => Element | null | undefined
   open: () => boolean
   /** `motion: false`, the instance's or a provider's. */
   off: () => boolean
-  /** The instance's own spring or duration; unset, the time follows how far it goes. */
-  timing: () => MotionTiming | undefined
+  /** The instance's `motion`: its spring or duration; unset, the time follows how far it goes. */
+  motion: () => unknown
   bounds: () => Element | null | undefined
   /** The content swaps inside the panel (`motion.swap`), so its size travels with it. */
   swaps?: () => boolean
 }): void {
-  const context = inject(anchorGlideKey, null)
+  const { context } = options
   let observer: MutationObserver | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   function stop() {
@@ -76,7 +69,7 @@ export function useAnchorGlide(options: {
     const { duration: ms, easing } = glideOf(
       el,
       // Tour's, on its spotlight's time; a Popover's own, else a snappy spring, as a hover card's.
-      context ? context.timing.value : (options.timing() ?? { spring: 'snappy' }),
+      context ? context.timing.value : (timingOf(options.motion()) ?? { spring: 'snappy' }),
       Math.hypot(b.x + b.width / 2 - a.x - a.width / 2, b.y + b.height / 2 - a.y - a.height / 2),
       box ? Math.hypot(box.width, box.height) : Math.hypot(innerWidth, innerHeight),
     )

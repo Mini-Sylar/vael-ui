@@ -5,8 +5,9 @@ import type { Ref } from 'vue'
 import { markIndicator } from './useHoverIndicator'
 import type { UseTabIndicatorReturn } from './useTabIndicator'
 import { isComposing } from './useLayerStack'
-import { scrollIntoContainer } from './dom'
+import { scrollIntoContainer } from './listScroll'
 import type { VirtualElement } from './useFloatingPosition'
+import type { MenuProps } from '../components/Menu/menuTypes'
 
 export interface MenuInputContext {
   field: () => HTMLElement | null | undefined
@@ -257,8 +258,8 @@ export function caretAnchor(field: HTMLElement): VirtualElement | null {
   }
 }
 
-/** @internal The word a `trigger` starts, from it up to the caret. */
-export interface TriggerWord {
+/** The word a `trigger` starts, from it up to the caret. */
+interface TriggerWord {
   start: number
   end: number
   query: string
@@ -301,7 +302,7 @@ export function triggerWord(field: HTMLElement, trigger: string | RegExp): Trigg
 }
 
 // The word the caret ends, for a menu opened by hand (a shortcut): empty after a space.
-export function caretWord(field: HTMLElement): TriggerWord | null {
+function caretWord(field: HTMLElement): TriggerWord | null {
   if (!isTextField(field)) return null
   const end = field.selectionStart
   if (end === null || field.selectionEnd !== end) return null
@@ -312,7 +313,7 @@ export function caretWord(field: HTMLElement): TriggerWord | null {
 }
 
 // Puts `text` in place of the word the way typing would, so Cmd+Z takes it back and v-model hears it.
-export function replaceWord(field: HTMLElement, word: TriggerWord, text: string): void {
+function replaceWord(field: HTMLElement, word: TriggerWord, text: string): void {
   if (!isTextField(field)) return
   field.focus({ preventScroll: true })
   field.setSelectionRange(word.start, word.end)
@@ -336,7 +337,7 @@ const CARET_KEYS = new Set([
 ])
 
 // Calls `changed` whenever the text or the caret may have moved in `field`; returns the stop.
-export function watchField(field: HTMLElement, changed: (event?: Event) => void): () => void {
+function watchField(field: HTMLElement, changed: (event?: Event) => void): () => void {
   const onKey = (event: KeyboardEvent) => CARET_KEYS.has(event.key) && changed(event)
   field.addEventListener('input', changed)
   field.addEventListener('click', changed)
@@ -347,5 +348,110 @@ export function watchField(field: HTMLElement, changed: (event?: Event) => void)
     field.removeEventListener('input', changed)
     field.removeEventListener('click', changed)
     field.removeEventListener('keyup', onKey)
+  }
+}
+
+/** @internal What Menu hands over for its field's `trigger`. */
+export interface FieldWordOptions<T> {
+  field: Ref<HTMLElement | null>
+  open: Ref<boolean>
+  trigger: () => MenuProps['trigger']
+  insertText: (item: T) => string | undefined
+  onQuery: (query: string) => void
+}
+/** @internal */
+export interface FieldWord<T> {
+  /** Closed by the user: it stays closed until another word. */
+  dismiss: () => void
+  /** Puts the picked row in place of the word. */
+  pick: (item: T) => void
+}
+
+/**
+ * `trigger`: the word it starts in the field opens the menu, reports its query and gets the pick.
+ * Runs in Menu's own scope.
+ */
+export function createFieldWord<T extends { label: string }>(
+  options: FieldWordOptions<T>,
+): FieldWord<T> {
+  const { open } = options
+  let word: TriggerWord | null = null
+  // Put away on this word (Escape, a click away): it stays closed until another word.
+  let dismissedAt: number | null = null
+  // Opened by hand (a shortcut sets `open`): the word at the caret then, while it lasts.
+  let handAt: number | null = null
+  // This code's own write to `open`, as you type: not a hand open.
+  let syncing = false
+
+  // The trigger at the caret: a function decides it from the text before the caret.
+  function triggerHere(field: HTMLElement): string | RegExp | null {
+    const trigger = options.trigger()
+    if (typeof trigger !== 'function') return trigger || null
+    const caret = (field as HTMLTextAreaElement).selectionStart
+    if (typeof caret !== 'number') return null
+    return trigger((field as HTMLTextAreaElement).value.slice(0, caret)) || null
+  }
+  function findWord(field: HTMLElement): TriggerWord | null {
+    const trigger = triggerHere(field)
+    if (!trigger) return null
+    const typed = triggerWord(field, trigger)
+    if (typed || handAt === null) return typed
+    const here = caretWord(field)
+    if (here?.start !== handAt) return null
+    return { ...here, prefix: typeof trigger === 'string' ? trigger : '' }
+  }
+  // Typing opens it; a click or an arrow key only moves or closes an open one, as in an editor.
+  function syncWord(event?: Event) {
+    const field = options.field.value
+    if (!field || !options.trigger()) return
+    const next = findWord(field)
+    if (!next) handAt = null
+    if (next && next.query !== word?.query) options.onQuery(next.query)
+    word = next
+    if (next?.start !== dismissedAt) dismissedAt = null
+    const show = !!next && dismissedAt === null && (open.value || !event || event.type === 'input')
+    if (open.value === show) return
+    syncing = true
+    open.value = show
+    syncing = false
+  }
+  // Opened by your code, not a typed trigger: it takes the word at the caret.
+  watch(
+    open,
+    (now) => {
+      if (!now) handAt = null
+      const field = options.field.value
+      if (!now || syncing || !field || !options.trigger()) return
+      dismissedAt = null
+      const trigger = triggerHere(field)
+      if (!trigger) return
+      handAt = triggerWord(field, trigger) ? null : (caretWord(field)?.start ?? null)
+      word = findWord(field)
+      if (word) options.onQuery(word.query)
+    },
+    { flush: 'sync' },
+  )
+  // Whether there's a trigger, not which: an inline `/regex/` is new on every render.
+  watch(
+    [options.field, () => !!options.trigger()],
+    ([field, trigger], _, onCleanup) => {
+      if (field && trigger) onCleanup(watchField(field, syncWord))
+      else word = null
+    },
+    { immediate: true },
+  )
+  return {
+    dismiss() {
+      if (word) dismissedAt = word.start
+    },
+    pick(item) {
+      const field = options.field.value
+      const at = field && findWord(field)
+      if (!at) return
+      // The word it writes may match again (code completion): closed until the next word.
+      dismissedAt = at.start
+      handAt = null
+      replaceWord(field, at, options.insertText(item) ?? `${at.prefix}${item.label} `)
+    },
   }
 }

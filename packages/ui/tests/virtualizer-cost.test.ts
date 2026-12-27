@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { nextTick } from 'vue'
 import VirtualizerFixture from './fixtures/VirtualizerFixture.vue'
-import { inBatches } from '../src/composables/dom'
+import { inBatches } from '../src/composables/listScroll'
 
 let observers = 0
 let styleReads = 0

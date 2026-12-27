@@ -3,7 +3,7 @@ import '../src/style.css'
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import VirtualizerSectionsFixture from './fixtures/VirtualizerSectionsFixture.vue'
-import { inBatches } from '../src/composables/dom'
+import { inBatches } from '../src/composables/listScroll'
 
 type Screen = Awaited<ReturnType<typeof render>>
 const el = (screen: Screen, id: string) => screen.getByTestId(id).element() as HTMLElement

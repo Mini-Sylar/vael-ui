@@ -239,7 +239,7 @@ import Popover from '../Popover/Popover.vue'
 import type { PopoverExposed } from '../Popover/popoverTypes'
 import TourSpotlight from './TourSpotlight.vue'
 import { timingOf } from '../../composables/tourGlide'
-import { anchorGlideKey } from '../../composables/anchorGlide'
+import { anchorGlideKey } from '../../composables/anchorGlideKey'
 import { useMotionStyle } from '../../motion/context'
 import { useTour } from '../../composables/useTour'
 import {

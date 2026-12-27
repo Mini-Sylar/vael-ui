@@ -6,8 +6,8 @@ import type { MotionValues, Spring, TargetMotion } from './types'
 import { entered, started } from './finish'
 import { runHook } from './hook'
 import { prefersReducedMotion } from '../composables/dom'
-import { namedOnPage, slidingUnder } from './presence'
-import type { Sliding } from './presence'
+import { namedOnPage, slidingUnder } from './named'
+import type { Sliding } from './named'
 
 interface Deferred<T = void> {
   promise: Promise<T>

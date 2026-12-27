@@ -167,19 +167,15 @@ import {
   watch,
 } from 'vue'
 import { watchRendered } from '../../composables/watchRendered'
-import {
-  getFocusable,
-  INNER_CONTROL,
-  inlineKey,
-  TAB_FOCUS,
-  useSlotPresence,
-} from '../../composables/dom'
+import { INNER_CONTROL, inlineKey, useSlotPresence } from '../../composables/dom'
 import { useListeners } from '../../composables/listen'
 import ColumnImpl from '../Column.vue'
 import { radioGroupKey } from '../RadioGroup/radioGroupTypes'
 import { provideDataTableContext } from '../../composables/useDataTableContext'
 import type { RegisteredColumn } from '../../composables/useDataTableContext'
 import type { ScrollAlign } from '../../composables/useVirtualizer'
+import { loadCellNavigation, loadedCellNavigation } from '../../composables/lazyParts'
+import type { CellNavigation } from '../../composables/cellNavigation'
 import { useLazyVirtualizer } from '../../composables/lazyVirtualizer'
 import { loadColumnFollow, useLazySortable } from '../../composables/useLazySortable'
 import type { SortableDropDetails } from '../../composables/useSortable'
@@ -737,166 +733,39 @@ function onRowKeydown(row: T, event: KeyboardEvent) {
 }
 
 // ── Cell navigation ─────────────────────────────────────────────────────────
-// One cell is the body's Tab stop (roving tabindex). Cells are counted across the whole row,
-// the select and expand columns included, as `data-cell`; rows by their entry key.
-// The stop is written to the cells, not rendered: moving it re-renders no row.
-let stop: { row: string; index: number } | null = null
-let stopEl: HTMLElement | null = null
+// Cells are counted across the whole row, the select and expand columns included, as `data-cell`.
+// Which one is the Tab stop, and its keys, are cellNavigation.ts, loaded only by a table that asks.
+let cells: CellNavigation | undefined
 function cellAttrs(_row: T, index: number) {
   return props.cellNavigation ? { 'data-cell': index, tabindex: -1 } : undefined
 }
-function cellEl(row: string, index: number): HTMLElement | null {
-  return (
-    findRowElement(row)?.querySelector<HTMLElement>(
-      `:scope > [data-cell="${Math.min(index, colCount.value - 1)}"]`,
-    ) ?? null
-  )
+function startCells({ createCellNavigation }: typeof import('../../composables/cellNavigation')) {
+  cells ??= createCellNavigation({
+    on: () => props.cellNavigation,
+    root: () => root.value,
+    entries: () => tableRowEntries.value,
+    columns: () => colCount.value,
+    drawn: () =>
+      virtualizeActive.value
+        ? virtualizer.items.value.map((item) => item.index)
+        : tableRowEntries.value.keys(),
+    findRow: findRowElement,
+    // A row outside the virtual window is drawn first.
+    reveal(index) {
+      if (virtualizeActive.value) virtualizer.scrollToIndex(index)
+      return virtualizeActive.value
+    },
+    rowsInView,
+    onKey: (event, entry, index) =>
+      emitCellKeydown(event, tableRowEntries.value[entry]!.row, index),
+  })
 }
-function moveStop(el: HTMLElement | null) {
-  if (el === stopEl) return
-  if (stopEl) stopEl.tabIndex = -1
-  stopEl = el
-  if (el) el.tabIndex = 0
-}
-// After each body render: the stop's cell, or, when its row scrolled out of the virtual window or
-// left, the same column in the first row drawn. A row on its way out is still drawn: the data says.
+// After each body render, the first and the one that turns it on included.
 function placeStop() {
-  if (!props.cellNavigation) return moveStop(null)
-  const entries = tableRowEntries.value
-  const kept = !!stop && entries.some((entry) => entry.key === stop!.row)
-  if (kept && stopEl?.isConnected && stopEl.tabIndex === 0) return
-  let el = kept ? cellEl(stop!.row, stop!.index) : null
-  if (!el) {
-    const indices = virtualizeActive.value
-      ? virtualizer.items.value.map((item) => item.index)
-      : entries.keys()
-    for (const i of indices)
-      if (entries[i]?.kind === 'row') {
-        el = cellEl(entries[i]!.key, stop?.index ?? 0)
-        break
-      }
-  }
-  // A recycled row keeps the old element's place in `stopEl` but not its tabindex.
-  if (stopEl && !stopEl.isConnected) stopEl = null
-  moveStop(el)
-}
-// The cell `target` sits in, when it's one of this table's own (not a nested table's).
-function ownCell(target: EventTarget | null): HTMLElement | null {
-  const cell = (target as Element | null)?.closest?.<HTMLElement>('[data-cell]')
-  if (!cell || cell.closest('.ui-datatable') !== root.value) return null
-  return cell
-}
-async function focusCell(entryIndex: number, index: number) {
-  const entry = tableRowEntries.value[entryIndex]
-  if (!entry) return
-  stop = { row: entry.key, index }
-  let el = cellEl(entry.key, index)
-  // A row outside the virtual window is drawn first.
-  if (!el && virtualizeActive.value) {
-    virtualizer.scrollToIndex(entryIndex)
-    await nextTick()
-    el = cellEl(entry.key, index)
-  }
-  moveStop(el)
-  el?.focus()
-}
-// Tab from a cell passes over the controls in other cells: to an expanded row's content or the
-// header, else out of the table. Focus on the last control, and the browser's own Tab leaves from it.
-let leaving = false
-function tabOut(event: KeyboardEvent, cell: HTMLElement) {
-  const table = root.value!
-  const back = event.shiftKey
-  const beyond = getFocusable(table).filter(
-    (el) =>
-      cell.compareDocumentPosition(el) &
-      (back ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING),
-  )
-  if (back) beyond.reverse()
-  const next = beyond.find((el) => !ownCell(el))
-  if (next) {
-    event.preventDefault()
-    next.focus(TAB_FOCUS)
-    return
-  }
-  const edge = back ? table.querySelector<HTMLElement>('[data-cell]') : beyond.at(-1)
-  leaving = true
-  edge?.focus({ preventScroll: true })
-  leaving = false
-}
-function onCellFocusin(event: FocusEvent) {
-  if (leaving) return
-  const cell = ownCell(event.target)
-  const rowKey = cell?.parentElement?.dataset.rowKey
-  // Focus inside a cell's controls (a click, a Tab) moves the Tab stop to that cell too.
-  if (!cell || rowKey === undefined) return
-  stop = { row: rowKey, index: Number(cell.dataset.cell) }
-  moveStop(cell)
-}
-function onCellKeydown(event: KeyboardEvent) {
-  if (event.defaultPrevented) return
-  const cell = ownCell(event.target)
-  const rowKey = cell?.parentElement?.dataset.rowKey
-  if (!cell || rowKey === undefined) return
-  // In the cell's own controls their keys are theirs; Escape comes back out to the cell. A popup
-  // there that takes Escape first cancels it, and this skips it.
-  if (event.target !== cell) {
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      cell.focus()
-    }
-    return
-  }
-  const entries = tableRowEntries.value
-  const rowIndices: number[] = []
-  entries.forEach((entry, i) => entry.kind === 'row' && rowIndices.push(i))
-  const position = rowIndices.findIndex((i) => entries[i]!.key === rowKey)
-  if (position === -1) return
-  if (event.key === 'Tab') return tabOut(event, cell)
-  const index = Number(cell.dataset.cell)
-  const last = colCount.value - 1
-  const ctrl = event.ctrlKey || event.metaKey
-  let row = position
-  let col = index
-  switch (inlineKey(event.key, cell)) {
-    case 'ArrowRight':
-      col = Math.min(index + 1, last)
-      break
-    case 'ArrowLeft':
-      col = Math.max(index - 1, 0)
-      break
-    case 'ArrowDown':
-      row = Math.min(position + 1, rowIndices.length - 1)
-      break
-    case 'ArrowUp':
-      row = Math.max(position - 1, 0)
-      break
-    case 'PageDown':
-      row = Math.min(position + rowsInView(cell.parentElement), rowIndices.length - 1)
-      break
-    case 'PageUp':
-      row = Math.max(position - rowsInView(cell.parentElement), 0)
-      break
-    case 'Home':
-      col = 0
-      if (ctrl) row = 0
-      break
-    case 'End':
-      col = last
-      if (ctrl) row = rowIndices.length - 1
-      break
-    case 'Enter':
-    case 'F2': {
-      const inner = getFocusable(cell)[0]
-      if (!inner) return emitCellKeydown(event, entries[rowIndices[position]!]!.row, index)
-      event.preventDefault()
-      inner.focus()
-      return
-    }
-    default:
-      return emitCellKeydown(event, entries[rowIndices[position]!]!.row, index)
-  }
-  event.preventDefault()
-  if (row !== position || col !== index) void focusCell(rowIndices[row]!, col)
+  const loaded = props.cellNavigation && !cells && loadedCellNavigation()
+  if (loaded) startCells(loaded)
+  if (cells) cells.placeStop()
+  else if (props.cellNavigation) void loadCellNavigation().then(placeStop)
 }
 
 // Cells count the select and expand cells first; the rest follow the column order.
@@ -1577,8 +1446,8 @@ defineSlots<{
 const root = useTemplateRef<HTMLElement>('root')
 // Delegated, so a cell needs no listeners of its own.
 useListeners(root, {
-  keydown: (event: KeyboardEvent) => props.cellNavigation && onCellKeydown(event),
-  focusin: (event: FocusEvent) => props.cellNavigation && onCellFocusin(event),
+  keydown: (event: KeyboardEvent) => cells?.onKeydown(event),
+  focusin: (event: FocusEvent) => cells?.onFocusin(event),
 })
 
 defineExpose({

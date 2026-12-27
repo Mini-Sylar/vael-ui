@@ -72,7 +72,7 @@ import {
   motionStyleKey,
   useMotionStyle,
 } from '../../motion/context'
-import { holdMotionStyle } from '../../motion/styleHolder'
+import { holdMotionStyle } from '../../motion/holdStyle'
 import { useRootScope } from '../../composables/ownerScope'
 import { holdColorFades, holdColorFadesOnSystemSwitch } from '../../composables/colorFades'
 import { watchRendered } from '../../composables/watchRendered'
