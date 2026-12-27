@@ -1,5 +1,6 @@
 {
   "nav": {
+    "skip": "Skip to content",
     "gettingStarted": "Getting started",
     "guides": "Guides",
     "motionSystem": "Motion system",
@@ -2177,6 +2178,7 @@
       "actions": "Save what people change on a screen, with a toast that offers Undo.",
       "components": "Let the model place your own components on screens.",
       "chat": "Show screens in a chat: older ones folded, any one expandable to full screen.",
+      "charts": "Ask for a chart or a schedule and the model draws it.",
       "api": "Every option of defineCatalog and AgentScreen.",
       "how": "What vael-agent checks, how it renders a component and what it leaves out."
     },
@@ -2466,6 +2468,13 @@
     "tourTitle": "The guide",
     "card": {
       "types": "Columns, groups, stacks, bars across, lines, areas, pies and donuts.",
+      "points": "Scatter plots, bubbles, heatmaps and hexbins.",
+      "distributions": "Histograms, box plots, violins, ridgelines and density.",
+      "ranges": "Waterfalls, candlesticks, ranges and the gap between two series.",
+      "radial": "Radars, radial bars, roses and gauges.",
+      "hierarchies": "Treemaps, sunbursts, waffles and funnels.",
+      "flows": "Sankeys, networks and maps.",
+      "interaction": "Clicks on a mark, and a chart linked to a list.",
       "data": "Rows, series names and colours, and formatting values.",
       "tooltip": "The default tooltip, your own content, and the keyboard.",
       "style": "Brand colour, series colours, parts and the theme.",

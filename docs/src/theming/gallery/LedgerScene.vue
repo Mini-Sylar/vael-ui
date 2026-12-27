@@ -18,7 +18,7 @@
         </div>
       </aside>
 
-      <main ref="page" class="page">
+      <div ref="page" class="page">
         <ScrollArea class="scroll" aria-label="Payments">
           <div class="content">
             <header class="masthead">
@@ -109,7 +109,7 @@
             <Button @click="close()">Send invoice</Button>
           </template>
         </Dialog>
-      </main>
+      </div>
     </div>
   </div>
 </template>

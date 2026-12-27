@@ -349,6 +349,7 @@
     "link": "Link zu"
   },
   "nav": {
+    "skip": "Zum Inhalt springen",
     "animationIntegrationGuide": "Bewegung anpassen",
     "components": "Komponenten",
     "gettingStarted": "Erste Schritte",
@@ -2177,6 +2178,7 @@
       "actions": "Speichern Sie Änderungen, die Nutzer auf einer Oberfläche vornehmen, mit einem Toast, der Undo anbietet.",
       "components": "Lassen Sie das Modell Ihre eigenen Komponenten auf Oberflächen platzieren.",
       "chat": "Zeigen Sie Oberflächen in einem Chat: ältere eingeklappt, jede auf Vollbild erweiterbar.",
+      "charts": "Frag nach einem Diagramm oder Zeitplan, und das Modell zeichnet es.",
       "api": "Jede Option von defineCatalog und AgentScreen.",
       "how": "Was vael-agent prüft, wie es eine Komponente rendert und was es auslässt."
     },
@@ -2419,6 +2421,13 @@
     "tourTitle": "Die Anleitung",
     "card": {
       "types": "Säulen, Gruppen, Stapel, waagerechte Balken, Linien, Flächen, Kreise und Ringe.",
+      "points": "Streudiagramme, Blasen, Heatmaps und Hexbins.",
+      "distributions": "Histogramme, Boxplots, Violinen, Ridgelines und Dichte.",
+      "ranges": "Wasserfälle, Kerzen, Spannen und der Abstand zwischen zwei Reihen.",
+      "radial": "Radare, radiale Balken, Rosen und Messanzeigen.",
+      "hierarchies": "Treemaps, Sunbursts, Waffeln und Trichter.",
+      "flows": "Sankey-Diagramme, Netzwerke und Karten.",
+      "interaction": "Klicks auf eine Markierung und ein Diagramm, das mit einer Liste verknüpft ist.",
       "data": "Zeilen, Reihennamen und -farben sowie das Formatieren von Werten.",
       "tooltip": "Der Standard-Tooltip, eigene Inhalte und die Tastatur.",
       "style": "Markenfarbe, Reihenfarben, Teile und das Theme.",

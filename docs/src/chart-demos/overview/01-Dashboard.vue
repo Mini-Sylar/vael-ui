@@ -2,11 +2,11 @@
   <div class="dash">
     <SelectButton v-model="range" :items="ranges" :allow-empty="false" aria-label="Range" />
     <div class="dash-stats">
-      <Card class="dash-stat">
+      <Card :ui="{ body: 'dash-stat' }">
         <span>Nights booked</span>
         <AnimatedNumber :value="totalNights" />
       </Card>
-      <Card class="dash-stat">
+      <Card :ui="{ body: 'dash-stat' }">
         <span>Revenue</span>
         <AnimatedNumber
           :value="totalRevenue"
@@ -98,15 +98,15 @@ const usd = new Intl.NumberFormat('en', { style: 'currency', currency: 'USD', no
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
   gap: 0.75rem;
 }
-.dash-stat {
+:deep(.dash-stat) {
   display: grid;
   gap: 0.25rem;
 }
-.dash-stat > span {
+:deep(.dash-stat) > span:first-child {
   color: var(--ui-text-muted);
   font-size: 0.8125rem;
 }
-.dash-stat :deep(.ui-animated-number) {
+:deep(.dash-stat .ui-animated-number) {
   font-size: 1.5rem;
   font-weight: 600;
 }

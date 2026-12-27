@@ -35,7 +35,7 @@
         </ul>
       </aside>
 
-      <main class="desk">
+      <div class="desk">
         <article class="paper" :aria-label="current.title">
           <header class="paper-head">
             <time>{{ current.when }}</time>
@@ -85,7 +85,7 @@
             <span>Volume</span>
           </div>
         </section>
-      </main>
+      </div>
     </div>
   </div>
 </template>

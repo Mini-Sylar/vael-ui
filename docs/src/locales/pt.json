@@ -356,6 +356,7 @@
     "link": "Link para"
   },
   "nav": {
+    "skip": "Ir para o conteúdo",
     "animationIntegrationGuide": "Personalizar o movimento",
     "components": "Componentes",
     "gettingStarted": "Primeiros passos",
@@ -2177,6 +2178,7 @@
       "actions": "Salve as alterações que as pessoas fazem em uma tela, com um toast que oferece Undo.",
       "components": "Deixe o modelo colocar seus próprios componentes nas telas.",
       "chat": "Mostre telas em um chat: as mais antigas recolhidas, e qualquer uma expansível para tela cheia.",
+      "charts": "Peça um gráfico ou um cronograma e o modelo o desenha.",
       "api": "Cada opção de defineCatalog e AgentScreen.",
       "how": "O que o vael-agent verifica, como ele renderiza um componente e o que ele deixa de fora."
     },
@@ -2419,6 +2421,13 @@
     "tourTitle": "O guia",
     "card": {
       "types": "Colunas, grupos, pilhas, barras horizontais, linhas, áreas, pizzas e roscas.",
+      "points": "Dispersão, bolhas, mapas de calor e hexágonos.",
+      "distributions": "Histogramas, diagramas de caixa, violinos, cristas e densidade.",
+      "ranges": "Cascatas, velas, intervalos e a diferença entre duas séries.",
+      "radial": "Radares, barras radiais, rosas e medidores.",
+      "hierarchies": "Treemaps, sunbursts, waffles e funis.",
+      "flows": "Diagramas de Sankey, redes e mapas.",
+      "interaction": "Cliques em uma marca, e um gráfico ligado a uma lista.",
       "data": "Linhas, nomes e cores das séries, e formatação de valores.",
       "tooltip": "A tooltip padrão, seu próprio conteúdo e o teclado.",
       "style": "Cor da marca, cores das séries, partes e o tema.",

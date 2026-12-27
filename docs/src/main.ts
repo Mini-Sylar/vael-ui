@@ -7,12 +7,14 @@ import './prose.css'
 import App from './App.vue'
 import { canonicalDocsName, routerOptions } from './router'
 import { i18n } from './i18n'
+import { loadComponentData } from './componentData'
+import { setVaporHost } from './vapor'
 import { adoptPrerendered } from './composables/highlightInline'
 
 export const createApp = ViteSSG(
   App,
   routerOptions,
-  async ({ app, router }) => {
+  ({ app, router }) => {
     app.use(i18n).directive('tooltip', vTooltip)
     // The Forms demos' errors come from the docs' own locales (formKit), in the language you read.
     app.use(formPlugin, { i18n: i18n.global })
@@ -33,13 +35,15 @@ export const createApp = ViteSSG(
           : guard,
       )
     router.beforeEach(canonicalDocsName)
-    // vaporInteropPlugin only exists in Vue's browser build — vue/server-renderer
-    // has no VDOM/Vapor interop concept (there's no live DOM to bridge into during
-    // SSG), so this import must stay dynamic and client-gated or the SSR build's
-    // module resolution fails outright looking for a nonexistent named export.
+    // A component's page opens with its data, asked for alongside the page's own code.
+    router.beforeEach((to) => {
+      if (to.name === 'component') loadComponentData(to.params.name as string).catch(() => {})
+    })
+    router.beforeResolve(async (to) => {
+      if (to.name === 'component') await loadComponentData(to.params.name as string)
+    })
     if (!import.meta.env.SSR) {
-      const { vaporInteropPlugin } = await import('vue')
-      app.use(vaporInteropPlugin)
+      setVaporHost(app)
       // The prerendered page is already highlighted: the app reuses it instead of loading the highlighter.
       adoptPrerendered(document)
       // Route components are lazy-loaded (`() => import('./pages/X.vue')`) by
@@ -48,10 +52,15 @@ export const createApp = ViteSSG(
       // the import 404s, the promise rejects, and client-side navigation just
       // does nothing with no visible error. A full reload picks up the new
       // build instead of leaving the tab stuck on stale JS.
+      // Safari fails a page's pending imports as you leave it: reloading then would cancel the leaving.
+      let leaving = false
+      window.addEventListener('beforeunload', () => (leaving = true))
+      window.addEventListener('pageshow', () => (leaving = false))
       window.addEventListener('vite:preloadError', () => {
-        window.location.reload()
+        if (!leaving) window.location.reload()
       })
       router.onError((error, to) => {
+        if (leaving) return
         if (/dynamically imported module|Importing a module script failed/.test(error.message)) {
           window.location.href = to.fullPath
         }

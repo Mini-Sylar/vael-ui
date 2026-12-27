@@ -718,10 +718,9 @@ import PlaygroundMotion from './PlaygroundMotion.vue'
 import { freshMotionTab, motionFromTab } from './PlaygroundMotion.vue'
 import type { MotionTabState } from './PlaygroundMotion.vue'
 import RichText from '../components/RichText.vue'
-import motionMeta from '../generated/motion-meta.json'
 import type { MotionInfo } from '../components/MotionTable.vue'
 import { inferControl, defaultControlValue, type PlaygroundControl } from './inferControl'
-import componentMeta from '../generated/component-meta.json'
+import { componentData } from '../componentData'
 import type { ComponentMetaEntry } from '../types'
 import { defaultVariant } from '../preferences'
 import { docsSettingsKey } from '../docsSettings'
@@ -729,7 +728,7 @@ import { useVaporComponents } from '../composables/useVaporComponents'
 
 const props = defineProps<{ name: string }>()
 
-const meta = computed(() => (componentMeta as Record<string, ComponentMetaEntry>)[props.name])
+const meta = computed(() => componentData(props.name)?.meta[props.name])
 
 const vaelUiVapor = useVaporComponents()
 const vaelUi = VaelUi as unknown as Record<string, Component | undefined>
@@ -934,7 +933,7 @@ const SPEED_DIAL_PLACEHOLDER_ITEMS = [
 
 // Matches activeComponent's own variant — a child rendered from the other build wasn't reliable (e.g. Radio/RadioGroup mismatched under Vapor).
 function resolveVariant(name: string): Component | undefined {
-  return defaultVariant.value === 'vapor' ? vaelUiVapor.value[name] : vaelUi[name]
+  return defaultVariant.value === 'vapor' ? (vaelUiVapor.value[name] ?? vaelUi[name]) : vaelUi[name]
 }
 const columnComponent = computed(() => resolveVariant('Column'))
 const accordionItemComponent = computed(() => resolveVariant('AccordionItem'))
@@ -1632,7 +1631,7 @@ const previewLabel = computed(() => {
 })
 
 // The Motion tab: a look for the `motion` prop, written into the preview and the snippet.
-const motionInfo = computed(() => (motionMeta as Record<string, MotionInfo>)[props.name])
+const motionInfo = computed(() => componentData(props.name)?.motion)
 const inspector = shallowRef<'props' | 'motion'>('props')
 const freshMotion = () => freshMotionTab(motionInfo.value)
 // Deep: the panel edits its fields in place.

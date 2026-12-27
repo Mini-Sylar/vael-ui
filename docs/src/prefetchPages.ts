@@ -2,6 +2,7 @@
 // the links on screen once the browser is idle, and any page as its link is hovered, focused or
 // pressed. Data saver keeps only the last.
 import type { Router } from 'vue-router'
+import { loadComponentData } from './componentData'
 
 type Loader = () => Promise<unknown>
 
@@ -12,9 +13,13 @@ type Loader = () => Promise<unknown>
 export function prefetchPages(router: Router) {
   const loaded = new Set<Loader>()
   // A page's lazy component: the route's loader, called once (many links share one page).
-  const load = (href: string | null) => {
+  const load = (href: string | null, wanted = false) => {
     if (!href?.startsWith('/') || href.startsWith('//')) return
-    for (const record of router.resolve(href).matched)
+    const to = router.resolve(href)
+    // The sidebar lists every component: only the one you point at loads its own data.
+    if (wanted && to.name === 'component')
+      loadComponentData(to.params.name as string).catch(() => {})
+    for (const record of to.matched)
       for (const view of Object.values(record.components ?? {}))
         if (typeof view === 'function' && !loaded.has(view as Loader)) {
           loaded.add(view as Loader)
@@ -24,7 +29,7 @@ export function prefetchPages(router: Router) {
   const linkOf = (target: EventTarget | null) =>
     target instanceof Element ? (target.closest('a[href]')?.getAttribute('href') ?? null) : null
   for (const type of ['pointerover', 'focusin', 'pointerdown'] as const)
-    document.addEventListener(type, (event) => load(linkOf(event.target)), { passive: true })
+    document.addEventListener(type, (event) => load(linkOf(event.target), true), { passive: true })
 
   const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
     ?.saveData

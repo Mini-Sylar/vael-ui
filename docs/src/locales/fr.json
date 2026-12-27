@@ -1,5 +1,6 @@
 {
   "nav": {
+    "skip": "Aller au contenu",
     "gettingStarted": "Démarrage",
     "guides": "Guides",
     "motionSystem": "Système d'animation",
@@ -2177,6 +2178,7 @@
       "actions": "Enregistrez ce que les gens modifient sur un écran, avec un toast qui propose Undo.",
       "components": "Laissez le modèle placer vos propres composants sur les écrans.",
       "chat": "Affichez des écrans dans un chat : les plus anciens repliés, chacun pouvant s’agrandir en plein écran.",
+      "charts": "Demandez un graphique ou un planning, et le modèle le dessine.",
       "api": "Chaque option de defineCatalog et de AgentScreen.",
       "how": "Ce que vael-agent vérifie, comment il affiche un composant et ce qu’il exclut."
     },
@@ -2419,6 +2421,13 @@
     "tourTitle": "Le guide",
     "card": {
       "types": "Colonnes, groupes, piles, barres horizontales, lignes, aires, secteurs et anneaux.",
+      "points": "Nuages de points, bulles, cartes de chaleur et hexagones.",
+      "distributions": "Histogrammes, boîtes à moustaches, violons, crêtes et densité.",
+      "ranges": "Cascades, chandeliers, plages et écart entre deux séries.",
+      "radial": "Radars, barres radiales, roses et jauges.",
+      "hierarchies": "Treemaps, sunbursts, gaufres et entonnoirs.",
+      "flows": "Diagrammes de Sankey, réseaux et cartes.",
+      "interaction": "Clics sur une marque, et un graphique lié à une liste.",
       "data": "Lignes, noms et couleurs des séries, et mise en forme des valeurs.",
       "tooltip": "L’infobulle par défaut, votre propre contenu et le clavier.",
       "style": "Couleur de marque, couleurs des séries, parties et thème.",

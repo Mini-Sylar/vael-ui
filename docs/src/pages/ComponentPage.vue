@@ -70,10 +70,7 @@
 
       <section id="playground" class="section">
         <h2>{{ t('component.playground') }}</h2>
-        <ConfigProviderPlayground v-if="name === 'ConfigProvider'" />
-        <ToasterPlayground v-else-if="name === 'Toaster'" />
-        <TimelinePlayground v-else-if="name === 'Timeline'" />
-        <ChartPlayground v-else-if="name === 'Chart'" />
+        <component :is="data.playground" v-if="data?.playground" />
         <PropsPlayground v-else :name="name" />
       </section>
 
@@ -215,74 +212,24 @@ import { RouterLink, useRoute } from 'vue-router'
 import { Card, SelectButton } from 'vael-ui'
 import { PhArrowRight, PhChartBar, PhTextbox } from '@phosphor-icons/vue'
 import { layoutNext } from '../layoutNext'
-import componentMeta from '../generated/component-meta.json'
-import demoManifest from '../generated/demo-manifest.json'
+import { componentData, type ComponentExample } from '../componentData'
+import { RELATED } from '../componentPieces'
 import DemoFrame from '../components/DemoFrame.vue'
 import MetaTable from '../components/MetaTable.vue'
 import MotionTable from '../components/MotionTable.vue'
 import A11ySection from '../components/A11ySection.vue'
-import { a11yContent } from '../a11yContent'
-import type { MotionInfo } from '../components/MotionTable.vue'
-import motionMeta from '../generated/motion-meta.json'
 import CodeBlock from '../components/CodeBlock.vue'
 import RichText from '../components/RichText.vue'
 import DocsPager from '../components/DocsPager.vue'
 import OnThisPage from '../components/OnThisPage.vue'
 import PropsPlayground from '../playground/PropsPlayground.vue'
-import ConfigProviderPlayground from '../playground/ConfigProviderPlayground.vue'
-import ToasterPlayground from '../playground/ToasterPlayground.vue'
-import TimelinePlayground from '../playground/TimelinePlayground.vue'
-import ChartPlayground from '../playground/ChartPlayground.vue'
-import type { ComponentMetaEntry, DemoManifestEntry } from '../types'
 import { categoryOf } from '../taxonomy'
 import { importCode } from '../importCode'
-import { pairedComposables } from '../pairedComposables'
 import { pairedComponentOf } from '../composablesTaxonomy'
 import { defaultVariant } from '../preferences'
+import { withVapor } from '../vapor'
 import { useBreadcrumbSchema } from '../composables/useBreadcrumbSchema'
 import type { DemoExample } from '../components/DemoFrame.vue'
-
-// `**` (not `*`) because a migrated component's examples live one directory
-// deeper — `vdom-demos/Sortable/DragToReorder.vue` — while a not-yet-migrated
-// one is still flat — `vdom-demos/TreeDemo.vue`. Both match either way.
-const vdomModules = import.meta.glob<{ default: Component }>('../generated/vdom-demos/**/*.vue')
-const vaporModules = import.meta.glob<{ default: Component }>('../generated/vapor-demos/**/*.vue')
-// A showpiece's twin, made with vael-ui's own motion: same folder, same number.
-const parityModules = import.meta.glob<{ default: Component }>('../motion-parity/**/*.vue')
-const paritySources = import.meta.glob<string>('../motion-parity/**/*.vue', {
-  query: '?raw',
-  import: 'default',
-})
-async function parityOf(id: string): Promise<DemoExample | undefined> {
-  const [folder, file] = id.split('/') as [string, string]
-  const prefix = file.match(/^\d+-/)?.[0] ?? ''
-  const path = Object.keys(parityModules).find((each) =>
-    each.startsWith(`../motion-parity/${folder}/${prefix}`),
-  )
-  if (!path) return undefined
-  let component = vdomComponentCache.get(path)
-  if (!component) {
-    component = defineAsyncComponent(parityModules[path]!)
-    vdomComponentCache.set(path, component)
-  }
-  return {
-    id: `${folder}/${file}-vael-ui`,
-    title: '',
-    vdomComponent: component,
-    vaporComponent: null,
-    vdomCode: stripDemoProse(await paritySources[path]!()),
-    vaporCode: '',
-  }
-}
-
-const vdomSources = import.meta.glob('../generated/vdom-demos/**/*.vue', {
-  query: '?raw',
-  import: 'default',
-})
-const vaporSources = import.meta.glob('../generated/vapor-demos/**/*.vue', {
-  query: '?raw',
-  import: 'default',
-})
 
 const { t, te } = useI18n()
 
@@ -334,30 +281,22 @@ const note = computed(() => {
   if (!PAGE_NOTE_COMPONENTS.includes(name.value)) return null
   return t(`pageNotes.${name.value}`)
 })
-const typedMeta = componentMeta as Record<string, ComponentMetaEntry>
-const motionInfo = computed(() => (motionMeta as Record<string, MotionInfo>)[name.value])
-const a11yInfo = computed(() => a11yContent[name.value])
-const meta = computed(() => typedMeta[name.value])
+const data = computed(() => componentData(name.value))
+const motionInfo = computed(() => data.value?.motion)
+const a11yInfo = computed(() => data.value?.a11y)
+const meta = computed(() => data.value?.meta[name.value])
 
-// Sub-components that only render inside a specific parent (Column needs
-// DataTable, AccordionItem needs Accordion) are documented here instead of
-// getting their own sidebar entry and a page that can't show anything live.
-const RELATED: Record<string, string[]> = {
-  DataTable: ['Column'],
-  Accordion: ['AccordionItem'],
-  Breadcrumb: ['BreadcrumbItem', 'BreadcrumbSeparator'],
-}
 const relatedComponents = computed(() =>
-  (RELATED[name.value] ?? []).map((n) => ({
+  (data.value ? (RELATED[name.value] ?? []) : []).map((n) => ({
     name: n,
     description: describe(n),
-    meta: typedMeta[n],
+    meta: data.value!.meta[n]!,
   })),
 )
 // The headless composable behind this component, documented here rather than
 // as a separate composables page.
 const pairedSections = computed(() =>
-  (pairedComposables[name.value] ?? []).map((paired) => ({
+  (data.value?.paired ?? []).map((paired) => ({
     ...paired,
     id: `composable-${paired.name.replace(/[^\w]+/g, '-')}`,
     installCode: `import { ${(paired.installNames ?? [paired.name]).join(', ')} } from 'vael-ui'`,
@@ -365,9 +304,6 @@ const pairedSections = computed(() =>
       ? ('vue' as const)
       : ('typescript' as const),
   })),
-)
-const manifestEntry = computed(
-  () => (demoManifest as Record<string, DemoManifestEntry>)[name.value],
 )
 const installCode = computed(() => {
   const pkg = defaultVariant.value === 'vapor' ? 'vael-ui/vapor' : 'vael-ui'
@@ -377,8 +313,12 @@ const installCode = computed(() => {
 // Cached per example id (already a unique path, e.g. "Sortable/DragToReorder"
 // or "TreeDemo" for a not-yet-migrated component) so a revisit reuses
 // the already-resolved async component instead of a fresh loading gap.
-const vdomComponentCache = new Map<string, Component>()
-const vaporComponentCache = new Map<string, Component>()
+const cache = new Map<string, Component>()
+function cached(id: string, load: () => Promise<{ default: Component }>): Component {
+  let component = cache.get(id)
+  if (!component) cache.set(id, (component = defineAsyncComponent(load)))
+  return component
+}
 
 // Demo files carry their own explanatory prose/headings for this site's Examples section, neither
 // of which is something a reader copying the code snippet wants — strip them from the shown source.
@@ -387,6 +327,21 @@ function stripDemoProse(source: string): string {
     .replace(/[ \t]*<p class="note">[\s\S]*?<\/p>\n?/g, '')
     .replace(/[ \t]*<h[23]>[\s\S]*?<\/h[23]>\n?/g, '')
     .replace(/\n{3,}/g, '\n\n')
+}
+
+const codeOf = async (source?: () => Promise<string>) =>
+  source ? stripDemoProse(await source()) : ''
+
+async function twinOf({ id, twin }: ComponentExample): Promise<DemoExample | undefined> {
+  if (!twin) return undefined
+  return {
+    id: `${id}-vael-ui`,
+    title: '',
+    vdomComponent: cached(`twin:${id}`, twin.component),
+    vaporComponent: null,
+    vdomCode: await codeOf(twin.source),
+    vaporCode: '',
+  }
 }
 
 const isShowpiece = (title: string) => /^extreme\b/i.test(title)
@@ -400,64 +355,40 @@ const recipeKey = (id: string) =>
 
 const examples = shallowRef<DemoExample[]>([])
 watchEffect(async (onCleanup) => {
-  const manifestExamples = manifestEntry.value?.examples ?? []
+  const entries = data.value?.examples ?? []
   // A newer component's examples may resolve after an older one's; only the
   // latest run may write. Without this, a slow load can overwrite the page
   // you navigated to with the one you left.
   let stale = false
   onCleanup(() => (stale = true))
   const loaded = await Promise.all(
-    manifestExamples.map(async (entry) => {
-      const vdomLoader = vdomModules[`../generated/vdom-demos/${entry.id}.vue`]
-      const vaporLoader = entry.vaporEligible
-        ? vaporModules[`../generated/vapor-demos/${entry.id}.vue`]
-        : undefined
-
-      let vdomComponent = vdomComponentCache.get(entry.id) ?? null
-      if (!vdomComponent && vdomLoader) {
-        vdomComponent = defineAsyncComponent(vdomLoader)
-        vdomComponentCache.set(entry.id, vdomComponent)
-      }
-      let vaporComponent = vaporComponentCache.get(entry.id) ?? null
-      if (!vaporComponent && vaporLoader) {
-        vaporComponent = defineAsyncComponent(vaporLoader)
-        vaporComponentCache.set(entry.id, vaporComponent)
-      }
-
-      const vdomSourceLoader = vdomSources[`../generated/vdom-demos/${entry.id}.vue`]
-      const vaporSourceLoader = entry.vaporEligible
-        ? vaporSources[`../generated/vapor-demos/${entry.id}.vue`]
-        : undefined
-      const vdomCode = vdomSourceLoader ? stripDemoProse((await vdomSourceLoader()) as string) : ''
-      const vaporCode = vaporSourceLoader
-        ? stripDemoProse((await vaporSourceLoader()) as string)
-        : ''
+    entries.map(async (entry) => {
+      const vdomComponent = cached(entry.id, entry.vdom)
+      const { vapor, vaporSource } = entry
+      const vaporComponent = vapor ? cached(`vapor:${entry.id}`, () => withVapor(vapor)) : null
+      const [vdomCode, vaporCode, files, twin] = await Promise.all([
+        codeOf(entry.vdomSource),
+        codeOf(vaporSource),
+        Promise.all(
+          entry.parts.map(async (part) => ({
+            name: `${part.name}.vue`,
+            vdomCode: await codeOf(part.vdomSource),
+            vaporCode: await codeOf(part.vaporSource),
+          })),
+        ),
+        twinOf(entry),
+      ])
 
       // The showpieces close the examples, without the label that marked them, each beside its
       // twin on vael-ui's own motion.
       const highlight = isShowpiece(entry.title)
       const file = entry.id.split('/').pop()!
-      const folder = entry.id.split('/').slice(0, -1).join('/')
-      const files = await Promise.all(
-        (entry.files ?? []).map(async (name) => {
-          const path = `${folder ? `${folder}/` : ''}${name}.vue`
-          const vdom = vdomSources[`../generated/vdom-demos/${path}`]
-          const vapor = entry.vaporEligible
-            ? vaporSources[`../generated/vapor-demos/${path}`]
-            : undefined
-          return {
-            name: `${name}.vue`,
-            vdomCode: vdom ? stripDemoProse((await vdom()) as string) : '',
-            vaporCode: vapor ? stripDemoProse((await vapor()) as string) : '',
-          }
-        }),
-      )
       return {
         id: entry.id,
         title: highlight ? showpieceTitle(entry.title) : entry.title,
         highlight,
         engine: /gsap/i.test(file) ? 'GSAP' : /motionv/i.test(file) ? 'motion' : undefined,
-        twin: highlight ? await parityOf(entry.id) : undefined,
+        twin,
         vdomComponent,
         vaporComponent,
         vdomCode,
@@ -482,7 +413,7 @@ const shownExamples = computed(() =>
 // The examples' links come from the manifest, not the loaded demos, so the table of contents is
 // whole in the prerendered page and on the first render instead of growing once they load.
 const exampleLinks = computed(() => {
-  const entries = (manifestEntry.value?.examples ?? []).map((entry) => {
+  const entries = (data.value?.examples ?? []).map((entry) => {
     const key = recipeKey(entry.id)
     const highlight = isShowpiece(entry.title)
     return {

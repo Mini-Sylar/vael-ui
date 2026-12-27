@@ -9,6 +9,7 @@
     <!-- A page that is only a preview inside another (the theme builder's) gets no site around it. -->
     <RouterView v-if="bare" />
     <div v-else class="app-shell" :style="accent ? { '--docs-accent': accent } : undefined">
+      <a href="#content" class="skip-link" @click.prevent="focusPage">{{ t('nav.skip') }}</a>
       <header class="app-header">
         <RouterLink to="/" class="brand">
           <Logo :size="22" class="brand-logo" />
@@ -172,7 +173,7 @@
       </header>
       <div class="app-body" :class="{ 'app-body--editor': route.name === 'theming-builder' }">
         <Sidebar v-model:mobile-open="mobileNavOpen" />
-        <main class="app-content">
+        <main id="content" ref="content" class="app-content">
           <!-- A faint dither at the top of the page, feathering out; still, so it costs one draw. -->
           <div v-if="pageDither" class="page-dither" aria-hidden="true">
             <DitherBackground still />
@@ -186,7 +187,7 @@
               name="page"
               mode="out-in"
               @before-enter="pageEntered"
-              @after-enter="rescanLinks()"
+              @after-enter="onPageEntered"
             >
               <component :is="Component" />
             </Transition>
@@ -363,6 +364,7 @@ import {
   shallowRef,
   watch,
   h,
+  useTemplateRef,
 } from 'vue'
 import type { Component } from 'vue'
 import { useLensSwitch } from './composables/useLensSwitch'
@@ -482,6 +484,20 @@ const router = useRouter()
 // Pages behind the links on screen load while idle, so navigating doesn't wait on the network.
 let rescanLinks = () => {}
 onMounted(() => (rescanLinks = prefetchPages(router)))
+
+// The skip link goes to the page's heading. A page that replaced the link you pressed does too:
+// focus would be left on nothing, and Tab would start over from the header.
+const content = useTemplateRef('content')
+function focusPage() {
+  const heading = content.value?.querySelector<HTMLElement>('h1')
+  if (!heading) return
+  heading.tabIndex = -1
+  heading.focus()
+}
+function onPageEntered() {
+  rescanLinks()
+  if (!route.hash && document.activeElement === document.body) focusPage()
+}
 
 const hostsMounted = shallowRef(false)
 onMounted(() => (hostsMounted.value = true))
@@ -1044,6 +1060,27 @@ const theme = computed<UiTheme>(() => {
     background: var(--ui-surface);
     backdrop-filter: none;
   }
+}
+
+/* Off the top until the first Tab reaches it. */
+.skip-link {
+  position: fixed;
+  inset-block-start: 0.5rem;
+  inset-inline-start: 0.5rem;
+  z-index: 100;
+  padding: 0.5rem 0.875rem;
+  border-radius: var(--ui-radius);
+  background: var(--ui-text);
+  color: var(--ui-surface);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+.skip-link:not(:focus) {
+  transform: translateY(-200%);
+}
+.app-content :deep(h1:focus) {
+  outline: none;
 }
 
 .brand {

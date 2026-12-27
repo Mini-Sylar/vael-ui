@@ -71,7 +71,7 @@
         </ul>
       </nav>
 
-      <main ref="page" class="sheet">
+      <div ref="page" class="sheet">
         <div class="toolbar">
           <Checkbox
             :model-value="allPicked"
@@ -194,7 +194,7 @@
             <Switch v-model="compact" label="Compact rows" />
           </div>
         </Dialog>
-      </main>
+      </div>
 
       <aside class="rail" aria-label="Side apps">
         <Button

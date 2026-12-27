@@ -1,21 +1,25 @@
-import { shallowRef, type Component } from 'vue'
+import { shallowRef, watch, type Component } from 'vue'
+import { defaultVariant } from '../preferences'
+import { withVapor } from '../vapor'
 
-// `vael-ui/vapor` has no SSR entry point at all (Vue 3.6's Vapor mode has no
-// server renderer, by design) — importing it eagerly crashes vite-ssg's
-// prerender pass the moment the module loads, regardless of whether the
-// Vapor variant ever actually renders. Deferred to a client-only dynamic
-// import instead; `defaultVariant` defaults to 'vdom' with no persisted
-// preference yet at SSR/first paint, so the empty map here never gets read
-// before real data arrives.
-let cache: Promise<Record<string, Component>> | null = null
+const components = shallowRef<Record<string, Component>>({})
+let load: Promise<void> | undefined
 
+/**
+ * `vael-ui/vapor` by component name, loaded the first time Vapor is picked. Empty until then, and on
+ * the server, which has no Vapor renderer: the preview shows the regular component meanwhile.
+ */
 export function useVaporComponents() {
-  const components = shallowRef<Record<string, Component>>({})
-
-  if (!import.meta.env.SSR) {
-    cache ??= import('vael-ui/vapor').then((mod) => mod as unknown as Record<string, Component>)
-    cache.then((mod) => (components.value = mod))
-  }
-
+  if (!import.meta.env.SSR)
+    watch(
+      defaultVariant,
+      (variant) => {
+        if (variant !== 'vapor') return
+        load ??= withVapor(() => import('vael-ui/vapor')).then((mod) => {
+          components.value = mod as unknown as Record<string, Component>
+        })
+      },
+      { immediate: true },
+    )
   return components
 }

@@ -46,7 +46,7 @@
           <Avatar name="Alex Morgan" size="sm" />
         </header>
 
-        <main ref="page" class="page">
+        <div ref="page" class="page">
           <ScrollArea class="scroll" :aria-label="current.label">
             <div class="content"><component :is="current.view" @book="booking = true" /></div>
           </ScrollArea>
@@ -70,7 +70,7 @@
               <Button @click="close()">Book room</Button>
             </template>
           </Dialog>
-        </main>
+        </div>
       </div>
     </div>
   </div>

@@ -204,7 +204,7 @@
         <div class="page">
           <ScrollArea class="scroll" aria-label="Feed">
             <div class="cols">
-              <main class="feed">
+              <div class="feed">
                 <div class="feed-head">
                   <h1>Feed</h1>
                   <Popover open-on-trigger-click align="end" :ui="{ body: 'filter-panel' }">
@@ -549,7 +549,7 @@
                 </Card>
 
                 <Button variant="outline" block :ui="{ root: 'more' }">More</Button>
-              </main>
+              </div>
 
               <aside class="rail" aria-label="Changelog">
                 <Card class="changelog" :ui="changelogUi">
