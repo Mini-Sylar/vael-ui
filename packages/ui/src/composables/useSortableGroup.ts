@@ -20,7 +20,7 @@ import type { SpringHandle } from '../motion/useSpringValue'
 import {
   contentOffset,
   findScrollParent,
-  inSight,
+  sightAlong,
   moveRow,
   scrollIntoReach,
 } from './sortableAutoScroll'
@@ -262,7 +262,8 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
   /** Whether a frozen band is near enough to the window to be seen moving, wherever it scrolled. */
   function ghostSight(axis: SortableAxis): (band: { start: number; size: number }) => boolean {
     const scrolled = contentOffset(ghostScrollEl, axis) - ghostOffsetAtFreeze
-    return ({ start, size }) => inSight(start - scrolled, start - scrolled + size, axis)
+    const inSight = sightAlong(axis)
+    return ({ start, size }) => inSight(start - scrolled, start - scrolled + size)
   }
 
   /** Springs a foreign host's ghost gap closed. Springs are abandoned, not
@@ -587,6 +588,7 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
       const el = dest.getElement(row.value)
       if (el) destValueOf.set(el, row.value)
     }
+    const inSight = sightAlong(destAxis)
     for (const [el, before] of destBefore) {
       if (el === destEl) continue
       const rowValue = destValueOf.get(el)
@@ -595,7 +597,7 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
       const delta = { x: before.x - after.x, y: before.y - after.y }
       if (Math.abs(delta.x) < 0.5 && Math.abs(delta.y) < 0.5) continue
       const [from, to] = [before[destAxis], after[destAxis]]
-      if (!inSight(Math.min(from, to), Math.max(from, to) + leaving, destAxis)) continue
+      if (!inSight(Math.min(from, to), Math.max(from, to) + leaving)) continue
       const carried = destGhostVelocities.get(el) ?? 0
       dest.settle(
         el,

@@ -14,7 +14,7 @@ import {
   autoScrollAt,
   contentOffset,
   findScrollParent,
-  inSight,
+  sightAlong,
   moveRow,
   recordScrollReach,
   visibleExtent,
@@ -797,9 +797,10 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     const instant = !animate || reducedMotion()
     const shifts = resolveRowShifts(bands, insertionIndex, shiftUnit())
     const scrolled = scrollShift()
+    const inSight = sightAlong(axis())
     for (const { value: row, start, size } of bands) {
       const shift = shifts.get(row) ?? 0
-      const near = inSight(start - scrolled, start - scrolled + size, axis())
+      const near = inSight(start - scrolled, start - scrolled + size)
       // Out of sight and in place already: nothing to move.
       if (near || shift !== 0 || springs.has(row)) moveRow(springFor(row), shift, instant || !near)
     }
@@ -883,8 +884,9 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     // The settler takes the rows' shifts over from where they are; only the bookkeeping resets now.
     const scrolled = scrollShift()
     const near = new Set<string | number>()
+    const inSight = sightAlong(axis())
     for (const { value: row, start, size } of bands)
-      if (inSight(start - scrolled, start - scrolled + size, axis())) near.add(row)
+      if (inSight(start - scrolled, start - scrolled + size)) near.add(row)
     for (const [rowValue, spring] of springs) {
       const rowEl = options.getElement(rowValue)
       if (rowEl && rowEl !== el && !near.has(rowValue)) rowEl.style.translate = ''
@@ -915,6 +917,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     if (reducedMotion() || grid) return
     // Every row read first, then every spring moved: one layout, not one per row.
     const moved = remaining.map((row) => [row, bandOf(options.getElement(row.value))] as const)
+    const passesSight = passingSight()
     for (const [row, { start, size }] of moved) {
       const delta = before.get(row.value)! - start
       // Out of sight: it is where it belongs already.
@@ -926,9 +929,10 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     }
   }
 
-  /** A row `size` long that goes from `from` to `to` can be seen on the way. */
-  function passesSight(from: number, to: number, size: number): boolean {
-    return inSight(Math.min(from, to), Math.max(from, to) + size, axis())
+  /** Tells whether a row `size` long that goes from `from` to `to` can be seen on the way. */
+  function passingSight(): (from: number, to: number, size: number) => boolean {
+    const inSight = sightAlong(axis())
+    return (from, to, size) => inSight(Math.min(from, to), Math.max(from, to) + size)
   }
 
   /** Every row's on-screen start, before/after the commit — keyed by DOM
@@ -999,6 +1003,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
       const el = options.getElement(row.value)
       if (el) valueOf.set(el, row.value)
     }
+    const passesSight = passingSight()
     for (const [el, beforeTop] of before) {
       if (el === skipEl) continue
       const value = valueOf.get(el)
@@ -1375,7 +1380,8 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
       const event = lastPointerEvent
       // The list showing the gap scrolls too, even with the pointer past its end.
       const lists = [listScrollEl, options.group?.__hostScroller() ?? null]
-      if (autoScrollAt({ x: event.clientX, y: event.clientY }, lists, scrollReach)) {
+      const around = options.group?.__hostContainer() ?? container()
+      if (autoScrollAt({ x: event.clientX, y: event.clientY }, lists, scrollReach, around)) {
         replayingPointer = true
         onPointerMove(event)
         replayingPointer = false
@@ -2122,10 +2128,11 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
         settler.glide(el, rowValue, offset, releaseVelocity, raise),
       watchRows: () => {
         // Every row read first: one layout, not one per row.
+        const inSight = sightAlong(axis())
         const seen = rows().flatMap(({ value }) => {
           const el = options.getElement(value)
           const { start, size } = bandOf(el)
-          return el && inSight(start, start + size, axis()) ? [[el, value] as const] : []
+          return el && inSight(start, start + size) ? [[el, value] as const] : []
         })
         for (const [el, value] of seen) settler.watch(el, value)
       },
