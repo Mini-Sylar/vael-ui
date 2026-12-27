@@ -22,7 +22,7 @@
     "motion-v": "^2.15.0",
     "shiki": "^4.8.2",
     "vael-agent": "^0.0.1",
-    "vael-form": "0.0.9",
+    "vael-form": "0.0.10",
     "vael-ui": "workspace:*",
     "vee-validate": "^4.15.1",
     "vite-ssg": "^29.1.0",

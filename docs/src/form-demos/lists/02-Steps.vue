@@ -56,9 +56,9 @@ const { model, errors, attrs, validate, handleSubmit, submitting } = useForm({
 })
 const { account, profile } = model
 
-// One group at a time: only this step's errors show.
+// One group at a time: only this step's errors show, and the first one takes focus.
 async function next() {
-  if (await validate(steps[step.value]!)) step.value++
+  if (await validate(steps[step.value]!, { focus: true })) step.value++
 }
 </script>
 
