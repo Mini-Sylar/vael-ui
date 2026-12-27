@@ -8,6 +8,7 @@
     ]"
     :style="uiParts.root.style"
     :data-motion="motionOn ? undefined : 'off'"
+    v-bind="served"
   >
     <div
       :class="[
@@ -138,6 +139,7 @@
         <div :key="navLevel" class="ui-calendar-level">
           <div
             v-if="navLevel === 'date'"
+            :key="`date${redraws}`"
             :class="[
               'ui-calendar-panes',
               panes.length < 3 && 'ui-calendar-panes--fill',
@@ -244,7 +246,7 @@
             </div>
           </div>
 
-          <template v-else-if="navLevel === 'month'">
+          <template v-else-if="navLevel === 'month'" :key="`month${redraws}`">
             <BaseTransition v-bind="transitionProps(gridTransition)">
               <div
                 :key="`m${viewDate.getFullYear()}`"
@@ -286,7 +288,7 @@
             </BaseTransition>
           </template>
 
-          <template v-else>
+          <template v-else :key="`year${redraws}`">
             <BaseTransition v-bind="transitionProps(gridTransition)">
               <div
                 :key="`y${yearWindowStart}`"
@@ -354,6 +356,7 @@ export type CalendarView = 'date' | 'month' | 'year'
 <script setup lang="ts">
 import type { ElementAttrs } from '../../attrs'
 import { useModelProp } from '../../composables/useModelProp'
+import { useServerStamp } from '../../composables/useServerStamp'
 import { INNER_CONTROL, inlineKey, prefersReducedMotion } from '../../composables/dom'
 import './Calendar.css'
 import '../shared/indicator.css'
@@ -1347,6 +1350,25 @@ function cellPart(day: Date, month: Date) {
     props.selectionMode === 'range' && joinSide(day) === 'start' && 'ui-calendar-cell--join-start',
   )
 }
+
+// Cells are drawn by class, tab stop and label, so another day, language or time zone redraws the
+// grid. No animation: a new grid's first content just shows.
+const redraws = shallowRef(0)
+const served = useServerStamp(
+  () => rootEl.value,
+  () =>
+    [
+      isoDate(initialAnchor),
+      monthYearFormat(viewDate.value),
+      weekdayLabels.value.join(),
+      panes.value
+        .flatMap(weeksOf)
+        .flat()
+        .map((day) => +isDaySelected(day) + 2 * +isBetweenEnds(day) + 4 * +isDayDisabled(day))
+        .join(''),
+    ].join(' '),
+  () => redraws.value++,
+)
 
 defineExpose({
   /** Root element. */

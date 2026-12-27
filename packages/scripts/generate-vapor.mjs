@@ -67,6 +67,7 @@ const PER_BUILD_MODULES = new Set([
   'composables/cascadePaths',
   'composables/useFormReset',
   'composables/autofocusOnMount',
+  'composables/useServerStamp',
   'motion/springNames',
   'motion/freshFrame',
   'composables/useEasedHeight',
@@ -378,18 +379,21 @@ function splitNativeTags(source, moduleId) {
       const inner = split(source.slice(m.index + m[0].length, close.index))
       let attrs = m[0].slice('<component'.length, -1).replace(/\s+:is="[^"]*"/, '')
       if (/\sv-for=/.test(attrs)) throw new Error(`${moduleId}: v-for on a split <component>`)
-      // A v-if / v-else on it moves to a wrapper around both branches.
-      let chain = ''
-      attrs = attrs.replace(/\s+(v-else-if="[^"]*"|v-if="[^"]*"|v-else)(?=[\s/>]|$)/, (_f, d) => {
-        chain = ` ${d}`
-        return ''
-      })
-      const branches =
-        `<${tag} v-if="${when}"${attrs}>${inner}</${tag}>` +
-        `<component :is="${m[1]}" v-else${attrs}>${inner}</component>`
+      // Its own v-if / v-else goes into the pair, one flat chain: in a wrapper, Vue's server compiler
+      // drops a root's inherited attributes, a parent's scoped styles among them.
+      let [first, second] = [`v-if="${when}"`, 'v-else']
+      attrs = attrs.replace(
+        /\s+(?:(v-(?:else-)?if)="([^"]*)"|v-else)(?=[\s/>]|$)/,
+        (_full, dir, test) => {
+          first = dir ? `${dir}="(${test}) && ${when}"` : `v-else-if="${when}"`
+          second = dir ? `v-else-if="${test}"` : 'v-else'
+          return ''
+        },
+      )
       out +=
         source.slice(last, m.index) +
-        (chain ? `<template${chain}>${branches}</template>` : branches)
+        `<${tag} ${first}${attrs}>${inner}</${tag}>` +
+        `<component :is="${m[1]}" ${second}${attrs}>${inner}</component>`
       last = close.index + close[0].length
       open.lastIndex = last
     }

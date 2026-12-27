@@ -57,12 +57,13 @@ import { useThemedUi } from '../../theme'
 import { validLocale, withProviderDefaults } from '../../config'
 import { cachedNumberFormat } from '../../composables/cachedNumberFormat'
 import { digitGlyphs, numberParts, visualOrder } from '../../composables/numberParts'
+import { useServerStamp } from '../../composables/useServerStamp'
 import { useStateMotion } from '../../motion/useStateMotion'
 import type { AnimatedNumberMotion } from '../../motion/types'
 
 defineOptions({ inheritAttrs: false })
 
-const attrs = useAttrs()
+const ownAttrs = useAttrs()
 const rawProps = withDefaults(
   defineProps<
     {
@@ -128,6 +129,32 @@ const text = computed(() => formatter.value.format(props.value))
 let el: HTMLElement | null = null
 const firstDir = typeof document === 'undefined' ? 'ltr' : document.documentElement.dir || 'ltr'
 const mountedDir = shallowRef(firstDir)
+const parts = computed(() => {
+  void mountedDir.value
+  return visualOrder(numberParts(formatter.value, props.value, glyphs.value), direction())
+})
+// The digits are drawn by class, style and `data-glyph`. Before `mountedDir`, which can reorder them.
+const served = useServerStamp(
+  () => root.value,
+  () => parts.value.map((part) => part.text).join(''),
+  () => {
+    const chars = root.value!.lastElementChild!.children as HTMLCollectionOf<HTMLElement>
+    parts.value.forEach((part, i) => {
+      const char = chars[i]
+      if (!char) return
+      const digit = part.kind === 'digit'
+      char.className = digit ? 'ui-animated-number-digit' : 'ui-animated-number-symbol'
+      char.removeAttribute('style')
+      if (!digit) return void (char.dataset.glyph = part.text)
+      delete char.dataset.glyph
+      char.style.setProperty('--ui-digit', String(seen.value ? part.digit : 0))
+      const [placeholder, column] = char.children as HTMLCollectionOf<HTMLElement>
+      placeholder!.dataset.glyph = part.text
+      column!.dataset.glyph = reel.value
+    })
+  },
+)
+const attrs = 'data-ui-served' in served ? { ...ownAttrs, ...served } : ownAttrs
 onMounted(() => {
   el = root.value
   mountedDir.value = direction()
@@ -140,10 +167,6 @@ function direction(): string {
     return el.closest('[dir]')?.getAttribute('dir') === 'rtl' ? 'rtl' : 'ltr'
   }
 }
-const parts = computed(() => {
-  void mountedDir.value
-  return visualOrder(numberParts(formatter.value, props.value, glyphs.value), direction())
-})
 
 const cx = useClassMerge()
 const themedUi = useThemedUi(
