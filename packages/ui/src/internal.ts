@@ -51,6 +51,7 @@ export {
   nativeTag,
 } from './composables/dom'
 export { useLayer } from './composables/useLayerStack'
+export { contextTarget, setContextTarget } from './composables/contextTarget'
 export { useInert } from './composables/useInert'
 export { mergeMessages, messagesKey, resolveMessagesFromI18n } from './messages'
 export { classMergerKey, useClassMerge, resolveUiPart, splitUiPart } from './classes'

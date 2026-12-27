@@ -12,6 +12,7 @@ import { loadHoverHandoff, loadTabIndicator, indicatorGlide } from './lazyParts'
 import { injectDefaults, runOutside } from '../config'
 import { onLayoutMove } from '../motion/layoutMoved'
 import { onPointerCheck, pointer, watchPointer } from './pointerWatch'
+import { contextTarget, onContextTarget } from './contextTarget'
 
 export interface UseHoverIndicatorOptions {
   /** The rows the indicator moves between, matched inside `listEl`. */
@@ -174,7 +175,7 @@ export function useHoverIndicator(
   let handoff: typeof import('./hoverHandoff') | undefined
   let unjoin: (() => void) | undefined
   let entry: import('./hoverHandoff').HoverList | undefined
-  const letGo = () => pointerInside || mark(null)
+  const letGo = () => pointerInside || behind() || mark(null)
   // Rows a neighbour's highlight can come over to; none while off or dragging.
   const rows = () => {
     const list = listEl.value
@@ -230,6 +231,9 @@ export function useHoverIndicator(
     if (!row || (options.keepOnDisabled && row.matches(DISABLED))) return GAP
     return rowOf(target) ?? BLOCKED
   }
+  // Behind an open context menu a list stands still: the row the menu is for keeps the highlight.
+  // The menu's own lists go on.
+  const behind = () => !!contextTarget() && !listEl.value?.closest('.ui-menu-positioner')
   let on: Spot = OUT
   // Its row was removed: over a label or a gap, there's nothing left to wait at.
   const lost = () => !!current && !current.isConnected
@@ -257,31 +261,44 @@ export function useHoverIndicator(
   // Rows that slid, scrolled or went away under a resting pointer, or something now covering it:
   // only a change counts, so a highlight the keyboard moved stays where the keys put it.
   const forget = onPointerCheck((under) => {
-    if (toValue(options.enabled) === false) return
+    if (toValue(options.enabled) === false || behind()) return
     const now = spot(under)
     if (now === on && !(now === GAP && lost())) return
     if (now === OUT) depart(pointer)
     else arrive(now, pointer)
     return true
   })
+  const unhold = onContextTarget((target, under) => {
+    if (toValue(options.enabled) === false) return
+    if (target) {
+      if (behind()) mark(rowOf(target), !pointerInside)
+      return
+    }
+    // Closed: back to the pointer, wherever it is by now, or to the row focus returned to.
+    const now = spot(under)
+    if (now !== OUT) arrive(now, pointer)
+    else if (pointerInside) depart(pointer)
+    else mark(focusedRow())
+  })
   // One listener for the four events, named by type: a closed popup's list sets up one watcher.
   const events = {
     pointerover(event: PointerEvent) {
-      if (event.pointerType === 'touch' || toValue(options.enabled) === false) return
+      if (event.pointerType === 'touch' || toValue(options.enabled) === false || behind()) return
       const now = spot(event.target)
       if (now !== OUT) arrive(now, event)
     },
     pointerleave(event: PointerEvent) {
-      if (event.pointerType !== 'touch') depart(event)
+      if (event.pointerType !== 'touch' && !behind()) depart(event)
     },
     // Keyboard focus always wins, even with the pointer resting in the list: arrow keys move the
     // highlight with them. Pointer focus isn't :focus-visible, so a click leaves the hover alone.
     focusin() {
-      if (toValue(options.enabled) === false) return
+      if (toValue(options.enabled) === false || behind()) return
       const row = focusedRow()
       if (row || !pointerInside) mark(row, true)
     },
     focusout(event: FocusEvent) {
+      if (behind()) return
       if (!pointerInside && !listEl.value?.contains(event.relatedTarget as Node | null)) mark(null)
     },
   }
@@ -306,6 +323,7 @@ export function useHoverIndicator(
     later?.stop()
     unjoin?.()
     forget()
+    unhold()
     unwatch?.()
   })
   if (isRef(options.enabled) || typeof options.enabled === 'function')

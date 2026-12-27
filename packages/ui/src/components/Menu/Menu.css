@@ -76,7 +76,8 @@
   .ui-menu-item:focus-visible {
     outline: none;
   }
-  .ui-menu-item:active:not(:disabled):not([aria-disabled='true']) {
+  /* Not a row with a submenu: the submenu hangs off its edge and would move with it. */
+  .ui-menu-item:active:not(:disabled, [aria-expanded]):not([aria-disabled='true']) {
     transform: scale(0.96);
   }
   .ui-menu-item:disabled,

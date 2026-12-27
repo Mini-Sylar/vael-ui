@@ -59,6 +59,10 @@ function check() {
     }, REST_MS)
 }
 
+/** What the pointer is on, while something watches it; else unknown. */
+export const underPointer = (): Element | null =>
+  holds ? document.elementFromPoint(pointer.clientX, pointer.clientY) : null
+
 /** Has `check` run whenever the pointer is watched; returns the stop. */
 export function onPointerCheck(check: Check): () => void {
   checks.add(check)

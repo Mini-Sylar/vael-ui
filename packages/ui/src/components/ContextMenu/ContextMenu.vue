@@ -155,6 +155,9 @@ import { computed, nextTick, onScopeDispose, provide, useTemplateRef, watch } fr
 import type { ComponentExposed } from 'vue-component-type-helpers'
 import Menu from '../Menu/Menu.vue'
 import { focusTargetIn } from '../../composables/dom'
+import { PRESS_FOCUS } from '../../composables/dragDom'
+import { focusIsFromKeyboard } from '../../composables/useFocusVisible'
+import { contextTarget, setContextTarget } from '../../composables/contextTarget'
 import type { PopoverOpenChangeDetails } from '../../composables/usePopover'
 import { useThemedUi } from '../../theme'
 import { useOwnerScope, useRootScope } from '../../composables/ownerScope'
@@ -217,7 +220,7 @@ const emit = defineEmits<{
 }>()
 
 defineSlots<{
-  /** Wrapped content, such as a card, row or image. Right-clicking it, or long-pressing it on touch, opens the menu. */
+  /** Wrapped content, such as a card, row or image. Right-clicking it, or long-pressing it on touch, opens the menu. What you clicked carries `data-context-open` while the menu is open, to style its row with `:has([data-context-open])`. */
   default(props: { open: boolean }): unknown
   /** Forwarded to Menu's own `#header`. */
   header(): unknown
@@ -264,12 +267,20 @@ let openPanel: HTMLElement | null = null
 // What it opened for (the row right-clicked, or openAt's target): `select` details' trigger.
 let openedFor: HTMLElement | null = null
 provide(menuTriggerKey, () => openedFor)
-function rememberFocus(target: EventTarget | null) {
+// The element right-clicked, marked while the menu is open.
+let marked: Element | null = null
+function rememberFocus(on: EventTarget | null) {
   const active = document.activeElement
-  if (openPanel?.contains(active)) return
-  openedFor = target instanceof Element ? (focusableFrom(target) ?? null) : null
+  const before = openedFor
+  marked = on instanceof Element ? on : null
+  openedFor = marked && focusableFrom(marked)
+  if (openPanel?.contains(active)) {
+    // Reopened on another row: focus that was going back to the last one goes to this one.
+    if (returnTo === before) returnTo = openedFor
+    return
+  }
   if (active instanceof HTMLElement && active !== document.body) returnTo = active
-  else returnTo = target instanceof Element ? focusableFrom(target) : null
+  else returnTo = openedFor
 }
 // The nearest focusable ancestor, else the nearest element with a box (focused with tabindex -1).
 function focusableFrom(target: Element): HTMLElement | null {
@@ -284,27 +295,41 @@ function focusableFrom(target: Element): HTMLElement | null {
 function restoreFocus() {
   // Reopened at a new point: keep the target for the real close.
   if (open.value) return
-  const target = returnTo
+  const back = returnTo
   const panel = openPanel
   returnTo = openPanel = null
   const active = document.activeElement
-  if (!target?.isConnected || (active && active !== document.body && !panel?.contains(active)))
-    return
-  if (target.tabIndex < 0 && !target.hasAttribute('tabindex')) {
-    target.setAttribute('tabindex', '-1')
-    target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true })
+  if (!back?.isConnected || (active && active !== document.body && !panel?.contains(active))) return
+  if (back.tabIndex < 0 && !back.hasAttribute('tabindex')) {
+    back.setAttribute('tabindex', '-1')
+    back.addEventListener('blur', () => back.removeAttribute('tabindex'), { once: true })
   }
-  target.focus({ preventScroll: true })
+  // Closed with the mouse, the row takes no focus ring.
+  back.focus(focusIsFromKeyboard() ? { preventScroll: true } : PRESS_FOCUS)
 }
 watch(
   open,
   (value) => {
-    if (value) openPanel = menuRef.value?.positionerEl ?? null
+    if (value) {
+      openPanel = menuRef.value?.positionerEl ?? null
+      // Here, not where it's asked to open: a parent's `v-model:open` answers later, or refuses.
+      setContextTarget(marked)
+    }
     // After Menu's own restore, which can't reach the zero-size anchor it opened from.
-    else nextTick(restoreFocus)
+    else
+      nextTick(() => {
+        restoreFocus()
+        // Focus is back first, so a list can give the highlight to the row that has it.
+        if (!open.value) unmark()
+      })
   },
   { flush: 'post' },
 )
+// Another context menu may be open by now, for an element of its own.
+function unmark() {
+  if (marked && contextTarget() === marked) setContextTarget(null)
+}
+onScopeDispose(unmark)
 
 function openAt(x: number, y: number, target: Element | null = null) {
   rememberFocus(target)
@@ -423,7 +448,7 @@ defineExpose({
   listEl: computed(() => menuRef.value?.listEl ?? null),
   /** `true` while a `beforeClose` close is pending. */
   isClosing: computed(() => menuRef.value?.isClosing ?? false),
-  /** Opens the menu at a viewport point, for example from a custom "⋮" button. Pass the element it's for (an event's `target`) so focus goes back to it on close. */
+  /** Opens the menu at a viewport point, for example from a custom "⋮" button. Pass the element it's for (an event's `target`) so focus goes back to it on close. It carries `data-context-open` meanwhile, and a hover highlight stays on its row. */
   openAt,
   /** Closes the menu, running `@open-change` and `beforeClose` first. */
   close: () => menuRef.value?.close(),
