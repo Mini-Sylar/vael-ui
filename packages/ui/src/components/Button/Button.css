@@ -339,9 +339,10 @@
     will-change: transform;
     transition: scale var(--ui-press-timing);
   }
-  /* Safari: only while hovered or pressed. A layer per control made fast-scrolled lists show blank. */
+  /* Safari: only while pressed. A layer per control showed fast-scrolled lists blank, and one made
+     on hover in a row still arriving was never painted. */
   @supports (font: -apple-system-body) {
-    .ui-button:not(:hover, :active) > .ui-button-inner {
+    .ui-button:not(:active) > .ui-button-inner {
       will-change: auto;
       /* What the layer gave: absolute children stay inside, a negative z-index too. */
       position: relative;
@@ -593,9 +594,9 @@
     pointer-events: none;
     will-change: transform;
   }
-  /* Safari: only while hovered or pressed, as Button's contents. */
+  /* Safari: only while pressed, as Button's contents. */
   @supports (font: -apple-system-body) {
-    .ui-button-badge-wrapper:not(:hover, :active) > .ui-button-badge {
+    .ui-button-badge-wrapper:not(:active) > .ui-button-badge {
       will-change: auto;
     }
   }

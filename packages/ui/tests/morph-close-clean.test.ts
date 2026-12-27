@@ -8,7 +8,17 @@ import Popover from '../src/components/Popover/Popover.vue'
 import { holdTarget } from '../src/motion/animateTarget'
 import { vAnimate } from '../src/motion/vAnimate'
 
-const frame = () => new Promise(requestAnimationFrame)
+/** A frame as it's drawn: after every other callback of it has run. */
+const frame = () =>
+  new Promise<void>((done) =>
+    requestAnimationFrame(() => {
+      const last = new ResizeObserver(() => {
+        last.disconnect()
+        done()
+      })
+      last.observe(document.documentElement)
+    }),
+  )
 const get = (selector: string) => document.querySelector<HTMLElement>(selector)
 afterEach(() => {
   document.body.innerHTML = ''

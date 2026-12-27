@@ -630,7 +630,12 @@ export function createCssEngine(host: RunnerHost, fallback: () => Promise<Runner
     for (const go of gos) go()
     // The clip can't interpolate to `none`: it goes to its resting inset, removed once settled.
     if (rest) for (const node of [main, mirror]) if (node) put(node, 'clip-path', rest)
-    if (rest) for (const [node] of moving) kit!.inStep(node, caught)
+    if (rest)
+      kit!.keepTogether(
+        moving.map(([node]) => node),
+        main!,
+        caught,
+      )
     // Looked up once the frame that starts them has painted: here they forced a style pass.
     await new Promise((go) =>
       pageHidden() ? setTimeout(go) : requestAnimationFrame(() => setTimeout(go)),
@@ -748,7 +753,11 @@ export function createCssEngine(host: RunnerHost, fallback: () => Promise<Runner
       for (const prop of running) put(node, prop, now.getPropertyValue(prop))
     }
     if (morphed.length) {
-      for (const [node] of moving) kit!.inStep(node, caught)
+      kit!.keepTogether(
+        moving.map(([node]) => node),
+        main!,
+        caught,
+      )
       held?.ride(source!, main!)
     }
     sampleWhileLeaving(id, own)

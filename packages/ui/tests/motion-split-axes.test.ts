@@ -111,7 +111,9 @@ test.each([
   const el = document.querySelector('.split-own')!
   const home = center(el)
   shown.value = false
-  await vi.waitFor(() => expect(el.getAnimations().length).toBe(runs))
+  // Not Safari's run that keeps a held move painted.
+  const playing = () => el.getAnimations().filter((run) => run.id !== 'ui-kept')
+  await vi.waitFor(() => expect(playing().length).toBe(runs))
   atEnd(el)
   const end = center(el)
   // From its own place (10, 20) to where the exit says (50, 60).
@@ -374,4 +376,33 @@ test('x and y that finish first stay where they landed while a longer scale runs
     expect(center(el).x - homes[i]!.x).toBeCloseTo(-80, 0)
     expect(center(el).y - homes[i]!.y).toBeCloseTo(98, 0)
   })
+})
+
+test('a state holding x keeps it while its y loops', async () => {
+  render({
+    setup: () => () =>
+      withDirectives(h('div', { class: 'loop-y', ...box }), [
+        [
+          vAnimate,
+          {
+            states: {
+              hover: { x: 30, y: { value: [0, -20, 0], duration: 4000, repeat: Infinity } },
+            },
+          },
+        ],
+      ]),
+  })
+  const el = document.querySelector('.loop-y')!
+  const home = center(el)
+  await vi.waitFor(() => {
+    el.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
+    expect(el.getAnimations().length).toBeGreaterThan(1)
+  })
+  el.getAnimations().forEach((run) => {
+    run.pause()
+    run.currentTime = 2000
+  })
+  const now = center(el)
+  expect(now.x - home.x).toBeCloseTo(30, 0)
+  expect(now.y - home.y).toBeCloseTo(-20, 0)
 })

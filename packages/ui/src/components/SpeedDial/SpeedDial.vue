@@ -463,7 +463,9 @@ useListeners(() => (open.value ? ssrDocument() : undefined), {
   focusin: [
     (event: FocusEvent) => {
       if (!layer.isTopmost()) return
-      if (isOutside(event.target)) closeDial()
+      const target = event.target
+      // Safari focuses the box around a pressed button, not the button.
+      if (isOutside(target) && !(target as Node).contains(root.value)) closeDial()
     },
     true,
   ],

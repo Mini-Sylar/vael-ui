@@ -6,7 +6,17 @@ import { h, shallowRef } from 'vue'
 import Popover from '../src/components/Popover/Popover.vue'
 import type { PopoverMotion } from '../src/motion/types'
 
-const frame = () => new Promise(requestAnimationFrame)
+/** A frame as it's drawn: after every other callback of it has run. */
+const frame = () =>
+  new Promise<void>((done) =>
+    requestAnimationFrame(() => {
+      const last = new ResizeObserver(() => {
+        last.disconnect()
+        done()
+      })
+      last.observe(document.documentElement)
+    }),
+  )
 const panel = () => document.querySelector<HTMLElement>('.ui-popover-panel')
 afterEach(() => void (document.body.innerHTML = ''))
 
@@ -203,3 +213,64 @@ test('reopened while it closes, a morph turns back from where it had got to', as
   const after = seen.slice(seen.indexOf(turned))
   for (let i = 1; i < after.length; i++) expect(after[i]! - after[i - 1]!).toBeGreaterThan(-1)
 })
+
+// Safari plays a move on its compositor, away from the clip on the page: the move goes by the clip.
+test.runIf(server.browser === 'webkit')(
+  "in Safari the panel's move goes by its clip, caught halfway too, and ends clean",
+  async () => {
+    const open = shallowRef(false)
+    render(
+      () =>
+        h('div', { style: 'position: fixed; left: 80px; top: 60px' }, [
+          h(
+            Popover as never,
+            {
+              open: open.value,
+              'onUpdate:open': (now: boolean) => (open.value = now),
+              openOnTriggerClick: true,
+              motion: { morph: 'trigger' },
+              ui: { panel: { style: { width: '260px', height: '340px' } } },
+            },
+            {
+              trigger: () => h('button', { id: 'from', style: 'width: 48px; height: 48px' }, '+'),
+              default: () => 'Panel',
+            },
+          ),
+        ]),
+      { global: { stubs: { transition: false } } },
+    )
+    const run = (prop: string) =>
+      panel()
+        ?.getAnimations()
+        .find((a) => (a as CSSTransition).transitionProperty === prop)
+    /** Frames where both ran, checking each. */
+    const together = async (frames: number) => {
+      let seen = 0
+      for (let i = 0; i < frames; i++) {
+        await frame()
+        const [move, clip] = [run('translate'), run('clip-path')]
+        if (!move || clip?.playState !== 'running') continue
+        expect(move.playState).toBe('paused')
+        expect(Math.abs(Number(move.currentTime) - Number(clip.currentTime))).toBeLessThan(1)
+        seen++
+      }
+      return seen
+    }
+    open.value = true
+    expect(await together(12)).toBeGreaterThan(3)
+    open.value = false
+    expect(await together(6)).toBeGreaterThan(1)
+    open.value = true
+    await together(10)
+    await vi.waitFor(() => expect(panel()!.hasAttribute('data-ui-m')).toBe(false), 3000)
+    await frame()
+    expect(
+      panel()!
+        .getAnimations()
+        .filter((a) => a.playState === 'paused'),
+    ).toHaveLength(0)
+    expect(getComputedStyle(panel()!).translate).toBe('none')
+    open.value = false
+    await vi.waitFor(() => expect(panel()).toBeNull(), 3000)
+  },
+)

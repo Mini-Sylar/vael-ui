@@ -79,6 +79,8 @@ export interface Def {
   size: string
   /** The root paints its box on `::before`: a theme's fill and border go there. */
   before: boolean
+  /** A frame that rings for the control it holds, and that control's class (Select's trigger). */
+  ring?: string[]
   /** Parts on an outermost element, the root's included. */
   outer: string[]
   /** Whether a part can sit in the one that carries a state, around it, and after it. */
@@ -126,6 +128,7 @@ export function defOf(name: string): Def | undefined {
       variant: flags.variant ?? 'root',
       size: flags.size ?? 'root',
       before: 'before' in flags,
+      ring: flags.ring?.split(','),
       outer,
       can: (owner, part) => {
         // Unread: any place but after an outermost element, whose siblings are other instances.
@@ -268,11 +271,21 @@ function selectors(
 const nearest = (above: string, between: string, own: string) =>
   `:where(:not(${above} ${between} ${own}))`
 
+const anyOf = (marks: string) => (marks.includes(',') ? `:is(${marks})` : marks)
+// An owner holds the focus itself, or in the one control it names: an unnamed `:has(:focus-visible)`
+// beside another part makes Safari restyle the page on every focus (about 100 ms on a big one).
+function ownerMarks(def: Def, owner: string, state: PartState): string {
+  if (state !== 'focus') return anyOf(STATES[state])
+  const [frame, control] = def.ring ?? []
+  const held = owner === frame ? `,:has(.ui-${control}:focus-visible)` : ''
+  return `:is(:focus-visible,[data-focus-visible]${held})`
+}
+
 // A state is read on the element that carries it: the part itself, one it sits in, one it holds,
 // or one it comes after. An outermost element (a Switch's root, a Select's trigger) is only read
 // around what it holds: a later sibling is another instance.
 function stateSelector(def: Def, base: string, part: string, state: PartState): string {
-  const marks = STATES[state].includes(',') ? `:is(${STATES[state]})` : STATES[state]
+  const marks = anyOf(STATES[state])
   const own = def.part(part)
   // The part's own place, before a variant's `nearest` guard (which names it too).
   const guard = base.indexOf(':where(:not(')
@@ -281,6 +294,7 @@ function stateSelector(def: Def, base: string, part: string, state: PartState): 
   const others = (def.owners[state] ?? []).filter((owner) => owner !== part)
   const forms = [`${base}${marks}`]
   for (const owner of others) {
+    const marks = ownerMarks(def, owner, state)
     const carrier = `${def.part(owner)}${marks}`
     // Under a variant the root is already in the selector: the state goes on it.
     if (before.includes(def.part(owner)))

@@ -1,6 +1,7 @@
 // morph: a component grows from another element's box and back into it. Loaded only by
 // components that set `morph`: translate plus clip-path, played by the CSS engine.
 import { LAYOUT_ID } from './ids'
+import { WEBKIT } from '../composables/dom'
 import { springOf } from './springNames'
 import { resolveTiming } from './timing'
 import type { MotionTiming, MotionValues, Spring } from './types'
@@ -70,7 +71,7 @@ function wayLeft(clip: string, inside: [number, number]): number {
   return Math.min(1, Math.max(0, left || 0))
 }
 // Its engine, so Samsung Internet and Edge too. Safari drops a transition whose timing is touched as
-// it starts, and doesn't need it.
+// it starts: it goes by `follow`.
 const CHROME = typeof navigator !== 'undefined' && /Chrome\//.test(navigator.userAgent)
 /**
  * The move and the clip on one clock. No browser clips off the main thread, and Chrome moves there:
@@ -79,7 +80,7 @@ const CHROME = typeof navigator !== 'undefined' && /Chrome\//.test(navigator.use
  * browser shortens a transition that turns back by how far it had got, and the two, on curves of
  * their own, had got to different places.
  */
-export function inStep(el: Element, caught: boolean): void {
+function inStep(el: Element, caught: boolean): void {
   const run = (prop: string) =>
     el.getAnimations().find((a) => (a as CSSTransition).transitionProperty === prop)?.effect
   const move = run('translate')
@@ -87,6 +88,37 @@ export function inStep(el: Element, caught: boolean): void {
   if (!caught) return
   const duration = move?.getTiming().duration
   if (typeof duration === 'number') run('clip-path')?.updateTiming({ duration })
+}
+const MOVES = new Set(['translate', 'scale'])
+const movesOf = (el: Element) =>
+  el.getAnimations().filter((a) => MOVES.has((a as CSSTransition).transitionProperty))
+/**
+ * Safari: `runs` go by `main`'s clip, frame by frame. It plays a move on its compositor and can't be
+ * told not to, up to 16px from the clip it draws on the page: the corner two share slid about.
+ */
+function follow(runs: Animation[], main: Element): void {
+  const clip = main
+    .getAnimations()
+    .find((a) => (a as CSSTransition).transitionProperty === 'clip-path')
+  if (!clip) return
+  const mine = runs.filter((run) => run.playState === 'running')
+  for (const run of mine) run.pause()
+  const step = () => {
+    if (clip.playState !== 'running') return
+    for (const run of mine) if (run.playState === 'paused') run.currentTime = clip.currentTime
+    requestAnimationFrame(step)
+  }
+  step()
+  // Over, or taken over by a close that doesn't move them: what's left of theirs plays on.
+  const go = () => {
+    for (const run of mine) if (run.playState === 'paused') run.play()
+  }
+  clip.finished.then(go, go)
+}
+/** Every element a morph moves, on its clip's clock. */
+export function keepTogether(els: Element[], main: Element, caught: boolean): void {
+  for (const el of els) inStep(el, caught)
+  if (WEBKIT) follow(els.flatMap(movesOf), main)
 }
 /**
  * The clip's curve: `t`'s own to the box's edge, and the room for its shadow apart from that, once
@@ -560,6 +592,7 @@ export function createSession() {
             { ...t, composite: 'add' },
           ),
         )
+      if (WEBKIT) follow(riding, main)
     },
   }
 }

@@ -31,13 +31,14 @@ function screen() {
 }
 
 // Dozens of these in a list, each on its own layer, and Safari paints a fast scroll too late.
-test('in Safari a control has its own layer only while hovered', async () => {
+// Nor on hover: one made in a row still arriving was never painted, its label gone until the mouse moved.
+test('in Safari a control has no layer at rest or hovered', async () => {
   const { container } = await screen()
   for (const part of PARTS) {
     const el = container.querySelector<HTMLElement>(part)!
     expect(getComputedStyle(el).willChange, part).toBe(SAFARI ? 'auto' : 'transform')
     await userEvent.hover(el, { force: true })
-    expect(getComputedStyle(el).willChange, part).toBe('transform')
+    expect(getComputedStyle(el).willChange, part).toBe(SAFARI ? 'auto' : 'transform')
     await userEvent.unhover(el)
   }
 })

@@ -409,12 +409,14 @@ for (const name of readdirSync(COMPONENTS_DIR).sort()) {
   }
   // state → the parts whose own element carries it.
   const owners = {}
+  // A frame that rings for the one control it holds → that control's class.
+  const rings = {}
   for (const m of (css + handedCss).matchAll(
     // A pseudo-class's argument may hold one level of its own: `:has(… :not(:disabled))`.
     /\.(ui-[\w-]+?)(?:--[\w-]+)?((?:\[[^\]]+\]|:[\w-]+(?:\((?:[^()]|\([^()]*\))*\))?)+)/g,
   )) {
     // What `:has()` or `:not()` holds is about another element, or is not there.
-    const own = m[2]
+    const held = m[2]
       .replace(':has(> input:checked)', ':checked')
       // A frame that rings while the one control it holds has focus carries the focus (Select's
       // trigger); a list holding many focusable rows doesn't (MenuList).
@@ -422,10 +424,15 @@ for (const name of readdirSync(COMPONENTS_DIR).sort()) {
         /:has\(\s*>?\s*\.ui-[\w-]+-(?:control|input|viewport):focus-visible\)/g,
         ':focus-visible',
       )
-      .replace(/:(?:has|not)\((?:[^()]|\([^()]*\))*\)/g, '')
-    for (const part of partOf[m[1]] ?? [])
+    const control =
+      m[2].match(/:has\(\s*>?\s*\.ui-([\w-]+-(?:control|input|viewport)):focus-visible\)/)?.[1] ??
+      (m[2].includes(':focus-within') && (parts.input ?? parts.textarea)?.slice(3))
+    const own = held.replace(/:(?:has|not)\((?:[^()]|\([^()]*\))*\)/g, '')
+    for (const part of partOf[m[1]] ?? []) {
+      if (control) rings[part] = control
       for (const [state, marks] of Object.entries(STATE_MARKS))
         if (marks.some((mark) => own.includes(mark))) (owners[state] ??= new Set()).add(part)
+    }
   }
 
   // ... and what the templates bind (`aria-current` on Stepper's trigger, which its CSS never styles).
@@ -549,6 +556,7 @@ for (const name of readdirSync(COMPONENTS_DIR).sort()) {
     away,
     places,
     frames,
+    rings,
     paintsBefore,
   }
 }
@@ -745,6 +753,7 @@ const rows = Object.entries(components)
       c.variant.host !== 'root' && `variant=${c.variant.host}`,
       c.size.host !== 'root' && `size=${c.size.host}`,
       c.paintsBefore && 'before',
+      ...Object.entries(c.rings).map(([part, control]) => `ring=${part},${control}`),
       outer.length && `outer=${outer.join(',')}`,
     ].filter(Boolean)
     // Where each part can sit to one that carries a state. What nobody read stays possible: a part

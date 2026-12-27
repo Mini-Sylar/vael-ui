@@ -177,6 +177,8 @@ export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
     if (!toValue(options.closeOnOutside ?? true)) return
     if (!isOutside(event.target)) return
     const target = event.target as Node
+    // Safari focuses the box around a pressed trigger, not the trigger.
+    if (options.triggerEl.value && target.contains(options.triggerEl.value)) return
     if (options.keepOpenOnOpenerFocus && inOpenerLayers(options.triggerEl.value, target)) return
     requestClose('outside', event)
   }

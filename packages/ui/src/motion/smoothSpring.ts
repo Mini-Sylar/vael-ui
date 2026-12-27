@@ -225,6 +225,65 @@ function dropBase(el: Element) {
   el.removeAttribute(ADDED)
 }
 
+// Safari paints a move that ended and is held (`fill`) at its start again for as long as another
+// part of the same element still moves. One more run, adding nothing, keeps it where it ended.
+const PARTS = { translate: '0px 0px', scale: '1', rotate: '0deg', transform: 'none' }
+type Part = keyof typeof PARTS
+const moves = new WeakMap<Element, { runs: Map<Animation, Part[]>; keep?: Animation }>()
+function partsOf(run: Animation): Part[] {
+  const effect = run.effect as KeyframeEffect | null
+  if (!effect?.target || effect.pseudoElement || run.playState === 'idle') return []
+  const eased = (run as CSSTransition).transitionProperty
+  const frames = eased ? [{ [eased]: 0 }] : effect.getKeyframes()
+  return (Object.keys(PARTS) as Part[]).filter((part) => frames.some((frame) => part in frame))
+}
+/** Cancelled, replaced, or over with nothing held. */
+const isGone = (run: Animation) =>
+  run.playState === 'idle' ||
+  run.replaceState === 'removed' ||
+  (run.playState === 'finished' && !/forwards|both/.test(run.effect?.getTiming().fill ?? ''))
+function prune(runs: Map<Animation, Part[]>) {
+  for (const run of runs.keys()) if (isGone(run)) runs.delete(run)
+}
+const endOf = (run: Animation) =>
+  `${run.startTime ?? ''} ${run.effect?.getComputedTiming().endTime}`
+function keepHeld(run: Animation) {
+  const parts = partsOf(run)
+  if (!parts.length) return
+  const el = (run.effect as KeyframeEffect).target!
+  const mine = moves.get(el) ?? { runs: new Map<Animation, Part[]>() }
+  moves.set(el, mine)
+  if (mine.runs.has(run)) return
+  prune(mine.runs)
+  mine.runs.set(run, parts)
+  // Under way before the first of them ends: Safari takes a frame or two to show a new run.
+  if (new Set([...mine.runs.keys()].map(endOf)).size > 1) keepUp(el)
+  const ended = () => {
+    prune(mine.runs)
+    const left = [...mine.runs.keys()]
+    if (left.length > 1 && left.some((other) => other.playState === 'running')) return
+    mine.keep?.cancel()
+    mine.keep = undefined
+  }
+  run.finished.then(ended, ended)
+}
+function keepUp(el: Element) {
+  const mine = moves.get(el)!
+  const old = mine.keep
+  const still = Object.fromEntries(
+    [...mine.runs.values()].flat().map((part) => [part, PARTS[part]]),
+  )
+  // Made anew for each run that joins: it keeps only what's under it.
+  mine.keep = el.animate([still, still], {
+    id: 'ui-kept',
+    duration: 1000,
+    iterations: Infinity,
+    composite: 'add',
+  })
+  const swap = () => old?.cancel()
+  mine.keep.ready.then(swap, swap)
+}
+
 let waiting: Set<Animation> | undefined
 /** `run`'s springs as keyframes, with the others started in the same tick. */
 export function smoothRun(run: Animation) {
@@ -236,6 +295,7 @@ export function smoothRun(run: Animation) {
 }
 
 function flush() {
+  waiting!.forEach(keepHeld)
   giveBase([...waiting!].filter((run) => live(run) && addsMove(run)))
   const found: { run: Animation; frames: Frame[]; whole: string; open: boolean }[] = []
   for (const run of waiting!) {

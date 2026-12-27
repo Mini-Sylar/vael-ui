@@ -75,9 +75,9 @@
     /* Own layer, so the press can't shift the thumb at fractional zoom (e.g. Windows scaling). */
     will-change: transform;
   }
-  /* Safari: only while hovered or pressed, as Button's contents. */
+  /* Safari: only while pressed, as Button's contents. */
   @supports (font: -apple-system-body) {
-    .ui-switch:not(:hover, :active, [data-dragging]) .ui-switch-thumb {
+    .ui-switch:not(:active, [data-dragging]) .ui-switch-thumb {
       will-change: auto;
     }
   }

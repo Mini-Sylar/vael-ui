@@ -179,10 +179,12 @@ const dist = join(dirname(fileURLToPath(import.meta.url)), '../ui/dist')
 // by what the browser stored. Measured 10704 B.
 // morph 3.63 → 3.85 KB (2026-12-27): a box whose content is on its way through shows no scrollbars.
 // Measured 3934 B.
+// morph 3.85 → 4.05 KB (2026-12-27): in Safari the panel's move goes by its clip's clock, frame by
+// frame. Measured 4122 B.
 const BUDGET = {
   upFront: 10.47 * 1024,
   runtime: 8.85 * 1024,
-  morph: 3.85 * 1024,
+  morph: 4.05 * 1024,
   button: 1.4 * 1024,
   states: 9.3 * 1024,
   linked: 3.5 * 1024,

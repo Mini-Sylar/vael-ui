@@ -4,6 +4,7 @@ import { render } from 'vitest-browser-vue'
 import { h } from 'vue'
 import * as ui from '../src/index'
 import ThemedPartsFixture from './fixtures/ThemedPartsFixture.vue'
+import { REGISTRY } from '../src/theme/generated/registry'
 import { componentCss } from '../src/themeParts'
 import { generateThemeCss } from '../src/theme'
 import type { UiTheme } from '../src/theme'
@@ -816,5 +817,59 @@ test('a theme’s selected day leaves the days inside a range as one band', asyn
   // The ends join the band on the side that faces it.
   expect(cell(9).borderStartEndRadius).toBe('0px')
   expect(cell(9).borderStartStartRadius).toBe('99px')
+  await screen.unmount()
+})
+
+test('a focus look read from another part names the control that holds the focus', () => {
+  // Unnamed, `:has(:focus-visible)` off the styled part makes Safari restyle the page per focus.
+  for (const [name, row] of Object.entries(REGISTRY)) {
+    const parts = new Set(['root', ...Object.keys(row[1]), ...Object.keys(row[4])])
+    const css = componentCss(
+      {
+        [name]: Object.fromEntries([...parts].map((part) => [part, { focus: { color: 'olive' } }])),
+      },
+      '[x]',
+      () => {},
+    ).join('\n')
+    const rules = css.split('}').filter((rule) => rule.includes('olive'))
+    expect(rules.length, name).toBeGreaterThan(0)
+    // Once: on the part itself.
+    for (const rule of rules) expect(rule.split(':has(:focus-visible)').length, rule).toBe(2)
+  }
+})
+
+test('a Select’s and an Input’s parts take their focus look from the field’s control', async () => {
+  const olive = { color: 'rgb(1, 2, 3)' }
+  const screen = await render({
+    render: () =>
+      h(
+        ui.ConfigProvider as never,
+        {
+          theme: {
+            select: { chevron: { focus: olive } },
+            input: { start: { focus: olive } },
+            checkbox: { box: { focus: olive } },
+          },
+        },
+        () => [
+          h(ui.Select as never, { items: ['One'], ariaLabel: 'a' }),
+          h(ui.Input as never, { 'aria-label': 'b' }, { start: () => 'x' }),
+          h(ui.Checkbox as never, { 'aria-label': 'c' }),
+        ],
+      ),
+  })
+  await vi.waitFor(() =>
+    expect(document.querySelector('body style')?.textContent ?? '').toContain('.ui-checkbox-box'),
+  )
+  const colour = (cls: string) => getComputedStyle(document.querySelector(cls)!).color
+  for (const [cls, control] of [
+    ['.ui-select-chevron', '.ui-select-control'],
+    ['.ui-input-start', '.ui-input-el'],
+    ['.ui-checkbox-box', '.ui-checkbox-input'],
+  ] as const) {
+    expect(colour(cls), cls).not.toBe(olive.color)
+    document.querySelector<HTMLElement>(control)!.focus()
+    await vi.waitFor(() => expect(colour(cls), cls).toBe(olive.color))
+  }
   await screen.unmount()
 })

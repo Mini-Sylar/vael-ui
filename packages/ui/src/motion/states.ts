@@ -164,6 +164,7 @@ const IDENTITY: Record<string, RegExp> = {
   scale: /^(1 ?)+$/,
   rotate: /^0deg$/,
 }
+const zero = (length: string) => !Number.parseFloat(length)
 const shownAs = (key: string, value: string) => (IDENTITY[key]?.test(value) ? 'none' : value)
 /** What shows now of the properties `run` animates. */
 function readRun(run: Animation): Record<string, string> {
@@ -301,6 +302,10 @@ export function createStatePlayer() {
     let looping = false
     // x and y timed apart share `translate`: the second adds onto the first.
     let moved = false
+    // So does one beside the other axis held by a state.
+    const [heldX = '0px', heldY = '0px'] = String(holds.get(at)?.target.translate ?? '').split(' ')
+    const beside = (values: MotionValues) =>
+      'x' in values ? !('y' in values) && !zero(heldY) && zero(heldX) : !zero(heldX) && zero(heldY)
     // A value with its own timing plays on its own.
     for (const group of groupValues(values)) {
       const own = (group.timing ?? frame.timing) as MotionTiming & SequenceTiming
@@ -310,7 +315,7 @@ export function createStatePlayer() {
       })
       if (!frames) continue
       const moves = 'x' in group.values || 'y' in group.values
-      const added = moves && moved
+      const added = moves && (moved || beside(group.values))
       moved ||= moves
       const { duration, easing } = resolveTiming(el, own, frame.spring)
       // Two keyframes ride the spring or easing, overshoot and all; more share the time, each

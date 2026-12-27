@@ -269,3 +269,80 @@ describe('a moving row', () => {
     expect([y(el), el.getAnimations().length]).toEqual([7, 0])
   })
 })
+
+// Safari paints a finished, held move at its start while another part of the same element still moves.
+describe.runIf(WEBKIT)('a held move beside one still going', () => {
+  const kept = (el: Element) => el.getAnimations().filter((run) => run.id === 'ui-kept')
+  const move = (el: Element, duration = 40) =>
+    smooth(el.animate({ translate: ['0px', '80px'] }, { duration, fill: 'forwards' }))
+  const pulse = (el: Element) =>
+    smooth(el.animate({ scale: ['1', '0.8'] }, { duration: 100, iterations: Infinity }))
+
+  test('is kept painted until the other ends, and adds nothing', async () => {
+    await smoothSprings()
+    const el = box()
+    const held = move(el)
+    const loop = pulse(el)
+    await held.finished
+    await Promise.resolve()
+    expect(kept(el)).toHaveLength(1)
+    expect(held.playState).toBe('finished')
+    expect(getComputedStyle(el).translate).toMatch(/^80px/)
+    // Whoever holds it lets go as before, at once.
+    held.cancel()
+    expect(Number.parseFloat(getComputedStyle(el).translate) || 0).toBe(0)
+    loop.cancel()
+    await expect.poll(() => kept(el)).toHaveLength(0)
+  })
+  test('by a run already under way as it ends: Safari shows a new one a frame or two late', async () => {
+    await smoothSprings()
+    const el = box()
+    const held = move(el, 200)
+    const longer = smooth(el.animate({ scale: ['1', '0.8'] }, { duration: 400, fill: 'forwards' }))
+    await new Promise((go) => setTimeout(go, 100))
+    const [keep] = kept(el)
+    expect([keep?.playState, keep?.pending, held.playState]).toEqual(['running', false, 'running'])
+    await held.finished
+    expect(kept(el)).toEqual([keep])
+    await longer.finished
+    await expect.poll(() => kept(el)).toHaveLength(0)
+    expect(getComputedStyle(el).translate).toMatch(/^80px/)
+  })
+  test('nothing extra once one of the two is called off', async () => {
+    await smoothSprings()
+    const el = box()
+    const other = pulse(el)
+    move(el, 400)
+    await Promise.resolve()
+    expect(kept(el)).toHaveLength(1)
+    other.cancel()
+    await expect.poll(() => kept(el), { timeout: 200 }).toHaveLength(0)
+  })
+  test('nothing extra for moves that end together', async () => {
+    await smoothSprings()
+    const el = box()
+    move(el, 100)
+    smooth(el.animate({ scale: ['1', '0.8'] }, { duration: 100, fill: 'forwards' }))
+    await new Promise(requestAnimationFrame)
+    expect(kept(el)).toHaveLength(0)
+  })
+  test('so is one held before the other starts', async () => {
+    await smoothSprings()
+    const el = box()
+    await move(el).finished
+    expect(kept(el)).toHaveLength(0)
+    const loop = pulse(el)
+    await expect.poll(() => kept(el)).toHaveLength(1)
+    loop.cancel()
+    await expect.poll(() => kept(el)).toHaveLength(0)
+  })
+  test('nothing extra for a move alone, or beside a fade', async () => {
+    await smoothSprings()
+    const el = box()
+    const held = move(el)
+    smooth(el.animate({ opacity: [1, 0.5] }, { duration: 200 }))
+    await held.finished
+    await new Promise(requestAnimationFrame)
+    expect(kept(el)).toHaveLength(0)
+  })
+})

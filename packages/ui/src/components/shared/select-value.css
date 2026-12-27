@@ -75,10 +75,10 @@
     will-change: transform;
     transition: transform var(--ui-duration-press) var(--ui-ease-out);
   }
-  /* Safari: only while hovered or pressed, as Button's contents. */
+  /* Safari: only while pressed, as Button's contents. */
   @supports (font: -apple-system-body) {
-    .ui-select-clear:not(:hover, :active),
-    .ui-combobox-clear:not(:hover, :active) {
+    .ui-select-clear:not(:active),
+    .ui-combobox-clear:not(:active) {
       will-change: auto;
       isolation: isolate;
     }
