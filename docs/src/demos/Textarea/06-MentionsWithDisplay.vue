@@ -73,15 +73,8 @@ const text = shallowRef('Thanks @grace, can @alan review the draft?')
 const field = useTemplateRef('field')
 const caret = shallowRef(0)
 
-// The @word the caret is in, if any.
-const draft = shallowRef<{ start: number; query: string } | null>(null)
 function syncCaret() {
-  const el = field.value?.textareaEl
-  if (!el) return
-  caret.value = el.selectionStart
-  const match = /@(\w*)$/.exec(text.value.slice(0, caret.value))
-  const next = match ? { start: match.index, query: match[1]!.toLowerCase() } : null
-  draft.value = next
+  caret.value = field.value?.textareaEl?.selectionStart ?? 0
 }
 // The handle typed after @, from Menu; people whose handle starts with it are the list.
 const handle = shallowRef('')
@@ -94,22 +87,18 @@ interface Segment {
 }
 function segments(value: string): Segment[] {
   const out: Segment[] = []
-  const draftRange = draft.value ? [draft.value.start, caret.value] : null
   let at = 0
   const push = (end: number) => end > at && out.push({ text: value.slice(at, end), kind: 'plain' })
-  for (const match of value.matchAll(/@(\w+)/g)) {
-    const start = match.index!
-    if (draftRange && start === draftRange[0]) continue
-    const person = byHandle.get(match[1]!.toLowerCase())
-    if (!person) continue
+  for (const match of value.matchAll(/@\w*/g)) {
+    const start = match.index
+    const end = start + match[0].length
+    const person = byHandle.get(match[0].slice(1).toLowerCase())
+    // Someone's whole handle is a mention wherever the caret is; the word it's in is a draft.
+    const isDraft = caret.value > start && caret.value <= end
+    if (!person && !isDraft) continue
     push(start)
-    out.push({ text: match[0], kind: 'mention', person })
-    at = start + match[0].length
-  }
-  if (draftRange && draftRange[0] >= at) {
-    push(draftRange[0])
-    out.push({ text: value.slice(draftRange[0], draftRange[1]), kind: 'draft' })
-    at = draftRange[1]
+    out.push({ text: match[0], kind: person ? 'mention' : 'draft', person })
+    at = end
   }
   push(value.length)
   return out
