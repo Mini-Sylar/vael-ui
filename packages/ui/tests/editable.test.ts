@@ -337,3 +337,16 @@ test('a custom #edit control with a button before its field opens with the field
   await vi.waitFor(() => expect(document.activeElement?.classList.contains('own-field')).toBe(true))
   expect((document.activeElement as HTMLInputElement).selectionEnd).toBe('Mobile App'.length)
 })
+
+test('the field fits a place narrower than an input', async () => {
+  const screen = await render({
+    setup: () => () =>
+      h('div', { style: { width: '90px', position: 'relative' } }, [
+        h(Editable, { modelValue: 'House keys, spare set', editing: true }),
+      ]),
+  })
+  const place = screen.container.firstElementChild!
+  const field = screen.container.querySelector('.ui-input')!
+  expect(field.getBoundingClientRect().width).toBeLessThanOrEqual(90)
+  expect(place.scrollWidth).toBe(90)
+})

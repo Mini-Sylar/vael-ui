@@ -64,6 +64,8 @@ export function followSize(
   clipEnd = false,
   /** `layout: true`: a size its own class or style gave it animates too. */
   layout = false,
+  /** Starts as `el` is made, before anyone has seen it (a list's box may be on screen already). */
+  arriving = false,
 ): FollowSize {
   if (typeof ResizeObserver === 'undefined' || typeof MutationObserver === 'undefined')
     return { sync: () => {}, stop: () => {} }
@@ -137,6 +139,8 @@ export function followSize(
   // grow from a sliver. An empty box that's there (a list with no rows yet) still grows.
   const sized = (): Box | undefined => (el.getClientRects().length ? measure() : undefined)
   let last = sized()
+  // A change before its first frame corrects a size nobody saw: there's nothing to ease from.
+  let shown = !arriving
   let target = last ?? { width: 0, height: 0 }
   let running: Animation | undefined
   // While the width moves, each child holds the width it lands at (the box clips what isn't
@@ -264,7 +268,7 @@ export function followSize(
     last = box
     if (!box || !before || !showing) return
     const widthMoved = !changed && !close(box.width, before.width)
-    if (widthMoved || prefersReducedMotion() || pageHidden() || motionOffAt(el)) return
+    if (!shown || widthMoved || prefersReducedMotion() || pageHidden() || motionOffAt(el)) return
     if (close(box.height, showing.height) && close(box.width, showing.width)) return
     // Its height set on it (a sheet sized to the screen): content can't change it, so a change is
     // layout from outside, such as the keyboard going down, and doesn't animate.
@@ -317,7 +321,10 @@ export function followSize(
     attributes: true,
   })
   watchChildren()
-  requestAnimationFrame(() => running || note())
+  requestAnimationFrame(() => {
+    shown = true
+    if (!running) note()
+  })
   return {
     sync: () => sync(true),
     stop() {

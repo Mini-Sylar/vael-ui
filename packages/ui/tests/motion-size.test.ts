@@ -391,3 +391,16 @@ test('v-animate.size: its width changing from outside mid-way leaves the height 
   await vi.waitFor(() => expect(sizing(el())).toHaveLength(0), { timeout: 1000 })
   expect(el().getBoundingClientRect().height).toBeCloseTo(138, 0)
 })
+
+test('v-animate.size: a change before its first frame lands at once', async () => {
+  const { rows, el } = box(6)
+  rows.value = 2
+  await nextTick()
+  await frame()
+  expect(sizing(el())).toHaveLength(0)
+  // Once it has been on screen, the next one eases.
+  rows.value = 4
+  await nextTick()
+  await frame()
+  expect(sizing(el())).toHaveLength(1)
+})

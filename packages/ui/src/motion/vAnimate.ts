@@ -622,7 +622,7 @@ export const vAnimate: ObjectDirective<
     const sized = typeof value === 'object' && value.layout === true
     const size =
       binding.modifiers.size || sized
-        ? followSize(el, () => timingOf(marked._uiAnimateValue), true, sized)
+        ? followSize(el, () => timingOf(marked._uiAnimateValue), true, sized, true)
         : undefined
     marked._uiSizeStop = size?.stop
     if (typeof value === 'object' && value.layout)
@@ -824,7 +824,9 @@ export function vAnimateVapor(
   // The value as last seen. After setup, only the effect below reads the template: once the element
   // is going, its expression may no longer hold (`v-if="selected"` around `selected.id`).
   let latest = value()
-  const stopSize = modifiers.size ? followSize(el, () => timingOf(latest), true).stop : undefined
+  const stopSize = modifiers.size
+    ? followSize(el, () => timingOf(latest), true, false, true).stop
+    : undefined
   if (stopSize) onScopeDispose(stopSize)
   let stopLayout: (() => void) | undefined
   let stopLayoutSize: (() => void) | undefined
@@ -862,7 +864,7 @@ export function vAnimateVapor(
       // `layout: true` follows its size as well as its place; `'position'` only moves.
       const size =
         current.layout === true && !modifiers.size
-          ? followSize(el, () => timingOf(latest), true, true)
+          ? followSize(el, () => timingOf(latest), true, true, true)
           : undefined
       // In an effect there's no scope to dispose with: stopped with the directive's, above.
       stopLayoutSize = size?.stop
