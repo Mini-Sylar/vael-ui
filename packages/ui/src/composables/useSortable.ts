@@ -179,6 +179,15 @@ function quietClone(el: HTMLElement, mark?: string, ...drop: string[]): HTMLElem
   if (mark) copy.setAttribute(mark, '')
   return copy
 }
+// A clone starts at the top of everything in it: a column's copy keeps its list where it was.
+// Once it has a box, as an element without one can't scroll.
+function keepScrolled(copy: HTMLElement, source: HTMLElement) {
+  const to = [copy, ...copy.querySelectorAll('*')]
+  ;[source, ...source.querySelectorAll('*')].forEach((el, i) => {
+    const { scrollLeft: left, scrollTop: top } = el
+    if (left || top) to[i]?.scrollTo({ left, top, behavior: 'instant' })
+  })
+}
 /** A floating copy's placeholder, from takeCopy() to the landing (possibly in another list). */
 const copySources = new WeakMap<HTMLElement, HTMLElement>()
 
@@ -1224,6 +1233,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     })
     // Inside the list, so the page's placeholder styles still reach it.
     root.appendChild(ghost)
+    keepScrolled(ghost, source)
     const done = () => ghost.remove()
     ghost.addEventListener('transitionend', done, { once: true })
     setTimeout(done, 400)
@@ -1274,6 +1284,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     const copy = quietClone(previewEl, 'data-sortable-preview', 'popover', 'data-sortable-lifted')
     appendToBody(copy, previewEl)
     liftToTop(copy)
+    keepScrolled(copy, previewEl)
     return copy
   }
 
@@ -1475,6 +1486,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     // z-index, a transform, isolation) can't paint over it, a transformed one can't trap it, and a
     // list inside a drawer or dialog (above the drag's own z-index) can't hide it.
     liftToTop(target)
+    if (mode === 'clone') keepScrolled(target, sourceEl)
     let { left, top } = rect
     if (turned) {
       const now = target.getBoundingClientRect()

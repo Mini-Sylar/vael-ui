@@ -218,3 +218,37 @@ test.each([
     expect(getComputedStyle(next!).textOverflow).toBe('clip')
   },
 )
+
+test('a longer text eases to its width on one line, inside a scaled box that eases to auto', async () => {
+  const value = shallowRef('Sending')
+  const screen = await render(
+    {
+      render: () =>
+        h('div', { style: 'interpolate-size: allow-keywords; inline-size: 20rem; scale: 0.9' }, [
+          h(AnimatedText, { value: value.value }),
+        ]),
+    },
+    { global },
+  )
+  const root = screen.container.querySelector<HTMLElement>('.ui-animated-text')!
+  await wait(60)
+  const line = root.querySelector('.ui-animated-text-value')!.getBoundingClientRect().height
+  value.value = '3 photos uploaded to the album'
+  await nextTick()
+  let tallest = 0
+  const widths: number[] = []
+  const until = performance.now() + 700
+  while (performance.now() < until) {
+    await new Promise(requestAnimationFrame)
+    widths.push(root.offsetWidth)
+    for (const el of root.querySelectorAll('.ui-animated-text-value'))
+      tallest = Math.max(tallest, el.getBoundingClientRect().height)
+  }
+  expect(tallest).toBeLessThan(line * 1.5)
+  // From the old width, growing all the way, with no jump at the end.
+  expect(widths[0]).toBeLessThan(widths.at(-1)! * 0.7)
+  expect(widths).toEqual([...widths].sort((a, b) => a - b))
+  expect(widths.at(-1)! - widths.at(-20)!).toBeLessThanOrEqual(1)
+  expect(root.dataset.sizing).toBeUndefined()
+  expect(root.style.inlineSize).toBe('')
+})

@@ -950,6 +950,8 @@ function fadeIn(l: Live, options: AnimateOptions, from?: number) {
 function paintScene() {
   const svg = root.value?.querySelector('svg')
   if (!svg || waiting.value) return
+  // Nothing drawn yet, such as a type still loading: the entrance waits for it.
+  if (firstPaint && !layers.value.some((l) => l.nodes.length)) return
   const r = radius()
   const calm = still()
   const seen = new Set<string>()

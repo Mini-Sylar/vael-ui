@@ -139,3 +139,40 @@ test.each(['clone', 'element'] as const)(
     fire('pointerup', window, 20)
   },
 )
+
+test("a held column's copy keeps its list scrolled where it was", async () => {
+  const items = ref([{ value: 'a', label: 'Up next' }])
+  const screen = await render(() =>
+    h(
+      Sortable as never,
+      { items: items.value, handle: 'item', previewMode: 'clone', motion: false },
+      {
+        item: () =>
+          h('div', [
+            h('h3', 'Up next'),
+            h(
+              'div',
+              {
+                class: 'list',
+                style: 'block-size: 100px; overflow: auto; scroll-behavior: smooth',
+              },
+              Array.from({ length: 30 }, (_, i) => h('p', { style: 'margin: 0' }, `Row ${i}`)),
+            ),
+          ]),
+      },
+    ),
+  )
+  const list = screen.container.querySelector<HTMLElement>('.list')!
+  list.scrollTo({ top: 240, behavior: 'instant' })
+  await frame()
+  const title = screen.container.querySelector('h3')!
+  const b = title.getBoundingClientRect()
+  const at = { bubbles: true, pointerId: 62, button: 0, clientX: b.left + 6 }
+  title.dispatchEvent(new PointerEvent('pointerdown', { ...at, clientY: b.top + 6 }))
+  window.dispatchEvent(new PointerEvent('pointermove', { ...at, clientY: b.top + 30 }))
+  await frame()
+  const copy = document.querySelector<HTMLElement>('[data-sortable-preview] .list')!
+  expect(copy).not.toBe(list)
+  expect(copy.scrollTop).toBe(240)
+  window.dispatchEvent(new PointerEvent('pointerup', { ...at, clientY: b.top + 30 }))
+})

@@ -1,7 +1,7 @@
 // Scroll progress as a ref, from 0 to 1: the page's, or an element's way through the viewport (or a
 // scrolling container). Feed it to `v-animate`'s `progress` as a getter and the scroll never
 // re-renders your component.
-import { customRef, onScopeDispose, shallowRef, toValue, watch } from 'vue'
+import { customRef, onScopeDispose, shallowRef, toValue, watch, watchPostEffect } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import { noteRead } from './scrollSource'
 import type { ScrollSource } from './scrollSource'
@@ -55,6 +55,18 @@ const isRtl = (scroller: Element) => getComputedStyle(scroller).direction === 'r
 /** How far it has scrolled from its start: right to left, `scrollLeft` counts down from 0. */
 const scrolledFrom = (scroller: Element, vertical: boolean) =>
   vertical ? scroller.scrollTop : isRtl(scroller) ? -scroller.scrollLeft : scroller.scrollLeft
+
+/** `run` with `source`'s value, from once it's on the page. Any sooner there's no element to measure,
+ * and the first render would differ from the server's. */
+function onceShown<T>(source: () => T, run: (now: T) => void) {
+  const shown = shallowRef(false)
+  watchPostEffect(() => void (shown.value = true))
+  watch(
+    () => [shown.value, source()] as const,
+    ([on, now]) => on && run(now),
+    { flush: 'post' },
+  )
+}
 
 // One frame for every instance: all of them measure before any of them writes, so the page lays
 // out once however many elements follow the scroll.
@@ -165,7 +177,7 @@ export function useScrollProgress(
   const schedule = () => queue(measure)
 
   let stop: (() => void) | undefined
-  watch(
+  onceShown(
     () => [toValue(target), toValue(options.container)] as const,
     ([el, box]) => {
       stop?.()
@@ -180,7 +192,6 @@ export function useScrollProgress(
       }
       measure()()
     },
-    { immediate: true, flush: 'post' },
   )
   onScopeDispose(() => {
     stop?.()
@@ -214,7 +225,7 @@ export function useScrollLength(
   }
   const schedule = () => (frame ||= requestAnimationFrame(measure))
   let stop: (() => void) | undefined
-  watch(
+  onceShown(
     () => toValue(container),
     (box) => {
       stop?.()
@@ -226,7 +237,6 @@ export function useScrollLength(
       }
       measure()
     },
-    { immediate: true, flush: 'post' },
   )
   onScopeDispose(() => {
     stop?.()

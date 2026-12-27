@@ -629,7 +629,7 @@ export function createCssEngine(host: RunnerHost, fallback: () => Promise<Runner
     for (const go of gos) go()
     // The clip can't interpolate to `none`: it goes to its resting inset, removed once settled.
     if (rest) for (const node of [main, mirror]) node?.style.setProperty('clip-path', rest)
-    if (rest && caught) for (const node of [main, mirror]) if (node) kit!.inStep(node)
+    if (rest) for (const [node] of moving) kit!.inStep(node, caught)
     // Looked up once the frame that starts them has painted: here they forced a style pass.
     await new Promise((go) =>
       pageHidden() ? setTimeout(go) : requestAnimationFrame(() => setTimeout(go)),
@@ -736,7 +736,7 @@ export function createCssEngine(host: RunnerHost, fallback: () => Promise<Runner
         )
       for (const prop of running) put(node, prop, now.getPropertyValue(prop))
     }
-    if (caught) for (const node of [main, mirror]) if (node) kit!.inStep(node)
+    if (morphed.length) for (const [node] of moving) kit!.inStep(node, caught)
     sampleWhileLeaving(id, own)
     await settle(el)
     // Back where it came from: the source shows again as the panel goes.

@@ -27,3 +27,25 @@ test('a lazy type plays its entrance once it has loaded', async () => {
   await expect.poll(() => entered, { timeout: 4000 }).toBe(1)
   host.remove()
 })
+
+test('seen before its type has loaded, the slices still come in one after another', async () => {
+  const host = document.createElement('div')
+  host.style.width = '320px'
+  document.body.append(host)
+  const data = Array.from({ length: 12 }, (_, i) => ({ top: `t${i % 3}`, file: `f${i}`, size: 5 }))
+  render(
+    () =>
+      h(Chart, {
+        chart: { type: 'sunburst', data, path: ['top', 'file'], value: 'size' } as never,
+        'aria-label': 'Files',
+      }),
+    { container: host },
+  )
+  const delays = () =>
+    [...host.querySelectorAll('.ui-chart-layer--marks path')].flatMap((el) =>
+      el.getAnimations().map((a) => a.effect!.getTiming().delay),
+    )
+  await expect.poll(() => delays().length, { interval: 16, timeout: 2000 }).toBeGreaterThan(3)
+  expect(new Set(delays()).size).toBeGreaterThan(3)
+  host.remove()
+})

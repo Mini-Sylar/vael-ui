@@ -165,10 +165,12 @@ const dist = join(dirname(fileURLToPath(import.meta.url)), '../ui/dist')
 // way in too.
 // runtime 8.5 → 8.6 KB, linked 3.45 → 3.5 KB (2026-12-25): x and y with the same timing of their own
 // share one run, and timed apart the second adds onto the first (one used to hide the other).
+// morph 2.9 → 3.15 KB (2026-12-27): the panel and its clip keep one clock in Chrome, and the shadow
+// fades in as the panel lands. Only a component that morphs loads it. Measured 3139 B.
 const BUDGET = {
   upFront: 10.6 * 1024,
   runtime: 8.6 * 1024,
-  morph: 2.9 * 1024,
+  morph: 3.15 * 1024,
   button: 1.4 * 1024,
   states: 9.3 * 1024,
   linked: 3.5 * 1024,

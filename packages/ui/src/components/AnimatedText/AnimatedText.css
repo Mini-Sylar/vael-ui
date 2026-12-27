@@ -4,6 +4,8 @@
     display: inline-block;
     max-inline-size: 100%;
     vertical-align: bottom;
+    /* A page or a parent that eases to `auto` would turn the held width into a second ease. */
+    interpolate-size: numeric-only;
     /* A color change, such as a placeholder turning into a value, eases with the swap; a scheme
        switch lands at once. */
     transition:

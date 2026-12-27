@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { defineComponent, h, shallowRef, withDirectives } from 'vue'
 import { vAnimate } from '../src/motion/vAnimate'
-import { useScrollProgress } from '../src/motion/useScrollProgress'
+import { useScrollLength, useScrollProgress } from '../src/motion/useScrollProgress'
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -104,4 +104,29 @@ test('useScrollProgress in a container follows its content growing', async () =>
   await wait(100)
   tall.value = true
   await vi.waitFor(() => expect(progress!.value).toBe(0))
+})
+
+// Read in setup it took the page for its element, not there yet: the first render said 1 where the
+// server had said 0, and hydration threw the server's away.
+test('the first render is at 0, as the server drew it', async () => {
+  const drawn: number[] = []
+  let length: ReturnType<typeof useScrollLength> | undefined
+  const lengths: number[] = []
+  render(
+    defineComponent({
+      setup() {
+        const el = shallowRef<HTMLElement | null>(null)
+        const progress = useScrollProgress(el, { offset: ['start 0px', 'end 0px'] })
+        length = useScrollLength()
+        return () => {
+          drawn.push(progress.value)
+          lengths.push(length!.value)
+          return h('div', { ref: el, style: 'height: 200vh; margin-top: 50vh' })
+        }
+      },
+    }),
+  )
+  await vi.waitFor(() => expect(length!.value).toBeGreaterThan(100))
+  expect(drawn.every((at) => at === 0)).toBe(true)
+  expect(lengths[0]).toBe(0)
 })

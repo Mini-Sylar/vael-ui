@@ -68,14 +68,23 @@ function wayLeft(clip: string, inside: [number, number]): number {
   const left = inside[0] > inside[1] ? top / inside[0] : right / inside[1]
   return Math.min(1, Math.max(0, left || 0))
 }
+// Its engine, so Samsung Internet and Edge too. Safari drops a transition whose timing is touched as
+// it starts, and doesn't need it.
+const CHROME = typeof navigator !== 'undefined' && /Chrome\//.test(navigator.userAgent)
 /**
- * Caught mid-way, the clip takes as long as the move: a browser shortens a transition that turns
- * back by how far it had got, and the two, on curves of their own, had got to different places.
+ * The move and the clip on one clock. No browser clips off the main thread, and Chrome moves there:
+ * on a busy phone the edge fell behind the box, and the panel looked as if it kept resizing. An end
+ * delay keeps the move beside the clip. `caught` mid-way, the clip takes as long as the move too: a
+ * browser shortens a transition that turns back by how far it had got, and the two, on curves of
+ * their own, had got to different places.
  */
-export function inStep(main: Element): void {
+export function inStep(el: Element, caught: boolean): void {
   const run = (prop: string) =>
-    main.getAnimations().find((a) => (a as CSSTransition).transitionProperty === prop)?.effect
-  const duration = run('translate')?.getTiming().duration
+    el.getAnimations().find((a) => (a as CSSTransition).transitionProperty === prop)?.effect
+  const move = run('translate')
+  if (CHROME) move?.updateTiming({ endDelay: 1 })
+  if (!caught) return
+  const duration = move?.getTiming().duration
   if (typeof duration === 'number') run('clip-path')?.updateTiming({ duration })
 }
 /**
@@ -83,7 +92,11 @@ export function inStep(main: Element): void {
  * it's there. All on one curve, the clip was past the edge while the box still moved, so an edge the
  * two share went past the source and drifted back.
  */
-function clipTiming(el: Element, t: MotionTiming, share: number): MotionTiming {
+function clipTiming(
+  el: Element,
+  t: MotionTiming,
+  share: number,
+): MotionTiming & { duration: number; edge: number } {
   const { duration, easing } = resolveTiming(el, t)
   // An animation of nothing, for the browser to work the curve out.
   const curve = new KeyframeEffect(null, null, { duration: STEPS, easing, fill: 'both' })
@@ -97,7 +110,32 @@ function clipTiming(el: Element, t: MotionTiming, share: number): MotionTiming {
     const room = Math.min(1, Math.max(0, (i - from) / (STEPS - from)))
     return +((at + share * room * room) / (1 + share)).toFixed(4)
   })
-  return { duration, easing: `linear(${points.join(', ')})` }
+  return { duration, easing: `linear(${points.join(', ')})`, edge: from / STEPS }
+}
+
+// Shadows coming in, let go if the panel leaves first.
+const shadows = new WeakMap<Element, Animation>()
+/** The shadow fades in once the box has got to its edge. Only let out by the clip, it came last, as a
+ * hard edge wiping outwards from a panel already open. */
+function shadowIn(main: HTMLElement, { duration, edge }: { duration: number; edge: number }): void {
+  const { boxShadow } = getComputedStyle(main)
+  // What's drawn inside the box shows from the start, as the box does.
+  const unseen = boxShadow
+    .split(/,(?![^(]*\))/)
+    .map((each) =>
+      each.includes('inset') ? each : each.replace(/[a-z-]+\([^)]*\)|#\w+/, 'transparent'),
+    )
+    .join(',')
+  if (unseen === boxShadow) return
+  shadows.set(
+    main,
+    main.animate([{ boxShadow: unseen }, { boxShadow }], {
+      delay: duration * edge,
+      duration: duration * (1 - edge),
+      easing: 'ease-in-out',
+      fill: 'backwards',
+    }),
+  )
 }
 
 /** Where layout put it: its box without the translate it may be carrying mid-morph. */
@@ -232,11 +270,12 @@ export function morphEnter(
   // Caught mid-close there's less of the way left to the box's edge.
   const now = String(from ? from.clipPath : getComputedStyle(main).clipPath)
   const left = wayLeft(now, inside)
-  const clip = clipTiming(main, t, left > 0.01 ? rest.share / left : rest.share)
+  const { edge, ...clip } = clipTiming(main, t, left > 0.01 ? rest.share / left : rest.share)
   const panel = onto(source, main, t, clip)
   const matched = pairs(source, main)
   // Measured before the panel takes its starting offset.
   const carries = matched.map(([el, match]) => [el, carried(el, match, panel, t)] as const)
+  shadowIn(main, { duration: clip.duration, edge })
   const landed = start(main, from ? goingOn(from, panel, main, left) : panel, t)
   for (const [el, { x, y }] of carries)
     start(
@@ -276,6 +315,7 @@ export function morphLeave(
   /** The close's arrival (ms): the panel fades off the source in its last share, as it lands. */
   arrival = 0,
 ): [HTMLElement, MotionValues][] {
+  shadows.get(main)?.cancel()
   // From its own edge (clip-path can't interpolate from `none`), with transitions off. Caught
   // mid-open, it's already clipped: it carries on from there.
   const clip = `inset(0px round ${radius(main)})`

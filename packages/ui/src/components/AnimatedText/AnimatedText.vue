@@ -150,7 +150,7 @@ watch(
   () => props.value,
   () => {
     // Read once only if it changes before its first report (right after mounting).
-    fromWidth = width || (root.value?.getBoundingClientRect().width ?? 0)
+    fromWidth = width || (root.value?.offsetWidth ?? 0)
   },
   { flush: 'pre' },
 )
@@ -160,9 +160,13 @@ watch(
     const el = root.value
     if (!el || !props.motion || !fromWidth) return
     el.style.inlineSize = ''
-    const toWidth = el.getBoundingClientRect().width
-    if (Math.abs(toWidth - fromWidth) < 0.5) return
-    el.style.inlineSize = `${fromWidth}px`
+    // The computed width: inside something scaled (a toast behind another) the box on screen is
+    // smaller, and the text wouldn't fit in it.
+    const toWidth = Number.parseFloat(getComputedStyle(el).width)
+    // By the difference, so padding under `box-sizing: content-box` isn't counted twice.
+    const grows = el.offsetWidth - fromWidth
+    if (Math.abs(grows) < 0.5) return
+    el.style.inlineSize = `${toWidth - grows}px`
     el.dataset.sizing = ''
     void el.offsetWidth
     el.style.inlineSize = `${toWidth}px`
@@ -173,12 +177,22 @@ watch(
 // Hidden from screen readers as it goes, so only the new text is read.
 function keepWidth(el: Element) {
   el.setAttribute('aria-hidden', 'true')
-  ;(el as HTMLElement).style.inlineSize = `${el.getBoundingClientRect().width}px`
+  ;(el as HTMLElement).style.inlineSize = getComputedStyle(el).width
 }
+// The old text is gone before the box has its new width: until then the text would wrap in it.
 function releaseWidth() {
-  if (!root.value) return
-  root.value.style.inlineSize = ''
-  delete root.value.dataset.sizing
+  const el = root.value
+  if (!el) return
+  const release = () => {
+    el.style.inlineSize = ''
+    delete el.dataset.sizing
+  }
+  const sizing = el
+    .getAnimations?.()
+    .find((a) => /width|inline-size/.test((a as CSSTransition).transitionProperty))
+  // Cancelled, a newer value has the width by now.
+  if (sizing) sizing.finished.then(release, () => {})
+  else release()
 }
 
 const cx = useClassMerge()

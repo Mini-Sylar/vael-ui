@@ -1,5 +1,6 @@
 import '../src/style.css'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
+import { server } from 'vitest/browser'
 import { render } from 'vitest-browser-vue'
 import { h, shallowRef } from 'vue'
 import Popover from '../src/components/Popover/Popover.vue'
@@ -64,6 +65,94 @@ test.each<[string, PopoverMotion]>([
     expect(Math.abs(top(panel()!).edge - at)).toBeLessThan(8)
     await frame()
   }
+})
+
+// Chrome moves off the main thread and clips on it: apart, a busy page shows the edge lagging. An
+// end delay is what keeps the move there.
+test.skipIf(server.browser !== 'chromium')(
+  'the panel and its clip move on the same clock, both ways',
+  async () => {
+    const open = shallowRef(false)
+    render(
+      () =>
+        h('div', { style: 'position: fixed; left: 80px; top: 60px' }, [
+          h(
+            Popover as never,
+            {
+              open: open.value,
+              'onUpdate:open': (now: boolean) => (open.value = now),
+              openOnTriggerClick: true,
+              motion: { morph: 'trigger' },
+              ui: { panel: { style: { width: '260px', height: '340px' } } },
+            },
+            {
+              trigger: () => h('button', { id: 'from', style: 'width: 48px; height: 48px' }, '+'),
+              default: () => 'Panel',
+            },
+          ),
+        ]),
+      { global: { stubs: { transition: false } } },
+    )
+    const move = () =>
+      panel()
+        ?.getAnimations()
+        .find((a) => (a as CSSTransition).transitionProperty === 'translate')
+    document.querySelector<HTMLElement>('#from')!.click()
+    while (!move()) await frame()
+    expect(move()!.effect!.getTiming().endDelay).toBe(1)
+    while (panel()!.hasAttribute('data-ui-m')) await frame()
+    open.value = false
+    while (!move()) await frame()
+    expect(move()!.effect!.getTiming().endDelay).toBe(1)
+  },
+)
+
+// Let out by the clip alone, the shadow wiped out of a panel already open, as a hard edge.
+test("a morphing panel's shadow fades in as it lands", async () => {
+  const open = shallowRef(false)
+  render(
+    () =>
+      h(
+        Popover as never,
+        {
+          open: open.value,
+          'onUpdate:open': (now: boolean) => (open.value = now),
+          openOnTriggerClick: true,
+          motion: { morph: 'trigger' },
+          ui: {
+            panel: {
+              style: {
+                width: '260px',
+                height: '340px',
+                boxShadow: '0 28px 64px rgb(0 0 0 / 0.8), inset 0 1px rgb(255 255 255 / 0.5)',
+              },
+            },
+          },
+        },
+        {
+          trigger: () => h('button', { id: 'from', style: 'width: 48px; height: 48px' }, '+'),
+          default: () => 'Panel',
+        },
+      ),
+    { global: { stubs: { transition: false } } },
+  )
+  const strength = () => {
+    const [outer] = getComputedStyle(panel()!).boxShadow.split(/,(?![^(]*\))/)
+    return Number(/([\d.]+)\)/.exec(outer!)?.[1] ?? 0)
+  }
+  document.querySelector<HTMLElement>('#from')!.click()
+  while (!panel()?.hasAttribute('data-ui-m')) await frame()
+  const seen: { room: number; strength: number }[] = []
+  while (panel()!.hasAttribute('data-ui-m')) {
+    seen.push({ room: top(panel()!).room, strength: strength() })
+    await frame()
+  }
+  for (const { room, strength } of seen) if (room <= 0) expect(strength).toBeLessThan(0.1)
+  expect(seen.some(({ strength }) => strength > 0.1 && strength < 0.7)).toBe(true)
+  expect(strength()).toBeCloseTo(0.8, 2)
+  // Gone before it had come in, nothing holds the panel up.
+  open.value = false
+  await vi.waitFor(() => expect(panel()).toBeNull())
 })
 
 // Closing takes the old panel away; the reopened one is a new element, and picks up where it was.
