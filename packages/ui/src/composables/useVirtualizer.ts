@@ -150,6 +150,8 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
   function readSize() {
     const container = sizedBox()
     containerSize.value = container?.clientHeight ?? 0
+    // Hidden, or out of the page (KeepAlive), a box goes back to the top and fires no scroll.
+    if (containerSize.value) scrollTop.value = container!.scrollTop
     paddingTop.value = container
       ? Number.parseFloat(getComputedStyle(container).paddingTop) || 0
       : 0
