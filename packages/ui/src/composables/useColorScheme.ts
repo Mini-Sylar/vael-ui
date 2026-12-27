@@ -248,15 +248,15 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
   const resolve = (value: ColorSchemeMode): 'light' | 'dark' =>
     value !== 'system' ? value : options.local ? pageScheme() : query?.matches ? 'dark' : 'light'
 
-  function apply() {
+  function apply(until?: Promise<void>) {
     if (options.local) resolvedMode.value = mode.value === 'system' ? pageScheme() : mode.value
     else if (mode.value === 'system') {
-      if (document.documentElement.dataset.theme) holdColorFades(document.documentElement)
+      if (document.documentElement.dataset.theme) holdColorFades(document.documentElement, until)
       delete document.documentElement.dataset.theme
       resolvedMode.value = query?.matches ? 'dark' : 'light'
     } else {
       if (document.documentElement.dataset.theme !== mode.value)
-        holdColorFades(document.documentElement)
+        holdColorFades(document.documentElement, until)
       document.documentElement.dataset.theme = mode.value
       resolvedMode.value = mode.value
     }
@@ -279,9 +279,9 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
       return own.result
     }
     // Inside the switch, so a reveal pictures the old scheme first (a section reads `mode` itself).
-    const commit = () => {
+    const commit = (until?: Promise<void>) => {
       mode.value = next
-      apply()
+      apply(until)
     }
     const doc = document as ViewTransitionDocument
     // This switch's motion, else this call's; with either, it plays without a `reveal`.
@@ -356,7 +356,7 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
         // Another switch took over while this one waited: it never shows.
         if (playing !== own) return void (marked.remove(), shownNow(), over())
         const transition = doc.startViewTransition!(async () => {
-          commit()
+          commit(ended)
           // Asked back before it started: it still shows the way back.
           if (own.back) resolvedMode.value = resolve(own.want)
           await nextTick()

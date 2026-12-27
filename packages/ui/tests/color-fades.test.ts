@@ -109,3 +109,24 @@ test('a data-theme the app sets on <html> itself lands at once too', async () =>
   await frames(3)
   expect(root.hasAttribute('data-ui-switching')).toBe(false)
 })
+
+test('a switch that animates gives colour fades back once it is over, not mid-way', async () => {
+  let api: ReturnType<typeof useColorScheme> | undefined
+  await render({
+    setup() {
+      api = useColorScheme()
+      return () => null
+    },
+  })
+  const root = document.documentElement
+  api!.setMode('light')
+  await frames(3)
+  const { ready, finished } = api!.setMode('dark', { from: { x: 5, y: 5 }, duration: 250 })
+  await ready
+  await frames(5)
+  expect(root.dataset.theme).toBe('dark')
+  expect(root.hasAttribute('data-ui-switching')).toBe(true)
+  await finished
+  await frames(4)
+  expect(root.hasAttribute('data-ui-switching')).toBe(false)
+})
