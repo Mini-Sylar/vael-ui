@@ -99,6 +99,34 @@ test('without from, the reveal spreads from the centre of the screen', async () 
   })
 })
 
+// A phone's snapshots reach under the browser's toolbars: 56px above the page here, 84px below.
+test("on a phone's taller snapshots the circle still starts on the button and reaches every corner", async () => {
+  const css = document.head.appendChild(document.createElement('style'))
+  css.id = 'vt-author-css'
+  css.textContent = `
+    ::view-transition { height: ${innerHeight + 140}px; }
+    ::view-transition-group(ui-color-scheme-layer) { transform: translate(0, 56px) !important; }`
+  let api: ReturnType<typeof useColorScheme> | undefined
+  await render({
+    setup() {
+      api = useColorScheme()
+      return () => null
+    },
+  })
+  const x = innerWidth - 40
+  const change = api!.setMode('dark', { from: { x, y: 30 } })
+  await vi.waitFor(() => expect(circle()).toBeDefined())
+  const frames = (circle()!.effect as KeyframeEffect).getKeyframes()
+  expect(frames[0]!.clipPath).toBe(`circle(0px at ${x}px 86px)`)
+  const radius = Number(/circle\(([\d.]+)px/.exec(String(frames[1]!.clipPath))![1])
+  // The far bottom corner, under the lower toolbar.
+  expect(radius).toBeGreaterThan(Math.hypot(x, innerHeight + 140 - 86))
+  circle()!.finish()
+  await change.finished
+  // What it was found by leaves with it.
+  expect(document.querySelector('body > [style*="ui-color-scheme-layer"]')).toBeNull()
+})
+
 test('without View Transitions the scheme switches at once', async () => {
   const original = (document as { startViewTransition?: unknown }).startViewTransition
   ;(document as { startViewTransition?: unknown }).startViewTransition = undefined
