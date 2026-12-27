@@ -155,9 +155,10 @@ export function usePullToRefresh(options: UsePullToRefreshOptions): UsePullToRef
   /**
    * Feeds a move into the state machine. `'pull'` means the caller should keep the browser out
    * of it (`preventDefault`); `'release'` means the scroll box left the top and the gesture is
-   * the page's now; `'ignore'` is an upward/flat move before the pull has committed.
+   * the page's now; `'ignore'` is a move too short to read; `'hold'` is one that already leans down,
+   * kept from the browser too: iOS gives the whole touch to the scroll if its first move isn't.
    */
-  function applyMove(x: number, y: number): 'pull' | 'release' | 'ignore' {
+  function applyMove(x: number, y: number): 'pull' | 'release' | 'ignore' | 'hold' {
     const el = options.scrollEl.value
     if (!el) return 'release'
     const delta = y - startY
@@ -166,7 +167,7 @@ export function usePullToRefresh(options: UsePullToRefreshOptions): UsePullToRef
       // A pull is down first, and more down than sideways. Up first or sideways is the page's.
       const across = Math.abs(x - startX)
       if (delta < -DRAG_THRESHOLD || (across > DRAG_THRESHOLD && across >= delta)) return 'release'
-      if (delta <= DRAG_THRESHOLD) return 'ignore'
+      if (delta <= DRAG_THRESHOLD) return delta > 0 && delta > across ? 'hold' : 'ignore'
       dragging = true
     }
     // Re-checked every move even after committing - reversing back past the start hands the gesture back to native scroll instead of staying locked into `pull` for the rest of the touch.
@@ -223,7 +224,7 @@ export function usePullToRefresh(options: UsePullToRefreshOptions): UsePullToRef
     if (!touch) return
     const result = applyMove(touch.clientX, touch.clientY)
     if (result === 'release') abandonDrag()
-    else if (result === 'pull' && event.cancelable) event.preventDefault()
+    else if (result !== 'ignore' && event.cancelable) event.preventDefault()
   }
 
   function onTouchEnd(event: TouchEvent) {

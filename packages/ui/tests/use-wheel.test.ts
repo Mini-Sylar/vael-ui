@@ -351,3 +351,17 @@ test('a mouse notch glides, and the next goes on from where that one is heading'
   expect(Math.min(...steps)).toBeGreaterThan(-0.05)
   expect(Math.max(...steps)).toBeLessThan(1)
 })
+
+test('a fast trackpad flick moves it at once, as a slow one does, and loses no distance', async () => {
+  const { el, wheel } = setup(0, { count: 60, size: 40 })
+  const flick = [8, 30, 60, 90, 120, 90, 60, 40, 28, 16, 8]
+  let px = 0
+  for (const deltaY of flick) {
+    el.dispatchEvent(new WheelEvent('wheel', { deltaY, cancelable: true, bubbles: true }))
+    px += deltaY <= 30 ? deltaY : 30 + (deltaY - 30) * 0.45
+    // Already there on the frame of its own event.
+    expect(wheel.position.value).toBeCloseTo(px / 40, 1)
+    await new Promise(requestAnimationFrame)
+  }
+  await expect.poll(() => wheel.position.value, { timeout: 3000 }).toBe(Math.round(px / 40))
+})

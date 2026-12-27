@@ -444,6 +444,8 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
   let gestureTimer = 0
   // The wheel is still pushing past an end and has already bounced once this gesture.
   let bounced = false
+  // A trackpad's run starts small, however fast the flick gets; a mouse notch is large at once.
+  let trackpad: boolean | null = null
   function onWheel(event: WheelEvent) {
     if (toValue(options.disabled) || !count()) return
     if (event.ctrlKey) return // a pinch-zoom, not a scroll
@@ -451,6 +453,7 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
     gestureTimer = window.setTimeout(() => {
       gesture = null
       bounced = false
+      trackpad = null
     }, WHEEL_IDLE)
     const lines = event.deltaMode === 1 ? 16 : 1
     const alongDelta = axis() === 'x' ? event.deltaX : event.deltaY
@@ -490,11 +493,12 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
       }
       return
     }
-    // A trackpad's small deltas move it 1:1, like a finger. A mouse notch (100 or more) is eased
+    // A trackpad moves it at once, like a finger, 1:1 while its deltas are small. A mouse notch (100 or more) is eased
     // down to about a row and a half, so one click doesn't skip rows, and glides there: all of it
     // in one frame read as dropped frames. The next notch goes on from where that one is heading.
     const mag = Math.abs(delta)
-    const glides = mag > WHEEL_FINE && !motionOff() && !prefersReducedMotion()
+    trackpad ??= mag <= WHEEL_FINE
+    const glides = !trackpad && !motionOff() && !prefersReducedMotion()
     const from = glides && moving ? l.pxOf(heading.value) : px
     if (!glides) spring.stop()
     moving = true

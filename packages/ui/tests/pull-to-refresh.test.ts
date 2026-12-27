@@ -291,6 +291,24 @@ test('touchmove during a pull is preventDefaulted, so the container cannot scrol
   expect(notPrevented).toBe(false) // preventDefault() ran
 })
 
+test('a slow pull holds the scroll back from its first pixel; up or sideways never does', async () => {
+  await render(PullToRefreshFixture, { props: { onRefresh: vi.fn() } })
+  await settle()
+  const firstMove = (dx: number, dy: number) => {
+    const start = makeTouch(root(), 20, 1, 20)
+    fireTouch(root(), 'touchstart', [start], [start])
+    const move = makeTouch(root(), 20 + dy, 1, 20 + dx)
+    const left = fireTouch(root(), 'touchmove', [move], [move])
+    fireTouch(root(), 'touchend', [], [move])
+    return left ? 'page' : 'pull'
+  }
+  expect(firstMove(0, 1)).toBe('pull')
+  expect(state()).toBe('idle') // held, not pulled yet
+  expect(firstMove(1, 3)).toBe('pull')
+  expect(firstMove(0, -1)).toBe('page')
+  expect(firstMove(2, 1)).toBe('page')
+})
+
 test('a touch that starts on something that owns its drag (touch-action: none) is not a pull', async () => {
   const onRefresh = vi.fn().mockResolvedValue(undefined)
   await render(PullToRefreshFixture, { props: { onRefresh } })
