@@ -20,6 +20,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import GuideLayout from '../../components/GuideLayout.vue'
 import { useBreadcrumbSchema } from '../../composables/useBreadcrumbSchema'
@@ -27,6 +28,7 @@ import ThemeDemo from '../../theming/ThemeDemo.vue'
 
 const { t } = useI18n()
 useHead({ title: () => t('theming.dark.title') })
+usePageDescription(() => t('theming.dark.intro'))
 useBreadcrumbSchema(() => [
   { name: 'Home', url: 'https://vael-ui.dev/' },
   { name: t('theming.dark.title'), url: 'https://vael-ui.dev/theming/dark-mode/' },

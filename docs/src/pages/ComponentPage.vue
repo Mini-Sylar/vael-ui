@@ -209,6 +209,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, shallowRef, watchEffect, type Component } from 'vue'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
 import { Card, SelectButton } from 'vael-ui'
@@ -319,8 +320,8 @@ const formHint = computed(
 
 useHead({
   title: () => name.value,
-  meta: [{ name: 'description', content: () => description.value ?? undefined }],
 })
+usePageDescription(() => description.value)
 
 useBreadcrumbSchema(() => [
   { name: 'Home', url: 'https://vael-ui.dev/' },

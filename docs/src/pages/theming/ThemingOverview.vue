@@ -107,6 +107,7 @@ const theme = {
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import CodeBlock from '../../components/CodeBlock.vue'
 import DitherBackground from '../../components/DitherBackground.vue'
@@ -119,6 +120,7 @@ import ThemeNested from '../../theming/ThemeNested.vue'
 
 const { t } = useI18n()
 useHead({ title: () => t('theming.overview.title') })
+usePageDescription(() => t('theming.overview.lede'))
 useBreadcrumbSchema(() => [
   { name: 'Home', url: 'https://vael-ui.dev/' },
   { name: t('theming.overview.title'), url: 'https://vael-ui.dev/theming/' },

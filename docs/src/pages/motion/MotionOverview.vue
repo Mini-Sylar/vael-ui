@@ -73,6 +73,7 @@ import { vAnimate } from "vael-ui/motion"
 <script setup lang="ts">
 import { computed, reactive } from 'vue'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import { vAnimate } from 'vael-ui/motion'
 import CodeBlock from '../../components/CodeBlock.vue'
@@ -83,6 +84,7 @@ import { useBreadcrumbSchema } from '../../composables/useBreadcrumbSchema'
 
 const { t } = useI18n()
 useHead({ title: () => t('motionDocs.title') })
+usePageDescription(() => t('motionDocs.lede'))
 useBreadcrumbSchema(() => [
   { name: 'Home', url: 'https://vael-ui.dev/' },
   { name: t('motionDocs.title'), url: 'https://vael-ui.dev/motion' },

@@ -68,6 +68,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import CodeBlock from '../../components/CodeBlock.vue'
 import GuideLayout from '../../components/GuideLayout.vue'
@@ -77,6 +78,7 @@ import ThemeDemo from '../../theming/ThemeDemo.vue'
 
 const { t } = useI18n()
 useHead({ title: () => t('theming.colours.title') })
+usePageDescription(() => t('theming.colours.intro'))
 useBreadcrumbSchema(() => [
   { name: 'Home', url: 'https://vael-ui.dev/' },
   { name: t('theming.colours.title'), url: 'https://vael-ui.dev/theming/colours/' },

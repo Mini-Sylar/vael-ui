@@ -36,6 +36,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import GuideLayout from '../../components/GuideLayout.vue'
 import MotionDemo from '../../components/MotionDemo.vue'
@@ -48,7 +49,13 @@ const route = useRoute()
 const chapter = computed(() => MOTION_CHAPTERS.find((c) => c.routeName === route.name))
 const number = computed(() => MOTION_CHAPTERS.indexOf(chapter.value!) + 1)
 const total = MOTION_CHAPTERS.length
-useHead({ title: () => (chapter.value ? t(`motionDocs.chapters.${chapter.value.id}.title`) : '') })
+useHead({
+  title: () =>
+    chapter.value
+      ? `${t(`motionDocs.chapters.${chapter.value.id}.title`)} · ${t('motionDocs.title')}`
+      : '',
+})
+usePageDescription(() => chapter.value && t(`motionDocs.chapters.${chapter.value.id}.intro`))
 
 // A section may carry a short list (`items`), such as the moments `after` understands.
 const items = (sectionId: string): string[] => {

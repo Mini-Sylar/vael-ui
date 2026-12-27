@@ -50,6 +50,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import { PhCheck } from '@phosphor-icons/vue'
 import { vAnimate } from 'vael-ui/motion'
@@ -62,6 +63,7 @@ import { useBreadcrumbSchema } from '../../composables/useBreadcrumbSchema'
 
 const { t, tm, rt } = useI18n()
 useHead({ title: () => t('formsDocs.title') })
+usePageDescription(() => t('formsDocs.lede'))
 useBreadcrumbSchema(() => [
   { name: 'Home', url: 'https://vael-ui.dev/' },
   { name: t('formsDocs.title'), url: 'https://vael-ui.dev/forms' },

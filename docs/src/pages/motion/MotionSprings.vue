@@ -85,6 +85,7 @@
 <script setup lang="ts">
 import { computed, reactive, shallowRef, useTemplateRef } from 'vue'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import {
   AnimatedNumber,
@@ -101,6 +102,7 @@ import GuideLayout from '../../components/GuideLayout.vue'
 
 const { t } = useI18n()
 useHead({ title: () => t('motionDocs.springs.title') })
+usePageDescription(() => t('motionDocs.springs.intro'))
 
 const PRESETS = [
   { id: 'snappy', damping: 1, response: 0.25 },

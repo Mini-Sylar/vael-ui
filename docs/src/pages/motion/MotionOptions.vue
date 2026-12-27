@@ -57,6 +57,7 @@
 import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { Combobox } from 'vael-ui'
 import { PhMagnifyingGlass } from '@phosphor-icons/vue'
 import GuideLayout from '../../components/GuideLayout.vue'
@@ -69,6 +70,7 @@ import {
 
 const { t } = useI18n()
 useHead({ title: () => t('motionDocs.options.title') })
+usePageDescription(() => t('motionDocs.options.intro'))
 
 interface Place {
   key: string

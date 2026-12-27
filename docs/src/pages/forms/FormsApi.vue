@@ -31,12 +31,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import GuideLayout from '../../components/GuideLayout.vue'
 import { FORMS_API as groups } from '../../formsChapters'
 
 const { t } = useI18n()
-useHead({ title: () => t('formsDocs.api.title') })
+useHead({ title: () => `${t('formsDocs.api.title')} · ${t('formsDocs.title')}` })
+usePageDescription(() => t('formsDocs.api.intro'))
 
 // `field` is both a group and a method: the method's row keeps the name as its anchor.
 const anchorOf = (id: string) => (id === 'field' ? 'field-members' : id)

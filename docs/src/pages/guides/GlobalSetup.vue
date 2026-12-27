@@ -83,6 +83,7 @@ import { ConfigProvider, DialogHost, PopoverHost, Toaster, TooltipHost } from 'v
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import CodeBlock from '../../components/CodeBlock.vue'
@@ -94,6 +95,7 @@ import type { ComponentMetaEntry } from '../../types'
 
 const { t } = useI18n()
 useHead({ title: () => t('globalSetup.title') })
+usePageDescription(() => t('globalSetup.intro'))
 
 useBreadcrumbSchema(() => [
   { name: 'Home', url: 'https://vael-ui.dev/' },

@@ -54,6 +54,7 @@ import { importCode } from '../importCode'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../composables/usePageDescription'
 import { SelectButton, vScrollMask } from 'vael-ui'
 import { directivesContent } from '../directivesContent'
 import { useBreadcrumbSchema } from '../composables/useBreadcrumbSchema'
@@ -127,6 +128,7 @@ const installCode = computed(() => {
 })
 
 useHead({ title: () => content.value?.label ?? name.value })
+usePageDescription(() => content.value?.description)
 
 useBreadcrumbSchema(() => [
   { name: 'Home', url: 'https://vael-ui.dev/' },

@@ -22,6 +22,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import GuideLayout from '../../components/GuideLayout.vue'
 import AgentDemo from '../../components/AgentDemo.vue'
@@ -33,7 +34,13 @@ const route = useRoute()
 const chapter = computed(() => AGENT_CHAPTERS.find((c) => c.routeName === route.name))
 const number = computed(() => AGENT_CHAPTERS.indexOf(chapter.value!) + 1)
 const total = AGENT_CHAPTERS.length
-useHead({ title: () => (chapter.value ? t(`agentDocs.chapters.${chapter.value.id}.title`) : '') })
+useHead({
+  title: () =>
+    chapter.value
+      ? `${t(`agentDocs.chapters.${chapter.value.id}.title`)} · ${t('agentDocs.title')}`
+      : '',
+})
+usePageDescription(() => chapter.value && t(`agentDocs.chapters.${chapter.value.id}.intro`))
 
 const langOf = (code: string) =>
   code.startsWith('pnpm ') ? 'bash' : code.trimStart().startsWith('<') ? 'vue' : 'typescript'

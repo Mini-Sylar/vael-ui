@@ -215,6 +215,7 @@ import 'vael-ui/style.css'"
 <script setup lang="ts">
 import { computed, onBeforeUnmount, shallowRef } from 'vue'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { AnimatedText, Button, Message, SelectButton, vScrollMask } from 'vael-ui'
@@ -229,6 +230,7 @@ import { SETUP_PROMPT } from '../setupPrompt'
 
 const { t } = useI18n()
 useHead({ title: () => t('gettingStarted.title') })
+usePageDescription(() => t('gettingStarted.intro'))
 
 useBreadcrumbSchema(() => [
   { name: 'Home', url: 'https://vael-ui.dev/' },

@@ -117,6 +117,7 @@
 import type { Component } from 'vue'
 import { computed, nextTick, onMounted, onUnmounted, shallowRef, useTemplateRef, watch } from 'vue'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { Button, ConfigProvider, SelectButton, Tabs, useColorScheme, vTooltip } from 'vael-ui'
@@ -147,6 +148,7 @@ import type { ThemeId } from '../../theming/themes'
 
 const { t } = useI18n()
 useHead({ title: () => t('theming.gallery.title') })
+usePageDescription(() => t('theming.gallery.lede'))
 
 useBreadcrumbSchema(() => [
   { name: 'Home', url: 'https://vael-ui.dev/' },

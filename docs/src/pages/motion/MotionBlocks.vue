@@ -22,6 +22,7 @@
 
 <script setup lang="ts">
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import DitherBackground from '../../components/DitherBackground.vue'
 import GuideLayout from '../../components/GuideLayout.vue'
@@ -30,6 +31,7 @@ import { BLOCKS } from '../../motionBlocks'
 
 const { t } = useI18n()
 useHead({ title: () => t('motionDocs.blocks.title') })
+usePageDescription(() => t('motionDocs.blocks.intro'))
 </script>
 
 <style scoped>

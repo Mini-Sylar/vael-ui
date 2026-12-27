@@ -42,6 +42,7 @@ const i18n = useI18n()"
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import { defaultMessages } from 'vael-ui'
 import CodeBlock from '../../components/CodeBlock.vue'
@@ -50,6 +51,7 @@ import { useBreadcrumbSchema } from '../../composables/useBreadcrumbSchema'
 
 const { t } = useI18n()
 useHead({ title: () => t('i18nKeys.title') })
+usePageDescription(() => t('i18nKeys.intro'))
 
 useBreadcrumbSchema(() => [
   { name: 'Home', url: 'https://vael-ui.dev/' },

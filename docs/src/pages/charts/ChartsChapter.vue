@@ -22,6 +22,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import GuideLayout from '../../components/GuideLayout.vue'
 import ChartDemo from '../../components/ChartDemo.vue'
@@ -33,7 +34,13 @@ const route = useRoute()
 const chapter = computed(() => CHART_CHAPTERS.find((c) => c.routeName === route.name))
 const number = computed(() => CHART_CHAPTERS.indexOf(chapter.value!) + 1)
 const total = CHART_CHAPTERS.length
-useHead({ title: () => (chapter.value ? t(`chartDocs.chapters.${chapter.value.id}.title`) : '') })
+useHead({
+  title: () =>
+    chapter.value
+      ? `${t(`chartDocs.chapters.${chapter.value.id}.title`)} · ${t('chartDocs.title')}`
+      : '',
+})
+usePageDescription(() => chapter.value && t(`chartDocs.chapters.${chapter.value.id}.intro`))
 
 const langOf = (code: string) =>
   code.startsWith('pnpm ') ? 'bash' : code.trimStart().startsWith('<') ? 'vue' : 'typescript'

@@ -39,6 +39,7 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import { Input } from 'vael-ui'
 import GuideLayout from '../../components/GuideLayout.vue'
@@ -49,6 +50,7 @@ import reference from '../../../../packages/ui/src/theme/generated/reference.jso
 
 const { t } = useI18n()
 useHead({ title: () => t('theming.reference.title') })
+usePageDescription(() => t('theming.reference.intro'))
 useBreadcrumbSchema(() => [
   { name: 'Home', url: 'https://vael-ui.dev/' },
   { name: t('theming.reference.title'), url: 'https://vael-ui.dev/theming/reference/' },
