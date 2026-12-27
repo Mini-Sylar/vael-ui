@@ -35,6 +35,7 @@
       opacity var(--ui-duration-toast) var(--ui-ease-toast),
       transform var(--ui-duration-toast) var(--ui-ease-toast),
       block-size var(--ui-duration-toast) var(--ui-ease-toast);
+    overflow-wrap: break-word;
   }
 
   /* Touched, a toast opens the stack or swipes away: holding it selects nothing. */

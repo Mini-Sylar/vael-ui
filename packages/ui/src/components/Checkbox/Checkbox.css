@@ -7,6 +7,8 @@
     cursor: pointer;
     font-size: calc(var(--ui-font-size) * 0.875);
     color: var(--ui-text);
+    max-inline-size: 100%;
+    overflow-wrap: break-word;
   }
   .ui-checkbox-control {
     position: relative;
@@ -142,6 +144,7 @@
   }
   .ui-checkbox-label {
     line-height: 1.4;
+    min-inline-size: 0;
   }
 
   @media (prefers-reduced-motion: reduce) {

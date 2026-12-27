@@ -7,6 +7,8 @@
     cursor: pointer;
     font-size: calc(var(--ui-font-size) * 0.875);
     color: var(--ui-text);
+    max-inline-size: 100%;
+    overflow-wrap: break-word;
   }
   .ui-radio-frame {
     position: relative;
@@ -92,6 +94,7 @@
     flex-direction: column;
     gap: 0.125rem;
     padding-block-start: 0.0625rem;
+    min-inline-size: 0;
   }
   .ui-radio-description {
     font-size: calc(var(--ui-font-size) * 0.8125);

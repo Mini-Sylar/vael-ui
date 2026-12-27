@@ -8,6 +8,7 @@
     border-radius: var(--ui-radius-surface);
     background: var(--ui-surface);
     color: var(--ui-text);
+    overflow-wrap: break-word;
   }
   .ui-message-icon {
     display: flex;

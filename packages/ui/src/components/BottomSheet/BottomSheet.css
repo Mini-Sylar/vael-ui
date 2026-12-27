@@ -76,6 +76,7 @@
     font-size: var(--ui-font-size);
     font-weight: 600;
     letter-spacing: -0.01em;
+    min-inline-size: 0;
   }
   .ui-bottom-sheet-close {
     display: flex;

@@ -7,6 +7,8 @@
     cursor: pointer;
     font-size: calc(var(--ui-font-size) * 0.875);
     color: var(--ui-text);
+    max-inline-size: 100%;
+    overflow-wrap: break-word;
   }
   .ui-switch--sm {
     --ui-switch-track-w: 1.75rem;
@@ -17,6 +19,9 @@
     --ui-switch-track-w: 2.25rem;
     --ui-switch-track-h: 1.25rem;
     --ui-switch-thumb: 1rem;
+  }
+  .ui-switch-label {
+    min-inline-size: 0;
   }
   .ui-switch-control {
     position: relative;

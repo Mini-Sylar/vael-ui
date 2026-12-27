@@ -6,6 +6,7 @@
     color: var(--ui-text);
     border: 1px solid var(--ui-border-strong);
     border-radius: var(--ui-radius-surface);
+    overflow-wrap: break-word;
   }
   .ui-card-header {
     display: grid;
@@ -17,8 +18,10 @@
     font-size: var(--ui-font-size);
     font-weight: 600;
     letter-spacing: -0.01em;
+    min-inline-size: 0;
   }
   .ui-card-description {
+    min-inline-size: 0;
     margin: 0;
     font-size: calc(var(--ui-font-size) * 0.875);
     line-height: 1.5;

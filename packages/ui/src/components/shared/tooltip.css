@@ -14,6 +14,7 @@
     font-size: calc(var(--ui-font-size) * 0.8125);
     line-height: 1.4;
     max-inline-size: 18rem;
+    overflow-wrap: break-word;
   }
   .ui-tooltip-panel::before {
     content: '';
