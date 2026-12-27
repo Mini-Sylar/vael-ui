@@ -142,7 +142,7 @@ const toggleTheme = (event: MouseEvent) =>
       lang="typescript"
       code="// main.ts
 import { createApp } from 'vue'
-import { vTooltip, vScrollMask, vTruncate, vHoverIndicator } from 'vael-ui'
+import { vTooltip, vScrollMask, vTruncate, vHoverIndicator, vDraggable } from 'vael-ui'
 import App from './App.vue'
 
 const app = createApp(App)
@@ -150,6 +150,7 @@ app.directive('tooltip', vTooltip)
 app.directive('scroll-mask', vScrollMask)
 app.directive('truncate', vTruncate)
 app.directive('hover-indicator', vHoverIndicator)
+app.directive('draggable', vDraggable)
 app.mount('#app')"
     />
     <p v-html="t('gettingStarted.directivesNote')" />

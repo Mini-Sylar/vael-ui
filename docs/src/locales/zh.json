@@ -170,8 +170,8 @@
     "darkModeRevealLink": "useColorScheme 页面",
     "appearanceHeadIntro": "如果将颜色模式或应用全局字体大小保存在 <code>localStorage</code> 中，请将此脚本放在 HTML 的 <code>&lt;head&gt;</code> 中，并置于应用脚本之前。它会在首次绘制前恢复这两个设置。将 <code>13px</code> 或 <code>1rem</code> 等 CSS 字体大小保存到 <code>app-font-size</code>。除非设置了局部 <code>theme.fontSize</code>，组件会继承该值。",
     "darkModeTitle": "深色模式",
-    "directivesIntro": "默认情况下，<code>v-tooltip</code>、<code>v-scroll-mask</code>、<code>v-truncate</code> 和 <code>v-hover-indicator</code> 不会全局注册。如果你在多个组件中使用其中任意一个，请统一注册一次：",
-    "directivesNote": "<code>v-tooltip</code> 还需要在应用中挂载一个 <code>&lt;TooltipHost /&gt;</code>。在 Vapor 应用中，请改为从 <code>vael-ui/vapor</code> 导入这两个指令。",
+    "directivesIntro": "默认情况下，<code>v-tooltip</code>、<code>v-scroll-mask</code>、<code>v-truncate</code>、<code>v-hover-indicator</code> 和 <code>v-draggable</code> 不会全局注册。如果你在多个组件中使用其中任意一个，请统一注册一次：",
+    "directivesNote": "<code>v-tooltip</code> 还需要在应用中挂载一个 <code>&lt;TooltipHost /&gt;</code>。在 Vapor 应用中，请改为从 <code>vael-ui/vapor</code> 导入这些指令。",
     "ssrTitle": "服务端渲染",
     "ssrIntro": "两种构建都能在服务端渲染，并在浏览器中激活。{link}会自动完成下面的所有设置。",
     "ssrIntroLink": "Nuxt 模块",
@@ -283,7 +283,7 @@
       "wheelLabel": "转动滚轮",
       "boardLabel": "会重新排序的行",
       "chartsTitle": "用一个对象画图表",
-      "chartsBody": "传入类型、数据行以及 x 和 y 的键。全部 27 种图表都使用主题的颜色、提示框、方向键和动效。",
+      "chartsBody": "传入类型、数据行以及 x 和 y 的键。全部 28 种图表都使用主题的颜色、提示框、方向键和动效。",
       "chartsLink": "查看图表",
       "composablesTitle": "一次调用打开对话框和提示",
       "composablesBody": "在任何函数里调用，模板里什么都不用加。点一个试试。",
@@ -402,7 +402,7 @@
     "cascadeLayersTitle": "层序",
     "colorsTitle": "颜色",
     "cssVariablesIntro": "vael-ui 的颜色、圆角、阴影和默认动效时长都来自 CSS 自定义属性。你可以在自己的未分层样式表中覆盖其中任意一个：",
-    "cssVariablesThemeNote": "<code>ConfigProvider</code> 的 <code>theme</code> 可设置 <code>primary</code>、<code>danger</code>、<code>radius</code> 和 <code>fontSize</code>。不设置 <code>fontSize</code> 时，组件（包括表单字段）跟随 <code>html</code> 的字号。如果字号小于 16 px，请调用一次 <code>preventFocusZoom()</code>，防止 iPhone 放大表单字段。其他变量通过 CSS 设置。",
+    "cssVariablesThemeNote": "<code>ConfigProvider</code> 的 <code>theme</code> 可设置主要颜色、<code>radius</code>、<code>panelShadow</code>、<code>fontFamily</code> 和 <code>fontSize</code>，其他变量用它的 <code>vars</code> 设置。不设置 <code>fontSize</code> 时，组件（包括表单字段）跟随 <code>html</code> 的字号。如果字号小于 16 px，请调用一次 <code>preventFocusZoom()</code>，防止 iPhone 放大表单字段。",
     "cssVariablesTitle": "CSS 变量",
     "default": "默认",
     "description": "描述",
@@ -516,12 +516,12 @@
         "server": {
           "theme": "用到其他键，应用在服务端渲染",
           "as": "带 <code>satisfies UiTheme</code> 的普通对象",
-          "cost": "约 12 KB，在首次绘制后加载"
+          "cost": "约 14 KB，在首次绘制后加载"
         },
         "browser": {
           "theme": "用到其他键，应用只在浏览器中渲染",
           "as": "<code>defineTheme()</code>",
-          "cost": "约 12 KB，随应用一起加载"
+          "cost": "约 14 KB，随应用一起加载"
         }
       },
       "configTitle": "把主题放到 ConfigProvider 上",
@@ -538,7 +538,7 @@
         "colours": "品牌色、页面和表面颜色、圆角和字体。",
         "darkMode": "vael-ui 替你反转的颜色，以及你自己设置的颜色。",
         "components": "按部件、状态、变体和尺寸为任何组件设置样式。",
-        "gallery": "十一个主题，每个都展示在所有组件上。",
+        "gallery": "十三个主题，每个都展示在所有组件上。",
         "builder": "从画廊中的任意主题开始，重新设计一切，细到某个组件的某个部件。",
         "reference": "每个组件的部件、状态、变体和尺寸。"
       },
@@ -581,7 +581,7 @@
       "brandTitle": "从品牌色开始",
       "brandBody": "把 <code>primary</code> 设为你的品牌色。按钮、焦点环和选中项都使用它。vael-ui 还会算出它的悬停色，以及在它上面保持清晰可读的文字颜色。",
       "brandOthers": "<code>danger</code>、<code>success</code>、<code>warning</code> 和 <code>info</code> 用法相同，分别用于错误、确认、警告和提示。<code>radius</code> 设置圆角大小，<code>fontSize</code> 设置基础字号。",
-      "brandCost": "只含这七个键的主题不会增加 JavaScript。其他任何键都需要多约 12 KB，在主题首次使用时加载。在只在浏览器中渲染的应用里，用 <code>defineTheme()</code> 包裹这个主题，代码会随应用一起加载，首次绘制就已应用主题。使用服务端渲染时不需要它：主题的样式已在 HTML 中。",
+      "brandCost": "只含这七个键的主题不会增加 JavaScript。其他任何键都需要多约 14 KB，在主题首次使用时加载。在只在浏览器中渲染的应用里，用 <code>defineTheme()</code> 包裹这个主题，代码会随应用一起加载，首次绘制就已应用主题。使用服务端渲染时不需要它：主题的样式已在 HTML 中。",
       "neutralTitle": "修改页面、表面和文字颜色",
       "neutralBody": "每个键是去掉 <code>--ui-</code> 后的 CSS 变量名，写成 camelCase，所以 <code>textMuted</code> 设置的是 <code>--ui-text-muted</code>。可以使用任何 CSS 颜色：十六进制值、<code>oklch()</code>，或用 <code>var()</code> 引用你自己的变量。",
       "key": "键",
@@ -604,7 +604,7 @@
       "varsBody": "<code>vars</code> 在 provider 内设置你自己的 CSS 变量，让你的部件和应用的 CSS 共用一个值。每个名称都以 <code>--</code> 开头：",
       "varsDark": "vael-ui 不会在深色模式下反转你的变量。在 <code>dark.vars</code> 中为每个变量设置深色值，或者从会变化的键构建它，比如 <code>color-mix(in oklab, var(--ui-surface) 90%, black)</code>。",
       "backgroundTitle": "自己应用页面背景",
-      "backgroundBody": "vael-ui 组件不使用 <code>background</code>，所以在你应用这个键之前，页面保持原来的颜色。在 provider 内的某个元素上设置 <code>background: var(--ui-background)</code>。这个变量在 provider 之外没有定义。",
+      "backgroundBody": "vael-ui 组件不使用 <code>background</code>，所以在你应用这个键之前，页面保持原来的颜色。在 provider 内的某个元素上设置 <code>background: var(--ui-background)</code>。在 provider 之外，只有加上 <code>global</code>（把主题写到 <code>:root</code>）时才有这个变量。",
       "boxText": "<code>text</code> 和 <code>textMuted</code> 用于框，大多数组件都在框中。如果页面需要其他文字颜色，给直接放在页面上的组件设置它自己的 <code>--ui-text</code> 和 <code>--ui-text-muted</code>。其中的所有内容都会使用它们："
     },
     "dark": {
@@ -669,7 +669,7 @@
     },
     "gallery": {
       "title": "主题库",
-      "lede": "十一个主题，每个都以适合它的应用类型展示：支付、邮件、商店、助手、健康面板、手机。每个都只是传给 ConfigProvider 的一个对象。选一个，试试它的应用，再看看它下的每个组件。",
+      "lede": "十三个主题，每个都以适合它的应用类型展示：支付、邮件、商店、助手、健康面板、手机。每个都只是传给 ConfigProvider 的一个对象。选一个，试试它的应用，再看看它下的每个组件。",
       "ledeGuide": "主题是传给 ConfigProvider 的一个对象。{link}解释了每个键。",
       "ledeLink": "主题指南",
       "theme": "主题",
@@ -1005,7 +1005,7 @@
     "appSetupIntro": "该模块不会挂载宿主组件。请在 app.vue 中将你要用到的宿主各挂载一次。{link}介绍了每个宿主的作用。",
     "appSetupIntroLink": "全局设置",
     "composablesIntro": "<code>toast()</code>、<code>openDialog()</code> 等组合式函数不会自动导入。请从 <code>'vael-ui'</code> 导入，使用 Vapor 变体时从 <code>'vael-ui/vapor'</code> 导入：",
-    "directivesIntro": "模块会为你注册 <code>v-animate</code>，但不会注册 <code>v-tooltip</code>、<code>v-scroll-mask</code>、<code>v-truncate</code> 和 <code>v-hover-indicator</code>。请在插件中注册这些指令。使用 Vapor 变体时，从 <code>'vael-ui/vapor'</code> 导入：",
+    "directivesIntro": "模块会为你注册 <code>v-animate</code>，但不会注册 <code>v-tooltip</code>、<code>v-scroll-mask</code>、<code>v-truncate</code>、<code>v-hover-indicator</code> 和 <code>v-draggable</code>。请在插件中注册这些指令。使用 Vapor 变体时，从 <code>'vael-ui/vapor'</code> 导入：",
     "setupTitle": "设置",
     "title": "努克斯特",
     "vaporIntro": "设置 <code>variant: 'vapor'</code> 即可使用 <code>vael-ui/vapor</code>，与 <code>vael-ui/resolver</code> 的选项相同。模块会自动开启 Nuxt 的 <code>vue.vapor</code>。需要 Nuxt 4.6 或更高版本以及 Vue 3.6。请将 Vue 固定为“入门”中给出的确切版本。",
@@ -1301,7 +1301,7 @@
         },
         "off": {
           "title": "关闭动效",
-          "body": "在组件上加 <code>:motion=\"false\"</code>，或加在 <code>ConfigProvider</code> 上作用于其中所有内容，打开和关闭就会立即完成。动效开启时，要求减少动态效果的用户只会看到淡入淡出，没有位移。 加载指示器会继续旋转，因为它表示仍有操作在进行。"
+          "body": "在组件上加 <code>:motion=\"false\"</code>，或加在 <code>ConfigProvider</code> 上作用于其中所有内容，打开和关闭就会立即完成。动效开启时，要求减少动态效果的用户只会看到淡入淡出，没有位移。 加载指示器会继续旋转，因为它表示仍有操作在进行。对于你自己运行的动效（例如 canvas），<code>vael-ui/motion</code> 的 <code>prefersReducedMotion(el)</code> 会告诉你是否应保持静止。"
         }
       },
       "elements": {
@@ -1570,7 +1570,7 @@
           "body": "样式是 <code>ConfigProvider</code> 上的一个对象：<code>version: 1</code>、作用于其中一切的 <code>spring</code>，以及按角色或按组件的键。对每个组件，依次以它自己的 <code>motion</code>、样式中它的键、它的角色、它的内置外观为准。角色如下：",
           "items": [
             "<code>overlay</code>：Dialog、Drawer、BottomSheet、Popover、Menu、Tooltip，以及 Select、Combobox、DatePicker、TreeSelect 的面板",
-            "<code>list</code>：Toaster、Timeline、FileUpload、SpeedDial、DataTable 的行、CommandPalette 的行、Breadcrumb 和 AvatarGroup",
+            "<code>list</code>：Toaster、Timeline、FileUpload、SpeedDial、Sortable、DataTable 的行、CommandPalette 的行、Breadcrumb 和 AvatarGroup",
             "<code>press</code>：按下和悬停时 Button 的变化",
             "<code>reveal</code>：自行出现和离开的内容，例如 Message",
             "<code>content</code>：组件内你的元素，即它的 <code>targets</code>"
@@ -1838,7 +1838,7 @@
         "<strong>默认无障碍。</strong><code>attrs</code> 会设置 <code>aria-invalid</code> 和 <code>aria-describedby</code>，提交失败时会聚焦第一个无效字段。",
         "<strong>错误在合适的时机出现。</strong>字段被修改并离开后才显示错误，只是经过时不会显示。自动填充和点击正在移动的按钮也都处理好了。",
         "<strong>用你的消息目录翻译。</strong>schema 错误会在你自己的语言文件中查找键，切换语言时无需重新校验就会跟着变。",
-        "<strong>体积小。</strong>gzip 后约 8 KB。规则、消息目录和 schema 限制只在表单用到时才加载。"
+        "<strong>体积小。</strong>gzip 后约 10 KB。规则、消息目录和 schema 限制只在表单用到时才加载。"
       ]
     },
     "card": {
@@ -2069,7 +2069,7 @@
         },
         "vapor": {
           "title": "Vapor",
-          "body": "同样的 API 可用于 Vapor 组件，以及 VDOM 应用中的 Vapor，两者都经过测试。Vue 目前还没有 Vapor 服务端渲染器，所以服务端渲染只针对 VDOM 进行了测试。"
+          "body": "同样的 API 可用于 Vapor 组件，以及 VDOM 应用中的 Vapor，两者都经过测试。服务端渲染只针对 VDOM 进行了测试。"
         }
       }
     },
@@ -2606,11 +2606,11 @@
         },
         "reference": {
           "title": "参考线",
-          "body": "<code>referenceLines</code> 在每个重要的值处画一条虚线，并在线的末端标出名称：<code>{'{'} y: 50, label: '目标' {'}'}</code> 在某个值处横穿图表，<code>{'{'} x: 'Thu', label: '今天' {'}'}</code> 则立在某个类别、数字或 <code>Date</code> 上。可以像系列一样给它一个 <code>color</code>。悬停和方向键都会跳过它。若要把整个系列画成虚线，请按它的键选择：<code>.ui-chart-line[data-series='forecast']</code>。"
+          "body": "<code>referenceLines</code> 在每个重要的值处画一条虚线，并在线的末端标出名称：<code>{'{'} y: 50, label: '目标' {'}'}</code> 在某个值处横穿图表，<code>{'{'} x: 'Thu', label: '今天' {'}'}</code> 则立在某个类别、数字或 <code>Date</code> 上。可以像系列一样给它一个 <code>color</code>。悬停和方向键都会跳过它。若要把整个系列画成虚线，请给它一个 <code>ui</code>：<code>{'{'} key: 'forecast', ui: {'{'} line: {'{'} style: {'{'} strokeDasharray: '4 4' {'}'} {'}'} {'}'} {'}'}</code>。"
         },
         "chrome": {
           "title": "图例和网格",
-          "body": "系列多于一个时显示图例，网格线标出每个数值刻度。用 <code>legend: false</code> 或 <code>grid: false</code> 可关闭其中任意一个。"
+          "body": "系列多于一个时显示图例，网格线标出每个数值刻度。用 <code>legend: false</code> 或 <code>grid: false</code> 可关闭其中任意一个。<code>axes: false</code> 还会去掉坐标轴标签，适合迷你图；<code>'x'</code> 或 <code>'y'</code> 则保留其中一个。"
         }
       },
       "tooltip": {
@@ -2677,7 +2677,7 @@
         },
         "parts": {
           "title": "部件",
-          "body": "<code>ui</code> prop 为每个部件添加类名或样式：<code>root</code>、<code>plot</code>、<code>grid</code>、<code>bar</code>、<code>line</code>、<code>area</code>（面积和饼图扇区）、<code>dot</code>、<code>tick</code>、<code>label</code>、<code>band</code>、<code>tooltip</code> 和 <code>legend</code>。"
+          "body": "<code>ui</code> prop 为每个部件添加类名或样式：<code>root</code>、<code>plot</code>、<code>grid</code>、<code>bar</code>、<code>line</code>、<code>area</code>（面积和饼图扇区）、<code>dot</code>、<code>tick</code>、<code>label</code>、<code>band</code>、<code>tooltip</code>、<code>legend</code> 和 <code>legendItem</code>。"
         },
         "oneMark": {
           "title": "为单个标记设置样式",
@@ -2781,7 +2781,7 @@
         },
         "parts": {
           "title": "部件",
-          "body": "<code>root</code>、<code>plot</code>、<code>grid</code>、<code>bar</code>、<code>line</code>、<code>area</code>（面积和饼图扇区）、<code>dot</code>、<code>tick</code>、<code>label</code>、<code>band</code>（悬停高亮）、<code>tooltip</code> 和 <code>legend</code>。"
+          "body": "<code>root</code>、<code>plot</code>、<code>grid</code>、<code>bar</code>、<code>line</code>、<code>area</code>（面积和饼图扇区）、<code>dot</code>、<code>tick</code>、<code>label</code>、<code>band</code>（悬停高亮）、<code>tooltip</code>、<code>legend</code> 和 <code>legendItem</code>。"
         },
         "vars": {
           "title": "CSS 变量",

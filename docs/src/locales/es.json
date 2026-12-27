@@ -170,8 +170,8 @@
     "darkModeRevealLink": "La página de useColorScheme",
     "appearanceHeadIntro": "Si guardas el modo de color o el tamaño de fuente de toda la app en <code>localStorage</code>, pon este script en el <code>&lt;head&gt;</code> del HTML, antes del bundle de la app. Restaura ambos antes del primer renderizado. Guarda un tamaño de fuente CSS como <code>13px</code> o <code>1rem</code> en <code>app-font-size</code>. Los componentes lo heredan salvo que definas un <code>theme.fontSize</code> con ámbito.",
     "darkModeTitle": "modo oscuro",
-    "directivesIntro": "<code>v-tooltip</code>, <code>v-scroll-mask</code>, <code>v-truncate</code> y <code>v-hover-indicator</code> no se registran globalmente por defecto. Si usas alguna de ellas en más de un componente, regístralas una vez:",
-    "directivesNote": "<code>v-tooltip</code> también necesita un <code>&lt;TooltipHost /&gt;</code> montado en tu app. En una app Vapor, importa ambas directivas desde <code>vael-ui/vapor</code>.",
+    "directivesIntro": "<code>v-tooltip</code>, <code>v-scroll-mask</code>, <code>v-truncate</code>, <code>v-hover-indicator</code> y <code>v-draggable</code> no se registran globalmente por defecto. Si usas alguna de ellas en más de un componente, regístralas una vez:",
+    "directivesNote": "<code>v-tooltip</code> también necesita un <code>&lt;TooltipHost /&gt;</code> montado en tu app. En una app Vapor, importa las directivas desde <code>vael-ui/vapor</code>.",
     "ssrTitle": "Renderizado en el servidor",
     "ssrIntro": "Ambas compilaciones se renderizan en el servidor y se hidratan en el navegador. {link} configura todo lo siguiente por ti.",
     "ssrIntroLink": "El módulo de Nuxt",
@@ -283,7 +283,7 @@
       "wheelLabel": "Gira la rueda",
       "boardLabel": "Filas que se reordenan",
       "chartsTitle": "Gráficos con un solo objeto",
-      "chartsBody": "Pasa un tipo, las filas y las claves de x e y. Los 27 tipos de gráfico usan los colores, tooltips, teclas de flecha y animación del tema.",
+      "chartsBody": "Pasa un tipo, las filas y las claves de x e y. Los 28 tipos de gráfico usan los colores, tooltips, teclas de flecha y animación del tema.",
       "chartsLink": "Ver los gráficos",
       "composablesTitle": "Diálogos y toasts con una llamada",
       "composablesBody": "Llámalos desde cualquier función, sin añadir nada a la plantilla. Prueba uno.",
@@ -402,7 +402,7 @@
     "cascadeLayersTitle": "Orden de capas",
     "colorsTitle": "Bandera",
     "cssVariablesIntro": "Los colores, radios, sombras y tiempos de movimiento por defecto de vael-ui salen de propiedades personalizadas de CSS. Sobrescribe cualquiera de ellas en tu propia hoja de estilos sin capa:",
-    "cssVariablesThemeNote": "La prop <code>theme</code> de <code>ConfigProvider</code> define <code>primary</code>, <code>danger</code>, <code>radius</code> y <code>fontSize</code>. Sin <code>fontSize</code>, los componentes siguen el tamaño de fuente de <code>html</code>, incluidos los campos de formulario. Si es menor de 16 px, llama una vez a <code>preventFocusZoom()</code> para que el iPhone no amplíe los campos. Define el resto de valores con CSS.",
+    "cssVariablesThemeNote": "La prop <code>theme</code> de <code>ConfigProvider</code> define los colores principales, <code>radius</code>, <code>panelShadow</code>, <code>fontFamily</code> y <code>fontSize</code>, y su clave <code>vars</code> define cualquier otra variable. Sin <code>fontSize</code>, los componentes siguen el tamaño de fuente de <code>html</code>, incluidos los campos de formulario. Si es menor de 16 px, llama una vez a <code>preventFocusZoom()</code> para que el iPhone no amplíe los campos.",
     "cssVariablesTitle": "variables CSS",
     "default": "Por defecto",
     "description": "Descripción",
@@ -516,12 +516,12 @@
         "server": {
           "theme": "Otras claves, en una app renderizada en el servidor",
           "as": "Un objeto simple con <code>satisfies UiTheme</code>",
-          "cost": "Unos 12 KB, cargados después del primer pintado"
+          "cost": "Unos 14 KB, cargados después del primer pintado"
         },
         "browser": {
           "theme": "Otras claves, en una app que solo se renderiza en el navegador",
           "as": "<code>defineTheme()</code>",
-          "cost": "Unos 12 KB, cargados con tu app"
+          "cost": "Unos 14 KB, cargados con tu app"
         }
       },
       "configTitle": "Pon el tema en ConfigProvider",
@@ -538,7 +538,7 @@
         "colours": "Colores de marca, colores de página y de superficie, radio de esquina y fuente.",
         "darkMode": "Los colores que vael-ui invierte por ti y los que defines tú.",
         "components": "Da estilo a cualquier componente por sus partes, estados, variantes y tamaños.",
-        "gallery": "Once temas, cada uno mostrado en todos los componentes.",
+        "gallery": "Trece temas, cada uno mostrado en todos los componentes.",
         "builder": "Parte de cualquier tema de la galería y cambia el estilo de todo, hasta una sola parte de un componente.",
         "reference": "Las partes, estados, variantes y tamaños de cada componente."
       },
@@ -581,7 +581,7 @@
       "brandTitle": "Empieza por tu color de marca",
       "brandBody": "Pon en <code>primary</code> tu color de marca. Lo usan los botones, los anillos de foco y los elementos seleccionados. vael-ui también calcula su tono al pasar el puntero y un color de texto que se lee bien encima.",
       "brandOthers": "<code>danger</code>, <code>success</code>, <code>warning</code> e <code>info</code> funcionan igual para errores, confirmaciones, advertencias y avisos. <code>radius</code> define lo redondeadas que son las esquinas, y <code>fontSize</code> el tamaño base del texto.",
-      "brandCost": "Un tema con solo estas siete claves no añade JavaScript. Cualquier otra clave necesita unos 12 KB más, que se cargan la primera vez que un tema la usa. En una app que solo se renderiza en el navegador, envuelve ese tema en <code>defineTheme()</code>: el código llega con tu app y el primer pintado ya tiene el tema. Con renderizado en servidor no lo necesitas: los estilos del tema están en el HTML.",
+      "brandCost": "Un tema con solo estas siete claves no añade JavaScript. Cualquier otra clave necesita unos 14 KB más, que se cargan la primera vez que un tema la usa. En una app que solo se renderiza en el navegador, envuelve ese tema en <code>defineTheme()</code>: el código llega con tu app y el primer pintado ya tiene el tema. Con renderizado en servidor no lo necesitas: los estilos del tema están en el HTML.",
       "neutralTitle": "Cambia los colores de página, superficie y texto",
       "neutralBody": "Cada clave es el nombre de una variable CSS sin <code>--ui-</code>, en camelCase, así que <code>textMuted</code> define <code>--ui-text-muted</code>. Puedes usar cualquier color CSS: un valor hex, <code>oklch()</code> o una de tus propias variables con <code>var()</code>.",
       "key": "Clave",
@@ -604,7 +604,7 @@
       "varsBody": "<code>vars</code> define tus propias variables CSS dentro del provider, para que tus partes y el CSS de tu app compartan un valor. Cada nombre empieza por <code>--</code>:",
       "varsDark": "vael-ui no invierte tus variables en modo oscuro. Da a cada una un valor oscuro en <code>dark.vars</code>, o constrúyela a partir de una clave que sí cambia, como <code>color-mix(in oklab, var(--ui-surface) 90%, black)</code>.",
       "backgroundTitle": "Aplica tú el fondo de la página",
-      "backgroundBody": "Los componentes de vael-ui no usan <code>background</code>, así que tu página mantiene su propio color hasta que aplicas la clave. Pon <code>background: var(--ui-background)</code> en un elemento dentro del provider. La variable no está definida fuera del provider.",
+      "backgroundBody": "Los componentes de vael-ui no usan <code>background</code>, así que tu página mantiene su propio color hasta que aplicas la clave. Pon <code>background: var(--ui-background)</code> en un elemento dentro del provider. Fuera del provider, la variable solo existe con <code>global</code>, que escribe el tema en <code>:root</code>.",
       "boxText": "<code>text</code> y <code>textMuted</code> son para las cajas, donde está la mayoría de los componentes. Si la página necesita otros colores de texto, da a un componente que esté directamente sobre la página sus propios <code>--ui-text</code> y <code>--ui-text-muted</code>. Todo lo que contiene los usa:"
     },
     "dark": {
@@ -669,7 +669,7 @@
     },
     "gallery": {
       "title": "Galería de temas",
-      "lede": "Once temas, cada uno mostrado como el tipo de app al que se adapta: pagos, correo, una tienda, un asistente, un panel de bienestar, un teléfono. Cada uno es un solo objeto pasado a ConfigProvider. Elige uno, prueba su app y luego revisa todos los componentes con él.",
+      "lede": "Trece temas, cada uno mostrado como el tipo de app al que se adapta: pagos, correo, una tienda, un asistente, un panel de bienestar, un teléfono. Cada uno es un solo objeto pasado a ConfigProvider. Elige uno, prueba su app y luego revisa todos los componentes con él.",
       "ledeGuide": "Un tema es un objeto pasado a ConfigProvider. {link} explica cada clave.",
       "ledeLink": "La guía de temas",
       "theme": "Tema",
@@ -1005,7 +1005,7 @@
     "appSetupIntro": "El módulo no monta los hosts. Monta una vez en app.vue los que uses. {link} explica qué hace cada uno.",
     "appSetupIntroLink": "Configuración global",
     "composablesIntro": "Los composables como <code>toast()</code> y <code>openDialog()</code> no se importan automáticamente. Impórtalos desde <code>'vael-ui'</code>, o desde <code>'vael-ui/vapor'</code> con la variante Vapor:",
-    "directivesIntro": "El módulo registra <code>v-animate</code> por ti, pero no <code>v-tooltip</code>, <code>v-scroll-mask</code>, <code>v-truncate</code> ni <code>v-hover-indicator</code>. Regístralas en un plugin. Con la variante Vapor, impórtalas desde <code>'vael-ui/vapor'</code>:",
+    "directivesIntro": "El módulo registra <code>v-animate</code> por ti, pero no <code>v-tooltip</code>, <code>v-scroll-mask</code>, <code>v-truncate</code>, <code>v-hover-indicator</code> ni <code>v-draggable</code>. Regístralas en un plugin. Con la variante Vapor, impórtalas desde <code>'vael-ui/vapor'</code>:",
     "setupTitle": "Configuración",
     "title": "Nuxt",
     "vaporIntro": "Define <code>variant: 'vapor'</code> para usar <code>vael-ui/vapor</code>, la misma opción que acepta <code>vael-ui/resolver</code>. El módulo activa <code>vue.vapor</code> de Nuxt por ti. Requiere Nuxt 4.6 o posterior y Vue 3.6. Fija Vue a la versión exacta indicada en Primeros pasos.",
@@ -1301,7 +1301,7 @@
         },
         "off": {
           "title": "Desactívalo",
-          "body": "<code>:motion=\"false\"</code> en un componente, o en <code>ConfigProvider</code> para todo lo que contiene, hace que abrir y cerrar sean instantáneos. Mientras el movimiento está activo, quien pide movimiento reducido recibe los fundidos sin el desplazamiento. Los loaders siguen girando, porque indican que algo sigue en marcha."
+          "body": "<code>:motion=\"false\"</code> en un componente, o en <code>ConfigProvider</code> para todo lo que contiene, hace que abrir y cerrar sean instantáneos. Mientras el movimiento está activo, quien pide movimiento reducido recibe los fundidos sin el desplazamiento. Los loaders siguen girando, porque indican que algo sigue en marcha. Para el movimiento que ejecutas tú, como el de un canvas, <code>prefersReducedMotion(el)</code> de <code>vael-ui/motion</code> indica si debe quedarse quieto."
         }
       },
       "elements": {
@@ -1570,7 +1570,7 @@
           "body": "Un estilo es un objeto en <code>ConfigProvider</code>: <code>version: 1</code>, un <code>spring</code> para todo lo de dentro y claves por rol o por componente. Para cada componente manda su propio <code>motion</code>, luego su clave en el estilo, luego su rol y luego su aspecto integrado. Los roles:",
           "items": [
             "<code>overlay</code>: Dialog, Drawer, BottomSheet, Popover, Menu, Tooltip y los paneles de Select, Combobox, DatePicker y TreeSelect",
-            "<code>list</code>: Toaster, Timeline, FileUpload, SpeedDial, filas de DataTable, filas de CommandPalette, Breadcrumb y AvatarGroup",
+            "<code>list</code>: Toaster, Timeline, FileUpload, SpeedDial, Sortable, filas de DataTable, filas de CommandPalette, Breadcrumb y AvatarGroup",
             "<code>press</code>: lo que hacen la pulsación y el hover en un Button",
             "<code>reveal</code>: contenido que aparece y desaparece por sí solo, como un Message",
             "<code>content</code>: tus elementos dentro de un componente, sus <code>targets</code>"
@@ -1838,7 +1838,7 @@
         "<strong>Accesible de serie.</strong> <code>attrs</code> pone <code>aria-invalid</code> y <code>aria-describedby</code>, y un envío fallido enfoca el primer campo no válido.",
         "<strong>Errores en el momento justo.</strong> Un error aparece cuando un campo se ha cambiado y abandonado, no mientras pasas por él. El autorrelleno y un clic en un botón que se mueve están cubiertos.",
         "<strong>Traducido con tu catálogo.</strong> Los errores del esquema buscan claves en tus propios archivos de idioma y siguen un cambio de idioma sin volver a validar.",
-        "<strong>Pequeño.</strong> Unos 8 KB con gzip. Las reglas, el catálogo de mensajes y los límites del esquema solo se cargan cuando un formulario los usa."
+        "<strong>Pequeño.</strong> Unos 10 KB con gzip. Las reglas, el catálogo de mensajes y los límites del esquema solo se cargan cuando un formulario los usa."
       ]
     },
     "card": {
@@ -2069,7 +2069,7 @@
         },
         "vapor": {
           "title": "Vapor",
-          "body": "La misma API funciona en componentes Vapor y en Vapor dentro de una app VDOM, probada en ambos. Vue aún no tiene un renderizador de servidor para Vapor, así que el renderizado en servidor solo está probado para VDOM."
+          "body": "La misma API funciona en componentes Vapor y en Vapor dentro de una app VDOM, probada en ambos. El renderizado en servidor solo está probado para VDOM."
         }
       }
     },
@@ -2606,11 +2606,11 @@
         },
         "reference": {
           "title": "Líneas de referencia",
-          "body": "<code>referenceLines</code> dibuja una línea discontinua en cada valor que importa, con su nombre al final: <code>{'{'} y: 50, label: 'Meta' {'}'}</code> cruza el gráfico en un valor, y <code>{'{'} x: 'Thu', label: 'Hoy' {'}'}</code> se alza en una categoría, un número o un <code>Date</code>. Dale un <code>color</code> como a una serie. El hover y las flechas la ignoran. Para hacer discontinua toda una serie, selecciona su clave: <code>.ui-chart-line[data-series='forecast']</code>."
+          "body": "<code>referenceLines</code> dibuja una línea discontinua en cada valor que importa, con su nombre al final: <code>{'{'} y: 50, label: 'Meta' {'}'}</code> cruza el gráfico en un valor, y <code>{'{'} x: 'Thu', label: 'Hoy' {'}'}</code> se alza en una categoría, un número o un <code>Date</code>. Dale un <code>color</code> como a una serie. El hover y las flechas la ignoran. Para hacer discontinua toda una serie, dale un <code>ui</code>: <code>{'{'} key: 'forecast', ui: {'{'} line: {'{'} style: {'{'} strokeDasharray: '4 4' {'}'} {'}'} {'}'} {'}'}</code>."
         },
         "chrome": {
           "title": "Leyenda y cuadrícula",
-          "body": "La leyenda aparece en cuanto hay más de una serie, y las líneas de cuadrícula marcan cada división de valor. Desactiva cualquiera de ellas con <code>legend: false</code> o <code>grid: false</code>."
+          "body": "La leyenda aparece en cuanto hay más de una serie, y las líneas de cuadrícula marcan cada división de valor. Desactiva cualquiera de ellas con <code>legend: false</code> o <code>grid: false</code>. <code>axes: false</code> quita también las etiquetas de los ejes, para un sparkline; <code>'x'</code> o <code>'y'</code> conserva uno."
         }
       },
       "tooltip": {
@@ -2677,7 +2677,7 @@
         },
         "parts": {
           "title": "Partes",
-          "body": "La prop <code>ui</code> añade clases o estilos a cada parte: <code>root</code>, <code>plot</code>, <code>grid</code>, <code>bar</code>, <code>line</code>, <code>area</code> (áreas y sectores), <code>dot</code>, <code>tick</code>, <code>label</code>, <code>band</code>, <code>tooltip</code> y <code>legend</code>."
+          "body": "La prop <code>ui</code> añade clases o estilos a cada parte: <code>root</code>, <code>plot</code>, <code>grid</code>, <code>bar</code>, <code>line</code>, <code>area</code> (áreas y sectores), <code>dot</code>, <code>tick</code>, <code>label</code>, <code>band</code>, <code>tooltip</code>, <code>legend</code> y <code>legendItem</code>."
         },
         "oneMark": {
           "title": "Dar estilo a una marca",
@@ -2781,7 +2781,7 @@
         },
         "parts": {
           "title": "Partes",
-          "body": "<code>root</code>, <code>plot</code>, <code>grid</code>, <code>bar</code>, <code>line</code>, <code>area</code> (áreas y sectores), <code>dot</code>, <code>tick</code>, <code>label</code>, <code>band</code> (el resaltado al pasar el puntero), <code>tooltip</code> y <code>legend</code>."
+          "body": "<code>root</code>, <code>plot</code>, <code>grid</code>, <code>bar</code>, <code>line</code>, <code>area</code> (áreas y sectores), <code>dot</code>, <code>tick</code>, <code>label</code>, <code>band</code> (el resaltado al pasar el puntero), <code>tooltip</code>, <code>legend</code> y <code>legendItem</code>."
         },
         "vars": {
           "title": "Variables CSS",

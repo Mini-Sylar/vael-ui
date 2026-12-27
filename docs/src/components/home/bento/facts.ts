@@ -19,6 +19,6 @@ export const STATS = {
   components: COMPONENT_NAMES.length,
   composables: 54,
   directives: 6,
-  charts: 27,
+  charts: 28,
   builds: 2,
 }

@@ -215,8 +215,10 @@ export const CHART_CHAPTERS: ChartChapter[] = [
 
 // Every type also takes:
 //   format?: (value: number) => string   legend?: boolean   fill?: 'solid' | 'dither'
+//   axes?: boolean | 'x' | 'y' // false draws no axis labels, for a sparkline
 // Bars, lines and areas also take: xFormat?: (x) => string   grid?: boolean
-// Series: { key, label?, color?: string | ((value, row) => string) }`,
+//   referenceLines?: { y? | x?, label?, color? }[]
+// Series: { key, label?, color?: string | ((value, row) => string), ui?: { bar?, line?, area?, dot? } }`,
     },
     {
       id: 'slot',
@@ -242,7 +244,8 @@ export const CHART_CHAPTERS: ChartChapter[] = [
       when?: 'mount' | 'visible' // default 'visible'
       appear?: boolean // default true
       replay?: unknown // change it to play the entrance again
-      stagger?: number | false // seconds between bars (lines, slices: a multiple), default 0.028
+      initial?: { bar?, line?, area?, dot?, label?, tick?, grid? } // how a part appears
+      stagger?: number | 'center' | false // seconds between bars (lines, slices: a multiple), default 0.028
       spring?: 'snappy' | 'smooth' | 'bouncy' | 'gentle' | SpringConfig
     }`,
     },

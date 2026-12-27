@@ -42,7 +42,7 @@ export const composablesContent: Record<string, ComposableContent> = {
     hasLiveDemo: true,
     params: [
       { name: 'title', type: 'string', description: 'The heading. Required on both surfaces.' },
-      { name: 'description', type: 'string', description: '' },
+      { name: 'description', type: 'string', description: 'The text under the heading.' },
       {
         name: 'confirmLabel / cancelLabel',
         type: 'string',
@@ -59,7 +59,12 @@ export const composablesContent: Record<string, ComposableContent> = {
         type: '() => unknown | Promise<unknown>',
         description: 'Runs on confirm. The surface waits for it and closes when it succeeds.',
       },
-      { name: 'onCancel', type: '() => void', description: '' },
+      {
+        name: 'onCancel',
+        type: '() => void',
+        description:
+          "Runs when the cancel button is pressed. Escape and an outside click don't call it.",
+      },
       {
         name: 'onError',
         type: '(error: unknown) => void',
@@ -93,6 +98,12 @@ export const composablesContent: Record<string, ComposableContent> = {
         type: 'TriggerRef | VirtualElement',
         description:
           "The element or rect the popover anchors to, as in `openPopover`. Required with `surface: 'popover'`.",
+      },
+      {
+        name: 'ui',
+        type: 'DialogUi | PopoverUi',
+        description:
+          'Class and style for each part. A popover takes its own parts plus `title`, `description` and `footer`, named as on the dialog.',
       },
       {
         name: 'side / align / sideOffset / …',
@@ -452,7 +463,7 @@ open.value = true`,
         name: 'steps',
         type: 'MaybeRefOrGetter<readonly TourStep[]>',
         description:
-          "The steps, in the same shape as `<Tour>`'s `steps` prop. Each step has a `target` (a `DOMTarget`), plus optional `title`, `description`, `side`, `align`, `sideOffset`, `alignOffset`, `spotlightPadding`, `spotlightRadius`, `disableInteraction`, `onBeforeEnter` and `group`.",
+          "The steps, in the same shape as `<Tour>`'s `steps` prop. Each step has a `target` (an element, a component ref or a CSS selector), plus optional `title`, `description`, `side`, `align`, `sideOffset`, `alignOffset`, `spotlightPadding`, `spotlightRadius`, `disableInteraction`, `onBeforeEnter` and `group`.",
       },
       {
         name: 'onStepChange',
@@ -484,16 +495,20 @@ open.value = true`,
         type: 'string | undefined',
         description: 'The `options.id` you passed in.',
       },
-      { name: 'currentIndex', type: 'Ref<number>', description: '' },
+      {
+        name: 'currentIndex',
+        type: 'Ref<number>',
+        description: "The current step's index, from `0`.",
+      },
       {
         name: 'currentStep',
         type: 'ComputedRef<TourStep | undefined>',
-        description: '',
+        description: 'The current step, as you passed it.',
       },
       {
         name: 'currentGroup',
         type: 'ComputedRef<string | undefined>',
-        description: '',
+        description: "The current step's `group`.",
       },
       {
         name: 'groups',
@@ -503,7 +518,13 @@ open.value = true`,
       {
         name: 'total / isFirst / isLast',
         type: 'ComputedRef',
-        description: '',
+        description: 'How many steps there are, and whether this is the first or the last.',
+      },
+      {
+        name: 'isStarting',
+        type: 'Ref<boolean>',
+        description:
+          '`true` while an opening tour looks for its first step. Show nothing until it turns `false`.',
       },
       {
         name: 'isTransitioning',
@@ -515,7 +536,7 @@ open.value = true`,
         name: 'next / prev',
         type: '() => Promise<void>',
         description:
-          'Moves one step. On the last step, `next()` calls `onFinish` and closes the tour through `close` instead.',
+          "Moves one step, passing over steps whose target isn't on the page. On the last step, `next()` calls `onFinish` and closes the tour through `close` instead.",
       },
       {
         name: 'skip',
@@ -525,7 +546,7 @@ open.value = true`,
       {
         name: 'goTo',
         type: '(index: number) => Promise<void>',
-        description: '',
+        description: 'Jumps to the step at that index.',
       },
       {
         name: 'goToGroup',
@@ -1404,7 +1425,7 @@ async function sent() {
   },
   useWheel: {
     description:
-      'Moves a position along a list of items. You drag it, throw it, scroll it or step it with the keys, and it rests on one item. It draws nothing. Each item near the resting spot gets `--ui-wheel-offset` (in items) and `--ui-wheel-distance` (in px). Place items with those variables, and style them with `v-animate` and `progressOf`. Add `role="spinbutton"` for a picker, or `aria-roledescription="carousel"` and Previous and Next buttons for a carousel. For a plain list of cards, CSS scroll snap is simpler.',
+      'Moves a position along a list of items. You drag it, throw it, scroll it or step it with the keys, and it rests on one item. It draws nothing. Each item near the resting spot gets `--ui-wheel-offset` (in items) and `--ui-wheel-distance` (in px). Place items with those variables, and style them with `v-animate` and `progressOf`. A picker binds `attrs`, which carries its spinbutton role and values. A carousel takes `aria-roledescription="carousel"` and Previous and Next buttons instead. For a plain list of cards, CSS scroll snap is simpler.',
     installNames: ['useWheel'],
     hasLiveDemo: true,
     exampleCode: `<script setup lang="ts">
@@ -1495,6 +1516,12 @@ const look = { scale: [0.7, 0.8, 0.9, 1, 0.9, 0.8, 0.7], opacity: [0, 0.4, 0.8, 
         type: 'MaybeRefOrGetter<Spring | SpringName>',
         description:
           "The spring it settles on: a name or `{ damping, response }`. Default: the ConfigProvider's `spring`, else the default every component uses.",
+      },
+      {
+        name: 'options.valueText',
+        type: '(index: number) => string',
+        description:
+          "What a screen reader says for a picker's row: the `aria-valuetext` in `attrs`, from its index.",
       },
       {
         name: 'options.onTick',
@@ -2427,7 +2454,7 @@ const shown = useTween(total, { duration: 600, easing: 'out' })`,
         name: 'touchDragDelay',
         type: 'MaybeRefOrGetter<number>',
         description:
-          'Ms a touch must hold still before it drags, so a swipe still scrolls. A mouse or pen drags at once. Default `150`.',
+          'Ms a touch must hold still before it drags, so a swipe still scrolls. A mouse or pen drags at once. Default `0`; `<Tree>`, and `<Sortable>` with `handle="item"`, pass `150`.',
       },
       {
         name: 'autoScroll',
@@ -2512,6 +2539,12 @@ const shown = useTween(total, { duration: 600, easing: 'out' })`,
         type: 'Ref<boolean>',
         description:
           '`true` while a drag from another list in the group hovers this list. Always `false` for the list the drag started in. Use it to style drop-target feedback. Only with `group`.',
+      },
+      {
+        name: 'isForeignInvalid',
+        type: 'Ref<boolean>',
+        description:
+          "`true` while a drag from another list hovers this one and the group's `canDrop` refuses it.",
       },
       {
         name: 'announcement',

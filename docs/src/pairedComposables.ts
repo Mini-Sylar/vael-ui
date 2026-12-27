@@ -568,9 +568,9 @@ const { positionerStyle, transformOrigin } = useTooltip(open, {
         },
         {
           name: 'triggerEl',
-          type: 'Ref<HTMLElement | null>',
+          type: 'Ref<HTMLElement | VirtualElement | null>',
           description:
-            'The element the tooltip describes and anchors to. Removing it from the page closes the tooltip.',
+            'The element the tooltip describes and anchors to. Removing it from the page closes the tooltip. A rect (`VirtualElement`) has no hover or focus, so set `open` yourself.',
         },
         {
           name: 'positionerEl',
@@ -747,6 +747,12 @@ const { positionerStyle, close } = usePopover(open, {
             'The anchor. Pointer down on it never counts as outside, so your own click toggle works. If focus was in the panel when it closes, focus goes back to the element that had it before opening, or to the trigger.',
         },
         {
+          name: 'referenceEl',
+          type: 'Ref<HTMLElement | VirtualElement | null>',
+          description:
+            "What the panel is placed against when it isn't the trigger, such as the caret in a text field.",
+        },
+        {
           name: 'positionerEl',
           type: 'Ref<HTMLElement | null>',
           description: 'The positioned panel wrapper. Teleport it to the body.',
@@ -810,10 +816,16 @@ const { positionerStyle, close } = usePopover(open, {
             'The region this popover belongs to, for Escape ownership in the layer stack. Omit it for a page-level popover.',
         },
         {
-          name: 'tabIntoPanel',
-          type: 'boolean',
+          name: 'closeOnHistoryBack',
+          type: 'MaybeRefOrGetter<boolean>',
           description:
-            'Tab from the trigger moves into the panel, and Tab past either end closes it and continues from the trigger. Turn it on for panels that take focus. Leave it off when focus stays on the trigger, as in a combobox. Not reactive.',
+            'Closes the panel on the back button or back gesture instead of leaving the page. Default `false`.',
+        },
+        {
+          name: 'tabIntoPanel',
+          type: 'MaybeRefOrGetter<boolean>',
+          description:
+            'Tab from the trigger moves into the panel, and Tab past either end closes it and continues from the trigger. Turn it on for panels that take focus. Leave it off when focus stays on the trigger, as in a combobox.',
         },
       ],
       returns: [
@@ -918,6 +930,12 @@ const { close, requestClose } = useDialog(open, { panelEl, wrapperEl })
             'The outermost teleported node, holding the overlay and the panel. The layer stack and `inert` treat it as the dialog, so the overlay stays clickable. Falls back to `panelEl`.',
         },
         {
+          name: 'overlayEl',
+          type: 'Ref<HTMLElement | null>',
+          description:
+            "The backdrop. The browser's theme colour darkens to match it while the dialog is open.",
+        },
+        {
           name: 'container',
           type: 'MaybeRefOrGetter<HTMLElement | string | null>',
           description:
@@ -948,9 +966,9 @@ const { close, requestClose } = useDialog(open, { panelEl, wrapperEl })
         },
         {
           name: 'initialFocus',
-          type: '() => HTMLElement | null | undefined',
+          type: '(panel: HTMLElement) => HTMLElement | null | undefined',
           description:
-            "The element to focus on open. Return nothing to fall back to an `[autofocus]` element, then the panel's first focusable element (Dialog tries its body and footer before its header buttons), then the panel.",
+            "The element to focus on open, given the panel: `(panel) => panel` focuses the panel itself. Return nothing to fall back to an `[autofocus]` element, then the panel's first focusable element (Dialog tries its body and footer before its header buttons), then the panel.",
         },
         {
           name: 'modal',
@@ -1577,7 +1595,7 @@ const bar = useResizable(size, {
         },
         {
           name: 'offset',
-          type: 'Ref<number>',
+          type: 'Ref<number> | (() => Ref<number> | undefined)',
           description:
             "Where it starts, for a span such as a timeline bar. An `edge: 'start'` handle then moves the start and the size together, so the far end stays put, and `onMovePointerdown` moves the whole span. One instance makes a bar: each end's handle names its edge, `onHandlePointerdown(event, 'start')` and `onHandlePointerdown(event, 'end')`. A handle pulled past `min` flips the span over its other end.",
         },
@@ -1610,8 +1628,20 @@ const bar = useResizable(size, {
           description:
             'Fires once per settled interaction: on pointer release, or after each key press. Save the size here instead of on every drag frame.',
         },
+        {
+          name: 'valueText',
+          type: '(size: number) => string',
+          description:
+            "What a screen reader says for the size, as the handle's `aria-valuetext`: `(px) => px / 28 + ' days'`.",
+        },
       ],
       returns: [
+        {
+          name: 'handleAttrs',
+          type: "(edge?: 'start' | 'end') => ResizableHandleAttrs",
+          description:
+            'The handle\'s separator role and its values, from `min`, `max` and the size: `v-bind="handleAttrs()"`. Add your own `aria-label`. A pair of sizes doesn\'t return it.',
+        },
         {
           name: 'onMovePointerdown',
           type: '(event: PointerEvent) => void',
@@ -1760,7 +1790,7 @@ const { setItemEl, onPointerDown, onPointerMove, onPointerLeave } = useDock(
         },
         {
           name: 'onPointerLeave',
-          type: '() => void',
+          type: '(event?: PointerEvent) => void',
           description:
             'Bind it on the root `pointerleave`, `pointerup` and `pointercancel`. Items ease back to rest.',
         },
@@ -2049,9 +2079,9 @@ const { activeSnap, isDragging } = useSheetDrag(open, {
         },
         {
           name: 'setReceded',
-          type: '(receded: boolean) => void',
+          type: '(receded: boolean | number, timing?: SheetTiming | null) => void',
           description:
-            'Scales the panel down and shifts it up 16 px from its current snap point while another sheet stacks on top. `<BottomSheet>` calls it on the parent sheet when a nested one opens.',
+            'Scales the panel down and shifts it up 16 px from its current snap point while another sheet stacks on top. Pass a number for how many sheets are over it, a fraction while one is dragged. `timing` matches the sheet above; `null` moves it at once. `<BottomSheet>` calls it on the parent sheet when a nested one opens.',
         },
       ],
     },
