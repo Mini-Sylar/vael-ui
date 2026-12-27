@@ -26,13 +26,33 @@ const marked = () => document.querySelector('[data-indicated]')?.textContent
 test('v-hover-indicator puts its own highlight in the list and slides it to the hovered row', async () => {
   const screen = await render(listOf(() => '.row'))
   expect(indicator()?.getAttribute('aria-hidden')).toBe('true')
-  expect(list().classList.contains('ui-hover-list')).toBe(true)
+  expect(list().hasAttribute('data-hover-list')).toBe(true)
   expect(getComputedStyle(list()).position).toBe('relative')
   await userEvent.hover(screen.getByText('Three'))
   await vi.waitFor(() => expect(marked()).toBe('Three'))
   await vi.waitFor(() => expect(indicator()!.style.translate).toBe('0px 64px'))
   await userEvent.unhover(screen.getByText('Three'))
   await vi.waitFor(() => expect(marked()).toBeUndefined())
+})
+
+test('a class of yours that comes and goes on the list leaves the highlight working', async () => {
+  const busy = shallowRef(false)
+  const screen = await render(
+    defineComponent({
+      setup: () => () =>
+        withDirectives(h('div', { class: ['list', { busy: busy.value }] }, rows()), [
+          [vHoverIndicator, '.row'],
+        ]),
+    }),
+  )
+  busy.value = true
+  await nextTick()
+  expect(list().className).toContain('busy')
+  // What the highlight is placed against, and how the list is sized.
+  expect(getComputedStyle(list()).position).toBe('relative')
+  expect(getComputedStyle(list()).boxSizing).toBe('border-box')
+  await userEvent.hover(screen.getByText('Two'))
+  await vi.waitFor(() => expect(indicator()!.style.translate).toBe('0px 32px'))
 })
 
 test('.over draws the highlight as a tint above the rows', async () => {
@@ -128,7 +148,7 @@ test('rows glide as long as a MenuList’s; items side by side keep the short gl
   expect(duration()).toBe('0.2s')
   screen.unmount()
   await render(listOf(() => ({ itemSelector: '.row', orientation: 'horizontal' })))
-  expect(list().classList.contains('ui-hover-list--inline')).toBe(true)
+  expect(list().getAttribute('data-hover-list')).toBe('inline')
   expect(duration()).toBe('0.12s')
 })
 

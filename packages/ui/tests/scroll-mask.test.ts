@@ -434,3 +434,37 @@ test('.fixed fades both ends of a box that does not scroll, and watches nothing'
   expect(belt.className).toBe('')
   document.body.style.background = ''
 })
+
+test('a class of yours that comes and goes on the box leaves its fade', async () => {
+  const busy = shallowRef(false)
+  const box = (id: string, modifiers: Record<string, boolean>) =>
+    withDirectives(
+      h(
+        'div',
+        {
+          'data-testid': id,
+          class: { busy: busy.value },
+          style: 'width: 200px; height: 100px; overflow: auto',
+        },
+        h('div', { style: 'height: 900px' }),
+      ),
+      [[vScrollMask, undefined, '', modifiers]],
+    )
+  render(
+    defineComponent({
+      setup: () => () => h('div', [box('live', {}), box('fixed', { fixed: true })]),
+    }),
+  )
+  await firstReport()
+  const masks = () =>
+    ['live', 'fixed'].map(
+      (id) => getComputedStyle(document.querySelector(`[data-testid=${id}]`)!).maskImage !== 'none',
+    )
+  expect(masks()).toEqual([true, true])
+  for (const now of [true, false]) {
+    busy.value = now
+    await nextTick()
+    await firstReport()
+    expect(masks()).toEqual([true, true])
+  }
+})

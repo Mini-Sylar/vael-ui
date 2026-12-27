@@ -66,8 +66,8 @@ function start(el: HTMLElement, options: HoverIndicatorOptions, enabled: Shallow
   // Hidden until the first highlight: a ring of your own on a 0×0 box would show as a dot.
   indicator.style.opacity = '0'
   el.prepend(indicator)
-  el.classList.add('ui-hover-list')
-  if (horizontal) el.classList.add('ui-hover-list--inline')
+  // An attribute: Vue writes the whole class anew when a class of yours changes, and would drop ours.
+  el.setAttribute('data-hover-list', horizontal ? 'inline' : '')
   const scope = effectScope(true)
   scope.run(() => {
     const { style } = useHoverIndicator(shallowRef(el), {
@@ -99,7 +99,7 @@ function start(el: HTMLElement, options: HoverIndicatorOptions, enabled: Shallow
   return () => {
     scope.stop()
     indicator.remove()
-    el.classList.remove('ui-hover-list', 'ui-hover-list--inline')
+    el.removeAttribute('data-hover-list')
   }
 }
 

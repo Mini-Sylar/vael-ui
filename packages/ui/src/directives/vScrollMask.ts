@@ -106,14 +106,17 @@ function check(el: HTMLElement, axis: ScrollMaskAxis) {
     scrolls(style.overflowX) ||
     (style.overflowX === 'visible' && el.hasAttribute('data-scroll-fit'))
   if (axis !== 'y') el.classList.toggle('scroll-fade-x', scrollsX && overflowsX(el))
-  if (state.get(el)?.onScroll) applyManualFade(el, axis)
+  if (state.get(el)?.onScroll) {
+    el.classList.toggle('scroll-fade-manual', true)
+    applyManualFade(el, axis)
+  }
 }
 
 // `.fixed`: every edge faded for good, whatever scrolls, for a box whose content you move yourself
 // (a marquee, a wheel). CSS alone, so nothing is watched or measured.
 function startFixed(el: HTMLElement, axis: ScrollMaskAxis) {
   if (state.has(el)) stop(el)
-  el.classList.add('scroll-fade-fixed')
+  el.classList.toggle('scroll-fade-fixed', true)
   el.classList.toggle('scroll-fade', axis !== 'x')
   el.classList.toggle('scroll-fade-x', axis !== 'y')
 }
@@ -243,9 +246,17 @@ export function vScrollMaskVapor(
 ): (() => void) | void {
   // No value (`v-x.mod`): Vapor passes `undefined` and the modifiers apart.
   const picked = typeof value === 'object' && value ? value.modifiers : modifiers
+  let current: ScrollMaskValue
   watchEffect(() => {
-    const current = typeof value === 'function' ? value() : value?.value
+    current = typeof value === 'function' ? value() : value?.value
     apply(el, current, picked)
   }, POST)
-  return () => stop(el, true)
+  if (!picked?.fixed) return () => stop(el, true)
+  // Vue writes the whole class anew when a class of yours changes. vdom's `updated` puts ours back.
+  const classes = new MutationObserver(() => current !== false && apply(el, current, picked))
+  classes.observe(el, { attributeFilter: ['class'] })
+  return () => {
+    classes.disconnect()
+    stop(el, true)
+  }
 }
