@@ -192,3 +192,33 @@ test('two separate lists in one group (far apart) keep their own highlights', as
   expect(flying()).toBeUndefined()
   screen.unmount()
 })
+
+test('the highlight shows on every frame while the page it goes to is mounting', async () => {
+  const { Side, current } = sidebar('sidebar', 150)
+  const screen = await render(Side)
+  await settle()
+  const visible = () =>
+    [
+      ...document.querySelectorAll(
+        '.ui-menu-list-indicator, .ui-tree-row-highlight, .ui-indicator-flight',
+      ),
+    ].filter((el) => getComputedStyle(el).opacity !== '0').length
+  for (const page of ['p2', 'inbox']) {
+    current.value = page
+    const painted: number[] = []
+    const end = performance.now() + 700
+    while (performance.now() < end) {
+      // A task after the frame's callbacks: what that frame painted.
+      await new Promise((done) =>
+        requestAnimationFrame(() => {
+          const { port1, port2 } = new MessageChannel()
+          port1.onmessage = done
+          port2.postMessage(0)
+        }),
+      )
+      painted.push(visible())
+    }
+    expect(new Set(painted)).toEqual(new Set([1]))
+  }
+  screen.unmount()
+})
