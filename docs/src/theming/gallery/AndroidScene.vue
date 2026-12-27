@@ -535,7 +535,7 @@ const notices = shallowRef([
   inline-size: min(20rem, 100%);
   block-size: 100%;
   overflow: hidden;
-  border: 0.5rem solid #0b0b0c;
+  border: 0.5rem solid light-dark(#0b0b0c, #2a2a2c);
   border-radius: 2.75rem;
   background:
     radial-gradient(120% 70% at 15% 0%, #8fb8ff 0%, transparent 60%),
@@ -544,11 +544,6 @@ const notices = shallowRef([
   box-shadow: 0 24px 60px rgb(0 0 0 / 0.25);
   color: var(--ui-text);
   user-select: none;
-}
-@media (prefers-color-scheme: dark) {
-  .phone {
-    border-color: #2a2a2c;
-  }
 }
 .home {
   position: absolute;
