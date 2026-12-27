@@ -276,12 +276,38 @@ function cornered(inside: [number, number], t: MotionTiming, left = 1): MotionVa
   return { x: timed(inside[1]), y: timed(inside[0]) }
 }
 
-/** The panel's content to fade: everything but the matched elements, and around them, not over. */
-function around(root: Element, keep: Element[]): HTMLElement[] {
+const HOLD_ID = 'ui-morph-hold'
+let bars: boolean | undefined
+/** Scrollbars that take up room, as on Windows. Over the content (a phone, most Macs) they shift nothing. */
+function takeRoom(): boolean {
+  if (bars !== undefined) return bars
+  const probe = document.createElement('div')
+  probe.style.cssText = 'position:fixed;visibility:hidden;width:50px;height:50px;overflow:scroll'
+  document.body.append(probe)
+  bars = probe.offsetWidth > probe.clientWidth
+  probe.remove()
+  return bars
+}
+/**
+ * The panel's content to fade: everything but the matched elements, and around them, not over.
+ * Their box has its content moved, for `ms`: one that fits shows no scrollbars meanwhile.
+ */
+function around(root: Element, keep: Element[], ms: number): HTMLElement[] {
   const out: HTMLElement[] = []
+  // One closed as it opens is held already, and what's in it is out of place.
+  if (
+    ms &&
+    takeRoom() &&
+    (root.getAnimations().some((run) => run.id === HOLD_ID) ||
+      (getComputedStyle(root).overflowY === 'auto' &&
+        root.scrollHeight <= root.clientHeight &&
+        root.scrollWidth <= root.clientWidth))
+  )
+    // A little past its end: a closed panel is still there for a frame or two.
+    root.animate({ overflow: ['hidden', 'hidden'] }, { duration: ms + 100, id: HOLD_ID })
   for (const child of root.children) {
     if (keep.includes(child)) continue
-    if (keep.some((k) => child.contains(k))) out.push(...around(child, keep))
+    if (keep.some((k) => child.contains(k))) out.push(...around(child, keep, ms))
     else out.push(child as HTMLElement)
   }
   return out
@@ -338,6 +364,12 @@ export function morphEnter(
   shadowIn(main, { duration: clip.duration, edge })
   const landed = start(main, from ? goingOn(from, panel, main, left) : panel, t)
   const share = from ? left : 1
+  // Read before anything inside has moved.
+  const rested = around(
+    main,
+    matched.map(([el]) => el),
+    landed,
+  )
   for (const [el, { x, y, scale }] of carries)
     start(
       el,
@@ -350,10 +382,7 @@ export function morphEnter(
       },
       t,
     )
-  for (const child of around(
-    main,
-    matched.map(([el]) => el),
-  ))
+  for (const child of rested)
     start(
       child,
       {
@@ -412,6 +441,7 @@ export function morphLeave(
     ...around(
       main,
       matched.map(([el]) => el),
+      arrival,
     ).map((child): [HTMLElement, MotionValues] => [
       child,
       { ...corner, opacity: { value: 0, duration: 120, easing: EASE_OUT } },

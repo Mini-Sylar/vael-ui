@@ -329,8 +329,11 @@
     justify-content: inherit;
     /* Fills the content box, so this layer starts on a whole pixel (the border edge) and the label
        is centred inside it; a layer that itself sat on a fraction of a pixel lost that phase as
-       the button scaled. */
-    align-self: stretch;
+       the button scaled. By its smallest height, not stretched: the room below would hang out of a
+       fixed-height button, and a list ending in one got a scrollbar. */
+    align-self: center;
+    box-sizing: border-box;
+    min-block-size: 100%;
     flex: 1;
     min-inline-size: 0;
     will-change: transform;

@@ -206,6 +206,10 @@
   }
 
   /* Pressed, it shrinks; this keeps its full box clickable so a press at the edge still lands. */
+  .ui-command-palette-item:active {
+    /* What reaches past it below is nothing to scroll to: a list showed a scrollbar on each press. */
+    contain: layout;
+  }
   .ui-command-palette-item {
     position: relative;
   }

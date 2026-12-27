@@ -177,10 +177,12 @@ const dist = join(dirname(fileURLToPath(import.meta.url)), '../ui/dist')
 // and 3699 B.
 // up front 10.45 → 10.47 KB (2026-12-27): the engine tells its own looks from an element's own styles
 // by what the browser stored. Measured 10704 B.
+// morph 3.63 → 3.85 KB (2026-12-27): a box whose content is on its way through shows no scrollbars.
+// Measured 3934 B.
 const BUDGET = {
   upFront: 10.47 * 1024,
   runtime: 8.85 * 1024,
-  morph: 3.63 * 1024,
+  morph: 3.85 * 1024,
   button: 1.4 * 1024,
   states: 9.3 * 1024,
   linked: 3.5 * 1024,
