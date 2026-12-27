@@ -14,7 +14,19 @@
       <div v-if="DemoComponent" class="directive-demo">
         <component :is="DemoComponent" />
       </div>
-      <CodeBlock lang="vue" :code="exampleCode" />
+      <CodeBlock lang="vue" :code="exampleCode">
+        <template v-if="files.length > 1" #toolbar>
+          <div v-scroll-mask.x class="directive-files">
+            <SelectButton
+              v-model="file"
+              size="sm"
+              :items="files"
+              :allow-empty="false"
+              aria-label="File"
+            />
+          </div>
+        </template>
+      </CodeBlock>
     </section>
 
     <section v-for="extra in content.sections" :id="extra.id" :key="extra.id" class="section">
@@ -42,6 +54,7 @@ import { importCode } from '../importCode'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { useHead } from '@unhead/vue'
+import { SelectButton, vScrollMask } from 'vael-ui'
 import { directivesContent } from '../directivesContent'
 import { useBreadcrumbSchema } from '../composables/useBreadcrumbSchema'
 import CodeBlock from '../components/CodeBlock.vue'
@@ -51,7 +64,7 @@ import MetaTable from '../components/MetaTable.vue'
 import RichText from '../components/RichText.vue'
 
 const demoModules = import.meta.glob<{ default: Component }>('../directive-demos/*.vue')
-const demoSources = import.meta.glob('../directive-demos/*.vue', {
+const demoSources = import.meta.glob('../directive-demos/**/*.vue', {
   query: '?raw',
   import: 'default',
 })
@@ -84,10 +97,28 @@ const DemoComponent = computed<Component | undefined>(() => {
   return cached
 })
 
+// A demo made of several examples keeps each in a VTooltip/ folder: one tab per file. The demo
+// itself only lays them out.
+const files = computed(() => {
+  const folder = demoFileKey.value.replace('Demo.vue', '/')
+  const parts = Object.keys(demoSources).filter((key) => key.startsWith(folder))
+  return (parts.length ? parts.sort() : [demoFileKey.value]).map((key) => ({
+    label: key.replace(/^.*\/(\d+-)?/, ''),
+    value: key,
+  }))
+})
+const picked = shallowRef('')
+const file = computed({
+  // The first one until a tab on this page is picked.
+  get: () =>
+    files.value.find(({ value }) => value === picked.value)?.value ?? files.value[0]!.value,
+  set: (key) => (picked.value = key),
+})
 const exampleCode = shallowRef('')
 watchEffect(async () => {
-  const loader = demoSources[demoFileKey.value]
-  exampleCode.value = loader ? ((await loader()) as string) : ''
+  const key = file.value
+  const code = (await demoSources[key]?.()) as string | undefined
+  if (key === file.value) exampleCode.value = code ?? ''
 })
 
 const installCode = computed(() => {
@@ -148,5 +179,12 @@ useBreadcrumbSchema(() => [
   border-radius: var(--docs-radius);
   background: var(--ui-surface);
   margin-bottom: 1rem;
+}
+
+.directive-files {
+  min-inline-size: 0;
+  margin-inline: -0.75rem auto;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 </style>
