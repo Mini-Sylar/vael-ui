@@ -72,6 +72,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import { PhSparkle } from '@phosphor-icons/vue'
 import { vAnimate } from 'vael-ui/motion'
@@ -84,6 +85,7 @@ import { useBreadcrumbSchema } from '../../composables/useBreadcrumbSchema'
 
 const { t, tm, rt } = useI18n()
 useHead({ title: () => t('agentDocs.title') })
+usePageDescription(() => t('agentDocs.lede'))
 useBreadcrumbSchema(() => [
   { name: 'Home', url: 'https://vael-ui.dev/' },
   { name: t('agentDocs.title'), url: 'https://vael-ui.dev/agent' },

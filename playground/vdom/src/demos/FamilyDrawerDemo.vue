@@ -129,7 +129,7 @@
 import { nextTick, shallowRef, useTemplateRef } from 'vue'
 import { animate } from 'motion-v'
 import { Button, Dialog } from 'vael-ui'
-import type { DialogExposed, DialogMotion, DialogProps } from 'vael-ui'
+import type { DialogMotion, DialogProps } from 'vael-ui'
 
 interface SpringConfig {
   type: 'spring'
@@ -178,7 +178,7 @@ const dialogUi: DialogProps['ui'] = {
   body: 'family-body',
 }
 
-const drawer = useTemplateRef<DialogExposed>('drawer')
+const drawer = useTemplateRef('drawer')
 
 // A sheet arriving on a mouse click shouldn't open with a focus ring on its
 // × button — land focus on the panel itself (tabindex=-1, outline: none);

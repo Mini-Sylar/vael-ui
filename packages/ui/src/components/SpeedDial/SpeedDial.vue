@@ -158,7 +158,7 @@ export function quarterCirclePoint(
 }
 
 /** The corner an arc `direction` opens toward; a straight one has none. */
-export function cornerOf(direction: SpeedDialDirection): SpeedDialCorner | undefined {
+function cornerOf(direction: SpeedDialDirection): SpeedDialCorner | undefined {
   if (direction === 'quarter-circle') return 'up-left'
   return direction.includes('-') ? (direction as SpeedDialCorner) : undefined
 }
@@ -463,7 +463,9 @@ useListeners(() => (open.value ? ssrDocument() : undefined), {
   focusin: [
     (event: FocusEvent) => {
       if (!layer.isTopmost()) return
-      if (isOutside(event.target)) closeDial()
+      const target = event.target
+      // Safari focuses the box around a pressed button, not the button.
+      if (isOutside(target) && !(target as Node).contains(root.value)) closeDial()
     },
     true,
   ],
@@ -510,6 +512,7 @@ onScopeDispose(() => clearTimeout(hoverCloseTimer))
 // Its parts' states (`open`, and hover, press and focus on the trigger), once customised.
 const parts = useStateMotion({
   key: 'speedDial',
+  list: true,
   mainPart: 'trigger',
   motion: () => props.motion,
   parts: () => ({ root: root.value, trigger: triggerRef.value?.el, icon: iconEl.value }),

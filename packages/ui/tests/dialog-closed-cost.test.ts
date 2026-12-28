@@ -11,6 +11,31 @@ const body = { default: () => 'Body' }
 const bodyAnchors = () =>
   [...document.body.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).length
 
+test('the first closed dialog sets its panel up in idle time, still rendering nothing; the rest keep none', async () => {
+  const names: string[] = []
+  const tally = {
+    beforeMount(this: { $: { type: { __name?: string } } }) {
+      names.push(this.$.type.__name ?? '')
+    },
+  }
+  const before = bodyAnchors()
+  await render(() => h(Dialog as never, { title: 'T' }, body), { global: { mixins: [tally] } })
+  expect(names).not.toContain('DialogPanel')
+  await vi.waitFor(() => expect(names).toContain('DialogPanel'))
+  await nextTick()
+  expect(bodyAnchors()).toBe(before)
+  expect(document.querySelector('.ui-dialog')).toBeNull()
+
+  // Its code is compiled now, so another has nothing to gain from it.
+  names.length = 0
+  await render(() => h(Dialog as never, { title: 'T' }, body), {
+    global: { mixins: [tally] },
+  })
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  expect(names).toContain('Dialog')
+  expect(names).not.toContain('DialogPanel')
+})
+
 test('closed dialogs and drawers mount no Teleport; forceMount still does', async () => {
   const before = bodyAnchors()
   const screen = await render(
@@ -113,20 +138,4 @@ test('maximizing still eases its size, and lets go of it when the ease ends', as
   await vi.waitFor(() => expect(panel.classList.contains('ui-dialog-panel--resizing')).toBe(true))
   await vi.waitFor(() => expect(panel.classList.contains('ui-dialog-panel--resizing')).toBe(false))
   expect(maximized.value).toBe(true)
-})
-
-test('a closed dialog sets its panel up in idle time, still rendering nothing', async () => {
-  const names: string[] = []
-  const tally = {
-    beforeMount(this: { $: { type: { __name?: string } } }) {
-      names.push(this.$.type.__name ?? '')
-    },
-  }
-  const before = bodyAnchors()
-  await render(() => h(Dialog as never, { title: 'T' }, body), { global: { mixins: [tally] } })
-  expect(names).not.toContain('DialogPanel')
-  await vi.waitFor(() => expect(names).toContain('DialogPanel'))
-  await nextTick()
-  expect(bodyAnchors()).toBe(before)
-  expect(document.querySelector('.ui-dialog')).toBeNull()
 })

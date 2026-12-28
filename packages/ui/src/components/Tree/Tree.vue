@@ -4,6 +4,8 @@
     class="ui-tree-root"
     v-bind="rootAttrs"
     :data-motion="props.motion ? undefined : 'off'"
+    :data-lines="showLines === true || showLines === 'connectors' ? '' : showLines || undefined"
+    :data-indent="indent === 'row' ? 'row' : undefined"
     :data-rows="flatRows.length > STATIC_CONTROLS_ROWS && !virtual ? 'many' : undefined"
   >
     <div v-if="filterable" :class="uiParts.filter.class" :style="uiParts.filter.style">
@@ -51,7 +53,9 @@
       :data-invalid-drop="isReordering && !isValidDrop ? '' : undefined"
       :data-drop-pending="isDropPending ? '' : undefined"
       :data-sticky="stickyScroll ? '' : undefined"
-      :aria-multiselectable="selectionMode !== 'single' || undefined"
+      :aria-multiselectable="
+        selectionMode === 'multiple' || selectionMode === 'checkbox' || undefined
+      "
       :class="uiParts.list.class"
       :style="uiParts.list.style"
       v-scroll-mask="scrollFade"
@@ -91,6 +95,7 @@
             entry.top,
             entry.setSize,
             entry.posInSet,
+            entry.lines,
             virtual || loadingFlat,
           ]"
           :node="entry.node"
@@ -99,6 +104,7 @@
           :pinned="entry.top !== undefined"
           :set-size="entry.setSize"
           :pos-in-set="entry.posInSet"
+          :lines="entry.lines"
           :class="entry.top !== undefined ? 'ui-tree-pin' : undefined"
           :data-virtual-index="entry.index"
           :style="entry.style"
@@ -191,9 +197,6 @@
 </template>
 
 <script lang="ts">
-import type { InjectionKey } from 'vue'
-import type { UiPartStyle } from '../../classes'
-
 export interface TreeNode {
   label: string
   value: string | number
@@ -201,7 +204,7 @@ export interface TreeNode {
   disabled?: boolean
 }
 
-export type TreeSelectionMode = 'single' | 'multiple' | 'checkbox'
+export type TreeSelectionMode = 'single' | 'multiple' | 'checkbox' | 'none'
 
 // Depth-first search, exported so a consumer editing `items` directly
 // (Tree owns no copy of it — see the SFC comment below) doesn't need to
@@ -243,47 +246,6 @@ export function removeTreeNode<T extends TreeNode>(nodes: T[], value: string | n
   }
   return nodes.some((node) => node.children && removeTreeNode(node.children as T[], value))
 }
-
-// Non-setup block so TreeNodeRow.vue (a sibling .vue file) can import this
-// without a separate .ts module — generate-vapor.mjs's dependency walker
-// only follows .vue-extension sibling imports.
-export interface TreeRowContext {
-  selectionMode: TreeSelectionMode
-  motion: boolean
-  /** motion, but off for the update a search or an arrow key causes, and on very large trees. */
-  rowMotion: boolean
-  /** Runs every folder's fold in this tree (useFold). */
-  fold: FoldScheduler
-  /** The spring folders open on: the tree's `motion`, then the app's style. */
-  foldSpring: FoldSpring
-  stickyScroll: boolean
-  maxStickyDepth: number
-  isExpanded: (node: TreeNode) => boolean
-  isCheckedNode: (node: TreeNode) => boolean
-  isIndeterminateNode: (node: TreeNode) => boolean
-  toggleExpand: (node: TreeNode) => void
-  activateNode: (node: TreeNode) => void
-  onRowClick: (node: TreeNode, event: MouseEvent) => void
-  isVisible: (node: TreeNode) => boolean
-  nodePart: (node: TreeNode, selected: boolean) => { class: string; style: UiPartStyle | undefined }
-  branchPart: { class: string; style: UiPartStyle | undefined }
-  groupPart: { class: string; style: UiPartStyle | undefined }
-  findNode: (value: string | number) => TreeNode | undefined
-  findParent: (value: string | number) => TreeNode | null
-  removeNode: (value: string | number) => boolean
-  forceMount: boolean
-  reorderable: boolean
-  /** Role description of a row you can drag, from the `tree.roleDescription` message. */
-  roleDescription: string
-  dragValue: string | number | null
-  /** Whole dragged block: a folder hides its descendants with it. */
-  draggedValues: ReadonlySet<string | number>
-  dropIntoValue: string | number | null
-  /** Which row the insertion line sits on, and which side of it. */
-  dropEdge: { value: string | number | null; side: 'before' | 'after' } | null
-  onRowPointerdown?: (node: TreeNode, event: PointerEvent) => void
-}
-export const treeRowContextKey: InjectionKey<TreeRowContext> = Symbol('treeRowContext')
 </script>
 
 <!-- Tree extracts logic for standalone or nested use; TreeSelect wraps it in popover.
@@ -293,6 +255,7 @@ export const treeRowContextKey: InjectionKey<TreeRowContext> = Symbol('treeRowCo
      recursive TreeNodeRow tree (not a flat list) so stickyScroll can use native `position: sticky`; a
      folder folds open and shut by its rows block's height (useFold), so everything below follows in layout. -->
 <script setup lang="ts" generic="T extends TreeNode = TreeNode">
+import { treeRowContextKey, type TreeRowContext } from './treeTypes'
 import type { ElementAttrs } from '../../attrs'
 import { useModelProp } from '../../composables/useModelProp'
 import { onElement, useListeners } from '../../composables/listen'
@@ -310,7 +273,6 @@ import {
   onBeforeUnmount,
   onMounted,
   provide,
-  reactive,
   shallowRef,
   unref,
   useAttrs,
@@ -340,9 +302,10 @@ import { useEasedHeight } from '../../composables/useEasedHeight'
 import { createFoldScheduler } from '../../composables/useFold'
 import { loadVirtualTree, loadedVirtualTree } from '../../composables/lazyVirtualTree'
 import type { useVirtualTree } from '../../composables/useVirtualTree'
-import { INNER_CONTROL, inlineKey, prefersReducedMotion, revealRow } from '../../composables/dom'
+import { INNER_CONTROL, inlineKey, prefersReducedMotion } from '../../composables/dom'
+import { revealRow } from '../../composables/listScroll'
 import { vScrollMask } from '../../directives/vScrollMask'
-import type { FoldScheduler, FoldSpring } from '../../composables/useFold'
+import type { FoldSpring } from '../../composables/useFold'
 import { DEFAULT_FOLD_SPRING } from '../../composables/useFold'
 import { useMotionStyle } from '../../motion/context'
 import { timingOf } from '../../composables/tourGlide'
@@ -364,7 +327,7 @@ const rawProps = withDefaults(
       /** Tree data: `TreeNode` objects (`value`, `label`, optional `children`) or your own extension of them. */
       items: readonly T[]
       /**
-       * `'single'`: a click replaces the selection. `'multiple'`: a click toggles that node only. `'checkbox'`: checkboxes with cascading parent/child toggles.
+       * `'single'`: a click replaces the selection. `'multiple'`: a click toggles that node; Shift+click and Shift+Space add the rows from the last one picked, Shift+Arrow moves and toggles, Ctrl/Cmd+A picks every visible row. `'checkbox'`: checkboxes with cascading parent/child toggles. `'none'`: nothing can be selected, and a click or Enter on a folder opens it.
        * @default 'single'
        */
       selectionMode?: TreeSelectionMode
@@ -442,6 +405,20 @@ const rawProps = withDefaults(
        */
       stickyScroll?: boolean
       /**
+       * Draws lines from each folder to its children. `true` or `'connectors'` joins them with
+       * ├ and └; `'guides'` keeps only the verticals, as an editor's indent guides; `'elbows'`
+       * gives each row its own └ with nothing joining them.
+       * Style them with the `line` part and animate them with `motion`, by the `line` part too.
+       * @default false
+       */
+      showLines?: boolean | 'connectors' | 'guides' | 'elbows'
+      /**
+       * What each level indents. `'content'` keeps rows full width; `'row'` indents the whole row,
+       * so its hover and selection start at the node.
+       * @default 'content'
+       */
+      indent?: 'content' | 'row'
+      /**
        * Fades the list's top and bottom edges while there are more rows past them. With
        * `stickyScroll`, only the bottom fades, so pinned rows stay solid.
        * @default true
@@ -456,12 +433,20 @@ const rawProps = withDefaults(
         node: UiPartValue
         /** The wrapper around each row and, for an open folder, its children. Leaves have one too. */
         branch: UiPartValue
-        /** The block that holds a folder's children, under its row. */
+        /**
+         * The block that holds a folder's children, under its row. It carries `data-folding` while
+         * it opens or closes, for CSS that only applies mid-fold (a guide line's clip).
+         */
         group: UiPartValue
         filter: UiPartValue
         empty: UiPartValue
         chevron: UiPartValue
         label: UiPartValue
+        /**
+         * With `showLines`, the lines: each row's elbow, and the trunk past a folder's rows. Their
+         * colour, width and shape are Tree's `--ui-tree-line-*` variables.
+         */
+        line: UiPartValue
         /** The search icon at the start of the filter box. */
         filterIcon: UiPartValue
       }>
@@ -477,6 +462,9 @@ const rawProps = withDefaults(
       query?: string
       /** Read to tell a `v-model:query` from a starting value. */
       'onUpdate:query'?: (value: string) => void
+      /** The values of the open folders (`v-model:expanded`), such as a saved list. */
+      expanded?: readonly (string | number)[]
+      'onUpdate:expanded'?: (value: (string | number)[]) => void
       /** Selected node object(s), resolved from `v-model` against `items`. Read-only in effect: the
        * value model overwrites any writes. @default null */
       // TreeNode, not T: a generic `node` prop breaks vue-tsc's template check; the emit keeps T.
@@ -504,6 +492,8 @@ const rawProps = withDefaults(
     autoExpandDelay: 600,
     expandOnRowClick: false,
     stickyScroll: false,
+    showLines: false,
+    indent: 'content',
     scrollFade: true,
     id: undefined,
     ui: undefined,
@@ -520,6 +510,12 @@ const query = useModelProp<string>(
   'query',
   (value) => emit('update:query', value),
   () => '',
+)
+const expanded = useModelProp<readonly (string | number)[]>(
+  rawProps,
+  'expanded',
+  (value) => emit('update:expanded', [...value]),
+  () => [],
 )
 const props = withProviderDefaults(rawProps, { motion: true })
 
@@ -553,14 +549,18 @@ const emit = defineEmits<{
   'update:modelValue': [value: string | number | (string | number)[] | null]
   /** Fires when `query` changes (`v-model:query`). */
   'update:query': [value: string]
+  /** Fires when a folder opens or closes, `expandAll` and `collapseAll` included (`v-model:expanded`). */
+  'update:expanded': [value: (string | number)[]]
   /** Fires when the selected node objects change (`v-model:node`). */
   'update:node': [node: T | T[] | null]
 }>()
 
-defineSlots<{
+const slots = defineSlots<{
   /** Row content inside the `role="treeitem"` wrapper. `findNode`/`findParent`/`removeNode` are
    * `findTreeNode`/`findTreeParent`/`removeTreeNode` bound to this tree's `items`. Read reactive
-   * state here; plain variables won't update the rows. */
+   * state here; plain variables won't update the rows. To keep the built-in chevron, place
+   * `<span class="ui-tree-chevron" :data-state="expanded ? 'open' : 'closed'" @click="toggleExpand">`
+   * with your icon: it turns, animates and keeps its click like the default one. */
   node(props: {
     node: T
     depth: number
@@ -617,6 +617,7 @@ function toggleMultiple(node: TreeNode) {
 }
 function activateNode(node: TreeNode) {
   if (node.disabled) return
+  if (props.selectionMode === 'none') return toggleExpand(node)
   if (props.selectionMode === 'checkbox') {
     // Checkbox mode never puts a folder's own value in the model — it
     // collects leaves — so selectableFolders doesn't apply here.
@@ -624,12 +625,52 @@ function activateNode(node: TreeNode) {
     return
   }
   if (!props.selectableFolders && node.children?.length) return
-  if (props.selectionMode === 'multiple') toggleMultiple(node)
-  else commit(node, node.value)
+  if (props.selectionMode === 'multiple') {
+    rangeAnchor = node.value
+    toggleMultiple(node)
+  } else commit(node, node.value)
 }
 
-// Replaced whole on every change, never mutated in place.
-const expandedKeys = shallowRef(new Set<string | number>())
+const multiple = () => props.selectionMode === 'multiple'
+// Multiple mode (APG): Shift adds the visible rows from the last row picked to this one.
+let rangeAnchor: string | number | undefined
+const pickable = (node: TreeNode) =>
+  !node.disabled && (props.selectableFolders || !node.children?.length)
+function selectRange(node: TreeNode) {
+  const rows = flatRows.value
+  const to = rowIndexByValue.value.get(String(node.value)) ?? -1
+  const from =
+    rangeAnchor === undefined ? to : (rowIndexByValue.value.get(String(rangeAnchor)) ?? to)
+  if (to === -1) return
+  const next = new Set(checkedValueSet.value)
+  for (let i = Math.min(from, to); i <= Math.max(from, to); i++)
+    if (pickable(rows[i].node)) next.add(rows[i].node.value)
+  commit(node, [...next])
+}
+function selectAll(node: TreeNode) {
+  const next = new Set(checkedValueSet.value)
+  for (const row of flatRows.value) if (pickable(row.node)) next.add(row.node.value)
+  commit(node, [...next])
+}
+
+// The model as a set, made again only when the model is a new array; replaced whole, never mutated.
+let keysOf: readonly (string | number)[] | undefined
+let keys = new Set<string | number>()
+const expandedKeys = {
+  get value(): Set<string | number> {
+    const list = expanded.value
+    if (list !== keysOf) {
+      keysOf = list
+      keys = new Set(list)
+    }
+    return keys
+  },
+  set value(next: Set<string | number>) {
+    keysOf = [...next]
+    keys = next
+    expanded.value = keysOf
+  },
+}
 const normalizedQuery = computed(() => normalizeText(query.value.trim()))
 const isFiltering = computed(() => normalizedQuery.value.length > 0)
 // A search opens and closes many folders at once, so their rows swap instead of animating (the
@@ -932,6 +973,7 @@ const { style: hoverStyle } = useHoverIndicator(listEl, {
   motion: () => props.motion !== false,
   indicatorEl: hoverEl,
   group: () => props.indicatorGroup,
+  keepOnDisabled: true,
   rendered: true,
 })
 
@@ -945,6 +987,7 @@ const parts = useStateMotion({
     node: '.ui-tree-row',
     chevron: '.ui-tree-chevron',
     label: '.ui-tree-label',
+    line: '.ui-tree-line, .ui-tree-line-run',
   },
   states: () => ({}),
 })
@@ -970,7 +1013,7 @@ function onTreeKeydown(event: KeyboardEvent) {
         : null
     const value = active?.dataset.treeValue
     // Only claim Space when it would start a reorder; Enter still selects.
-    if (value != null && event.key === ' ') {
+    if (value != null && event.key === ' ' && !(event.shiftKey && multiple())) {
       const node = flatRows.value.find((r) => String(r.node.value) === value)?.node
       if (node && !node.disabled) {
         onSortableKeydown(event, node.value)
@@ -999,7 +1042,31 @@ function onTreeNavigationKeydown(event: KeyboardEvent) {
     ? (rowIndexByValue.value.get(activeRow.dataset.treeValue ?? '') ?? -1)
     : -1
 
-  switch (inlineKey(event.key, event.currentTarget as Element)) {
+  const key = inlineKey(event.key, event.currentTarget as Element)
+  if (multiple() && !isTextEntry(event.target)) {
+    const row = rows[currentIndex]
+    if (event.shiftKey && (key === 'ArrowDown' || key === 'ArrowUp') && currentIndex !== -1) {
+      // Shift+Arrow moves and toggles the row it lands on.
+      event.preventDefault()
+      const next = rows[key === 'ArrowDown' ? currentIndex + 1 : currentIndex - 1]
+      if (!next) return
+      focusValue(next.node.value)
+      if (pickable(next.node)) activateNode(next.node)
+      return
+    }
+    if (event.shiftKey && event.key === ' ' && row) {
+      event.preventDefault()
+      selectRange(row.node)
+      return
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a' && row) {
+      event.preventDefault()
+      selectAll(row.node)
+      return
+    }
+  }
+
+  switch (key) {
     case 'ArrowDown':
       event.preventDefault()
       focusAt(Math.min(currentIndex + 1, rows.length - 1))
@@ -1045,7 +1112,9 @@ function onTreeNavigationKeydown(event: KeyboardEvent) {
       if (active === activeRow) {
         event.preventDefault()
         const row = flatRows.value[currentIndex]
-        if (row) activateNode(row.node)
+        if (!row) return
+        if (props.selectionMode === 'none') toggleExpandInstantly(row.node)
+        else activateNode(row.node)
       }
       return
     default:
@@ -1114,7 +1183,9 @@ function onRowClick(node: TreeNode, event: MouseEvent) {
   // A control inside the row (the chevron, a checkbox, your own button or link) keeps its click.
   const control = target.closest(`.ui-tree-chevron, .ui-checkbox, ${INNER_CONTROL}`)
   if (control && control !== event.currentTarget) return
-  if (props.expandOnRowClick) toggleExpand(node)
+  if (event.shiftKey && props.selectionMode === 'multiple') return selectRange(node)
+  // With nothing to select, activating a folder is what opens it.
+  if (props.expandOnRowClick && props.selectionMode !== 'none') toggleExpand(node)
   activateNode(node)
 }
 
@@ -1175,10 +1246,25 @@ const loadingFrom = () =>
   Math.max(0, Math.min(loadingStart.value, flatRows.value.length - LOADING_ROWS))
 const loadingEntries = computed<RenderEntry[]>(() => {
   const start = loadingFrom()
-  return flatRows.value.slice(start, start + LOADING_ROWS).map((row) => ({
+  const rows = flatRows.value
+  // Lines need each row's ancestors: read down from the top, each row's string from its parent's.
+  let lines: string[] | undefined
+  if (props.showLines) {
+    const trail: string[] = []
+    lines = []
+    for (let i = 0; i < Math.min(rows.length, start + LOADING_ROWS); i++) {
+      const row = rows[i]!
+      trail[row.depth] = row.depth
+        ? (trail[row.depth - 1] ?? '') + (row.posInSet < row.setSize ? '1' : '0')
+        : ''
+      lines[i] = trail[row.depth]!
+    }
+  }
+  return rows.slice(start, start + LOADING_ROWS).map((row, index) => ({
     key: String(row.node.value),
     node: row.node,
     depth: row.depth,
+    lines: lines?.[start + index],
   }))
 })
 const loadingRoom = computed(() => {
@@ -1222,6 +1308,7 @@ const displayRows = computed<DisplayRow[]>(() => {
     props.items,
     isVisible,
     (node) => isExpanded(node) || closingKeys.value.has(node.value),
+    props.showLines ? '' : undefined,
   )
 })
 // Folders follow the motion system's timing the way every component's own motion does: this tree's
@@ -1365,12 +1452,18 @@ interface RenderEntry {
   top?: number
   setSize?: number
   posInSet?: number
+  lines?: string
   style?: Record<string, string>
 }
 const renderEntries = computed<RenderEntry[]>(() => {
   if (loadingFlat.value) return loadingEntries.value
   if (!virtual.value)
-    return visibleRootNodes.value.map((node) => ({ key: String(node.value), node, depth: 0 }))
+    return visibleRootNodes.value.map((node) => ({
+      key: String(node.value),
+      node,
+      depth: 0,
+      lines: props.showLines ? '' : undefined,
+    }))
   const tree = virtualTree.value!
   const pins = tree.pinned.value.map(({ row, top }) => ({
     key: `pin:${String(row.value)}`,
@@ -1387,6 +1480,7 @@ const renderEntries = computed<RenderEntry[]>(() => {
     y,
     setSize: row.setSize,
     posInSet: row.posInSet,
+    lines: row.lines,
     style: { translate: `0 calc(${y}px - var(--ui-tree-shift, 0px))` },
   }))
   return [...pins, ...rows]
@@ -1431,6 +1525,7 @@ const themedUi = useThemedUi<{
   empty: UiPartValue
   chevron: UiPartValue
   label: UiPartValue
+  line: UiPartValue
   filterIcon: UiPartValue
 }>(
   (theme) => theme.tree,
@@ -1449,6 +1544,8 @@ const uiParts = computed(() => {
     empty: resolveUiPart(cx, ui?.empty, 'ui-tree-empty'),
     chevron: resolveUiPart(cx, ui?.chevron, 'ui-tree-chevron'),
     label: resolveUiPart(cx, ui?.label, 'ui-tree-label'),
+    line: resolveUiPart(cx, ui?.line, 'ui-tree-line'),
+    run: resolveUiPart(cx, ui?.line, 'ui-tree-line-run'),
     branch: resolveUiPart(cx, ui?.branch, 'ui-tree-node'),
     group: resolveUiPart(cx, ui?.group, 'ui-tree-rows'),
     filterIcon: resolveUiPart(cx, ui?.filterIcon, 'ui-tree-search-icon'),
@@ -1496,49 +1593,86 @@ if (rawProps['onUpdate:node']) {
   )
 }
 
-provide<TreeRowContext>(
-  treeRowContextKey,
-  reactive({
-    selectionMode: computed(() => props.selectionMode),
-    motion: computed(() => props.motion !== false),
-    rowMotion: computed(
-      () => props.motion !== false && !instantSwap.value && flatRows.value.length <= FOLD_MAX_ROWS,
-    ),
-    fold: foldScheduler,
-    foldSpring: treeFoldSpring,
-    stickyScroll: computed(() => props.stickyScroll),
-    maxStickyDepth: MAX_STICKY_DEPTH,
-    isExpanded,
-    isCheckedNode,
-    isIndeterminateNode,
-    toggleExpand,
-    activateNode,
-    onRowClick,
-    isVisible,
-    nodePart,
-    get branchPart() {
-      return uiParts.value.branch
-    },
-    get groupPart() {
-      return uiParts.value.group
-    },
-    findNode,
-    findParent,
-    removeNode,
-    forceMount: computed(() => props.forceMount),
-    reorderable: computed(() => props.reorderable),
-    roleDescription: computed(() => messages.value.tree.roleDescription),
-    dragValue: computed(() => dragValue.value),
-    draggedValues: computed(() => draggedValues.value),
-    dropIntoValue: computed(() => dropIntoValue.value),
-    dropEdge: computed(() =>
-      dropIntent.value === 'before' || dropIntent.value === 'after'
-        ? { value: dropTargetValue.value, side: dropIntent.value }
-        : null,
-    ),
-    onRowPointerdown,
-  }),
+// Plain getters, not reactive(): each row reads straight through, and reads still track.
+const rowMotion = computed(
+  () => props.motion !== false && !instantSwap.value && flatRows.value.length <= FOLD_MAX_ROWS,
 )
+const dropEdge = computed(() =>
+  dropIntent.value === 'before' || dropIntent.value === 'after'
+    ? { value: dropTargetValue.value, side: dropIntent.value }
+    : null,
+)
+provide<TreeRowContext>(treeRowContextKey, {
+  get selectionMode() {
+    return props.selectionMode
+  },
+  get motion() {
+    return props.motion !== false
+  },
+  get rowMotion() {
+    return rowMotion.value
+  },
+  fold: foldScheduler,
+  get foldSpring() {
+    return treeFoldSpring.value
+  },
+  get showLines() {
+    return props.showLines
+  },
+  // Rows of your own (#node) have no empty chevron slot for a leaf's line to run into.
+  get ownRows() {
+    return !!slots.node
+  },
+  get linePart() {
+    return uiParts.value.line
+  },
+  get runPart() {
+    return uiParts.value.run
+  },
+  get stickyScroll() {
+    return props.stickyScroll
+  },
+  maxStickyDepth: MAX_STICKY_DEPTH,
+  isExpanded,
+  isCheckedNode,
+  isIndeterminateNode,
+  toggleExpand,
+  activateNode,
+  onRowClick,
+  isVisible,
+  nodePart,
+  get branchPart() {
+    return uiParts.value.branch
+  },
+  get groupPart() {
+    return uiParts.value.group
+  },
+  findNode,
+  findParent,
+  removeNode,
+  get forceMount() {
+    return props.forceMount
+  },
+  get reorderable() {
+    return props.reorderable
+  },
+  get roleDescription() {
+    return messages.value.tree.roleDescription
+  },
+  get dragValue() {
+    return dragValue.value
+  },
+  get draggedValues() {
+    return draggedValues.value
+  },
+  get dropIntoValue() {
+    return dropIntoValue.value
+  },
+  get dropEdge() {
+    return dropEdge.value
+  },
+  onRowPointerdown,
+})
 
 defineExpose({
   /** Root element. */

@@ -90,7 +90,7 @@ test('radar draws a dot per spoke and series, outlines, and its grid behind the 
   await expect.poll(() => marks(host, 'circle').length).toBe(10)
   const lines = marks(host, 'path.ui-chart-line') as SVGPathElement[]
   expect(lines.length).toBeGreaterThanOrEqual(2)
-  expect(lines[0]!.style.strokeWidth).toBe('2')
+  expect(Number.parseFloat(lines[0]!.style.strokeWidth)).toBe(2)
   // A light wash under a 2px outline.
   const area = marks(host, 'path.ui-chart-area')[0] as SVGPathElement
   expect(Number(area.style.fillOpacity)).toBeCloseTo(0.15)

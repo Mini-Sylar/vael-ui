@@ -38,7 +38,7 @@
     :open="true"
     :items="[{ label: 'Edit', icon: Icon }]"
     :motion="false"
-    :ui="{ icon: 'p-icon' }"
+    :ui="{ body: 'p-body', icon: 'p-icon' }"
   >
     <template #trigger><Button>Menu</Button></template>
   </Menu>

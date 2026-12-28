@@ -4,15 +4,18 @@ import { motionOffAt } from '../motion/styleHolder'
 import { createSpring } from '../motion/useSpringValue'
 import type { SpringName } from '../motion/springNames'
 import type { Spring } from '../motion/types'
-import { createClickGuard, prefersReducedMotion } from './dom'
+import { prefersReducedMotion } from './dom'
+import { CONTROL, createClickGuard } from './dragDom'
 import type { ElRef } from './dom'
 import {
   createVelocityTracker,
   dampen,
   DRAG_THRESHOLD,
   gestureSprings,
+  holdText,
   limitOvershoot,
 } from './gesture'
+import { isOwnPress, isPointerTaken } from './pointerOwner'
 
 // Pan, pinch and zoom for a piece of content bigger (or smaller) than the box it sits in: an image,
 // a map, a diagram. It moves `translate` and `scale` of the content (from its top left corner), so
@@ -29,6 +32,8 @@ const TAP_MS = 250
 /** Zoom per px of a mouse wheel's delta while ctrl is held (a trackpad pinch sends it too). */
 const WHEEL_ZOOM = 0.01
 const EPSILON = 0.05
+/** How long the content keeps a layer of its own once it's still, in ms. */
+const LAYER_MS = 200
 /** How much of the box a fitted element fills, leaving room around it. */
 const FIT = 0.9
 
@@ -96,8 +101,31 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
 
   // The element we last wrote to: a v-if or :key swap brings a new one, which needs the origin too.
   let styled: HTMLElement | null = null
+  // Its own layer, only while it moves: without one Chrome repaints what's behind and leaves thin
+  // lines, and kept at rest, or while it grows, the content is blurry.
+  let layered: ReturnType<typeof setTimeout> | undefined
+  let movedAt = 0
+  let grewAt = -Infinity
+  const unlayer = () => {
+    clearTimeout(layered)
+    layered = undefined
+    if (styled) styled.style.willChange = ''
+  }
+  const layer = (el: HTMLElement) => {
+    movedAt = performance.now()
+    if (movedAt - grewAt < LAYER_MS) return layered && unlayer()
+    if (layered) return
+    el.style.willChange = 'translate, scale'
+    const check = () => {
+      const left = movedAt + LAYER_MS - performance.now()
+      if (left > 1) layered = setTimeout(check, left)
+      else unlayer()
+    }
+    layered = setTimeout(check, LAYER_MS)
+  }
   const unstyle = () => {
     if (!styled) return
+    unlayer()
     styled.style.translate = ''
     styled.style.scale = ''
     styled.style.transformOrigin = ''
@@ -114,6 +142,7 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
     }
     el.style.translate = x.value || y.value ? `${x.value}px ${y.value}px` : ''
     el.style.scale = scale.value === 1 ? '' : String(scale.value)
+    if (x.value || y.value || scale.value !== 1) layer(el)
   }
   // One spring each, all on the same dynamics, so with no speed to start they cover the same share
   // of their distances at every moment: a zoom keeps the point under the finger fixed as it goes.
@@ -124,7 +153,10 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
     })
   const sx = make((v) => (x.value = v))
   const sy = make((v) => (y.value = v))
-  const ss = make((v) => (scale.value = v))
+  const ss = make((v) => {
+    if (v > scale.value) grewAt = performance.now()
+    scale.value = v
+  })
   ss.jump(1)
 
   const clickGuard = createClickGuard()
@@ -286,7 +318,7 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
   let started = { x: 0, y: 0, s: 1 }
   let pressAt = { t: 0, x: 0, y: 0 }
   let lastTap = { t: 0, x: 0, y: 0 }
-  let userSelect = ''
+  let freeText: (() => void) | undefined
   // Pan: where the pointer and the content were when it began, and the threshold not yet followed.
   let panFrom = { px: 0, py: 0, tx: 0, ty: 0 }
   let slack = { x: 0, y: 0 }
@@ -315,6 +347,8 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
   function onPointerdown(event: PointerEvent) {
     if (toValue(options.disabled)) return
     if (event.pointerType === 'mouse' && event.button !== 0) return
+    const el = toValue(options.el)
+    if (isOwnPress(event, el)) return
     measure()
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
     // Caught mid-flight: the fingers take over from where the springs are.
@@ -322,7 +356,10 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
     sy.stop()
     ss.stop()
     if (pointers.size === 1) {
-      pressAt = { t: performance.now(), x: event.clientX, y: event.clientY }
+      // Two quick presses on a control inside are that control's, not a double tap.
+      const control = (event.target as Element | null)?.closest?.(CONTROL)
+      const own = control && control !== el && el?.contains(control)
+      pressAt = { t: own ? -Infinity : performance.now(), x: event.clientX, y: event.clientY }
       committed = false
       pinched = false
       mode = 'none'
@@ -346,12 +383,9 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
     committed = true
     isDragging.value = true
     const el = toValue(options.el)
-    if (el) {
-      userSelect = el.style.userSelect
-      el.style.userSelect = 'none'
-    }
+    freeText = holdText(el)
     try {
-      toValue(options.el)?.setPointerCapture(event.pointerId)
+      el?.setPointerCapture(event.pointerId)
     } catch {
       // A synthetic pointer can't be captured; the window listeners still follow it.
     }
@@ -368,6 +402,12 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
     const dy = event.clientY - panFrom.py
     if (!committed) {
       if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return
+      // Something inside took it: a card dragged across the canvas doesn't pan it too.
+      if (isPointerTaken(event, toValue(options.el))) {
+        pointers.delete(event.pointerId)
+        stopListening()
+        return release(false)
+      }
       const o = overflows(scale.value)
       // Nothing to pan at this size: the press stays a click, or becomes a pinch.
       if (!o.x && !o.y) return
@@ -431,8 +471,8 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
     window.removeEventListener('pointerup', onPointerup)
     window.removeEventListener('pointercancel', onPointerup)
     window.removeEventListener('keydown', onEscape, true)
-    const el = toValue(options.el)
-    if (el && committed) el.style.userSelect = userSelect
+    freeText?.()
+    freeText = undefined
     mode = 'none'
   }
 
@@ -642,7 +682,9 @@ export function usePanZoom(options: UsePanZoomOptions): UsePanZoomReturn {
         el.removeEventListener('gesturechange', onGesturechange)
         el.removeEventListener('gestureend', onGestureend)
         observer?.disconnect()
-        unstyle()
+        // Its component is going, not the element swapped: it leaves as it was zoomed.
+        if (toValue(options.el) === el) unlayer()
+        else unstyle()
       })
     },
     { immediate: true, flush: 'post' },

@@ -41,7 +41,7 @@
             :completed="row.completed"
             :active="row.active"
           >
-            <span class="ui-timeline-dot" />
+            <span :class="uiParts.dot.class" :style="uiParts.dot.style" />
           </slot>
         </span>
         <span
@@ -159,6 +159,8 @@ const rawProps = withDefaults(
         marker: UiPartValue
         connector: UiPartValue
         content: UiPartValue
+        /** The default dot inside `marker`, when the `#marker` slot is not used. */
+        dot: UiPartValue
       }>
     } & /* @vue-ignore */ ElementAttrs
   >(),
@@ -297,6 +299,7 @@ const uiParts = computed(() => {
     marker: resolveUiPart(cx, ui?.marker, 'ui-timeline-marker'),
     connector: resolveUiPart(cx, ui?.connector, 'ui-timeline-connector'),
     content: resolveUiPart(cx, ui?.content, 'ui-timeline-content'),
+    dot: resolveUiPart(cx, ui?.dot, 'ui-timeline-dot'),
   }
 })
 const markerColPart = computed(() => resolveUiPart(cx, undefined, 'ui-timeline-marker-col'))

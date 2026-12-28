@@ -33,6 +33,17 @@ export const render = (component, props = null, parent = null, parentProps = nul
           : h(component, props, () => 'x'),
     }),
   )
+// The scope id of a parent's \`<style scoped>\`, which belongs on the component's root.
+export const scoped = (component, props = null) =>
+  renderToString(
+    createSSRApp({
+      render: () => {
+        const vnode = h(component, props, () => 'x')
+        vnode.scopeId = 'data-v-probe'
+        return vnode
+      },
+    }),
+  )
 // v-animate's first appearance as CSS, from either build's directive.
 export const appear = (directive) =>
   renderToString(
@@ -83,6 +94,14 @@ const STATES = {
   ),
 }
 
+// Roots that change with a prop: each branch must take its parent's scope id.
+const ROOTS = {
+  Button: [{ as: 'a' }, { badgePlacement: 'top-end' }],
+  Card: [{ as: 'button' }],
+  BreadcrumbItem: [{ as: 'span' }],
+  MenuList: [{ as: 'div' }],
+}
+
 const problems = []
 const rendered = {}
 // Work a component queues for after the render (a nextTick) fails here, not in the render.
@@ -91,7 +110,7 @@ process.on('unhandledRejection', (error) =>
   problems.push(`${current}: ${String(error?.message ?? error).split('\n')[0]} after rendering`),
 )
 try {
-  const { builds, motions, render, appear } = await vite.ssrLoadModule('virtual:verify-ssr')
+  const { builds, motions, render, appear, scoped } = await vite.ssrLoadModule('virtual:verify-ssr')
   for (const [name, directive] of Object.entries(motions))
     if (!(await appear(directive)).includes('data-ui-appear'))
       problems.push(`${name} renders no first-paint appearance on the server`)
@@ -119,6 +138,20 @@ try {
       }
     }
   }
+  // Vue's server compiler drops a root's inherited attributes when it sits in a nested v-if, so the
+  // Vapor files must put the scope id wherever the vdom build does.
+  for (const name of rendered.vdom) {
+    for (const state of [{}, ...(ROOTS[name] ?? [])]) {
+      if (NEEDS[name]?.[1]) continue
+      const props = { ...NEEDS[name]?.[0], ...state }
+      const html = [builds.vdom, builds.vapor].map((lib) => scoped(lib[name], props))
+      const [vdom, vapor] = (await Promise.all(html)).map((out) => out.includes('data-v-probe'))
+      if (vdom && !vapor)
+        problems.push(
+          `vapor ${name} ${JSON.stringify(state)}: its root misses its parent's scoped styles`,
+        )
+    }
+  }
   for (const [a, b] of [
     ['vdom', 'vapor'],
     ['vapor', 'vdom'],
@@ -140,9 +173,16 @@ try {
 const vaporConditionEntry = `
 import { createSSRApp, h, withDirectives } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { Button } from 'vael-ui'
+import { Button, Sortable } from 'vael-ui'
 import { vAnimate, vAnimateVapor } from 'vael-ui/motion'
 export const html = () => renderToString(createSSRApp({ render: () => h(Button, null, () => 'x') }))
+const items = Array.from({ length: 500 }, (_, id) => ({ id, label: 'Row ' + id }))
+export const rows = async () =>
+  (
+    await renderToString(
+      createSSRApp({ render: () => h(Sortable, { items, itemKey: 'id', virtualize: true }) }),
+    )
+  ).split('data-sortable-item').length - 1
 export const appears = () =>
   Promise.all(
     [vAnimate, vAnimateVapor].map((directive) =>
@@ -174,9 +214,11 @@ const vaporVite = await createServer({
   ],
 })
 try {
-  const { html, appears } = await vaporVite.ssrLoadModule('virtual:verify-ssr-vapor')
+  const { html, rows, appears } = await vaporVite.ssrLoadModule('virtual:verify-ssr-vapor')
   if (!(await html()).includes('ui-button'))
     problems.push("'vael-ui' with the vapor condition rendered no Button")
+  const count = await rows()
+  if (count > 20) problems.push(`a virtualized Sortable server-renders ${count} of 500 rows`)
   if (!(await appears()).every((out) => out.includes('data-ui-appear')))
     problems.push("'vael-ui/motion' with the vapor condition renders no v-animate appearance")
 } catch (error) {

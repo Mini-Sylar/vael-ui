@@ -287,6 +287,21 @@ test('showTime adds an hour/minute row; en-US locale auto-resolves to 12h with a
   expect(ampm).not.toBeNull()
 })
 
+test('ui.timeField reaches the hour and minute boxes, ui.ampm the AM/PM switch', async () => {
+  const screen = await render(DatePickerFixture, {
+    props: {
+      showTime: true,
+      initialValue: JUNE_15_2024,
+      ui: { timeField: 'my-field', ampm: 'my-ampm' },
+    },
+  })
+  await screen.getByRole('combobox').click()
+  await expect.element(screen.getByRole('spinbutton', { name: 'Hour' })).toBeInTheDocument()
+  const fields = document.querySelectorAll('.ui-time-field.my-field')
+  expect(fields).toHaveLength(2)
+  expect(document.querySelector('.ui-date-picker-ampm')!.classList).toContain('my-ampm')
+})
+
 test('hourFormat="24" suppresses the AM/PM toggle even under a 12h-default locale', async () => {
   const screen = await render(DatePickerFixture, {
     props: { showTime: true, hourFormat: '24', initialValue: JUNE_15_2024 },

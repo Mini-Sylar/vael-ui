@@ -1,6 +1,7 @@
 // A shared element that would be clipped on its way (a card with overflow) flies as a copy in the
 // top layer, homes in on the real one, and hands over to it when it lands.
 import { afterEach, expect, test } from 'vitest'
+import { appear } from '../src/motion/css'
 import { arriveLayout, rememberLayout } from '../src/motion/layout'
 
 afterEach(() => document.body.replaceChildren())
@@ -31,8 +32,8 @@ test('inside a clipping card it flies in the top layer, and lands on the real el
   // Hidden from assistive tech and the pointer, and the real one waits unseen.
   expect(copy.getAttribute('aria-hidden')).toBe('true')
   expect(copy.hasAttribute('id')).toBe(false)
-  expect(thumb.style.getPropertyValue('opacity')).toBe('0')
-  expect(thumb.style.getPropertyPriority('opacity')).toBe('important')
+  expect(getComputedStyle(thumb).opacity).toBe('0')
+  expect(getComputedStyle(thumb).pointerEvents).toBe('none')
   // Faded, not hidden: focus can land in it mid-flight (a lightbox handing focus back).
   thumb.tabIndex = 0
   thumb.focus()
@@ -42,6 +43,24 @@ test('inside a clipping card it flies in the top layer, and lands on the real el
   await wait(700)
   expect(document.querySelector('[popover]')).toBeNull()
   expect(thumb.style.opacity).toBe('')
+  expect(thumb.style.pointerEvents).toBe('')
+})
+
+test('an entrance that starts mid-flight leaves it showing once both are over', async () => {
+  const { big, thumb } = scene('overflow: hidden')
+  thumb.style.opacity = '0.8'
+  rememberLayout(big, 'entering')
+  arriveLayout(thumb, 'entering', { duration: 150 }, () => {})
+  await wait(30)
+  // A dialog opening around it: it notes the element's own style, and puts it back later.
+  const entrance = appear(thumb, { y: 8 }, { duration: 400 })
+  await wait(60)
+  expect(getComputedStyle(thumb).opacity).toBe('0')
+  await expect.poll(() => document.querySelector('[popover]')).toBeNull()
+  // At once, as its copy goes: its own transition doesn't fade it in from nothing.
+  expect(getComputedStyle(thumb).opacity).toBe('0.8')
+  await entrance
+  expect(thumb.style.opacity).toBe('0.8')
   expect(thumb.style.pointerEvents).toBe('')
 })
 
@@ -175,7 +194,7 @@ test('a second flight before the first lands keeps the copy visible and restores
   expect(copies.at(-1)!.style.opacity).not.toBe('0')
   // The first landing leaves it to the second.
   await wait(350)
-  expect(thumb.style.getPropertyValue('opacity')).toBe('0')
+  expect(getComputedStyle(thumb).opacity).toBe('0')
   await wait(400)
   expect(thumb.style.opacity).toBe('0.8')
 })

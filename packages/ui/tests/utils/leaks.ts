@@ -66,7 +66,9 @@ import { vAnimate } from '../../src/motion/vAnimate'
 // the layer stack), then mounted, used and unmounted again under the tracker. Whatever is still
 // attached to the page afterwards is a leak.
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+// The browser's own timer, taken before the tracker counts them.
+const timer = window.setTimeout.bind(window)
+const wait = (ms: number) => new Promise((resolve) => timer(resolve, ms))
 const global = { stubs: { transition: false, 'transition-group': false } }
 
 // Use whatever the component offers: open triggers, hover rows and options, focus fields, type.
@@ -307,10 +309,18 @@ export function defineLeakTests(part: number, parts: number) {
           await exercise(screen.container as HTMLElement)
           screen.unmount()
         }
-        // Exit animations, settling springs and closing delays finish first.
-        await wait(900)
-        const left = tracker.snapshot()
-        expect(left).toEqual({ listeners: [], observers: [], frames: 0, intervals: 0 })
+        // Exit animations, settling springs and closing delays get 900 ms to finish; a page that is
+        // clean for 150 ms in a row, with no timer left to fire, is done sooner.
+        const clean = { listeners: [], observers: [], frames: 0, intervals: 0 }
+        const isClean = () =>
+          !tracker.pending() && JSON.stringify(tracker.snapshot()) === JSON.stringify(clean)
+        const deadline = performance.now() + 900
+        let calm = 0
+        while (calm < 3 && performance.now() < deadline) {
+          await wait(50)
+          calm = isClean() ? calm + 1 : 0
+        }
+        expect(tracker.snapshot()).toEqual(clean)
       } finally {
         tracker.restore()
       }

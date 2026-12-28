@@ -69,6 +69,7 @@ import { importCode } from '../importCode'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../composables/usePageDescription'
 import { composableCategoryOf, pairedComponentOf } from '../composablesTaxonomy'
 import { composablesContent } from '../composablesContent'
 import type { ComposableContent } from '../composablesContent'
@@ -235,6 +236,7 @@ const installCode = computed(() => {
 })
 
 useHead({ title: () => name.value })
+usePageDescription(() => description.value)
 
 useBreadcrumbSchema(() => [
   { name: 'Home', url: 'https://vael-ui.dev/' },

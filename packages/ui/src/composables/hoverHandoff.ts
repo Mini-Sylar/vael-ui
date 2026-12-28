@@ -1,5 +1,6 @@
 import { toValue } from 'vue'
-import { prefersReducedMotion, revealShift } from './dom'
+import { prefersReducedMotion } from './dom'
+import { revealShift } from './listScroll'
 import { onFreshFrame } from '../motion/freshFrame'
 import type { UseHoverIndicatorOptions } from './useHoverIndicator'
 import { onPointerCheck, pointer, watchPointer } from './pointerWatch'
@@ -441,42 +442,53 @@ function copyOf(el: HTMLElement, host: HTMLElement) {
 }
 
 /**
- * The current page's highlight: a copy of `el` flies from `from` to where `el` rests (a page's
- * row doesn't move mid-flight, unlike the pointer); `el` and `old` stay hidden meanwhile. The copy
- * sits in the nearest element holding both lists, under its content: it passes beneath a heading
- * between them, as the highlight passes beneath a row's text.
+ * The current page's highlight: a copy of `el` stands at `from`, then flies to where `el` rests (a
+ * page's row doesn't move mid-flight, unlike the pointer); `el` and `old` stay hidden meanwhile. The
+ * copy sits in the nearest element holding both lists, under its content: it passes beneath a
+ * heading between them, as the highlight passes beneath a row's text. Returns its take-off.
  */
 function glide(
   from: DOMRect,
   fromList: HTMLElement,
   list: HTMLElement,
-  el: HTMLElement | null,
+  look: HTMLElement,
+  indicatorOf: () => HTMLElement | null,
   old?: HTMLElement | null,
   hold?: Animation,
 ) {
-  const now = el?.getBoundingClientRect()
-  if (!el || !now?.width || !now.height || !fromList.isConnected) return hold?.cancel()
-  // Its list scrolling the row into view: the copy flies to where the row will rest.
-  const to = new DOMRect(now.x, now.y - revealShift(el), now.width, now.height)
-  const { ms, easing } = timing(el)
-  // A layer of its own for the flight to sit at the bottom of, only while it flies.
+  // A layer of its own for the flight to sit at the bottom of, only until it lands.
   const { host, drop } = lift(list, fromList)
-  const { flight, at } = copyOf(el, host)
-  const flying = flight.animate([at(from), at(to)], {
-    id: 'ui-indicator-handoff',
-    duration: ms,
-    easing,
-  })
-  // One highlight: the real ones show again as the copy lands.
-  el.animate([{ opacity: 0 }, { opacity: 0 }], { duration: ms })
-  old?.animate([{ opacity: 0 }, { opacity: 0 }], { duration: ms })
-  hold?.cancel()
+  const { flight, at } = copyOf(look, host)
+  Object.assign(flight.style, at(from))
+  const oldHold = old?.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1000 })
   const land = () => {
     flight.remove()
     drop()
   }
-  flying.onfinish = land
-  flying.oncancel = land
+  return () => {
+    const el = indicatorOf()
+    const now = el?.getBoundingClientRect()
+    if (!el || !now?.width || !now.height || !fromList.isConnected) {
+      hold?.cancel()
+      oldHold?.cancel()
+      return land()
+    }
+    // Its list scrolling the row into view: the copy flies to where the row will rest.
+    const to = new DOMRect(now.x, now.y - revealShift(el), now.width, now.height)
+    const { ms, easing } = timing(el)
+    const flying = flight.animate([at(from), at(to)], {
+      id: 'ui-indicator-handoff',
+      duration: ms,
+      easing,
+    })
+    // One highlight: the real ones show again as the copy lands.
+    el.animate([{ opacity: 0 }, { opacity: 0 }], { duration: ms })
+    old?.animate([{ opacity: 0 }, { opacity: 0 }], { duration: ms })
+    hold?.cancel()
+    oldHold?.cancel()
+    flying.onfinish = land
+    flying.oncancel = land
+  }
 }
 
 // The current page's highlight, handed the same way when the page moves to a neighbouring list.
@@ -572,9 +584,9 @@ export function pageArrive(
         from = { rect, list: otherList, old }
         break
       }
-    if (!from) return hold?.cancel()
+    if (!el || !from) return hold?.cancel()
     const { rect, list: fromList, old } = from
-    // Flown from a frame stamped now, so a page mounting can't use up its time.
-    onFreshFrame(() => glide(rect, fromList, list, indicatorOf(), old, hold))
+    // It stands where it was until a frame stamped now: a page mounting can't use up its time.
+    onFreshFrame(glide(rect, fromList, list, el, indicatorOf, old, hold))
   })
 }

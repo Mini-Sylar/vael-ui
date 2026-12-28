@@ -343,3 +343,64 @@ test('v-animate.size: a box whose own height is set (a sheet fitted to the scree
   expect(sizing(el())).toHaveLength(0)
   expect(el().getBoundingClientRect().height).toBe(500)
 })
+
+test('v-animate.size with an `initial` of its own comes in with it, and still follows its content', async () => {
+  const text = shallowRef('')
+  render({
+    setup: () => () =>
+      h('div', { style: { display: 'flex' } }, [
+        text.value &&
+          withDirectives(h('p', { 'data-testid': 'pill', style: { margin: 0 } }, text.value), [
+            [
+              vAnimate,
+              { initial: { opacity: 0, y: 28 }, duration: 300, easing: 'linear' },
+              undefined,
+              { size: true },
+            ],
+          ]),
+      ]),
+  })
+  text.value = 'one'
+  await nextTick()
+  const el = document.querySelector<HTMLElement>('[data-testid="pill"]')!
+  await vi.waitFor(() => expect(el.getAnimations().length).toBeGreaterThan(0))
+  expect(Number(getComputedStyle(el).opacity)).toBeLessThan(0.5)
+  await wait(400)
+  expect(getComputedStyle(el).opacity).toBe('1')
+
+  text.value = 'one and quite a few more words'
+  await vi.waitFor(() => expect(sizing(el)).toHaveLength(1))
+})
+
+test('v-animate.size: its width changing from outside mid-way leaves the height easing', async () => {
+  const { rows, width, el } = box(1)
+  await frame()
+  rows.value = 6
+  await nextTick()
+  await frame()
+  // A bar opening out around it, a panel being resized.
+  for (const w of [340, 380, 420]) {
+    width.value = w
+    await nextTick()
+    await frame()
+  }
+  await frame()
+  expect(sizing(el())).toHaveLength(1)
+  expect(el().getBoundingClientRect().height).toBeLessThan(110)
+  expect(el().getBoundingClientRect().width).toBe(438)
+  await vi.waitFor(() => expect(sizing(el())).toHaveLength(0), { timeout: 1000 })
+  expect(el().getBoundingClientRect().height).toBeCloseTo(138, 0)
+})
+
+test('v-animate.size: a change before its first frame lands at once', async () => {
+  const { rows, el } = box(6)
+  rows.value = 2
+  await nextTick()
+  await frame()
+  expect(sizing(el())).toHaveLength(0)
+  // Once it has been on screen, the next one eases.
+  rows.value = 4
+  await nextTick()
+  await frame()
+  expect(sizing(el())).toHaveLength(1)
+})

@@ -91,9 +91,18 @@ export function createSettler(options: {
     if (offset.x === 0 && offset.y === 0) return ''
     return `${offset.x}px ${offset.y}px`
   }
-  // Layout position, so neither the row's own translate nor a scrolled list moves it.
+  // Layout position, so neither the row's own translate nor a scrolled list moves it. Measured from
+  // its list, it's without the padding: a list that closes in round its rows moved none of them.
+  const paddings = new Map<Element, Point>()
   function naturalOf(el: HTMLElement): Point {
-    return { x: el.offsetLeft, y: el.offsetTop }
+    const list = el.parentElement
+    if (!list || el.offsetParent !== list) return { x: el.offsetLeft, y: el.offsetTop }
+    let padding = paddings.get(list)
+    if (!padding) {
+      const { paddingLeft, paddingTop } = getComputedStyle(list)
+      paddings.set(list, (padding = { x: parseFloat(paddingLeft), y: parseFloat(paddingTop) }))
+    }
+    return { x: el.offsetLeft - padding.x, y: el.offsetTop - padding.y }
   }
   function clamp(v: number): number {
     return Math.max(-MAX_VELOCITY, Math.min(MAX_VELOCITY, v))
@@ -133,6 +142,7 @@ export function createSettler(options: {
     frame = 0
     const dt = Math.min(Math.max((now - lastTime) / 1000, 0), MAX_DT)
     lastTime = now
+    paddings.clear()
     for (const [key, row] of rows) {
       if (!row.el.isConnected) {
         // A row under a key of its own can't be re-found by value: that value is another row's now.
@@ -231,7 +241,10 @@ export function createSettler(options: {
     },
     watch(el, value) {
       hold(el)
-      if (!rows.has(value))
+      const previous = rows.get(value)
+      // Another element still landing under this value keeps going under a key of its own.
+      if (previous && previous.el !== el && previous.el.isConnected) rows.set(Symbol(), previous)
+      if (!previous || (previous.el !== el && previous.el.isConnected))
         rows.set(value, {
           el,
           value,

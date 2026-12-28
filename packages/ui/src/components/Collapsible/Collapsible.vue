@@ -73,6 +73,12 @@ const rawProps = withDefaults(
       /** Blocks toggling and marks the trigger `aria-disabled`. @default false */
       disabled?: boolean
       /**
+       * A toggle outside the Collapsible (a caret in a header row with other buttons): it gets
+       * `aria-expanded` and `aria-controls`, and focus returns to it on close. Its click is yours:
+       * toggle `v-model:open`. A raw element or a component that exposes `el`.
+       */
+      triggerEl?: HTMLElement | { el: HTMLElement | null } | null
+      /**
        * How it moves: its appearance (`{ initial: { panel: { opacity: 0 } } }`) and its states
        * (`{ states: { open: { trigger: { opacity: 0.7 } } } }`). `false` skips the height transition;
        * use the exposed `panelEl` for your own. @default true
@@ -113,8 +119,21 @@ defineSlots<{
   default(): unknown
 }>()
 
-function onToggle() {
+const TRIGGER = 'button, [role="button"], a[href]'
+const outsideTrigger = () => {
+  const ref = props.triggerEl
+  return ref instanceof HTMLElement ? ref : (ref?.el ?? null)
+}
+const slotTrigger = () =>
+  triggerWrapper.value?.querySelector<HTMLElement>(TRIGGER) ??
+  (triggerWrapper.value?.firstElementChild as HTMLElement | null | undefined)
+const wiredTrigger = () => outsideTrigger() ?? slotTrigger()
+
+function onToggle(event: MouseEvent) {
   if (props.disabled) return
+  // Another control in the trigger row (a "⋯" beside the title) does its own thing.
+  const control = (event.target as Element).closest?.(`${TRIGGER}, input, select, textarea`)
+  if (control && control !== slotTrigger() && triggerWrapper.value?.contains(control)) return
   open.value = !open.value
 }
 
@@ -169,12 +188,60 @@ const {
   motion: () => props.motion !== false && !hooks(),
   // Its own motion="false" hands the height over; a provider's just makes it instant.
   handOff: () => rawProps.motion === false,
+  // After the render that shows the state: focus, and the open state's after-hooks.
+  onState: (now, before) => {
+    if (before === 'closed') {
+      openedFrom = document.activeElement as HTMLElement | null
+      void nextTick(focusAutofocus)
+    } else if (now === 'closing' || (now === 'closed' && before !== 'closing')) returnFocus()
+    if (now === 'open' || now === 'closed')
+      void nextTick(() =>
+        openHooks()?.[now === 'open' ? 'onAfterEnter' : 'onAfterLeave']?.(parts()),
+      )
+  },
 })
+
+// Closed with focus inside, focus goes to the trigger, else to what had it before it opened.
+let openedFrom: HTMLElement | null = null
+function returnFocus() {
+  if (!panel.value?.contains(document.activeElement)) return
+  const to = wiredTrigger() ?? openedFrom
+  openedFrom = null
+  if (to?.isConnected && !panel.value?.contains(to)) to.focus({ preventScroll: true })
+}
+
+// Opened, an `[autofocus]` field inside takes focus, as in a Dialog, every time it opens.
+function focusAutofocus() {
+  const field = body.value?.querySelector<HTMLElement>('[autofocus]')
+  if (field && !field.closest('[inert]')) field.focus({ preventScroll: true })
+}
+
+// The open state's `onAfterEnter` / `onAfterLeave` wait for the height to settle, so they run from
+// the collapse; the state player gets the motion without them.
+type OpenHooks = { onAfterEnter?: (parts: object) => void; onAfterLeave?: (parts: object) => void }
+const openHooks = (): OpenHooks | undefined => {
+  const motion = props.motion
+  return typeof motion === 'object' ? (motion.states?.open as OpenHooks | undefined) : undefined
+}
+const withoutHooks = new WeakMap<object, unknown>()
+const stateMotion = () => {
+  const motion = props.motion
+  const open = openHooks()
+  if (!open || typeof motion !== 'object' || !(open.onAfterEnter || open.onAfterLeave))
+    return motion
+  let own = withoutHooks.get(motion)
+  if (!own) {
+    const { onAfterEnter: _, onAfterLeave: __, ...values } = open
+    own = { ...motion, states: { ...motion.states, open: values } }
+    withoutHooks.set(motion, own)
+  }
+  return own
+}
 
 const parts = useStateMotion({
   key: 'collapsible',
   mainPart: 'root',
-  motion: () => props.motion,
+  motion: stateMotion,
   parts: () => ({ root: root.value, trigger: triggerWrapper.value, panel: panel.value }),
   states: () => ({ open: open.value, disabled: props.disabled }),
 })
@@ -196,13 +263,12 @@ function syncTrigger() {
         subtree: true,
       })
   }
-  const trigger =
-    wrapper?.querySelector<HTMLElement>('button, [role="button"], a[href]') ??
-    (wrapper?.firstElementChild as HTMLElement | null)
+  const trigger = wiredTrigger()
   if (!trigger) return
   if (!trigger.id) trigger.id = `${panelId}-trigger`
-  // The trigger names the panel's region; written here so mounting doesn't re-render.
-  panel.value?.setAttribute('aria-labelledby', trigger.id)
+  // A trigger with text names the region; an icon's label is an action ("Expand"), not a name.
+  if (trigger.textContent?.trim()) panel.value?.setAttribute('aria-labelledby', trigger.id)
+  else panel.value?.removeAttribute('aria-labelledby')
   trigger.setAttribute('aria-expanded', String(open.value))
   trigger.setAttribute('aria-controls', panelId)
   if (props.disabled) trigger.setAttribute('aria-disabled', 'true')

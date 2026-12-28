@@ -22,8 +22,7 @@
         <template v-for="(entry, index) in suggestions" :key="entry.value">
           <RouterLink :to="routeFor(entry.value)" class="suggestion-link">{{
             entry.label
-          }}</RouterLink
-          ><template v-if="index < suggestions.length - 1">, </template>
+          }}</RouterLink><template v-if="index < suggestions.length - 1">, </template>
         </template>
       </p>
       <div v-animate:lost.rise.stagger class="not-found-actions">

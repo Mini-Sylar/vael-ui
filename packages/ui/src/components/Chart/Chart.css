@@ -1,7 +1,7 @@
 @layer ui-components {
-  .ui-chart {
-    /* The categorical order, stepped for each scheme and checked for colour-blind pairs; the first is the brand. */
-    --ui-chart-1: var(--ui-primary);
+  /* The categorical order, stepped for each scheme and checked for colour-blind pairs. On the page, so
+     a swatch or a table beside a chart can use them, and any element can hand its charts others. */
+  :root {
     --ui-chart-2: light-dark(#f47230, #e76624);
     --ui-chart-3: light-dark(#00b894, #00a888);
     --ui-chart-4: light-dark(#f2a600, #d28e05);
@@ -9,6 +9,14 @@
     --ui-chart-6: light-dark(#008a17, #0aac23);
     --ui-chart-7: light-dark(#6a4ce2, #9887ef);
     --ui-chart-8: light-dark(#ec4647, #eb6263);
+  }
+  /* The first is the brand, as it is where the chart stands. */
+  :root,
+  [data-ui-theme],
+  .ui-chart {
+    --ui-chart-1: var(--ui-primary);
+  }
+  .ui-chart {
     --ui-chart-bar-radius: 4px;
     position: relative;
     inline-size: 100%;
@@ -169,6 +177,11 @@
     block-size: 0.5rem;
     border-radius: 2px;
     flex: none;
+  }
+  .ui-chart-tooltip-swatch--line {
+    inline-size: 1rem;
+    border-radius: 0;
+    overflow: visible;
   }
   .ui-chart-tooltip-name {
     flex: 1;

@@ -14,7 +14,9 @@
       @click="onDropzoneClick"
     >
       <slot :is-drag-over="isDragOver" :browse="browse">
-        <p class="ui-file-upload-text">{{ messages.fileUpload.drop }}</p>
+        <p :class="uiParts.text.class" :style="uiParts.text.style">
+          {{ messages.fileUpload.drop }}
+        </p>
         <Button
           :id="browseId"
           type="button"
@@ -72,8 +74,12 @@
       >
         <slot name="item" :file="file" :remove="() => removeFile(file)" :index="index">
           <!-- The middle goes, not the end: a version and the extension tell files apart. -->
-          <span v-truncate.middle class="ui-file-upload-item-name">{{ file.name }}</span>
-          <span class="ui-file-upload-item-size">{{ formatSize(file.size) }}</span>
+          <span v-truncate.middle :class="uiParts.itemName.class" :style="uiParts.itemName.style">{{
+            file.name
+          }}</span>
+          <span :class="uiParts.itemSize.class" :style="uiParts.itemSize.style">{{
+            formatSize(file.size)
+          }}</span>
           <button
             type="button"
             :class="uiParts.remove.class"
@@ -180,6 +186,12 @@ const rawProps = withDefaults(
         list: UiPartValue
         item: UiPartValue
         remove: UiPartValue
+        /** The "Drop files here" line in the dropzone. */
+        text: UiPartValue
+        /** A file's name in the list. */
+        itemName: UiPartValue
+        /** A file's size in the list. */
+        itemSize: UiPartValue
       }>
     } & {
       /** Accepted files. @default [] */
@@ -455,6 +467,9 @@ const uiParts = computed(() => {
     list: resolveUiPart(cx, ui?.list, 'ui-file-upload-list'),
     item: resolveUiPart(cx, ui?.item, 'ui-file-upload-item'),
     remove: resolveUiPart(cx, ui?.remove, 'ui-file-upload-remove'),
+    text: resolveUiPart(cx, ui?.text, 'ui-file-upload-text'),
+    itemName: resolveUiPart(cx, ui?.itemName, 'ui-file-upload-item-name'),
+    itemSize: resolveUiPart(cx, ui?.itemSize, 'ui-file-upload-item-size'),
   }
 })
 

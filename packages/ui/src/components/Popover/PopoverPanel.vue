@@ -86,7 +86,17 @@
 import './Popover.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { BaseTransition, computed, inject, useAttrs, useTemplateRef, watch } from 'vue'
+import {
+  BaseTransition,
+  computed,
+  getCurrentScope,
+  inject,
+  useAttrs,
+  useTemplateRef,
+  watch,
+} from 'vue'
+import { anchorGlideKey } from '../../composables/anchorGlideKey'
+import { isVirtualElement } from '../../composables/useFloatingPosition'
 import { transitionProps } from '../../motion/transitionProps'
 import { useAttrListeners } from '../../composables/forwardedListeners'
 import type { Ref, StyleValue } from 'vue'
@@ -99,7 +109,7 @@ import { panelWidthStyle } from '../../composables/panelWidth'
 import type { PopoverAlign, PopoverProps, PopoverSide } from './popoverTypes'
 import { vScrollMask } from '../../directives/vScrollMask'
 import { useComponentMotion } from '../../motion/useComponentMotion'
-import { loadSurface } from '../../composables/lazyParts'
+import { loadAnchorGlide, loadSurface } from '../../composables/lazyParts'
 import { whenPlaced } from '../../composables/useSelectPanelMotion'
 import type { MotionPhase, MotionRef, PopoverMotion } from '../../motion/types'
 
@@ -297,6 +307,26 @@ useOwnerScope(
 const container = computed(() => props.scopeEl ?? null)
 // teleportTo has no default of its own, so an explicit teleportTo="body" is still
 // distinguishable from never setting it, and can win over container either way.
+// An anchor element changing while it shows: it travels there.
+const glideContext = inject(anchorGlideKey, null)
+const glideScope = getCurrentScope()!
+if (typeof window !== 'undefined')
+  void loadAnchorGlide().then(
+    ({ useAnchorGlide }) =>
+      glideScope.active &&
+      glideScope.run(() =>
+        useAnchorGlide({
+          context: glideContext,
+          positioner: () => positionerEl.value,
+          anchor: () => triggerElRef.value,
+          open: () => open.value,
+          off: () => motion.resolved.value.off,
+          motion: () => props.motion,
+          bounds: () => container.value,
+          swaps: () => !!motion.resolved.value.swap,
+        }),
+      ),
+  )
 const teleportTarget = computed<string | HTMLElement>(
   () => props.teleportTo || container.value || 'body',
 )
@@ -314,6 +344,10 @@ const {
 } = usePopover(open, {
   tabIntoPanel: true,
   triggerEl: triggerElRef,
+  // A rect you passed places it; there's no element to wire or return focus to.
+  referenceEl: computed(() =>
+    isVirtualElement(props.triggerEl) ? props.triggerEl : triggerElRef.value,
+  ),
   positionerEl,
   side: () => props.side,
   align: () => props.align,
@@ -329,6 +363,16 @@ const {
 })
 // Moved while open (scroll, flip, shift): the shapes follow.
 watch(positionerStyle, () => open.value && measureSurface(), { flush: 'post' })
+// An `[autofocus]` control inside takes focus once the panel shows, as in a Dialog: hidden, it can't.
+watch(
+  () => open.value && positionerStyle.value.visibility === 'visible',
+  (shown) => {
+    const panel = panelEl.value
+    const auto = shown && panel?.querySelector<HTMLElement>('[autofocus]')
+    if (auto && !panel!.contains(document.activeElement)) auto.focus({ preventScroll: true })
+  },
+  { flush: 'post' },
+)
 
 // The panel's Teleport and Transition wait for the first open; closed, it skips them.
 let everShown = false

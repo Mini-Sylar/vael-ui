@@ -1,6 +1,8 @@
+import '../components/shared/sortable-lift.css'
 import { nextTick, onScopeDispose, shallowRef, toValue, useId, watch } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import { DEFAULT_SPRING } from '../motion/springNames'
+import { smoothKit } from '../motion/smooth'
 import { createSpring } from '../motion/useSpringValue'
 import type { SpringHandle } from '../motion/useSpringValue'
 import { createVelocityTracker, DRAG_THRESHOLD } from './gesture'
@@ -12,13 +14,17 @@ import {
   autoScrollAt,
   contentOffset,
   findScrollParent,
+  sightAlong,
+  moveRow,
   recordScrollReach,
   visibleExtent,
 } from './sortableAutoScroll'
 import type { ScrollReach } from './sortableAutoScroll'
-import { createClickGuard, inlineKey, isRtl, prefersReducedMotion } from './dom'
-import { appendToBody, removeFromBody } from './ownerScope'
+import { inlineKey, isRtl, prefersReducedMotion } from './dom'
+import { createClickGuard } from './dragDom'
+import { appendToBody, removeFromBody } from './bodyCopy'
 import { useLayer } from './useLayerStack'
+import { takePointer } from './pointerOwner'
 
 /**
  * Reorder engine shared by every sortable surface. All ordering/nesting
@@ -174,6 +180,15 @@ function quietClone(el: HTMLElement, mark?: string, ...drop: string[]): HTMLElem
   if (mark) copy.setAttribute(mark, '')
   return copy
 }
+// A clone starts at the top of everything in it: a column's copy keeps its list where it was.
+// Once it has a box, as an element without one can't scroll.
+function keepScrolled(copy: HTMLElement, source: HTMLElement) {
+  const to = [copy, ...copy.querySelectorAll('*')]
+  ;[source, ...source.querySelectorAll('*')].forEach((el, i) => {
+    const { scrollLeft: left, scrollTop: top } = el
+    if (left || top) to[i]?.scrollTo({ left, top, behavior: 'instant' })
+  })
+}
 /** A floating copy's placeholder, from takeCopy() to the landing (possibly in another list). */
 const copySources = new WeakMap<HTMLElement, HTMLElement>()
 
@@ -321,8 +336,10 @@ export interface GroupMemberBinding {
   releaseVelocity: () => number
   /** Group tells this member whether it's the one currently showing the open gap. */
   onHostChange: (isHost: boolean) => void
-  /** Group tells this member whether a drag from a sibling member is currently hovering it — origin members never get this, only foreign hosts. */
-  onForeignHover: (isHovered: boolean) => void
+  /** Group tells this member whether a drag from a sibling member is currently hovering it — origin members never get this, only foreign hosts. `valid: false`: the group's `canDrop` refused it. */
+  onForeignHover: (isHovered: boolean, valid?: boolean) => void
+  /** Group tells the origin member whether the list it's over takes the drag. */
+  setValidDrop: (valid: boolean) => void
   /** Re-drives this member's own gap at a specific index — the keyboard path has
    * no continuous pointermove to fall back on the way a live drag does. */
   resumeOwnRows: (insertionIndex: number) => void
@@ -436,6 +453,8 @@ export interface UseSortableReturn {
   isPending: Ref<boolean>
   /** `group` only: true while a drag from a sibling member is hovering this list as the drop target. Always false for the list the drag started in. */
   isForeignDropTarget: Ref<boolean>
+  /** `group` only: a sibling list's drag is over this one, and the group's `canDrop` refused it. */
+  isForeignInvalid: Ref<boolean>
   /** Every value in the dragged block — a folder carries its descendants. */
   draggedValues: Ref<ReadonlySet<string | number>>
   /** `:data-grabbed="isGrabbedValue(row.value) || undefined"` — every consumer
@@ -476,6 +495,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
   const isValidDrop = shallowRef(true)
   const isPending = shallowRef(false)
   const isForeignDropTarget = shallowRef(false)
+  const isForeignInvalid = shallowRef(false)
   const draggedValues = shallowRef<ReadonlySet<string | number>>(new Set())
   const dropIntoValue = shallowRef<string | number | null>(null)
   const dropTargetValue = shallowRef<string | number | null>(null)
@@ -584,6 +604,21 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
       ? { start: rect.left, size: rect.width }
       : { start: rect.top, size: rect.height }
   }
+  /** Its slot along the axis: a row with a scale of its own (a zoom on hover, a dock's icon under
+   * the pointer) keeps the room it's laid out in, not the size it's drawn at. */
+  function layoutBand(el: HTMLElement | null): SortableBand {
+    const drawn = bandOf(el)
+    const x = axis() === 'x'
+    const size = (x ? el?.offsetWidth : el?.offsetHeight) ?? 0
+    const parent = el?.offsetParent
+    if (!el || !(parent instanceof HTMLElement) || Math.abs(drawn.size - size) < 1) return drawn
+    const box = parent.getBoundingClientRect()
+    const ratio = x ? box.width / parent.offsetWidth : box.height / parent.offsetHeight
+    const inside = x
+      ? parent.clientLeft + el.offsetLeft - parent.scrollLeft
+      : parent.clientTop + el.offsetTop - parent.scrollTop
+    return { start: (x ? box.left : box.top) + inside * ratio, size: size * ratio }
+  }
   function translateFor(offset: number): string {
     if (offset === 0) return ''
     return axis() === 'x' ? `${offset}px 0` : `0 ${offset}px`
@@ -609,9 +644,13 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     let spring = springs.get(value)
     if (!spring) {
       const el = options.getElement(value)
-      spring = createSpring(0, toValue(options.spring) ?? SHIFT_SPRING, (offset) => {
-        if (el) el.style.translate = shiftTranslate(value, offset)
-      })
+      const config = toValue(options.spring) ?? SHIFT_SPRING
+      const kit = el && smoothKit()
+      spring = kit
+        ? kit.createMoveSpring(el, config, (offset) => shiftTranslate(value, offset))
+        : createSpring(0, config, (offset) => {
+            if (el) el.style.translate = shiftTranslate(value, offset)
+          })
       springs.set(value, spring)
     }
     return spring
@@ -690,17 +729,20 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     if (startIndex === -1) return false
 
     const excluded = excludeSubtree(all, value)
+    listScrollEl = findScrollParent(options.getElement(value)?.parentElement ?? null, axis())
+    listOffsetAtGrab = contentOffset(listScrollEl, axis())
     remaining = excluded.rows
     sourceSlot = excluded.slot
     sourceDepth = all[startIndex]!.depth
 
     draggedValues.value = new Set(excluded.removed.map((row) => row.value))
     blockHeight = 0
-    for (const row of excluded.removed) blockHeight += bandOf(options.getElement(row.value)).size
+    for (const row of excluded.removed)
+      blockHeight += layoutBand(options.getElement(row.value)).size
 
     bands = remaining.map((row, index) => ({
       value: row.value,
-      ...bandOf(options.getElement(row.value)),
+      ...layoutBand(options.getElement(row.value)),
       wasBelowSource: index >= sourceSlot,
     }))
     // From the FULL (pre-exclusion) list's first two rows — always truly
@@ -711,8 +753,8 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     slotOf = new Map(all.map((row, index) => [row.value, index]))
     rowGap = 0
     if (all.length >= 2) {
-      const first = bandOf(options.getElement(all[0]!.value))
-      const second = bandOf(options.getElement(all[1]!.value))
+      const first = layoutBand(options.getElement(all[0]!.value))
+      const second = layoutBand(options.getElement(all[1]!.value))
       rowGap = Math.max(0, second.start - (first.start + first.size))
     }
 
@@ -754,10 +796,13 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
 
     const instant = !animate || reducedMotion()
     const shifts = resolveRowShifts(bands, insertionIndex, shiftUnit())
-    for (const [rowValue, shift] of shifts) {
-      const spring = springFor(rowValue)
-      if (instant) spring.jump(shift)
-      else spring.set(shift)
+    const scrolled = scrollShift()
+    const inSight = sightAlong(axis())
+    for (const { value: row, start, size } of bands) {
+      const shift = shifts.get(row) ?? 0
+      const near = inSight(start - scrolled, start - scrolled + size)
+      // Out of sight and in place already: nothing to move.
+      if (near || shift !== 0 || springs.has(row)) moveRow(springFor(row), shift, instant || !near)
     }
 
     // Pointer drags move the block via the finger; keyboard must drive it.
@@ -837,9 +882,15 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
       )
     }
     // The settler takes the rows' shifts over from where they are; only the bookkeeping resets now.
+    const scrolled = scrollShift()
+    const near = new Set<string | number>()
+    const inSight = sightAlong(axis())
+    for (const { value: row, start, size } of bands)
+      if (inSight(start - scrolled, start - scrolled + size)) near.add(row)
     for (const [rowValue, spring] of springs) {
       const rowEl = options.getElement(rowValue)
-      if (rowEl && rowEl !== el)
+      if (rowEl && rowEl !== el && !near.has(rowValue)) rowEl.style.translate = ''
+      else if (rowEl && rowEl !== el)
         settler.glide(
           rowEl,
           rowValue,
@@ -865,16 +916,23 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     // A grid's rows don't move as the row lifts out: the slots were measured with it in place.
     if (reducedMotion() || grid) return
     // Every row read first, then every spring moved: one layout, not one per row.
-    const deltas = remaining.map(
-      (row) => [row, before.get(row.value)! - bandOf(options.getElement(row.value)).start] as const,
-    )
-    for (const [row, delta] of deltas) {
-      if (Math.abs(delta) < 0.5) continue
+    const moved = remaining.map((row) => [row, bandOf(options.getElement(row.value))] as const)
+    const passesSight = passingSight()
+    for (const [row, { start, size }] of moved) {
+      const delta = before.get(row.value)! - start
+      // Out of sight: it is where it belongs already.
+      if (Math.abs(delta) < 0.5 || !passesSight(start + delta, start, size)) continue
       const spring = springFor(row.value)
       const { velocity: carried, target } = spring
       spring.jump(spring.value + delta)
       spring.set(target, { velocity: carried })
     }
+  }
+
+  /** Tells whether a row `size` long that goes from `from` to `to` can be seen on the way. */
+  function passingSight(): (from: number, to: number, size: number) => boolean {
+    const inSight = sightAlong(axis())
+    return (from, to, size) => inSight(Math.min(from, to), Math.max(from, to) + size)
   }
 
   /** Every row's on-screen start, before/after the commit — keyed by DOM
@@ -945,11 +1003,14 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
       const el = options.getElement(row.value)
       if (el) valueOf.set(el, row.value)
     }
+    const passesSight = passingSight()
     for (const [el, beforeTop] of before) {
       if (el === skipEl) continue
       const value = valueOf.get(el)
       const afterTop = after.get(el)
       if (value == null || !afterTop) continue
+      const along = axis()
+      if (!passesSight(beforeTop[along], afterTop[along], blockHeight)) continue
       const delta = pointDelta(beforeTop, afterTop)
       if (!delta) settler.watch(el, value)
       else settler.glide(el, value, delta, alongOffset(shiftVelocities.get(el) ?? 0))
@@ -1178,6 +1239,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     })
     // Inside the list, so the page's placeholder styles still reach it.
     root.appendChild(ghost)
+    keepScrolled(ghost, source)
     const done = () => ghost.remove()
     ghost.addEventListener('transitionend', done, { once: true })
     setTimeout(done, 400)
@@ -1228,6 +1290,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     const copy = quietClone(previewEl, 'data-sortable-preview', 'popover', 'data-sortable-lifted')
     appendToBody(copy, previewEl)
     liftToTop(copy)
+    keepScrolled(copy, previewEl)
     return copy
   }
 
@@ -1296,26 +1359,6 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     if (touchHoldTimer != null) clearTimeout(touchHoldTimer)
     touchHoldTimer = null
   }
-  // Nearest scrollable ancestor along the sort axis — driven by hand while
-  // the hold is pending (see manualScrolling in onPointerMove), since
-  // touch-action: none takes native scrolling off the table entirely.
-  let touchScrollEl: HTMLElement | null = null
-  let manualScrolling = false
-  let lastScrollPos = 0
-  function findScrollableAncestor(el: HTMLElement | null): HTMLElement | null {
-    const prop = axis() === 'x' ? 'overflowX' : 'overflowY'
-    const overflows = (node: Element) =>
-      axis() === 'x' ? node.scrollWidth > node.clientWidth : node.scrollHeight > node.clientHeight
-    let node = el?.parentElement ?? null
-    while (node && node !== document.body && node !== document.documentElement) {
-      const style = getComputedStyle(node)
-      if (/(auto|scroll)/.test(style[prop]) && overflows(node)) return node
-      node = node.parentElement
-    }
-    // Most lists aren't boxed in their own container — the page scrolls.
-    const page = document.scrollingElement
-    return page instanceof HTMLElement && overflows(page) ? page : null
-  }
   let grabOffsetX = 0
   let grabOffsetY = 0
 
@@ -1337,7 +1380,8 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
       const event = lastPointerEvent
       // The list showing the gap scrolls too, even with the pointer past its end.
       const lists = [listScrollEl, options.group?.__hostScroller() ?? null]
-      if (autoScrollAt({ x: event.clientX, y: event.clientY }, lists, scrollReach)) {
+      const around = options.group?.__hostContainer() ?? container()
+      if (autoScrollAt({ x: event.clientX, y: event.clientY }, lists, scrollReach, around)) {
         replayingPointer = true
         onPointerMove(event)
         replayingPointer = false
@@ -1346,8 +1390,6 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     autoScrollFrame = requestAnimationFrame(autoScrollLoop)
   }
   function startAutoScroll() {
-    listScrollEl = findScrollParent(dragEl?.parentElement ?? null, axis())
-    listOffsetAtGrab = contentOffset(listScrollEl, axis())
     scrollReach = new Map()
     recordScrollReach(scrollReach, dragEl?.parentElement ?? null)
     if (autoScrollFrame === null) autoScrollFrame = requestAnimationFrame(autoScrollLoop)
@@ -1425,6 +1467,10 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     // place. Pin both axes and drop it to a plain block.
     const computed = getComputedStyle(sourceEl)
     if (computed.display.startsWith('table')) target.style.display = 'block'
+    // It keeps a scale or a turn of its own, so its box is the one from before that.
+    const turned = [computed.transform, computed.scale, computed.rotate].some(
+      (value) => value !== 'none',
+    )
     // A transparent source (an inactive tab, an unselected chip) clones as
     // bare floating text. Fallback only — DataTable/Tree's own opaque
     // `[data-sortable-preview]` styles already resolve non-transparent here.
@@ -1437,8 +1483,8 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     }
     Object.assign(target.style, {
       boxSizing: 'border-box',
-      inlineSize: `${rect.width}px`,
-      blockSize: `${rect.height}px`,
+      inlineSize: `${turned ? sourceEl.offsetWidth : rect.width}px`,
+      blockSize: `${turned ? sourceEl.offsetHeight : rect.height}px`,
       insetInlineStart: `${rect.left}px`,
       insetBlockStart: `${rect.top}px`,
       translate: '',
@@ -1447,13 +1493,22 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     // z-index, a transform, isolation) can't paint over it, a transformed one can't trap it, and a
     // list inside a drawer or dialog (above the drag's own z-index) can't hide it.
     liftToTop(target)
+    if (mode === 'clone') keepScrolled(target, sourceEl)
+    let { left, top } = rect
+    if (turned) {
+      const now = target.getBoundingClientRect()
+      left += left - now.left
+      top += top - now.top
+      target.style.insetInlineStart = `${left}px`
+      target.style.insetBlockStart = `${top}px`
+    }
     previewEl = target
     previewIsCopy = mode === 'clone'
     // Respect where the row was actually grabbed, so it doesn't jump to a
     // different point under the cursor on the first move. No pointer at all
     // (a keyboard grab) just keeps it exactly over the row it started on.
-    grabOffsetX = event ? event.clientX - rect.left : 0
-    grabOffsetY = event ? event.clientY - rect.top : 0
+    grabOffsetX = event ? event.clientX - left : 0
+    grabOffsetY = event ? event.clientY - top : 0
   }
 
   function movePreview(event: PointerEvent) {
@@ -1558,6 +1613,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
   let grabAlong = 0
 
   function onHandlePointerdown(event: PointerEvent, value: string | number) {
+    smoothKit()
     if (isDisabled() || event.button !== 0 || isGrabbed.value) return
     releasePointer()
     pointerId = event.pointerId
@@ -1576,14 +1632,10 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     dragEl = options.getElement(value)
 
     clearTouchHoldTimer()
-    manualScrolling = false
-    touchScrollEl = null
     const delay = touchDelay()
     if (event.pointerType === 'touch' && delay > 0) {
+      // Until the hold ends the touch is the browser's: a swipe scrolls whatever it can, either way.
       touchArmed = false
-      touchScrollEl = findScrollableAncestor(dragEl)
-      // Now, synchronously — see this variable's own comment above.
-      if (dragEl) dragEl.style.touchAction = 'none'
       const heldPointerId = pointerId
       touchHoldTimer = setTimeout(() => {
         touchHoldTimer = null
@@ -1596,6 +1648,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
       // 0 is "off" outright, not a same-tick timer that risks losing a
       // race with an immediately following pointermove.
       touchArmed = true
+      takePointer(event, dragEl)
     }
   }
 
@@ -1628,10 +1681,11 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
       return false
     }
     committed = true
+    takePointer(event, dragEl)
     // Read once: a style read per move, after the move's own writes, forces a recalc each time.
     dragRtl = isRtl(dragEl)
     isDragging.value = true
-    grabAlong = (axis() === 'x' ? startX : startY) - bandOf(dragEl).start
+    grabAlong = (axis() === 'x' ? startX : startY) - layoutBand(dragEl).start
     startAutoScroll()
     try {
       dragEl?.setPointerCapture(pointerId!)
@@ -1668,42 +1722,17 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     if (pointerId === null || event.pointerId !== pointerId || pendingValue == null) return
     lastPointerEvent = event
 
-    if (manualScrolling) {
-      // touch-action was already 'none' — we are the scroll now.
-      if (touchScrollEl) {
-        const pos = axis() === 'x' ? event.clientX : event.clientY
-        if (axis() === 'x') touchScrollEl.scrollLeft -= pos - lastScrollPos
-        else touchScrollEl.scrollTop -= pos - lastScrollPos
-        lastScrollPos = pos
-      }
-      return
-    }
-
-    // A pending touch hold owns this gesture from its very first move —
-    // never the browser's compositor, which can otherwise commit to a
-    // native scroll before our own threshold check runs.
-    if (!committed && !touchArmed) event.preventDefault()
-
     const dx = event.clientX - startX
     const dy = event.clientY - startY
 
     if (!committed) {
       if (Math.abs(dy) < DRAG_THRESHOLD && Math.abs(dx) < DRAG_THRESHOLD) return
       if (!touchArmed) {
-        // Moved before the hold completed — this is a scroll, not a drag.
+        // Moved before the hold ended: a scroll, not a drag.
         clearTouchHoldTimer()
-        if (dragEl) dragEl.style.touchAction = ''
-        if (touchScrollEl) {
-          manualScrolling = true
-          // Apply the move that crossed the threshold too, or those first
-          // few px go missing.
-          if (axis() === 'x') touchScrollEl.scrollLeft -= dx
-          else touchScrollEl.scrollTop -= dy
-          lastScrollPos = axis() === 'x' ? event.clientX : event.clientY
-        } else {
-          releasePointer()
-          pendingValue = null
-        }
+        releasePointer()
+        pendingValue = null
+        dragEl = null
         return
       }
       if (!commitDrag(event)) return
@@ -1813,14 +1842,11 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
   function endPointer(event: PointerEvent) {
     if (pointerId === null || event.pointerId !== pointerId) return
     clearTouchHoldTimer()
-    manualScrolling = false
-    touchScrollEl = null
     const wasCommitted = committed
     releasePointer()
     pendingValue = null
     committed = false
     if (!wasCommitted) {
-      if (dragEl) dragEl.style.touchAction = ''
       dragEl = null
       return
     }
@@ -1858,16 +1884,19 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
 
   // Window listeners live only while they have work; an idle non-passive touchmove slows page scrolls.
   function onTouchMove(event: TouchEvent) {
-    // preventDefault() on a PointerEvent doesn't reliably cancel a touch
-    // scroll; only the real TouchEvent does. Backs up touch-action: none.
-    if (pointerId !== null && isTouchPointer) event.preventDefault()
+    // Only a TouchEvent can stop a scroll. Backs up `touch-action: none`.
+    if (pointerId !== null && isTouchPointer && touchArmed && event.cancelable)
+      event.preventDefault()
   }
   let pointerListening = false
+  // A held row selects none of the text it passes. Refused, not `user-select`: that restyles the page.
+  const refuse = (event: Event) => event.preventDefault()
   function listenToPointer() {
     pointerListening = true
     window.addEventListener('pointermove', onPointerMove)
     window.addEventListener('pointerup', endPointer)
     window.addEventListener('pointercancel', endPointer)
+    window.addEventListener('selectstart', refuse)
     if (isTouchPointer) window.addEventListener('touchmove', onTouchMove, { passive: false })
   }
   function releasePointer() {
@@ -1877,6 +1906,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     window.removeEventListener('pointermove', onPointerMove)
     window.removeEventListener('pointerup', endPointer)
     window.removeEventListener('pointercancel', endPointer)
+    window.removeEventListener('selectstart', refuse)
     window.removeEventListener('touchmove', onTouchMove)
   }
   watch(
@@ -2070,8 +2100,12 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
           reflowRows(destroyPreview)
         }
       },
-      onForeignHover: (isHovered) => {
-        isForeignDropTarget.value = isHovered
+      onForeignHover: (isHovered, valid = true) => {
+        isForeignDropTarget.value = isHovered && valid
+        isForeignInvalid.value = isHovered && !valid
+      },
+      setValidDrop: (valid) => {
+        isValidDrop.value = valid
       },
       resumeOwnRows: (insertionIndex) => {
         currentIndex = insertionIndex
@@ -2093,10 +2127,14 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
       settle: (el, rowValue, offset, releaseVelocity, raise) =>
         settler.glide(el, rowValue, offset, releaseVelocity, raise),
       watchRows: () => {
-        for (const row of rows()) {
-          const el = options.getElement(row.value)
-          if (el) settler.watch(el, row.value)
-        }
+        // Every row read first: one layout, not one per row.
+        const inSight = sightAlong(axis())
+        const seen = rows().flatMap(({ value }) => {
+          const el = options.getElement(value)
+          const { start, size } = bandOf(el)
+          return el && inSight(start, start + size) ? [[el, value] as const] : []
+        })
+        for (const [el, value] of seen) settler.watch(el, value)
       },
       destroyOwnPreview: destroyPreview,
       makeRoom,
@@ -2123,6 +2161,7 @@ export function useSortable(options: UseSortableOptions): UseSortableReturn {
     isValidDrop,
     isPending,
     isForeignDropTarget,
+    isForeignInvalid,
     announcement,
     onHandlePointerdown,
     onHandleKeydown,

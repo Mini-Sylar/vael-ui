@@ -90,6 +90,20 @@ export function dockItemOffsets(
   return virtualCenters.map((center, i) => center + shift - centers[i]!)
 }
 
+/** The offset for an item on its way between two places: part of the way from one's to the other's. */
+export function dockOffsetAt(
+  position: number,
+  centers: readonly number[],
+  offsets: readonly number[],
+): number {
+  const order = centers.map((_, i) => i).sort((a, b) => centers[a]! - centers[b]!)
+  const next = order.findIndex((i) => centers[i]! >= position)
+  if (next <= 0) return offsets[order.at(next)!] ?? 0
+  const [a, b] = [order[next - 1]!, order[next]!]
+  const share = (position - centers[a]!) / (centers[b]! - centers[a]! || 1)
+  return offsets[a]! + (offsets[b]! - offsets[a]!) * share
+}
+
 /**
  * Maps a pointer position on a grown dock back onto the resting layout, where
  * item `i` spans `[i * (restSize + gap), i * (restSize + gap) + restSize]`. The
@@ -189,38 +203,29 @@ export function useDock(
   // Safari-specific judder this replaces. currentScale/currentOffset chase
   // targetScale/targetOffset every animation frame via exponential decay,
   // independent of how often pointermove itself fires.
-  let currentScale: number[] = []
-  let currentOffset: number[] = []
-  let targetScale: number[] = []
-  let targetOffset: number[] = []
-  let scaleVelocity: number[] = []
-  let offsetVelocity: number[] = []
+  // Kept by element, not by place: items put in another order keep the size they're drawn at.
+  interface Drawn {
+    scale: number
+    offset: number
+    toScale: number
+    toOffset: number
+    scaleVelocity: number
+    offsetVelocity: number
+  }
+  const drawn = new WeakMap<HTMLElement, Drawn>()
+  function drawnOf(el: HTMLElement): Drawn {
+    let item = drawn.get(el)
+    if (!item) {
+      item = { scale: 1, offset: 0, toScale: 1, toOffset: 0, scaleVelocity: 0, offsetVelocity: 0 }
+      drawn.set(el, item)
+    }
+    return item
+  }
   let rafId: number | null = null
   let lastFrameTime = 0
   const SETTLE_HALF_LIFE_MS = 30 // time to close half the remaining distance to target
   const SCALE_EPSILON = 0.001
   const OFFSET_EPSILON = 0.05
-
-  function syncArrayLengths() {
-    const n = itemEls.length
-    for (const arr of [
-      currentScale,
-      currentOffset,
-      targetScale,
-      targetOffset,
-      scaleVelocity,
-      offsetVelocity,
-    ])
-      arr.length = n
-    for (let i = 0; i < n; i++) {
-      scaleVelocity[i] ??= 0
-      offsetVelocity[i] ??= 0
-      if (currentScale[i] === undefined) currentScale[i] = 1
-      if (currentOffset[i] === undefined) currentOffset[i] = 0
-      if (targetScale[i] === undefined) targetScale[i] = 1
-      if (targetOffset[i] === undefined) targetOffset[i] = 0
-    }
-  }
 
   function clearStyles(el: HTMLElement) {
     el.style.transform = ''
@@ -228,9 +233,7 @@ export function useDock(
     el.style.blockSize = ''
   }
 
-  function writeTransform(el: HTMLElement, index: number, vertical: boolean) {
-    const scale = currentScale[index]!
-    const offset = currentOffset[index]!
+  function writeTransform(el: HTMLElement, { scale, offset }: Drawn, vertical: boolean) {
     const atRest = Math.abs(scale - 1) < SCALE_EPSILON && Math.abs(offset) < OFFSET_EPSILON
     if (grows()) {
       if (atRest) {
@@ -262,17 +265,26 @@ export function useDock(
     // A tab coming back after a while doesn't fling the items.
     const seconds = Math.min(dt, 64) / 1000
     const vertical = orientation() === 'vertical'
-    let stillMoving = false
+    // Items on the move: their places, and so their sizes, change under a still pointer.
+    let stillMoving = reordering() && aim()
     let atRest = true
     let widened = 0
-    itemEls.forEach((el, i) => {
-      if (!el) return
-      const scaleDelta = targetScale[i]! - currentScale[i]!
-      const offsetDelta = targetOffset[i]! - currentOffset[i]!
+    for (const el of itemEls) {
+      if (!el) continue
+      const item = drawnOf(el)
+      // Its copy is in the hand: it keeps that size, so it's let go at the size it was held.
+      if (el.hasAttribute('data-sortable-source')) {
+        widened += (item.scale - 1) * restSize
+        atRest = false
+        stillMoving = true
+        continue
+      }
+      const scaleDelta = item.toScale - item.scale
+      const offsetDelta = item.toOffset - item.offset
       const coasting =
         !!spring &&
-        (Math.abs(scaleVelocity[i]!) > SCALE_EPSILON * 10 ||
-          Math.abs(offsetVelocity[i]!) > OFFSET_EPSILON * 10)
+        (Math.abs(item.scaleVelocity) > SCALE_EPSILON * 10 ||
+          Math.abs(item.offsetVelocity) > OFFSET_EPSILON * 10)
       if (
         coasting ||
         Math.abs(scaleDelta) > SCALE_EPSILON ||
@@ -280,39 +292,28 @@ export function useDock(
       ) {
         if (spring) {
           const { damping, response } = spring
-          const scale = stepSpring(
-            { value: currentScale[i]!, velocity: scaleVelocity[i]! },
-            targetScale[i]!,
-            seconds,
-            damping,
-            response,
-          )
-          const offset = stepSpring(
-            { value: currentOffset[i]!, velocity: offsetVelocity[i]! },
-            targetOffset[i]!,
-            seconds,
-            damping,
-            response,
-          )
-          currentScale[i] = scale.value
-          scaleVelocity[i] = scale.velocity
-          currentOffset[i] = offset.value
-          offsetVelocity[i] = offset.velocity
+          const step = (value: number, velocity: number, to: number) =>
+            stepSpring({ value, velocity }, to, seconds, damping, response)
+          const scale = step(item.scale, item.scaleVelocity, item.toScale)
+          const offset = step(item.offset, item.offsetVelocity, item.toOffset)
+          item.scale = scale.value
+          item.scaleVelocity = scale.velocity
+          item.offset = offset.value
+          item.offsetVelocity = offset.velocity
         } else {
-          currentScale[i]! += scaleDelta * factor
-          currentOffset[i]! += offsetDelta * factor
+          item.scale += scaleDelta * factor
+          item.offset += offsetDelta * factor
         }
         stillMoving = true
       } else {
-        currentScale[i] = targetScale[i]
-        currentOffset[i] = targetOffset[i]
-        scaleVelocity[i] = 0
-        offsetVelocity[i] = 0
+        item.scale = item.toScale
+        item.offset = item.toOffset
+        item.scaleVelocity = item.offsetVelocity = 0
       }
-      if (Math.abs(currentScale[i]! - 1) >= SCALE_EPSILON) atRest = false
-      writeTransform(el, i, vertical)
-      widened += (currentScale[i]! - 1) * restSize
-    })
+      if (Math.abs(item.scale - 1) >= SCALE_EPSILON) atRest = false
+      writeTransform(el, item, vertical)
+      widened += (item.scale - 1) * restSize
+    }
     // The bar widens with the items, so the end ones never hang off it.
     if (!grows()) setSpread(atRest ? 0 : widened)
     magnified = !atRest
@@ -324,15 +325,19 @@ export function useDock(
     if (rafId == null) rafId = requestAnimationFrame(tick)
   }
 
+  /** Its middle along the dock, without the push it gets from its neighbours' sizes. */
+  function middleOf(el: HTMLElement, vertical: boolean): number {
+    const rect = el.getBoundingClientRect()
+    const middle = vertical ? rect.top + rect.height / 2 : rect.left + rect.width / 2
+    return middle - (drawn.get(el)?.offset ?? 0)
+  }
+
   function measure() {
     const root = rootEl.value
     if (!root || (grows() && magnified)) return
     // A removed item leaves its slot behind (its ref is set to null, not dropped): no phantom item.
     const count = toValue(itemCount)
-    if (itemEls.length > count) {
-      itemEls.length = count
-      syncArrayLengths()
-    }
+    if (itemEls.length > count) itemEls.length = count
     const rootRect = root.getBoundingClientRect()
     const vertical = orientation() === 'vertical'
     // From where the bar's edge rests, however far it has widened.
@@ -340,11 +345,7 @@ export function useDock(
     const first = itemEls.find((el): el is HTMLElement => !!el)
     // offsetWidth/Height ignore transforms, so this is the resting size even mid-magnify.
     if (first) restSize = vertical ? first.offsetHeight : first.offsetWidth
-    centers = itemEls.map((el) => {
-      if (!el) return 0
-      const rect = el.getBoundingClientRect()
-      return vertical ? rect.top + rect.height / 2 - origin : rect.left + rect.width / 2 - origin
-    })
+    if (!reordering()) centers = itemEls.map((el) => (el ? middleOf(el, vertical) - origin : 0))
     const gapProperty = vertical ? 'rowGap' : 'columnGap'
     gap = parseFloat(getComputedStyle(root)[gapProperty]) || 0
   }
@@ -386,19 +387,13 @@ export function useDock(
       rafId = null
       lastFrameTime = 0
     }
-    syncArrayLengths()
-    for (let i = 0; i < itemEls.length; i++) {
-      currentScale[i] = 1
-      currentOffset[i] = 0
-      targetScale[i] = 1
-      targetOffset[i] = 0
-      scaleVelocity[i] = 0
-      offsetVelocity[i] = 0
-    }
+    pointer = null
     magnified = false
     setSpread(0)
     for (const el of itemEls) {
-      if (el) clearStyles(el)
+      if (!el) continue
+      drawn.delete(el)
+      clearStyles(el)
     }
   }
 
@@ -406,11 +401,8 @@ export function useDock(
   // item back to rest through the same spring loop live tracking uses,
   // instead of cutting straight to resetSizes()'s instant snap.
   function settleToRest() {
-    syncArrayLengths()
-    for (let i = 0; i < itemEls.length; i++) {
-      targetScale[i] = 1
-      targetOffset[i] = 0
-    }
+    pointer = null
+    for (const el of itemEls) if (el) Object.assign(drawnOf(el), { toScale: 1, toOffset: 0 })
     startLoop()
   }
 
@@ -420,13 +412,24 @@ export function useDock(
       if (magnified && event.pointerType !== 'touch' && event.pointerType !== 'pen') resetSizes()
       return
     }
+    pointer = { x: event.clientX, y: event.clientY }
+    if (aim()) startLoop()
+  }
+
+  // Where the pointer is while the dock follows it.
+  let pointer: { x: number; y: number } | null = null
+  /** An item is being dragged to another place (`v-draggable`), or still landing in it. */
+  const reordering = () =>
+    !!pointer && !!rootEl.value?.querySelector('[data-sortable-source], [data-sortable-settling]')
+
+  /** Sets what each item heads for with the pointer where it is; false when there's nothing to. */
+  function aim(): boolean {
     const root = rootEl.value
-    if (!root || centers.length === 0 || restSize === 0) return
-    syncArrayLengths()
+    if (!root || !pointer || centers.length === 0 || restSize === 0) return false
     const rootRect = root.getBoundingClientRect()
     const vertical = orientation() === 'vertical'
-    let pointerPosition =
-      (vertical ? event.clientY - rootRect.top : event.clientX - rootRect.left) - spread / 2
+    const origin = (vertical ? rootRect.top : rootRect.left) + spread / 2
+    let pointerPosition = (vertical ? pointer.y : pointer.x) - origin
     if (grows()) {
       // The layout itself has grown; map the pointer back onto the resting one.
       const spans = itemEls.map((el): [number, number] => {
@@ -436,22 +439,28 @@ export function useDock(
       })
       const firstStart = centers[0]! - restSize / 2
       pointerPosition =
-        dockRestingPosition(vertical ? event.clientY : event.clientX, spans, restSize, gap) +
-        firstStart
+        dockRestingPosition(vertical ? pointer.y : pointer.x, spans, restSize, gap) + firstStart
     }
     // Sizes are designed against baseSize; a shrunken dock magnifies in proportion.
     const ratio = restSize / baseSize()
-    const sizes = dockItemSizes(pointerPosition, centers, {
-      baseSize: restSize,
-      maxSize: maxSize() * ratio,
-      range: range() * ratio,
-    })
+    const falloff = { baseSize: restSize, maxSize: maxSize() * ratio, range: range() * ratio }
+    const sizes = dockItemSizes(pointerPosition, centers, falloff)
     const offsets = grows() ? sizes.map(() => 0) : dockItemOffsets(sizes, centers, gap)
-    itemEls.forEach((_, i) => {
-      targetScale[i] = sizes[i]! / restSize
-      targetOffset[i] = offsets[i]!
+    const moving = reordering()
+    itemEls.forEach((el, i) => {
+      if (!el) return
+      const item = drawnOf(el)
+      let [size, offset] = [sizes[i]!, offsets[i]!]
+      if (moving) {
+        // Moved aside for one being dragged, it grows where it shows, not in the place it had.
+        const at = middleOf(el, vertical) - origin
+        size = dockItemSize(pointerPosition - at, falloff)
+        offset = dockOffsetAt(at, centers, offsets)
+      }
+      item.toScale = size / restSize
+      item.toOffset = offset
     })
-    startLoop()
+    return true
   }
 
   function onPointerLeave(event?: PointerEvent) {

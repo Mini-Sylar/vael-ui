@@ -151,6 +151,7 @@ import {
   watch,
 } from 'vue'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { onClickOutside, onKeyStroke } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import {
@@ -175,6 +176,7 @@ const { t } = useI18n()
 // suggestions show where you are, they don't slide over the code.
 const grow = { spring: { damping: 1, response: 0.3 } }
 useHead({ title: () => t('motionDocs.types.title') })
+usePageDescription(() => t('motionDocs.types.intro'))
 
 // ─── Autocomplete, from the same metadata as each page's Motion section ─────
 type Slot = 'part' | 'value' | 'state' | 'easing' | 'duration'

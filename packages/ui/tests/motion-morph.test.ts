@@ -373,3 +373,15 @@ test("a pill trigger's 9999px corner is drawn as half its height: the panel's cl
   expect(corner).toBeGreaterThan(10)
   expect(corner).toBeLessThan(60)
 })
+
+test('the hidden trigger shows no hand while the panel is open, and gets its cursor back', async () => {
+  const open = setup()
+  trigger().style.cursor = 'pointer'
+  trigger().focus()
+  trigger().click()
+  await vi.waitFor(() => expect(getComputedStyle(trigger()).opacity).toBe('0'))
+  expect(getComputedStyle(trigger()).cursor).toBe('default')
+  open.value = false
+  await vi.waitFor(() => expect(panel()).toBeNull(), { timeout: 3000 })
+  expect(getComputedStyle(trigger()).cursor).toBe('pointer')
+})

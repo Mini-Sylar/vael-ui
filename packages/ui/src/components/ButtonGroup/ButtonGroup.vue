@@ -89,7 +89,8 @@ const model = useModelProp<ButtonGroupValue | readonly ButtonGroupValue[] | null
 )
 
 provide<ButtonGroupContext>(buttonGroupKey, {
-  toggles: () => model.value !== undefined,
+  // A `v-model` that starts out `undefined` is one too.
+  toggles: () => model.value !== undefined || !!props['onUpdate:modelValue'],
   isPressed: (value) =>
     props.multiple
       ? Array.isArray(model.value) && model.value.includes(value)

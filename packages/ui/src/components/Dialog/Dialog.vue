@@ -25,19 +25,21 @@
 
 <script lang="ts">
 // Import then export: the Vapor generator rewrites import paths, not export-from ones.
-import { edgePanelKey } from './dialogTypes'
 import type { DialogExposed, DialogPosition, DialogProps, DialogSize } from './dialogTypes'
-export { edgePanelKey }
-export type { DialogExposed, DialogPosition, DialogProps, DialogSize }
+import { createWarmFirst } from '../../composables/warmFirst'
+export type { DialogPosition, DialogProps, DialogSize }
+
+const warmFirst = createWarmFirst()
 </script>
 
 <script setup lang="ts" generic="N extends string = string">
 import type { ElementAttrs } from '../../attrs'
 import { forwardedProps, useModelProp } from '../../composables/useModelProp'
-import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef } from 'vue'
+import { computed, shallowRef, useTemplateRef } from 'vue'
 import DialogPanel from './DialogPanel.vue'
 import { useOwnerScope } from '../../composables/ownerScope'
 import type { DialogOpenChangeDetails } from '../../composables/useDialog'
+import { preloadMotion } from '../../motion/useComponentMotion'
 import type { DialogMotion, MotionPhase, MotionRef } from '../../motion/types'
 
 defineOptions({ inheritAttrs: false })
@@ -136,16 +138,10 @@ defineSlots<{
 
 // Mounted from the first open (or at once with `forceMount`), then kept, as its panel always was.
 let everOpened = false
-// Set up, still closed, in idle time after mount: the page loads without it, the first open doesn't wait.
+// The page's first one is set up, still closed, in idle time: the first open doesn't wait for its code.
 const warmed = shallowRef(false)
-let idleId: number | undefined
-onMounted(() => {
-  const idle = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 200))
-  idleId = idle(() => (warmed.value = true)) as number
-})
-onBeforeUnmount(() => {
-  if (idleId !== undefined) (window.cancelIdleCallback ?? clearTimeout)(idleId)
-})
+warmFirst(() => (warmed.value = true))
+preloadMotion('dialog', () => props.motion)
 const mounted = computed(() => (everOpened ||= open.value || props.forceMount || warmed.value))
 const panel = useTemplateRef<DialogExposed>('panel')
 

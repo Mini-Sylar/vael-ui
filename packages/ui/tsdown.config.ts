@@ -1,6 +1,9 @@
 import { defineConfig } from 'tsdown'
 import Vue from 'unplugin-vue/rolldown'
+import * as compiler from 'vue/compiler-sfc'
 import { collectBarrelEntries } from '../scripts/collect-barrel-entries.mjs'
+import { keepDirInBuild } from '../scripts/keep-dir.mjs'
+import { clearVueTypeCache } from '../scripts/vue-type-cache.mjs'
 
 export default defineConfig({
   entry: {
@@ -20,10 +23,16 @@ export default defineConfig({
   },
   format: 'esm',
   platform: 'neutral',
-  plugins: [Vue({ isProduction: true, template: { compilerOptions: { comments: false } } })],
+  plugins: [
+    Vue({ compiler, isProduction: true, template: { compilerOptions: { comments: false } } }),
+    clearVueTypeCache(compiler),
+    keepDirInBuild(),
+  ],
   dts: { tsc: { vue: true } },
   // The one dependency the type build inlines on purpose; the hint stays quiet, a new one still errors.
   deps: { onlyBundle: ['vue-component-type-helpers'] },
   css: { minify: true, splitting: true, inject: true },
   minify: true,
+  // Short names between our own chunks, off by default since tsdown 0.23.11: 1% of the package.
+  outputOptions: { minifyInternalExports: true },
 })

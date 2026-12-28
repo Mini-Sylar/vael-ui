@@ -2,8 +2,8 @@
   <TourSpotlight
     ref="spotlight"
     :target-el="targetEl"
-    :active="open"
-    :padding="currentStep?.spotlightPadding ?? spotlightPadding"
+    :active="shown"
+    :padding="spotlightGap"
     :radius="currentStep?.spotlightRadius ?? spotlightRadius"
     :instant="isScrolling"
     :glide="!!props.motion"
@@ -15,7 +15,8 @@
   />
   <Popover
     ref="popover"
-    v-model:open="open"
+    :open="shown"
+    @update:open="(value: boolean) => (open = value)"
     role="dialog"
     tabindex="-1"
     :aria-modal="modal && !targetReachable ? 'true' : undefined"
@@ -25,7 +26,7 @@
     :trigger-el="targetEl"
     :side="currentStep?.side"
     :align="currentStep?.align"
-    :side-offset="currentStep?.sideOffset"
+    :side-offset="currentStep?.sideOffset ?? Math.max(8, spotlightGap + 4)"
     :align-offset="currentStep?.alignOffset"
     :close-on-esc="closeOnEsc"
     :close-on-outside="closeOnOverlay"
@@ -56,35 +57,66 @@
         :panel-el="panelEl"
       >
         <div class="ui-tour-default-content">
-          <div v-if="groups.length > 1 || currentStep?.title" class="ui-tour-header">
-            <p v-if="groups.length > 1" class="ui-tour-progress">
+          <div
+            v-if="groups.length > 1 || currentStep?.title"
+            :class="uiParts.header.class"
+            :style="uiParts.header.style"
+          >
+            <p
+              v-if="groups.length > 1"
+              :class="uiParts.progress.class"
+              :style="uiParts.progress.style"
+            >
               {{
                 messages.tour.stepOf
                   .replace('{current}', String(currentIndex + 1))
                   .replace('{total}', String(total))
               }}
             </p>
-            <h2 v-if="currentStep?.title" :id="titleId" class="ui-tour-title">
+            <h2
+              v-if="currentStep?.title"
+              :id="titleId"
+              :class="uiParts.title.class"
+              :style="uiParts.title.style"
+            >
               {{ currentStep.title }}
             </h2>
           </div>
-          <p v-if="currentStep?.description" :id="descriptionId" class="ui-tour-description">
+          <p
+            v-if="currentStep?.description"
+            :id="descriptionId"
+            :class="uiParts.description.class"
+            :style="uiParts.description.style"
+          >
             {{ currentStep.description }}
           </p>
-          <div class="ui-tour-actions">
+          <div :class="uiParts.actions.class" :style="uiParts.actions.style">
             <button
               v-if="!isFirst"
               type="button"
-              class="ui-tour-back"
+              :class="uiParts.back.class"
+              :style="uiParts.back.style"
               :disabled="isTransitioning"
               @click="prev()"
             >
               {{ messages.tour.back }}
             </button>
-            <button type="button" class="ui-tour-skip" :disabled="isTransitioning" @click="skip()">
+            <button
+              type="button"
+              :class="uiParts.skip.class"
+              :style="uiParts.skip.style"
+              :disabled="isTransitioning"
+              @click="skip()"
+            >
               {{ messages.tour.skip }}
             </button>
-            <button type="button" class="ui-tour-next" :disabled="isTransitioning" @click="next()">
+            <button
+              type="button"
+              :class="uiParts.next.class"
+              :style="uiParts.next.style"
+              :disabled="isTransitioning"
+              @click="next()"
+            >
               {{ isLast ? messages.tour.done : messages.tour.next }}
             </button>
           </div>
@@ -103,14 +135,14 @@ import type {
 } from '../../composables/useTour'
 import type { PopoverOpenChangeDetails } from '../../composables/usePopover'
 import type { DOMTarget } from '../../composables/dom'
-import { resolveUiPart, useClassMerge } from '../../classes'
+import { resolveUiPart, splitUiPart, useClassMerge } from '../../classes'
 import type { UiPartValue } from '../../classes'
 export type { TourStep, TourGroup, TourStepChangeDetails, TourEndDetails }
 
 export interface TourProps<T extends TourStep = TourStep> {
   /**
    * Steps to walk through, in order: `{ target, title, description }`, where `target` is the
-   * element (or a selector) the step points at. A step can also set its callout's `side`, `align`
+   * element (or a component's ref, or a selector) the step points at. A step can also set its callout's `side`, `align`
    * and spotlight, and a `group` for "Section 2 of 3".
    */
   steps: readonly T[]
@@ -154,7 +186,27 @@ export interface TourProps<T extends TourStep = TourStep> {
    */
   motion?: TourMotion
   /** Class and style overrides for each part. */
-  ui?: Partial<{ spotlight: UiPartValue; positioner: UiPartValue; panel: UiPartValue }>
+  ui?: Partial<{
+    spotlight: UiPartValue
+    positioner: UiPartValue
+    panel: UiPartValue
+    /** Holds the progress line and the title. */
+    header: UiPartValue
+    /** The step's title. */
+    title: UiPartValue
+    /** The step's description. */
+    description: UiPartValue
+    /** "Section 2 of 3", shown when steps are grouped. */
+    progress: UiPartValue
+    /** The row of Back, Skip and Next buttons. */
+    actions: UiPartValue
+    /** The Back button. */
+    back: UiPartValue
+    /** The Skip button. */
+    skip: UiPartValue
+    /** The Next button, which says Done on the last step. */
+    next: UiPartValue
+  }>
 }
 </script>
 
@@ -175,26 +227,29 @@ import {
   computed,
   nextTick,
   onScopeDispose,
+  provide,
   shallowRef,
   useId,
   useSlots,
   useTemplateRef,
   watch,
 } from 'vue'
+import type { ComputedRef } from 'vue'
 import Popover from '../Popover/Popover.vue'
-import type { PopoverExposed } from '../Popover/Popover.vue'
+import type { PopoverExposed } from '../Popover/popoverTypes'
 import TourSpotlight from './TourSpotlight.vue'
-import { glideOf, timingOf } from '../../composables/tourGlide'
+import { timingOf } from '../../composables/tourGlide'
+import { anchorGlideKey } from '../../composables/anchorGlideKey'
 import { useMotionStyle } from '../../motion/context'
 import { useTour } from '../../composables/useTour'
 import {
   focusTargetIn,
   getFocusable,
+  TAB_FOCUS,
   inlineKey,
   opener,
   useDOMTarget,
   prefersReducedMotion,
-  restingRect,
 } from '../../composables/dom'
 import { useScrollLock } from '../../composables/useScrollLock'
 import { useInert } from '../../composables/useInert'
@@ -255,7 +310,7 @@ const props = withProviderDefaults(rawProps, { motion: true })
 const emit = defineEmits<{
   /** Fires after moving to a step, including the first. The new step renders by the next frame. */
   'step-change': [details: TourStepChangeDetails<T>]
-  /** Fires when the tour ends early: the Skip button, Escape, or the step's target disappearing. */
+  /** Fires when the tour ends early: the Skip button, Escape, or the last step's target disappearing. */
   skip: [details: TourEndDetails<T>]
   /** Fires when the tour advances past the last step. */
   finish: [details: TourEndDetails<T>]
@@ -302,6 +357,7 @@ const {
   isFirst,
   isLast,
   isTransitioning,
+  isStarting,
   next,
   prev,
   skip,
@@ -313,8 +369,13 @@ const {
   onSkip: (details) => emit('skip', details),
   onFinish: (details) => emit('finish', details),
   // Through Popover, so `beforeClose` runs.
-  close: () => (popover.value ? popover.value.close() : (open.value = false)),
+  close: (): void => {
+    if (popover.value && shown.value) popover.value.close()
+    else open.value = false
+  },
 })
+// Hidden while the tour finds its first step whose target is on the page.
+const shown: ComputedRef<boolean> = computed(() => open.value && !isStarting.value)
 
 // Optional controlled step index — two-way sync, useTour stays self-contained either way.
 watch(currentIndex, (value) => {
@@ -327,6 +388,8 @@ watch(stepIndex, (value) => {
 const { el: targetEl, refresh: refreshTargetEl } = useDOMTarget(
   () => currentStep.value?.target ?? null,
 )
+
+const spotlightGap = computed(() => currentStep.value?.spotlightPadding ?? props.spotlightPadding)
 
 // A positioning context, or the spotlight's and positioner's coordinates resolve against another ancestor.
 const { el: container } = useDOMTarget(() => props.container ?? null, true, true)
@@ -393,12 +456,12 @@ let stopPendingFocus: (() => void) | undefined
 // Focus already in the callout stays (Back pressed twice); from anywhere else, a step's overlay too, it moves in.
 function focusPanel(index: number) {
   const panel = popoverPanelEl.value
-  if (!panel || !open.value || currentIndex.value !== index) return
+  if (!panel || !shown.value || currentIndex.value !== index) return
   focusedForIndex = index
   if (!panel.contains(document.activeElement)) initialFocusIn(panel).focus({ preventScroll: true })
 }
 watch(
-  [open, currentIndex],
+  [shown, currentIndex],
   ([isOpen, index]) => {
     stopPendingFocus?.()
     stopPendingFocus = undefined
@@ -437,7 +500,7 @@ const inerted = useInert({
 })
 
 watch(
-  open,
+  shown,
   (value) => {
     if (!props.modal) return
     scrollLocked.value = value
@@ -457,7 +520,7 @@ function reclaimTop() {
   layer.pop()
   layer.push()
 }
-watch(open, (value) => (value ? layer.push() : layer.pop()), { immediate: true, flush: 'post' })
+watch(shown, (value) => (value ? layer.push() : layer.pop()), { immediate: true, flush: 'post' })
 watch(isTransitioning, (transitioning) => {
   if (!transitioning && open.value) reclaimTop()
 })
@@ -472,8 +535,8 @@ const panelZIndex = computed(
 
 // Merges the forced z-index into whatever spotlight/positioner override was already passed through, instead of clobbering it.
 function withZIndex(part: UiPartValue | undefined, zIndex: string): UiPartValue {
-  const base = typeof part === 'string' ? { class: part } : (part ?? {})
-  return { class: base.class, style: [base.style, { zIndex }] }
+  const base = splitUiPart(part)
+  return { class: base.class || undefined, style: [base.style, { zIndex }] }
 }
 
 // A target inside another async-positioned overlay can still carry useFloatingPosition's
@@ -507,13 +570,15 @@ function waitUntilVisible(el: HTMLElement): Promise<void> {
 // a beat behind instead of tracking 1:1 like Popover's own (transition-free) top/left
 // already does — drop it for exactly the span a same-target-change scroll is in flight.
 const isScrolling = shallowRef(false)
+// The callout's glide between steps is Popover's, on the spotlight's timing.
+provide(anchorGlideKey, { timing: glideTiming, still: isScrolling })
 watch(
-  [open, targetEl],
+  [shown, targetEl],
   async ([isOpen, el]) => {
     if (!isOpen || !el || !props.scrollIntoView) return
     await waitUntilVisible(el)
     // targetEl (or open) may have moved on while we were waiting — bail on stale state.
-    if (targetEl.value !== el || !open.value) return
+    if (targetEl.value !== el || !shown.value) return
     const rect = el.getBoundingClientRect()
     // Contained: "visible" means inside the container's own box, not just the page
     // viewport — a target can be within the viewport yet scrolled out of a small
@@ -539,7 +604,9 @@ watch(
     }
     document.addEventListener('scrollend', stopWaiting, true)
     setTimeout(stopWaiting, 1000) // scrollend fallback, in case it never fires
-    el.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' })
+    // A target taller than what shows it is read from its top.
+    const block = rect.height > bounds.bottom - bounds.top ? 'start' : 'center'
+    el.scrollIntoView({ block, behavior: reducedMotion ? 'auto' : 'smooth' })
   },
   { flush: 'post' },
 )
@@ -611,7 +678,7 @@ function onTab(event: KeyboardEvent) {
     index === -1
       ? focusables[event.shiftKey ? focusables.length - 1 : 0]
       : focusables[(index + step + focusables.length) % focusables.length]
-  ;(next ?? panel).focus()
+  ;(next ?? panel).focus(TAB_FOCUS)
 }
 
 // Document and window keys, bound only while open: one watcher for the three.
@@ -629,7 +696,7 @@ function listenKeys(next: typeof keysOn) {
 }
 watch(
   () =>
-    open.value && typeof document !== 'undefined' && { esc: props.closeOnEsc, tab: props.modal },
+    shown.value && typeof document !== 'undefined' && { esc: props.closeOnEsc, tab: props.modal },
   (keys) => listenKeys(keys || null),
   { immediate: true, flush: 'post' },
 )
@@ -637,7 +704,7 @@ onScopeDispose(() => listenKeys(null))
 
 // A target closed out from under the tour would strand the callout on a detached
 // node. Re-resolve first — a re-rendered list swaps the node but the selector still matches.
-watch([open, isTransitioning], ([isOpen, transitioning], _prev, onCleanup) => {
+watch([shown, isTransitioning], ([isOpen, transitioning], _prev, onCleanup) => {
   if (!isOpen || transitioning) return
   const observer = new MutationObserver(() => {
     if (isTransitioning.value) return
@@ -645,7 +712,8 @@ watch([open, isTransitioning], ([isOpen, transitioning], _prev, onCleanup) => {
     if (!current || current.isConnected) return
     refreshTargetEl()
     const resolved: HTMLElement | null = targetEl.value
-    if (!resolved?.isConnected) skip()
+    // Gone for good: on to the next step there is, or the tour ends early.
+    if (!resolved?.isConnected) void (isLast.value ? skip() : next())
   })
   observer.observe(document.body, { childList: true, subtree: true })
   onCleanup(() => observer.disconnect())
@@ -659,88 +727,18 @@ const cx = useClassMerge()
 const spotlightUi = computed(() => withZIndex(themedUi()?.spotlight, spotlightZIndex.value))
 // Its own classes on Popover's parts, so a theme's `tour` reaches them and `popover` doesn't.
 const panelUi = computed(() => resolveUiPart(cx, themedUi()?.panel, 'ui-tour-panel'))
-// Between steps the callout travels with the spotlight. A FLIP, not a top/left transition: above
-// its target the callout pins its bottom edge instead, and `top: auto` doesn't animate.
-const GLIDE_ID = 'ui-tour-glide'
-let glideObserver: MutationObserver | undefined
-let glideTimer: ReturnType<typeof setTimeout> | undefined
-function stopGlide() {
-  glideObserver?.disconnect()
-  glideObserver = undefined
-  clearTimeout(glideTimer)
-}
-// Only once the callout has been placed in this session. Reopening a finished tour shows the last
-// step's target for a tick before resetting to the first; gliding then started from the
-// positioner's unplaced 0,0, so the callout swept in from the corner.
-let placed = false
-let placeFrame: number | undefined
-watch(
-  [open, targetEl],
-  ([isOpen, el]) => {
-    if (!isOpen) {
-      placed = false
-      stopGlide()
-      if (placeFrame !== undefined) cancelAnimationFrame(placeFrame)
-      placeFrame = undefined
-      return
-    }
-    if (!el || placed || placeFrame !== undefined) return
-    placeFrame = requestAnimationFrame(() => {
-      placeFrame = undefined
-      if (open.value) placed = true
-    })
-  },
-  // Mounted already open: placed too, so the first step change glides.
-  { flush: 'post', immediate: true },
-)
-
-watch(targetEl, (next, previous) => {
-  const el = popover.value?.positionerEl as HTMLElement | null | undefined
-  if (!el || !next || !previous || !open.value || !props.motion || !placed) return
-  if (prefersReducedMotion()) return
-  stopGlide()
-  const a = previous.getBoundingClientRect()
-  const b = restingRect(next)
-  const box = container.value?.getBoundingClientRect()
-  const { duration: ms, easing } = glideOf(
-    el,
-    glideTiming.value,
-    Math.hypot(b.x + b.width / 2 - a.x - a.width / 2, b.y + b.height / 2 - a.y - a.height / 2),
-    box ? Math.hypot(box.width, box.height) : Math.hypot(innerWidth, innerHeight),
-  )
-  // Where it was seen as the step changed (a glide on its way included): this step's glide
-  // starts there.
-  const start = el.getBoundingClientRect()
-  const origin = { x: start.x, y: start.y }
-  // When this step's glide began: its clock, kept apart from any animation that may have ended.
-  let startedAt: number | null = null
-  // Runs before the paint that would show the new spot. Placement writes the style again while the
-  // panel settles to the new content: each time, the same glide re-aims at the new spot from the
-  // same origin and carries on at the same moment, instead of starting over. A write after the
-  // glide's time is up (the page moving under a callout at rest) leaves it where it is.
-  glideObserver = new MutationObserver(() => {
-    const elapsed = startedAt === null ? 0 : performance.now() - startedAt
-    if (elapsed >= ms) return stopGlide()
-    // The last step's glide, if still going, hands over; this step's own keeps its clock.
-    for (const running of el.getAnimations()) if (running.id === GLIDE_ID) running.cancel()
-    startedAt ??= performance.now()
-    const layout = el.getBoundingClientRect()
-    const dx = origin.x - layout.x
-    const dy = origin.y - layout.y
-    if (isScrolling.value || (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5)) return
-    const glide = el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], {
-      duration: ms,
-      easing,
-    })
-    glide.id = GLIDE_ID
-    glide.currentTime = elapsed
-  })
-  glideObserver.observe(el, { attributes: true, attributeFilter: ['style'] })
-  glideTimer = setTimeout(stopGlide, ms + 100)
-})
-onScopeDispose(() => {
-  stopGlide()
-  if (placeFrame !== undefined) cancelAnimationFrame(placeFrame)
+const uiParts = computed(() => {
+  const ui = themedUi()
+  return {
+    header: resolveUiPart(cx, ui?.header, 'ui-tour-header'),
+    title: resolveUiPart(cx, ui?.title, 'ui-tour-title'),
+    description: resolveUiPart(cx, ui?.description, 'ui-tour-description'),
+    progress: resolveUiPart(cx, ui?.progress, 'ui-tour-progress'),
+    actions: resolveUiPart(cx, ui?.actions, 'ui-tour-actions'),
+    back: resolveUiPart(cx, ui?.back, 'ui-tour-back'),
+    skip: resolveUiPart(cx, ui?.skip, 'ui-tour-skip'),
+    next: resolveUiPart(cx, ui?.next, 'ui-tour-next'),
+  }
 })
 const positionerUi = computed<UiPartValue>(() =>
   withZIndex(resolveUiPart(cx, themedUi()?.positioner, 'ui-tour-positioner'), panelZIndex.value),

@@ -16,6 +16,33 @@ const slots = { trigger, default: () => 'Body' }
 const bodyAnchors = () =>
   [...document.body.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).length
 
+test('the first closed popover sets its panel up in idle time, still rendering nothing; the rest keep none', async () => {
+  const names: string[] = []
+  const tally = {
+    beforeMount(this: { $: { type: { __name?: string } } }) {
+      names.push(this.$.type.__name ?? '')
+    },
+  }
+  const before = bodyAnchors()
+  await render(() => h(Popover as never, { motion: false, openOnTriggerClick: true }, slots), {
+    global: { mixins: [tally] },
+  })
+  expect(names).not.toContain('PopoverPanel')
+  await vi.waitFor(() => expect(names).toContain('PopoverPanel'))
+  await nextTick()
+  expect(bodyAnchors()).toBe(before)
+  expect(document.querySelector('.ui-popover-positioner')).toBeNull()
+
+  // Its code is compiled now, so another has nothing to gain from it.
+  names.length = 0
+  await render(() => h(Popover as never, { motion: false, openOnTriggerClick: true }, slots), {
+    global: { mixins: [tally] },
+  })
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  expect(names).toContain('Popover')
+  expect(names).not.toContain('PopoverPanel')
+})
+
 test('closed popovers mount no Teleport; forceMount still does', async () => {
   const before = bodyAnchors()
   const screen = await render(
@@ -172,24 +199,6 @@ test('mounting 200 closed Comboboxes and 200 DatePickers forces no layout; the t
       Number.parseFloat(css.borderLeftWidth) +
       Number.parseFloat(css.paddingLeft)
     expect(Math.abs(overlay.getBoundingClientRect().left - left)).toBeLessThan(0.5)
-    expect(overlay.style.fontSize).toBe(css.fontSize)
+    expect(getComputedStyle(overlay).fontSize).toBe(css.fontSize)
   })
-})
-
-test('a closed popover sets its panel up in idle time, still rendering nothing', async () => {
-  const names: string[] = []
-  const tally = {
-    beforeMount(this: { $: { type: { __name?: string } } }) {
-      names.push(this.$.type.__name ?? '')
-    },
-  }
-  const before = bodyAnchors()
-  await render(() => h(Popover as never, { motion: false, openOnTriggerClick: true }, slots), {
-    global: { mixins: [tally] },
-  })
-  expect(names).not.toContain('PopoverPanel')
-  await vi.waitFor(() => expect(names).toContain('PopoverPanel'))
-  await nextTick()
-  expect(bodyAnchors()).toBe(before)
-  expect(document.querySelector('.ui-popover-positioner')).toBeNull()
 })

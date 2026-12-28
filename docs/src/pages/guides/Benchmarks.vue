@@ -157,6 +157,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { Message } from 'vael-ui'
 import GuideLayout from '../../components/GuideLayout.vue'
 import CodeBlock from '../../components/CodeBlock.vue'
@@ -168,6 +170,9 @@ import { BENCH } from '../../benchmarks/results'
 import type { BenchLib } from '../../benchmarks/results'
 
 const { t, locale } = useI18n()
+
+useHead({ title: () => t('nav.benchmarksGuide') })
+usePageDescription(() => t('benchmarks.intro'))
 
 const LIBS = Object.keys(BENCH.names) as BenchLib[]
 const run = BENCH.vdom

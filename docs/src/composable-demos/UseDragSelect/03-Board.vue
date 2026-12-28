@@ -30,7 +30,7 @@
           initial: { opacity: 0 },
           animate: {
             opacity: 1,
-            x: () => dragSelect.x.value,
+            x: () => `${dragSelect.x.value}px`,
             y: () => dragSelect.y.value,
             width: () => dragSelect.width.value,
             height: () => dragSelect.height.value,

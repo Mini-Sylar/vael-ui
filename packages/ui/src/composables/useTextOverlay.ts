@@ -1,4 +1,4 @@
-import { onScopeDispose, shallowRef } from 'vue'
+import { onScopeDispose, shallowRef, watch } from 'vue'
 import type { Ref } from 'vue'
 import type { ElRef } from './dom'
 
@@ -10,6 +10,20 @@ export interface UseTextOverlayReturn {
   /** The overlay element's ref: it follows the input while it's there. */
   track: (el: unknown) => void
 }
+
+// Longhands: `font` reads back empty once `font-variant-numeric` is set (InputNumber).
+const TEXT_STYLES = [
+  'fontFamily',
+  'fontSize',
+  'fontWeight',
+  'fontStyle',
+  'fontStretch',
+  'fontVariantNumeric',
+  'fontFeatureSettings',
+  'letterSpacing',
+  'textAlign',
+  'direction',
+] as const
 
 /**
  * @internal Places an element exactly over an input's text, in its font, while it's mounted.
@@ -49,22 +63,10 @@ export function useTextOverlay(
     const height = box.height - startY - endY
     const left = box.left - px(frameCss, 'border-left-width') + startX
     const top = box.top - px(frameCss, 'border-top-width') + startY
-    // Longhands: `font` reads back empty once `font-variant-numeric` is set (InputNumber).
-    const shared = {
-      left: `${left}px`,
-      top: `${top}px`,
-      // Inherited when it is the frame's own, so a later font change reaches it.
-      ...(css.fontFamily === frameCss.fontFamily ? {} : { fontFamily: css.fontFamily }),
-      fontSize: css.fontSize,
-      fontWeight: css.fontWeight,
-      fontStyle: css.fontStyle,
-      fontStretch: css.fontStretch,
-      fontVariantNumeric: css.fontVariantNumeric,
-      fontFeatureSettings: css.fontFeatureSettings,
-      letterSpacing: css.letterSpacing,
-      textAlign: css.textAlign,
-      direction: css.direction,
-    }
+    // What it has in common with the frame is inherited, so a later change reaches it too.
+    const text: Record<string, string> = {}
+    for (const name of TEXT_STYLES) if (css[name] !== frameCss[name]) text[name] = css[name]
+    const shared = { left: `${left}px`, top: `${top}px`, ...text }
     // A textarea wraps inside its client width, which leaves out the scrollbar.
     style.value = options.multiline
       ? {
@@ -102,23 +104,34 @@ export function useTextOverlay(
   // keeps no watcher. Its input's ref is set later in the same flush, so they wait for it.
   let stop: (() => void) | undefined
   let latest = 0
+  let tracked: unknown = null
   function track(el: unknown) {
+    // Vue calls a function ref on every render: starting over each time would render again, for ever.
+    if (el === tracked) return
+    tracked = el
     stop?.()
     stop = undefined
     const run = ++latest
-    if (!el) return
-    queueMicrotask(() => {
-      const input = inputEl.value
-      if (run !== latest || !input) return
-      // Its first report is the first measure: after layout, before paint, so mounting forces none.
-      const observer = new ResizeObserver(measure)
-      observer.observe(input)
-      for (const type of events) input.addEventListener(type, sync)
-      stop = () => {
-        observer.disconnect()
-        for (const type of events) input.removeEventListener(type, sync)
-      }
-    })
+    if (el) queueMicrotask(() => run === latest && follow())
+  }
+  function follow() {
+    const input = inputEl.value
+    if (!input) {
+      // Vapor under a Suspense sets the input's ref only once that resolves.
+      stop = watch(inputEl, () => {
+        stop?.()
+        follow()
+      })
+      return
+    }
+    // Its first report is the first measure: after layout, before paint, so mounting forces none.
+    const observer = new ResizeObserver(measure)
+    observer.observe(input)
+    for (const type of events) input.addEventListener(type, sync)
+    stop = () => {
+      observer.disconnect()
+      for (const type of events) input.removeEventListener(type, sync)
+    }
   }
   onScopeDispose(() => track(null))
 

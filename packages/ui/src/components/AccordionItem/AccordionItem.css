@@ -2,7 +2,8 @@
   .ui-accordion-item {
     border-block-end: 1px solid var(--ui-border);
   }
-  .ui-accordion-item:first-child {
+  /* First passes over v-hover-indicator's highlight and an item on its way out. */
+  .ui-accordion-item:nth-child(1 of :where(:not(.ui-indicator, [data-leaving]))) {
     border-block-start: 1px solid var(--ui-border);
   }
   .ui-accordion-header {
@@ -23,6 +24,7 @@
     font-weight: 500;
     text-align: start;
     cursor: pointer;
+    overflow-wrap: break-word;
   }
   .ui-accordion-trigger:focus-visible {
     outline: 2px solid var(--ui-primary);
@@ -37,6 +39,7 @@
   }
   .ui-accordion-trigger-title {
     flex: 1 1 auto;
+    min-inline-size: 0;
   }
   /* Accordion's `spring` sets the --ui-accordion-* variables: open on it, close without the bounce. */
   .ui-accordion-chevron {
@@ -70,6 +73,7 @@
     line-height: 1.5;
     opacity: 0;
     transition: opacity var(--ui-duration-enter) var(--ui-ease-out);
+    overflow-wrap: break-word;
   }
   .ui-accordion-panel[data-state='open'] .ui-accordion-body,
   .ui-accordion-panel[data-state='opening'] .ui-accordion-body {

@@ -4,10 +4,12 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { h, nextTick, ref } from 'vue'
 import { toast, useToastQueue } from '../src/composables/useToast'
+import type { ToastEntry } from '../src/composables/useToast'
 import ToasterFixture from './fixtures/ToasterFixture.vue'
 import ToasterCustomCardFixture from './fixtures/ToasterCustomCardFixture.vue'
 import ToasterContainedFixture from './fixtures/ToasterContainedFixture.vue'
 import Toaster from '../src/components/Toaster/Toaster.vue'
+import { tab } from './utils/keys'
 
 const { dismiss, toasts } = useToastQueue()
 
@@ -58,6 +60,74 @@ test('ui prop overrides root/toast/title classes, same convention as every other
   dismiss()
   await screen.unmount()
   await vi.waitFor(() => expect(document.querySelectorAll('.ui-toaster').length).toBe(0))
+})
+
+test('a plain toast has no icon space, so its text starts at the edge', async () => {
+  const screen = await render(ToasterFixture)
+  toast('Moved 1 task')
+  toast.success('Saved')
+  await vi.waitFor(() => expect(document.querySelectorAll('.ui-toast').length).toBe(2))
+  const plain = [...document.querySelectorAll('.ui-toast')].find((el) =>
+    el.textContent?.includes('Moved'),
+  )!
+  const saved = [...document.querySelectorAll('.ui-toast')].find((el) =>
+    el.textContent?.includes('Saved'),
+  )!
+  expect(plain.querySelector('.ui-toast-icon')).toBeNull()
+  expect(saved.querySelector('.ui-toast-icon svg')).not.toBeNull()
+  await screen.unmount()
+})
+
+const Star = { render: () => h('svg', { class: 'star', width: 40, height: 40 }) }
+const iconOf = (title: string) =>
+  [...document.querySelectorAll('.ui-toast')]
+    .find((el) => el.textContent?.includes(title))
+    ?.querySelector('.ui-toast-icon')
+
+test("a toast's own icon replaces its status icon, follows its id, and never the spinner", async () => {
+  const warn = vi.spyOn(console, 'warn')
+  const screen = await render(ToasterFixture)
+  toast('Copied', { icon: Star, id: 'a' })
+  toast.success('Saved', { icon: Star })
+  toast.loading('Sending', { icon: Star })
+  await vi.waitFor(() => expect(document.querySelectorAll('.ui-toast').length).toBe(3))
+  const star = iconOf('Copied')!.querySelector('.star')!
+  expect(getComputedStyle(star).width).toBe('15px')
+  expect(iconOf('Saved')!.querySelectorAll('svg').length).toBe(1)
+  expect(iconOf('Saved')!.querySelector('.star')).not.toBeNull()
+  expect(iconOf('Sending')!.querySelector('.star')).toBeNull()
+  expect(iconOf('Sending')!.querySelector('.ui-loader')).not.toBeNull()
+
+  const Moon = () => h('svg', { class: 'moon' })
+  toast('Copied', { icon: Moon, id: 'a' })
+  await vi.waitFor(() => expect(iconOf('Copied')!.querySelector('.moon')).not.toBeNull())
+  toast('Copied', { id: 'a' })
+  await vi.waitFor(() => expect(iconOf('Copied')).toBeNull())
+  // A component in a reactive queue makes Vue warn.
+  expect(warn).not.toHaveBeenCalled()
+  warn.mockRestore()
+  await screen.unmount()
+})
+
+test('#icon draws every status and own icon, not the spinner, and adds none to a plain toast', async () => {
+  const screen = await render(Toaster, {
+    slots: {
+      icon: ({ entry }: { entry: ToastEntry }) =>
+        h('i', { class: 'mine' }, entry.icon ? 'own' : entry.variant),
+    },
+  })
+  toast('Plain')
+  toast.error('Failed')
+  toast('Copied', { icon: Star })
+  toast.loading('Sending')
+  await vi.waitFor(() => expect(document.querySelectorAll('.ui-toast').length).toBe(4))
+  expect(iconOf('Plain')).toBeNull()
+  expect(iconOf('Failed')!.textContent).toBe('error')
+  expect(iconOf('Copied')!.textContent).toBe('own')
+  expect(iconOf('Sending')!.querySelector('.mine')).toBeNull()
+  // The rest of the toast is still vael-ui's.
+  expect(document.querySelectorAll('.ui-toast-title').length).toBe(4)
+  await screen.unmount()
 })
 
 test('renders a live region and one card per toast, dismiss button removes it', async () => {
@@ -776,7 +846,7 @@ test('dismissing a toast by keyboard moves focus to the next toast, then back wh
   await expect.element(page.getByText('Bravo')).toBeInTheDocument()
   const before = page.getByRole('button', { name: 'Before' })
   ;(before.element() as HTMLElement).focus()
-  await userEvent.tab()
+  await tab()
   expect(document.activeElement).toBe(closeOf('Alpha'))
 
   await userEvent.keyboard('{Enter}')
@@ -793,8 +863,8 @@ test('dismissing the last toast in the list by keyboard moves focus to the previ
   toast('Bravo')
   await expect.element(page.getByText('Bravo')).toBeInTheDocument()
   ;(page.getByRole('button', { name: 'Before' }).element() as HTMLElement).focus()
-  await userEvent.tab()
-  await userEvent.tab()
+  await tab()
+  await tab()
   expect(document.activeElement).toBe(closeOf('Bravo'))
 
   await userEvent.keyboard('{Enter}')
@@ -926,4 +996,39 @@ test('the close icon sits inside its button, centred, with no button or svg rese
   expect(icon.right).toBeLessThanOrEqual(box.right)
   expect(Math.abs(icon.left + icon.width / 2 - (box.left + box.width / 2))).toBeLessThan(0.5)
   expect(Math.abs(icon.top + icon.height / 2 - (box.top + box.height / 2))).toBeLessThan(0.5)
+})
+
+test.each(['ltr', 'rtl'])('a centred toaster is in the middle of the screen (%s)', async (dir) => {
+  document.documentElement.dir = dir
+  try {
+    await render(Toaster, { props: { position: 'bottom-center' } })
+    toast('Saved')
+    await vi.waitFor(() => expect(document.querySelector('.ui-toast')).not.toBeNull())
+    const box = document.querySelector('.ui-toaster')!.getBoundingClientRect()
+    const middle = document.documentElement.clientWidth / 2
+    expect(Math.abs(box.left + box.width / 2 - middle)).toBeLessThan(1)
+  } finally {
+    document.documentElement.removeAttribute('dir')
+  }
+})
+
+test('a tap opens the stack and keeps it open until a press elsewhere', async () => {
+  await render(ToasterFixture)
+  for (const text of ['One', 'Two', 'Three']) toast(text, { duration: Infinity })
+  await vi.waitFor(() => expect(document.querySelectorAll('.ui-toast')).toHaveLength(3))
+  const toaster = document.querySelector<HTMLElement>('.ui-toaster')!
+  const open = () => toaster.dataset.expanded === 'true'
+  const touch = (type: string, on: Element) =>
+    on.dispatchEvent(
+      new PointerEvent(type, {
+        pointerType: 'touch',
+        bubbles: type !== 'pointerenter' && type !== 'pointerleave',
+      }),
+    )
+  touch('pointerenter', toaster)
+  touch('pointerleave', toaster)
+  await nextTick()
+  expect(open()).toBe(true)
+  touch('pointerdown', document.body)
+  await vi.waitFor(() => expect(open()).toBe(false))
 })

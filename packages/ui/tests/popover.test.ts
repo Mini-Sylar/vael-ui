@@ -2,10 +2,11 @@ import '../src/style.css'
 import { userEvent } from 'vitest/browser'
 import { describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { h, nextTick, onMounted, shallowRef } from 'vue'
+import { h, nextTick, onMounted, shallowRef, watch } from 'vue'
 import Popover from '../src/components/Popover/Popover.vue'
 import PopoverFixture from './fixtures/PopoverFixture.vue'
 import PopoverOpenAtMountFixture from './fixtures/PopoverOpenAtMountFixture.vue'
+import { clickAndFocus, tab } from './utils/keys'
 
 function positioner(): HTMLElement {
   const el = document.querySelector<HTMLElement>('.ui-popover-positioner')
@@ -232,16 +233,16 @@ test('Tab steps from the trigger into the panel, and past its last element close
       h('button', { 'data-testid': 'after' }, 'After'),
     ]),
   )
-  await screen.getByTestId('trigger').click()
+  await clickAndFocus(screen.getByTestId('trigger').element())
   await expect.element(screen.getByTestId('a')).toBeVisible()
   const focused = () => document.activeElement?.getAttribute('data-testid')
-  await userEvent.keyboard('{Tab}')
+  await tab()
   expect(focused()).toBe('a')
-  await userEvent.keyboard('{Tab}')
+  await tab()
   expect(focused()).toBe('b')
-  await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+  await tab({ shift: true })
   expect(focused()).toBe('a')
-  await userEvent.keyboard('{Tab}{Tab}')
+  await tab({ times: 2 })
   expect(focused()).toBe('after')
   await vi.waitFor(() => expect(document.querySelector('.ui-popover-positioner')).toBeNull())
 })
@@ -324,11 +325,99 @@ describe('openOnTriggerHover', () => {
   }
 
   test('resting on the trigger opens it after the delay, not before', async () => {
-    const { trigger } = await hoverCard()
+    const { trigger } = await hoverCard({ openDelay: 300 })
     await userEvent.hover(trigger)
     await new Promise((r) => setTimeout(r, 20))
     expect(shown()).toBe(false)
     await vi.waitFor(() => expect(shown()).toBe(true))
+  })
+
+  test('hover cards are one group: the next opens at once and the one showing closes', async () => {
+    const screen = await render({
+      render: () =>
+        h('div', [
+          ...['Alex', 'Sam'].map((name) =>
+            h(
+              Popover,
+              { openOnTriggerHover: true, openDelay: 400, closeDelay: 400, motion: false },
+              {
+                trigger: () => h('a', { href: '#', class: `who-${name}` }, name),
+                default: () => h('p', { class: `card-${name}` }, name),
+              },
+            ),
+          ),
+          h('p', { class: 'away' }, 'elsewhere'),
+        ]),
+    })
+    const card = (name: string) => {
+      const el = document.querySelector<HTMLElement>(`.card-${name}`)
+      const box = el?.closest<HTMLElement>('.ui-popover-positioner')
+      return !!box && box.style.display !== 'none'
+    }
+    await userEvent.hover(screen.container.querySelector('.who-Alex')!)
+    await vi.waitFor(() => expect(card('Alex')).toBe(true))
+    const start = performance.now()
+    await userEvent.hover(screen.container.querySelector('.who-Sam')!)
+    await vi.waitFor(() => expect(card('Sam')).toBe(true))
+    expect(performance.now() - start).toBeLessThan(300)
+    await vi.waitFor(() => expect(card('Alex')).toBe(false))
+    // Gone cold: the full wait again.
+    await userEvent.hover(screen.container.querySelector('.away')!)
+    await vi.waitFor(() => expect(card('Sam')).toBe(false))
+    await new Promise((r) => setTimeout(r, 350))
+    const cold = performance.now()
+    await userEvent.hover(screen.container.querySelector('.who-Alex')!)
+    await vi.waitFor(() => expect(card('Alex')).toBe(true))
+    expect(performance.now() - cold).toBeGreaterThanOrEqual(380)
+  })
+
+  test('a hand-off of your own (as the HoverCard recipe does) closes the last card before the group would', async () => {
+    const open = { Alex: shallowRef(false), Sam: shallowRef(false) }
+    const handedOver: string[] = []
+    const closes: string[] = []
+    for (const [name, other] of [
+      ['Alex', 'Sam'],
+      ['Sam', 'Alex'],
+    ] as const)
+      watch(open[name], (now) => {
+        if (now && open[other].value) {
+          handedOver.push(other)
+          open[other].value = false
+        }
+      })
+    const screen = await render({
+      render: () =>
+        h(
+          'div',
+          (['Alex', 'Sam'] as const).map((name) =>
+            h(
+              Popover,
+              {
+                open: open[name].value,
+                'onUpdate:open': (v: boolean) => (open[name].value = v),
+                'onOpen-change': (v: boolean) => !v && closes.push(name),
+                openOnTriggerHover: true,
+                openDelay: 60,
+                closeDelay: 400,
+                motion: false,
+              },
+              {
+                trigger: () => h('a', { href: '#', class: `who-${name}` }, name),
+                default: () => h('p', name),
+              },
+            ),
+          ),
+        ),
+    })
+    await userEvent.hover(screen.container.querySelector('.who-Alex')!)
+    await vi.waitFor(() => expect(open.Alex.value).toBe(true))
+    await userEvent.hover(screen.container.querySelector('.who-Sam')!)
+    await vi.waitFor(() => expect(open.Sam.value).toBe(true))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(open.Alex.value).toBe(false)
+    expect(handedOver).toEqual(['Alex'])
+    // The group found it already closed: no second close.
+    expect(closes).toEqual([])
   })
 
   test('moving onto the panel keeps it; leaving both closes it, as a hover close', async () => {
@@ -344,10 +433,10 @@ describe('openOnTriggerHover', () => {
 
   test('keyboard focus opens it at once, and focus leaving closes it', async () => {
     const { trigger } = await hoverCard()
-    await userEvent.tab()
+    await tab()
     expect(document.activeElement).toBe(trigger)
     await vi.waitFor(() => expect(shown()).toBe(true))
-    await userEvent.tab({ shift: true })
+    await tab({ shift: true })
     await vi.waitFor(() => expect(shown()).toBe(false))
   })
 

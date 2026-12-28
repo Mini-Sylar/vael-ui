@@ -1,5 +1,6 @@
 import '../src/style.css'
 import { afterEach, expect, test, vi } from 'vitest'
+import { server } from 'vitest/browser'
 import { render } from 'vitest-browser-vue'
 import { Transition, defineComponent, h, nextTick, shallowRef, withDirectives } from 'vue'
 import { vScrollMask } from '../src/directives/vScrollMask'
@@ -217,20 +218,24 @@ test('the box keeps its border solid where its content fades, left to right and 
   }
 })
 
-test("a rounded box keeps its corners' border solid while its top edge fades", async () => {
-  const screen = await mountScroller('y', {
-    style: '; width: 200px; border: 4px solid rgb(255 0 0); border-radius: 24px',
-  })
-  const el = screen.container.querySelector<HTMLElement>('[data-testid="scroller"]')!
-  el.scrollTop = 100
-  await firstReport()
-  await firstReport()
-  const pixels = await pixelsOf(el)
-  // On the border's curve, inside the padding box's square corner.
-  expect(pixels(8, 8).join()).toBe('255,0,0,255')
-  expect(pixels(el.offsetWidth - 9, 8).join()).toBe('255,0,0,255')
-  screen.unmount()
-})
+// Firefox clips a mask to square corners, so there the fade reaches a thick border's curve.
+test.skipIf(server.browser === 'firefox')(
+  "a rounded box keeps its corners' border solid while its top edge fades",
+  async () => {
+    const screen = await mountScroller('y', {
+      style: '; width: 200px; border: 4px solid rgb(255 0 0); border-radius: 24px',
+    })
+    const el = screen.container.querySelector<HTMLElement>('[data-testid="scroller"]')!
+    el.scrollTop = 100
+    await firstReport()
+    await firstReport()
+    const pixels = await pixelsOf(el)
+    // On the border's curve, inside the padding box's square corner.
+    expect(pixels(8, 8).join()).toBe('255,0,0,255')
+    expect(pixels(el.offsetWidth - 9, 8).join()).toBe('255,0,0,255')
+    screen.unmount()
+  },
+)
 
 test('a small box fades at least 2rem of each edge; a tall one 9% of it', async () => {
   for (const [height, band] of [
@@ -362,4 +367,109 @@ test('a long list keeps its bottom fade until its last 40px, however long it is'
   await vi.waitFor(async () => expect(await bottomRed()).toBeGreaterThan(100))
   el.scrollTop = el.scrollHeight
   await vi.waitFor(async () => expect(await bottomRed()).toBe(0))
+})
+
+test.each(['x', 'y'] as const)(
+  'near the end of the scroll the %s fade still reaches the edge, with no blank strip',
+  async (axis) => {
+    const wide = axis === 'x'
+    const Scroller = defineComponent({
+      setup: () => () =>
+        withDirectives(
+          h(
+            'div',
+            {
+              'data-testid': 'scroller',
+              style: `overflow: auto; scrollbar-width: none; ${wide ? 'width: 400px; height: 40px' : 'width: 40px; height: 400px'}`,
+            },
+            h('div', {
+              style: `background: #000; ${wide ? 'width: 1000px; height: 40px' : 'height: 1000px'}`,
+            }),
+          ),
+          [[vScrollMask, axis]],
+        ),
+    })
+    const screen = await render(Scroller)
+    await firstReport()
+    const el = screen.container.querySelector<HTMLElement>('[data-testid="scroller"]')!
+    el.scrollTo(wide ? { left: 595 } : { top: 595 })
+    await firstReport()
+    await firstReport()
+    const at = await pixelsOf(el)
+    // 3px in from the edge: some of the black shows through.
+    const [red] = wide ? at(396, 20) : at(20, 396)
+    expect(red).toBeLessThan(250)
+  },
+)
+
+test('.fixed fades both ends of a box that does not scroll, and watches nothing', async () => {
+  const observe = vi.spyOn(ResizeObserver.prototype, 'observe')
+  const on = shallowRef<boolean | 'x'>('x')
+  render(
+    defineComponent({
+      setup: () => () =>
+        withDirectives(
+          h(
+            'div',
+            {
+              'data-testid': 'belt',
+              style: 'width: 200px; height: 20px; overflow: hidden; background: rgb(255 0 0)',
+            },
+            h('div', { style: 'width: 1000px; height: 20px; transform: translateX(-100px)' }),
+          ),
+          [[vScrollMask, on.value, '', { fixed: true }]],
+        ),
+    }),
+  )
+  const belt = document.querySelector<HTMLElement>('[data-testid=belt]')!
+  document.body.style.background = '#fff'
+  const green = async () => {
+    const at = await pixelsOf(belt)
+    return [at(2, 10)[1]!, at(100, 10)[1]!, at(197, 10)[1]!]
+  }
+  const [left, middle, right] = await green()
+  expect(left).toBeGreaterThan(200)
+  expect(middle).toBeLessThan(5)
+  expect(right).toBeGreaterThan(200)
+  expect(observe.mock.calls.some(([el]) => el === belt)).toBe(false)
+
+  on.value = false
+  await nextTick()
+  expect(await green()).toEqual([0, 0, 0])
+  expect(belt.className).toBe('')
+  document.body.style.background = ''
+})
+
+test('a class of yours that comes and goes on the box leaves its fade', async () => {
+  const busy = shallowRef(false)
+  const box = (id: string, modifiers: Record<string, boolean>) =>
+    withDirectives(
+      h(
+        'div',
+        {
+          'data-testid': id,
+          class: { busy: busy.value },
+          style: 'width: 200px; height: 100px; overflow: auto',
+        },
+        h('div', { style: 'height: 900px' }),
+      ),
+      [[vScrollMask, undefined, '', modifiers]],
+    )
+  render(
+    defineComponent({
+      setup: () => () => h('div', [box('live', {}), box('fixed', { fixed: true })]),
+    }),
+  )
+  await firstReport()
+  const masks = () =>
+    ['live', 'fixed'].map(
+      (id) => getComputedStyle(document.querySelector(`[data-testid=${id}]`)!).maskImage !== 'none',
+    )
+  expect(masks()).toEqual([true, true])
+  for (const now of [true, false]) {
+    busy.value = now
+    await nextTick()
+    await firstReport()
+    expect(masks()).toEqual([true, true])
+  }
 })

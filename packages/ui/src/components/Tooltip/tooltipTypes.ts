@@ -1,5 +1,5 @@
 import type { Side } from '@floating-ui/dom'
-import type { Align } from '../../composables/useFloatingPosition'
+import type { Align, VirtualElement } from '../../composables/useFloatingPosition'
 import type { UiPartValue } from '../../classes'
 import type { BeforeClose, TooltipMotion } from '../../motion/types'
 import type { TooltipCloseReason } from '../../composables/useTooltip'
@@ -11,8 +11,12 @@ export type TooltipAlign = Align
 export type TriggerRef = HTMLElement | { el: HTMLElement | null } | null | undefined
 
 export interface TooltipProps {
-  /** External trigger ref: a raw element or a component that exposes `el`. */
-  triggerEl?: TriggerRef
+  /**
+   * External trigger ref: a raw element or a component that exposes `el`. Or a rect to open at,
+   * such as a word's or a chart point's: anything with `getBoundingClientRect()`, like a `Range`.
+   * A rect has nothing to hover, so you set `open`.
+   */
+  triggerEl?: TriggerRef | VirtualElement
   /** Which side of the trigger the tooltip opens on. @default 'top' */
   side?: TooltipSide
   /** How the tooltip aligns against the trigger along that side. @default 'center' */

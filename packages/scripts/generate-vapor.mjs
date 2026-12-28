@@ -31,9 +31,15 @@ const SHARED_MODULES = new Set([
 ])
 // Stateless helpers each build may bundle on its own.
 const PER_BUILD_MODULES = new Set([
+  'composables/vaporAttrs',
+  // Tour provides, Popover injects: always the same build's pair.
+  'composables/anchorGlideKey',
   'motion/transitionProps',
+  // Once per build: each compiles its own panels.
+  'composables/warmFirst',
   'components/internal/statusIcons',
   'motion/ids',
+  'motion/springTokens',
   'themeParts',
   'themeExtras',
   'themeExtrasLazy',
@@ -44,6 +50,9 @@ const PER_BUILD_MODULES = new Set([
   'composables/valueSwap',
   'composables/useFocusableScroller',
   'composables/selectGroups',
+  'composables/selectSections',
+  'composables/dragDom',
+  'composables/listScroll',
   'composables/useRememberedSelection',
   'composables/useVirtualTree',
   'composables/lazyVirtualTree',
@@ -57,17 +66,25 @@ const PER_BUILD_MODULES = new Set([
   'composables/treeFlatten',
   'composables/cascadePaths',
   'composables/useFormReset',
+  'composables/autofocusOnMount',
+  'composables/useServerStamp',
   'motion/springNames',
   'motion/freshFrame',
   'composables/useEasedHeight',
   'composables/listen',
   'composables/watchRendered',
+  'composables/perRender',
   'composables/useModelProp',
+  'composables/sidewaysWheel',
   'motion/later',
   'composables/useSegmentDrag',
   'composables/useFold',
   'components/Dialog/dialogTypes',
   'components/Menu/menuTypes',
+  'components/Accordion/accordionTypes',
+  'components/Chip/chipTypes',
+  'components/RadioGroup/radioGroupTypes',
+  'components/Tree/treeTypes',
   'components/Popover/popoverTypes',
   'components/Tooltip/tooltipTypes',
   'composables/tourGlide',
@@ -86,9 +103,11 @@ const PER_BUILD_MODULES = new Set([
   'composables/buttonGroup',
   'composables/loaderType',
   'composables/numberParts',
+  'composables/cachedNumberFormat',
   'composables/useTextOverlay',
   'composables/watchResize',
   'motion/styleHolder',
+  'motion/holdStyle',
   'motion/hook',
   'components/Chart/chartData',
   'components/Chart/types/index',
@@ -360,18 +379,21 @@ function splitNativeTags(source, moduleId) {
       const inner = split(source.slice(m.index + m[0].length, close.index))
       let attrs = m[0].slice('<component'.length, -1).replace(/\s+:is="[^"]*"/, '')
       if (/\sv-for=/.test(attrs)) throw new Error(`${moduleId}: v-for on a split <component>`)
-      // A v-if / v-else on it moves to a wrapper around both branches.
-      let chain = ''
-      attrs = attrs.replace(/\s+(v-else-if="[^"]*"|v-if="[^"]*"|v-else)(?=[\s/>]|$)/, (_f, d) => {
-        chain = ` ${d}`
-        return ''
-      })
-      const branches =
-        `<${tag} v-if="${when}"${attrs}>${inner}</${tag}>` +
-        `<component :is="${m[1]}" v-else${attrs}>${inner}</component>`
+      // Its own v-if / v-else goes into the pair, one flat chain: in a wrapper, Vue's server compiler
+      // drops a root's inherited attributes, a parent's scoped styles among them.
+      let [first, second] = [`v-if="${when}"`, 'v-else']
+      attrs = attrs.replace(
+        /\s+(?:(v-(?:else-)?if)="([^"]*)"|v-else)(?=[\s/>]|$)/,
+        (_full, dir, test) => {
+          first = dir ? `${dir}="(${test}) && ${when}"` : `v-else-if="${when}"`
+          second = dir ? `v-else-if="${test}"` : 'v-else'
+          return ''
+        },
+      )
       out +=
         source.slice(last, m.index) +
-        (chain ? `<template${chain}>${branches}</template>` : branches)
+        `<${tag} ${first}${attrs}>${inner}</${tag}>` +
+        `<component :is="${m[1]}" ${second}${attrs}>${inner}</component>`
       last = close.index + close[0].length
       open.lastIndex = last
     }
@@ -384,6 +406,46 @@ function splitNativeTags(source, moduleId) {
 }
 
 // A VDOM async wrapper around a Vapor component renders nothing and hides its ref; Vapor has its own.
+// Attrs spreads Vapor patches on their own (composables/vaporAttrs.ts), by file. The spread must
+// leave out class, style and the element's own listeners: Vue merges those, the directive doesn't.
+const ATTR_SPREADS = {
+  'Input/Input': ['restAttrs()'],
+  'Textarea/Textarea': ['restAttrs()'],
+  'CascadeSelect/CascadeSelect': ['restAttrs'],
+}
+
+// `v-bind="x"` on an element with bindings of its own becomes `v-spread-attrs.<own keys>="x"`.
+function spreadAttrs(source, moduleId) {
+  const spreads = ATTR_SPREADS[moduleId]
+  if (!spreads) return source
+  for (const name of spreads) {
+    const tagRe = new RegExp(
+      `<([\\w-]+)((?:[^>"]|"[^"]*")*?)\\s+v-bind="${name.replace('()', '\\(\\)')}"((?:[^>"]|"[^"]*")*)>`,
+    )
+    const match = source.match(tagRe)
+    if (!match) throw new Error(`${moduleId}: no v-bind="${name}" to patch on its own`)
+    const [full, tag, before, after] = match
+    // Bound before the spread, a key loses to it; the directive can't do that.
+    if (/\s(?::|@|v-bind:|v-on:|v-model)[\w-]/.test(before)) {
+      throw new Error(`${moduleId}: put v-bind="${name}" before the element's other bindings`)
+    }
+    if (/\sv-model\b/.test(after)) throw new Error(`${moduleId}: v-model beside v-bind="${name}"`)
+    const own = new Set()
+    // One attribute at a time, its quoted value consumed, so words inside values don't count.
+    const attrRe = /\s+(@|:|v-bind:|v-on:)?([\w-]+)(?:\.[\w-]+)*(?:="[^"]*")?/g
+    for (const [, prefix = '', key] of after.matchAll(attrRe)) {
+      if (!prefix && key.startsWith('v-')) continue
+      own.add(prefix === '@' || prefix === 'v-on:' ? `on${key}`.toLowerCase() : key.toLowerCase())
+    }
+    const modifiers = [...own].map((key) => `.${key}`).join('')
+    source = source.replace(full, `<${tag}${before} v-spread-attrs${modifiers}="${name}"${after}>`)
+  }
+  return source.replace(
+    /^(<script\s+setup(?:[^>"]|"[^"]*")*>)/m,
+    `$1\nimport { vSpreadAttrs } from '../../composables/vaporAttrs'`,
+  )
+}
+
 function useVaporAsync(source) {
   return source.replace(/import\s*\{([^}]*)\}\s*from\s*'vue'/, (full, names) =>
     full.replace(
@@ -548,6 +610,7 @@ function main() {
       source = useVaporAsync(
         splitNativeTags(collapseSlotFallbacks(stripVMemo(restoreTransition(source))), moduleId),
       )
+      source = spreadAttrs(source, moduleId)
       source = injectVaporMarker(source, moduleId)
       source = rewriteImports(source, moduleId)
       writeIfChanged(outPath, source)

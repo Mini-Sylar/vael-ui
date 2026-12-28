@@ -214,6 +214,7 @@ import {
   watch,
 } from 'vue'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import {
@@ -254,8 +255,8 @@ import type { ThemeId } from '../../theming/themes'
 const { t } = useI18n()
 useHead({
   title: () => t('theming.builder.title'),
-  meta: [{ name: 'description', content: () => t('theming.builder.lede') }],
 })
+usePageDescription(() => t('theming.builder.lede'))
 useBreadcrumbSchema(() => [
   { name: 'Home', url: 'https://vael-ui.dev/' },
   { name: t('theming.builder.title'), url: 'https://vael-ui.dev/theming/builder/' },

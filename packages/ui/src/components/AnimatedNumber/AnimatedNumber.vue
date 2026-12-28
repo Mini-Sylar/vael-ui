@@ -24,9 +24,7 @@
       >
         <template v-if="part.kind === 'digit'">
           <span class="ui-animated-number-placeholder" :data-glyph="part.text" />
-          <span class="ui-animated-number-reel">
-            <span v-for="glyph in glyphs" :key="glyph" :data-glyph="glyph" />
-          </span>
+          <span class="ui-animated-number-reel" :data-glyph="reel" />
         </template>
       </span>
     </TransitionGroup>
@@ -57,13 +55,15 @@ import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'
 import { validLocale, withProviderDefaults } from '../../config'
+import { cachedNumberFormat } from '../../composables/cachedNumberFormat'
 import { digitGlyphs, numberParts, visualOrder } from '../../composables/numberParts'
+import { useServerStamp } from '../../composables/useServerStamp'
 import { useStateMotion } from '../../motion/useStateMotion'
 import type { AnimatedNumberMotion } from '../../motion/types'
 
 defineOptions({ inheritAttrs: false })
 
-const attrs = useAttrs()
+const ownAttrs = useAttrs()
 const rawProps = withDefaults(
   defineProps<
     {
@@ -118,22 +118,55 @@ if (waits)
   })
 onScopeDispose(() => viewer?.disconnect())
 
-const formatter = computed(() => new Intl.NumberFormat(validLocale(props.locale), props.format))
+const formatter = computed(() => cachedNumberFormat(validLocale(props.locale), props.format))
 const glyphs = computed(() => digitGlyphs(formatter.value))
+// A line each, drawn as one text by the reel.
+const reel = computed(() => glyphs.value.join('\n'))
 const text = computed(() => formatter.value.format(props.value))
 // From `dir`, matched with `:dir()`: reading the computed `direction` forced a style recalc per update.
+// The element is a plain variable: read as a ref, each number in the Vapor build rendered again
+// as it mounted, and TransitionGroup measured its digits.
+let el: HTMLElement | null = null
+const firstDir = typeof document === 'undefined' ? 'ltr' : document.documentElement.dir || 'ltr'
+const mountedDir = shallowRef(firstDir)
+const parts = computed(() => {
+  void mountedDir.value
+  return visualOrder(numberParts(formatter.value, props.value, glyphs.value), direction())
+})
+// The digits are drawn by class, style and `data-glyph`. Before `mountedDir`, which can reorder them.
+const served = useServerStamp(
+  () => root.value,
+  () => parts.value.map((part) => part.text).join(''),
+  () => {
+    const chars = root.value!.lastElementChild!.children as HTMLCollectionOf<HTMLElement>
+    parts.value.forEach((part, i) => {
+      const char = chars[i]
+      if (!char) return
+      const digit = part.kind === 'digit'
+      char.className = digit ? 'ui-animated-number-digit' : 'ui-animated-number-symbol'
+      char.removeAttribute('style')
+      if (!digit) return void (char.dataset.glyph = part.text)
+      delete char.dataset.glyph
+      char.style.setProperty('--ui-digit', String(seen.value ? part.digit : 0))
+      const [placeholder, column] = char.children as HTMLCollectionOf<HTMLElement>
+      placeholder!.dataset.glyph = part.text
+      column!.dataset.glyph = reel.value
+    })
+  },
+)
+const attrs = 'data-ui-served' in served ? { ...ownAttrs, ...served } : ownAttrs
+onMounted(() => {
+  el = root.value
+  mountedDir.value = direction()
+})
 function direction(): string {
-  const el = root.value
-  if (!el) return typeof document === 'undefined' ? 'ltr' : document.documentElement.dir || 'ltr'
+  if (!el) return firstDir
   try {
     return el.matches(':dir(rtl)') ? 'rtl' : 'ltr'
   } catch {
     return el.closest('[dir]')?.getAttribute('dir') === 'rtl' ? 'rtl' : 'ltr'
   }
 }
-const parts = computed(() =>
-  visualOrder(numberParts(formatter.value, props.value, glyphs.value), direction()),
-)
 
 const cx = useClassMerge()
 const themedUi = useThemedUi(

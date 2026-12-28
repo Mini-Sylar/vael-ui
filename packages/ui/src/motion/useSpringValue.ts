@@ -1,5 +1,7 @@
-import { getCurrentScope, onScopeDispose, shallowRef } from 'vue'
+import { getCurrentScope, hasInjectionContext, inject, onScopeDispose, shallowRef } from 'vue'
 import type { Ref } from 'vue'
+import { prefersReducedMotion } from '../composables/dom'
+import { motionSettingsKey } from './styleKey'
 import { DEFAULT_DAMPING, DEFAULT_RESPONSE, stepSpring } from './springStep'
 import type { SpringState } from './springStep'
 
@@ -173,12 +175,20 @@ export interface UseSpringValueReturn {
   stop: SpringHandle['stop']
 }
 
-/** Reactive wrapper over `createSpring`, auto-disposed with the owning scope. */
+/**
+ * Reactive wrapper over `createSpring`, auto-disposed with the owning scope. With `motion: false`
+ * around it or under reduced motion, `set` jumps, as `useTween` does.
+ */
 export function useSpringValue(initial: number, options: SpringOptions = {}): UseSpringValueReturn {
   const value = shallowRef(initial)
   const spring = createSpring(initial, options, (next) => {
     value.value = next
   })
+  const settings = hasInjectionContext() ? inject(motionSettingsKey, undefined) : undefined
+  const set: SpringHandle['set'] = (target, to) =>
+    settings?.value.motion === false || prefersReducedMotion()
+      ? spring.jump(target)
+      : spring.set(target, to)
   if (getCurrentScope()) onScopeDispose(() => spring.destroy())
-  return { value, set: spring.set, jump: spring.jump, stop: spring.stop }
+  return { value, set, jump: spring.jump, stop: spring.stop }
 }

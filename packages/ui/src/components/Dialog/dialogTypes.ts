@@ -35,8 +35,8 @@ export interface DialogProps {
    * @default 'dialog'
    */
   role?: 'dialog' | 'alertdialog'
-  /** Returns the element to focus on open. Return `null` or `undefined` to focus an `[autofocus]` element, else the first control in the body or footer. */
-  initialFocus?: () => HTMLElement | null | undefined
+  /** Returns the element to focus on open; return `panel` to focus the panel itself. Return `null` or `undefined` to focus an `[autofocus]` element, else the first control in the body or footer. */
+  initialFocus?: (panel: HTMLElement) => HTMLElement | null | undefined
   /** Shows the built-in close button (×). Hide it when the footer carries the only sensible actions. @default true */
   showClose?: boolean
   /**
@@ -90,6 +90,8 @@ export interface DialogProps {
   maximizable?: boolean
   /** Class and style overrides for each part. */
   ui?: Partial<{
+    /** The box around the backdrop and panel: its `padding` is the room kept around the panel. */
+    root: UiPartValue
     /** The backdrop. Its colour is `--ui-overlay`; a `background` here replaces it. */
     overlay: UiPartValue
     panel: UiPartValue

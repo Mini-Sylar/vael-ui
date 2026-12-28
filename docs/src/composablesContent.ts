@@ -42,7 +42,7 @@ export const composablesContent: Record<string, ComposableContent> = {
     hasLiveDemo: true,
     params: [
       { name: 'title', type: 'string', description: 'The heading. Required on both surfaces.' },
-      { name: 'description', type: 'string', description: '' },
+      { name: 'description', type: 'string', description: 'The text under the heading.' },
       {
         name: 'confirmLabel / cancelLabel',
         type: 'string',
@@ -59,7 +59,12 @@ export const composablesContent: Record<string, ComposableContent> = {
         type: '() => unknown | Promise<unknown>',
         description: 'Runs on confirm. The surface waits for it and closes when it succeeds.',
       },
-      { name: 'onCancel', type: '() => void', description: '' },
+      {
+        name: 'onCancel',
+        type: '() => void',
+        description:
+          "Runs when the cancel button is pressed. Escape and an outside click don't call it.",
+      },
       {
         name: 'onError',
         type: '(error: unknown) => void',
@@ -90,9 +95,15 @@ export const composablesContent: Record<string, ComposableContent> = {
       },
       {
         name: 'triggerEl',
-        type: 'TriggerRef',
+        type: 'TriggerRef | VirtualElement',
         description:
-          "The element the popover anchors to, as in `openPopover`. Required with `surface: 'popover'`.",
+          "The element or rect the popover anchors to, as in `openPopover`. Required with `surface: 'popover'`.",
+      },
+      {
+        name: 'ui',
+        type: 'DialogUi | PopoverUi',
+        description:
+          'Class and style for each part. A popover takes its own parts plus `title`, `description` and `footer`, named as on the dialog.',
       },
       {
         name: 'side / align / sideOffset / …',
@@ -123,8 +134,8 @@ export const composablesContent: Record<string, ComposableContent> = {
 
   useDialogService: {
     description:
-      'Opens dialogs from code instead of markup, with the same behavior as `<Dialog>`. `openDialog(Component, options)` mounts any component as the dialog body, with typed props. Its `result` promise settles with the value the opened component passes to `useDialogRef().close(result)`. `confirmAction()` is built on it. Use it for anything beyond a plain confirm, such as a rename form or a multi-step flow.',
-    installNames: ['openDialog', 'useDialogRef', 'useDialogQueue'],
+      'Opens a dialog from code: you open it, wait for its answer, and it goes. `openDialog(Component, options)` mounts any component as the dialog body, with typed props, and its `result` promise settles with what the body passes to `useDialogRef().close(result)`. It behaves as `<Dialog>` does, and `confirmAction()` is built on it. Mount one `<DialogHost />` at the root of your app to render them.',
+    installNames: ['openDialog', 'useDialogRef', 'closeAllDialogs'],
     hasLiveDemo: true,
     extraSourceFiles: ['RenameFileDialogBody.vue', 'DeleteFileDialogBody.vue'],
     params: [
@@ -175,25 +186,70 @@ export const composablesContent: Record<string, ComposableContent> = {
           "Reaches the dialog from inside the opened component: `{ data, panelEl, overlayEl, close(result) }`. `close()` settles the opener's `result` promise.",
       },
       {
-        name: 'useDialogQueue()',
-        type: 'DynamicDialogEntry[]',
+        name: 'closeAllDialogs()',
+        type: '() => void',
         description:
-          'Returns the live queue that `<DialogHost/>` renders. Mount `DialogHost` once at the app root.',
+          'Closes every dialog `openDialog` and `confirmAction` opened, each as its own `close()` would.',
+      },
+    ],
+    sections: [
+      {
+        id: 'which',
+        title: 'openDialog or <Dialog>',
+        text: 'Use `openDialog` for a dialog you open, wait on and forget: a rename form, a multi-step flow, a confirm. A dialog your app keeps and manages, such as a window people move between or an inspector, belongs in your own state: render it as `<Dialog v-model:open>`, in a `v-for` for several. With `:modal="false"` the page stays usable behind them, and the window someone presses or focuses comes to the front by itself. Your state already says which windows are open, so closing them all is a loop.',
+        code: `<Dialog
+  v-for="win in windows"
+  :key="win.id"
+  v-model:open="win.open"
+  :modal="false"
+  :title="win.title"
+>
+  <component :is="win.body" />
+</Dialog>`,
+      },
+      {
+        id: 'navigation',
+        title: 'When the page changes',
+        text: 'A dialog from `openDialog` lives in `<DialogHost />`, not in the page that opened it, so it stays open when the page changes. Close it as a link inside it is clicked. Pass `closeOnHistoryBack: true` to close it on the back button instead of leaving the page.',
+        code: `<script setup lang="ts">
+import { RouterLink } from 'vue-router'
+import { useDialogRef } from 'vael-ui'
+
+const dialog = useDialogRef()
+</script>
+
+<template>
+  <RouterLink to="/projects/42" @click="dialog.close()">Open the project</RouterLink>
+</template>`,
+      },
+      {
+        id: 'close-all',
+        title: 'Close them all',
+        text: "`closeAllDialogs()` closes every dialog `openDialog` and `confirmAction` opened, for signing out or an expired session. Each closes as its own `close()` would: it plays its exit, its `result` settles with `undefined`, and a `beforeClose` guard still runs, so unsaved work can still ask. A `<Dialog>` in your template isn't touched: its `open` is yours.",
+        code: `import { closeAllDialogs, closeAllPopovers } from 'vael-ui'
+
+async function signOut() {
+  closeAllDialogs()
+  closeAllPopovers()
+  await auth.signOut()
+  await router.push('/login')
+}`,
       },
     ],
   },
 
   usePopoverService: {
     description:
-      "Opens anchored popovers from code instead of markup, with the same behavior as `<Popover>`. `openPopover(Component, options)` mounts any component inside a Popover anchored to `options.triggerEl`. `triggerEl` is required, because a popover opened from code has no `#trigger` slot. Its `result` promise settles with the value the opened component passes to `usePopoverRef().close(result)`. `confirmAction({ surface: 'popover' })` is built on it. Use it for anything beyond a plain confirm.",
-    installNames: ['openPopover', 'usePopoverRef', 'usePopoverQueue'],
+      "Opens anchored popovers from code instead of markup, with the same behavior as `<Popover>`. `openPopover(Component, options)` mounts any component inside a Popover anchored to `options.triggerEl`. `triggerEl` is required, because a popover opened from code has no `#trigger` slot. Its `result` promise settles with the value the opened component passes to `usePopoverRef().close(result)`. `confirmAction({ surface: 'popover' })` is built on it. Mount one `<PopoverHost />` at the root of your app to render them.",
+    installNames: ['openPopover', 'usePopoverRef', 'closeAllPopovers'],
     hasLiveDemo: true,
     extraSourceFiles: ['RemoveTagPopoverBody.vue'],
     params: [
       {
         name: 'options.triggerEl',
-        type: 'TriggerRef',
-        description: 'The element the popover anchors to. Required.',
+        type: 'TriggerRef | VirtualElement',
+        description:
+          'The element the popover anchors to, or a rect to open at, such as a `Range` on a word in an editor. Focus stays where it is. Required.',
       },
       {
         name: 'options.props',
@@ -237,10 +293,17 @@ export const composablesContent: Record<string, ComposableContent> = {
           "Reaches the popover from inside the opened component: `{ data, panelEl, close(result) }`. `close()` settles the opener's `result` promise.",
       },
       {
-        name: 'usePopoverQueue()',
-        type: 'DynamicPopoverEntry[]',
+        name: 'closeAllPopovers()',
+        type: '() => void',
         description:
-          'Returns the live queue that `<PopoverHost/>` renders. Mount `PopoverHost` once at the app root, next to `DialogHost`.',
+          'Closes every popover `openPopover` and `confirmAction` opened, each as its own `close()` would.',
+      },
+    ],
+    sections: [
+      {
+        id: 'close-all',
+        title: 'Close them all',
+        text: "`closeAllPopovers()` closes every popover `openPopover` and `confirmAction` opened, for signing out or an expired session. Each closes as its own `close()` would, `beforeClose` included. A popover from `openPopover` lives in `<PopoverHost />`, so a link inside it should call `usePopoverRef().close()` as it's clicked, or it stays open on the new page. A `<Popover>` in your template isn't touched.",
       },
     ],
   },
@@ -256,7 +319,7 @@ export const composablesContent: Record<string, ComposableContent> = {
         name: 'toast(title, options?)',
         type: 'number | string',
         description:
-          "Shows a toast with the default variant and returns its id for `dismiss(id)`: a number, or your own `id`. Showing an `id` that's already on screen updates that toast instead of adding another. Options: `id`, `description`, `variant`, `action: { label, onClick }`, and `duration` in ms (default 4000, or `Infinity` for loading toasts and toasts with an action; `Infinity` keeps it until someone closes it). `pinned` shows the toast in its own section, where newer toasts can't cover it. `toaster` sends it to the `<Toaster>` with that `name` instead of the unnamed one.",
+          "Shows a toast with the default variant and returns its id for `dismiss(id)`: a number, or your own `id`. Showing an `id` that's already on screen updates that toast instead of adding another. Options: `id`, `description`, `variant`, `icon` (a component, shown before the title in place of the variant's own icon), `action: { label, onClick }`, and `duration` in ms (default 4000, or `Infinity` for loading toasts and toasts with an action; `Infinity` keeps it until someone closes it). `pinned` shows the toast in its own section, where newer toasts can't cover it. `toaster` sends it to the `<Toaster>` with that `name` instead of the unnamed one. `data` carries anything of yours to the Toaster's default slot, as `entry.data`.",
       },
       {
         name: 'toast.success / .error / .warning / .info / .loading',
@@ -268,7 +331,7 @@ export const composablesContent: Record<string, ComposableContent> = {
         name: 'toast.promise(input, messages, options?)',
         type: 'Promise<T>',
         description:
-          '`input` is a promise or a function that returns one. Shows `messages.loading` at once, then `messages.success` or `messages.error`. Each can be a string or a function of the settled value or error.',
+          '`input` is a promise or a function that returns one. Shows `messages.loading` at once, then `messages.success` or `messages.error`. Each can be a string or a function of the settled value or error. It takes the same options except `icon`.',
       },
       {
         name: 'toast.dismiss(id?)',
@@ -400,7 +463,7 @@ open.value = true`,
         name: 'steps',
         type: 'MaybeRefOrGetter<readonly TourStep[]>',
         description:
-          "The steps, in the same shape as `<Tour>`'s `steps` prop. Each step has a `target` (a `DOMTarget`), plus optional `title`, `description`, `side`, `align`, `sideOffset`, `alignOffset`, `spotlightPadding`, `spotlightRadius`, `disableInteraction`, `onBeforeEnter` and `group`.",
+          "The steps, in the same shape as `<Tour>`'s `steps` prop. Each step has a `target` (an element, a component ref or a CSS selector), plus optional `title`, `description`, `side`, `align`, `sideOffset`, `alignOffset`, `spotlightPadding`, `spotlightRadius`, `disableInteraction`, `onBeforeEnter` and `group`.",
       },
       {
         name: 'onStepChange',
@@ -432,16 +495,20 @@ open.value = true`,
         type: 'string | undefined',
         description: 'The `options.id` you passed in.',
       },
-      { name: 'currentIndex', type: 'Ref<number>', description: '' },
+      {
+        name: 'currentIndex',
+        type: 'Ref<number>',
+        description: "The current step's index, from `0`.",
+      },
       {
         name: 'currentStep',
         type: 'ComputedRef<TourStep | undefined>',
-        description: '',
+        description: 'The current step, as you passed it.',
       },
       {
         name: 'currentGroup',
         type: 'ComputedRef<string | undefined>',
-        description: '',
+        description: "The current step's `group`.",
       },
       {
         name: 'groups',
@@ -451,7 +518,13 @@ open.value = true`,
       {
         name: 'total / isFirst / isLast',
         type: 'ComputedRef',
-        description: '',
+        description: 'How many steps there are, and whether this is the first or the last.',
+      },
+      {
+        name: 'isStarting',
+        type: 'Ref<boolean>',
+        description:
+          '`true` while an opening tour looks for its first step. Show nothing until it turns `false`.',
       },
       {
         name: 'isTransitioning',
@@ -463,7 +536,7 @@ open.value = true`,
         name: 'next / prev',
         type: '() => Promise<void>',
         description:
-          'Moves one step. On the last step, `next()` calls `onFinish` and closes the tour through `close` instead.',
+          "Moves one step, passing over steps whose target isn't on the page. On the last step, `next()` calls `onFinish` and closes the tour through `close` instead.",
       },
       {
         name: 'skip',
@@ -473,7 +546,7 @@ open.value = true`,
       {
         name: 'goTo',
         type: '(index: number) => Promise<void>',
-        description: '',
+        description: 'Jumps to the step at that index.',
       },
       {
         name: 'goToGroup',
@@ -849,11 +922,58 @@ const { setMode } = useColorScheme({
     description:
       'The positioning engine behind `Popover`, `Menu` and `Tooltip`. It computes `positionerStyle` (absolute `top` and `left`, plus `visibility`) for a reference and a floating element. It flips and shifts to stay on screen, and tracks changes with `autoUpdate` while `active` is `true`. Use it to build an anchored surface that no overlay component fits.',
     hasLiveDemo: true,
+    sections: [
+      {
+        id: 'caret',
+        title: 'Anchored to the caret',
+        text: "A suggestion list in an editor follows the caret, not an element. Pass `referenceEl` an object with `getBoundingClientRect` instead, and `contextElement`, the element it sits in, so scrolling that element moves the list and scrolling it out of sight hides it. A `Range` needs no `contextElement`: it already knows where it sits. Keep one object that reads the caret each time it's asked, and call `update()` when the caret moves.",
+        code: `<script setup lang="ts">
+import { shallowRef, useTemplateRef } from 'vue'
+import { useFloatingPosition } from 'vael-ui'
+import type { VirtualElement } from 'vael-ui'
+
+const editor = useTemplateRef<HTMLElement>('editor')
+const list = useTemplateRef<HTMLElement>('list')
+const open = shallowRef(false)
+const caret: VirtualElement = {
+  getBoundingClientRect: () => {
+    const selection = window.getSelection()
+    return selection?.rangeCount ? selection.getRangeAt(0).getBoundingClientRect() : new DOMRect()
+  },
+  get contextElement() {
+    return editor.value ?? undefined
+  },
+}
+const { positionerStyle, update } = useFloatingPosition({
+  referenceEl: shallowRef(caret),
+  floatingEl: list,
+  active: open,
+  align: 'start',
+})
+
+function onKeyup() {
+  const selection = window.getSelection()
+  const before = selection?.anchorNode?.textContent?.slice(0, selection.anchorOffset) ?? ''
+  open.value = /@\\w*$/.test(before)
+  if (open.value) void update()
+}
+</script>
+
+<template>
+  <div ref="editor" contenteditable="true" aria-label="Comment" @keyup="onKeyup" />
+  <ul v-if="open" ref="list" :style="positionerStyle">
+    <li>Alex Morgan</li>
+    <li>Sam Taylor</li>
+  </ul>
+</template>`,
+      },
+    ],
     params: [
       {
         name: 'referenceEl',
-        type: 'Ref<HTMLElement | null>',
-        description: 'The anchor element.',
+        type: 'Ref<HTMLElement | VirtualElement | null>',
+        description:
+          'The anchor: an element, or `{ getBoundingClientRect, contextElement }` for a point that is not one, such as the caret.',
       },
       {
         name: 'floatingEl',
@@ -1305,7 +1425,7 @@ async function sent() {
   },
   useWheel: {
     description:
-      'Moves a position along a list of items. You drag it, throw it, scroll it or step it with the keys, and it rests on one item. It draws nothing. Each item near the resting spot gets `--ui-wheel-offset` (in items) and `--ui-wheel-distance` (in px). Place items with those variables, and style them with `v-animate` and `progressOf`. Add `role="spinbutton"` for a picker, or `aria-roledescription="carousel"` and Previous and Next buttons for a carousel. For a plain list of cards, CSS scroll snap is simpler.',
+      'Moves a position along a list of items. You drag it, throw it, scroll it or step it with the keys, and it rests on one item. It draws nothing. Each item near the resting spot gets `--ui-wheel-offset` (in items) and `--ui-wheel-distance` (in px). Place items with those variables, and style them with `v-animate` and `progressOf`. A picker binds `attrs`, which carries its spinbutton role and values. A carousel takes `aria-roledescription="carousel"` and Previous and Next buttons instead. For a plain list of cards, CSS scroll snap is simpler.',
     installNames: ['useWheel'],
     hasLiveDemo: true,
     exampleCode: `<script setup lang="ts">
@@ -1396,6 +1516,12 @@ const look = { scale: [0.7, 0.8, 0.9, 1, 0.9, 0.8, 0.7], opacity: [0, 0.4, 0.8, 
         type: 'MaybeRefOrGetter<Spring | SpringName>',
         description:
           "The spring it settles on: a name or `{ damping, response }`. Default: the ConfigProvider's `spring`, else the default every component uses.",
+      },
+      {
+        name: 'options.valueText',
+        type: '(index: number) => string',
+        description:
+          "What a screen reader says for a picker's row: the `aria-valuetext` in `attrs`, from its index.",
       },
       {
         name: 'options.onTick',
@@ -1607,7 +1733,7 @@ const pz = usePanZoom({ el: useTemplateRef('box'), maxScale: 6 })
   },
   useDragSelect: {
     description:
-      "Drag across empty space in a box and everything the band touches is selected. The box's children are the items, by their position among them, so a `v-for` list needs no selectors or attributes. When the items sit deeper, such as cards in a board's columns, pass `items` a CSS selector. Shift adds to the selection, ctrl or cmd toggles, a click on empty space clears it, and Escape during a drag puts it back. Near an edge of whatever scrolls, it scrolls and the band grows with it. A mouse or a pen draws the band at once. A touch has to press and hold first, then drag, so a swipe still scrolls. It is pointer only, so pair it with checkboxes or keys for everyone else.",
+      "Drag across empty space in a box and everything the band touches is selected. The box's children are the items, by their position among them, so a `v-for` list needs no selectors or attributes. When the items sit deeper, such as cards in a board's columns, pass `items` a CSS selector. Shift adds to the selection, ctrl or cmd toggles, a click on empty space clears it, and Escape during a drag puts it back. Near an edge of whatever scrolls, a column inside the box included, it scrolls and the band grows with it. What scrolls out of view under the band stays selected. In a virtual list, pass `getKey` so rows are selected by id. A press on a control inside, such as a button, a link or a field, is the control's own. Anything else that should not start a band takes `@pointerdown.stop`. A mouse or a pen draws the band at once. A touch has to press and hold first, then drag, so a swipe still scrolls; where you set `touch-action: none`, such as on the boxes of a list of checkboxes, it starts at once. It is pointer only, so pair it with checkboxes or keys for everyone else.",
     installNames: ['useDragSelect'],
     hasLiveDemo: true,
     params: [
@@ -1626,7 +1752,19 @@ const pz = usePanZoom({ el: useTemplateRef('box'), maxScale: 6 })
         name: 'options.items',
         type: 'MaybeRefOrGetter<string>',
         description:
-          "A CSS selector for the items at any depth in the box, for example the cards in a board's columns. Pressing an item doesn't start a band, and an item scrolled out of view in its column isn't selected. Default: the box's children.",
+          "A CSS selector for the items at any depth in the box, for example the cards in a board's columns. A drag that starts on an item is that item's own, unless the items are options of a list that takes several (`role=\"option\"` in `aria-multiselectable=\"true\"`) and don't drag: then a band starts anywhere, and a plain click stays the list's. Items that are checkboxes, such as a `Checkbox` per row, work the same way: a drag from one that's off ticks the rest, and from one that's on unticks them. An item the band never reached in a column that scrolls isn't selected. Default: the box's children.",
+      },
+      {
+        name: 'options.getKey',
+        type: '(el: Element, index: number) => K',
+        description:
+          "What identifies an item, read from its element: `(el) => Number(el.dataset.id)`. `selected` then holds these, typed as you return them. A virtual list needs it, because a row's position changes as rows are drawn and removed, and a row no longer drawn stays selected while the band covers where it was. A jump past rows that were never drawn, such as Page Down during a drag, can't select them. Default: the item's position.",
+      },
+      {
+        name: 'options.selected',
+        type: 'Ref<K[]>',
+        description:
+          'Your own ref to keep the selection in, when it lives outside, such as one checkboxes also write. Default: a new one.',
       },
       {
         name: 'options.spring',
@@ -1640,7 +1778,7 @@ const pz = usePanZoom({ el: useTemplateRef('box'), maxScale: 6 })
         name: 'x, y, width, height',
         type: 'Ref<number>',
         description:
-          'The band, in px from the top left of the box, live. Draw it inside the box with `position: absolute` and `pointer-events: none`, and link its look to these with `v-animate` live values.',
+          'The band, in px from the top left of the box, live. Draw it inside the box with `position: absolute` and `pointer-events: none`, and link its look to these with `v-animate` live values. Give `x` as text, `` x: () => `${x.value}px` ``: a plain number is mirrored in a right-to-left page.',
       },
       {
         name: 'stretch',
@@ -1656,14 +1794,57 @@ const pz = usePanZoom({ el: useTemplateRef('box'), maxScale: 6 })
       },
       {
         name: 'selected',
-        type: 'Ref<number[]>',
+        type: 'Ref<K[]>',
         description:
-          "The selected items, by position among the box's children, or among the `items` matches in document order. Set it to select from code.",
+          "The selected items, by position among the box's children, or among the `items` matches in document order. With `getKey`, by their keys. Set it to select from code.",
       },
       {
         name: 'clear()',
         type: '() => void',
         description: 'Selects nothing.',
+      },
+    ],
+  },
+  useDragToggle: {
+    description:
+      "Press a toggle and drag across the others, and each takes the state the first is switching to. Going back puts back the ones you left behind, as in a mail list. It's the same drag Checkbox and Switch do for boxes that share a `name`, for toggles of your own: chips, the hours of a day, a column of days. Your toggles keep their own click and keys, so make them buttons with `v-model:pressed` or checkboxes, and pass `selected` the keys of the ones that are on. The drag writes `selected`, and the click that ends it doesn't toggle again. A mouse or a pen drags, and a swipe on a touch screen still scrolls. For a band across a grid, use `useDragSelect`.",
+    installNames: ['useDragToggle'],
+    hasLiveDemo: true,
+    params: [
+      {
+        name: 'options.el',
+        type: 'Ref<HTMLElement | null>',
+        description: 'The box the toggles are in.',
+      },
+      {
+        name: 'options.items',
+        type: 'MaybeRefOrGetter<string>',
+        description:
+          'A CSS selector for the toggles at any depth in the box, in the order a drag fills them. One that\'s `disabled` or `aria-disabled="true"` is skipped. Default: the box\'s children.',
+      },
+      {
+        name: 'options.getKey',
+        type: '(el: Element, index: number) => K',
+        description:
+          'What identifies a toggle, read from its element: `(el) => Number(el.dataset.hour)`. `selected` then holds these. Default: its position.',
+      },
+      {
+        name: 'options.selected',
+        type: 'Ref<K[]>',
+        description:
+          "The keys of the toggles that are on. It's yours: their own clicks write it too.",
+      },
+      {
+        name: 'options.disabled',
+        type: 'MaybeRefOrGetter<boolean>',
+        description: 'Ignores the pointer.',
+      },
+    ],
+    returns: [
+      {
+        name: 'isDragging',
+        type: 'Ref<boolean>',
+        description: 'Whether a drag is under way, from the moment it reaches a second toggle.',
       },
     ],
   },
@@ -1706,7 +1887,7 @@ const drag = useDrag({
     ref="notice"
     v-animate="{
       animate: { opacity: () => mapRange(Math.abs(drag.x.value), [0, width()], [1, 0.2]) },
-      exit: () => ({ x: { value: gone * width() * 1.2, spring: 'smooth' }, opacity: 0 }),
+      exit: () => ({ x: { value: \`\${gone * width() * 1.2}px\`, spring: 'smooth' }, opacity: 0 }),
     }"
   >
     Your export is ready
@@ -1741,6 +1922,12 @@ const drag = useDrag({
         name: 'options.disabled',
         type: 'MaybeRefOrGetter<boolean>',
         description: 'Ignores the pointer, for a drag that applies only some of the time.',
+      },
+      {
+        name: 'options.bounds',
+        type: 'MaybeRefOrGetter<{ x?: [number, number]; y?: [number, number] }>',
+        description:
+          'How far it goes, in px from home: `{ x: [0, 240] }`. A pull past an end gives less and less, and it never rests outside. `{ x: [0, Infinity] }` lets it go one way only. Pass a getter for a size that changes.',
       },
       {
         name: 'options.onRelease',
@@ -1849,9 +2036,8 @@ const shown = useTween(total, { duration: 600, easing: 'out' })`,
     hint: [
       '`useSpringValue`: use it when the template reads the value. It returns a ref.',
       '`createSpring`: use it when the value writes straight to an element, as in a gesture. It calls `onFrame` each frame, so nothing re-renders.',
-      '`stepSpring`: use it in tests and plots. It is the pure step under both.',
     ],
-    installNames: ['useSpringValue', 'createSpring', 'stepSpring'],
+    installNames: ['useSpringValue', 'createSpring'],
     hasLiveDemo: true,
     params: [
       {
@@ -1901,7 +2087,7 @@ const shown = useTween(total, { duration: 600, easing: 'out' })`,
         name: 'jump(value)',
         type: '(value: number) => void',
         description:
-          'Moves to `value` at once, with zero velocity. Use it for the first placement, while a drag follows the pointer, and under reduced motion.',
+          'Moves to `value` at once, with zero velocity. Use it for the first placement and while a drag follows the pointer. `useSpringValue` does this for you on `set()` under reduced motion or `motion: false`; with `createSpring`, check yourself.',
       },
       {
         name: 'stop()',
@@ -1913,12 +2099,6 @@ const shown = useTween(total, { duration: 600, easing: 'out' })`,
         type: 'SpringHandle',
         description:
           'Creates the same spring without a ref. Besides `set`, `jump` and `stop`, the handle has read-only `value`, `velocity`, `target` and `isAnimating`, and `destroy()`, which takes it off the frame loop. Call `destroy()` when you unmount; `useSpringValue` does that for you when its scope ends. Its options are the defaults every `set()` starts from; `set()` can override `damping` and `response` for one move.',
-      },
-      {
-        name: 'stepSpring(state, target, dt, damping?, response?)',
-        type: 'SpringState',
-        description:
-          "Runs one semi-implicit Euler step from `{ value, velocity }` over `dt` seconds. It's pure, with no frame loop, so you can test or plot a spring with plain numbers. A `dt` of 0 or less returns the state unchanged. The live loop caps each frame at 1/30 s, so a tab returning from the background doesn't fling every spring.",
       },
     ],
   },
@@ -2274,7 +2454,7 @@ const shown = useTween(total, { duration: 600, easing: 'out' })`,
         name: 'touchDragDelay',
         type: 'MaybeRefOrGetter<number>',
         description:
-          'Ms a touch must hold still before it drags, so a swipe still scrolls. A mouse or pen drags at once. Default `150`.',
+          'Ms a touch must hold still before it drags, so a swipe still scrolls. A mouse or pen drags at once. Default `0`; `<Tree>`, and `<Sortable>` with `handle="item"`, pass `150`.',
       },
       {
         name: 'autoScroll',
@@ -2359,6 +2539,12 @@ const shown = useTween(total, { duration: 600, easing: 'out' })`,
         type: 'Ref<boolean>',
         description:
           '`true` while a drag from another list in the group hovers this list. Always `false` for the list the drag started in. Use it to style drop-target feedback. Only with `group`.',
+      },
+      {
+        name: 'isForeignInvalid',
+        type: 'Ref<boolean>',
+        description:
+          "`true` while a drag from another list hovers this one and the group's `canDrop` refuses it.",
       },
       {
         name: 'announcement',

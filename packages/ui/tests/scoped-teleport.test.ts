@@ -51,7 +51,7 @@ const parts = [
   ['BottomSheet', 'sheet', ['.p-handle', '.p-content']],
   ['Popover', 'popover', ['.p-body']],
   ['Select', 'select', ['.p-list', '.p-option']],
-  ['Menu item', 'menu', ['.p-icon']],
+  ['Menu', 'menu', ['.p-body', '.p-icon']],
   ['CommandPalette', 'palette', ['.p-input', '.p-item']],
   ['ColorPicker', 'color', ['.p-presets']],
   ['Tour callout', 'tour', ['.p-panel']],

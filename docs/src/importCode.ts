@@ -16,8 +16,8 @@ const MOTION = [
   'useSpringValue',
   'useTween',
   'createSpring',
-  'stepSpring',
   'parseMotionStyle',
+  'prefersReducedMotion',
 ] as const satisfies readonly (keyof typeof Motion)[]
 // vue-tsc fails here when vael-ui/motion gains an export the list above lacks.
 const unlisted: Record<Exclude<keyof typeof Motion, (typeof MOTION)[number]>, never> = {}

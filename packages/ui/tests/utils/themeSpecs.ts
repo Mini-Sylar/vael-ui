@@ -32,6 +32,10 @@ const menu = [
   { label: 'More', value: 'more', items: [{ label: 'Archive', value: 'archive' }] },
   { label: 'Delete', value: 'delete', disabled: true },
 ]
+const groupedMenu = [
+  ...menu,
+  { type: 'group', label: 'Recent', icon: StarIcon, items: [{ label: 'Alex Morgan' }] },
+]
 const text = (s: string) => () => s
 
 export interface Spec {
@@ -347,25 +351,29 @@ export const SPECS: Record<string, Spec | Spec[]> = {
     ],
   },
   dial: { render: () => n('Dial', { modelValue: 30, showValue: true, min: 0, max: 100 }) },
-  contextMenu: {
-    render: () =>
-      n(
-        'ContextMenu',
-        { items: menu },
-        { default: text('Right-click'), header: text('Head'), footer: text('Foot') },
-      ),
-    open: () => {
-      const trigger = document.querySelector<HTMLElement>('.ui-context-menu-trigger')
-      trigger?.dispatchEvent(
-        new MouseEvent('contextmenu', {
-          bubbles: true,
-          cancelable: true,
-          clientX: 40,
-          clientY: 40,
-        }),
-      )
+  contextMenu: [
+    {
+      render: () =>
+        n(
+          'ContextMenu',
+          { items: groupedMenu },
+          { default: text('Right-click'), header: text('Head'), footer: text('Foot') },
+        ),
+      open: () => {
+        const trigger = document.querySelector<HTMLElement>('.ui-context-menu-trigger')
+        trigger?.dispatchEvent(
+          new MouseEvent('contextmenu', {
+            bubbles: true,
+            cancelable: true,
+            clientX: 40,
+            clientY: 40,
+          }),
+        )
+      },
     },
-  },
+    // Nothing in `items`: the empty line.
+    { render: () => n('ContextMenu', { items: [], open: true }, text('Right-click')) },
+  ],
   drawer: {
     render: () =>
       n(
@@ -426,28 +434,32 @@ export const SPECS: Record<string, Spec | Spec[]> = {
       n('Input', { modelValue: '', animated: true, placeholder: 'Name' }),
     ],
   },
-  inputNumber: { render: () => n('InputNumber', { modelValue: 3 }) },
+  inputNumber: { render: () => n('InputNumber', { modelValue: 3, animated: true }) },
   kbd: { render: () => n('Kbd', {}, text('K')) },
   knob: { render: () => n('Knob', { modelValue: 30 }) },
   loader: { render: () => [n('Loader', { label: 'Loading' }), n('Loader', { type: 'dots' })] },
-  menu: {
-    render: () =>
-      n(
-        'Menu',
-        {
-          items: [
-            ...menu,
-            { type: 'group', label: 'Recent', icon: StarIcon, items: [{ label: 'Alex Morgan' }] },
-          ],
-          open: true,
-        },
-        {
-          trigger: () => n('Button', {}, text('Open')),
-          header: text('Head'),
-          footer: text('Foot'),
-        },
-      ),
-  },
+  menu: [
+    {
+      render: () =>
+        n(
+          'Menu',
+          {
+            items: [...groupedMenu],
+            open: true,
+          },
+          {
+            trigger: () => n('Button', {}, text('Open')),
+            header: text('Head'),
+            footer: text('Foot'),
+          },
+        ),
+    },
+    // Nothing in `items`: the empty line.
+    {
+      render: () =>
+        n('Menu', { items: [], open: true }, { trigger: () => n('Button', {}, text('Open')) }),
+    },
+  ],
   menuList: { render: () => n('MenuList', { items: menu, active: 'edit' }) },
   message: {
     render: () =>
@@ -471,6 +483,7 @@ export const SPECS: Record<string, Spec | Spec[]> = {
         hintPlacement: 'inline',
         rules: [{ label: 'Eight letters', test: (v: string) => v.length >= 8 }],
       }),
+      n('PasswordInput', { modelValue: 'abc' }, { display: text('abc') }),
     ],
   },
   popover: {
@@ -571,9 +584,11 @@ export const SPECS: Record<string, Spec | Spec[]> = {
         ],
       }),
   },
-  splitButton: {
-    render: () => n('SplitButton', { items: menu, open: true }, text('Save')),
-  },
+  splitButton: [
+    { render: () => n('SplitButton', { items: groupedMenu, open: true }, text('Save')) },
+    // Nothing in `items`: the empty line.
+    { render: () => n('SplitButton', { items: [], open: true }, text('Save')) },
+  ],
   stepper: {
     render: () =>
       n('Stepper', {
@@ -623,7 +638,8 @@ export const SPECS: Record<string, Spec | Spec[]> = {
   toaster: {
     render: () => n('Toaster'),
     open: () => {
-      ui.toast('Alex Morgan', {
+      // A status toast, so the icon part shows: a plain one has none.
+      ui.toast.success('Alex Morgan', {
         description: 'Saved',
         action: { label: 'Undo', onClick: () => {} },
       })
@@ -677,6 +693,7 @@ export const SPECS: Record<string, Spec | Spec[]> = {
       n('Tree', { items: tree, filterable: true, selectionMode: 'checkbox', node: tree[0] }),
       n('Tree', { items: tree, selectionMode: 'single', modelValue: 'notes' }),
       n('Tree', { items: tree, filterable: true, query: 'zzz' }),
+      n('Tree', { items: tree, showLines: true, expanded: ['docs'] }),
     ],
   },
   treeSelect: [

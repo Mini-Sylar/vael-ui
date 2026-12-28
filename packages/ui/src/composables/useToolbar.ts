@@ -2,6 +2,7 @@ import { computed, onMounted, onScopeDispose, shallowRef, toValue } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { ElRef } from './dom'
 import { inlineKey } from './dom'
+import { itemsIn } from './dragDom'
 
 export interface UseToolbarOptions {
   /** Horizontal toolbars use ←/→, vertical use ↑/↓ (per the APG toolbar pattern). */
@@ -123,7 +124,7 @@ export function useToolbar(
     // Use children's boxes (flex-shrink:0), not scrollWidth (never surfaces slack).
     const gap = parseFloat(getComputedStyle(root)[vertical ? 'rowGap' : 'columnGap']) || 0
     const contentExtent = () => {
-      const children = Array.from(root.children) as HTMLElement[]
+      const children = itemsIn(root)
       if (children.length === 0) return 0
       return children.reduce((total, el) => total + extent(el), 0) + gap * (children.length - 1)
     }

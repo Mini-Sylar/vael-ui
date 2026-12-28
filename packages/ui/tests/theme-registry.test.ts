@@ -18,6 +18,7 @@ import Select from '../src/components/Select/Select.vue'
 import Stepper from '../src/components/Stepper/Stepper.vue'
 import Switch from '../src/components/Switch/Switch.vue'
 import TreeSelect from '../src/components/TreeSelect/TreeSelect.vue'
+import { defOf } from '../src/themeParts'
 import { REGISTRY } from '../src/theme/generated/registry'
 import type { UiTheme } from '../src/theme'
 import registrySource from '../src/theme/generated/registry.ts?raw'
@@ -76,11 +77,38 @@ test('the registry and the specs name the same components', () => {
   expect(Object.keys(SPECS).sort()).toEqual(Object.keys(REGISTRY).sort())
 })
 
+// Pairs of parts found in a place the registry says they can't have: a theme would skip that rule.
+function misplaced(name: string): string[] {
+  const def = defOf(name)!
+  const out: string[] = []
+  for (const owner of new Set(Object.values(def.owners).flat()))
+    for (const part of PARTS[name]!) {
+      if (part === owner) continue
+      const [inside, around, after] = def.can(owner, part)
+      const [a, b] = [def.part(owner), def.part(part)]
+      const at = {
+        in: !inside && `${a} ${b}`,
+        around: !around && `${b} ${a}`,
+        // After an outermost element comes another instance, never styled from this one. One inside
+        // a later owner (a row in the next group) answers to that owner.
+        after:
+          !after &&
+          !def.outer.includes(owner) &&
+          `${a} ~ ${b}, ${a} ~ :not(${a}) ${b}:not(${a} ~ * ${a} ${b})`,
+      }
+      for (const [place, selector] of Object.entries(at))
+        if (selector && document.querySelector(selector))
+          out.push(`${name}: ${part} ${place} ${owner}`)
+    }
+  return out
+}
+
 const specsOf = (name: string) => ([] as Spec[]).concat(SPECS[name]!)
 
 test('every part of every component reaches an element, and no two parts name the same one', async () => {
   const dead: string[] = []
   const twins: string[] = []
+  const wrong: string[] = []
   for (const name of Object.keys(PARTS)) {
     // Each part's elements, by their place in the page, over every mount.
     const where: Record<string, string> = {}
@@ -89,6 +117,7 @@ test('every part of every component reaches an element, and no two parts name th
       await spec.open?.()
       await nextTick()
       await settle()
+      wrong.push(...misplaced(name))
       const all = [...document.body.querySelectorAll('*')]
       for (const [key, els] of Object.entries(reached([name])))
         where[key] = `${where[key] ?? ''}${index}:${els.map((el) => all.indexOf(el)).join()};`
@@ -97,6 +126,8 @@ test('every part of every component reaches an element, and no two parts name th
     const seen = new Map<string, string>()
     for (const part of PARTS[name]!) {
       const key = where[`${name}.${part}`]
+      // Only Chromium has an eyedropper, so only there is its button drawn.
+      if (part === 'eyedropper' && !('EyeDropper' in window)) continue
       if (!key) dead.push(`${name}.${part}`)
       else if (seen.has(key)) twins.push(`${name}.${part} = ${name}.${seen.get(key)}`)
       else seen.set(key, part)
@@ -104,6 +135,7 @@ test('every part of every component reaches an element, and no two parts name th
   }
   expect(dead.join('\n')).toBe('')
   expect(twins.join('\n')).toBe('')
+  expect(wrong.join('\n')).toBe('')
 }, 120_000)
 
 test('a teleported panel’s outermost element, which carries the scope itself, is styled', async () => {

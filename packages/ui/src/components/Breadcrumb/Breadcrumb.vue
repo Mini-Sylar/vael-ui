@@ -151,6 +151,7 @@ const crumbsMotion =
 const crumbs = computed(() => fragmentList(props.motion === false ? undefined : crumbsMotion))
 const parts = useStateMotion({
   key: 'breadcrumb',
+  list: true,
   mainPart: 'root',
   motion: () => props.motion,
   root: () => root.value,

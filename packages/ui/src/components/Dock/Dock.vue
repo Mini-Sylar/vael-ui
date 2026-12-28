@@ -40,9 +40,13 @@
       @focus="activeIndex = index"
     >
       <component :is="item.icon" v-if="item.icon" aria-hidden="true" />
-      <span v-if="item.badge != null" class="ui-dock-item-badge" aria-hidden="true">{{
-        item.badge
-      }}</span>
+      <span
+        v-if="item.badge != null"
+        :class="badgePart.class"
+        :style="badgePart.style"
+        aria-hidden="true"
+        >{{ item.badge }}</span
+      >
     </button>
   </div>
 </template>
@@ -127,7 +131,12 @@ const props = withDefaults(
       /** Which side each item's tooltip opens on. Unset, it's `'top'` when horizontal and `'right'` when vertical. */
       tooltipSide?: Side
       /** Class and style overrides for each part. */
-      ui?: Partial<{ root: UiPartValue; item: UiPartValue }>
+      ui?: Partial<{
+        root: UiPartValue
+        item: UiPartValue
+        /** The count badge on an item with `badge`. */
+        badge: UiPartValue
+      }>
       /** How it moves: its appearance, item by item (`{ initial: { item: { opacity: 0, y: 8 } }, stagger: 0.04 }`), and the `spring` magnification follows the pointer on (`{ spring: 'bouncy' }`). `false` turns its own animation off. */
       motion?: DockMotion
     } & /* @vue-ignore */ ElementAttrs<'disabled' | 'onSelect'>
@@ -336,6 +345,7 @@ const rootPart = computed(() =>
   ),
 )
 const itemPart = computed(() => resolveUiPart(cx, themedUi()?.item, 'ui-dock-item'))
+const badgePart = computed(() => resolveUiPart(cx, themedUi()?.badge, 'ui-dock-item-badge'))
 
 defineExpose({
   /** Root element. */

@@ -3,8 +3,8 @@ import type { MaybeRefOrGetter, Ref } from 'vue'
 import type { Side } from '@floating-ui/dom'
 import { inOpenerLayers, isComposing, useLayer } from './useLayerStack'
 import { useFloatingPosition } from './useFloatingPosition'
-import type { Align } from './useFloatingPosition'
-import { focusTargetIn, getFocusable } from './dom'
+import type { Align, VirtualElement } from './useFloatingPosition'
+import { focusTargetIn, getFocusable, placeFocus, TAB_FOCUS } from './dom'
 import type { ElRef } from './dom'
 import type { Later } from '../motion/later'
 import { runOrLater } from '../motion/later'
@@ -28,6 +28,8 @@ export interface PopoverOpenChangeDetails {
 
 export interface UsePopoverOptions {
   triggerEl: ElRef<HTMLElement | null>
+  /** What the panel is placed against, when not the trigger: the caret's rect, for a list opened from text. */
+  referenceEl?: ElRef<HTMLElement | VirtualElement | null>
   positionerEl: ElRef<HTMLElement | null>
   side?: MaybeRefOrGetter<Side>
   align?: MaybeRefOrGetter<Align>
@@ -45,7 +47,7 @@ export interface UsePopoverOptions {
   /** Region this popover is scoped to, for Escape-key layer ownership. Omit for page-level. */
   scope?: ElRef<HTMLElement | null>
   /** Tab from the trigger enters the panel, and Tab past its ends closes it and continues from the trigger. For panels that take focus (Popover, Menu); leave off where focus stays on the trigger (Combobox). */
-  tabIntoPanel?: boolean
+  tabIntoPanel?: MaybeRefOrGetter<boolean>
   /** Adds a history entry while open, so a back gesture closes the panel instead of leaving the page. */
   closeOnHistoryBack?: MaybeRefOrGetter<boolean | undefined>
   /** Focus moving into a panel this one was opened from keeps it open: a submenu, whose parent decides. */
@@ -56,7 +58,7 @@ export interface UsePopoverOptions {
 
 export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
   const { positionerStyle, placement, transformOrigin, maxHeight } = useFloatingPosition({
-    referenceEl: options.triggerEl,
+    referenceEl: options.referenceEl ?? options.triggerEl,
     floatingEl: options.positionerEl,
     active: open,
     side: options.side,
@@ -175,6 +177,8 @@ export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
     if (!toValue(options.closeOnOutside ?? true)) return
     if (!isOutside(event.target)) return
     const target = event.target as Node
+    // Safari focuses the box around a pressed trigger, not the trigger.
+    if (options.triggerEl.value && target.contains(options.triggerEl.value)) return
     if (options.keepOpenOnOpenerFocus && inOpenerLayers(options.triggerEl.value, target)) return
     requestClose('outside', event)
   }
@@ -186,7 +190,8 @@ export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
   // panel handles its own Tab first.
   function onDocumentTab(event: KeyboardEvent) {
     if (event.key !== 'Tab' || event.defaultPrevented) return
-    if (event.altKey || event.ctrlKey || event.metaKey) return
+    // Option+Tab is how Safari reaches buttons: a Tab like any other.
+    if (event.ctrlKey || event.metaKey) return
     if (!layer.isTopmost()) return
     const panel = options.positionerEl.value
     const trigger = options.triggerEl.value
@@ -196,21 +201,21 @@ export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
     if (trigger.contains(active)) {
       if (event.shiftKey || inside.length === 0) return
       event.preventDefault()
-      inside[0]!.focus()
+      inside[0]!.focus(TAB_FOCUS)
       return
     }
     if (!panel.contains(active)) return
     const index = inside.indexOf(active)
     if (index === -1 && !event.shiftKey && inside.length > 0) {
       event.preventDefault()
-      inside[0]!.focus()
+      inside[0]!.focus(TAB_FOCUS)
       return
     }
     const leaving = event.shiftKey ? index <= 0 : index === inside.length - 1
     if (!leaving) return
     event.preventDefault()
     const triggerTarget = focusTargetIn(trigger) ?? trigger
-    if (event.shiftKey) triggerTarget.focus()
+    if (event.shiftKey) triggerTarget.focus(TAB_FOCUS)
     else focusAfter(triggerTarget, panel)
     if (toValue(options.closeOnOutside ?? true)) requestClose('outside', event)
   }
@@ -225,7 +230,7 @@ export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
     bind('pointerup', onDocumentPointerup, true)
     bind('pointercancel', onDocumentPointercancel, true)
     bind('focusin', onDocumentFocusin, true)
-    if (options.tabIntoPanel) bind('keydown', onDocumentTab)
+    if (!on || toValue(options.tabIntoPanel)) bind('keydown', onDocumentTab)
   }
 
   function focusAfter(el: HTMLElement, panel: HTMLElement) {
@@ -235,7 +240,7 @@ export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
         !el.contains(candidate) &&
         el.compareDocumentPosition(candidate) & Node.DOCUMENT_POSITION_FOLLOWING,
     )
-    ;(next ?? el).focus()
+    ;(next ?? el).focus(TAB_FOCUS)
   }
 
   // Focus goes back to whatever had it before opening (Dialog does the same),
@@ -269,7 +274,7 @@ export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
     const inPanel = !!active && !!panel?.contains(active)
     const lostFromPanel = focusWasInside && (!active || active === document.body)
     focusWasInside = false
-    if ((inPanel || lostFromPanel) && target?.isConnected) target.focus({ preventScroll: true })
+    if ((inPanel || lostFromPanel) && target?.isConnected) placeFocus(target)
   }
 
   function activate() {
@@ -299,7 +304,14 @@ export function usePopover(open: Ref<boolean>, options: UsePopoverOptions) {
     isOpen = false
     listen(false)
     if (wasOpen) {
-      historyEntry.pop(ownClose)
+      // Closed by the app while typing goes on in the trigger (a field driving a Menu, its keyboard
+      // put away): nothing is navigating, so the entry goes as if it closed itself.
+      const active = document.activeElement
+      const typing =
+        !!active &&
+        !!options.triggerEl.value?.contains(active) &&
+        active.matches('input, textarea, [contenteditable]:not([contenteditable="false"])')
+      historyEntry.pop(ownClose || typing)
       restoreFocus()
     }
     ownClose = false

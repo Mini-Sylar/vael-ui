@@ -3,6 +3,7 @@
 import { effectScope, shallowRef } from 'vue'
 import { afterEach, expect, test } from 'vitest'
 import { usePanZoom } from '../src/composables/usePanZoom'
+import { useDrag } from '../src/composables/useDrag'
 import type { UsePanZoomOptions, UsePanZoomReturn } from '../src/composables/usePanZoom'
 
 const scopes: ReturnType<typeof effectScope>[] = []
@@ -99,7 +100,7 @@ test('it moves the content by translate and scale, from its top left', () => {
   const { pz, inner } = setup()
   pz.zoomTo(2, { animate: false })
   expect(inner.style.scale).toBe('2')
-  expect(inner.style.transformOrigin).toBe('0px 0px')
+  expect(inner.style.transformOrigin).toMatch(/^0px 0px( 0px)?$/)
   pz.reset({ animate: false })
   expect(inner.style.scale).toBe('')
   expect(inner.style.translate).toBe('')
@@ -169,6 +170,30 @@ test('a double tap zooms in around it, and a second one zooms back out', async (
   tap()
   await rest()
   expect(Math.round(pz.scale.value * 100) / 100).toBe(1)
+})
+
+test('two quick presses on a control inside are its own, not a double tap', async () => {
+  const { el, inner, pz } = setup({ doubleTapScale: 2 })
+  const seat = document.createElement('span')
+  seat.setAttribute('role', 'option')
+  inner.append(seat)
+  const tap = (on: Element) => {
+    on.dispatchEvent(pt(1, el, 'pointerdown', 60, 40))
+    up(el, 1, 60, 40)
+  }
+  tap(seat)
+  tap(seat)
+  await rest()
+  expect(pz.scale.value).toBe(1)
+  // Nor is one there and one beside it.
+  tap(seat)
+  tap(inner)
+  await rest()
+  expect(pz.scale.value).toBe(1)
+  tap(inner)
+  tap(inner)
+  await rest()
+  expect(Math.round(pz.scale.value)).toBe(2)
 })
 
 test('ctrl and the wheel zooms around the cursor; a plain wheel is left to the page', () => {
@@ -386,7 +411,7 @@ test('a new content element (a :key swap) gets the origin, and the zoom stays ce
   inner.replaceWith(next)
   pz.reset({ animate: false })
   pz.zoomTo(2, { animate: false })
-  expect(next.style.transformOrigin).toBe('0px 0px')
+  expect(next.style.transformOrigin).toMatch(/^0px 0px( 0px)?$/)
   const r = next.getBoundingClientRect()
   const box = el.getBoundingClientRect()
   expect(Math.round(r.left + r.width / 2 - box.left)).toBe(100)
@@ -407,4 +432,49 @@ test('it measures the layout box, not one a layout flight or a scaled ancestor h
   expect([pz.x.value, pz.y.value]).toEqual([-50, -25])
   pz.reset({ animate: false })
   expect([pz.x.value + 0, pz.y.value + 0]).toEqual([0, 0])
+})
+
+test('the content has a layer of its own while it moves or shrinks, never as it grows or rests', async () => {
+  const { pz, inner } = setup()
+  // What each frame is painted with, while it's still growing.
+  const seen: string[] = []
+  pz.zoomTo(2)
+  while (pz.scale.value < 1.9) {
+    await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)))
+    seen.push(inner.style.willChange)
+  }
+  // Stretched from the size it was painted at, it would be blurry.
+  expect(seen.length).toBeGreaterThan(3)
+  expect(seen.filter(Boolean)).toEqual([])
+  await rest()
+  expect(pz.scale.value).toBe(2)
+  pz.panBy({ x: 20, y: 0 })
+  await expect.poll(() => inner.style.willChange).toBe('translate, scale')
+  await expect.poll(() => inner.style.willChange).toBe('')
+  pz.reset()
+  await expect.poll(() => inner.style.willChange).toBe('translate, scale')
+  await rest()
+  expect(inner.style.cssText).not.toContain('will-change')
+})
+
+test('dragging something on the canvas moves it, and the canvas stays', async () => {
+  const { el, inner, pz } = setup({}, { w: 400, h: 300 })
+  const card = inner.appendChild(document.createElement('div'))
+  card.style.cssText = 'width: 60px; height: 40px'
+  let drag!: ReturnType<typeof useDrag>
+  scopes[0]!.run(
+    () => (drag = useDrag({ el: shallowRef(card), onRelease: ({ offset }) => offset })),
+  )
+  await new Promise(requestAnimationFrame)
+  pz.panBy({ x: 0, y: 0 }, { animate: false })
+  down(card, 1, 20, 20)
+  for (const x of [22, 30, 50, 70]) move(card, 1, x, 20)
+  expect(drag.x.value).toBeGreaterThan(20)
+  expect([pz.x.value + 0, pz.isDragging.value]).toEqual([0, false])
+  up(card, 1, 70, 20)
+  // The canvas itself still pans after it.
+  down(el, 2, 150, 80)
+  for (const x of [140, 120, 100]) move(el, 2, x, 80)
+  expect(pz.x.value).toBeLessThan(-20)
+  up(el, 2, 100, 80)
 })

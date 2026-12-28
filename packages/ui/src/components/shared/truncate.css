@@ -13,17 +13,27 @@
     max-inline-size: 100%;
     vertical-align: top;
   }
+  /* In a trimmed line (a Button's label) its middle goes on the letters' middle, where plain text is. */
+  [data-ui-truncate-inline='trimmed'] {
+    position: relative;
+    inset-block-start: calc(0.5ex - 0.5cap);
+    vertical-align: middle;
+  }
 
   /* Middle: the text keeps its end ellipsis and leaves room for the tail, drawn after it. */
   [data-ui-truncate-tail] {
     position: relative;
+    /* The tail's room comes out of the width you gave it. */
+    box-sizing: border-box;
     padding-inline-end: var(--ui-truncate-tail-width);
   }
   /* Empty alt text: a screen reader reads the element's own text once, in full. */
   [data-ui-truncate-tail]::after {
     content: attr(data-ui-truncate-tail) / '';
-    /* Only across: it stays on the text's own line, wherever that line sits in the box. */
     position: absolute;
+    /* On the text's own line: unset where the browser puts it there by itself. */
+    inset-block-start: var(--ui-truncate-top, auto);
+    line-height: var(--ui-truncate-line, inherit);
     /* Pulled back over the room the browser left before its ellipsis, so the two touch. */
     inset-inline-end: var(--ui-truncate-shift, 0px);
     unicode-bidi: plaintext;
@@ -67,18 +77,21 @@
   [data-ui-truncate-run='slide']::after {
     content: none;
   }
-  /* The crossfade: whole up to where the ellipsis begins, fading in past it. */
+  /* Whole up to where the ellipsis begins; past it, uncovered by an edge so soft that a letter fades
+     in as it goes by, never cut in half. One layer: two would thicken the letters' edges. */
   [data-ui-truncate-run='blend'] {
-    --ui-truncate-ink: color-mix(
+    --_past: color-mix(
       in srgb,
-      var(--ui-truncate-color, currentColor) var(--ui-truncate-shown, 100%),
+      var(--ui-truncate-color, currentColor) var(--ui-truncate-past),
       transparent
     );
     -webkit-text-fill-color: transparent;
     background-image: linear-gradient(
       to right,
       var(--ui-truncate-color, currentColor) var(--ui-truncate-cut),
-      var(--ui-truncate-ink) var(--ui-truncate-cut)
+      var(--_past) var(--ui-truncate-cut),
+      var(--_past) max(var(--ui-truncate-cut), var(--ui-truncate-shown) - var(--ui-truncate-soft)),
+      transparent max(var(--ui-truncate-cut), var(--ui-truncate-shown))
     );
     -webkit-background-clip: text;
     background-clip: text;
@@ -87,12 +100,16 @@
     background-image: linear-gradient(
       to left,
       var(--ui-truncate-color, currentColor) var(--ui-truncate-cut),
-      var(--ui-truncate-ink) var(--ui-truncate-cut)
+      var(--_past) var(--ui-truncate-cut),
+      var(--_past) max(var(--ui-truncate-cut), var(--ui-truncate-shown) - var(--ui-truncate-soft)),
+      transparent max(var(--ui-truncate-cut), var(--ui-truncate-shown))
     );
   }
   [data-ui-truncate-run='blend']::before {
     content: '…' / '';
     position: absolute;
+    inset-block-start: var(--ui-truncate-top, auto);
+    line-height: var(--ui-truncate-line, inherit);
     inset-inline-end: calc(var(--ui-truncate-push) + var(--ui-truncate-tail-width, 0px));
     opacity: var(--ui-truncate-dots, 1);
     -webkit-text-fill-color: var(--ui-truncate-color, currentColor);

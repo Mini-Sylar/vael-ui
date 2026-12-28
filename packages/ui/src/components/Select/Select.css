@@ -46,6 +46,10 @@
   .ui-select-trigger[data-invalid]:has(> .ui-select-control:focus-visible) {
     outline-color: var(--ui-danger);
   }
+  /* Read-only: shown as it is, nothing to open. */
+  .ui-select-trigger--readonly {
+    cursor: default;
+  }
   .ui-select-trigger--disabled {
     opacity: 0.5;
     cursor: not-allowed;
@@ -60,9 +64,16 @@
       outline-color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   @media (hover: hover) and (pointer: fine) {
-    .ui-select-trigger--ghost:hover:not(.ui-select-trigger--disabled) {
+    .ui-select-trigger--ghost:hover:not(
+        .ui-select-trigger--disabled,
+        .ui-select-trigger--readonly
+      ) {
       background: var(--ui-muted);
     }
+  }
+  /* Open, it keeps its hover fill. */
+  .ui-select-trigger--ghost[data-state='open'] {
+    background: var(--ui-muted);
   }
   /* Chips clip horizontally within fixed-height trigger. */
   .ui-select-chips {
@@ -83,7 +94,7 @@
     color: var(--ui-text-muted);
   }
 
-  @media (hover: none) and (pointer: coarse) {
+  @media (pointer: coarse) {
     .ui-select-trigger--sm {
       font-size: max(var(--ui-touch-font-size), round(calc(var(--ui-font-size) * 0.8125), 1px));
     }

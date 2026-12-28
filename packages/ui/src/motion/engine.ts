@@ -1,4 +1,5 @@
 // Plays MotionValues on elements with WAAPI. What's running, for settled(), is tracked in timing.ts.
+import { smooth } from './smooth'
 import { prefersReducedMotion } from '../composables/dom'
 import { PRESENCE_ID, SLIDE_ID } from './ids'
 import { cssTime, easingOf, resolveTiming, token, track } from './timing'
@@ -16,7 +17,7 @@ import {
   toKeyframe,
   toKeyframes,
 } from './values'
-import { additive, splitAxis, translateOf } from './translate'
+import { additive, axesApart, splitAxis, translateOf } from './translate'
 import { repeating } from './repeatPlan'
 
 export { resolveTiming, track } from './timing'
@@ -166,44 +167,36 @@ export function playValues(el: Element, values: MotionValues, options: PlayOptio
   // x and y share `translate`; a group timing one of them on its own adds onto it, so no scale
   // or rotate of the element's turns it (`transform`, where adding is unsupported).
   let translateTaken = false
-  const groups = groupValues(state).map((group) => {
-    const moves = 'x' in group.values || 'y' in group.values
-    const added = moves && translateTaken && additive
-    const axis: 'translate' | 'transform' =
-      moves && translateTaken && !additive ? 'transform' : 'translate'
-    if (moves) translateTaken = true
-    // Keyframe arrays play through on their own; the rest go to or from the element's style.
-    const listed = Object.entries(group.values).filter(([, v]) => Array.isArray(v))
-    const plain = Object.fromEntries(
-      Object.entries(group.values).filter(([, v]) => !Array.isArray(v)),
-    )
-    return {
-      ...group,
-      added,
-      // How far it moves, so a long one's spring settles to the pixel.
-      far: Math.max(
-        Math.abs(Number.parseFloat(String(plain.x)) || 0),
-        Math.abs(Number.parseFloat(String(plain.y)) || 0),
-      ),
-      frame: toKeyframe(plain as MotionValues, rtl, axis),
-      sequence: listed.length
-        ? toKeyframes(Object.fromEntries(listed) as MotionValues, rtl, {
-            easing: easingOf(el, group.timing?.easing),
-            times: (group.timing as { times?: number[] } | undefined)?.times,
-          })
-        : undefined,
-    }
-  })
-  // Timed apart, each axis moves on its own timing only: the first run leaves the other axis
-  // where it is, and the added one covers the way from there.
-  if (groups.some((group) => group.added)) {
-    const at = translateOf(style.translate)
-    for (const group of groups) {
-      if (group.frame.translate == null) continue
-      const { held, added } = splitAxis(group.frame, group.values, at)
-      group.frame.translate = group.added ? added : held
-    }
-  }
+  const groups = groupValues(state)
+    .flatMap(axesApart)
+    .map((group) => {
+      const moves = 'x' in group.values || 'y' in group.values
+      const added = moves && translateTaken && additive
+      const axis: 'translate' | 'transform' =
+        moves && translateTaken && !additive ? 'transform' : 'translate'
+      if (moves) translateTaken = true
+      // Keyframe arrays play through on their own; the rest go to or from the element's style.
+      const listed = Object.entries(group.values).filter(([, v]) => Array.isArray(v))
+      const plain = Object.fromEntries(
+        Object.entries(group.values).filter(([, v]) => !Array.isArray(v)),
+      )
+      return {
+        ...group,
+        added,
+        // How far it moves, so a long one's spring settles to the pixel.
+        far: Math.max(
+          Math.abs(Number.parseFloat(String(plain.x)) || 0),
+          Math.abs(Number.parseFloat(String(plain.y)) || 0),
+        ),
+        frame: toKeyframe(plain as MotionValues, rtl, axis),
+        sequence: listed.length
+          ? toKeyframes(Object.fromEntries(listed) as MotionValues, rtl, {
+              easing: easingOf(el, group.timing?.easing),
+              times: (group.timing as { times?: number[] } | undefined)?.times,
+            })
+          : undefined,
+      }
+    })
   // Interrupted mid-way, or leaving: start from what's on screen (a height of `auto` measured).
   const interrupted = el.getAnimations().some((a) => a.id === PRESENCE_ID)
   const current = groups.map(({ frame }) => {
@@ -213,8 +206,29 @@ export function playValues(el: Element, values: MotionValues, options: PlayOptio
         live[key] = unclipped(style.getPropertyValue(cssName(key)), key)
     return live
   })
+  // Timed apart, each axis moves on its own timing only: the first run holds the other axis at
+  // `at`, and the added one covers the way from there. Leaving, that's where it is; coming in,
+  // where it will rest, read once the look it waited in is off.
+  const apart = groups.some((group) => group.added)
+  const now = apart && out ? translateOf(style.translate) : undefined
   stopPresence(el)
+  if (apart) {
+    const at = now ?? translateOf(style.translate)
+    groups.forEach((group, i) => {
+      for (const frame of [group.frame, current[i]!, ...(group.sequence ?? [])]) {
+        if (frame.translate == null) continue
+        const { held, added } = splitAxis(frame, group.values, at)
+        frame.translate = group.added ? added : held
+      }
+    })
+  }
   const fill: FillMode = out ? 'forwards' : 'backwards'
+  // A browser drops a finished run once a later one covers its values, even one only added onto
+  // it, and the element would jump back. Two for one place both stay until it has left.
+  const keep = (run: Animation) => {
+    if (apart && out) run.persist()
+    return run
+  }
   // vael-ui's exit token: built-in and custom exits agree, and themes can change it.
   const exitMs = cssTime(token(el, 'var(--ui-duration-exit)')) || EXIT_CAP
   const runs: Promise<unknown>[] = []
@@ -232,14 +246,19 @@ export function playValues(el: Element, values: MotionValues, options: PlayOptio
       const length = out && !group.timing ? exitMs : duration
       const plan = repeating(group.sequence, length, own)
       const repeat = plan ?? repeatOf(own)
-      const run = el.animate(plan?.frames ?? group.sequence, {
-        id: PRESENCE_ID,
-        duration: plan?.duration ?? length,
-        easing: 'linear',
-        delay,
-        fill,
-        ...repeat,
-      })
+      const run = keep(
+        smooth(
+          el.animate(plan?.frames ?? group.sequence, {
+            id: PRESENCE_ID,
+            duration: plan?.duration ?? length,
+            easing: 'linear',
+            delay,
+            fill,
+            composite: group.added ? 'add' : 'replace',
+            ...repeat,
+          }),
+        ),
+      )
       const onRepeat = own?.onRepeat
       if (onRepeat)
         void import('./repeat').then((kit) => kit.onRepeats(run, onRepeat, plan?.every ?? length))
@@ -248,17 +267,22 @@ export function playValues(el: Element, values: MotionValues, options: PlayOptio
     const { moves, fades } = splitFrame(group.frame)
     const live = splitFrame(current[i]!)
     // Back to its own style; a clip it doesn't have rests at no inset, as `none` can't be reached.
-    const rest = (frame: Keyframe): Keyframe =>
-      'clipPath' in frame && style.clipPath === 'none' ? { clipPath: NO_CLIP } : {}
+    // A size rests at its measured one, as `auto` can't either (autoSize.ts does the same).
+    const rest = (frame: Keyframe): Keyframe => {
+      const end: Keyframe = {}
+      for (const key of ['width', 'height', 'inlineSize', 'blockSize'] as const)
+        if (key in frame) end[key] = style[key]
+      if ('clipPath' in frame && style.clipPath === 'none') end.clipPath = NO_CLIP
+      return end
+    }
     const frames = (frame: Keyframe, from: Keyframe) => {
       const start = interrupted || out ? from : frame
       return out ? [start, frame] : [start, rest(frame)]
     }
-    // Added onto the first: from or to nothing of its own. Caught mid-way, the first carries
-    // where it is.
+    // Added onto the first: from or to nothing of its own.
     const ZERO = { translate: '0px 0px' }
-    const addedFrames = (frame: Keyframe) =>
-      out ? [ZERO, frame] : [interrupted ? ZERO : frame, ZERO]
+    const addedFrames = (frame: Keyframe, from: Keyframe) =>
+      out ? [ZERO, frame] : [interrupted ? from : frame, ZERO]
     // A value timed on its own keeps its curve; shared values split: moves spring, fades ease.
     const own = !!group.timing
     if (Object.keys(moves).length) {
@@ -267,14 +291,18 @@ export function playValues(el: Element, values: MotionValues, options: PlayOptio
           ? resolveTiming(el, { spring: options.timing.spring }, undefined, group.far)
           : undefined
       runs.push(
-        el.animate(group.added ? addedFrames(moves) : frames(moves, live.moves), {
-          id: PRESENCE_ID,
-          duration: out && !own ? exitMs : (sprung?.duration ?? duration),
-          easing: out && !own ? EASE_OUT : (sprung?.easing ?? easing),
-          delay,
-          fill,
-          composite: group.added ? 'add' : 'replace',
-        }).finished,
+        keep(
+          smooth(
+            el.animate(group.added ? addedFrames(moves, live.moves) : frames(moves, live.moves), {
+              id: PRESENCE_ID,
+              duration: out && !own ? exitMs : (sprung?.duration ?? duration),
+              easing: out && !own ? EASE_OUT : (sprung?.easing ?? easing),
+              delay,
+              fill,
+              composite: group.added ? 'add' : 'replace',
+            }),
+          ),
+        ).finished,
       )
     }
     // Fades: their own timing; leaving, the exit token; on a spring, eased and capped; else yours.
@@ -337,12 +365,14 @@ export function slideFrom(
   timing: ResolvedTiming,
 ): Promise<void> {
   if (!canAnimate(el) || (!dx && !dy) || prefersReducedMotion()) return Promise.resolve()
-  const run = el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], {
-    id: SLIDE_ID,
-    duration: timing.duration,
-    easing: timing.easing,
-    composite: additive ? 'add' : 'replace',
-  })
+  const run = smooth(
+    el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], {
+      id: SLIDE_ID,
+      duration: timing.duration,
+      easing: timing.easing,
+      composite: additive ? 'add' : 'replace',
+    }),
+  )
   return track(
     run.finished.then(
       () => undefined,
@@ -365,12 +395,14 @@ export function playBetween(
   const end = to ? toKeyframe(reduced ? reduceValues(to) : to, rtl) : {}
   // Fill the end only while held mid-way; the final step lands on the element's own style.
   const before = el.getAnimations().filter((a) => a.id === PRESENCE_ID)
-  const run = el.animate([start, end], {
-    id: PRESENCE_ID,
-    duration: timing.duration,
-    easing: timing.easing,
-    fill: to ? 'forwards' : 'none',
-  })
+  const run = smooth(
+    el.animate([start, end], {
+      id: PRESENCE_ID,
+      duration: timing.duration,
+      easing: timing.easing,
+      fill: to ? 'forwards' : 'none',
+    }),
+  )
   for (const animation of before) animation.cancel()
   return track(
     run.finished.then(

@@ -15,16 +15,17 @@
   <MenuPanel
     v-if="mounted"
     ref="panel"
-    v-bind="{ ...$attrs, ...forwardedProps(props) }"
+    v-bind="{ ...$attrs, ...panelProps() }"
     v-model:open="open"
-    :anchor="triggerElRef"
+    :items="items"
+    :anchor="triggerElRef ?? fieldEl"
+    :reference="caretRef"
+    :input="fieldEl"
     :menu-id="menuId"
     :labelled-by="labelledBy"
     :initial-focus-edge="pendingEdge"
-    @open-change="
-      (value: boolean, details: PopoverOpenChangeDetails) => emit('open-change', value, details)
-    "
-    @select="(item: T) => emit('select', item)"
+    @open-change="onOpenChange"
+    @select="onSelect"
     @collapse="emit('collapse')"
     @active="(value: boolean) => emit('active', value)"
   >
@@ -40,6 +41,7 @@
       ><slot name="label" v-bind="slotProps"
     /></template>
     <template v-if="$slots.footer" #footer><slot name="footer" /></template>
+    <template v-if="$slots.empty" #empty><slot name="empty" /></template>
   </MenuPanel>
 </template>
 
@@ -51,10 +53,21 @@ import type {
   MenuGroup,
   MenuItemData,
   MenuProps,
+  MenuSelectDetails,
   MenuSeparator,
   MenuSide,
+  TriggerRef,
 } from './menuTypes'
-export type { MenuAlign, MenuEntry, MenuGroup, MenuItemData, MenuProps, MenuSeparator, MenuSide }
+export type {
+  MenuAlign,
+  MenuEntry,
+  MenuGroup,
+  MenuItemData,
+  MenuProps,
+  MenuSelectDetails,
+  MenuSeparator,
+  MenuSide,
+}
 </script>
 
 <script setup lang="ts" generic="T extends MenuItemData = MenuItemData">
@@ -63,6 +76,7 @@ import { forwardedProps, useModelProp } from '../../composables/useModelProp'
 import {
   computed,
   getCurrentInstance,
+  getCurrentScope,
   onBeforeUpdate,
   onMounted,
   onScopeDispose,
@@ -70,15 +84,27 @@ import {
   shallowRef,
   useId,
   useTemplateRef,
+  watch,
   watchEffect,
 } from 'vue'
+import { preloadMotion } from '../../motion/useComponentMotion'
 import MenuPanel from './MenuPanel.vue'
 import { elementOf, resolvePastDisplayContents } from '../../composables/dom'
 import { useOwnerScope, useRootScope } from '../../composables/ownerScope'
-import { HIDDEN_STYLE, loadFloatingUi } from '../../composables/useFloatingPosition'
-import { loadSubmenuGrace, loadTabIndicator } from '../../composables/lazyParts'
+import {
+  HIDDEN_STYLE,
+  isVirtualElement,
+  loadFloatingUi,
+} from '../../composables/useFloatingPosition'
+import {
+  loadMenuInput,
+  loadSubmenuGrace,
+  loadTabIndicator,
+  menuInput,
+} from '../../composables/lazyParts'
 import { watchRendered } from '../../composables/watchRendered'
 import type { PopoverCloseReason, PopoverOpenChangeDetails } from '../../composables/usePopover'
+import type { FieldWord } from '../../composables/menuInput'
 import type { MenuGroup as Group } from './menuTypes'
 
 defineOptions({ inheritAttrs: false })
@@ -118,14 +144,20 @@ const open = useModelProp<boolean>(
 const emit = defineEmits<{
   /** Fires before the menu closes, with the reason; `details.cancel()` keeps it open. */
   'open-change': [value: boolean, details: PopoverOpenChangeDetails]
-  /** Fires when a data-driven row is activated, including rows in submenus. */
-  select: [item: T]
+  /** Fires when a data-driven row is activated, including rows in submenus; `details.trigger` is the element the menu opened from. */
+  select: [item: T, details: MenuSelectDetails]
   /** Fires on ArrowLeft inside the menu (ArrowRight right to left); a parent menu uses it to close this submenu. */
   collapse: []
   /** Fires when the pointer enters or leaves any submenu row or panel in this subtree; a parent menu uses it to stay open. */
   active: [value: boolean]
   /** Fires when `open` changes (`v-model:open`). */
   'update:open': [value: boolean]
+  /**
+   * With a text field as `triggerEl` and a `trigger`: what's typed after the trigger, each time it
+   * changes, so you pass the `items` that match. `''` as it opens on a bare `@`: show them all.
+   * Nothing else emits it.
+   */
+  'update:query': [value: string]
 }>()
 
 defineSlots<{
@@ -153,6 +185,8 @@ defineSlots<{
   }): unknown
   /** Content below the item list, outside its scroll region; it stays put while `items` scrolls. */
   footer(): unknown
+  /** Replaces the "No results" line shown when `items` is empty. */
+  empty(): unknown
 }>()
 
 // Vapor's v-if fragment hides the panel from this component: hand the owner's scoped-CSS ids down.
@@ -198,6 +232,7 @@ let everOpened = false
 // Set up, still closed, once the pointer or focus reaches the trigger: the click then opens at once.
 const warmed = shallowRef(false)
 const warm = () => (warmed.value = true)
+preloadMotion('menu', () => props.motion)
 const mounted = computed(() => (everOpened ||= open.value || props.forceMount || warmed.value))
 
 const triggerWrapper = useTemplateRef<HTMLElement>('triggerWrapper')
@@ -216,13 +251,78 @@ const resolvedTriggerEl = computed<HTMLElement | null>(() => {
   return resolvePastDisplayContents(el)
 })
 
+// A text field as `triggerEl`: it opens at the caret, measured once as it opens.
+const caretRef = computed(() => {
+  if (isVirtualElement(props.triggerEl)) return props.triggerEl
+  const field = open.value ? fieldEl.value : null
+  return field ? (menuInput()?.caretAnchor(field) ?? null) : null
+})
 const triggerElRef = computed<HTMLElement | null>(() =>
   props.triggerEl !== undefined
-    ? elementOf(props.triggerEl, 'Menu triggerEl')
+    ? isVirtualElement(props.triggerEl) || fieldEl.value
+      ? null
+      : elementOf(props.triggerEl, 'Menu triggerEl')
     : resolvedTriggerEl.value,
 )
+// A text field as `triggerEl` keeps focus and drives the menu: an Input's or Textarea's own
+// field, or an input, a textarea or an editable element you pass.
+const EDITABLE = 'input, textarea, [contenteditable]:not([contenteditable="false"])'
+// `trigger` alone counts: the field's ref may still be undefined on the first render.
+const drivesByField =
+  !!props.trigger || (props.triggerEl !== undefined && !isVirtualElement(props.triggerEl))
+const fieldEl = computed<HTMLElement | null>(() => {
+  const ref = props.triggerEl as { inputEl?: unknown; textareaEl?: unknown } | null | undefined
+  if (!ref || isVirtualElement(ref)) return null
+  const own = ref.textareaEl ?? ref.inputEl
+  const el = own instanceof HTMLElement ? own : elementOf(ref as TriggerRef)
+  return el?.matches(EDITABLE) ? el : null
+})
 
 useRootScope(() => triggerWrapper.value)
+
+// The panel takes everything but what the field's word needs, which stays here.
+function panelProps() {
+  const { trigger: _trigger, insertText: _insertText, ...rest } = forwardedProps(props)
+  return rest
+}
+
+// The word a field's `trigger` starts opens the menu, reports its query and gets the pick. Its code
+// loads with the field: a button's menu sets up nothing for this.
+let fieldWord: FieldWord<T> | undefined
+if (drivesByField) {
+  const scope = getCurrentScope()!
+  watch(
+    fieldEl,
+    (field) => {
+      if (!field || fieldWord) return
+      const start = ({ createFieldWord }: typeof import('../../composables/menuInput')) => {
+        if (!scope.active) return
+        fieldWord ??= scope.run(() =>
+          createFieldWord<T>({
+            field: fieldEl,
+            open,
+            trigger: () => props.trigger,
+            insertText: (item) => props.insertText?.(item),
+            onQuery: (query) => emit('update:query', query),
+          }),
+        )
+      }
+      // Loaded already, it listens at once: a key typed meanwhile would go unread.
+      const loaded = menuInput()
+      if (loaded) start(loaded)
+      else void loadMenuInput().then(start)
+    },
+    { immediate: true },
+  )
+}
+function onOpenChange(value: boolean, details: PopoverOpenChangeDetails) {
+  if (!value) fieldWord?.dismiss()
+  emit('open-change', value, details)
+}
+function onSelect(item: T, details: MenuSelectDetails) {
+  fieldWord?.pick(item)
+  emit('select', item, details)
+}
 
 function openMenu() {
   open.value = true
@@ -253,6 +353,7 @@ const TRIGGER_SELECTOR = 'button, [role="button"], [role="combobox"], a[href]'
 const menuId = useId()
 const triggerId = useId()
 const labelledBy = shallowRef<string>()
+let named: Element | null | undefined
 // A change inside the wrapper finds the box again and re-names the menu.
 const vdom = !!getCurrentInstance()
 function onTriggerMutation() {
@@ -281,6 +382,9 @@ function syncTrigger() {
   // One hidden from screen readers (ContextMenu's anchor) can't name it.
   const shown = props.triggerEl !== undefined ? triggerElRef.value : trigger
   const label = shown?.getAttribute('aria-hidden') === 'true' ? undefined : shown
+  // Moved to another trigger: two elements can't share the id.
+  if (named !== label && named?.id === triggerId) named.removeAttribute('id')
+  named = label
   if (label && !label.id) label.id = triggerId
   labelledBy.value = label?.id || undefined
   if (!trigger) return

@@ -147,10 +147,14 @@ const frame = computed(() => ({
 const within = (start: number, size: number, room: number): number =>
   Math.min(Math.max(start, 0), Math.max(room - size, 0))
 
+// A drag counts to the right, and `x` runs from the start side: the left edge, or the right one in
+// a right-to-left page.
+const way = (): number => (getComputedStyle(panel.value!).direction === 'rtl' ? -1 : 1)
+
 /** Where a move by `by` px from rest keeps the panel on screen. */
 function onScreen(by: Point): Point {
   return {
-    x: within(x.value + by.x, width.value, innerWidth) - x.value,
+    x: (within(x.value + by.x * way(), width.value, innerWidth) - x.value) * way(),
     y: within(y.value + by.y, height.value, innerHeight) - y.value,
   }
 }
@@ -184,7 +188,7 @@ const move = useDrag({
   onRest: (offset) => {
     heading = null
     if (!offset.x && !offset.y) return
-    x.value += offset.x
+    x.value += offset.x * way()
     y.value += offset.y
     move.reset({ animate: false })
   },

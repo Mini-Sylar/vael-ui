@@ -6,6 +6,7 @@ import { render } from 'vitest-browser-vue'
 import CalendarFixture from './fixtures/CalendarFixture.vue'
 import Calendar from '../src/components/Calendar/Calendar.vue'
 import Sortable from '../src/components/Sortable/Sortable.vue'
+import { clickAndFocus } from './utils/keys'
 
 // June 2024 is a fixed, hand-verifiable month: June 1 falls on a Saturday, so
 // the grid's leading week pulls in May 26-31 — a good known-boundary case.
@@ -159,7 +160,7 @@ test('prev/next are aria-disabled (and inert) when the whole target month lies o
   await userEvent.click(prev!, { force: true })
   expect(label()).toHaveTextContent('June 2024')
 
-  await userEvent.click(next!)
+  await clickAndFocus(next!)
   await vi.waitFor(() => expect(label()).toHaveTextContent('July 2024'))
   expect(next!.getAttribute('aria-disabled')).toBe('true')
   expect(prev!.getAttribute('aria-disabled')).toBeNull()

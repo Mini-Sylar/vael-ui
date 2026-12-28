@@ -111,6 +111,7 @@ interface Vertex {
   $name: unknown
   $series: string
   $si: number
+  $i: number
   $v: number
   $raw: number
 }
@@ -132,6 +133,7 @@ const radar = family<RadarConfig<Row>>({
           $name: spokes[ri]!.raw,
           $series: s.label,
           $si: si,
+          $i: ri,
           $v: Math.max(0, finite(raw)),
           $raw: raw,
         }

@@ -33,14 +33,9 @@
       :motion="menuMotion"
       :teleport-to="teleportTo"
       :scroll-fade="scrollFade"
-      :ui="{
-        positioner: themedUi()?.positioner,
-        panel: themedUi()?.panel,
-        header: themedUi()?.header,
-        footer: themedUi()?.footer,
-      }"
+      :ui="menuUi"
       @open-change="(value, details) => emit('open-change', value, details)"
-      @select="(item) => emit('select', item)"
+      @select="(item, details) => emit('select', item, details)"
     >
       <template v-if="$slots.header" #header>
         <slot name="header" />
@@ -118,7 +113,7 @@ import type { ComponentExposed } from 'vue-component-type-helpers'
 import Button from '../Button/Button.vue'
 import type { ButtonSize, ButtonVariant } from '../Button/Button.vue'
 import Menu from '../Menu/Menu.vue'
-import type { MenuEntry, MenuGroup, MenuItemData } from '../Menu/Menu.vue'
+import type { MenuEntry, MenuGroup, MenuItemData, MenuSelectDetails } from '../Menu/Menu.vue'
 import type { PopoverOpenChangeDetails } from '../../composables/usePopover'
 import { useMessages, splitButtonMessages } from '../../messages'
 import { useClassMerge, resolveUiPart, splitUiPart } from '../../classes'
@@ -181,6 +176,26 @@ const rawProps = withDefaults(
         panel: UiPartValue
         header: UiPartValue
         footer: UiPartValue
+        /** The scrolling box around the rows. */
+        body: UiPartValue
+        /** Each row. */
+        item: UiPartValue
+        /** The icon at the start of an item. */
+        icon: UiPartValue
+        /** An item's text. */
+        itemLabel: UiPartValue
+        /** An item's `shortcut` text. */
+        shortcut: UiPartValue
+        /** A group's box, around its label and rows. */
+        group: UiPartValue
+        /** A group's label. */
+        groupLabel: UiPartValue
+        /** The line between items. */
+        separator: UiPartValue
+        /** The check on a checked item. */
+        check: UiPartValue
+        /** The line shown when `items` is empty. */
+        empty: UiPartValue
         /** The chevron inside the menu trigger. */
         chevron: UiPartValue
       }>
@@ -222,8 +237,8 @@ const menuMotion = computed(() =>
 const emit = defineEmits<{
   /** Fires before the menu closes; `details` has the `reason` and a `cancel()` that keeps it open. */
   'open-change': [value: boolean, details: PopoverOpenChangeDetails]
-  /** Fires when a dropdown item is chosen. */
-  select: [item: T]
+  /** Fires when a dropdown item is chosen; `details.trigger` is the dropdown's button. */
+  select: [item: T, details: MenuSelectDetails]
   /** Fires when `open` changes (`v-model:open`). */
   'update:open': [value: boolean]
 }>()
@@ -269,6 +284,25 @@ const themedUi = useThemedUi(
   () => props.ui,
 )
 // Theme override, then attrs win last (see Input.vue).
+const menuUi = computed(() => {
+  const ui = themedUi()
+  return {
+    positioner: ui?.positioner,
+    panel: ui?.panel,
+    header: ui?.header,
+    footer: ui?.footer,
+    body: resolveUiPart(cx, ui?.body, 'ui-split-button-body'),
+    item: resolveUiPart(cx, ui?.item, 'ui-split-button-item'),
+    icon: resolveUiPart(cx, ui?.icon, 'ui-split-button-icon'),
+    itemLabel: resolveUiPart(cx, ui?.itemLabel, 'ui-split-button-item-label'),
+    shortcut: resolveUiPart(cx, ui?.shortcut, 'ui-split-button-shortcut'),
+    group: resolveUiPart(cx, ui?.group, 'ui-split-button-group'),
+    groupLabel: resolveUiPart(cx, ui?.groupLabel, 'ui-split-button-group-label'),
+    separator: resolveUiPart(cx, ui?.separator, 'ui-split-button-separator'),
+    check: resolveUiPart(cx, ui?.check, 'ui-split-button-check'),
+    empty: resolveUiPart(cx, ui?.empty, 'ui-split-button-empty'),
+  }
+})
 const rootSplit = computed(() => splitUiPart(themedUi()?.root))
 const rootClass = computed(() =>
   cx(

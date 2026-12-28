@@ -36,7 +36,7 @@ import { shallowRef } from 'vue'
 import { Button, Editable, Textarea } from 'vael-ui'
 
 const title = shallowRef('Double-click me')
-const note = shallowRef('Ship the roadmap by Friday.\nCheck with Ama on the budget line.')
+const note = shallowRef('Ship the roadmap by Friday.\nCheck with Alex on the budget line.')
 </script>
 
 <style scoped>

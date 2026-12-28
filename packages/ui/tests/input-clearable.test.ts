@@ -6,6 +6,7 @@ import { defineComponent, h, nextTick, ref } from 'vue'
 import Input from '../src/components/Input/Input.vue'
 import Select from '../src/components/Select/Select.vue'
 import Combobox from '../src/components/Combobox/Combobox.vue'
+import { tab } from './utils/keys'
 
 function clearableInput(initial: string, props: Record<string, unknown> = {}) {
   const model = ref(initial)
@@ -51,7 +52,7 @@ test('clearable: from the keyboard, focus goes back to the input', async () => {
   const screen = await render(Wrapper)
   const input = screen.container.querySelector<HTMLInputElement>('input')!
   input.focus()
-  await userEvent.keyboard('{Tab}')
+  await tab()
   expect(document.activeElement).toBe(screen.container.querySelector('.ui-input-clear'))
   await userEvent.keyboard('{Enter}')
   expect(model.value).toBe('')
@@ -102,3 +103,16 @@ for (const [name, comp, clearClass, empty, value] of [
     await vi.waitFor(() => expect(later.container.querySelector(clearClass)).not.toBeNull())
     expect(later.container.querySelector(clearClass)!.className).toContain('ui-clear-enter')
   })
+
+// The browser's cross sits at the field's end and empties it when pressed.
+test('clearable: a search field shows one cross, not the browser’s as well', async () => {
+  const { Wrapper, model } = clearableInput('milk', { type: 'search' })
+  const screen = await render(Wrapper, { global: { stubs: { transition: false } } })
+  const input = screen.container.querySelector('input')!
+  const cross = screen.container.querySelector('.ui-input-clear')!
+  await Promise.all(cross.getAnimations({ subtree: true }).map((run) => run.finished))
+  const box = input.getBoundingClientRect()
+  for (const inset of [10, 14])
+    await userEvent.click(input, { position: { x: box.width - inset, y: box.height / 2 } })
+  expect(model.value).toBe('milk')
+})

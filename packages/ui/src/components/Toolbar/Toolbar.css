@@ -76,6 +76,12 @@
     margin-block: 0.25rem;
   }
 
+  /* A line's `block-size: 100%` is nothing in a row as tall as its buttons. */
+  .ui-toolbar-group > .ui-separator--vertical {
+    block-size: 1.25rem;
+    margin-inline: 0.25rem;
+  }
+
   /* Ghost and text buttons' hover and focus fill is the sliding .ui-indicator behind them. */
   .ui-toolbar
     .ui-button:is(.ui-button--ghost, .ui-button--text):is(:hover, :focus-visible):not(

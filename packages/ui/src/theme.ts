@@ -107,6 +107,16 @@ interface UiThemeBase {
       header: UiPartValue
       footer: UiPartValue
       chevron: UiPartValue
+      body: UiPartValue
+      item: UiPartValue
+      icon: UiPartValue
+      itemLabel: UiPartValue
+      shortcut: UiPartValue
+      group: UiPartValue
+      groupLabel: UiPartValue
+      separator: UiPartValue
+      check: UiPartValue
+      empty: UiPartValue
     }>
   }
   loader?: { ui?: Partial<{ root: UiPartValue }> }
@@ -137,6 +147,7 @@ interface UiThemeBase {
   }
   dialog?: {
     ui?: Partial<{
+      root: UiPartValue
       overlay: UiPartValue
       panel: UiPartValue
       header: UiPartValue
@@ -151,6 +162,7 @@ interface UiThemeBase {
   /** A Drawer's parts: Dialog's, styled apart from `theme.dialog` (which reaches drawers too). */
   drawer?: {
     ui?: Partial<{
+      root: UiPartValue
       overlay: UiPartValue
       panel: UiPartValue
       header: UiPartValue
@@ -177,6 +189,7 @@ interface UiThemeBase {
       band: UiPartValue
       tooltip: UiPartValue
       legend: UiPartValue
+      legendItem: UiPartValue
     }>
   }
   progress?: {
@@ -186,6 +199,10 @@ interface UiThemeBase {
       fill: UiPartValue
       legend: UiPartValue
       legendItem: UiPartValue
+      center: UiPartValue
+      swatch: UiPartValue
+      legendLabel: UiPartValue
+      legendValue: UiPartValue
     }>
   }
   message?: {
@@ -209,6 +226,7 @@ interface UiThemeBase {
       append: UiPartValue
       description: UiPartValue
       error: UiPartValue
+      required: UiPartValue
     }>
   }
   input?: {
@@ -218,6 +236,7 @@ interface UiThemeBase {
       start: UiPartValue
       end: UiPartValue
       clear: UiPartValue
+      display: UiPartValue
     }>
   }
   inputNumber?: {
@@ -226,6 +245,8 @@ interface UiThemeBase {
       input: UiPartValue
       increment: UiPartValue
       decrement: UiPartValue
+      steppers: UiPartValue
+      display: UiPartValue
     }>
   }
   editable?: {
@@ -245,6 +266,11 @@ interface UiThemeBase {
       value: UiPartValue
       presets: UiPartValue
       preset: UiPartValue
+      area: UiPartValue
+      areaThumb: UiPartValue
+      hue: UiPartValue
+      row: UiPartValue
+      eyedropper: UiPartValue
     }>
   }
   otpInput?: {
@@ -253,6 +279,7 @@ interface UiThemeBase {
       input: UiPartValue
       cells: UiPartValue
       cell: UiPartValue
+      ring: UiPartValue
       separator: UiPartValue
     }>
   }
@@ -266,6 +293,7 @@ interface UiThemeBase {
       hintList: UiPartValue
       hintItem: UiPartValue
       hintIcon: UiPartValue
+      display: UiPartValue
     }>
   }
   textarea?: {
@@ -276,13 +304,26 @@ interface UiThemeBase {
       end: UiPartValue
       bottomStart: UiPartValue
       bottomEnd: UiPartValue
+      display: UiPartValue
     }>
   }
   checkbox?: {
-    ui?: Partial<{ root: UiPartValue; box: UiPartValue; check: UiPartValue; label: UiPartValue }>
+    ui?: Partial<{
+      root: UiPartValue
+      box: UiPartValue
+      check: UiPartValue
+      label: UiPartValue
+      input: UiPartValue
+    }>
   }
   switch?: {
-    ui?: Partial<{ root: UiPartValue; track: UiPartValue; thumb: UiPartValue; label: UiPartValue }>
+    ui?: Partial<{
+      root: UiPartValue
+      track: UiPartValue
+      thumb: UiPartValue
+      label: UiPartValue
+      input: UiPartValue
+    }>
   }
   radioGroup?: { ui?: Partial<{ root: UiPartValue }> }
   radio?: {
@@ -294,6 +335,7 @@ interface UiThemeBase {
       text: UiPartValue
       label: UiPartValue
       description: UiPartValue
+      input: UiPartValue
     }>
   }
   selectButton?: {
@@ -318,7 +360,12 @@ interface UiThemeBase {
   }
   breadcrumbSeparator?: { ui?: Partial<{ root: UiPartValue; icon: UiPartValue }> }
   toolbar?: {
-    ui?: Partial<{ root: UiPartValue; group: UiPartValue; overflowTrigger: UiPartValue }>
+    ui?: Partial<{
+      root: UiPartValue
+      group: UiPartValue
+      overflowTrigger: UiPartValue
+      indicator: UiPartValue
+    }>
   }
   accordion?: { ui?: Partial<{ root: UiPartValue }> }
   accordionItem?: {
@@ -326,6 +373,7 @@ interface UiThemeBase {
       item: UiPartValue
       header: UiPartValue
       trigger: UiPartValue
+      title: UiPartValue
       panel: UiPartValue
       body: UiPartValue
       chevron: UiPartValue
@@ -336,6 +384,7 @@ interface UiThemeBase {
   }
   bottomSheet?: {
     ui?: Partial<{
+      root: UiPartValue
       overlay: UiPartValue
       panel: UiPartValue
       handleZone: UiPartValue
@@ -354,6 +403,7 @@ interface UiThemeBase {
       bubble: UiPartValue
       label: UiPartValue
       arrow: UiPartValue
+      track: UiPartValue
     }>
   }
   popover?: { ui?: Partial<{ positioner: UiPartValue; panel: UiPartValue; body: UiPartValue }> }
@@ -363,11 +413,17 @@ interface UiThemeBase {
       panel: UiPartValue
       header: UiPartValue
       footer: UiPartValue
+      body: UiPartValue
       item: UiPartValue
       icon: UiPartValue
       chevron: UiPartValue
+      shortcut: UiPartValue
       group: UiPartValue
       groupLabel: UiPartValue
+      separator: UiPartValue
+      check: UiPartValue
+      empty: UiPartValue
+      itemLabel: UiPartValue
     }>
   }
   menuList?: {
@@ -377,6 +433,8 @@ interface UiThemeBase {
       separator: UiPartValue
       icon: UiPartValue
       indicator: UiPartValue
+      shortcut: UiPartValue
+      itemLabel: UiPartValue
     }>
   }
   tooltip?: { ui?: Partial<{ positioner: UiPartValue; panel: UiPartValue }> }
@@ -387,6 +445,7 @@ interface UiThemeBase {
       track: UiPartValue
       fill: UiPartValue
       indicator: UiPartValue
+      face: UiPartValue
     }>
   }
   dial?: {
@@ -397,6 +456,7 @@ interface UiThemeBase {
       fill: UiPartValue
       ticks: UiPartValue
       face: UiPartValue
+      value: UiPartValue
     }>
   }
   cascadeSelect?: {
@@ -413,6 +473,13 @@ interface UiThemeBase {
       clear: UiPartValue
       chevron: UiPartValue
       filterIcon: UiPartValue
+      control: UiPartValue
+      placeholder: UiPartValue
+      chips: UiPartValue
+      path: UiPartValue
+      option: UiPartValue
+      optionLabel: UiPartValue
+      empty: UiPartValue
     }>
   }
   select?: {
@@ -429,11 +496,15 @@ interface UiThemeBase {
       groupLabel: UiPartValue
       empty: UiPartValue
       footer: UiPartValue
+      optionLabel: UiPartValue
       start: UiPartValue
       end: UiPartValue
       clear: UiPartValue
       chevron: UiPartValue
       filterIcon: UiPartValue
+      control: UiPartValue
+      placeholder: UiPartValue
+      chips: UiPartValue
     }>
   }
   combobox?: {
@@ -449,9 +520,12 @@ interface UiThemeBase {
       groupLabel: UiPartValue
       empty: UiPartValue
       footer: UiPartValue
+      optionLabel: UiPartValue
       clear: UiPartValue
       chevron: UiPartValue
       createIcon: UiPartValue
+      chips: UiPartValue
+      display: UiPartValue
     }>
   }
   slider?: {
@@ -466,6 +540,9 @@ interface UiThemeBase {
       list: UiPartValue
       item: UiPartValue
       remove: UiPartValue
+      text: UiPartValue
+      itemName: UiPartValue
+      itemSize: UiPartValue
     }>
   }
   pagination?: {
@@ -489,12 +566,14 @@ interface UiThemeBase {
       filter: UiPartValue
       list: UiPartValue
       node: UiPartValue
+      line: UiPartValue
       empty: UiPartValue
       footer: UiPartValue
       start: UiPartValue
       end: UiPartValue
       clear: UiPartValue
       chevron: UiPartValue
+      control: UiPartValue
     }>
   }
   tree?: {
@@ -507,10 +586,11 @@ interface UiThemeBase {
       empty: UiPartValue
       chevron: UiPartValue
       label: UiPartValue
+      line: UiPartValue
       filterIcon: UiPartValue
     }>
   }
-  dock?: { ui?: Partial<{ root: UiPartValue; item: UiPartValue }> }
+  dock?: { ui?: Partial<{ root: UiPartValue; item: UiPartValue; badge: UiPartValue }> }
   calendar?: {
     ui?: Partial<{
       root: UiPartValue
@@ -521,6 +601,9 @@ interface UiThemeBase {
       weekday: UiPartValue
       grid: UiPartValue
       cell: UiPartValue
+      weekNumber: UiPartValue
+      monthCell: UiPartValue
+      yearCell: UiPartValue
     }>
   }
   datePicker?: {
@@ -537,8 +620,14 @@ interface UiThemeBase {
       grid: UiPartValue
       cell: UiPartValue
       time: UiPartValue
+      timeField: UiPartValue
+      ampm: UiPartValue
       footer: UiPartValue
       icon: UiPartValue
+      weekNumber: UiPartValue
+      monthCell: UiPartValue
+      yearCell: UiPartValue
+      display: UiPartValue
     }>
   }
   /** Forwarded straight into the wrapped `<Menu>`'s own `ui` prop — same positioner/panel keys, themeable separately from plain `theme.menu`. */
@@ -548,6 +637,17 @@ interface UiThemeBase {
       panel: UiPartValue
       header: UiPartValue
       footer: UiPartValue
+      body: UiPartValue
+      item: UiPartValue
+      icon: UiPartValue
+      itemLabel: UiPartValue
+      shortcut: UiPartValue
+      chevron: UiPartValue
+      group: UiPartValue
+      groupLabel: UiPartValue
+      separator: UiPartValue
+      check: UiPartValue
+      empty: UiPartValue
     }>
   }
   speedDial?: {
@@ -564,6 +664,7 @@ interface UiThemeBase {
   commandPalette?: {
     ui?: Partial<{
       panel: UiPartValue
+      body: UiPartValue
       input: UiPartValue
       list: UiPartValue
       groupLabel: UiPartValue
@@ -571,10 +672,25 @@ interface UiThemeBase {
       empty: UiPartValue
       footer: UiPartValue
       icon: UiPartValue
+      itemLabel: UiPartValue
+      itemDescription: UiPartValue
+      itemShortcut: UiPartValue
     }>
   }
   tour?: {
-    ui?: Partial<{ spotlight: UiPartValue; positioner: UiPartValue; panel: UiPartValue }>
+    ui?: Partial<{
+      spotlight: UiPartValue
+      positioner: UiPartValue
+      panel: UiPartValue
+      header: UiPartValue
+      title: UiPartValue
+      description: UiPartValue
+      progress: UiPartValue
+      actions: UiPartValue
+      back: UiPartValue
+      skip: UiPartValue
+      next: UiPartValue
+    }>
   }
   sortable?: {
     ui?: Partial<{
@@ -584,7 +700,7 @@ interface UiThemeBase {
       content: UiPartValue
     }>
   }
-  rating?: { ui?: Partial<{ root: UiPartValue; item: UiPartValue }> }
+  rating?: { ui?: Partial<{ root: UiPartValue; item: UiPartValue; icon: UiPartValue }> }
   timeline?: {
     ui?: Partial<{
       root: UiPartValue
@@ -593,6 +709,7 @@ interface UiThemeBase {
       marker: UiPartValue
       connector: UiPartValue
       content: UiPartValue
+      dot: UiPartValue
     }>
   }
   toaster?: {
@@ -614,6 +731,8 @@ interface UiThemeBase {
       table: UiPartValue
       thead: UiPartValue
       th: UiPartValue
+      thInner: UiPartValue
+      thLabel: UiPartValue
       sortButton: UiPartValue
       sortChevron: UiPartValue
       grip: UiPartValue
@@ -625,6 +744,7 @@ interface UiThemeBase {
       expansionContent: UiPartValue
       expandChevron: UiPartValue
       footer: UiPartValue
+      headScroll: UiPartValue
     }>
   }
 }

@@ -2,6 +2,7 @@
 // which is drawn only once it opens. The panel waits for it, so it never comes in empty.
 import { shallowRef } from 'vue'
 import type { ShallowRef } from 'vue'
+import { loading as counted } from '../motion/styleKey'
 
 /** @internal */
 export interface LazyComponent<T> {
@@ -31,7 +32,8 @@ export function lazyComponent<T>(name: string, create: () => T): LazyComponent<T
   const ready = shallowRef(!!component.__asyncResolved)
   let loading: Promise<void> | undefined
   const done = () => void (ready.value = true)
-  const load = () => (loading ??= component.__asyncLoader().then(done, done))
+  // Counted, so `settled()` in a test waits for a first open too.
+  const load = () => (loading ??= counted(component.__asyncLoader()).then(done, done))
   const part = { component, ready, load }
   parts.set(name, part as LazyComponent<unknown>)
   return part

@@ -8,6 +8,8 @@ import Tree from '../src/components/Tree/Tree.vue'
 import { findTreeNode, findTreeParent, removeTreeNode } from '../src/components/Tree/Tree.vue'
 import type { TreeNode } from '../src/components/Tree/Tree.vue'
 import { catchAnimations, runsOn } from './utils/startedAnimations'
+// Safari's controls take a layer only while hovered or pressed.
+import { WEBKIT } from '../src/composables/dom'
 
 beforeAll(catchAnimations)
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -103,7 +105,9 @@ test('a small tree keeps each row checkbox on its own press layer', async () => 
   const root = screen.container.querySelector<HTMLElement>('.ui-tree-root')!
   expect(root.dataset.rows).toBeUndefined()
   const box = root.querySelector<HTMLElement>('.ui-checkbox-box')!
-  await vi.waitFor(() => expect(getComputedStyle(box).willChange).toBe('transform'))
+  await vi.waitFor(() =>
+    expect(getComputedStyle(box).willChange).toBe(WEBKIT ? 'auto' : 'transform'),
+  )
 })
 
 test('checkbox mode: checking a leaf adds its value to the array', async () => {
@@ -736,4 +740,69 @@ test('v-model:node resolves a starting value and follows new items', async () =>
   items.value = [{ label: 'Green apple', value: 'apple' }]
   await vi.waitFor(() => expect((nodes.at(-1) as TreeNode).label).toBe('Green apple'))
   screen.unmount()
+})
+
+test('v-model:expanded: the model opens folders, and a click or expandAll writes it back', async () => {
+  const open = ref<(string | number)[]>(['veg'])
+  const items: TreeNode[] = [
+    { value: 'fruit', label: 'Fruits', children: [{ value: 'apple', label: 'Apple' }] },
+    { value: 'veg', label: 'Vegetables', children: [{ value: 'carrot', label: 'Carrot' }] },
+  ]
+  const tree = ref<{ expandAll: () => void; collapseAll: () => void }>()
+  await render({
+    render: () =>
+      h(Tree as never, {
+        ref: tree,
+        items,
+        'aria-label': 'Food',
+        motion: false,
+        expanded: open.value,
+        'onUpdate:expanded': (value: (string | number)[]) => (open.value = value),
+      }),
+  })
+  await vi.waitFor(() => expect(rowByLabel('Carrot')).toBeDefined())
+  expect(rowByLabel('Apple')).toBeUndefined()
+
+  await userEvent.click(rowByLabel('Fruits')!.querySelector('.ui-tree-chevron')!)
+  await vi.waitFor(() => expect(rowByLabel('Apple')).toBeDefined())
+  expect([...open.value].sort()).toEqual(['fruit', 'veg'])
+
+  open.value = []
+  await vi.waitFor(() => expect(rowByLabel('Carrot')).toBeUndefined())
+  expect(rowByLabel('Apple')).toBeUndefined()
+
+  tree.value!.expandAll()
+  await vi.waitFor(() => expect([...open.value].sort()).toEqual(['fruit', 'veg']))
+})
+
+test('selection-mode="none": nothing is selected, and a folder opens by click or Enter', async () => {
+  const onChange = vi.fn()
+  const onSelect = vi.fn()
+  await render(Tree, {
+    props: {
+      items: [{ label: 'Docs', value: 'docs', children: [{ label: 'Read me', value: 'readme' }] }],
+      selectionMode: 'none',
+      // A click still toggles once, not twice.
+      expandOnRowClick: true,
+      modelValue: 'docs',
+      filterable: false,
+      onChange,
+      onSelect,
+    },
+  })
+  const docs = rowByLabel('Docs')!
+  expect(docs.hasAttribute('aria-selected')).toBe(false)
+  expect(docs.classList.contains('ui-tree-row--selected')).toBe(false)
+  await userEvent.click(docs)
+  await vi.waitFor(() => expect(rowByLabel('Read me')).toBeDefined())
+  const leaf = rowByLabel('Read me')!
+  expect(getComputedStyle(leaf).cursor).toBe('default')
+  expect(getComputedStyle(docs).cursor).toBe('pointer')
+  await userEvent.click(leaf)
+  docs.focus()
+  await userEvent.keyboard('{Enter}')
+  await vi.waitFor(() => expect(docs.getAttribute('aria-expanded')).toBe('false'))
+  expect(document.querySelector('[role="tree"]')!.hasAttribute('aria-multiselectable')).toBe(false)
+  expect(onChange).not.toHaveBeenCalled()
+  expect(onSelect).not.toHaveBeenCalled()
 })

@@ -29,6 +29,21 @@
   .ui-swipe-reveal-actions[data-shut] {
     opacity: 0;
   }
+  /* Cut off where the row is, so the row needs no fill of its own to cover it and keeps the
+     host's look as it slides. Over the scale, because the cut is scaled with the panel. */
+  .ui-swipe-reveal-actions {
+    --ui-swipe-reveal-cut: calc(
+      100% - 100% * var(--ui-swipe-reveal-progress, 1) / var(--ui-swipe-reveal-scale, 1)
+    );
+  }
+  .ui-swipe-reveal-actions[data-side='trailing'],
+  .ui-swipe-reveal-actions[data-side='leading']:dir(rtl) {
+    clip-path: inset(0 0 0 var(--ui-swipe-reveal-cut));
+  }
+  .ui-swipe-reveal-actions[data-side='leading'],
+  .ui-swipe-reveal-actions[data-side='trailing']:dir(rtl) {
+    clip-path: inset(0 var(--ui-swipe-reveal-cut) 0 0);
+  }
   .ui-swipe-reveal-actions[data-side='trailing'] {
     inset-inline-end: 0;
     border-start-start-radius: 0;
@@ -44,10 +59,11 @@
      row is on screen; --ui-swipe-reveal-scale-from is the closed-state scale, settling to 1.
      Progress is published on the actions elements regardless, for driving your own effects. */
   .ui-swipe-reveal[data-reveal-scale] .ui-swipe-reveal-actions {
-    scale: calc(
+    --ui-swipe-reveal-scale: calc(
       var(--ui-swipe-reveal-scale-from, 0.94) + (1 - var(--ui-swipe-reveal-scale-from, 0.94)) *
         var(--ui-swipe-reveal-progress, 1)
     );
+    scale: var(--ui-swipe-reveal-scale);
   }
   .ui-swipe-reveal[data-reveal-scale] .ui-swipe-reveal-actions[data-side='trailing'] {
     transform-origin: right center;
@@ -67,22 +83,18 @@
     touch-action: pan-y;
     cursor: grab;
   }
-  /* Opaque only while moved, to cover the actions; at rest the host's hover or selection shows. */
-  .ui-swipe-reveal[data-revealed] > .ui-swipe-reveal-content {
-    background: var(--ui-surface);
-  }
   .ui-swipe-reveal[data-dragging] .ui-swipe-reveal-content {
     cursor: grabbing;
     user-select: none;
     -webkit-user-select: none;
   }
   .ui-swipe-reveal[data-reveal-scale][data-motion='off'] .ui-swipe-reveal-actions {
-    scale: 1;
+    --ui-swipe-reveal-scale: 1;
   }
 
   @media (prefers-reduced-motion: reduce) {
     .ui-swipe-reveal[data-reveal-scale] .ui-swipe-reveal-actions {
-      scale: 1;
+      --ui-swipe-reveal-scale: 1;
     }
   }
 }

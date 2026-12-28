@@ -320,6 +320,7 @@ watch(checked, (isChecked) => {
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import componentMeta from '../../generated/component-meta.json'
 import CodeBlock from '../../components/CodeBlock.vue'
@@ -329,6 +330,7 @@ import type { ComponentMetaEntry } from '../../types'
 
 const { t } = useI18n()
 useHead({ title: () => t('animation.title') })
+usePageDescription(() => t('animation.intro'))
 
 useBreadcrumbSchema(() => [
   { name: 'Home', url: 'https://vael-ui.dev/' },

@@ -1,10 +1,12 @@
 <template>
   <component :is="'style'" v-if="safeThemeCss" :data-ui-style="scopeId" :innerHTML="safeThemeCss" />
   <svg v-if="filters.length" width="0" height="0" aria-hidden="true" style="position: absolute">
+    <!-- sRGB, like CSS `blur()`: SVG's own default is linear, which shifts dark colours. -->
     <filter
       v-for="f in filters"
       :id="f.id"
       :key="f.id"
+      color-interpolation-filters="sRGB"
       x="-50%"
       y="-50%"
       width="200%"
@@ -60,7 +62,9 @@ import { defaultsKey, validLocale } from '../../config'
 import type { UiDefaults } from '../../config'
 import type { LoaderSource } from '../../composables/loaderType'
 import type { IndicatorMode } from '../../composables/useTabIndicator'
-import { springOf, springTokens } from '../../motion/springEasing'
+import { smoothSprings } from '../../motion/smooth'
+import { springOf } from '../../motion/springEasing'
+import { springTokens } from '../../motion/springTokens'
 import type { MotionOptions } from '../../motion/springEasing'
 import {
   isMotionStyle,
@@ -68,12 +72,13 @@ import {
   motionStyleKey,
   useMotionStyle,
 } from '../../motion/context'
-import { holdMotionStyle } from '../../motion/styleHolder'
+import { holdMotionStyle } from '../../motion/holdStyle'
 import { useRootScope } from '../../composables/ownerScope'
 import { holdColorFades, holdColorFadesOnSystemSwitch } from '../../composables/colorFades'
 import { watchRendered } from '../../composables/watchRendered'
 import type { MotionStyle } from '../../motion/types'
 import type { HapticOptions } from '../../composables/useHaptic'
+import { loadHaptics } from '../../composables/componentHaptic'
 
 const props = withDefaults(
   defineProps<
@@ -92,6 +97,9 @@ const props = withDefaults(
       classMerge?: ClassMerger
       /** Auto-derives colors and applies radius and component font size. Injects a scoped `<style>` tag. */
       theme?: UiTheme
+      /** Writes the theme on `:root` instead of around the content, so `html`, `body` and anything
+       * outside it read the same tokens, in light and dark. For the one provider at the app's root. @default false */
+      global?: boolean
       /** Shows everything inside in one scheme, whatever the page's: the library's colours, the
        * theme's `dark` values and its parts' dark styles, panels that open from inside included.
        * Wins over the theme's own `colorScheme`; `'system'` or unset follows that, else the page.
@@ -203,6 +211,12 @@ const defaults = computed<UiDefaults>(() => {
   return { ...parentDefaults?.value, ...own }
 })
 provide(defaultsKey, defaults)
+// Haptics turned on here: the player loads now, so a component's first tick isn't late.
+watch(
+  () => props.haptics,
+  (haptics) => haptics && typeof window !== 'undefined' && void loadHaptics(),
+  { immediate: true },
+)
 // Motion reads its own key, so it depends on nothing outside motion/.
 provide(motionSettingsKey, defaults)
 
@@ -214,6 +228,8 @@ provide(motionSettingsKey, defaults)
 const scopeId = useId()
 // One word of a list: an overlay teleported out carries every provider's scope around it.
 const scopeSelector = `[data-ui-theme~='${scopeId}']`
+// Where the rules go: around the content, or the whole page with `global`.
+const ruleScope = () => (props.global ? ':root' : scopeSelector)
 // Motion off zeroes the duration tokens. Teleported overlays carry this scope too.
 const DURATION_TOKENS = [
   'drawer',
@@ -234,10 +250,12 @@ const DURATION_TOKENS = [
   'spring',
 ]
 // The spring's tokens land after the theme and before motion-off, which zeroes durations last.
+// Safari: the drawers and toasts on it, too.
+watchEffect(() => spring.value && void smoothSprings()?.catch(() => {}))
 const springCss = computed(() => {
   if (!spring.value) return ''
   const tokens = Object.entries(springTokens(spring.value))
-  return `${scopeSelector} { ${tokens.map(([name, value]) => `${name}: ${value};`).join(' ')} }`
+  return `${ruleScope()} { ${tokens.map(([name, value]) => `${name}: ${value};`).join(' ')} }`
 })
 // Colours, dark mode and component parts are their own chunk, fetched when a theme first asks.
 const needsParts = computed(() => needsExtras(props.theme))
@@ -266,8 +284,8 @@ const safeTheme = computed(() => {
 })
 const themeCss = computed(() => {
   const theme = [
-    safeTheme.value ? generateThemeCss(safeTheme.value, scopeSelector) : '',
-    safeTheme.value && parts.value ? parts.value.extrasCss(safeTheme.value, scopeSelector) : '',
+    safeTheme.value ? generateThemeCss(safeTheme.value, ruleScope()) : '',
+    safeTheme.value && parts.value ? parts.value.extrasCss(safeTheme.value, ruleScope()) : '',
     springCss.value,
   ]
     .filter(Boolean)
@@ -275,8 +293,9 @@ const themeCss = computed(() => {
   if (defaults.value.motion !== false) return theme
   const zero = DURATION_TOKENS.map((name) => `--ui-duration-${name}: 0s;`).join(' ')
   // A server first paint with a timing of its own stays still too.
-  const still = `${scopeSelector} [data-ui-appear], [data-ui-appear]${scopeSelector} { animation: none !important; }`
-  return `${theme}\n${scopeSelector} { ${zero} }\n${still}`
+  const scope = ruleScope()
+  const still = `${scope} [data-ui-appear], [data-ui-appear]${scope} { animation: none !important; }`
+  return `${theme}\n${scope} { ${zero} }\n${still}`
 })
 // A theme with only a part hook writes no CSS, and still needs its scope to find the elements.
 // Yours, else the theme's own (one drawn for one scheme), else the page's.
@@ -291,7 +310,7 @@ const ownScope = computed(() => (scheme.value ? `${scopeId} ${scheme.value}` : s
 watchEffect(
   (onCleanup) => {
     if (props.theme && parts.value)
-      onCleanup(parts.value.watchParts(props.theme as Record<string, unknown>, scopeSelector))
+      onCleanup(parts.value.watchParts(props.theme as Record<string, unknown>, ruleScope()))
   },
   { flush: 'post' },
 )

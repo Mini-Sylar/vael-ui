@@ -72,6 +72,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { SelectButton } from 'vael-ui'
@@ -82,6 +83,7 @@ import { packageManager, packageManagers } from '../../preferences'
 
 const { t } = useI18n()
 useHead({ title: () => t('skill.title') })
+usePageDescription(() => t('skill.intro'))
 
 useBreadcrumbSchema(() => [
   { name: 'Home', url: 'https://vael-ui.dev/' },

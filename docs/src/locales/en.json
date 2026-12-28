@@ -1,5 +1,6 @@
 {
   "nav": {
+    "skip": "Skip to content",
     "gettingStarted": "Getting started",
     "guides": "Guides",
     "motionSystem": "Motion system",
@@ -143,7 +144,7 @@
       "wheelLabel": "Spin the wheel",
       "boardLabel": "Rows that reorder",
       "chartsTitle": "Charts from one object",
-      "chartsBody": "Pass a type, the rows, and the keys for x and y. All 27 chart types use the theme’s colours, tooltips, arrow keys and motion.",
+      "chartsBody": "Pass a type, the rows, and the keys for x and y. All 28 chart types use the theme’s colours, tooltips, arrow keys and motion.",
       "chartsLink": "See the charts",
       "composablesTitle": "Dialogs and toasts from one call",
       "composablesBody": "Call these from any function, with nothing added to the template. Press one.",
@@ -227,8 +228,8 @@
     "darkModeSection": "One section can have a scheme of its own: <code>useColorScheme({'{'} local: true {'}'})</code> switches it the same way, reveal and saving included, and its <code>mode</code> goes to that section’s <code>&lt;ConfigProvider :color-scheme=\"mode\"&gt;</code>. On <code>'system'</code> it follows the page.",
     "appearanceHeadIntro": "If you save the color mode or an app-wide font size in <code>localStorage</code>, put this script in your HTML <code>&lt;head&gt;</code>, before the app bundle. It restores both before the first paint. Save a CSS font size such as <code>13px</code> or <code>1rem</code> under <code>app-font-size</code>. Components inherit it unless you set a scoped <code>theme.fontSize</code>.",
     "directivesTitle": "Directives",
-    "directivesIntro": "<code>v-tooltip</code>, <code>v-scroll-mask</code>, <code>v-truncate</code> and <code>v-hover-indicator</code> aren’t registered globally by default. If you use any of them in more than one component, register them once:",
-    "directivesNote": "<code>v-tooltip</code> also needs one <code>&lt;TooltipHost /&gt;</code> mounted in your app. In a Vapor app, import both directives from <code>vael-ui/vapor</code> instead.",
+    "directivesIntro": "<code>v-tooltip</code>, <code>v-scroll-mask</code>, <code>v-truncate</code>, <code>v-hover-indicator</code> and <code>v-draggable</code> aren’t registered globally by default. If you use any of them in more than one component, register them once:",
+    "directivesNote": "<code>v-tooltip</code> also needs one <code>&lt;TooltipHost /&gt;</code> mounted in your app. In a Vapor app, import the directives from <code>vael-ui/vapor</code> instead.",
     "ssrTitle": "Server rendering",
     "ssrIntro": "Both builds render on the server and hydrate in the browser. {link} sets up everything below for you.",
     "ssrIntroLink": "The Nuxt module",
@@ -296,12 +297,12 @@
         "server": {
           "theme": "Other keys, in an app rendered on the server",
           "as": "A plain object with <code>satisfies UiTheme</code>",
-          "cost": "About 12 KB, loaded after the first paint"
+          "cost": "About 14 KB, loaded after the first paint"
         },
         "browser": {
           "theme": "Other keys, in an app rendered only in the browser",
           "as": "<code>defineTheme()</code>",
-          "cost": "About 12 KB, loaded with your app"
+          "cost": "About 14 KB, loaded with your app"
         }
       },
       "configTitle": "Put the theme on ConfigProvider",
@@ -318,7 +319,7 @@
         "colours": "Brand colours, page and surface colours, corner radius and font.",
         "darkMode": "The colours vael-ui inverts for you, and the ones you set yourself.",
         "components": "Style any component by its parts, states, variants and sizes.",
-        "gallery": "Eleven themes, each shown on every component.",
+        "gallery": "Thirteen themes, each shown on every component.",
         "builder": "Start from any gallery theme and restyle anything, down to one part of one component.",
         "reference": "The parts, states, variants and sizes of every component."
       },
@@ -361,7 +362,7 @@
       "brandTitle": "Start with your brand colour",
       "brandBody": "Set <code>primary</code> to your brand colour. Buttons, focus rings and selected items use it. vael-ui also works out its hover shade and a text colour that stays readable on it.",
       "brandOthers": "<code>danger</code>, <code>success</code>, <code>warning</code> and <code>info</code> work the same way for errors, confirmations, warnings and notices. <code>radius</code> sets how round corners are, and <code>fontSize</code> sets the base text size.",
-      "brandCost": "A theme with only these seven keys adds no JavaScript. Any other key needs about 12 KB more, loaded the first time a theme uses it. In an app that renders only in the browser, wrap that theme in <code>defineTheme()</code> so the code arrives with your app and the first paint is already themed. With server rendering you don’t need it: the theme’s styles are in the HTML.",
+      "brandCost": "A theme with only these seven keys adds no JavaScript. Any other key needs about 14 KB more, loaded the first time a theme uses it. In an app that renders only in the browser, wrap that theme in <code>defineTheme()</code> so the code arrives with your app and the first paint is already themed. With server rendering you don’t need it: the theme’s styles are in the HTML.",
       "neutralTitle": "Change the page, surface and text colours",
       "neutralBody": "Each key is a CSS variable’s name without <code>--ui-</code>, in camelCase, so <code>textMuted</code> sets <code>--ui-text-muted</code>. You can use any CSS colour: a hex value, <code>oklch()</code>, or one of your own variables with <code>var()</code>.",
       "key": "Key",
@@ -384,7 +385,7 @@
       "varsBody": "<code>vars</code> sets your own CSS variables inside the provider, so your parts and your app’s CSS can share one value. Each name starts with <code>--</code>:",
       "varsDark": "vael-ui doesn’t invert your variables in dark mode. Give each one a dark value in <code>dark.vars</code>, or build it from a key that does change, such as <code>color-mix(in oklab, var(--ui-surface) 90%, black)</code>.",
       "backgroundTitle": "Apply the page background yourself",
-      "backgroundBody": "vael-ui components don’t use <code>background</code>, so your page keeps its own colour until you apply the key. Set <code>background: var(--ui-background)</code> on an element inside the provider. The variable isn’t defined outside the provider.",
+      "backgroundBody": "vael-ui components don’t use <code>background</code>, so your page keeps its own colour until you apply the key. Set <code>background: var(--ui-background)</code> on an element inside the provider. Outside the provider, the variable exists only with <code>global</code>, which writes the theme on <code>:root</code>.",
       "boxText": "<code>text</code> and <code>textMuted</code> are for the boxes, where most components sit. If the page needs other text colours, give a component that sits right on the page its own <code>--ui-text</code> and <code>--ui-text-muted</code>. Everything inside it uses them:"
     },
     "dark": {
@@ -449,7 +450,7 @@
     },
     "gallery": {
       "title": "Theme gallery",
-      "lede": "Eleven themes, each shown as the kind of app it suits: payments, mail, a shop, an assistant, a wellness board, a phone. Every one is a single object passed to ConfigProvider. Pick one, try its app, then check every component in it.",
+      "lede": "Thirteen themes, each shown as the kind of app it suits: payments, mail, a shop, an assistant, a wellness board, a phone. Every one is a single object passed to ConfigProvider. Pick one, try its app, then check every component in it.",
       "ledeGuide": "A theme is one object passed to ConfigProvider. {link} explains every key.",
       "ledeLink": "The theming guide",
       "theme": "Theme",
@@ -688,7 +689,7 @@
     "overrideNoteLink": "Using with Tailwind",
     "cssVariablesTitle": "CSS variables",
     "cssVariablesIntro": "vael-ui’s colors, radii, shadows and default motion timings come from CSS custom properties. Override any of them in your own unlayered stylesheet:",
-    "cssVariablesThemeNote": "<code>ConfigProvider</code>’s <code>theme</code> sets <code>primary</code>, <code>danger</code>, <code>radius</code> and <code>fontSize</code>. Without <code>fontSize</code>, components follow your <code>html</code> font size, form fields included. If that’s under 16 px, call <code>preventFocusZoom()</code> once so iPhones don’t zoom into fields. Set the other tokens with CSS.",
+    "cssVariablesThemeNote": "<code>ConfigProvider</code>’s <code>theme</code> sets the main colours, <code>radius</code>, <code>panelShadow</code>, <code>fontFamily</code> and <code>fontSize</code>, and its <code>vars</code> sets any other variable. Without <code>fontSize</code>, components follow your <code>html</code> font size, form fields included. If that’s under 16 px, call <code>preventFocusZoom()</code> once so iPhones don’t zoom into fields.",
     "colorsTitle": "Colors",
     "shapeTitle": "Shape",
     "elevationTitle": "Elevation and layering",
@@ -886,7 +887,7 @@
     "Stepper": "A sequence of steps that shows progress and lets people move between them. Use it for checkouts, sign-up flows and setup wizards.",
     "Breadcrumb": "A trail of links from the top of the site down to the current page. Use it on pages deep in a hierarchy.",
     "AvatarGroup": "Several avatars stacked into one overlapping row, with a count for the ones that don’t fit. Use it to show who belongs to a team, a chat or a document.",
-    "ScrollArea": "A scroll box with slim, themed scrollbars and faded edges, in one or both directions. Use it for panels and lists that scroll inside the page."
+    "ScrollArea": "A scroll box with slim, themed scrollbars and faded edges, in one or both directions. Use it for panels and lists that scroll inside the page. Scrolling stops at its ends instead of moving the page behind it, but only while it has something to scroll."
   },
   "pageNotes": {
     "Resizable": "This site’s sidebar is built with Resizable. Drag its right edge to try it.",
@@ -958,7 +959,7 @@
     "appSetupIntro": "The module doesn’t mount the hosts. Mount the ones you use once in app.vue. {link} explains what each one does.",
     "appSetupIntroLink": "Global setup",
     "composablesIntro": "Composables such as <code>toast()</code> and <code>openDialog()</code> aren’t auto-imported. Import them from <code>'vael-ui'</code>, or from <code>'vael-ui/vapor'</code> with the Vapor variant:",
-    "directivesIntro": "The module registers <code>v-animate</code> for you, but not <code>v-tooltip</code>, <code>v-scroll-mask</code>, <code>v-truncate</code> or <code>v-hover-indicator</code>. Register those in a plugin. With the Vapor variant, import them from <code>'vael-ui/vapor'</code>:",
+    "directivesIntro": "The module registers <code>v-animate</code> for you, but not <code>v-tooltip</code>, <code>v-scroll-mask</code>, <code>v-truncate</code>, <code>v-hover-indicator</code> or <code>v-draggable</code>. Register those in a plugin. With the Vapor variant, import them from <code>'vael-ui/vapor'</code>:",
     "excludeTitle": "exclude",
     "excludeIntro": "Skip specific component names, such as to register your own <code>&lt;Button&gt;</code> under the same tag:",
     "vaporTitle": "Vapor",
@@ -1022,10 +1023,11 @@
     "useVirtualizer": "Renders only the visible rows of a long list, so the DOM stays small. Use it for your own long lists.",
     "useFieldControl": "Connects a custom form control to the nearest Field: its id, ARIA attributes, and focus and filled state. Use it when your own control sits inside a Field.",
     "useHoverIndicator": "The sliding hover and keyboard highlight behind vael-ui’s lists. Use it to give your own lists the same highlight.",
-    "useSpringValue": "Interruptible spring physics in three forms: a reactive value, an imperative spring that writes each frame without re-rendering, and the pure step function behind both. Use it for motion that can change target partway.",
+    "useSpringValue": "Interruptible spring physics in two forms: a reactive value, and an imperative spring that writes each frame without re-rendering. Use it for motion that can change target partway.",
     "useScrollProgress": "Scroll progress as a ref from 0 to 1: the page's, or an element's way through the screen. Pass it to v-animate's progress as a getter.",
     "useWheel": "A position you drag, throw, scroll or step along a line of items, resting on one: a picker drum, a carousel, a pager. Items read their distance from the resting spot as CSS variables.",
     "usePanZoom": "Pans, pinches and zooms content in a box: an image, a map, a diagram. Pan with a finger or the mouse, pinch with two fingers, double tap to zoom.",
+    "useDragToggle": "Press a toggle and drag across the others, and each takes the state the first is switching to. For chips, hours, days: the drag Checkbox and Switch do, for toggles of your own.",
     "useDragSelect": "Drag across empty space in a box to select what the band touches. Shift adds, ctrl or cmd toggles, and the band can stretch on a spring.",
     "useDrag": "A drag that decides on release: the element follows the pointer, then goes where you return on a spring that keeps the throw's speed. For card decks and swipe to dismiss.",
     "useScrollLength": "How far the page or a container can scroll, in px, as a ref. It follows the content growing or shrinking.",
@@ -1300,7 +1302,7 @@
         },
         "off": {
           "title": "Turn it off",
-          "body": "<code>:motion=\"false\"</code> on a component, or on <code>ConfigProvider</code> for everything inside, makes opening and closing instant. While motion is on, people who ask for reduced motion get the fades without the movement. Loaders keep spinning, since that tells people something is still happening."
+          "body": "<code>:motion=\"false\"</code> on a component, or on <code>ConfigProvider</code> for everything inside, makes opening and closing instant. While motion is on, people who ask for reduced motion get the fades without the movement. Loaders keep spinning, since that tells people something is still happening. For motion you run yourself, such as a canvas, <code>prefersReducedMotion(el)</code> from <code>vael-ui/motion</code> says whether to stay still."
         }
       },
       "elements": {
@@ -1334,7 +1336,7 @@
         },
         "inView": {
           "title": "While it's in view",
-          "body": "<code>states.inView</code> holds a look while the element is on screen and lets it go when it scrolls away. <code>viewport</code> sets when it counts: <code>amount</code> (<code>'some'</code>, <code>'all'</code> or 0 to 1), a <code>margin</code> around the screen, and <code>once</code> to keep it once seen. <code>when: 'visible'</code> takes the same <code>viewport</code>. Give <code>inView</code> its own <code>viewport</code> when it should count differently from <code>when: 'visible'</code>, and <code>onAfterEnter</code> and <code>onAfterLeave</code> to run your code as it turns on and off, such as marking the section you're reading."
+          "body": "<code>states.inView</code> holds a look while the element is on screen and lets it go when it scrolls away. <code>viewport</code> sets when it counts: <code>amount</code> (<code>'some'</code>, <code>'all'</code> or 0 to 1), a <code>margin</code> around the screen, and <code>once</code> to keep it once seen. <code>when: 'visible'</code> takes the same <code>viewport</code>. Give <code>inView</code> its own <code>viewport</code> when it should count differently from <code>when: 'visible'</code>, and <code>onAfterEnter</code> and <code>onAfterLeave</code> to run your code as it turns on and off, such as marking the section you're reading. In a box that scrolls, <code>root</code> measures from the box instead of the screen: <code>root: () =&gt; list</code>."
         },
         "progress": {
           "title": "Linked to scroll",
@@ -1569,7 +1571,7 @@
           "body": "A style is one object on <code>ConfigProvider</code>: <code>version: 1</code>, a <code>spring</code> for everything inside, and keys by role or by component. For each component, its own <code>motion</code> wins, then its key in the style, then its role, then its built-in look. The roles:",
           "items": [
             "<code>overlay</code>: Dialog, Drawer, BottomSheet, Popover, Menu, Tooltip, and the panels of Select, Combobox, DatePicker and TreeSelect",
-            "<code>list</code>: Toaster, Timeline, FileUpload, SpeedDial, DataTable rows, CommandPalette rows, Breadcrumb and AvatarGroup",
+            "<code>list</code>: Toaster, Timeline, FileUpload, SpeedDial, Sortable, DataTable rows, CommandPalette rows, Breadcrumb and AvatarGroup",
             "<code>press</code>: what a press and a hover do to a Button",
             "<code>reveal</code>: content that comes and goes on its own, such as a Message",
             "<code>content</code>: your elements inside a component, its <code>targets</code>"
@@ -1837,7 +1839,7 @@
         "<strong>Accessible by default.</strong> <code>attrs</code> sets <code>aria-invalid</code> and <code>aria-describedby</code>, and a failed submit focuses the first invalid field.",
         "<strong>Errors at the right moment.</strong> An error shows once a field is changed and left, not while you pass over it. Autofill and a click on a moving button are handled.",
         "<strong>Translated with your catalog.</strong> Schema errors look up keys in your own locale files and follow a locale switch without validating again.",
-        "<strong>Small.</strong> About 8 KB gzipped. Rules, the message catalog and schema limits load only when a form uses them."
+        "<strong>Small.</strong> About 10 KB gzipped. Rules, the message catalog and schema limits load only when a form uses them."
       ]
     },
     "card": {
@@ -1925,7 +1927,7 @@
         },
         "server": {
           "title": "Errors from your server",
-          "body": "Put what your server rejects on the field with <code>setErrors</code>. The error shows at once and clears when that field changes. Try <code>taken{'@'}example.com</code>."
+          "body": "Put what your server rejects on the field with <code>setErrors</code>. The error shows at once and clears when that field changes. Set while <code>onSubmit</code> runs, it also takes focus to the field. Try <code>taken{'@'}example.com</code>."
         },
         "buttons": {
           "title": "Two buttons, one form",
@@ -1992,7 +1994,7 @@
         },
         "steps": {
           "title": "Steps",
-          "body": "Each step is a group in the schema. <code>validate('account')</code> checks one group and shows only its errors. A step that isn’t on screen keeps what was typed, and the final submit checks every step."
+          "body": "Each step is a group in the schema. <code>validate('account')</code> checks one group and shows only its errors. Add <code>{'{'} focus: true {'}'}</code> and a step that isn’t valid moves focus to its first invalid field. A step that isn’t on screen keeps what was typed, and the final submit checks every step."
         },
         "unions": {
           "title": "Unions",
@@ -2068,7 +2070,7 @@
         },
         "vapor": {
           "title": "Vapor",
-          "body": "The same API works in Vapor components and in Vapor inside a VDOM app, tested in both. Vue has no Vapor server renderer yet, so server rendering is tested for VDOM only."
+          "body": "The same API works in Vapor components and in Vapor inside a VDOM app, tested in both. Server rendering is tested for VDOM only."
         }
       }
     },
@@ -2108,7 +2110,7 @@
         "errorList": "The errors that are showing, as <code>{'{'} path, message {'}'}</code>.",
         "allErrors": "Every error, shown or not.",
         "reset": "<code>reset(values?)</code>: back to the defaults, or to new ones. Nothing dirty or touched.",
-        "validateFn": "<code>validate(path?)</code>: checks the form or one group, shows its errors, and resolves to whether it’s valid.",
+        "validateFn": "<code>validate(path?, options?)</code>: checks the form or one group, shows its errors, and resolves to whether it’s valid. With <code>{'{'} focus: true {'}'}</code>, focus goes to the first invalid field.",
         "setValue": "<code>setValue(path, value)</code>, as a user edit.",
         "setValues": "<code>setValues(values)</code>, without marking anything dirty.",
         "setErrors": "<code>setErrors({'{'} path: message {'}'})</code>, such as a server’s. Each clears when its field changes.",
@@ -2176,6 +2178,7 @@
       "actions": "Save what people change on a screen, with a toast that offers Undo.",
       "components": "Let the model place your own components on screens.",
       "chat": "Show screens in a chat: older ones folded, any one expandable to full screen.",
+      "charts": "Ask for a chart or a schedule and the model draws it.",
       "api": "Every option of defineCatalog and AgentScreen.",
       "how": "What vael-agent checks, how it renders a component and what it leaves out."
     },
@@ -2465,6 +2468,13 @@
     "tourTitle": "The guide",
     "card": {
       "types": "Columns, groups, stacks, bars across, lines, areas, pies and donuts.",
+      "points": "Scatter plots, bubbles, heatmaps and hexbins.",
+      "distributions": "Histograms, box plots, violins, ridgelines and density.",
+      "ranges": "Waterfalls, candlesticks, ranges and the gap between two series.",
+      "radial": "Radars, radial bars, roses and gauges.",
+      "hierarchies": "Treemaps, sunbursts, waffles and funnels.",
+      "flows": "Sankeys, networks and maps.",
+      "interaction": "Clicks on a mark, and a chart linked to a list.",
       "data": "Rows, series names and colours, and formatting values.",
       "tooltip": "The default tooltip, your own content, and the keyboard.",
       "style": "Brand colour, series colours, parts and the theme.",
@@ -2652,11 +2662,11 @@
         },
         "reference": {
           "title": "Reference lines",
-          "body": "<code>referenceLines</code> draws a dashed line at each value that matters, named at its end: <code>{'{'} y: 50, label: 'Target' {'}'}</code> crosses the plot at a value, and <code>{'{'} x: 'Thu', label: 'Today' {'}'}</code> stands at a category, a number or a <code>Date</code>. Give one a <code>color</code> like a series. They never take hover or the arrow keys. To dash a whole series instead, select its key: <code>.ui-chart-line[data-series='forecast']</code>."
+          "body": "<code>referenceLines</code> draws a dashed line at each value that matters, named at its end: <code>{'{'} y: 50, label: 'Target' {'}'}</code> crosses the plot at a value, and <code>{'{'} x: 'Thu', label: 'Today' {'}'}</code> stands at a category, a number or a <code>Date</code>. Give one a <code>color</code> like a series. They never take hover or the arrow keys. To dash a whole series instead, give it a <code>ui</code>: <code>{'{'} key: 'forecast', ui: {'{'} line: {'{'} style: {'{'} strokeDasharray: '4 4' {'}'} {'}'} {'}'} {'}'}</code>."
         },
         "chrome": {
           "title": "Legend and grid",
-          "body": "The legend shows once there is more than one series, and grid lines mark each value tick. Turn either off with <code>legend: false</code> or <code>grid: false</code>."
+          "body": "The legend shows once there is more than one series, and grid lines mark each value tick. Turn either off with <code>legend: false</code> or <code>grid: false</code>. <code>axes: false</code> drops the axis labels too, for a sparkline; <code>'x'</code> or <code>'y'</code> keeps one."
         }
       },
       "tooltip": {
@@ -2723,7 +2733,7 @@
         },
         "parts": {
           "title": "Parts",
-          "body": "The <code>ui</code> prop adds classes or styles to each part: <code>root</code>, <code>plot</code>, <code>grid</code>, <code>bar</code>, <code>line</code>, <code>area</code> (areas and pie slices), <code>dot</code>, <code>tick</code>, <code>label</code>, <code>band</code>, <code>tooltip</code> and <code>legend</code>."
+          "body": "The <code>ui</code> prop adds classes or styles to each part: <code>root</code>, <code>plot</code>, <code>grid</code>, <code>bar</code>, <code>line</code>, <code>area</code> (areas and pie slices), <code>dot</code>, <code>tick</code>, <code>label</code>, <code>band</code>, <code>tooltip</code>, <code>legend</code> and <code>legendItem</code>."
         },
         "oneMark": {
           "title": "Style one mark",
@@ -2827,7 +2837,7 @@
         },
         "parts": {
           "title": "Parts",
-          "body": "<code>root</code>, <code>plot</code>, <code>grid</code>, <code>bar</code>, <code>line</code>, <code>area</code> (areas and pie slices), <code>dot</code>, <code>tick</code>, <code>label</code>, <code>band</code> (the hover highlight), <code>tooltip</code> and <code>legend</code>."
+          "body": "<code>root</code>, <code>plot</code>, <code>grid</code>, <code>bar</code>, <code>line</code>, <code>area</code> (areas and pie slices), <code>dot</code>, <code>tick</code>, <code>label</code>, <code>band</code> (the hover highlight), <code>tooltip</code>, <code>legend</code> and <code>legendItem</code>."
         },
         "vars": {
           "title": "CSS variables",

@@ -57,6 +57,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import { Chart } from 'vael-ui/chart'
 import { defineChart } from '@tanstack/charts'
@@ -72,6 +73,7 @@ import { useBreadcrumbSchema } from '../../composables/useBreadcrumbSchema'
 
 const { t, tm, rt } = useI18n()
 useHead({ title: () => t('chartDocs.title') })
+usePageDescription(() => t('chartDocs.lede'))
 useBreadcrumbSchema(() => [
   { name: 'Home', url: 'https://vael-ui.dev/' },
   { name: t('chartDocs.title'), url: 'https://vael-ui.dev/charts' },

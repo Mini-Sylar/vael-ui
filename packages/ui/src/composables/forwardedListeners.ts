@@ -7,6 +7,7 @@ import {
   watchEffect,
 } from 'vue'
 import type { ComputedRef } from 'vue'
+import { perRender } from './perRender'
 
 // A control calls a consumer's listener from its own handler for the same event instead of
 // spreading it onto the element: Vapor re-binds spread listeners whenever another binding on that
@@ -41,7 +42,7 @@ export function useControlAttrs(
   ownListeners: readonly string[] = FOCUS_LISTENERS,
 ) {
   // One pass over the attrs for both: reading them is the cost, in Vapor most of all.
-  const split = computed(() => {
+  return perRender(() => {
     const root: Record<string, unknown> = {}
     const input: Record<string, unknown> = {}
     for (const key in attrs) {
@@ -50,10 +51,6 @@ export function useControlAttrs(
     }
     return { root, input }
   })
-  return {
-    rootAttrs: computed(() => split.value.root),
-    inputAttrs: computed(() => split.value.input),
-  }
 }
 
 /**

@@ -1,8 +1,10 @@
 // Scroll progress as a ref, from 0 to 1: the page's, or an element's way through the viewport (or a
 // scrolling container). Feed it to `v-animate`'s `progress` as a getter and the scroll never
 // re-renders your component.
-import { onScopeDispose, shallowRef, toValue, watch } from 'vue'
+import { customRef, onScopeDispose, shallowRef, toValue, watch, watchPostEffect } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
+import { noteRead } from './scrollSource'
+import type { ScrollSource } from './scrollSource'
 import { createVelocityTracker } from './velocity'
 
 type Target = MaybeRefOrGetter<Element | null | undefined>
@@ -47,6 +49,25 @@ function watchContent(root: Element, extra: Element | null | undefined, schedule
   }
 }
 
+const scrollerOf = (box: Element | null) =>
+  box ?? document.scrollingElement ?? document.documentElement
+const isRtl = (scroller: Element) => getComputedStyle(scroller).direction === 'rtl'
+/** How far it has scrolled from its start: right to left, `scrollLeft` counts down from 0. */
+const scrolledFrom = (scroller: Element, vertical: boolean) =>
+  vertical ? scroller.scrollTop : isRtl(scroller) ? -scroller.scrollLeft : scroller.scrollLeft
+
+/** `run` with `source`'s value, from once it's on the page. Any sooner there's no element to measure,
+ * and the first render would differ from the server's. */
+function onceShown<T>(source: () => T, run: (now: T) => void) {
+  const shown = shallowRef(false)
+  watchPostEffect(() => void (shown.value = true))
+  watch(
+    () => [shown.value, source()] as const,
+    ([on, now]) => on && run(now),
+    { flush: 'post' },
+  )
+}
+
 // One frame for every instance: all of them measure before any of them writes, so the page lays
 // out once however many elements follow the scroll.
 const pending = new Set<() => () => void>()
@@ -72,14 +93,36 @@ export function useScrollProgress(
   target?: Target,
   options: ScrollProgressOptions = {},
 ): Readonly<Ref<number>> {
-  const progress = shallowRef(0)
+  let at = 0
+  let range: ReturnType<ScrollSource['range']>
+  const followers = new Set<() => void>()
+  const source: ScrollSource = {
+    value: () => at,
+    range: () => range,
+    onRange(run) {
+      followers.add(run)
+      return () => followers.delete(run)
+    },
+  }
+  let changed!: () => void
+  const progress = customRef<number>((track, trigger) => {
+    changed = trigger
+    return {
+      get() {
+        track()
+        noteRead(source)
+        return at
+      },
+      set() {},
+    }
+  })
   if (typeof window === 'undefined') return progress
   const vertical = options.axis !== 'x'
 
   function measure() {
     const box = toValue(options.container) ?? null
-    const scroller = box ?? document.scrollingElement ?? document.documentElement
-    const scroll = vertical ? scroller.scrollTop : scroller.scrollLeft
+    const scroller = scrollerOf(box)
+    const scroll = scrolledFrom(scroller, vertical)
     const view = box
       ? vertical
         ? box.clientHeight
@@ -95,10 +138,16 @@ export function useScrollProgress(
       to = (vertical ? scroller.scrollHeight : scroller.scrollWidth) - view
     } else {
       const rect = el.getBoundingClientRect()
-      const origin = box ? box.getBoundingClientRect() : undefined
-      // Where the target starts, in the scroller's own coordinates.
+      const origin = box?.getBoundingClientRect()
+      // Where the target starts, from the scroller's start edge (inside its border).
+      const left = (origin?.left ?? 0) + (box?.clientLeft ?? 0)
       const start =
-        (vertical ? rect.top - (origin?.top ?? 0) : rect.left - (origin?.left ?? 0)) + scroll
+        scroll +
+        (vertical
+          ? rect.top - (origin?.top ?? 0) - (box?.clientTop ?? 0)
+          : isRtl(scroller)
+            ? left + view - rect.right
+            : rect.left - left)
       const size = vertical ? rect.height : rect.width
       const [first, last] = options.offset ?? ['start end', 'end start']
       const at = (pair: string) => {
@@ -110,12 +159,25 @@ export function useScrollProgress(
     }
     const span = to - from
     const next = span ? Math.min(1, Math.max(0, (scroll - from) / span)) : scroll >= to ? 1 : 0
-    return () => (progress.value = next)
+    const scrolls = vertical
+      ? scroller.scrollHeight > scroller.clientHeight
+      : scroller.scrollWidth > scroller.clientWidth
+    return () => {
+      const before = range
+      range = scrolls && span > 0 ? { scroller, axis: vertical ? 'y' : 'x', from, to } : undefined
+      const moved = (key: 'from' | 'to') => Math.abs((before?.[key] ?? 1e9) - (range?.[key] ?? 1e9))
+      if (before?.scroller !== range?.scroller || moved('from') > 0.1 || moved('to') > 0.1)
+        for (const run of followers) run()
+      else range = before
+      if (Object.is(at, next)) return
+      at = next
+      changed()
+    }
   }
   const schedule = () => queue(measure)
 
   let stop: (() => void) | undefined
-  watch(
+  onceShown(
     () => [toValue(target), toValue(options.container)] as const,
     ([el, box]) => {
       stop?.()
@@ -130,7 +192,6 @@ export function useScrollProgress(
       }
       measure()()
     },
-    { immediate: true, flush: 'post' },
   )
   onScopeDispose(() => {
     stop?.()
@@ -154,7 +215,7 @@ export function useScrollLength(
   function measure() {
     frame = 0
     const box = toValue(container) ?? null
-    const scroller = box ?? document.scrollingElement ?? document.documentElement
+    const scroller = scrollerOf(box)
     length.value = Math.max(
       0,
       vertical
@@ -164,7 +225,7 @@ export function useScrollLength(
   }
   const schedule = () => (frame ||= requestAnimationFrame(measure))
   let stop: (() => void) | undefined
-  watch(
+  onceShown(
     () => toValue(container),
     (box) => {
       stop?.()
@@ -176,7 +237,6 @@ export function useScrollLength(
       }
       measure()
     },
-    { immediate: true, flush: 'post' },
   )
   onScopeDispose(() => {
     stop?.()
@@ -198,11 +258,7 @@ export function useScrollVelocity(
   const vertical = options.axis !== 'x'
   const tracker = createVelocityTracker()
   let frame = 0
-  const position = () => {
-    const box = toValue(container) ?? null
-    const scroller = box ?? document.scrollingElement ?? document.documentElement
-    return vertical ? scroller.scrollTop : scroller.scrollLeft
-  }
+  const position = () => scrolledFrom(scrollerOf(toValue(container) ?? null), vertical)
   // Read once a frame while it moves; with no new scroll the tracker's line goes flat, so it ends at 0.
   function read() {
     const next = Math.round(tracker.velocity() * 1000)

@@ -86,7 +86,11 @@ export function endOf(run: Animation): Keyframe {
 export function restPseudo(el: Element, pseudo: string, runs: Animation[]): void {
   const live = runs.filter((run) => run.playState !== 'idle')
   if (!live.length || live.some((run) => run.playState !== 'finished')) return
-  holdPseudo(el, pseudo, Object.assign({}, ...live.map(endOf)))
+  const ends: Keyframe = Object.assign({}, ...live.map(endOf))
+  // One adds onto another (x and y timed apart): where they stand together.
+  if (live.some((run) => (run.effect as KeyframeEffect).composite === 'add'))
+    ends.translate = getComputedStyle(el, pseudo).translate
+  holdPseudo(el, pseudo, ends)
   for (const run of live) run.cancel()
 }
 
@@ -96,16 +100,22 @@ export function restPseudo(el: Element, pseudo: string, runs: Animation[]): void
  */
 export function scrubPseudo(el: Element, pseudo: string) {
   const stand = document.createElement('div')
-  stand.style.display = 'none'
+  // No box, as with `none`, but Safari doesn't animate `none`.
+  stand.style.display = 'contents'
   stand.setAttribute('aria-hidden', 'true')
   document.body.append(stand)
   const runs: Animation[] = []
   const keys = new Set<string>()
   return {
-    add(frames: Keyframe[]) {
+    add(frames: Keyframe[], composite?: CompositeOperation) {
       for (const frame of frames)
         for (const key of Object.keys(frame)) if (!META.has(key)) keys.add(key)
-      const run = stand.animate(frames, { duration: 1000, fill: 'both', easing: 'linear' })
+      const run = stand.animate(frames, {
+        duration: 1000,
+        fill: 'both',
+        easing: 'linear',
+        composite,
+      })
       run.pause()
       runs.push(run)
       return run

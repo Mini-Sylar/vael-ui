@@ -22,15 +22,18 @@ export type UiPartClass = string | Record<string, unknown> | ClassValue[] | UiPa
 export type UiPartStyle = StyleValue
 
 /**
- * The shape every `ui.*` part override accepts: a plain class string (as
- * before), or an object carrying a class AND a real inline style — for
- * overrides that can't be expressed as a class alone (a live-changing
- * `transform`, a one-off custom property, ...). Both `class` and `style`
- * accept anything a plain Vue `:class`/`:style` binding would (arrays,
- * objects, nested combinations), normalized the same way Vue's own compiler
- * normalizes a template binding.
+ * The shape every `ui.*` part override accepts: a class string, a class array
+ * as `:class` takes (`['a', { b: on }]`), or an object carrying a class AND a
+ * real inline style — for overrides that can't be expressed as a class alone
+ * (a live-changing `transform`, a one-off custom property, ...). Both `class`
+ * and `style` accept anything a plain Vue `:class`/`:style` binding would
+ * (arrays, objects, nested combinations), normalized the same way Vue's own
+ * compiler normalizes a template binding.
  */
-export type UiPartValue = string | { class?: UiPartClass; style?: UiPartStyle }
+export type UiPartValue =
+  | string
+  | (ClassValue | Record<string, boolean | null | undefined>)[]
+  | { class?: UiPartClass; style?: UiPartStyle }
 
 /**
  * Join internal part classes with consumer `ui.*` overrides, routed through
@@ -61,6 +64,8 @@ export function splitUiPart(value: UiPartValue | undefined): {
 } {
   // normalizeClass handles anything a plain `:class` binding would (array, object, nesting) the
   // same way Vue's own compiler does — cx()'s own merge only ever sees a plain string from here.
+  // An array is always a class list; only an object can carry a style.
+  if (Array.isArray(value)) return { class: normalizeClass(value), style: undefined }
   if (value != null && typeof value === 'object') {
     return {
       class: value.class !== undefined ? normalizeClass(value.class) : undefined,
@@ -69,6 +74,12 @@ export function splitUiPart(value: UiPartValue | undefined): {
   }
   return { class: value, style: undefined }
 }
+
+/** @internal A part nothing overrides: its class alone, one object shared by every instance. */
+export const plainPart = (name: string): { class: string; style: UiPartStyle | undefined } => ({
+  class: name,
+  style: undefined,
+})
 
 /**
  * Resolves one `ui.*` part into its final class + style. `override` is taken

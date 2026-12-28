@@ -23,7 +23,7 @@
         v-if="dragSelect.isDragging.value"
         v-animate="{
           initial: { opacity: 0 },
-          animate: { opacity: 1, x: () => dragSelect.x.value, y: () => dragSelect.y.value },
+          animate: { opacity: 1, x: () => `${dragSelect.x.value}px`, y: () => dragSelect.y.value },
           exit: { opacity: 0 },
         }"
         class="band"

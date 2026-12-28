@@ -10,9 +10,8 @@
     <ConfigProvider :theme="cycledTheme">
       <DashboardHero ref="hero" v-model:variant="variant" />
     </ConfigProvider>
-    <!-- The halo: light at the dashboard's edges that turns when you hover
-         and nudges round with each autoplay click. -->
-    <div class="halo" aria-hidden="true" :style="{ '--halo-spin': `${haloSpin}deg` }">
+    <!-- The halo: light at the dashboard's edges that turns when you hover. -->
+    <div class="halo" aria-hidden="true">
       <span class="halo-layer halo-aurora" />
       <span class="halo-layer halo-outer" />
       <span class="halo-layer halo-inner" />
@@ -59,7 +58,7 @@ import { dashTheme, nextDashTheme } from './dashTheme'
 import { firstPaintDone } from './firstPaint'
 import { resetRepo } from './repoData'
 import type { DashVariant } from './dashboardNavigate'
-import { useLiveCard, useTicker } from '../home/useLiveCard'
+import { useLiveCard } from '../home/useLiveCard'
 import { useAutoplayCursor } from './useAutoplayCursor'
 import type { AutoplayStep } from './useAutoplayCursor'
 
@@ -170,15 +169,6 @@ function reset() {
     (overview as HTMLElement).click()
 }
 
-// The halo swings round on its own every few seconds while the dashboard is
-// on screen and not hovered, and each scripted click nudges it further.
-const haloSpin = shallowRef(0)
-useTicker(
-  () => active.value && !userHere.value,
-  6500,
-  () => (haloSpin.value += 120),
-)
-
 // The dashboard wears one of the gallery's themes, picked from its header (by the autoplay cursor
 // too): colours, corners and shadows, never the font or its size, so nothing reflows. Default
 // keeps the site's own colour, including one picked in the hero.
@@ -282,7 +272,6 @@ const REPO_STEPS: AutoplayStep[] = [
 ]
 
 const { pressed, visible } = useAutoplayCursor({
-  onClick: () => (haloSpin.value += 40),
   stage,
   cursor,
   enabled: () => enabled.value,
@@ -334,7 +323,8 @@ const { pressed, visible } = useAutoplayCursor({
 
 /* Halo layers sit behind the dashboard, which covers their centers, so only
    light at its edges shows. Each is a large conic gradient turned by its own
-   base angle plus --halo-spin; hover swings them to an alternate angle. */
+   base angle; hover swings them to an alternate angle. It stays still otherwise: re-blurring
+   the turning layers every frame took the whole GPU on slower machines. */
 .halo {
   /* Three hues from the theme color: itself, one 70° round the wheel and a
      lighter one 60° the other way, so the light mixes instead of sitting
@@ -390,12 +380,12 @@ const { pressed, visible } = useAutoplayCursor({
   inset-inline-start: 50%;
   inline-size: 1600px;
   block-size: 1600px;
-  transform: translate(-50%, -50%) rotate(calc(var(--turn) + var(--halo-spin, 0deg)));
+  transform: translate(-50%, -50%) rotate(var(--turn));
   transition: transform 2.5s var(--ui-ease-out);
 }
 
 .showcase-stage:hover .halo-layer::before {
-  transform: translate(-50%, -50%) rotate(calc(var(--turn-hover) + var(--halo-spin, 0deg)));
+  transform: translate(-50%, -50%) rotate(var(--turn-hover));
 }
 
 .halo-aurora {

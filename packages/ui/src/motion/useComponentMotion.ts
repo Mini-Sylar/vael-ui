@@ -39,10 +39,32 @@ import * as cssModule from './css'
 
 /** @internal Loads the motion runtime once, for every component. */
 const loadMotionRuntime = () => (runtime ??= loading(import('./runner')))
+
+/**
+ * @internal For an overlay whose panel isn't set up while closed: a `motion` (or style) the bundled
+ * engine can't play fetches the runtime as it mounts, so its first open doesn't wait hidden for it.
+ */
+export function preloadMotion(key: keyof MotionStyle, motion: () => unknown): void {
+  if (runtime || typeof window === 'undefined') return
+  const style = useMotionStyle()?.value
+  const instance = motion() as Record<string, unknown> | boolean | undefined
+  if (instance === false || (typeof instance !== 'object' && !style)) return
+  const look = resolveMotion({
+    role: 'overlay',
+    key,
+    mainPart: 'panel',
+    defaults: {},
+    instance,
+    style,
+    providerOff: false,
+  })
+  if (needsRuntime(look)) void loadMotionRuntime().catch(() => {})
+}
 let swapKit: Promise<typeof import('./swap')> | undefined
 const loadSwap = () => (swapKit ??= loading(import('./swap')))
 /** @internal One element's appearance on its own (`v-animate` with no component, or joining late). */
 export const appear = cssModule.appear
+export const together = cssModule.together
 
 export interface ComponentMotionOptions {
   /** Shown in warnings, e.g. `Dialog`. */
@@ -120,6 +142,8 @@ export function useComponentMotion(options: ComponentMotionOptions): ComponentMo
   const style = useMotionStyle()
   const providerDefaults = inject(motionSettingsKey, undefined)
   const phase = shallowRef<MotionPhase>('left')
+  // Its watchers wait for the first open; the engine a custom `motion` needs doesn't.
+  if (options.later) preloadMotion(options.key, options.motion)
 
   const resolved = computed(() =>
     resolveMotion({
@@ -235,9 +259,14 @@ export function useComponentMotion(options: ComponentMotionOptions): ComponentMo
     const batch = joining.splice(0)
     const entries = batch.map((b) => b.entry)
     const groups = targetsOf(entries, resolved.value, true)
-    if (!groups.some((g) => g.motion.after || g.motion.steps)) return batch.forEach((b) => b.play())
-    const { joinTargets } = await loading(import('./schedule'))
-    await joinTargets(groups, Object.keys(currentParts()), resolved.value.spring).catch(() => {})
+    if (!groups.some((g) => g.motion.after || g.motion.steps))
+      return together(() => batch.forEach((b) => b.play()))
+    const kit = await loading(import('./schedule')).catch(() => undefined)
+    // Couldn't load: each plays its own, without the order.
+    if (!kit) return together(() => batch.forEach((b) => b.play()))
+    await kit
+      .joinTargets(groups, Object.keys(currentParts()), resolved.value.spring)
+      .catch(() => {})
     for (const { el } of entries) entered(el)
   }
 
@@ -249,8 +278,8 @@ export function useComponentMotion(options: ComponentMotionOptions): ComponentMo
     onEnter: (el: Element, done: () => void) =>
       void loadSwap().then((kit) => kit.swapIn(el, swapped(el, done), swapHost), swapped(el, done)),
     onLeave: (el: Element, done: () => void) => {
-      if (!resolved.value.off && resolved.value.swap !== 'wait') stepOut(el)
-      void loadSwap().then((kit) => kit.swapOut(el, done, swapHost), done)
+      const gone = !resolved.value.off && resolved.value.swap !== 'wait' ? stepOut(el, done) : done
+      void loadSwap().then((kit) => kit.swapOut(el, gone, swapHost), gone)
     },
   }
 

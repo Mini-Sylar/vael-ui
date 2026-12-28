@@ -1,0 +1,31 @@
+@layer ui-components {
+  /* A row lifted into the top layer as it's dragged: none of the browser's popover look,
+     so it keeps its own (anything the page or a variant sets wins over this). */
+  :where([data-sortable-lifted]) {
+    inset: auto;
+    margin: 0;
+    padding: 0;
+    border: 0 none;
+    background: transparent;
+    color: inherit;
+    overflow: visible;
+  }
+  /* The real row under a copy that is landing on it; shown once the copy is down. A placeholder
+     fades out as the copy arrives instead of vanishing. */
+  [data-sortable-landing] {
+    opacity: 0 !important;
+  }
+  /* A plain ease-out: the expo curve that suits movement drops a fade by half in its first frame. */
+  [data-sortable-source][data-sortable-landing] {
+    transition: opacity var(--ui-duration-exit) ease-out;
+  }
+  /* Where a placeholder was, once its row has moved to another list: it fades out there. */
+  [data-sortable-fading] {
+    opacity: 0 !important;
+    pointer-events: none;
+    transition: opacity var(--ui-duration-exit) ease-out;
+    @starting-style {
+      opacity: 1 !important;
+    }
+  }
+}

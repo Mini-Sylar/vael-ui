@@ -8,6 +8,7 @@
     ]"
     :style="uiParts.root.style"
     :data-motion="motionOn ? undefined : 'off'"
+    v-bind="served"
   >
     <div
       :class="[
@@ -138,8 +139,10 @@
         <div :key="navLevel" class="ui-calendar-level">
           <div
             v-if="navLevel === 'date'"
+            :key="`date${redraws}`"
             :class="[
               'ui-calendar-panes',
+              panes.length < 3 && 'ui-calendar-panes--fill',
               yearButtons &&
                 (splitMonths ? 'ui-calendar-panes--year-nav-split' : 'ui-calendar-panes--year-nav'),
             ]"
@@ -171,7 +174,11 @@
                 :style="uiParts.weekdays.style"
                 aria-hidden="true"
               >
-                <span v-if="showWeekNumbers" class="ui-calendar-week-number" />
+                <span
+                  v-if="showWeekNumbers"
+                  :class="uiParts.weekNumber.class"
+                  :style="uiParts.weekNumber.style"
+                />
                 <span
                   v-for="(label, i) in weekdayLabels"
                   :key="i"
@@ -202,7 +209,8 @@
                       <div
                         v-if="showWeekNumbers"
                         role="rowheader"
-                        class="ui-calendar-week-number"
+                        :class="uiParts.weekNumber.class"
+                        :style="uiParts.weekNumber.style"
                         :aria-label="weekLabel(week)"
                       >
                         {{ isoWeek(week) }}
@@ -238,7 +246,7 @@
             </div>
           </div>
 
-          <template v-else-if="navLevel === 'month'">
+          <template v-else-if="navLevel === 'month'" :key="`month${redraws}`">
             <BaseTransition v-bind="transitionProps(gridTransition)">
               <div
                 :key="`m${viewDate.getFullYear()}`"
@@ -261,11 +269,14 @@
                     :tabindex="month.getMonth() === viewDate.getMonth() ? 0 : -1"
                     :aria-selected="isMonthSelected(month) || undefined"
                     :aria-disabled="isMonthDisabled(month) || undefined"
-                    class="ui-calendar-month-cell"
-                    :class="{
-                      'ui-calendar-month-cell--selected': isMonthSelected(month),
-                      'ui-calendar-month-cell--disabled': isMonthDisabled(month),
-                    }"
+                    :class="[
+                      uiParts.monthCell.class,
+                      {
+                        'ui-calendar-month-cell--selected': isMonthSelected(month),
+                        'ui-calendar-month-cell--disabled': isMonthDisabled(month),
+                      },
+                    ]"
+                    :style="uiParts.monthCell.style"
                     @click="onMonthPick(month)"
                     @keydown.enter="onMonthPick(month)"
                     @keydown.space.prevent="onMonthPick(month)"
@@ -277,7 +288,7 @@
             </BaseTransition>
           </template>
 
-          <template v-else>
+          <template v-else :key="`year${redraws}`">
             <BaseTransition v-bind="transitionProps(gridTransition)">
               <div
                 :key="`y${yearWindowStart}`"
@@ -300,11 +311,14 @@
                     :tabindex="year === yearStop ? 0 : -1"
                     :aria-selected="isYearSelected(year) || undefined"
                     :aria-disabled="isYearDisabled(year) || undefined"
-                    class="ui-calendar-year-cell"
-                    :class="{
-                      'ui-calendar-year-cell--selected': isYearSelected(year),
-                      'ui-calendar-year-cell--disabled': isYearDisabled(year),
-                    }"
+                    :class="[
+                      uiParts.yearCell.class,
+                      {
+                        'ui-calendar-year-cell--selected': isYearSelected(year),
+                        'ui-calendar-year-cell--disabled': isYearDisabled(year),
+                      },
+                    ]"
+                    :style="uiParts.yearCell.style"
                     @click="onYearPick(year)"
                     @keydown.enter="onYearPick(year)"
                     @keydown.space.prevent="onYearPick(year)"
@@ -342,6 +356,7 @@ export type CalendarView = 'date' | 'month' | 'year'
 <script setup lang="ts">
 import type { ElementAttrs } from '../../attrs'
 import { useModelProp } from '../../composables/useModelProp'
+import { useServerStamp } from '../../composables/useServerStamp'
 import { INNER_CONTROL, inlineKey, prefersReducedMotion } from '../../composables/dom'
 import './Calendar.css'
 import '../shared/indicator.css'
@@ -425,6 +440,12 @@ const rawProps = withDefaults(
         weekday: UiPartValue
         grid: UiPartValue
         cell: UiPartValue
+        /** A week's number, with `showWeekNumbers`. */
+        weekNumber: UiPartValue
+        /** Each month, when choosing a month. */
+        monthCell: UiPartValue
+        /** Each year, when choosing a year. */
+        yearCell: UiPartValue
       }>
     } & {
       /** Selected date, or `{ start, end }` in `range` mode. @default null */
@@ -1056,6 +1077,8 @@ const { style: hoverStyle } = useHoverIndicator(bodyEl, {
   itemSelector:
     '.ui-calendar-cell:not(.ui-calendar-cell--blank), .ui-calendar-month-cell, .ui-calendar-year-cell',
   scope: '.ui-calendar-body',
+  // Round days, or a range's flat side: the highlight is shaped the same.
+  shapeOf: (cell) => cell,
   motion: () => motionOn.value,
   indicatorEl: hoverEl,
 })
@@ -1284,6 +1307,9 @@ const uiParts = computed(() => {
     weekdays: resolveUiPart(cx, ui?.weekdays, 'ui-calendar-weekdays'),
     weekday: resolveUiPart(cx, ui?.weekday, 'ui-calendar-weekday'),
     grid: resolveUiPart(cx, ui?.grid, 'ui-calendar-grid'),
+    weekNumber: resolveUiPart(cx, ui?.weekNumber, 'ui-calendar-week-number'),
+    monthCell: resolveUiPart(cx, ui?.monthCell, 'ui-calendar-month-cell'),
+    yearCell: resolveUiPart(cx, ui?.yearCell, 'ui-calendar-year-cell'),
   }
 })
 // With several months, a neighbouring month's days are blank: each date shows once.
@@ -1324,6 +1350,25 @@ function cellPart(day: Date, month: Date) {
     props.selectionMode === 'range' && joinSide(day) === 'start' && 'ui-calendar-cell--join-start',
   )
 }
+
+// Cells are drawn by class, tab stop and label, so another day, language or time zone redraws the
+// grid. No animation: a new grid's first content just shows.
+const redraws = shallowRef(0)
+const served = useServerStamp(
+  () => rootEl.value,
+  () =>
+    [
+      isoDate(initialAnchor),
+      monthYearFormat(viewDate.value),
+      weekdayLabels.value.join(),
+      panes.value
+        .flatMap(weeksOf)
+        .flat()
+        .map((day) => +isDaySelected(day) + 2 * +isBetweenEnds(day) + 4 * +isDayDisabled(day))
+        .join(''),
+    ].join(' '),
+  () => redraws.value++,
+)
 
 defineExpose({
   /** Root element. */

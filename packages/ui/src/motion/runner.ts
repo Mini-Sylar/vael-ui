@@ -10,7 +10,7 @@ import type { Moments } from './schedule'
 import type { MotionPhase, MotionResult, MotionValues } from './types'
 import type { Runner, RunnerHost } from './host'
 import { exitOf, targetsOf } from './targets'
-import { partDelays, SHELL } from './playable'
+import { ownTiming, partDelays, SHELL } from './playable'
 import { runHook } from './hook'
 import { motionWarn } from './warn'
 
@@ -109,10 +109,12 @@ export function createRunner(host: RunnerHost): Runner {
       for (const [part, partEl] of Object.entries(host.parts()))
         if (partEl instanceof HTMLElement && partEl.isConnected && motion.initial[part])
           leftAt.set(part, { el: partEl, look: painted(partEl, motion.initial[part]!) })
-      requestAnimationFrame(tick)
+      next()
     }
+    // Read after each frame renders: its style is clean then, so the read doesn't force one.
+    const next = () => requestAnimationFrame(() => setTimeout(tick))
     leftAt = new Map()
-    requestAnimationFrame(tick)
+    next()
   }
   const turnedFrom = (part: string, partEl: Element) => {
     const left = turned?.get(part)
@@ -339,11 +341,7 @@ export function createRunner(host: RunnerHost): Runner {
           return playValues(entry.el, exit, {
             direction: 'out',
             engine: motion.engine,
-            timing: resolveTiming(
-              entry.el,
-              own.duration || own.spring ? own : motion.timing,
-              motion.spring,
-            ),
+            timing: resolveTiming(entry.el, ownTiming(own) ? own : motion.timing, motion.spring),
             delay: i * step,
           })
         }),
@@ -366,7 +364,7 @@ export function createRunner(host: RunnerHost): Runner {
     if (reverse) {
       // What's inside the panel (its title, body, footer) closes before it, last first, as the
       // targets do; then the panel and what's around it.
-      const outer = new Set([host.mainPart, 'overlay', 'positioner'])
+      const outer = new Set([host.mainPart, 'root', 'overlay', 'positioner'])
       const inner = all.filter((part) => !outer.has(part) && leaveOf(part)).reverse()
       // Reopened meanwhile: the stages still to come would fade out what's coming back in.
       await content()

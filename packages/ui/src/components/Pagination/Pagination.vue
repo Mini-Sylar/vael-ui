@@ -228,6 +228,7 @@ import {
   shallowRef,
   useAttrs,
   useTemplateRef,
+  watch,
 } from 'vue'
 import { useMotionStyle } from '../../motion/context'
 import Button from '../Button/Button.vue'
@@ -235,7 +236,7 @@ import Select from '../Select/Select.vue'
 import type { SelectItemData } from '../Select/Select.vue'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
-import { useThemedUi } from '../../theme'
+import { themeKey, useThemedUi } from '../../theme'
 import { useStateMotion } from '../../motion/useStateMotion'
 import { useIndicatorMotion } from '../../composables/useIndicatorMotion'
 import type { PaginationMotion } from '../../motion/types'
@@ -334,14 +335,27 @@ const hoverEl = useTemplateRef<HTMLElement>('hoverEl')
 const { style: hoverStyle } = useHoverIndicator(listEl, {
   itemSelector: '.ui-pagination-page-button, .ui-pagination-nav-button',
   orientation: 'horizontal',
+  shapeOf: () => {
+    takeCorner()
+    return indicatorEl.value
+  },
   motion: () => props.motion !== false,
   indicatorEl: hoverEl,
 })
+// A theme or `ui` rounds the buttons; what slides behind them has the same corners.
+let corneredFor: number | undefined
+function takeCorner() {
+  const current = listEl.value?.querySelector('[aria-current="page"]')
+  if (!current) return
+  corneredFor = page.value
+  listEl.value!.style.setProperty('--pagination-corner', getComputedStyle(current).borderRadius)
+}
 // The page numbers again in the contrast color, clipped to the indicator, so the
 // color travels with it instead of flipping when the page changes.
-function clipLabels() {
+function clipLabels(restyled?: unknown) {
   const labels = labelsEl.value
   if (!labels || !indicatorEl.value) return
+  if (restyled === true || corneredFor !== page.value) takeCorner()
   const { insetInlineStart, inlineSize, scale, transitionDuration, transitionProperty } =
     indicatorEl.value.style
   const left = parseFloat(insetInlineStart) || 0
@@ -349,7 +363,7 @@ function clipLabels() {
   // A squash scales the indicator's height from its middle.
   const squash = scale ? (1 - parseFloat(scale.split(' ')[1] ?? '1')) * 50 : 0
   const block = squash ? `${squash}%` : '0'
-  labels.style.clipPath = `inset(${block} calc(100% - ${right}px) ${block} ${left}px round calc(var(--ui-radius) - 4px))`
+  labels.style.clipPath = `inset(${block} calc(100% - ${right}px) ${block} ${left}px round var(--pagination-corner, calc(var(--ui-radius) - 4px)))`
   // A spring writes every frame, so the clip follows at once; a glide transitions alongside.
   labels.style.transitionDuration =
     transitionProperty === 'opacity' || transitionDuration.startsWith('0ms') ? '0ms' : ''
@@ -488,6 +502,9 @@ const uiParts = computed(() => {
     sizeSelect: resolveUiPart(cx, ui?.sizeSelect, 'ui-pagination-size-select'),
   }
 })
+// A theme says it has changed once its CSS is in place.
+const theme = inject(themeKey, undefined)
+if (theme) watch(theme, () => clipLabels(true), { flush: 'post' })
 function pageButtonPart(active: boolean) {
   return resolveUiPart(
     cx,

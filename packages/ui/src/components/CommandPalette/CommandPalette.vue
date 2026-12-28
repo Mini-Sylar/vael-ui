@@ -115,12 +115,21 @@
               :style="uiParts.icon.style"
             />
             <span class="ui-command-palette-item-body">
-              <span class="ui-command-palette-item-label">{{ row.item.label }}</span>
-              <span v-if="row.item.description" class="ui-command-palette-item-description">{{
-                row.item.description
+              <span :class="uiParts.itemLabel.class" :style="uiParts.itemLabel.style">{{
+                row.item.label
               }}</span>
+              <span
+                v-if="row.item.description"
+                :class="uiParts.itemDescription.class"
+                :style="uiParts.itemDescription.style"
+                >{{ row.item.description }}</span
+              >
             </span>
-            <span v-if="row.item.shortcut?.length" class="ui-command-palette-item-shortcut">
+            <span
+              v-if="row.item.shortcut?.length"
+              :class="uiParts.itemShortcut.class"
+              :style="uiParts.itemShortcut.style"
+            >
               <Kbd v-for="key in row.item.shortcut" :key="key">{{ key }}</Kbd>
             </span>
           </slot>
@@ -136,6 +145,7 @@
 
 <script lang="ts">
 import type { Component } from 'vue'
+import { indicatorGlide } from '../../composables/lazyParts'
 
 export interface CommandPaletteItem {
   id: string | number
@@ -165,13 +175,14 @@ import '../../motion/timing.css'
 import { computed, nextTick, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useEasedHeight } from '../../composables/useEasedHeight'
+import { useListeners } from '../../composables/listen'
 import { useTabIndicator } from '../../composables/useTabIndicator'
 import '../shared/indicator.css'
 import Dialog from '../Dialog/Dialog.vue'
-import type { DialogExposed } from '../Dialog/Dialog.vue'
+import type { DialogExposed } from '../Dialog/dialogTypes'
 import type { DialogPosition, DialogSize } from '../Dialog/Dialog.vue'
 import type { DialogOpenChangeDetails } from '../../composables/useDialog'
-import { scrollIntoContainer } from '../../composables/dom'
+import { scrollIntoContainer } from '../../composables/listScroll'
 import { normalizeText } from '../../composables/normalizeText'
 import type { DOMTarget } from '../../composables/dom'
 import Kbd from '../Kbd/Kbd.vue'
@@ -249,6 +260,8 @@ const rawProps = withDefaults(
       /** Class and style overrides for each part. */
       ui?: Partial<{
         panel: UiPartValue
+        /** The box around the search field, the list and the footer. */
+        body: UiPartValue
         input: UiPartValue
         list: UiPartValue
         groupLabel: UiPartValue
@@ -257,6 +270,12 @@ const rawProps = withDefaults(
         footer: UiPartValue
         /** The icon at the start of an item. */
         icon: UiPartValue
+        /** An item's label. */
+        itemLabel: UiPartValue
+        /** An item's description, under its label. */
+        itemDescription: UiPartValue
+        /** An item's shortcut keys. */
+        itemShortcut: UiPartValue
       }>
     } & {
       /** Whether the palette is open. @default false */
@@ -434,6 +453,7 @@ function enabledIndices(): number[] {
 }
 
 watch(filteredItems, () => {
+  glideFar = false
   const enabled = enabledIndices()
   activeIndex.value = enabled.length > 0 ? enabled[0]! : -1
 })
@@ -469,11 +489,30 @@ const { style: indicatorStyle } = useTabIndicator(() => [activeIndex.value, rows
   selector: '[role="option"][data-active]',
   scroller: true,
   matchCross: true,
-  maxGlide: 3,
+  // As every list's highlight: only the keys jump, the pointer always glides.
+  maxGlide: () => (glideFar ? Number.POSITIVE_INFINITY : 3),
   motion: () => !!props.motion,
   indicatorEl,
   position: 'translate',
+  glide: indicatorGlide,
 })
+
+// A heading needs a fill only at the top, where rows and the last heading pass under it. The rest
+// stay clear, so the highlight glides across them.
+function markStuck() {
+  const list = listEl.value
+  const headings = [...(list?.querySelectorAll<HTMLElement>('[role="group"]') ?? [])]
+  if (!list || !headings.length) return
+  const top = list.scrollTop + (Number.parseFloat(getComputedStyle(list).paddingTop) || 0)
+  const stuck = headings.map((el) => list.scrollTop > 0 && el.offsetTop < top + el.offsetHeight)
+  headings.forEach((el, i) => el.toggleAttribute('data-stuck', stuck[i]))
+}
+// A press on a row leaves focus in the input, so typing goes on when a pick keeps it open.
+function keepTyping(event: MouseEvent) {
+  if ((event.target as Element).closest('[role="option"]')) event.preventDefault()
+}
+useListeners(listEl, { scroll: [markStuck, { passive: true }], mousedown: keepTyping })
+watch(rows, markStuck, { flush: 'post' })
 
 // The list eases its own height (with a soft edge): the panel mustn't ease the same change too.
 // The dialog gets yours without `items`, which the rows read.
@@ -492,6 +531,7 @@ useEasedHeight({
 
 // Pointing at a half-hidden row mustn't scroll the list out from under the pointer.
 let pointed = false
+let glideFar = false
 function point(index: number) {
   if (activeIndex.value === index) return
   pointed = true
@@ -499,7 +539,7 @@ function point(index: number) {
 }
 
 watch(activeIndex, (index) => {
-  const byPointer = pointed
+  const byPointer = (glideFar = pointed)
   pointed = false
   if (index < 0 || byPointer) return
   nextTick(() => {
@@ -588,18 +628,25 @@ function onInputKeydown(event: KeyboardEvent, close: () => void) {
 const dialogRef = useTemplateRef<DialogExposed>('dialogRef')
 
 function matchesShortcut(event: KeyboardEvent, shortcut: string): boolean {
-  const tokens = shortcut
-    .toLowerCase()
-    .split('+')
-    .map((t) => t.trim())
-  const key = tokens[tokens.length - 1]
-  const mods = tokens.slice(0, -1)
-  if (mods.includes('mod') && !(event.metaKey || event.ctrlKey)) return false
-  if (mods.includes('ctrl') && !event.ctrlKey) return false
-  if (mods.includes('meta') && !event.metaKey) return false
-  if (mods.includes('shift') && !event.shiftKey) return false
-  if (mods.includes('alt') && !event.altKey) return false
-  return event.key.toLowerCase() === key
+  const lower = shortcut.toLowerCase()
+  // `mod++` binds the plus key itself.
+  const plus = lower.endsWith('++')
+  const tokens = (plus ? lower.slice(0, -2) : lower).split('+').map((t) => t.trim())
+  const key = plus ? '+' : tokens.pop()!
+  const has = (mod: string) => tokens.includes(mod)
+  const mod = has('mod')
+  // A modifier you didn't name doesn't count: `mod+k` isn't mod+shift+k.
+  if (mod ? !(event.metaKey || event.ctrlKey) : event.ctrlKey !== has('ctrl')) return false
+  if (!mod && event.metaKey !== has('meta')) return false
+  if (event.altKey !== has('alt')) return false
+  const alnum = /^[a-z0-9]$/.test(key)
+  // Shift only counts for letters and digits: `?` is typed with it.
+  if ((alnum || has('shift')) && event.shiftKey !== has('shift')) return false
+  if (event.key.toLowerCase() === key) return true
+  // Alt changes the letter typed on a Mac (Alt+N is ˜): the physical key decides.
+  return (
+    alnum && event.altKey && event.code === (/\d/.test(key) ? 'Digit' : 'Key') + key.toUpperCase()
+  )
 }
 
 useEventListener(
@@ -620,7 +667,7 @@ const themedUi = useThemedUi(
 )
 const dialogUi = computed(() => ({
   panel: resolveUiPart(cx, themedUi()?.panel, 'ui-command-palette-panel'),
-  body: 'ui-command-palette-body',
+  body: resolveUiPart(cx, themedUi()?.body, 'ui-command-palette-body'),
 }))
 // Parts that follow only the theme and `ui`, resolved in one pass.
 const uiParts = computed(() => {
@@ -633,6 +680,9 @@ const uiParts = computed(() => {
     icon: resolveUiPart(cx, ui?.icon, 'ui-command-palette-item-icon'),
     empty: resolveUiPart(cx, ui?.empty, 'ui-command-palette-empty'),
     footer: resolveUiPart(cx, ui?.footer, 'ui-command-palette-footer'),
+    itemLabel: resolveUiPart(cx, ui?.itemLabel, 'ui-command-palette-item-label'),
+    itemDescription: resolveUiPart(cx, ui?.itemDescription, 'ui-command-palette-item-description'),
+    itemShortcut: resolveUiPart(cx, ui?.itemShortcut, 'ui-command-palette-item-shortcut'),
   }
 })
 

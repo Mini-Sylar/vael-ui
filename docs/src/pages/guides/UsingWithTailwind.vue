@@ -45,6 +45,7 @@ import { ConfigProvider } from 'vael-ui'"
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { Message } from 'vael-ui'
@@ -54,6 +55,13 @@ import { useBreadcrumbSchema } from '../../composables/useBreadcrumbSchema'
 
 const { t } = useI18n()
 useHead({ title: () => t('nav.tailwindGuide') })
+usePageDescription(() =>
+  t('tailwind.layerNote', {
+    layer: '@layer ui-components',
+    important: '!important',
+    link: t('tailwind.layerNoteLink'),
+  }),
+)
 
 useBreadcrumbSchema(() => [
   { name: 'Home', url: 'https://vael-ui.dev/' },

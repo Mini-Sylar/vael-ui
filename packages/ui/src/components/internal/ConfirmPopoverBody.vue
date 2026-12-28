@@ -5,12 +5,16 @@
     :aria-labelledby="titleId"
     :aria-describedby="description ? descriptionId : undefined"
   >
-    <p :id="titleId" class="ui-confirm-popover-title">{{ title }}</p>
-    <p v-if="description" :id="descriptionId" class="ui-confirm-popover-description">
+    <p :id="titleId" v-bind="part(ui?.title, 'ui-confirm-popover-title')">{{ title }}</p>
+    <p
+      v-if="description"
+      :id="descriptionId"
+      v-bind="part(ui?.description, 'ui-confirm-popover-description')"
+    >
       {{ description }}
     </p>
     <component :is="body" v-if="body" v-bind="bodyProps" />
-    <div ref="actions" class="ui-confirm-popover-actions">
+    <div ref="actions" v-bind="part(ui?.footer, 'ui-confirm-popover-actions')">
       <Button
         size="sm"
         variant="outline"
@@ -40,6 +44,7 @@ import type { ComponentProps } from 'vue-component-type-helpers'
 import Button from '../Button/Button.vue'
 import type { ButtonVariant } from '../Button/Button.vue'
 import { usePopoverRef } from '../../composables/usePopoverService'
+import { resolveUiPart, useClassMerge, type UiPartValue } from '../../classes'
 
 type ButtonPropsPartial = Partial<ComponentProps<typeof Button>>
 
@@ -57,9 +62,13 @@ const props = withDefaults(
     onConfirmAction?: () => unknown | Promise<unknown>
     onCancelAction?: () => void
     onErrorAction?: (error: unknown) => void
+    ui?: Partial<{ title: UiPartValue; description: UiPartValue; footer: UiPartValue }>
   }>(),
   { confirmLabel: 'Confirm', cancelLabel: 'Cancel', variant: 'primary' },
 )
+
+const cx = useClassMerge()
+const part = (value: UiPartValue | undefined, base: string) => resolveUiPart(cx, value, base)
 
 // Cancelling after confirm already started would report a result the action contradicts.
 const pending = shallowRef(false)

@@ -75,6 +75,14 @@
     will-change: transform;
     transition: transform var(--ui-duration-press) var(--ui-ease-out);
   }
+  /* Safari: only while pressed, as Button's contents. */
+  @supports (font: -apple-system-body) {
+    .ui-select-clear:not(:active),
+    .ui-combobox-clear:not(:active) {
+      will-change: auto;
+      isolation: isolate;
+    }
+  }
   .ui-select-clear::before,
   .ui-combobox-clear::before {
     content: '';
@@ -120,8 +128,10 @@
   .ui-combobox-chevron {
     position: relative;
     flex: none;
-    display: inline-grid;
-    place-items: center;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     border: none;
     background: none;
     padding: 0;

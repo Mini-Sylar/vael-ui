@@ -22,6 +22,8 @@ test('a crisp filter draws the source back over the goo; a plain one stays blur 
     {},
   )
   const goo = screen.container.querySelector('filter#goo')!
+  // Dark colours come out as they went in.
+  expect(goo.getAttribute('color-interpolation-filters')).toBe('sRGB')
   const last = goo.lastElementChild!
   expect(last.localName).toBe('feComposite')
   expect(last.getAttribute('in')).toBe('SourceGraphic')

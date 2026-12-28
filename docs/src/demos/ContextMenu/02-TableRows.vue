@@ -3,7 +3,8 @@
     <h3>Table rows, each with its own menu</h3>
     <p class="note">
       Each row wraps its own <code>ContextMenu</code>, which opens where you right-click. The rows
-      share only the <code>items</code> array.
+      share only the <code>items</code> array. The row stays marked while its menu is open:
+      <code>data-context-open</code> is on what you clicked.
     </p>
     <div class="row-table">
       <ContextMenu v-for="row in rows" :key="row.id" :items="rowItems(row)" @select="onSelect">
@@ -65,6 +66,9 @@ function rowItems(row: Row): MenuEntry[] {
   gap: 0.625rem;
   padding: 0.625rem 0.875rem;
   cursor: context-menu;
+}
+.table-row:is([data-context-open], :has([data-context-open])) {
+  background: var(--ui-muted);
 }
 .table-row:not(:last-child) {
   border-block-end: 1px solid var(--ui-border);

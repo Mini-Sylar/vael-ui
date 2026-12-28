@@ -1,7 +1,12 @@
 <template>
   <span ref="root" :class="rootPart.class" :style="rootPart.style" v-bind="attrs">
-    <span v-if="!dot" :key="count" :class="content.class" :data-direction="content.direction">
-      <slot>{{ display }}</slot>
+    <span
+      v-if="!dot"
+      :key="content.roll ? count : undefined"
+      :class="content.class"
+      :data-direction="content.direction"
+    >
+      <slot :display="display">{{ display }}</slot>
     </span>
   </span>
 </template>
@@ -56,9 +61,9 @@ const rawProps = withDefaults(
 )
 const props = withProviderDefaults(rawProps, { motion: true })
 
-defineSlots<{
-  /** Overrides `count` entirely; anything you render here wins. */
-  default(): unknown
+const slots = defineSlots<{
+  /** Overrides `count` entirely; anything you render here wins. `display` is the count as shown, capped at `max` (`99+`). */
+  default(props: { display: string }): unknown
 }>()
 
 const display = computed(() => {
@@ -101,12 +106,12 @@ const content = computed(() => {
     if (next != null && seen != null) direction = next < seen ? 'down' : 'up'
     seen = next
   }
+  // Only the built-in count rolls: your slot keeps its own elements (an AnimatedNumber rolls itself).
+  const roll = props.animated && props.motion !== false && !slots.default
   return {
-    class: cx(
-      'ui-badge-content',
-      props.animated && props.motion !== false && changed && 'ui-badge-content--animated',
-    ),
+    class: cx('ui-badge-content', roll && changed && 'ui-badge-content--animated'),
     direction,
+    roll,
   }
 })
 

@@ -5,7 +5,7 @@
     :style="[rootPart.style, columnVars]"
     :data-stacked="stacked ? '' : undefined"
     :data-refreshing="(loading && sortedData.length > 0) || undefined"
-    v-bind="attrs"
+    v-bind="rootAttrs"
   >
     <div v-if="$slots.toolbar" :class="uiParts.toolbar.class" :style="uiParts.toolbar.style">
       <slot name="toolbar" :selected="selected" :count="sortedData.length" />
@@ -16,9 +16,11 @@
       ref="scrollXEl"
       class="ui-datatable-scroll-x"
       :data-frozen="frozenColumns > 0 || undefined"
-      :role="scrollHeight ? (selectable ? 'grid' : 'table') : undefined"
+      :role="scrollHeight ? (gridRoles ? 'grid' : 'table') : undefined"
+      v-bind="scrollHeight ? tableName : undefined"
       :aria-multiselectable="(scrollHeight && multiselectable) || undefined"
       :aria-busy="(scrollHeight && loading) || undefined"
+      :aria-rowcount="rowCount"
     >
       <template v-if="scrollHeight">
         <!-- The body is the real scroller. The head strip mirrors it and is its own
@@ -27,9 +29,9 @@
           ref="headScrollEl"
           role="rowgroup"
           v-scroll-mask="scrollFade ? 'x' : false"
-          class="ui-datatable-head-scroll"
+          :class="uiParts.headScroll.class"
           :data-frozen="frozenColumns > 0 || undefined"
-          :style="{ paddingInlineEnd: `${scrollbarWidth}px` }"
+          :style="[uiParts.headScroll.style, { paddingInlineEnd: `${scrollbarWidth}px` }]"
         >
           <!-- Head and body are separate <table>s, so ARIA roles rebuild one table across them. -->
           <table
@@ -80,7 +82,8 @@
         v-else
         :class="tablePart().class"
         :style="tablePart().style"
-        :role="selectable ? 'grid' : undefined"
+        :role="gridRoles ? 'grid' : undefined"
+        v-bind="tableName"
         :aria-multiselectable="multiselectable || undefined"
         :aria-busy="loading || undefined"
       >
@@ -164,12 +167,15 @@ import {
   watch,
 } from 'vue'
 import { watchRendered } from '../../composables/watchRendered'
-import { inlineKey, useSlotPresence } from '../../composables/dom'
+import { INNER_CONTROL, inlineKey, useSlotPresence } from '../../composables/dom'
 import { useListeners } from '../../composables/listen'
 import ColumnImpl from '../Column.vue'
-import { radioGroupKey } from '../RadioGroup/RadioGroup.vue'
+import { radioGroupKey } from '../RadioGroup/radioGroupTypes'
 import { provideDataTableContext } from '../../composables/useDataTableContext'
 import type { RegisteredColumn } from '../../composables/useDataTableContext'
+import type { ScrollAlign } from '../../composables/useVirtualizer'
+import { loadCellNavigation, loadedCellNavigation } from '../../composables/lazyParts'
+import type { CellNavigation } from '../../composables/cellNavigation'
 import { useLazyVirtualizer } from '../../composables/lazyVirtualizer'
 import { loadColumnFollow, useLazySortable } from '../../composables/useLazySortable'
 import type { SortableDropDetails } from '../../composables/useSortable'
@@ -189,6 +195,15 @@ import type { DataTableMotion } from '../../motion/types'
 defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
+// A name (`aria-label`, `aria-labelledby`) belongs on the table or grid, not on the box around it.
+const tableName = computed(() => ({
+  'aria-label': attrs['aria-label'] as string | undefined,
+  'aria-labelledby': attrs['aria-labelledby'] as string | undefined,
+}))
+const rootAttrs = computed(() => {
+  const { 'aria-label': _label, 'aria-labelledby': _labelledby, ...rest } = attrs
+  return rest
+})
 const rawProps = withDefaults(
   defineProps<
     {
@@ -207,6 +222,15 @@ const rawProps = withDefaults(
       selectable?: boolean
       /** `'checkbox'` adds a selection column. `'row'` selects on row click, with arrow-key navigation. @default 'checkbox' */
       selectionMode?: 'checkbox' | 'row'
+      /**
+       * Makes the body a grid you move through cell by cell, as a spreadsheet or a planner: one Tab
+       * stop (Tab from a cell leaves the grid), the arrow keys go between cells, Home and End to the row's ends (with Ctrl, the first
+       * and last cell), PageUp and PageDown by what's in view, Enter or F2 into the cell's own controls, and Escape from them back to the
+       * cell. For a table whose cells hold controls of their own (a list to drag, a picker). Mark
+       * the column that names each row `row-header`. With `selectionMode: 'row'`, rows are no
+       * longer Tab stops of their own. @default false
+       */
+      cellNavigation?: boolean
       /** Limits selection to one row, with Radio buttons in `'checkbox'` mode. @default false */
       single?: boolean
       /** CSS length, such as `'400px'` or `'60vh'`. When set, the body scrolls under a sticky header. */
@@ -261,6 +285,10 @@ const rawProps = withDefaults(
         table: UiPartValue
         thead: UiPartValue
         th: UiPartValue
+        /** The box inside each header cell that lines up its label, sort button and grip. */
+        thInner: UiPartValue
+        /** Each header's label text. */
+        thLabel: UiPartValue
         sortButton: UiPartValue
         /** The sort direction chevron inside a sortable header. */
         sortChevron: UiPartValue
@@ -274,6 +302,8 @@ const rawProps = withDefaults(
         /** The chevron on a row's expand button. */
         expandChevron: UiPartValue
         footer: UiPartValue
+        /** The strip that holds the header with `scrollHeight` set, scrolling with the body. */
+        headScroll: UiPartValue
       }>
     } & {
       /** Current page, 1-based. Only used when `rows` is set; DataTable clamps it to the page count. @default 1 */
@@ -294,6 +324,7 @@ const rawProps = withDefaults(
     loading: false,
     selectable: false,
     selectionMode: 'checkbox',
+    cellNavigation: false,
     single: false,
     stripedRows: false,
     showGridlines: false,
@@ -336,6 +367,8 @@ const emit = defineEmits<{
   'update:selection': [rows: T[]]
   /** Fires when you click a row anywhere outside its interactive descendants. */
   'row-click': [row: T]
+  /** With `cellNavigation`: a key on a focused cell that the grid doesn't use, such as Escape, Space, or Enter on a cell with no controls. `field` is undefined on the select and expand cells. */
+  'cell-keydown': [event: KeyboardEvent, cell: { row: T; field: keyof T | undefined }]
   /** Virtualized only: fires near the end of `data`, to fetch the next page. */
   'reach-end': []
   /** Virtualized only: fires when the rendered window nears the start of `data`, so you can fetch the previous page. */
@@ -396,7 +429,8 @@ const expandable = computed(() => hasSlot('expansion') && !stacked.value)
 const expansionColumnRendered = computed(
   () => expandable.value && !columns.value.some((col) => col.expander),
 )
-// Selectable rows carry aria-selected, which only a grid allows.
+// Selectable rows carry aria-selected, which only a grid allows; cell navigation is a grid too.
+const gridRoles = computed(() => props.selectable || props.cellNavigation)
 const multiselectable = computed(() => props.selectable && !props.single)
 const colCount = computed(() => {
   let count = columns.value.length
@@ -538,11 +572,14 @@ function toggleExpand(row: T) {
 
 const tableRowEntries = computed<TableRowEntry<T>[]>(() => {
   const entries: TableRowEntry<T>[] = []
+  // By place in the data, not in the page: spacers, expansions and leaving rows are rows there too.
+  let striped = true
   for (const row of pagedData.value) {
     const key = String(getRowKey(row))
-    entries.push({ kind: 'row', row, key })
+    striped = props.stripedRows && !striped
+    entries.push({ kind: 'row', row, key, striped })
     if (hasSlot('expansion') && (stacked.value || isExpanded(row))) {
-      entries.push({ kind: 'expansion', row, key: `${key}-expansion` })
+      entries.push({ kind: 'expansion', row, key: `${key}-expansion`, striped })
     }
   }
   return entries
@@ -595,7 +632,8 @@ const tabStopRowKey = computed<string | null>(() => {
   return (rendered.find((entry) => chosen.has(getRowKey(entry.row))) ?? rendered[0]!).key
 })
 function rowTabIndex(row: T): number | undefined {
-  if (!selectableRows.value) return undefined
+  // With cell navigation, the Tab stop is a cell.
+  if (!selectableRows.value || props.cellNavigation) return undefined
   return String(getRowKey(row)) === tabStopRowKey.value ? 0 : -1
 }
 
@@ -615,12 +653,33 @@ async function focusRowEntry(entryIndex: number) {
   await nextTick()
   findRowElement(entry.key)?.focus()
 }
+async function scrollToRow(rowKey: string | number, align: ScrollAlign = 'nearest') {
+  const key = String(rowKey)
+  if (props.rows && !props.lazy) {
+    const at = sortedData.value.findIndex((row) => String(getRowKey(row)) === key)
+    if (at !== -1) page.value = Math.floor(at / props.rows) + 1
+  }
+  const index = tableRowEntries.value.findIndex((entry) => entry.key === key)
+  if (index === -1) return
+  // Tab goes on from here.
+  focusedRowKey.value = key
+  if (virtualizeActive.value) virtualizer.scrollToIndex(index, align)
+  await nextTick()
+  // Nothing is left to do inside a virtual table; this brings the table itself into view.
+  findRowElement(key)?.scrollIntoView({ block: virtualizeActive.value ? 'nearest' : align })
+}
+/** How many rows PageUp and PageDown move: what's in view, less one to keep your place. */
+function rowsInView(rowEl: EventTarget | null): number {
+  const body = bodyScrollEl.value
+  const view = body && body.scrollHeight > body.clientHeight ? body.clientHeight : innerHeight
+  return Math.max(1, Math.floor(view / ((rowEl as HTMLElement | null)?.offsetHeight || 40)) - 1)
+}
 function onRowFocus(row: T, event: FocusEvent) {
   if (event.target === event.currentTarget) focusedRowKey.value = String(getRowKey(row))
 }
 function onRowKeydown(row: T, event: KeyboardEvent) {
   // Keys pressed inside a cell's own controls (buttons, inputs) stay theirs.
-  if (!selectableRows.value || event.target !== event.currentTarget) return
+  if (!selectableRows.value || props.cellNavigation || event.target !== event.currentTarget) return
   const entries = tableRowEntries.value
   const rowIndices: number[] = []
   entries.forEach((entry, i) => entry.kind === 'row' && rowIndices.push(i))
@@ -635,6 +694,12 @@ function onRowKeydown(row: T, event: KeyboardEvent) {
       break
     case 'ArrowUp':
       target = rowIndices[Math.max(position - 1, 0)]
+      break
+    case 'PageDown':
+      target = rowIndices[Math.min(position + rowsInView(event.target), rowIndices.length - 1)]
+      break
+    case 'PageUp':
+      target = rowIndices[Math.max(position - rowsInView(event.target), 0)]
       break
     case 'Home':
       target = rowIndices[0]
@@ -667,12 +732,52 @@ function onRowKeydown(row: T, event: KeyboardEvent) {
   void focusRowEntry(target)
 }
 
+// ── Cell navigation ─────────────────────────────────────────────────────────
+// Cells are counted across the whole row, the select and expand columns included, as `data-cell`.
+// Which one is the Tab stop, and its keys, are cellNavigation.ts, loaded only by a table that asks.
+let cells: CellNavigation | undefined
+function cellAttrs(_row: T, index: number) {
+  return props.cellNavigation ? { 'data-cell': index, tabindex: -1 } : undefined
+}
+function startCells({ createCellNavigation }: typeof import('../../composables/cellNavigation')) {
+  cells ??= createCellNavigation({
+    on: () => props.cellNavigation,
+    root: () => root.value,
+    entries: () => tableRowEntries.value,
+    columns: () => colCount.value,
+    drawn: () =>
+      virtualizeActive.value
+        ? virtualizer.items.value.map((item) => item.index)
+        : tableRowEntries.value.keys(),
+    findRow: findRowElement,
+    // A row outside the virtual window is drawn first.
+    reveal(index) {
+      if (virtualizeActive.value) virtualizer.scrollToIndex(index)
+      return virtualizeActive.value
+    },
+    rowsInView,
+    onKey: (event, entry, index) =>
+      emitCellKeydown(event, tableRowEntries.value[entry]!.row, index),
+  })
+}
+// After each body render, the first and the one that turns it on included.
+function placeStop() {
+  const loaded = props.cellNavigation && !cells && loadedCellNavigation()
+  if (loaded) startCells(loaded)
+  if (cells) cells.placeStop()
+  else if (props.cellNavigation) void loadCellNavigation().then(placeStop)
+}
+
+// Cells count the select and expand cells first; the rest follow the column order.
+function emitCellKeydown(event: KeyboardEvent, row: T, index: number) {
+  const utility = Number(selectColumnRendered.value) + Number(expansionColumnRendered.value)
+  emit('cell-keydown', event, { row, field: orderedColumns.value[index - utility]?.field })
+}
+
 function onRowClick(row: T, event: MouseEvent) {
-  const target = event.target as HTMLElement
-  if (
-    target.closest('input, button, a, [role="checkbox"], [role="radio"], .ui-checkbox, .ui-radio')
-  )
-    return
+  // A click on a control inside the row (a button, a field, a popup trigger) is that control's own.
+  const control = (event.target as Element).closest(INNER_CONTROL)
+  if (control && (event.currentTarget as Element).contains(control)) return
   if (props.selectable && props.selectionMode === 'row') toggleSelect(row)
   emit('row-click', row)
 }
@@ -729,6 +834,7 @@ const uiParts = computed(() => {
   return {
     toolbar: resolveUiPart(cx, ui?.toolbar, 'ui-datatable-toolbar'),
     footer: resolveUiPart(cx, ui?.footer, 'ui-datatable-footer'),
+    headScroll: resolveUiPart(cx, ui?.headScroll, 'ui-datatable-head-scroll'),
   }
 })
 function tablePart(...extra: (string | false | undefined)[]) {
@@ -772,6 +878,8 @@ function setColumnWidth(col: RegisteredColumn<T>, width: number) {
   resizedColumns.add(raw)
 }
 function columnStyle(col: RegisteredColumn<T>): Record<string, string> | undefined {
+  // Widths size a table column; a stacked row is a card, where each value takes its line.
+  if (stacked.value) return undefined
   if (resizedColumns.has(toRaw(col))) {
     const width = `var(${columnWidthVar(col)})`
     return { width, minWidth: width }
@@ -1183,8 +1291,15 @@ watchRendered(
 )
 onBeforeUnmount(() => columnFollow?.stop())
 
+// Only some rows are drawn: a screen reader is told how many there are, the header one of them.
+const rowCount = computed(() =>
+  props.scrollHeight && virtualizeActive.value && tableRowEntries.value.length > 0
+    ? tableRowEntries.value.length + 1
+    : undefined,
+)
 const headProps = computed(() => ({
   split: !!props.scrollHeight,
+  counted: rowCount.value !== undefined,
   selectColumnRendered: selectColumnRendered.value,
   expansionColumnRendered: expansionColumnRendered.value,
   columns: orderedColumns.value,
@@ -1213,6 +1328,8 @@ const headProps = computed(() => ({
   ui: {
     thead: themedUi()?.thead,
     th: themedUi()?.th,
+    thInner: themedUi()?.thInner,
+    thLabel: themedUi()?.thLabel,
     sortButton: themedUi()?.sortButton,
     sortChevron: themedUi()?.sortChevron,
     grip: themedUi()?.grip,
@@ -1274,6 +1391,9 @@ const bodyProps = computed(() => ({
   getRowKey,
   isExpanded,
   selectable: props.selectable,
+  grid: gridRoles.value,
+  cellAttrs,
+  placeStop,
   rowTabIndex,
   onRowFocus,
   onRowKeydown,
@@ -1298,6 +1418,8 @@ type TypedColumn = new () => {
     sortable?: boolean
     width?: string | number
     resizable?: boolean
+    rowHeader?: boolean
+    ui?: { th?: UiPartValue; td?: UiPartValue | ((row: T) => UiPartValue) }
   }
   $slots: {
     cell?: (p: { row: T; value: T[keyof T] }) => any
@@ -1322,11 +1444,22 @@ defineSlots<{
 }>()
 
 const root = useTemplateRef<HTMLElement>('root')
+// Delegated, so a cell needs no listeners of its own.
+useListeners(root, {
+  keydown: (event: KeyboardEvent) => cells?.onKeydown(event),
+  focusin: (event: FocusEvent) => cells?.onFocusin(event),
+})
 
 defineExpose({
   /** Root element. */
   el: root,
   /** The hover and keyboard highlight, sliding between body rows. With `motion: false` it moves at once, for your own animation. */
   highlightEl: hoverEl,
+  /**
+   * Scrolls to the row with this key, turning to its page first. `align` is where it lands:
+   * `'nearest'` (the default) moves only as far as it must. A `lazy` table only knows the page in
+   * `data`.
+   */
+  scrollToRow,
 })
 </script>

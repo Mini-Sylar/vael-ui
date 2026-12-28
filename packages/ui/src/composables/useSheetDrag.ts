@@ -16,6 +16,12 @@ export interface SheetSnapPoint {
   height: number | 'fit'
 }
 
+/** How a sheet settles: ms or a CSS duration, and a CSS easing. */
+export interface SheetTiming {
+  duration: number | string
+  easing: string
+}
+
 export interface UseSheetDragOptions {
   /** The element that's translated (drag, snap-settle, entrance/exit) — never resized. */
   panelEl: ElRef<HTMLElement | null>
@@ -48,15 +54,23 @@ export interface UseSheetDragReturn {
   isDragging: Ref<boolean>
   /** Re-applies the initial snap position — call after the panel becomes visible again. */
   reset: () => void
-  /** Recedes the panel while a child sheet is stacked on top: it scales down slightly and shifts up, on top of the current snap offset. Setting the transform outright would throw the panel to the top of the viewport. */
-  setReceded: (receded: boolean) => void
+  /**
+   * Recedes the panel while a child sheet is stacked on top: it scales down slightly and shifts up,
+   * on top of where it rests. A number is how many sheets are over it, part of one mid-drag.
+   * `timing` is the child's own, `null` for at once.
+   */
+  setReceded: (receded: boolean | number, timing?: SheetTiming | null) => void
   /** Back to where it rests: a refused dismiss springs back from where it was let go. */
   settle: () => void
 }
 
 // Vaul physics: translateY on fixed height, not per-frame resize.
-const TRANSITION =
-  'transform var(--ui-duration-drawer, 500ms) var(--ui-ease-drawer, cubic-bezier(0.32, 0.72, 0, 1))'
+const DRAWER: SheetTiming = {
+  duration: 'var(--ui-duration-drawer, 500ms)',
+  easing: 'var(--ui-ease-drawer, cubic-bezier(0.32, 0.72, 0, 1))',
+}
+const transition = ({ duration, easing } = DRAWER) =>
+  `transform ${typeof duration === 'number' ? `${duration}ms` : duration} ${easing}`
 const FAST_VELOCITY = 2 // px/ms — a real flick, matches Vaul's jump-to-extreme threshold
 const VELOCITY_THRESHOLD = 0.4 // px/ms — matches Vaul's "was this deliberate" gate
 const SHORT_DRAG_FRACTION = 0.4 // of viewport height — Vaul's step-one-snap-point vs settle-to-nearest split
@@ -89,6 +103,8 @@ export function useSheetDrag(
   const activeSnap = shallowRef<string | null>(null)
   const isDragging = shallowRef(false)
   let lastAppliedOffset = 0
+  // How many sheets are over it. Every move keeps it, a resize or its content growing too.
+  let recededBy = 0
 
   // The area the sheet fills: its container when contained, else the viewport.
   function areaHeight(): number {
@@ -200,10 +216,20 @@ export function useSheetDrag(
   // Only the transform's transition is the drag's: a reopen mid-exit keeps the engine's fade going.
   function setTransformTransition(panel: HTMLElement, transform: string) {
     const others = panel.style.transition
-      .split(/,(?![^(]*\))/)
+      // Not at a comma in brackets, one pair inside another too: `var(--x, linear(0, 1))`.
+      .split(/,(?![^(]*\)|[^()]*\([^()]*\)[^()]*\))/)
       .map((part) => part.trim())
       .filter((part) => part && part !== 'none' && !/^(transform|all)\b/.test(part))
     panel.style.transition = [...others, transform].join(', ')
+  }
+  function place(panel: HTMLElement) {
+    const back = recededBy * NESTED_DISPLACEMENT
+    const width = areaWidth()
+    // From the top edge: from the centre the shrinking would swallow the shift up.
+    if (back) panel.style.transformOrigin = '50% 0'
+    panel.style.transform = back
+      ? `translateY(${lastAppliedOffset - back}px) scale(${(width - back) / width})`
+      : `translateY(${lastAppliedOffset}px)`
   }
   function moveTo(
     offset: number,
@@ -214,16 +240,9 @@ export function useSheetDrag(
     const panel = options.panelEl.value
     if (!panel) return
     const animated = animate && !reducedMotion()
-    setTransformTransition(
-      panel,
-      !animated
-        ? 'transform 0s'
-        : timing
-          ? `transform ${timing.duration}ms ${timing.easing}`
-          : TRANSITION,
-    )
-    panel.style.transform = `translateY(${offset}px)`
+    setTransformTransition(panel, animated ? transition(timing) : 'transform 0s')
     lastAppliedOffset = offset
+    place(panel)
     if (dragging) {
       scrubbing = !!options.onProgress
       options.onProgress?.(progressAt(offset))
@@ -481,18 +500,13 @@ export function useSheetDrag(
     if (point) settleTo(point)
   }
 
-  function setReceded(receded: boolean) {
+  function setReceded(receded: boolean | number, timing?: SheetTiming | null) {
+    recededBy = Number(receded)
     const panel = options.panelEl.value
-    const point = currentPoint()
-    if (!panel || !point) return
-    const offset = offsetFor(point)
-    // Origin at top edge (not center) to avoid swallowing the shift.
-    panel.style.transformOrigin = '50% 0'
-    setTransformTransition(panel, reducedMotion() ? 'transform 0s' : TRANSITION)
-    const width = areaWidth()
-    panel.style.transform = receded
-      ? `translateY(${offset - NESTED_DISPLACEMENT}px) scale(${(width - NESTED_DISPLACEMENT) / width})`
-      : `translateY(${offset}px)`
+    if (!panel || !currentPoint()) return
+    const animated = timing !== null && !reducedMotion()
+    setTransformTransition(panel, animated ? transition(timing) : 'transform 0s')
+    place(panel)
   }
 
   // The area changed size: a phone's toolbars hid or showed, the keyboard opened or closed, or the

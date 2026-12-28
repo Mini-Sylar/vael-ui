@@ -20,7 +20,7 @@
         @click="onToggle"
       >
         <slot name="trigger" :open="isOpenValue" :toggle="onToggle">
-          <span class="ui-accordion-trigger-title">{{ title }}</span>
+          <span :class="parts.title.class" :style="parts.title.style">{{ title }}</span>
           <svg
             ref="chevron"
             :class="parts.chevron.class"
@@ -67,7 +67,7 @@ import './AccordionItem.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
 import { computed, inject, useAttrs, useId, useTemplateRef } from 'vue'
-import { accordionKey } from '../Accordion/Accordion.vue'
+import { accordionKey } from '../Accordion/accordionTypes'
 import { useCollapse } from '../../composables/useCollapse'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
@@ -93,6 +93,8 @@ const props = defineProps<
       item: UiPartValue
       header: UiPartValue
       trigger: UiPartValue
+      /** The `title` text inside the trigger, when you don't fill `#trigger`. */
+      title: UiPartValue
       panel: UiPartValue
       body: UiPartValue
       /** The chevron at the end of the trigger. */
@@ -186,6 +188,7 @@ const parts = computed(() => {
     ),
     header: resolveUiPart(cx, ui?.header, 'ui-accordion-header'),
     trigger: resolveUiPart(cx, ui?.trigger, 'ui-accordion-trigger'),
+    title: resolveUiPart(cx, ui?.title, 'ui-accordion-trigger-title'),
     panel: resolveUiPart(cx, ui?.panel, 'ui-accordion-panel'),
     body: resolveUiPart(cx, ui?.body, 'ui-accordion-body'),
     chevron: resolveUiPart(cx, ui?.chevron, 'ui-accordion-chevron'),

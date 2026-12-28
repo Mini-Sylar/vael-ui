@@ -1,9 +1,11 @@
+import { smooth } from '../motion/smooth'
 import { computed, isRef, nextTick, onScopeDispose, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import { motionOffAt } from '../motion/styleHolder'
 import { springEasing } from '../motion/springEasing'
 import { inlineKey, isRtl, prefersReducedMotion } from './dom'
 import { dampen, gestureSprings } from './gesture'
+import { takePointer } from './pointerOwner'
 
 export type ResizeDirection = 'horizontal' | 'vertical'
 
@@ -47,6 +49,8 @@ export interface UseResizableOptions {
   /** A scrolling container: near its edges it scrolls under the pointer during a drag, and the
    * drag follows. Its `scroll-padding` marks what covers it, such as a sticky column. */
   scrollEl?: MaybeRefOrGetter<HTMLElement | null | undefined>
+  /** The handle's `aria-valuetext`, from the size in px: `(px) => \`${px / dayWidth} days\``. */
+  valueText?: (size: number) => string
   /** Fires once per settled interaction (pointer release, or a keyboard step/jump) — mirrors useSlider's onCommit: the "committed" moment, distinct from the live model updates that fire on every drag frame. */
   onCommit?: () => void
 }
@@ -66,6 +70,19 @@ export interface UseResizableReturn {
   onMovePointerdown: (event: PointerEvent) => void
   /** With `offset`: the arrow keys move the whole span a step. */
   onMoveKeydown: (event: KeyboardEvent) => void
+  /** A handle's separator role and values, from `min`, `max` and the size: `v-bind="handleAttrs()"`. Add your own `aria-label`. */
+  handleAttrs: (edge?: ResizeEdge) => ResizableHandleAttrs
+}
+
+export interface ResizableHandleAttrs {
+  role: 'separator'
+  'aria-orientation': 'horizontal' | 'vertical'
+  'aria-valuenow': number
+  'aria-valuemin': number
+  'aria-valuemax': number | undefined
+  'aria-valuetext': string | undefined
+  'aria-disabled': true | undefined
+  tabindex: 0 | -1
 }
 
 /** The options for one axis of a pair: everything in `UseResizableOptions` except `direction`, `edge` and `onCommit`. */
@@ -144,8 +161,10 @@ function useBoth(
 ): UseResizableBothReturn {
   // A corner settles both axes in one release: one commit.
   let committing = false
+  const isDragging = computed(() => horizontal.isDragging.value || vertical.isDragging.value)
   const commit = () => {
-    if (committing || !options.onCommit) return
+    // The other axis hears the same release after this one, and commits for both.
+    if (committing || !options.onCommit || isDragging.value) return
     committing = true
     queueMicrotask(() => {
       committing = false
@@ -177,7 +196,7 @@ function useBoth(
     } as { horizontal?: ResizeEdge; vertical?: ResizeEdge }
   }
   return {
-    isDragging: computed(() => horizontal.isDragging.value || vertical.isDragging.value),
+    isDragging,
     onHandlePointerdown: (event, handle) => {
       const edge = edgesOf(handle, event.currentTarget as Element | null)
       if (edge.horizontal) horizontal.onHandlePointerdown(event, edge.horizontal)
@@ -272,6 +291,7 @@ function useAxis(model: Ref<number>, options: UseResizableOptions = {}): UseResi
     grip = edgeOf(named)
     pointerId = event.pointerId
     target = event.currentTarget as HTMLElement
+    takePointer(event, target)
     startCoord = lastCoord = coordOf(event)
     mirrored = horizontal() && isRtl(target)
     startSize = liveSize = model.value
@@ -496,7 +516,7 @@ function useAxis(model: Ref<number>, options: UseResizableOptions = {}): UseResi
       const shift = placed || moving ? edge(was) - edge(now) : 0
       if (Math.abs(shift) > 0.5) {
         const translate = [h ? `${shift}px 0px` : `0px ${shift}px`, '0px 0px']
-        glides.push(el.animate({ translate }, { ...timing, composite: 'add' }))
+        glides.push(smooth(el.animate({ translate }, { ...timing, composite: 'add' })))
       }
     })
   }
@@ -614,6 +634,21 @@ function useAxis(model: Ref<number>, options: UseResizableOptions = {}): UseResi
 
   return {
     isDragging,
+    handleAttrs: () => {
+      const size = Math.round(model.value)
+      const disabled = isDisabled()
+      return {
+        role: 'separator',
+        // A separator's orientation is its line's: a panel resized sideways has an upright handle.
+        'aria-orientation': direction() === 'horizontal' ? 'vertical' : 'horizontal',
+        'aria-valuenow': size,
+        'aria-valuemin': min(),
+        'aria-valuemax': Number.isFinite(max()) ? max() : undefined,
+        'aria-valuetext': options.valueText?.(size),
+        'aria-disabled': disabled || undefined,
+        tabindex: disabled ? -1 : 0,
+      }
+    },
     onHandlePointerdown: (event, named) => begin(event, 'resize', named),
     onHandleKeydown,
     onMovePointerdown: (event) => {

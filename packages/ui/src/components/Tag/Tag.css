@@ -51,34 +51,48 @@
       padding-block: calc(0.125rem + 0.135em);
     }
   }
-  .ui-tag--primary {
-    background: color-mix(in oklch, var(--ui-primary) 14%, var(--ui-surface));
-    border-color: color-mix(in oklch, var(--ui-primary) 32%, var(--ui-surface));
-    color: var(--ui-primary);
+  /* One recipe: a tint of --ui-tag-color. Each variant sets the colour; set it for any other.
+     Unset (muted), the tints are invalid and fall back to the muted look. The tint is mixed onto
+     --ui-tag-base (the surface); `transparent` lets a hovered or selected row show through. */
+  .ui-tag {
+    --ui-tag-bg: color-mix(
+      in oklch,
+      var(--ui-tag-color) 14%,
+      var(--ui-tag-base, var(--ui-surface))
+    );
+    --ui-tag-border: color-mix(
+      in oklch,
+      var(--ui-tag-color) 32%,
+      var(--ui-tag-base, var(--ui-surface))
+    );
+    background: var(--ui-tag-bg, var(--ui-muted));
+    border-color: var(--ui-tag-border, var(--ui-border));
+    color: var(--ui-tag-color, var(--ui-text-muted));
   }
-  .ui-tag--muted {
-    background: var(--ui-muted);
-    border-color: var(--ui-border);
-    color: var(--ui-text-muted);
+  .ui-tag--primary {
+    --ui-tag-color: var(--ui-primary);
   }
   .ui-tag--success {
-    background: color-mix(in oklch, var(--ui-success) 14%, var(--ui-surface));
-    border-color: color-mix(in oklch, var(--ui-success) 32%, var(--ui-surface));
-    color: var(--ui-success);
+    --ui-tag-color: var(--ui-success);
   }
   .ui-tag--warning {
-    background: color-mix(in oklch, var(--ui-warning) 16%, var(--ui-surface));
-    border-color: color-mix(in oklch, var(--ui-warning) 36%, var(--ui-surface));
-    color: var(--ui-warning);
+    --ui-tag-color: var(--ui-warning);
+    --ui-tag-bg: color-mix(
+      in oklch,
+      var(--ui-tag-color) 16%,
+      var(--ui-tag-base, var(--ui-surface))
+    );
+    --ui-tag-border: color-mix(
+      in oklch,
+      var(--ui-tag-color) 36%,
+      var(--ui-tag-base, var(--ui-surface))
+    );
   }
   .ui-tag--danger {
-    background: color-mix(in oklch, var(--ui-danger) 14%, var(--ui-surface));
-    border-color: color-mix(in oklch, var(--ui-danger) 32%, var(--ui-surface));
-    color: var(--ui-danger);
+    --ui-tag-color: var(--ui-danger);
   }
   .ui-tag--info {
-    background: color-mix(in oklch, var(--ui-info) 14%, var(--ui-surface));
-    border-color: color-mix(in oklch, var(--ui-info) 32%, var(--ui-surface));
-    color: var(--ui-info-text, var(--ui-info));
+    --ui-tag-color: var(--ui-info);
+    color: var(--ui-info-text, var(--ui-tag-color));
   }
 }

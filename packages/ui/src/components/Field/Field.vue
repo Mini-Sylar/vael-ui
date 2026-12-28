@@ -12,7 +12,12 @@
           ><span class="ui-field-label-text">{{ label }}</span></slot
         >
         <span v-else class="ui-field-label-text">{{ label }}</span>
-        <span v-if="required" class="ui-field-required" aria-hidden="true"></span>
+        <span
+          v-if="required"
+          :class="part.required.class"
+          :style="part.required.style"
+          aria-hidden="true"
+        ></span>
       </label>
       <div
         v-if="$slots.prepend || $slots.append"
@@ -129,6 +134,8 @@ const props = withDefaults(
         append: UiPartValue
         description: UiPartValue
         error: UiPartValue
+        /** The required mark after the label. */
+        required: UiPartValue
       }>
     } & /* @vue-ignore */ ElementAttrs<'disabled' | 'required'>
   >(),
@@ -375,6 +382,7 @@ const part = computed(() => {
     append: resolveUiPart(cx, ui?.append, 'ui-field-append'),
     description: resolveUiPart(cx, ui?.description, 'ui-field-description'),
     error: resolveUiPart(cx, ui?.error, 'ui-field-error'),
+    required: resolveUiPart(cx, ui?.required, 'ui-field-required'),
   }
 })
 

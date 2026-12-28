@@ -197,6 +197,33 @@ with real motion is a real gap, not a nice-to-have.
 - Respond on `pointerdown`, not `click`/`pointerup`, for anything that
   should feel immediate.
 
+## When two features meet
+
+A page can put any two features on one element: a highlight on a button group, a drag inside a
+dock, an exit in a list. Each works alone, so the bug is where they meet. Five rules keep them
+apart, and every new component, directive or composable follows them:
+
+1. **State belongs to the element, not its position.** After a drop or a re-sort, index 0 is another
+   row. Hold the element, or look it up again by key.
+2. **Each feature writes its own CSS property.** A drag moves a row with `translate`, a Dock with
+   `transform`. Two features writing one property means the last one wins.
+3. **Helpers and leaving items don't count.** `v-hover-indicator` puts a highlight before the rows,
+   and an item on its way out is still in the page. In CSS, the first item is
+   `:nth-child(1 of :where(:not(.ui-indicator, [data-leaving])))`, never `:first-child`. In code,
+   read a list with `itemsIn()` (`dom.ts`), never `el.children`. `tests/list-positions.test.ts`
+   reads the source and fails on either; a real exception goes in its list, with the reason. A look
+   that depends on a row's place (a stripe) comes from the data, as an attribute on the row.
+4. **A feature brings its own CSS.** It imports the file its attributes and classes need, as
+   `useSortable` does. A rule in `Sortable.css` isn't there for someone who only uses the composable.
+5. **Features tell each other through an attribute:** `data-sortable-source` (its place while a
+   copy is dragged), `data-sortable-landing`, `data-sortable-settling`, `data-leaving` (lifted out
+   of the flow to play its exit). Read the attribute; don't add a check for one other feature.
+
+Adding a feature that moves, hides, wraps or counts items: add its pairs to
+`tests/feature-pairs.test.ts`, and a case without `style.css` to `tests/own-css.test.ts` when it can
+be used without a component. The test tool replaces `<TransitionGroup>` with a stub element, so
+turn that off (`stubs: { 'transition-group': false }`) or the CSS under test never matches.
+
 ## Test the math separately from the DOM
 
 Every composable with real pointer/gesture math exports its **pure

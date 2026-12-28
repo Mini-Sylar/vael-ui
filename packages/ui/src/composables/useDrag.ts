@@ -5,14 +5,20 @@ import { publishSpeed } from '../motion/velocity'
 import { createSpring } from '../motion/useSpringValue'
 import type { SpringName } from '../motion/springNames'
 import type { Spring } from '../motion/types'
-import { createClickGuard, prefersReducedMotion } from './dom'
+import { prefersReducedMotion } from './dom'
+import { createClickGuard } from './dragDom'
 import type { ElRef } from './dom'
 import {
   createVelocityTracker,
+  dampen,
   DRAG_THRESHOLD,
   gestureSprings,
+  holdText,
+  limitOvershoot,
   screenPerTranslate,
+  undampen,
 } from './gesture'
+import { isOwnPress, isPointerTaken, takePointer } from './pointerOwner'
 
 // A drag that decides on release: the element follows the pointer 1:1, and when it lets go you
 // say where it goes (thrown out, snapped somewhere, or back home) and it gets there on a spring
@@ -21,10 +27,19 @@ import {
 /** Apple's scroll deceleration: where a throw would come to rest if nothing caught it. */
 const DECELERATION = 0.998
 const EPSILON = 0.5
+/** The furthest a throw swings past a bound, px. */
+const PAST = 14
 
 export interface DragPoint {
   x: number
   y: number
+}
+
+export interface DragBounds {
+  /** The least and the most it moves sideways, px from home. */
+  x?: [number, number]
+  /** The least and the most it moves up and down, px from home. */
+  y?: [number, number]
 }
 
 export interface DragRelease {
@@ -34,10 +49,17 @@ export interface DragRelease {
   velocity: DragPoint
   /** Where it would come to rest if it coasted on (Apple's projection), px from home. */
   projected: DragPoint
+  /** Where the pointer let go, in viewport px (`clientX`, `clientY`). */
+  point: DragPoint
+  /** The element under the pointer, past the dragged one: a drop target is `target?.closest('[data-drop]')`. Read when asked. */
+  readonly target: Element | null
 }
 
 export interface UseDragOptions {
-  /** The element you drag. It moves by its own `translate`, so nothing else is restyled. */
+  /**
+   * The element you drag. It moves by its own `translate`, so nothing else is restyled. A press on a
+   * slider, in a text field or on another drag inside it stays theirs.
+   */
   el: ElRef<HTMLElement | null>
   /**
    * A CSS selector for the grab area inside `el`, such as a dialog's header: only a press there
@@ -46,6 +68,11 @@ export interface UseDragOptions {
   handle?: string
   /** `'x'` or `'y'` to move along one axis only. Default both. */
   axis?: MaybeRefOrGetter<'x' | 'y' | 'both'>
+  /**
+   * How far it goes, px from home: `{ x: [0, 240] }`. A pull past an end gives less and less, and it
+   * never rests outside. `{ x: [0, Infinity] }` lets it go one way only. Read as you drag.
+   */
+  bounds?: MaybeRefOrGetter<DragBounds | undefined>
   /** Ignores the pointer: for a drag that only applies some of the time. */
   disabled?: MaybeRefOrGetter<boolean>
   /**
@@ -106,8 +133,22 @@ export function useDrag(options: UseDragOptions): UseDragReturn {
   const trackY = createVelocityTracker()
   const clickGuard = createClickGuard()
 
+  const ends = (side: 'x' | 'y'): [number, number] =>
+    toValue(options.bounds)?.[side] ?? [-Infinity, Infinity]
+  const clamp = (side: 'x' | 'y', at: number) => {
+    const [lo, hi] = ends(side)
+    return Math.min(Math.max(at, lo), hi)
+  }
+  const inside = (at: DragPoint) => ({ x: clamp('x', at.x), y: clamp('y', at.y) })
+  // Where a pull shows, and the pull behind where it shows: past an end it gives.
+  const past = (side: 'x' | 'y', at: number, give: (over: number) => number) => {
+    const end = clamp(side, at)
+    return at === end ? at : end + Math.sign(at - end) * give(Math.abs(at - end))
+  }
+
   // `thrown`: a hand let go of it, so a return home may bounce.
-  function go(to: DragPoint, velocity: DragPoint, thrown = false) {
+  function go(target: DragPoint, velocity: DragPoint, thrown = false) {
+    const to = inside(target)
     // `motion: false` on a ConfigProvider around it: there at once, and at rest.
     const el = toValue(options.el)
     if (el && motionOffAt(el)) {
@@ -125,10 +166,31 @@ export function useDrag(options: UseDragOptions): UseDragReturn {
     // Both axes start before either can report rest: an axis already there settles inside `set`,
     // and `onRest` would run with the other one's flight still to come.
     moving = false
-    sx.set(to.x, { ...spring, velocity: reduced ? 0 : velocity.x })
-    sy.set(to.y, { ...spring, velocity: reduced ? 0 : velocity.y })
+    for (const [side, handle] of [
+      ['x', sx],
+      ['y', sy],
+    ] as const) {
+      const [lo, hi] = ends(side)
+      const out = to[side] === hi ? 1 : to[side] === lo ? -1 : 0
+      const speed = velocity[side]
+      if (reduced) handle.set(to[side], { ...spring, velocity: 0 })
+      else if (!out) handle.set(to[side], { ...spring, velocity: speed })
+      else {
+        // At an end there's no bounce of its own: only a throw swings past it, and barely.
+        const over = (handle.value - to[side]) * out
+        const kept = limitOvershoot(over, speed * out, spring.response ?? 0.32, PAST)
+        handle.set(to[side], { ...spring, damping: 1, velocity: out * kept })
+      }
+    }
     moving = true
     frame()
+  }
+  // Stopped by a press: it rests there, or goes back in if that's past an end.
+  function caught() {
+    const at = { x: x.value, y: y.value }
+    const to = inside(at)
+    if (to.x === at.x && to.y === at.y) frame()
+    else go(to, { x: 0, y: 0 })
   }
   function place(to: DragPoint) {
     moving = false
@@ -150,17 +212,19 @@ export function useDrag(options: UseDragOptions): UseDragReturn {
   let slack = { x: 0, y: 0 }
   // Screen px per px of translate: 1 unless an ancestor is scaled.
   let unit = { x: 1, y: 1 }
-  let userSelect = ''
+  let freeText: (() => void) | undefined
 
   function onPointerdown(event: PointerEvent) {
     if (toValue(options.disabled) || pointerId !== null) return
     if (event.pointerType === 'mouse' && event.button !== 0) return
+    // A slider or a field inside it has a use of its own for the press.
+    if (isOwnPress(event, toValue(options.el))) return
     if (options.handle && !(event.target as Element | null)?.closest(options.handle)) {
       // A press anywhere on it catches it mid-flight; only the handle drags.
       if (moving && !isDragging.value) {
         sx.stop()
         sy.stop()
-        frame()
+        caught()
       }
       return
     }
@@ -170,7 +234,7 @@ export function useDrag(options: UseDragOptions): UseDragReturn {
     // Catch it mid-flight: the pointer takes over from where the springs are.
     sx.stop()
     sy.stop()
-    from = { x: x.value, y: y.value }
+    from = { x: past('x', x.value, undampen), y: past('y', y.value, undampen) }
     const el = toValue(options.el)
     unit = el ? screenPerTranslate(el) : { x: 1, y: 1 }
     trackX.reset(event.clientX)
@@ -187,8 +251,8 @@ export function useDrag(options: UseDragOptions): UseDragReturn {
     window.removeEventListener('pointercancel', onPointerup)
     window.removeEventListener('keydown', onKeydown, true)
     pointerId = null
-    const el = toValue(options.el)
-    if (el && committed) el.style.userSelect = userSelect
+    freeText?.()
+    freeText = undefined
   }
 
   function onPointermove(event: PointerEvent) {
@@ -198,20 +262,21 @@ export function useDrag(options: UseDragOptions): UseDragReturn {
     if (!committed) {
       if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return
       const along = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y'
-      // One axis only, and the drag started across it: that's the page's scroll, not ours.
-      if (axis() !== 'both' && along !== axis()) {
+      // One axis only, and the drag started across it: that's the page's scroll, not ours. Or a
+      // drag inside this one took it first.
+      if ((axis() !== 'both' && along !== axis()) || isPointerTaken(event, toValue(options.el))) {
         stopListening()
         // Caught mid-flight by the press: it rests there.
-        return frame()
+        return caught()
       }
       committed = true
       slack = { x: Math.sign(dx) * DRAG_THRESHOLD, y: Math.sign(dy) * DRAG_THRESHOLD }
       isDragging.value = true
       moving = true
       const el = toValue(options.el)
+      takePointer(event, el)
+      freeText = holdText(el)
       if (el) {
-        userSelect = el.style.userSelect
-        el.style.userSelect = 'none'
         try {
           el.setPointerCapture(event.pointerId)
         } catch {
@@ -223,8 +288,8 @@ export function useDrag(options: UseDragOptions): UseDragReturn {
     trackY.add(event.clientY)
     // The finger's screen distance, in the element's own px (an ancestor may scale them).
     slack = { x: slack.x * 0.8, y: slack.y * 0.8 }
-    if (axis() !== 'y') sx.jump(from.x + (dx - slack.x) / unit.x)
-    if (axis() !== 'x') sy.jump(from.y + (dy - slack.y) / unit.y)
+    if (axis() !== 'y') sx.jump(past('x', from.x + (dx - slack.x) / unit.x, dampen))
+    if (axis() !== 'x') sy.jump(past('y', from.y + (dy - slack.y) / unit.y, dampen))
     if (event.cancelable) event.preventDefault()
   }
 
@@ -233,7 +298,7 @@ export function useDrag(options: UseDragOptions): UseDragReturn {
     const wasCommitted = committed
     stopListening()
     // A tap that caught it mid-flight rests it there, as a press off the handle does.
-    if (!wasCommitted) return frame()
+    if (!wasCommitted) return caught()
     isDragging.value = false
     clickGuard.arm()
     // A cancelled touch goes home: there's no telling what the hand meant.
@@ -246,8 +311,24 @@ export function useDrag(options: UseDragOptions): UseDragReturn {
     }
     const coast = DECELERATION / (1 - DECELERATION) / 1000
     const offset = { x: x.value, y: y.value }
-    const projected = { x: offset.x + velocity.x * coast, y: offset.y + velocity.y * coast }
-    const to = options.onRelease?.({ offset, velocity, projected }) ?? { x: 0, y: 0 }
+    const projected = inside({
+      x: offset.x + velocity.x * coast,
+      y: offset.y + velocity.y * coast,
+    })
+    const point = { x: event.clientX, y: event.clientY }
+    const dragged = options.el.value
+    const to = options.onRelease?.({
+      offset,
+      velocity,
+      projected,
+      point,
+      // A hit test only when a handler reads it.
+      get target() {
+        for (const hit of document.elementsFromPoint(point.x, point.y))
+          if (!dragged?.contains(hit)) return hit
+        return null
+      },
+    }) ?? { x: 0, y: 0 }
     // Let go where it should stay: an axis kept where it is doesn't coast past and come back.
     go(to, { x: to.x === offset.x ? 0 : velocity.x, y: to.y === offset.y ? 0 : velocity.y }, true)
   }
@@ -293,9 +374,14 @@ export function useDrag(options: UseDragOptions): UseDragReturn {
           : { x: sx.velocity, y: sy.velocity },
       )
       onCleanup(() => {
-        unpublish()
+        // Its component is going, not the element swapped: its exit reads where it is, and how fast
+        // it's moving, after this.
+        if (toValue(options.el) === el) queueMicrotask(unpublish)
+        else {
+          unpublish()
+          el.style.translate = ''
+        }
         el.style.touchAction = previous
-        el.style.translate = ''
         el.removeEventListener('pointerdown', onPointerdown)
         el.removeEventListener('click', onClickCapture, true)
         el.removeEventListener('dragstart', onDragstart)

@@ -6,6 +6,7 @@
     color: var(--ui-text);
     border: 1px solid var(--ui-border-strong);
     border-radius: var(--ui-radius-surface);
+    overflow-wrap: break-word;
   }
   .ui-card-header {
     display: grid;
@@ -17,8 +18,10 @@
     font-size: var(--ui-font-size);
     font-weight: 600;
     letter-spacing: -0.01em;
+    min-inline-size: 0;
   }
   .ui-card-description {
+    min-inline-size: 0;
     margin: 0;
     font-size: calc(var(--ui-font-size) * 0.875);
     line-height: 1.5;
@@ -53,6 +56,14 @@
       border-color var(--ui-color-fade, var(--ui-duration-press)) ease,
       transform var(--ui-duration-press) var(--ui-ease-out);
   }
+  /* Safari: only while pressed, as Button's contents. */
+  @supports (font: -apple-system-body) {
+    .ui-card--interactive:not(:active) {
+      will-change: auto;
+      position: relative;
+      isolation: isolate;
+    }
+  }
   @media (hover: hover) and (pointer: fine) {
     .ui-card--interactive:hover {
       border-color: var(--ui-text-muted);
@@ -73,6 +84,10 @@
   }
 
   /* Pressed, it shrinks; this keeps its full box clickable so a press at the edge still lands. */
+  .ui-card--interactive:active {
+    /* What reaches past it below is nothing to scroll to: a list showed a scrollbar on each press. */
+    contain: layout;
+  }
   .ui-card--interactive {
     position: relative;
   }

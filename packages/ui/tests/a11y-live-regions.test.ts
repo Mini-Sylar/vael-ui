@@ -2,7 +2,7 @@
 import '../src/style.css'
 import { expect, test } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { cdp, page } from 'vitest/browser'
+import { cdp, page, server } from 'vitest/browser'
 import Toaster from '../src/components/Toaster/Toaster.vue'
 import { toast } from '../src/composables/useToast'
 
@@ -50,14 +50,17 @@ function livenessOf(nodes: AXNode[], text: string): unknown {
   return undefined
 }
 
-test('Toaster: Chromium exposes an error toast as assertive and the rest as polite', async () => {
-  const screen = await render(Toaster)
-  toast('Saved')
-  toast('Upload failed', { variant: 'error' })
-  await expect.element(page.getByText('Upload failed')).toBeVisible()
-  const nodes = await axTree()
-  expect(livenessOf(nodes, 'Upload failed')).toBe('assertive')
-  expect(livenessOf(nodes, 'Saved')).toBe('polite')
-  toast.dismiss()
-  await screen.unmount()
-})
+test.skipIf(server.browser !== 'chromium')(
+  'Toaster: Chromium exposes an error toast as assertive and the rest as polite',
+  async () => {
+    const screen = await render(Toaster)
+    toast('Saved')
+    toast('Upload failed', { variant: 'error' })
+    await expect.element(page.getByText('Upload failed')).toBeVisible()
+    const nodes = await axTree()
+    expect(livenessOf(nodes, 'Upload failed')).toBe('assertive')
+    expect(livenessOf(nodes, 'Saved')).toBe('polite')
+    toast.dismiss()
+    await screen.unmount()
+  },
+)

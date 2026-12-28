@@ -39,10 +39,20 @@
         :class="itemPart.class"
         :style="[itemPart.style, { '--ui-rating-fill': `${fillPercent(index - 1)}%` }]"
       >
-        <svg class="ui-rating-icon ui-rating-icon--empty" viewBox="0 0 256 256" aria-hidden="true">
+        <svg
+          :class="[iconPart.class, 'ui-rating-icon--empty']"
+          :style="iconPart.style"
+          viewBox="0 0 256 256"
+          aria-hidden="true"
+        >
           <path :d="STAR_PATH" />
         </svg>
-        <svg class="ui-rating-icon ui-rating-icon--filled" viewBox="0 0 256 256" aria-hidden="true">
+        <svg
+          :class="[iconPart.class, 'ui-rating-icon--filled']"
+          :style="iconPart.style"
+          viewBox="0 0 256 256"
+          aria-hidden="true"
+        >
           <path :d="STAR_PATH" />
         </svg>
       </span>
@@ -68,6 +78,7 @@ import '../shared/tokens.css'
 import '../../motion/timing.css'
 import { computed, shallowRef, useAttrs, useTemplateRef } from 'vue'
 import { inlineKey, isRtl } from '../../composables/dom'
+import { PRESS_FOCUS } from '../../composables/dragDom'
 import { formAttr, nativeRequired, useFieldControl } from '../../composables/useFieldControl'
 import RequiredInput from '../internal/RequiredInput.vue'
 import {
@@ -77,6 +88,7 @@ import {
 } from '../../composables/useFocusVisible'
 import { omitAttrs, useForwardedListener } from '../../composables/forwardedListeners'
 import { useFormReset } from '../../composables/useFormReset'
+import { takePointer } from '../../composables/pointerOwner'
 import { useMessages, ratingMessages } from '../../messages'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
@@ -134,7 +146,12 @@ const rawProps = withDefaults(
        */
       motion?: RatingMotion
       /** Class and style overrides for each part. */
-      ui?: Partial<{ root: UiPartValue; item: UiPartValue }>
+      ui?: Partial<{
+        root: UiPartValue
+        item: UiPartValue
+        /** Each star, both the empty one and the filled one drawn over it. */
+        icon: UiPartValue
+      }>
     } & {
       /** Current rating; `0` means unrated. @default 0 */
       modelValue?: number
@@ -238,10 +255,11 @@ function onPointerLeave(event: PointerEvent) {
 function onPointerDown(event: PointerEvent) {
   try {
     if (isDisabled.value || props.readonly) return
+    takePointer(event, root.value)
     root.value?.setPointerCapture(event.pointerId)
     isTracking.value = true
     commit(valueFromPointer(event))
-    root.value?.focus()
+    root.value?.focus(PRESS_FOCUS)
   } finally {
     forward('onPointerdown', event)
   }
@@ -332,6 +350,7 @@ const rootPart = computed(() =>
   ),
 )
 const itemPart = computed(() => resolveUiPart(cx, themedUi()?.item, 'ui-rating-item'))
+const iconPart = computed(() => resolveUiPart(cx, themedUi()?.icon, 'ui-rating-icon'))
 
 defineExpose({
   /** Root element. */

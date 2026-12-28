@@ -1,7 +1,7 @@
 import type { PanelWidth } from '../../composables/panelWidth'
 import type { Placement, Side } from '@floating-ui/dom'
 import type { MotionPhase } from '../../motion/types'
-import type { Align } from '../../composables/useFloatingPosition'
+import type { Align, VirtualElement } from '../../composables/useFloatingPosition'
 import type { UiPartValue } from '../../classes'
 import type { BeforeClose, PopoverMotion } from '../../motion/types'
 import type { PopoverCloseReason } from '../../composables/usePopover'
@@ -14,8 +14,14 @@ export type PopoverAlign = Align
 export type TriggerRef = HTMLElement | { el: HTMLElement | null } | null | undefined
 
 export interface PopoverProps {
-  /** External trigger ref: a raw element or a component that exposes `el`. Use `#trigger` if the trigger can live here. */
-  triggerEl?: TriggerRef
+  /**
+   * External trigger ref: a raw element or a component that exposes `el`. Use `#trigger` if the
+   * trigger can live here. Or a rect to open at, such as the caret's or a word's: anything with
+   * `getBoundingClientRect()`, like a `Range`. Focus stays where it is. A new element while it's
+   * open: the panel glides there, on `motion`'s timing (`false` jumps). A new rect jumps, so it
+   * keeps up with a caret.
+   */
+  triggerEl?: TriggerRef | VirtualElement
   /** Which side of the trigger the panel opens on. @default 'bottom' */
   side?: PopoverSide
   /** How the panel aligns against the trigger along that side. @default 'center' */
@@ -62,7 +68,13 @@ export interface PopoverProps {
   openOnTriggerClick?: boolean
   /** Pointing at the `#trigger` slot opens it after `openDelay`, and keyboard focus on it opens
    * it at once: a hover card. It stays while the pointer is on the trigger or the panel, and
-   * closes `closeDelay` after it leaves both. Touch doesn't hover: pair it with your own tap.
+   * closes `closeDelay` after it leaves both. Hover cards act as one group, as tooltips do: while
+   * one shows, or just after one closed, the next opens at once and the one showing closes.
+   * Touch doesn't hover: pair it with your own tap.
+   *
+   * With an element `triggerEl` it hovers that element instead. One card for many targets:
+   * point `triggerEl` at the one under the pointer (`@pointerover` on their parent) and the open
+   * card glides to it.
    * @default false
    */
   openOnTriggerHover?: boolean

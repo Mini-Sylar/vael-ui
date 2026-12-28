@@ -9,9 +9,48 @@ export type {
   ChartSeries,
   ChartTooltipProps,
 } from './components/Chart/Chart.vue'
-export type * from './components/Chart/types/points'
-export type * from './components/Chart/types/distributions'
-export type * from './components/Chart/types/ranges'
-export type * from './components/Chart/types/radial'
-export type * from './components/Chart/types/hierarchies'
-export type * from './components/Chart/types/flows'
+export type {
+  ScatterConfig,
+  HeatmapConfig,
+  HexbinConfig,
+  PointsConfig,
+} from './components/Chart/types/points'
+export type {
+  HistogramConfig,
+  BoxConfig,
+  ViolinConfig,
+  RidgelineConfig,
+  DensityConfig,
+  DistributionsConfig,
+} from './components/Chart/types/distributions'
+export type {
+  WaterfallConfig,
+  CandlestickConfig,
+  RangeConfig,
+  DifferenceConfig,
+  RangesConfig,
+} from './components/Chart/types/ranges'
+export type {
+  RadarConfig,
+  RadialBarConfig,
+  RoseConfig,
+  GaugeConfig,
+  RadialConfig,
+} from './components/Chart/types/radial'
+export type {
+  TreemapConfig,
+  SunburstConfig,
+  WaffleConfig,
+  FunnelConfig,
+  HierarchiesConfig,
+} from './components/Chart/types/hierarchies'
+export type {
+  SankeyConfig,
+  NetworkNode,
+  NetworkConfig,
+  MapFeature,
+  MapShapes,
+  MapProjection,
+  MapConfig,
+  FlowsConfig,
+} from './components/Chart/types/flows'

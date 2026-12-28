@@ -281,3 +281,13 @@ test('scroll-padding on the list keeps the highlight clear of sticky group label
     )
   }
 })
+
+test('ui.optionLabel reaches the label inside each option', async () => {
+  const { screen } = renderSelect({ ui: { optionLabel: 'my-label' } })
+  await (await screen).getByRole('combobox').click()
+  await vi.waitFor(() =>
+    expect(
+      document.querySelectorAll('[role="option"] .ui-select-option-label.my-label'),
+    ).toHaveLength(5),
+  )
+})

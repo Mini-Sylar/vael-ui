@@ -1,6 +1,7 @@
 // The CSS engine: static motion (values, springs, per-value timing, stagger, `after` chains) played
 // by the browser's own transitions. JS writes inline styles and waits; nothing is !important, which
 // would keep a close off the compositor. Hooks, steps and keyframe arrays go to the runtime.
+import { smoothSprings, wipe } from './smooth'
 import { cssDuration, cssEasing } from './ease'
 import { nextTick } from 'vue'
 import { pageHidden, prefersReducedMotion } from '../composables/dom'
@@ -220,12 +221,14 @@ const keep = (el: HTMLElement) => {
 // Unchanged, left alone: removing a longhand that's empty would cut it out of a shorthand (an
 // overlay's inline `background`), and the overlay would lose its colour.
 const put = (el: HTMLElement, prop: string, value: string | undefined) => {
+  if (el.style.getPropertyValue(prop) !== (value ?? '')) {
+    if (value) el.style.setProperty(prop, value)
+    else el.style.removeProperty(prop)
+  }
+  // As the browser stores it (`-30% 0px` is `-30%`): as written, it'd read as someone else's.
   const ours = written.get(el) ?? {}
-  ours[prop] = value ?? ''
+  ours[prop] = el.style.getPropertyValue(prop)
   written.set(el, ours)
-  if (el.style.getPropertyValue(prop) === (value ?? '')) return
-  if (value) el.style.setProperty(prop, value)
-  else el.style.removeProperty(prop)
 }
 const hold = (el: HTMLElement, values: Staged['values']) => {
   for (const [prop, value] of Object.entries(values)) put(el, prop, value)
@@ -251,27 +254,38 @@ const clear = (el: HTMLElement) => {
 }
 
 // Only what will end: transitions and finite, playing animations (a paused spinner never finishes).
-const finite = (root: Element) =>
-  root
-    .getAnimations({ subtree: true })
-    .filter(
-      (a) =>
-        a.playState !== 'paused' &&
-        a.playState !== 'finished' &&
-        Number.isFinite(Number(a.effect?.getComputedTiming().endTime)),
-    )
-async function settle(root: Element): Promise<void> {
+const ending = (a: Animation) =>
+  a.playState !== 'paused' &&
+  a.playState !== 'finished' &&
+  Number.isFinite(Number(a.effect?.getComputedTiming().endTime))
+const finite = (root: Element) => root.getAnimations({ subtree: true }).filter(ending)
+/** `finite` for many at once. A browser goes through everything animating on the page each time it's
+ * asked, so a grid of cells asking one by one was quadratic. */
+function finiteIn(roots: Element[]): Animation[][] {
+  if (roots.length < 2) return roots.map(finite)
+  const found = new Map(roots.map((root): [Element, Animation[]] => [root, []]))
+  for (const tree of new Set(roots.map((root) => root.getRootNode())))
+    for (const run of (tree as Element).getAnimations?.({ subtree: true }) ?? []) {
+      if (!ending(run)) continue
+      let at = (run.effect as KeyframeEffect | null)?.target
+      for (; at; at = at.parentElement) found.get(at)?.push(run)
+    }
+  return roots.map((root) => found.get(root)!)
+}
+async function settle(root: Element, running = finite(root)): Promise<void> {
   const deadline = performance.now() + SAFETY_CAP
   // Base UI's useAnimationsFinished: wait for them, again if new ones appeared meanwhile.
-  for (
-    let running = finite(root);
-    running.length && performance.now() < deadline;
-    running = finite(root)
-  )
+  for (; running.length && performance.now() < deadline; running = finite(root)) {
+    let cap: ReturnType<typeof setTimeout> | undefined
     await Promise.race([
       Promise.allSettled(running.map((a) => a.finished)),
-      new Promise((resolve) => setTimeout(resolve, Math.max(0, deadline - performance.now()))),
+      new Promise((resolve) => {
+        cap = setTimeout(resolve, Math.max(0, deadline - performance.now()))
+      }),
     ])
+    // Not left to hold what it waited on for seconds after.
+    clearTimeout(cap)
+  }
 }
 
 let morphKit: Promise<typeof Morph> | undefined
@@ -294,7 +308,11 @@ function lookOf(el: Element): MotionValues {
   return look as MotionValues
 }
 
-/** Holds an element's starting look, its own transitions left running; the returned call lets it go. */
+/**
+ * An element's starting look, its own transitions left running. It only reads: the returned call
+ * holds the look, and the one that returns lets it go. So many elements coming in together are all
+ * read, then all written, and the browser works out their styles once.
+ */
 function bringIn(
   node: HTMLElement,
   values: MotionValues,
@@ -309,18 +327,59 @@ function bringIn(
   // Its own clip, from its CSS: an inset it can wipe to, or none, which it can't.
   const unclipped = !!next.values['clip-path'] && getComputedStyle(node).clipPath === 'none'
   // Caught mid-close: carry on from what's on screen. A replay starts over, as a fromTo does.
-  if (restart || !node.hasAttribute('data-ui-m')) {
-    node.style.setProperty('transition', next.place)
-    hold(node, next.values)
-  }
+  const placed = restart || !node.hasAttribute('data-ui-m')
   return () => {
-    node.style.setProperty('transition', next.transition)
-    node.setAttribute('data-ui-m', '')
-    release(node)
-    // A clip can't reach `none`: it wipes to no inset, and its own value returns once settled.
-    if (unclipped && !node.style.getPropertyValue('clip-path'))
-      node.style.setProperty('clip-path', NO_CLIP)
+    if (placed) {
+      node.style.setProperty('transition', next.place)
+      hold(node, next.values)
+    }
+    return () => {
+      node.style.setProperty('transition', next.transition)
+      node.setAttribute('data-ui-m', '')
+      release(node)
+      // A clip can't reach `none`: it wipes to no inset, and its own value returns once settled.
+      if (unclipped && !node.style.getPropertyValue('clip-path')) put(node, 'clip-path', NO_CLIP)
+    }
   }
+}
+
+interface Starting {
+  el: HTMLElement
+  /** It shows, and starts over from these. */
+  over?: MotionValues
+  hold: () => () => void
+  until?: Promise<unknown>
+  /** Let go: what's playing on it now. */
+  begun: (running: Animation[]) => void
+}
+let gathering: Starting[] | undefined
+/** Appearances started in `run` start as one: every look held, one style pass, all let go. */
+export function together(run: () => unknown): void {
+  if (gathering) return void run()
+  const all: Starting[] = (gathering = [])
+  try {
+    run()
+  } finally {
+    gathering = undefined
+    begin(all)
+  }
+}
+function begin(all: Starting[]) {
+  void smoothSprings()?.catch(() => {})
+  wipe(all.flatMap(({ el, over }) => (over ? [[el, over]] : [])))
+  const gos = all.map((each) => each.hold())
+  // A style read, not offsetWidth: SVG elements have none, and the start look never applied.
+  for (const { el } of all) void getComputedStyle(el).opacity
+  const now = all.filter((each) => !each.until)
+  all.forEach(({ el, until, begun }, i) => {
+    if (!until) return gos[i]!()
+    void until.then(() => {
+      gos[i]!()
+      begun(finite(el))
+    })
+  })
+  const running = finiteIn(now.map(({ el }) => el))
+  now.forEach(({ begun }, i) => begun(running[i]!))
 }
 
 // Appearances under way: a second caller (a swap and a join both bringing in the same view) waits
@@ -363,7 +422,12 @@ async function appearOnce(
     // Hidden while the runtime loads, so it never shows its end state first; a replay is on screen,
     // and once loaded it plays at once.
     const wait = again || runtimeLoaded ? undefined : holdUnseen(el)
-    const runtime = runtimeLoaded ?? (runtimeLoaded = await loading(import('./engine')))
+    const runtime =
+      runtimeLoaded ?? (await loading(import('./engine')).catch(() => void wait?.cancel()))
+    // Couldn't load: shown as it ends.
+    if (!runtime) return
+    runtimeLoaded = runtime
+    if (again) wipe([[el, values]])
     const timed = runtime.resolveTiming(el, own, spring)
     started(el, delayMs)
     const played = runtime.playValues(el, values, {
@@ -374,13 +438,14 @@ async function appearOnce(
     wait?.cancel()
     return played
   }
-  const go = bringIn(el, values, timing(el, own, spring, travel(values)), spring, delayMs, again)
-  if (until) await until
-  // A style read, not offsetWidth: SVG elements have none, and the start look never applied.
-  void getComputedStyle(el).opacity
-  go()
+  const start = bringIn(el, values, timing(el, own, spring, travel(values)), spring, delayMs, again)
+  const running = await new Promise<Animation[]>((begun) =>
+    together(() =>
+      gathering!.push({ el, over: again ? values : undefined, hold: start, until, begun }),
+    ),
+  )
   started(el, delayMs)
-  await settle(el)
+  await settle(el, running)
   clear(el)
 }
 
@@ -432,7 +497,8 @@ export function createCssEngine(host: RunnerHost, fallback: () => Promise<Runner
       for (const [name, part] of Object.entries(own))
         if (part.isConnected) now.set(name, { el: part, look: lookOf(part) })
       leftAt = now
-      requestAnimationFrame(tick)
+      // Read after the frame renders: its style is clean then, so the read doesn't force one.
+      requestAnimationFrame(() => setTimeout(tick))
     }
     leftAt = undefined
     tick()
@@ -452,6 +518,7 @@ export function createCssEngine(host: RunnerHost, fallback: () => Promise<Runner
       return
     }
     const id = begin('entering')
+    void smoothSprings()?.catch(() => {})
     enteringEl = el
     const finish = () => {
       if (id !== generation) return
@@ -488,7 +555,7 @@ export function createCssEngine(host: RunnerHost, fallback: () => Promise<Runner
       timing(own[name] ?? first, m.partTiming[name] ?? m.timing, spring)
     const timedOf = (g: TargetGroup) =>
       timing(g.els[0] ?? first, ownTiming(g.motion) ? g.motion : m.timing, spring)
-    const moving: [HTMLElement, () => void][] = []
+    const moving: [HTMLElement, () => () => void][] = []
     const main = own[host.mainPart] as HTMLElement | undefined
     const mirror = host.mirror?.() as HTMLElement | null | undefined
     const start$ = (node: HTMLElement, values: MotionValues, t: Timed, delay: number) => {
@@ -523,7 +590,7 @@ export function createCssEngine(host: RunnerHost, fallback: () => Promise<Runner
     for (const g of groups) {
       const t = timedOf(g)
       g.els.forEach((target, i) => {
-        if (carried.some((el) => target.contains(el))) return
+        if (carried.some((el) => target.contains(el))) return void shown.add(target)
         // Each its own look, delay and timing; the stagger is the name's.
         const each = g.each[i]!
         const delay =
@@ -538,6 +605,7 @@ export function createCssEngine(host: RunnerHost, fallback: () => Promise<Runner
       })
     }
     let rest = ''
+    const caught = !!main?.hasAttribute('data-ui-m')
     if (kit && source && main) {
       const t = morphTiming(m, kit.MORPH_IN)
       rest = (held ??= kit.createSession()).open(
@@ -545,20 +613,29 @@ export function createCssEngine(host: RunnerHost, fallback: () => Promise<Runner
         main,
         t,
         (node, values, t) => {
-          const timed = timing(node, t, spring)
+          // Settled to a tenth of a pixel: a panel of text shows even half a pixel's snap.
+          const timed = timing(node, t, spring, travel(values) * 5)
           start$(node, values, timed, 0)
           return timed.arrival
         },
         morphOf(m).hide !== false,
+        turned?.get(host.mainPart)?.el === main ? undefined : turned?.get(host.mainPart)?.look,
       )
     }
     // The starting look applies with transitions off (an element already on screen would otherwise
     // transition into it). Then transitions on and let go, in one change: each property transitions
     // from its starting look to the element's own style.
+    const gos = moving.map(([, hold]) => hold())
     void (el as HTMLElement).offsetWidth
-    for (const [, go] of moving) go()
+    for (const go of gos) go()
     // The clip can't interpolate to `none`: it goes to its resting inset, removed once settled.
-    if (rest) for (const node of [main, mirror]) node?.style.setProperty('clip-path', rest)
+    if (rest) for (const node of [main, mirror]) if (node) put(node, 'clip-path', rest)
+    if (rest)
+      kit!.keepTogether(
+        moving.map(([node]) => node),
+        main!,
+        caught,
+      )
     // Looked up once the frame that starts them has painted: here they forced a style pass.
     await new Promise((go) =>
       pageHidden() ? setTimeout(go) : requestAnimationFrame(() => setTimeout(go)),
@@ -594,6 +671,15 @@ export function createCssEngine(host: RunnerHost, fallback: () => Promise<Runner
     const mirror = host.mirror?.() as HTMLElement | null | undefined
     // Their own styles noted before the morph sets the resting clip.
     if (kit && main) keep(main)
+    // What the two share, still on a trip of its own, goes home from where it shows.
+    if (kit && source && main)
+      for (const [node, look] of kit.midTrip(source, main)) {
+        keep(node)
+        ownTransition(node)
+        put(node, 'transition', 'none')
+        hold(node, look)
+        void node.offsetWidth
+      }
     if (mirror) keep(mirror)
     const closeTiming = kit ? kit.closing(morphTiming(m, kit.MORPH_OUT)) : {}
     const arrival = main ? timing(main, closeTiming, spring).arrival : 0
@@ -637,18 +723,20 @@ export function createCssEngine(host: RunnerHost, fallback: () => Promise<Runner
         }),
       ...morphed.map(([node, values]): [HTMLElement, MotionValues, number] => [node, values, 0]),
     ]
+    const caught = morphed.length > 0 && !!main?.hasAttribute('data-ui-m')
     // The mirror leaves as the main part does.
     for (const [node, values, delay] of moving)
       if (mirror && node === main) moving.push([mirror, values, delay])
     for (const [node, values, delay] of moving) {
-      keep(node)
+      // Noted above, before the morph clipped them: noted again, the clip would be their own.
+      if (!kit || (node !== main && node !== mirror)) keep(node)
       node.setAttribute('data-ui-m', '')
       const next = stage(node, values, base, spring, delay, true)
       const now = getComputedStyle(node)
       // Clipped from none: from no inset instead, which it can wipe from.
       if (next.values['clip-path'] && now.clipPath === 'none') {
         node.style.setProperty('transition', next.place)
-        node.style.setProperty('clip-path', NO_CLIP)
+        put(node, 'clip-path', NO_CLIP)
         void now.clipPath
       }
       // Transitions and values in one change: a style read between them would make a value snap.
@@ -663,6 +751,14 @@ export function createCssEngine(host: RunnerHost, fallback: () => Promise<Runner
           (p): p is Prop => !!p && (PROPS as readonly string[]).includes(p) && !(p in next.values),
         )
       for (const prop of running) put(node, prop, now.getPropertyValue(prop))
+    }
+    if (morphed.length) {
+      kit!.keepTogether(
+        moving.map(([node]) => node),
+        main!,
+        caught,
+      )
+      held?.ride(source!, main!)
     }
     sampleWhileLeaving(id, own)
     await settle(el)

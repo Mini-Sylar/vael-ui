@@ -8,6 +8,7 @@
     v-scroll-mask="props.orientation === 'vertical' ? false : 'x'"
     data-scroll-fit
     @keydown="onKeydown"
+    @wheel="onWheel"
     v-bind="attrs"
   >
     <div
@@ -61,6 +62,8 @@ import { computed, normalizeStyle, useAttrs, useId, useTemplateRef } from 'vue'
 import type { ShallowRef } from 'vue'
 import { useTabs } from '../../composables/useTabs'
 import { useTabIndicator } from '../../composables/useTabIndicator'
+import { createSidewaysWheel } from '../../composables/sidewaysWheel'
+import { motionOffAt } from '../../motion/styleHolder'
 import { vScrollMask } from '../../directives/vScrollMask'
 import { useHoverIndicator } from '../../composables/useHoverIndicator'
 import '../shared/indicator.css'
@@ -158,6 +161,8 @@ const { style: hoverStyle } = useHoverIndicator(listEl, {
   scope: '[role="tablist"]',
   orientation: () => props.orientation ?? 'horizontal',
   indicatorEl: hoverEl,
+  // An underline has no box to copy: the tab's own.
+  shapeOf: (item) => listEl.value?.querySelector(':scope > .ui-tabs-indicator--background') ?? item,
   // A long row scrolls: both highlights follow it.
   scroller: true,
 })
@@ -182,6 +187,9 @@ const { select, onKeydown, focused } = useTabs<T>(active, {
   activation: () => props.activation,
   onChange: (item) => emit('change', item),
 })
+
+const sideways = createSidewaysWheel(() => props.motion === false || motionOffAt(listEl.value!))
+const onWheel = (event: WheelEvent) => props.orientation !== 'vertical' && sideways(event)
 
 const listPart = computed(() =>
   resolveUiPart(
@@ -217,11 +225,13 @@ const indicatorMotion = useIndicatorMotion({
   indicator: () => selectedIndicatorEl.value,
   parts: () => parts(),
 })
-const indicator = useTabIndicator(active, {
+// The order too: tabs of one width changing places resize nothing.
+const indicator = useTabIndicator(() => `${active.value}|${props.items}`, {
   listEl,
   rendered: true,
   orientation: () => props.orientation,
   indicatorEl: selectedIndicatorEl,
+  crossInset: '--ui-tabs-inset',
   scroller: true,
   indicator: indicatorMotion.spring,
   motion: () => (indicatorMotion.handsOff() || props.motion === false ? false : undefined),

@@ -33,19 +33,13 @@
 </template>
 
 <script lang="ts">
-import type { InjectionKey } from 'vue'
-
 // Shared across instances: chips still in the DOM for a leave transition must not receive focus.
 const unmountedChips = new WeakSet<Element>()
-
-/** @internal Where focus goes when the focused chip is removed and no chip is left beside it:
- * Select, CascadeSelect and Combobox give their own field. */
-export const chipFocusFallbackKey: InjectionKey<() => HTMLElement | null | undefined> =
-  Symbol('ui-chip-focus-fallback')
 </script>
 
 <!-- Small reusable pill; remove button stops propagation to avoid toggling parent trigger -->
 <script setup lang="ts">
+import { chipFocusFallbackKey } from './chipTypes'
 import type { ElementAttrs } from '../../attrs'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'

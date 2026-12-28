@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "vael-ui": "workspace:*",
-    "vue": "3.6.0-rc.19"
+    "vue": "3.6.0-rc.21"
   },
   "devDependencies": {
     "nuxt": "^4.7.1"

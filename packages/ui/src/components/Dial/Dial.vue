@@ -62,7 +62,9 @@
         </g>
       </svg>
       <span :class="uiParts.face.class" :style="uiParts.face.style">
-        <span v-if="showValue" class="ui-dial-value">{{ displayValue }}</span>
+        <span v-if="showValue" :class="uiParts.value.class" :style="uiParts.value.style">{{
+          displayValue
+        }}</span>
       </span>
     </div>
     <input v-if="name" type="hidden" :form="formAttr(attrs)" :name="name" :value="modelValue" />
@@ -106,7 +108,7 @@ function tickPath(deg: number, isIndex: boolean): string {
   return `M ${outer.x.toFixed(3)} ${outer.y.toFixed(3)} L ${inner.x.toFixed(3)} ${inner.y.toFixed(3)}`
 }
 
-export const DIAL_TICKS = Array.from({ length: DIAL_TICK_COUNT }, (_, i) => {
+const DIAL_TICKS = Array.from({ length: DIAL_TICK_COUNT }, (_, i) => {
   const deg = (360 / DIAL_TICK_COUNT) * i
   const index = i === 0
   return { deg, index, d: tickPath(deg, index) }
@@ -182,6 +184,8 @@ const props = withDefaults(
         fill: UiPartValue
         ticks: UiPartValue
         face: UiPartValue
+        /** The number on the face, with `showValue`. */
+        value: UiPartValue
       }>
       /** How it moves: its appearance (`{ initial: { root: { opacity: 0, scale: 0.9 } } }`) and its states, like `active` while you turn it (`{ states: { active: { face: { scale: '0.97' } } } }`). `false` turns its own animation off. */
       motion?: DialMotion
@@ -301,6 +305,7 @@ const uiParts = computed(() => {
     fill: resolveUiPart(cx, ui?.fill, 'ui-dial-fill'),
     ticks: resolveUiPart(cx, ui?.ticks, 'ui-dial-ticks'),
     face: resolveUiPart(cx, ui?.face, 'ui-dial-face'),
+    value: resolveUiPart(cx, ui?.value, 'ui-dial-value'),
   }
 })
 

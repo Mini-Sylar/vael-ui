@@ -44,9 +44,31 @@ export function gestureSprings(el: Element | null, own?: Spring | SpringName): G
   }
 }
 
+/**
+ * Keeps a drag from selecting text, from when it starts until the function it returns is called.
+ * The press had a few px to select some already: that goes too.
+ */
+export function holdText(el: HTMLElement | null | undefined): () => void {
+  const own = el?.style.userSelect ?? ''
+  const refuse = (event: Event) => event.preventDefault()
+  if (el) el.style.userSelect = 'none'
+  getSelection()?.removeAllRanges()
+  // Safari starts another over the page around it, which `user-select` on the element allows.
+  window.addEventListener('selectstart', refuse)
+  return () => {
+    if (el) el.style.userSelect = own
+    window.removeEventListener('selectstart', refuse)
+  }
+}
+
 /** How far a pull past an end shows: starts 1:1, then gives up (a shifted log, as iOS does). */
 export function dampen(overshoot: number, range = 60): number {
   return range * Math.log(1 + overshoot / range)
+}
+
+/** The pull behind a dampened distance: a press that catches it past an end carries on from there. */
+export function undampen(shown: number, range = 60): number {
+  return range * (Math.exp(shown / range) - 1)
 }
 
 /**

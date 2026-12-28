@@ -5,6 +5,7 @@ import { render } from 'vitest-browser-vue'
 import { h, shallowRef } from 'vue'
 import BottomSheet from '../src/components/BottomSheet/BottomSheet.vue'
 import BottomSheetFixture from './fixtures/BottomSheetFixture.vue'
+import './utils/touch'
 
 function panel(): HTMLElement {
   const el = document.querySelector<HTMLElement>('.ui-bottom-sheet-panel')
@@ -302,9 +303,12 @@ test("every close leaves on one spring: Escape from rest, a flick from the finge
   const exit = () => curve(panel(), 'translate')
   // How it starts against a straight line: below 1 from rest, above 1 when thrown.
   const start = () => {
-    const [, value, at] =
-      /translate \d+ms linear\(0[^,]*, ([\d.]+) ([\d.]+)%/.exec(panel().style.transition) ?? []
-    return Number(value) / (Number(at) / 100)
+    const stops = (
+      /translate \d+ms linear\(([^)]*)\)/.exec(panel().style.transition)?.[1] ?? ''
+    ).split(',')
+    const [value, at] = stops[1]?.trim().split(' ') ?? []
+    // Safari writes evenly spaced stops without their percentages.
+    return Number(value) / (at ? parseFloat(at) / 100 : 1 / (stops.length - 1))
   }
   const screen = await render(BottomSheetFixture, { global: { stubs: { transition: false } } })
   await screen.getByTestId('trigger').click()

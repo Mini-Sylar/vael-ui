@@ -57,7 +57,8 @@ interface Follower {
   readers: Record<string, LiveEntry>
   shape: string
   bump: ShallowRef<number>
-  stop: () => void
+  /** `keep`: its last look stays, for an element that goes with its panel's exit. */
+  stop: (keep?: boolean) => void
   /** The CSS its values make now, by property name. */
   style: () => Record<string, string>
 }
@@ -78,8 +79,28 @@ const numberOf = (value: unknown): [number, string] => {
   return n === undefined ? [Number.NaN, ''] : [Number(n), unit]
 }
 
+// `x` mirrors right to left. Each element's direction is checked after the tick's writes, all of
+// them together and before paint: asked between two writes, it's a style pass per element.
+let mirrored = new Set<() => (() => void) | undefined>()
+function checkMirror(turned: () => (() => void) | undefined) {
+  if (!mirrored.size)
+    queueMicrotask(() => {
+      const all = mirrored
+      mirrored = new Set()
+      for (const rewrite of [...all].map((check) => check())) rewrite?.()
+    })
+  mirrored.add(turned)
+}
+
 const shapeOf = (live: Record<string, LiveEntry>) =>
   JSON.stringify(Object.entries(live).map(([key, entry]) => [key, entry.spring ?? null]))
+
+/** Vue let go of `el`: nothing is followed now, and it keeps the look it had while it leaves. */
+export function leaveLive(el: HTMLElement): void {
+  const at = el as Following
+  at._uiLive?.stop(true)
+  at._uiLive = at._uiLiveStyle = undefined
+}
 
 /**
  * Follows `live` on `el`; with none, stops following. `keep` names the keys a held look now
@@ -111,9 +132,18 @@ export function followLive(
   else at._uiLive = at._uiLiveStyle = undefined
   if (!Object.keys(live).length) return
 
-  // Read again as values change (not each spring frame), so a later `dir` is mirrored.
   const direction = () => getComputedStyle(el).direction === 'rtl'
   let rtl = direction()
+  // Checked again as values change (not each spring frame), so a later `dir` is mirrored.
+  let stopped = false
+  const turned = () => {
+    if (stopped || direction() === rtl) return
+    return () => {
+      rtl = !rtl
+      changed.add('x')
+      write()
+    }
+  }
   const units = new Map<string, string>()
   const current: Record<string, unknown> = {}
   const springs = new Map<string, SpringHandle>()
@@ -198,10 +228,7 @@ export function followLive(
   const effect = watchEffect(
     () => {
       void follower.bump.value
-      if ('x' in follower.readers && direction() !== rtl) {
-        rtl = !rtl
-        changed.add('x')
-      }
+      if ('x' in follower.readers) checkMirror(turned)
       for (const [key, entry] of Object.entries(follower.readers)) {
         const value = entry.read()
         const spring = springs.get(key)
@@ -228,10 +255,12 @@ export function followLive(
           out[key] = springs.get(key)?.velocity ?? t.velocity() * 1000
         return out
       })
-  follower.stop = () => {
+  follower.stop = (keepLook) => {
+    stopped = true
     effect()
     unpublish()
     for (const spring of springs.values()) spring.destroy()
+    if (keepLook) return
     // What no held look takes over goes back to the element's own style.
     const kept = new Set(Object.keys(toKeyframe(Object.fromEntries(keep.map((k) => [k, 0])))))
     for (const prop of written) if (!kept.has(prop)) setStyle(el, prop, '')

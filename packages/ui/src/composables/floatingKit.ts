@@ -1,6 +1,23 @@
 // What only runs once a panel is placed: Floating UI and the middleware around it, loaded with it.
-import { computePosition, flip, limitShift, offset, platform, shift, size } from '@floating-ui/dom'
-import type { Middleware, Placement, Platform, Rect, Side, VirtualElement } from '@floating-ui/dom'
+import {
+  computePosition,
+  detectOverflow,
+  flip,
+  limitShift,
+  offset,
+  platform,
+  shift,
+  size,
+} from '@floating-ui/dom'
+import type {
+  Middleware,
+  MiddlewareState,
+  Placement,
+  Platform,
+  Rect,
+  Side,
+  VirtualElement,
+} from '@floating-ui/dom'
 import { toValue } from 'vue'
 import type { ShallowRef } from 'vue'
 import type { Align, UseFloatingPositionOptions } from './useFloatingPosition'
@@ -48,6 +65,24 @@ const triggerOrigin: Middleware = {
   },
 }
 
+/** Room beside a trigger that is still worth opening in; its content scrolls there. */
+const USABLE = 160
+
+// A trigger that fills the window leaves no side to open on: the panel goes over it, inside the window.
+async function fillsView(
+  state: MiddlewareState,
+  rootBoundary: Rect | 'viewport' | 'document',
+): Promise<boolean> {
+  const { reference, floating } = state.rects
+  if (reference.height < USABLE) return false
+  const past = await detectOverflow(state, {
+    elementContext: 'reference',
+    altBoundary: true,
+    rootBoundary,
+  })
+  return Math.max(-past.top, -past.bottom) < Math.min(floating.height, USABLE) + 8
+}
+
 // One pass asks each middleware for the same offset parent and direction: read them once per pass.
 function onePass(platform: Platform): Platform {
   const parents = new Map<unknown, ReturnType<NonNullable<Platform['getOffsetParent']>>>()
@@ -91,6 +126,8 @@ function facingEdge(
 }
 
 type Held = {
+  /** The side it opened on: while open it starts from there, so new content doesn't flip it. */
+  side?: Side
   anchorInlineSize?: string
   availableWidth?: number
   pinned?: { el: Element; fixed: boolean }
@@ -137,13 +174,15 @@ function safeInsets() {
  * a move of the visual viewport (an iPhone's keyboard, a pinch-zoom) places it again.
  */
 export function watchSurroundings(
-  reference: Element,
+  reference: Element | VirtualElement,
   away: Set<EventTarget>,
   update: () => void,
 ): () => void {
+  // A virtual reference (the caret) is inside the element it names.
+  const inside = reference instanceof Element ? reference : reference.contextElement
   const onScroll = (event: Event) => {
     const box = event.target
-    if (!(box instanceof Element) || !box.contains(reference)) return
+    if (!(box instanceof Element) || !inside || !box.contains(inside)) return
     const r = reference.getBoundingClientRect()
     // A point (a context menu's cursor) is placed on purpose: it never counts as scrolled away.
     if (!r.width && !r.height) return
@@ -172,7 +211,7 @@ export function place(
   maxHeight: ShallowRef<number | null>,
   held: Held,
 ) {
-  const side = toValue(options.side) ?? 'bottom'
+  const side = held.side ?? toValue(options.side) ?? 'bottom'
   const align = toValue(options.align) ?? 'center'
   const matchWidth = toValue(options.matchReferenceWidth) ?? false
   // What's actually on screen: on an iPhone the keyboard and a pinch-zoom shrink the visual
@@ -198,6 +237,15 @@ export function place(
           height: vv.height - (safe?.top ?? 0) - (safe?.bottom ?? 0),
         }
       : 'viewport'
+  // Asked once a pass, and only of a tall trigger.
+  let over: Promise<boolean> | undefined
+  const isOver = (state: MiddlewareState) => (over ??= fillsView(state, rootBoundary))
+  const beside = shift({ padding: 8, rootBoundary, limiter: limitShift() })
+  const flipped = flip(
+    side === 'left' || side === 'right'
+      ? { fallbackAxisSideDirection: 'end', crossAxis: false, rootBoundary }
+      : { rootBoundary },
+  )
   return computePosition(reference, floating, {
     placement: toPlacement(side, align),
     strategy: isPinned(reference.contextElement, held) ? 'fixed' : 'absolute',
@@ -214,14 +262,22 @@ export function place(
       // below or above instead of overflowing: shift only moves along the side it's on. Top and
       // bottom keep their axis; there `size` makes the panel fit by scrolling. Only room beside the
       // trigger counts: poking out above or below is shift's, or a row near the top would drop under.
-      flip(
-        side === 'left' || side === 'right'
-          ? { fallbackAxisSideDirection: 'end', crossAxis: false, rootBoundary }
-          : { rootBoundary },
-      ),
+      {
+        ...flipped,
+        // Over the trigger, above or below is only an edge of the window: it keeps the one asked for.
+        fn: async (state) =>
+          (side === 'top' || side === 'bottom') && (await isOver(state)) ? {} : flipped.fn(state),
+      },
       // Slides it into view, but no further than keeps it beside its trigger: a trigger near an
       // edge keeps its panel next to it instead of the panel parting from it.
-      shift({ padding: 8, rootBoundary, limiter: limitShift() }),
+      {
+        ...beside,
+        fn: async (state) =>
+          ((await isOver(state))
+            ? shift({ padding: 8, rootBoundary, crossAxis: true })
+            : beside
+          ).fn(state),
+      },
       size({
         padding: 8,
         rootBoundary,

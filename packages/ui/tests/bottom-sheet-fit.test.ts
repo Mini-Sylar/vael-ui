@@ -50,6 +50,7 @@ test('a fit sheet grows and shrinks with its content', async () => {
     expect(visibleHeight()).toBe(a)
     expect(lastRowGap()).toBeGreaterThanOrEqual(0)
   })
+  await new Promise((resolve) => setTimeout(resolve, 600))
   const before = visibleHeight()
   rows.value = 6
   await vi.waitFor(() => expect(visibleHeight()).toBeCloseTo(before + 150, -1), { timeout: 1500 })

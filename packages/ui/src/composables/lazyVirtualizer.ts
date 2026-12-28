@@ -1,6 +1,7 @@
 import { computed, effectScope, nextTick, shallowRef, toValue, watch } from 'vue'
 import type { ComponentPublicInstance, Ref } from 'vue'
 import { useListeners } from './listen'
+import { scrollBoxOf } from './dom'
 import type {
   ScrollAlign,
   UseVirtualizerOptions,
@@ -40,6 +41,12 @@ export function useLazyVirtualizer(
   options: UseVirtualizerOptions,
   wanted: () => boolean,
 ): LazyVirtualizerReturn {
+  // The default box is found once here and shared with the real one.
+  if (!options.containerEl) {
+    const listEl = options.listEl
+    options = { ...options, containerEl: computed(() => scrollBoxOf(listEl?.value)) }
+  }
+  const containerEl = options.containerEl!
   const real = shallowRef<UseVirtualizerReturn | null>(null)
   // Created in setup, so the real one's watchers and observers stop with the component.
   const scope = effectScope()
@@ -75,12 +82,12 @@ export function useLazyVirtualizer(
   const count = () => Math.max(0, toValue(options.count))
   // The box can scroll while the module is on its way: each scroll re-reads the estimate.
   const scrolled = shallowRef(0)
-  useListeners(() => (real.value ? null : options.containerEl.value), {
+  useListeners(() => (real.value ? null : containerEl.value), {
     scroll: [() => scrolled.value++, { passive: true }],
   })
   // Rows over the box's current view at the estimated size; the box is read once it renders.
   const fallbackRows = computed<VirtualRow[]>(() => {
-    const box = options.containerEl.value
+    const box = containerEl.value
     const total = count()
     const rowSize = size()
     if (real.value || total === 0 || rowSize <= 0) return []

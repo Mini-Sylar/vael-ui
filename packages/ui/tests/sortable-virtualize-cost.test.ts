@@ -2,10 +2,15 @@
 // Runs of rows away from the screen are one spacer each; a drag renders them all until it ends.
 import '../src/style.css'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { userEvent } from 'vitest/browser'
+import { userEvent, server } from 'vitest/browser'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 import Sortable from '../src/components/Sortable/Sortable.vue'
 import { useSortableGroup } from '../src/composables/useSortableGroup'
+import { tab } from './utils/keys'
+import { ROW_BATCH } from '../src/composables/listScroll'
+
+// Up to a batch, less one, more at each edge.
+const BATCH = (ROW_BATCH - 1) * 2
 
 const BOX = 480
 const frames = (n = 3) =>
@@ -108,7 +113,7 @@ for (const handle of ['button', 'item'] as const)
     const screen = large.perScreen()
     expect(large.atPaint()).toBe(large.rows().length)
     expect(large.rows().length).toBeGreaterThanOrEqual(Math.floor(screen))
-    expect(large.rows().length).toBeLessThanOrEqual(Math.ceil(screen * 1.25) + 1)
+    expect(large.rows().length).toBeLessThanOrEqual(Math.ceil(screen * 1.25) + 1 + BATCH)
     // One spacer between what renders and the last row, and the list keeps its whole size.
     expect(large.host.querySelectorAll('[data-sortable-spacer]').length).toBeLessThanOrEqual(1)
     expect(large.host.scrollHeight).toBeGreaterThan(1000 * 40)
@@ -127,7 +132,7 @@ test('a whole new list (a filter, a load) renders one screen, not every row it b
   list.items.value = Array.from({ length: 1000 }, (_, i) => ({ id: 5000 + i, title: `New ${i}` }))
   await frames()
   watcher.disconnect()
-  expect(mounted).toBeLessThanOrEqual(Math.ceil(list.perScreen() * 1.25) + 2)
+  expect(mounted).toBeLessThanOrEqual(Math.ceil(list.perScreen() * 1.25) + 2 + BATCH)
 })
 
 test('a list that loads after mount, grows, or shrinks mounts one screen each time', async () => {
@@ -140,7 +145,7 @@ test('a list that loads after mount, grows, or shrinks mounts one screen each ti
         if (node instanceof HTMLElement && node.matches('[data-sortable-item]')) mounted++
   })
   watcher.observe(list.host, { childList: true, subtree: true })
-  const budget = () => Math.ceil(list.perScreen() * 1.25) + 2
+  const budget = () => Math.ceil(list.perScreen() * 1.25) + 2 + BATCH
   const make = (from: number, count: number) =>
     Array.from({ length: count }, (_, i) => ({ id: from + i, title: `Task ${from + i}` }))
   list.items.value = make(0, 1000)
@@ -236,37 +241,42 @@ test('the focused row stays while it scrolls away, and Tab walks on through the 
   host.scrollTop = 0
   await frames(2)
   for (let i = 3; i < 40; i++) {
-    await userEvent.keyboard('{Tab}')
+    await tab()
     expect(document.activeElement).toBe(row(i)?.querySelector('.ui-sortable-handle'))
   }
 })
 
-test('Tab from before the list reaches its first row, and Shift+Tab from after it its last', async () => {
-  const { host, row } = mount(1000)
-  const before = host.insertAdjacentElement(
-    'beforebegin',
-    document.createElement('button'),
-  ) as HTMLElement
-  const after = host.insertAdjacentElement(
-    'afterend',
-    document.createElement('button'),
-  ) as HTMLElement
-  await frames()
-  host.scrollTop = 20000
-  await frames(2)
-  before.focus()
-  await userEvent.keyboard('{Tab}')
-  expect(document.activeElement).toBe(row(0)!.querySelector('.ui-sortable-handle'))
-  await frames(2)
-  await userEvent.keyboard('{Tab}')
-  expect(document.activeElement).toBe(row(1)!.querySelector('.ui-sortable-handle'))
-  after.focus()
-  await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
-  expect(document.activeElement).toBe(row(999)!.querySelector('.ui-sortable-handle'))
-  await frames(2)
-  await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
-  expect(document.activeElement).toBe(row(998)!.querySelector('.ui-sortable-handle'))
-})
+// In Firefox the scrolling list is itself a Tab stop.
+
+test.skipIf(server.browser === 'firefox')(
+  'Tab from before the list reaches its first row, and Shift+Tab from after it its last',
+  async () => {
+    const { host, row } = mount(1000)
+    const before = host.insertAdjacentElement(
+      'beforebegin',
+      document.createElement('button'),
+    ) as HTMLElement
+    const after = host.insertAdjacentElement(
+      'afterend',
+      document.createElement('button'),
+    ) as HTMLElement
+    await frames()
+    host.scrollTop = 20000
+    await frames(2)
+    before.focus()
+    await tab()
+    expect(document.activeElement).toBe(row(0)!.querySelector('.ui-sortable-handle'))
+    await frames(2)
+    await tab()
+    expect(document.activeElement).toBe(row(1)!.querySelector('.ui-sortable-handle'))
+    after.focus()
+    await tab({ shift: true })
+    expect(document.activeElement).toBe(row(999)!.querySelector('.ui-sortable-handle'))
+    await frames(2)
+    await tab({ shift: true })
+    expect(document.activeElement).toBe(row(998)!.querySelector('.ui-sortable-handle'))
+  },
+)
 
 test('a drag renders every row, autoscrolls into rows that were not rendered, and lets them go after', async () => {
   const { host, items, rows } = mount(1000)

@@ -75,7 +75,7 @@ import { onMounted, onScopeDispose, onUnmounted, shallowRef, useTemplateRef, wat
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { useResizeObserver } from '@vueuse/core'
-import { animate, motionValue } from 'motion-v'
+import { createSpring } from 'vael-ui/motion'
 
 interface TocLink {
   id: string
@@ -142,10 +142,10 @@ function draw() {
 // branch has finished opening or closing: a branch opening above the stretch moves it with its
 // link, instead of the stretch chasing a link that's still moving.
 const PAD = 3
-const LEAD = { type: 'spring', bounce: 0, duration: 0.3 } as const
-const TRAIL = { type: 'spring', bounce: 0, duration: 0.5 } as const
-const start = motionValue(0)
-const end = motionValue(0)
+const LEAD = { response: 0.2 }
+const TRAIL = { response: 0.34 }
+const start = createSpring(0, LEAD, paint)
+const end = createSpring(0, LEAD, paint)
 const targets = new Map([
   [start, 0],
   [end, 0],
@@ -212,13 +212,11 @@ function reconcile(list: Branch[]) {
           : y
     for (const [value, target] of targets) {
       targets.set(value, move(target))
-      const moved = move(value.get())
-      if (Math.abs(moved - value.get()) < 0.01) continue
-      const velocity = value.getVelocity()
-      const running = value.isAnimating()
+      const moved = move(value.value)
+      if (Math.abs(moved - value.value) < 0.01) continue
+      const { velocity, isAnimating: running } = value
       value.jump(moved)
-      if (running)
-        animate(value, targets.get(value)!, { ...(value === start ? TRAIL : LEAD), velocity })
+      if (running) value.set(targets.get(value)!, { ...(value === start ? TRAIL : LEAD), velocity })
     }
     goal = targets.get(start)!
   }
@@ -231,8 +229,8 @@ function paint() {
   const list = branches(box)
   reconcile(list)
   const total = path.getTotalLength()
-  const from = lengthAt(path, toCurrent(list, start.get()))
-  const to = lengthAt(path, toCurrent(list, end.get()))
+  const from = lengthAt(path, toCurrent(list, start.value))
+  const to = lengthAt(path, toCurrent(list, end.value))
   path.style.strokeDasharray = `${Math.max(0, to - from)} ${total + 1}`
   path.style.strokeDashoffset = `${-from}`
   const dither = litDither.value
@@ -242,8 +240,10 @@ function paint() {
   dither.style.translate = `${head.x + 1}px ${head.y}px`
   dither.style.blockSize = `${Math.max(0, tail.y - head.y)}px`
 }
-const stops = [start.on('change', paint), end.on('change', paint)]
-onScopeDispose(() => stops.forEach((stop) => stop()))
+onScopeDispose(() => {
+  start.destroy()
+  end.destroy()
+})
 
 // How far along the path it reaches a given height: the path only ever goes down.
 function lengthAt(path: SVGPathElement, y: number): number {
@@ -306,9 +306,9 @@ function light() {
   litId = activeId.value
   goal = top
   targets.set(start, top).set(end, bottom)
-  const down = top > start.get()
-  animate(start, top, down ? TRAIL : LEAD)
-  animate(end, bottom, down ? LEAD : TRAIL)
+  const down = top > start.value
+  start.set(top, down ? TRAIL : LEAD)
+  end.set(bottom, down ? LEAD : TRAIL)
 }
 
 function refresh() {

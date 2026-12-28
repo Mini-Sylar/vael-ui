@@ -23,19 +23,30 @@ export function warnOwnTransition(el: Element, animated: string[]): void {
     )
 }
 
+const playing = (el: Element) => el.getAnimations?.().some((a) => a.playState === 'running')
+/** The parts with nothing playing on them. */
+export const resting = (parts: Element[]): Element[] => parts.filter((el) => !playing(el))
+
 /** A hook that returned nothing while its parts still move: it isn't waited on, so say how. */
 export function warnUnreturned(name: string, phase: string, parts: Element[]): void {
   const warn = () =>
     motionWarn(
       `${name} ${phase}: something was still animating when the hook returned. Return the animation so ${name} waits: \`${phase}: (parts) => gsap.to(...)\`.`,
     )
-  if (parts.some((el) => el.getAnimations?.().some((a) => a.playState === 'running'))) warn()
-  // A library that writes styles each frame (GSAP) shows no animation: its parts' inline
-  // styles changing a frame later give it away.
+  if (parts.some(playing)) warn()
+  // A library that writes styles each frame (GSAP) shows no animation: its parts' inline styles
+  // changing two frames running give it away. A start value written once isn't it, nor is one
+  // playing by then: a list's own hook, moving its rows.
   else if (typeof requestAnimationFrame !== 'undefined') {
-    const before = parts.map((el) => (el as HTMLElement).style?.cssText)
+    const styles = () => parts.map((el) => (el as HTMLElement).style?.cssText)
+    const first = styles()
     requestAnimationFrame(() => {
-      if (parts.some((el, i) => (el as HTMLElement).style?.cssText !== before[i])) warn()
+      const second = styles()
+      requestAnimationFrame(() => {
+        const third = styles()
+        if (parts.some((el, i) => first[i] !== second[i] && second[i] !== third[i] && !playing(el)))
+          warn()
+      })
     })
   }
 }

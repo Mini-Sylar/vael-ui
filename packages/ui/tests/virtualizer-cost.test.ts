@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import { nextTick } from 'vue'
 import VirtualizerFixture from './fixtures/VirtualizerFixture.vue'
+import { inBatches } from '../src/composables/listScroll'
 
 let observers = 0
 let styleReads = 0
@@ -52,7 +53,9 @@ test('rows arriving read the box: the first window already fills it', async () =
   await nextTick()
   // 200px box, 40px rows: rows 0–4 in view, then 8 overscan, plus one for a partial row.
   const indices = screen.getByTestId('rendered-indices').element().textContent!.split(',')
-  expect(indices.map(Number)).toEqual(Array.from({ length: 14 }, (_, i) => i))
+  expect(indices.map(Number)).toEqual(
+    Array.from({ length: inBatches(0, 14, 10000).end }, (_, i) => i),
+  )
   // The box's observer; fixed rows need no row observer.
   expect(observers).toBe(1)
   expect(focusListeners).toBe(3)

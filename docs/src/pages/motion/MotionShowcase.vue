@@ -64,6 +64,7 @@
 import { computed, defineAsyncComponent, onScopeDispose, shallowReactive, shallowRef } from 'vue'
 import type { Component } from 'vue'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import { SelectButton } from 'vael-ui'
 import GuideLayout from '../../components/GuideLayout.vue'
@@ -74,6 +75,7 @@ import demoManifest from '../../generated/demo-manifest.json'
 
 const { t } = useI18n()
 useHead({ title: () => t('motionDocs.showpieces.title') })
+usePageDescription(() => t('motionDocs.showpieces.intro'))
 
 // Every showpiece as it was first built, with GSAP, motion or vael-ui's built-in look, beside the
 // same piece on vael-ui's own motion, each with its code.

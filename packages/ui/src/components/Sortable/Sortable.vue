@@ -8,13 +8,20 @@
     :style="rootPart.style"
     :data-motion="motionOff ? 'off' : undefined"
     :data-axis="axis"
-    :data-invalid-drop="isGrabbed && !isValidDrop ? '' : undefined"
+    :data-invalid-drop="(isGrabbed && !isValidDrop) || isForeignInvalid ? '' : undefined"
     :data-settling="isSettling ? '' : undefined"
     :data-pending="isPending ? '' : undefined"
     :data-drop-target="isForeignDropTarget ? '' : undefined"
     v-bind="attrs"
   >
-    <ul class="ui-sortable-list">
+    <!-- Your list motion: rows added, removed or moved outside a drag come and go on the motion
+         system. Only then a TransitionGroup, which measures every row on each render. -->
+    <TransitionGroup
+      v-if="listMotion"
+      tag="ul"
+      class="ui-sortable-list"
+      v-bind="listMotion.transition"
+    >
       <template v-for="entry in entries" :key="entry.key">
         <!-- virtualize: a run of rows away from the screen is one empty <li> of their size. -->
         <li
@@ -47,7 +54,7 @@
           <!-- A row held only for a drag (resting) is its <li> alone. -->
           <template v-if="!entry.rest">
             <button
-              v-if="!itemHandle"
+              v-if="handle === 'button'"
               type="button"
               :class="uiParts.handle.class"
               :style="uiParts.handle.style"
@@ -82,6 +89,87 @@
                 :item="entry.item"
                 :index="entry.index"
                 :grabbed="isGrabbedValue(entry.key)"
+                :handle-attrs="
+                  handle === 'custom' ? handleAttrsFor(entry.item, entry.key) : undefined
+                "
+                >{{ labelOf(entry.item) }}</slot
+              >
+            </div>
+          </template>
+        </li>
+      </template>
+    </TransitionGroup>
+    <ul v-else class="ui-sortable-list">
+      <template v-for="entry in entries" :key="entry.key">
+        <!-- virtualize: a run of rows away from the screen is one empty <li> of their size. -->
+        <li
+          v-if="entry.gap !== undefined"
+          class="ui-sortable-spacer"
+          data-sortable-spacer
+          aria-hidden="true"
+          :style="spanStyle(entry.gap)"
+        />
+        <!-- handle="item": the row itself is the handle. It's focusable for the keyboard, a press
+             that moves past the threshold drags it, and a press that doesn't is a click on what's
+             inside, as on a card. -->
+        <li
+          v-else
+          data-sortable-item
+          :data-value="entry.key"
+          :data-grabbed="isGrabbedValue(entry.key) || undefined"
+          :class="itemPart.class"
+          :style="[itemPart.style, entry.rest ? spanStyle(entry.size) : undefined]"
+          :data-sortable-resting="entry.rest || undefined"
+          :aria-setsize="virtual ? items.length : undefined"
+          :aria-posinset="virtual ? entry.index + 1 : undefined"
+          :tabindex="itemHandle && !disabled ? 0 : undefined"
+          :aria-label="itemHandle ? labelOf(entry.item) : undefined"
+          :aria-roledescription="itemHandle ? messages.sortable.roleDescription : undefined"
+          :aria-describedby="itemHandle ? instructionsId : undefined"
+          @pointerdown="itemHandle && onItemPointerdown($event, entry.key)"
+          @keydown="itemHandle && onItemKeydown($event, entry.key)"
+        >
+          <!-- A row held only for a drag (resting) is its <li> alone. -->
+          <template v-if="!entry.rest">
+            <button
+              v-if="handle === 'button'"
+              type="button"
+              :class="uiParts.handle.class"
+              :style="uiParts.handle.style"
+              :aria-label="labelOf(entry.item)"
+              :aria-roledescription="messages.sortable.roleDescription"
+              :aria-describedby="instructionsId"
+              :aria-pressed="isGrabbedValue(entry.key)"
+              :disabled="disabled"
+              @pointerdown="onHandlePointerdown($event, entry.key)"
+              @keydown="onHandleKeydown($event, entry.key)"
+            >
+              <slot name="handle" :item="entry.item">
+                <svg
+                  viewBox="0 0 16 16"
+                  width="12"
+                  height="12"
+                  aria-hidden="true"
+                  fill="currentColor"
+                >
+                  <circle cx="6" cy="3" r="1.25" />
+                  <circle cx="10" cy="3" r="1.25" />
+                  <circle cx="6" cy="8" r="1.25" />
+                  <circle cx="10" cy="8" r="1.25" />
+                  <circle cx="6" cy="13" r="1.25" />
+                  <circle cx="10" cy="13" r="1.25" />
+                </svg>
+              </slot>
+            </button>
+            <div :class="uiParts.content.class" :style="uiParts.content.style">
+              <slot
+                name="item"
+                :item="entry.item"
+                :index="entry.index"
+                :grabbed="isGrabbedValue(entry.key)"
+                :handle-attrs="
+                  handle === 'custom' ? handleAttrsFor(entry.item, entry.key) : undefined
+                "
                 >{{ labelOf(entry.item) }}</slot
               >
             </div>
@@ -111,16 +199,21 @@
 import type { ElementAttrs } from '../../attrs'
 import { useModelProp } from '../../composables/useModelProp'
 import { useListeners } from '../../composables/listen'
+import { FOCUSABLE_SELECTOR, getFocusable, INNER_CONTROL } from '../../composables/dom'
+import { inBatches } from '../../composables/listScroll'
 import './Sortable.css'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
 import {
   computed,
+  getCurrentInstance,
   nextTick,
+  onBeforeUnmount,
   onScopeDispose,
   shallowReactive,
   shallowRef,
+  TransitionGroup,
   useAttrs,
   useId,
   useTemplateRef,
@@ -132,6 +225,7 @@ import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'
 import { useStateMotion } from '../../motion/useStateMotion'
 import { useMotionStyle } from '../../motion/context'
+import { useComponentList } from '../../motion/useMotion'
 import type { SortableMotion } from '../../motion/types'
 import { useMessages, sortableMessages } from '../../messages'
 import { useSortable } from '../../composables/useSortable'
@@ -144,6 +238,7 @@ import type {
   SortableDropDetails,
   SortableGroupHandle,
 } from '../../composables/useSortable'
+import { isOwnPress } from '../../composables/pointerOwner'
 
 defineOptions({ inheritAttrs: false })
 
@@ -196,9 +291,11 @@ const rawProps = withDefaults(
        * as a board's cards: a press that moves drags it, one that doesn't is a click on what's inside.
        * From the keyboard, Space picks a row up and Enter opens it (a click on its content).
        * Rows then take a touch hold (`touchDragDelay`, 150 ms unset) so the list still scrolls.
+       * `'custom'` draws no grip: bind `#item`'s `handleAttrs` on a button of your own, anywhere in
+       * the row, and it works as the built-in one.
        * @default 'button'
        */
-      handle?: 'button' | 'item'
+      handle?: 'button' | 'item' | 'custom'
       /**
        * `'card'` draws each row as a card: a border, padding and a background. `'plain'` draws no
        * box, so rows look like your content; a held row lifts with a background and a shadow.
@@ -230,6 +327,7 @@ const rawProps = withDefaults(
       /** Class and style overrides for each part. */
       ui?: Partial<{
         root: UiPartValue
+        /** Each row. It carries `data-value`, its key (`itemKey`) as text, for your own lookups. */
         item: UiPartValue
         /**
          * The grip button. To show it only while a row is hovered, use CSS rather than `motion`, and
@@ -291,11 +389,22 @@ const emit = defineEmits<{
   'drag-end': [value: string | number]
   /** Fires when `items` changes (`v-model:items`). */
   'update:items': [value: T[]]
+  /**
+   * Fires when a row is opened: a click on it that isn't a drag and isn't on a control inside it
+   * (a button, a link, a field), or Enter on a row that isn't picked up.
+   */
+  activate: [value: string | number, event: MouseEvent]
 }>()
 
 defineSlots<{
   /** Row content. Unset, the row shows the item's `labelKey` value. */
-  item(props: { item: T; index: number; grabbed: boolean }): unknown
+  item(props: {
+    item: T
+    index: number
+    grabbed: boolean
+    /** With `handle="custom"`: bind on your own `<button>` to make it the grip. */
+    handleAttrs?: Record<string, unknown>
+  }): unknown
   /** Replaces the default drag handle. */
   handle(props: { item: T }): unknown
 }>()
@@ -340,6 +449,7 @@ const {
   isValidDrop,
   isPending,
   isForeignDropTarget,
+  isForeignInvalid,
   announcement,
   onHandlePointerdown,
   onHandleKeydown,
@@ -392,22 +502,70 @@ const {
     // because the bound array may be a shared constant.
     const next = [...items.value]
     if (!moveTreeNode(next, value, to, { getKey: keyOf, getChildren: () => undefined })) return
-    // Moving the row in the DOM can drop the focus a keyboard drop left on its handle.
-    const focused = document.activeElement as HTMLElement | null
-    const handle = elementFor(value)?.querySelector<HTMLElement>('.ui-sortable-handle')
+    // Moving the row in the DOM drops the focus a keyboard drop left on it, or on its handle.
+    const active = document.activeElement as HTMLElement | null
+    const focused = elementFor(value)?.contains(active) ? active : null
     items.value = next
     tick()
     emit('reorder', value, to)
-    if (handle && focused === handle)
+    if (focused)
       void nextTick(() => {
-        if (handle.isConnected && document.activeElement !== handle)
-          handle.focus({ preventScroll: true })
+        if (focused.isConnected && document.activeElement !== focused)
+          focused.focus({ preventScroll: true })
       })
   },
 })
 
+// Yours (an object, or a shared style): rows that come and go outside a drag glide, as DataTable's do.
+// Quiet while a drag, a drop or its settle moves them (Sortable animates those).
+let calm = true
+const busy = computed(() => isGrabbed.value || isSettling.value || isForeignDropTarget.value)
+watch(
+  busy,
+  (now) => {
+    if (now) calm = false
+    // Two frames on: the drop's own render and the rows it moved have landed.
+    else requestAnimationFrame(() => requestAnimationFrame(() => (calm = !busy.value)))
+  },
+  { flush: 'sync' },
+)
+const listMotion =
+  (typeof rawProps.motion === 'object' ||
+    motionStyle?.value?.sortable ||
+    motionStyle?.value?.list) &&
+  props.motion !== false
+    ? useComponentList(() => rawProps.motion, {
+        key: 'sortable',
+        part: 'item',
+        name: 'Sortable',
+        quiet: (el) =>
+          !calm || firstFill || (virtual.value && (!itemsChanged || (!!el && onlyInView(el)))),
+      })
+    : undefined
+// Virtual: rows that only scroll into or out of the window stay still; a change to `items` moves.
+// A list filling from empty is a load, not an add: it shows as it is.
+let itemsChanged = false
+let firstFill = false
+if (listMotion)
+  watch(
+    // The length too: `items.push(…)` keeps the array.
+    [() => props.items, () => props.items?.length ?? 0],
+    ([, now], [, was]) => {
+      firstFill = !was && now > 1
+      itemsChanged = true
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          itemsChanged = false
+          firstFill = false
+        }),
+      )
+    },
+    { flush: 'sync' },
+  )
+
 const parts = useStateMotion({
   key: 'sortable',
+  list: true,
   mainPart: 'root',
   motion: () => props.motion,
   root: () => root.value,
@@ -422,9 +580,14 @@ const parts = useStateMotion({
 let draggedValue: string | number | null = null
 watch(isGrabbed, (grabbed) => {
   if (grabbed) emit('drag-start', (draggedValue = activeValue.value!))
-  else if (draggedValue != null) emit('drag-end', draggedValue)
-  if (!grabbed) draggedValue = null
+  else endDrag()
 })
+function endDrag() {
+  if (draggedValue != null) emit('drag-end', draggedValue)
+  draggedValue = null
+}
+// A drop can take this list away with it, before the watcher runs.
+onBeforeUnmount(endDrag)
 
 const itemHandle = computed(() => props.handle === 'item')
 
@@ -433,13 +596,20 @@ const itemHandle = computed(() => props.handle === 'item')
 type RowEntry = { key: string | number; item: T; index: number; rest: boolean; size: number }
 type Entry = (RowEntry & { gap?: undefined }) | { key: string; gap: number }
 const ESTIMATE = 48
-const virtual = computed(() => props.virtualize !== false && typeof window !== 'undefined')
+const virtual = computed(() => props.virtualize !== false)
 const estimate = computed(() =>
   typeof props.virtualize === 'number' ? props.virtualize : ESTIMATE,
 )
 const sizes = new Map<string | number, number>()
 const sizeOf = (key: string | number) => sizes.get(key) ?? estimate.value
-const range = shallowRef({ start: 0, end: 0 })
+// The server can't measure, so it sends a screenful, and hydration starts from the same rows. A fresh
+// vdom mount measures before anything paints: none until then. (Vapor has no instance to ask.)
+const instance = getCurrentInstance()
+const unserved = typeof window !== 'undefined' && !!instance && !instance.vnode?.el
+const range = shallowRef({
+  start: 0,
+  end: unserved || !items.value.length ? 0 : Math.ceil(640 / estimate.value),
+})
 // Rendered whatever the range: a row just added (its content would come in a tick late and nudge
 // it), the row holding focus, and the first and last rows.
 const fresh = shallowReactive(new Set<string | number>())
@@ -529,6 +699,9 @@ function prepare(): boolean {
 }
 watch(holding, (held) => held || (wanted.value = false))
 
+// Through its list: `v-hover-indicator` puts a highlight before it.
+const firstRow = (el: HTMLElement) => el.querySelector(':scope > ul')?.firstElementChild
+
 let scroller: HTMLElement | null = null
 let readEmpty = false
 let rtl = false
@@ -543,7 +716,7 @@ function readLayout() {
   rtl = x && style.direction === 'rtl'
   scroller = findScrollParent(el, props.axis)
   // An empty list overflows nothing, so its scroller is read again once rows are in.
-  readEmpty = !el.firstElementChild?.firstElementChild
+  readEmpty = !firstRow(el)
 }
 // Positions along the axis, growing from the list's start (right to left in a RTL row).
 function startOf(box: DOMRect) {
@@ -553,7 +726,7 @@ function startOf(box: DOMRect) {
 function update(measure = true) {
   const el = root.value
   if (!windowed.value || !el) return
-  const first = el.firstElementChild?.firstElementChild
+  const first = firstRow(el)
   // Not laid out (a page KeepAlive holds, a closed panel): every row would read 0 and all render.
   if (!first || !el.getClientRects().length) return
   if (readEmpty) readLayout()
@@ -595,6 +768,7 @@ function update(measure = true) {
     at += size + gap
   }
   if (start > end) start = end
+  else if (start < end) ({ start, end } = inBatches(start, end, list.length))
   // Mid-drag the range only grows: no row goes to rest under it.
   if (holding.value) {
     start = Math.min(start, range.value.start)
@@ -613,6 +787,7 @@ watch(
   entries,
   () => {
     rowEls = null
+    keepFocus()
     if (!windowed.value || passes++ > 8) return
     if (passes === 1) void Promise.resolve().then(() => (passes = 0))
     if (process.env.NODE_ENV !== 'production') warnUnwindowed()
@@ -642,20 +817,26 @@ function warnUnwindowed() {
 }
 // A row that arrives later (dropped in from another list, just added) renders whole at once.
 let known = new Set(items.value.map(keyOf))
-watch(
-  () => items.value,
-  (now) => {
-    const keys = new Set(now.map(keyOf))
-    // Only rows landing on screen: the rest would mount and go in the same flush (a filter's 1000).
-    const { start, end } = range.value
-    if (virtual.value)
-      for (let index = start; index < end && index < now.length; index++) {
-        const key = keyOf(now[index]!)
-        if (!known.has(key)) fresh.add(key)
-      }
-    known = keys
-  },
-)
+// The keys before the latest change to `items`.
+let previous = known
+// A row whose item was there before and after the change only came into or went out of the
+// window (a drop puts the long list's resting rows back into spacers): it doesn't move.
+function onlyInView(el: Element) {
+  const key = keyByText.value.get((el as HTMLElement).dataset.value ?? '')
+  return key !== undefined && previous.has(key)
+}
+watch([() => items.value, () => items.value.length], ([now]) => {
+  const keys = new Set(now.map(keyOf))
+  // Only rows landing on screen: the rest would mount and go in the same flush (a filter's 1000).
+  const { start, end } = range.value
+  if (virtual.value)
+    for (let index = start; index < end && index < now.length; index++) {
+      const key = keyOf(now[index]!)
+      if (!known.has(key)) fresh.add(key)
+    }
+  previous = known
+  known = keys
+})
 function onScroll(event: Event) {
   const target = event.target
   if (target === document || (target instanceof Node && target.contains(root.value))) update(false)
@@ -693,10 +874,11 @@ onScopeDispose(() => {
   removeEventListener('resize', relayout)
 })
 // The row holding focus stays rendered while it scrolls away, so focus isn't lost.
-// A press on a field inside the row is for typing, not dragging.
-const EDITABLE = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])'
+// A press on a field inside the row is for typing, and one on a slider is the slider's.
 function onItemPointerdown(event: PointerEvent, value: string | number) {
-  if ((event.target as Element).closest(EDITABLE)) return
+  // Any input, a checkbox too: sorting starts from the row around it.
+  if ((event.target as Element).closest('input')) return
+  if (isOwnPress(event, event.currentTarget as Element)) return
   onHandlePointerdown(event, value)
 }
 // Keys typed into content in the row are its own; the row's keys grab, move and drop it.
@@ -715,6 +897,30 @@ function onItemKeydown(event: KeyboardEvent, value: string | number) {
   }
   onHandleKeydown(event, value)
 }
+// The focused row left `items`: focus goes to the row now in its place (else the one before),
+// not to the page.
+let lastFocus: { row: HTMLElement; index: number; target: Element } | null = null
+function keepFocus() {
+  const last = lastFocus
+  if (!last || last.row.isConnected) return
+  lastFocus = null
+  const active = document.activeElement
+  if (active && active !== document.body && active.isConnected) return
+  const rows = root.value?.querySelectorAll<HTMLElement>(':scope > * > [data-sortable-item]')
+  const row = rows?.[Math.min(last.index, rows.length - 1)]
+  if (!row) return
+  // Focus was in the row's content: the same control in the new row, not its grip.
+  const was = last.target.closest('.ui-sortable-content')
+  const content = was && row.querySelector('.ui-sortable-content')
+  if (content) {
+    const at = [...was.querySelectorAll(FOCUSABLE_SELECTOR)].indexOf(last.target)
+    const twin = content.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)[at]
+    const same = twin && !twin.matches(':disabled') ? twin : getFocusable(content)[0]
+    if (same) return same.focus({ preventScroll: true })
+  }
+  const target = itemHandle.value ? row : row.querySelector<HTMLElement>('.ui-sortable-handle')
+  ;(target && !target.matches(':disabled') ? target : row).focus({ preventScroll: true })
+}
 // After a drag, the browser's trailing click would open what the row holds: it stops here.
 function stopClick(event: Event) {
   event.stopPropagation()
@@ -722,8 +928,14 @@ function stopClick(event: Event) {
 }
 useListeners(root, {
   focusin: (event: FocusEvent) => {
-    if (!virtual.value) return
     const row = (event.target as Element).closest<HTMLElement>('[data-sortable-item]')
+    if (row?.parentElement?.parentElement === root.value)
+      lastFocus = {
+        row,
+        index: [...row.parentElement!.children].indexOf(row),
+        target: event.target as Element,
+      }
+    if (!virtual.value) return
     focused.value = row ? (keyByText.value.get(row.dataset.value!) ?? null) : null
   },
   focusout: (event: FocusEvent) => {
@@ -733,6 +945,19 @@ useListeners(root, {
   click: [(event: MouseEvent) => consumeSuppressedClick() && stopClick(event), { capture: true }],
   // A link or image inside the row would start the browser's own drag.
   dragstart: (event: DragEvent) => itemHandle.value && event.preventDefault(),
+})
+
+// A click that ended a drag never gets here: the capture listener above stops it.
+useListeners(root, {
+  click: (event: MouseEvent) => {
+    const target = event.target as Element
+    const row = target.closest<HTMLElement>('[data-sortable-item]')
+    if (!row || row.parentElement?.parentElement !== root.value) return
+    const control = target.closest(INNER_CONTROL)
+    if (control && row.contains(control)) return
+    const key = keyByText.value.get(row.dataset.value!)
+    if (key !== undefined) emit('activate', key, event)
+  },
 })
 
 const cx = useClassMerge()
@@ -755,6 +980,22 @@ const uiParts = computed(() => {
     content: resolveUiPart(cx, ui?.content, 'ui-sortable-content'),
   }
 })
+
+// `handle="custom"`: the built-in grip's attributes and handlers, for a button of your own.
+function handleAttrsFor(item: T, key: string | number) {
+  return {
+    type: 'button',
+    class: uiParts.value.handle.class,
+    style: uiParts.value.handle.style,
+    'aria-label': labelOf(item),
+    'aria-roledescription': messages.value.sortable.roleDescription,
+    'aria-describedby': instructionsId,
+    'aria-pressed': isGrabbedValue(key),
+    disabled: props.disabled,
+    onPointerdown: (event: PointerEvent) => onHandlePointerdown(event, key),
+    onKeydown: (event: KeyboardEvent) => onHandleKeydown(event, key),
+  }
+}
 
 defineExpose({
   /** Root element. */

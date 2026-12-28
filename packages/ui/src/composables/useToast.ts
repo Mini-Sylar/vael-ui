@@ -1,5 +1,5 @@
-import { getCurrentScope, onScopeDispose, reactive, readonly } from 'vue'
-import type { DeepReadonly } from 'vue'
+import { getCurrentScope, onScopeDispose, shallowReactive } from 'vue'
+import type { Component } from 'vue'
 import { isClient } from '@vueuse/core'
 
 export type ToastVariant = 'default' | 'success' | 'error' | 'warning' | 'info' | 'loading'
@@ -13,6 +13,15 @@ export interface ToastOptions {
   id?: string
   description?: string
   variant?: ToastVariant
+  /**
+   * Icon before the title: any component, sized to a 1em box. It takes the place of the variant's own icon, except the
+   * spinner of a `loading` toast.
+   * @example
+   * ```ts
+   * toast('Link copied', { icon: LinkIcon })
+   * ```
+   */
+  icon?: Component
   /** ms. Defaults to 4000, or `Infinity` for `loading` toasts and any toast with an `action`, so
    * there's time to reach it (WCAG 2.2.1). */
   duration?: number
@@ -29,6 +38,15 @@ export interface ToastOptions {
    * ```
    */
   toaster?: string
+  /**
+   * Anything of yours for the Toaster's default slot to draw, such as a picture or a progress
+   * ref. It arrives as `entry.data`, the same object you passed.
+   * @example
+   * ```ts
+   * toast('Photo added', { data: { src: '/beach.jpg' } })
+   * ```
+   */
+  data?: unknown
 }
 
 export interface ToastEntry {
@@ -36,11 +54,14 @@ export interface ToastEntry {
   title: string
   description?: string
   variant: ToastVariant
+  icon?: Component
   duration: number
   action?: ToastOptions['action']
   pinned: boolean
   /** The `name` of the `<Toaster>` this toast shows in, or `undefined` for the unnamed one. */
   toaster?: string
+  /** What you passed as `data`. */
+  data?: unknown
 }
 
 interface InternalEntry extends ToastEntry {
@@ -62,7 +83,8 @@ const holders = new Map<string | undefined, number>()
 function queueOf(toaster: string | undefined) {
   let queue = queues.get(toaster)
   if (!queue) {
-    queue = reactive<InternalEntry[]>([])
+    // Shallow, like each entry: an icon or your `data` stays the object you passed.
+    queue = shallowReactive<InternalEntry[]>([])
     queues.set(toaster, queue)
   }
   return queue
@@ -131,30 +153,34 @@ function pushToast(
       title,
       description: options.description,
       variant,
+      icon: options.icon,
       duration,
       action: options.action,
       pinned: options.pinned ?? false,
       toaster: options.toaster,
+      data: options.data,
       remaining: duration,
     })
     scheduleTimer(existing)
     return existing.id
   }
   const id = options.id ?? nextId++
-  const entry: InternalEntry = {
+  const entry = shallowReactive<InternalEntry>({
     id,
     title,
     description: options.description,
     variant,
+    icon: options.icon,
     duration,
     action: options.action,
     pinned: options.pinned ?? false,
     toaster: options.toaster,
+    data: options.data,
     remaining: duration,
     waiting: false,
     timer: null,
     segmentStartedAt: 0,
-  }
+  })
   queue.push(entry)
   scheduleTimer(entry)
   return id
@@ -193,7 +219,8 @@ interface PromiseMessages<T> {
 function promise<T>(
   input: Promise<T> | (() => Promise<T>),
   messages: PromiseMessages<T>,
-  options?: ToastOptions,
+  // No `icon`: its spinner, check and error say where the promise is.
+  options?: Omit<ToastOptions, 'icon'>,
 ): Promise<T> {
   const id = pushToast(messages.loading, { ...options, variant: 'loading', duration: Infinity })
   const settled = typeof input === 'function' ? input() : input
@@ -274,7 +301,7 @@ export function useToastQueue(toaster?: string) {
     holders.set(toaster, Infinity)
   }
   return {
-    toasts: readonly(queue) as DeepReadonly<ToastEntry[]>,
+    toasts: queue as readonly Readonly<ToastEntry>[],
     /** Dismisses one of this queue's toasts, or all of them when you omit `id`. */
     dismiss: (id?: ToastId) =>
       id === undefined ? clearQueue(queue, toaster) : removeFrom(queue, id),

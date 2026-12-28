@@ -57,7 +57,8 @@ export interface DrawerProps extends Omit<DialogProps, 'position'> {
 import type { ElementAttrs } from '../../attrs'
 import { useModelProp } from '../../composables/useModelProp'
 import { computed, provide, useTemplateRef } from 'vue'
-import Dialog, { edgePanelKey } from '../Dialog/Dialog.vue'
+import Dialog from '../Dialog/Dialog.vue'
+import { edgePanelKey } from '../Dialog/dialogTypes'
 import type { DialogOpenChangeDetails } from '../../composables/useDialog'
 import { overStyleKey, useMotionStyle } from '../../motion/context'
 import type { DialogMotion, MotionPhase, MotionRef } from '../../motion/types'
@@ -125,6 +126,7 @@ const themedUi = useThemedUi(
 const cx = useClassMerge()
 // Its own classes on Dialog's parts, so a theme's `drawer` reaches them and not a dialog's.
 const dialogUi = computed(() => ({
+  root: resolveUiPart(cx, themedUi()?.root, 'ui-drawer'),
   overlay: resolveUiPart(cx, themedUi()?.overlay, 'ui-drawer-overlay'),
   panel: resolveUiPart(cx, themedUi()?.panel, 'ui-drawer-panel'),
   header: resolveUiPart(cx, themedUi()?.header, 'ui-drawer-header'),

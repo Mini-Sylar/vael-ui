@@ -2,7 +2,6 @@
   <Popover
     v-model:open="open"
     open-on-trigger-hover
-    :open-delay="warm() ? 150 : 500"
     :side="side"
     :align="align"
     :panel-width="panelWidth"
@@ -16,12 +15,11 @@
 <script lang="ts">
 import { shallowRef } from 'vue'
 
-// Shared by every HoverCard on the page: one shows at a time, and the next glides over from it.
+// Shared by every HoverCard on the page: the next card glides over from the one showing.
 interface Card {
   giveWay: () => void
 }
 const shown = shallowRef<Card | null>(null)
-let closedAt = Number.NEGATIVE_INFINITY
 // The card giving way: where its panel is, and how to let it go once the next one is in place.
 let handing: { box: DOMRect; done: () => void } | null = null
 </script>
@@ -53,13 +51,8 @@ watch(open, (now) => {
     shown.value = card
   } else if (shown.value === card) {
     shown.value = null
-    closedAt = performance.now()
   }
 })
-
-// While a card shows, or one just closed, the next opens after a short pause instead of the full
-// wait: long enough to pass triggers on the way somewhere, short enough that a sweep stays connected.
-const warm = () => !!shown.value || performance.now() - closedAt < 300
 
 const motion: PopoverMotion = {
   enter: ({ panel }) => {

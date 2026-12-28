@@ -4,7 +4,9 @@ import { render } from 'vitest-browser-vue'
 import { h } from 'vue'
 import * as ui from '../src/index'
 import ThemedPartsFixture from './fixtures/ThemedPartsFixture.vue'
+import { REGISTRY } from '../src/theme/generated/registry'
 import { componentCss } from '../src/themeParts'
+import { generateThemeCss } from '../src/theme'
 import type { UiTheme } from '../src/theme'
 
 const el = (id: string) => document.querySelector(`[data-testid="${id}"]`)!
@@ -132,7 +134,7 @@ test('a shared theme’s colours, vars and dark values cannot load anything or o
   expect(css).toContain('--ok')
   await screen.unmount()
   // Called on its own, it leaves them out too.
-  const direct = ui.generateThemeCss({ primary: beacon, radius: '4px; } body {', fontSize: '15px' })
+  const direct = generateThemeCss({ primary: beacon, radius: '4px; } body {', fontSize: '15px' })
   expect(direct).not.toMatch(/url\(|body/)
   expect(direct).toContain('15px')
 })
@@ -598,6 +600,43 @@ test('a variant or state styles its own instance, not one of its kind nested ins
   await screen.unmount()
 })
 
+test('a selected folder’s look stays on its own row, not on the rows inside it', async () => {
+  const C = ui as unknown as Record<string, never>
+  const screen = await render({
+    render: () =>
+      h(
+        C.ConfigProvider,
+        {
+          theme: {
+            tree: {
+              label: { selected: { color: 'rgb(7, 7, 7)' } },
+              chevron: { open: { color: 'rgb(8, 8, 8)' } },
+            },
+          },
+        },
+        () =>
+          h(C.Tree, {
+            modelValue: 'a',
+            expanded: ['a'],
+            items: [
+              {
+                value: 'a',
+                label: 'Photos',
+                children: [{ value: 'b', label: 'Lisbon', children: [{ value: 'c', label: 'c' }] }],
+              },
+            ],
+          }),
+      ),
+  })
+  const part = (value: string, name: string) =>
+    getComputedStyle(document.querySelector(`[data-tree-value="${value}"] .ui-tree-${name}`)!).color
+  await vi.waitFor(() => expect(part('a', 'label')).toBe('rgb(7, 7, 7)'))
+  await vi.waitFor(() => expect(part('a', 'chevron')).toBe('rgb(8, 8, 8)'))
+  expect(part('b', 'label')).not.toBe('rgb(7, 7, 7)')
+  expect(part('b', 'chevron')).not.toBe('rgb(8, 8, 8)')
+  await screen.unmount()
+})
+
 test('a Dialog backdrop takes a theme’s background', async () => {
   const C = ui as unknown as Record<string, never>
   const screen = await render({
@@ -724,5 +763,113 @@ test('a row’s hover, focus and current state paint that row only, not every ro
   expect(getComputedStyle(rows[2]!).backgroundColor).not.toBe('rgb(0, 0, 128)')
   const css = componentCss({ menuList: { item: { hover: paint } } }, '[x]', () => {}).join('\n')
   expect(css).not.toContain('.ui-menu-list:hover')
+  await screen.unmount()
+})
+
+test('checkbox: disabled and checked reach its parts through the input', () => {
+  const css = componentCss(
+    {
+      checkbox: {
+        root: { disabled: { color: 'gray' } },
+        input: { checked: { outlineColor: 'navy' } },
+      },
+    },
+    '[x]',
+    () => {},
+  ).join('\n')
+  // a disabled input styles the root too
+  expect(css).toMatch(/\.ui-checkbox-input:is\(:disabled[^{]*\{[^}]*color: gray/)
+  expect(css).toMatch(/\.ui-checkbox-input[^{]*\{[^}]*outline-color: navy/)
+})
+
+test("a theme's `ui` entry is left to the component, with no warning", () => {
+  const warn = vi.fn()
+  const css = componentCss(
+    { avatar: { ui: { fallback: { style: 'text-box: trim-both cap alphabetic' } } } },
+    ':root',
+    warn,
+  )
+  expect(warn).not.toHaveBeenCalled()
+  expect(css.join('')).not.toContain('text-box')
+})
+
+test('a theme’s selected day leaves the days inside a range as one band', async () => {
+  const theme = {
+    calendar: { cell: { borderRadius: '99px', selected: { background: 'rgb(1, 2, 3)' } } },
+  } as UiTheme
+  const day = (n: number) => new Date(2026, 5, n)
+  const screen = await render(ui.ConfigProvider as any, {
+    props: { theme },
+    slots: {
+      default: () =>
+        h(ui.Calendar as any, {
+          selectionMode: 'range',
+          modelValue: { start: day(9), end: day(12) },
+        }),
+    },
+  })
+  const cell = (n: number) =>
+    getComputedStyle(document.querySelector(`[data-date="2026-06-${String(n).padStart(2, '0')}"]`)!)
+  await vi.waitFor(() => expect(cell(9).backgroundColor).toBe('rgb(1, 2, 3)'))
+  expect(cell(12).backgroundColor).toBe('rgb(1, 2, 3)')
+  expect(cell(10).backgroundColor).not.toBe('rgb(1, 2, 3)')
+  await vi.waitFor(() => expect(cell(10).borderStartStartRadius).toBe('0px'))
+  // The ends join the band on the side that faces it.
+  expect(cell(9).borderStartEndRadius).toBe('0px')
+  expect(cell(9).borderStartStartRadius).toBe('99px')
+  await screen.unmount()
+})
+
+test('a focus look read from another part names the control that holds the focus', () => {
+  // Unnamed, `:has(:focus-visible)` off the styled part makes Safari restyle the page per focus.
+  for (const [name, row] of Object.entries(REGISTRY)) {
+    const parts = new Set(['root', ...Object.keys(row[1]), ...Object.keys(row[4])])
+    const css = componentCss(
+      {
+        [name]: Object.fromEntries([...parts].map((part) => [part, { focus: { color: 'olive' } }])),
+      },
+      '[x]',
+      () => {},
+    ).join('\n')
+    const rules = css.split('}').filter((rule) => rule.includes('olive'))
+    expect(rules.length, name).toBeGreaterThan(0)
+    // Once: on the part itself.
+    for (const rule of rules) expect(rule.split(':has(:focus-visible)').length, rule).toBe(2)
+  }
+})
+
+test('a Select’s and an Input’s parts take their focus look from the field’s control', async () => {
+  const olive = { color: 'rgb(1, 2, 3)' }
+  const screen = await render({
+    render: () =>
+      h(
+        ui.ConfigProvider as never,
+        {
+          theme: {
+            select: { chevron: { focus: olive } },
+            input: { start: { focus: olive } },
+            checkbox: { box: { focus: olive } },
+          },
+        },
+        () => [
+          h(ui.Select as never, { items: ['One'], ariaLabel: 'a' }),
+          h(ui.Input as never, { 'aria-label': 'b' }, { start: () => 'x' }),
+          h(ui.Checkbox as never, { 'aria-label': 'c' }),
+        ],
+      ),
+  })
+  await vi.waitFor(() =>
+    expect(document.querySelector('body style')?.textContent ?? '').toContain('.ui-checkbox-box'),
+  )
+  const colour = (cls: string) => getComputedStyle(document.querySelector(cls)!).color
+  for (const [cls, control] of [
+    ['.ui-select-chevron', '.ui-select-control'],
+    ['.ui-input-start', '.ui-input-el'],
+    ['.ui-checkbox-box', '.ui-checkbox-input'],
+  ] as const) {
+    expect(colour(cls), cls).not.toBe(olive.color)
+    document.querySelector<HTMLElement>(control)!.focus()
+    await vi.waitFor(() => expect(colour(cls), cls).toBe(olive.color))
+  }
   await screen.unmount()
 })

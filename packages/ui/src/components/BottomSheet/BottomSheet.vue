@@ -72,7 +72,7 @@
 
 <script lang="ts">
 import type { InjectionKey } from 'vue'
-import type { SheetSnapPoint } from '../../composables/useSheetDrag'
+import type { SheetSnapPoint, SheetTiming } from '../../composables/useSheetDrag'
 import type { UiPartValue } from '../../classes'
 import type { DOMTarget } from '../../composables/dom'
 import type { BeforeClose, CloseContext, DialogMotion, Spring } from '../../motion/types'
@@ -81,8 +81,9 @@ export type { SheetSnapPoint }
 /** Why the sheet is closing: a dialog's reasons, plus `'drag'` when it was dragged away. */
 export type SheetCloseReason = DialogCloseReason | 'drag'
 
-// Nested sheet announces open state; parent recedes Vaul-style (no consumer wiring).
-const nestingKey: InjectionKey<{ onNestedOpenChange: (open: boolean) => void }> =
+// A nested sheet says how many sheets it is, itself and those over it; parent recedes Vaul-style
+// (no consumer wiring).
+const nestingKey: InjectionKey<(sheet: symbol, count: number, timing: SheetTiming | null) => void> =
   Symbol('ui-bottom-sheet-nesting')
 
 const DEFAULT_SNAP_POINTS: SheetSnapPoint[] = [
@@ -93,6 +94,8 @@ const DEFAULT_SNAP_POINTS: SheetSnapPoint[] = [
 export interface BottomSheetProps {
   /** Renders the default header with a built-in close button, and names the sheet. */
   title?: string
+  /** Returns the element to focus on open; return `panel` to focus the sheet itself (keeps a phone's keyboard down). Unset or `null`: an `[autofocus]` element, else the first control. */
+  initialFocus?: (panel: HTMLElement) => HTMLElement | null | undefined
   /** Snap points, ordered smallest to largest: a fraction of the viewport's height, or `'fit'` for as
    * tall as the content, up to 92% (`[{ id: 'fit', height: 'fit' }]`). Unset, the sheet snaps at
    * 60% and 92%, or fills the viewport when `fullScreen` is set. */
@@ -147,6 +150,8 @@ export interface BottomSheetProps {
   container?: DOMTarget
   /** Class and style overrides for each part. */
   ui?: Partial<{
+    /** The box around the backdrop and panel: its `padding` is the room kept around the panel. */
+    root: UiPartValue
     /** The backdrop. Its colour is `--ui-overlay`; a `background` here replaces it. */
     overlay: UiPartValue
     panel: UiPartValue
@@ -169,9 +174,18 @@ import { useModelProp } from '../../composables/useModelProp'
 // Dialog import (and its CSS) must precede BottomSheet.css: this panel
 // carries both .ui-dialog-panel and .ui-bottom-sheet-panel, and the latter's
 // overrides (e.g. max-block-size) need to win the cascade.
-import { computed, inject, provide, shallowRef, useId, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  inject,
+  onScopeDispose,
+  provide,
+  shallowRef,
+  useId,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import Dialog from '../Dialog/Dialog.vue'
-import type { DialogExposed } from '../Dialog/Dialog.vue'
+import type { DialogExposed } from '../Dialog/dialogTypes'
 import './BottomSheet.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
@@ -291,8 +305,10 @@ const { activeSnap, isDragging, setReceded, settle } = useSheetDrag(open, {
   dismissible: () => props.dismissible,
   onDismiss: dismissFromDrag,
   // `linked` elements follow the drag, then the settle or the close.
-  onProgress: (progress, timing) =>
-    (gesture.value = progress === null ? { settle: timing ?? DRAWER } : { progress }),
+  onProgress(progress, timing) {
+    gesture.value = progress === null ? { settle: timing ?? DRAWER } : { progress }
+    tellParent(progress ?? 1, progress === null ? (timing ?? DRAWER) : null)
+  },
   bounds: () => resolveDOMTarget(props.container ?? null),
 })
 
@@ -311,16 +327,44 @@ function initialFocus() {
   const panel = panelEl.value
   if (!panel) return undefined
   return (
+    props.initialFocus?.(panel) ??
     panel.querySelector<HTMLElement>('[autofocus]') ??
     (content.value && getFocusable(content.value)[0]) ??
     getFocusable(panel).find((el) => el !== handleButton.value)
   )
 }
 
-// Nesting auto-detected: instance tells ancestor when opening/closing.
+// The built-in look, played by the motion engine: the panel rises from below and goes back down,
+// its backdrop fading on the same timing. The engine moves `translate`; the drag owns `transform`.
+const DRAWER = { duration: 'var(--ui-duration-drawer)', easing: 'var(--ui-ease-drawer)' } as const
+const FADE = { duration: 'var(--ui-duration-drawer)', easing: 'var(--ui-ease-out)' } as const
+const DRAWER_EXIT = {
+  duration: 'var(--ui-duration-drawer-exit)',
+  easing: 'var(--ui-ease-drawer)',
+} as const
+
+// Nesting auto-detected: a sheet tells the one it's in how open it is, mid-drag too, and how many
+// are over it, so a stack of three steps back twice.
 const parentSheet = inject(nestingKey, null)
-provide(nestingKey, { onNestedOpenChange: setReceded })
-if (parentSheet) watch(open, (value) => parentSheet.onNestedOpenChange(value))
+const self = Symbol()
+const over = new Map<symbol, number>()
+let sheetsOver = 0
+function tellParent(shown: number, timing: SheetTiming | null) {
+  parentSheet?.(self, shown && shown + sheetsOver, timing)
+}
+provide(nestingKey, (sheet, count, timing) => {
+  if (count) over.set(sheet, count)
+  else over.delete(sheet)
+  sheetsOver = Math.max(0, ...over.values())
+  setReceded(sheetsOver, timing)
+  if (open.value) tellParent(1, timing)
+})
+if (parentSheet) {
+  // Mounted open (a `v-if`), it slides in: the one behind steps back with it, as on any open.
+  if (open.value) tellParent(1, DRAWER)
+  watch(open, (value) => tellParent(value ? 1 : 0, value ? DRAWER : leaving.value))
+  onScopeDispose(() => tellParent(0, DRAWER_EXIT))
+}
 // Your guard, asked with the drag's release speed. While it decides, a dragged sheet stays where
 // it was let go; refused, it springs back to rest. Deciding only: the exit is the engine's.
 async function beforeClose(context: CloseContext<DialogCloseReason>) {
@@ -335,14 +379,6 @@ async function beforeClose(context: CloseContext<DialogCloseReason>) {
   return allowed
 }
 
-// The built-in look, played by the motion engine: the panel rises from below and goes back down,
-// its backdrop fading on the same timing. The engine moves `translate`; the drag owns `transform`.
-const DRAWER = { duration: 'var(--ui-duration-drawer)', easing: 'var(--ui-ease-drawer)' } as const
-const FADE = { duration: 'var(--ui-duration-drawer)', easing: 'var(--ui-ease-out)' } as const
-const DRAWER_EXIT = {
-  duration: 'var(--ui-duration-drawer-exit)',
-  easing: 'var(--ui-ease-drawer)',
-} as const
 // Every close leaves on one spring over what's left of the panel's height (your `motion.spring`,
 // the app's, or a fling's): a flick carries on at the finger's speed, the X or Escape start from
 // rest. The backdrop rides the same spring, so the two leave together.
@@ -365,15 +401,21 @@ const motionSettings = inject(motionSettingsKey, undefined)
 const ownMotion = computed(() =>
   overStyleKey<DialogMotion>(motionStyle?.value?.bottomSheet, props.motion),
 )
-const sheetLook = computed<DialogMotion>(() => {
-  const speed = Math.max(0, velocityAtClose.value)
+const ownSpring = computed(() => {
   const own = typeof ownMotion.value === 'object' ? (ownMotion.value.spring as Spring) : undefined
   // As a Dialog's: yours, the style's `bottomSheet` then `dialog` key, the style's, then the app's.
   const style = motionStyle?.value
-  const styled = springOf(own ?? (style?.dialog?.spring as Spring | undefined) ?? style?.spring)
-  const yours = styled ?? springOf(motionSettings?.value.spring)
+  return springOf(own ?? (style?.dialog?.spring as Spring | undefined) ?? style?.spring)
+})
+const leaving = computed(() => {
+  const yours = ownSpring.value ?? springOf(motionSettings?.value.spring)
   const left = leftAtClose.value
-  const leave = left === null ? DRAWER_EXIT : flingTiming(left, speed, yours)
+  return left === null ? DRAWER_EXIT : flingTiming(left, Math.max(0, velocityAtClose.value), yours)
+})
+const sheetLook = computed<DialogMotion>(() => {
+  const styled = ownSpring.value
+  const left = leftAtClose.value
+  const leave = leaving.value
   // The open rides that spring when one is set below the app; else the drawer tokens.
   const rise = styled ? { spring: styled } : DRAWER
   return {
@@ -425,6 +467,7 @@ const panelPart = computed(() =>
 const uiParts = computed(() => {
   const ui = themedUi()
   return {
+    root: resolveUiPart(cx, ui?.root, 'ui-bottom-sheet'),
     overlay: resolveUiPart(cx, ui?.overlay, 'ui-bottom-sheet-overlay'),
     handleZone: resolveUiPart(cx, ui?.handleZone, 'ui-bottom-sheet-handle-zone'),
     handle: resolveUiPart(cx, ui?.handle, 'ui-bottom-sheet-handle'),
@@ -435,6 +478,7 @@ const uiParts = computed(() => {
   }
 })
 const dialogUi = computed(() => ({
+  root: { class: uiParts.value.root.class, style: uiParts.value.root.style },
   overlay: { class: uiParts.value.overlay.class, style: uiParts.value.overlay.style },
   panel: { class: panelPart.value.class, style: panelPart.value.style },
   body: 'ui-bottom-sheet-body',

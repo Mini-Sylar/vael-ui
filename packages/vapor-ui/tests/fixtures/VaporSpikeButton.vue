@@ -2,9 +2,7 @@
   <button
     type="button"
     data-testid="vapor-spike-button"
-    :class="
-      merge('ui-button', 'ui-button--primary', 'ui-button--md', loading && 'ui-button--loading')
-    "
+    :class="['ui-button', 'ui-button--primary', 'ui-button--md', { 'ui-button--loading': loading }]"
     :aria-busy="(loading as unknown as boolean) || undefined"
     @click="onClick"
   >
@@ -20,10 +18,9 @@
 <script setup lang="ts" vapor>
 // Spike: proves vael-ui's composable layer works from a genuinely Vapor-authored
 // component. Markup/classes mirror the real Button.vue exactly.
-import { useAsyncLoading, useClassMerge } from 'vael-ui'
+import { useAsyncLoading } from 'vael-ui'
 
 const { loading, run } = useAsyncLoading()
-const merge = useClassMerge()
 
 function onClick() {
   run(() => new Promise((resolve) => setTimeout(resolve, 200)))

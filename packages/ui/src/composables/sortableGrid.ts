@@ -1,3 +1,4 @@
+import { WEBKIT } from './dom'
 import type { Point } from './sortableSettle'
 
 /** One item's box in a wrapping list, relative to the list's own box, measured at grab time. */
@@ -34,9 +35,11 @@ export function measureGrid(els: readonly (HTMLElement | null)[], list: HTMLElem
   const at = list.getBoundingClientRect()
   const slots = els.map((el) => {
     const box = el?.getBoundingClientRect()
-    // Its own translate (a shift still settling) isn't where its slot is.
-    const [tx = 0, ty = 0] = el?.style.translate
-      ? el.style.translate.split(' ').map((part) => Number.parseFloat(part) || 0)
+    // Its own translate (a shift still settling) isn't where its slot is. In Safari an animation
+    // may be playing it.
+    const shift = el && (WEBKIT ? getComputedStyle(el).translate : el.style.translate)
+    const [tx = 0, ty = 0] = shift
+      ? shift.split(' ').map((part) => Number.parseFloat(part) || 0)
       : []
     return box
       ? { x: box.left - at.left - tx, y: box.top - at.top - ty, w: box.width, h: box.height }

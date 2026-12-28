@@ -38,7 +38,7 @@
           <span v-if="row.entry.icon" :class="uiParts.icon.class" :style="uiParts.icon.style">
             <component :is="row.entry.icon" />
           </span>
-          <span class="ui-menu-list-item-label">
+          <span :class="uiParts.itemLabel.class" :style="uiParts.itemLabel.style">
             <slot v-if="$slots.label" name="label" :item="row.entry as T" :is-group="true">{{
               row.entry.label
             }}</slot>
@@ -63,13 +63,17 @@
           <span v-if="row.entry.icon" :class="uiParts.icon.class" :style="uiParts.icon.style">
             <component :is="row.entry.icon" />
           </span>
-          <span class="ui-menu-list-item-label">
+          <span :class="uiParts.itemLabel.class" :style="uiParts.itemLabel.style">
             <slot v-if="$slots.label" name="label" :item="row.entry as T" :is-group="false">{{
               row.entry.label
             }}</slot>
             <template v-else>{{ row.entry.label }}</template>
           </span>
-          <span v-if="row.entry.shortcut" class="ui-menu-list-item-shortcut">
+          <span
+            v-if="row.entry.shortcut"
+            :class="uiParts.shortcut.class"
+            :style="uiParts.shortcut.style"
+          >
             {{ row.entry.shortcut }}
           </span>
         </slot>
@@ -79,7 +83,7 @@
 </template>
 
 <script lang="ts">
-import type { MenuEntry, MenuItemData, MenuSeparator } from '../Menu/Menu.vue'
+import type { MenuEntry, MenuItemData, MenuSelectDetails, MenuSeparator } from '../Menu/Menu.vue'
 import type { UiPartValue } from '../../classes'
 import type { MenuListMotion } from '../../motion/types'
 
@@ -109,6 +113,10 @@ export interface MenuListProps<T extends MenuItemData = MenuItemData> {
     icon: UiPartValue
     /** The current page's fill, sliding between rows. Set `--ui-menu-list-current-bg` and `--ui-menu-list-current-color` on `root` to recolour it and the current row's text. */
     indicator: UiPartValue
+    /** The text of an item or group label. */
+    itemLabel: UiPartValue
+    /** An item's `shortcut` text. */
+    shortcut: UiPartValue
   }>
   /** How it moves: its appearance, row by row (`{ initial: { item: { opacity: 0, x: -4 } }, stagger: 0.03 }`), over `root`, `item` and the current page's `indicator`. `spring` retimes the indicator; `move` hands its moves to your own animation. `false` turns its own animation off. */
   motion?: MenuListMotion
@@ -129,8 +137,10 @@ import type { ElementAttrs } from '../../attrs'
 import './MenuList.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { nativeTag, revealRow } from '../../composables/dom'
+import { nativeTag } from '../../composables/dom'
+import { revealRow } from '../../composables/listScroll'
 import { computed, onMounted, useAttrs, useTemplateRef, watch } from 'vue'
+import { indicatorGlide } from '../../composables/lazyParts'
 import type { Component } from 'vue'
 import { useMenu } from '../../composables/useMenu'
 import { useTabIndicator } from '../../composables/useTabIndicator'
@@ -157,7 +167,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   /** Fires on click, or Enter/Space on a focused row. */
-  select: [item: T]
+  select: [item: T, details: MenuSelectDetails]
 }>()
 
 defineSlots<{
@@ -245,9 +255,10 @@ const parts = useStateMotion({
 })
 
 // Sliding indicator (Tabs pattern) for nav-item transitions; guards against non-matching active (page outside this list).
-const hasActiveMatch = computed(() =>
-  flatRows.value.some((row) => row.kind === 'item' && isActive(row.entry)),
+const activeRow = computed(() =>
+  flatRows.value.findIndex((row) => row.kind === 'item' && isActive(row.entry)),
 )
+const hasActiveMatch = computed(() => activeRow.value >= 0)
 const pageIndicatorEl = useTemplateRef<HTMLElement>('pageIndicatorEl')
 const indicatorMotion = useIndicatorMotion({
   name: 'MenuList',
@@ -256,13 +267,17 @@ const indicatorMotion = useIndicatorMotion({
   parts: () => parts(),
 })
 const { style: indicatorStyle, placed: indicatorPlaced } = useTabIndicator(
-  computed(() => props.active),
+  // Its place too: rows changing order resize nothing.
+  () => `${activeRow.value}|${props.active}`,
   {
     listEl: list,
     orientation: 'vertical',
+    // Both axes: a row laid out across (a phone nav) gets its own place and width.
+    matchCross: true,
     selector: '[aria-current="page"]',
     indicatorEl: pageIndicatorEl,
     position: 'translate',
+    glide: indicatorGlide,
     indicator: indicatorMotion.spring,
     // The current page can sit outside this list for a while (a project, say): coming back, the highlight lands on its row instead of sliding in from where it last stood.
     maxGlide: Number.POSITIVE_INFINITY,
@@ -315,6 +330,7 @@ const { style: hoverStyle } = useHoverIndicator(list, {
   itemSelector: '.ui-menu-list-item:not(.ui-menu-list-item--group)',
   indicatorEl: hoverEl,
   group: () => props.indicatorGroup,
+  keepOnDisabled: true,
   rendered: true,
 })
 
@@ -332,6 +348,8 @@ const uiParts = computed(() => {
     icon: resolveUiPart(cx, ui?.icon, 'ui-menu-list-item-icon'),
     indicator: resolveUiPart(cx, ui?.indicator, 'ui-menu-list-indicator'),
     separator: resolveUiPart(cx, ui?.separator, 'ui-menu-list-separator'),
+    itemLabel: resolveUiPart(cx, ui?.itemLabel, 'ui-menu-list-item-label'),
+    shortcut: resolveUiPart(cx, ui?.shortcut, 'ui-menu-list-item-shortcut'),
   }
 })
 const itemPart = computed(() => splitUiPart(themedUi()?.item))
@@ -353,8 +371,10 @@ const { onKeydown } = useMenu({
     if (indexAttr === undefined) return
     const row = flatRows.value[Number(indexAttr)]
     if (!row || row.kind !== 'item') return
-    emit('select', row.entry as T)
-    row.entry.onSelect?.()
+    // A list on the page opened from nothing: the row is what a confirm sits beside.
+    const details = { trigger: itemEl }
+    emit('select', row.entry as T, details)
+    row.entry.onSelect?.(details)
   },
   // No onExpand/onCollapse: MenuList never renders an `aria-haspopup="menu"`
   // row (nested `.items` entries become inert group labels, not submenu

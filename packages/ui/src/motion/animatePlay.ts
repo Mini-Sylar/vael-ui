@@ -1,7 +1,9 @@
 // `animate()` playing on one element, loaded on first use: from where it is to your values (or
 // through your keyframes), on the app's spring, and left there as inline style, as GSAP and
 // motion do. A new call stops only the values it names, from wherever they are.
-import { restPseudo } from './pseudoHold'
+import { throughAuto } from './autoSize'
+import { smooth, wipe } from './smooth'
+import { holdPseudo, restPseudo } from './pseudoHold'
 import { prefersReducedMotion } from '../composables/dom'
 import { staggerAt } from './playable'
 import { repeating } from './repeatPlan'
@@ -19,7 +21,7 @@ import {
   toKeyframe,
   toKeyframes,
 } from './values'
-import { translateOf } from './translate'
+import { axesApart, splitAxis, translateOf } from './translate'
 
 // What only fades under reduced motion; the rest goes straight to its end.
 const FADES = /^(opacity|.*[cC]olor|fill|stroke)$/
@@ -63,6 +65,7 @@ function onAxes(run: Animation, keep: Axis[], base: string[]) {
     }),
   )
   effect.composite = 'add'
+  smooth(run)
   owns.get(run)!.axes = keep
 }
 
@@ -78,6 +81,52 @@ function keysOf(values: MotionValues): Set<string> {
   return keys
 }
 
+/** `commitStyles()`; it throws on an element that isn't rendered. */
+function keep(run: Animation) {
+  const delay = Number(run.effect!.getTiming().delay)
+  try {
+    // Safari can take a run right at its end for one not started: put it 1ms past it.
+    if (run.playState === 'finished' && run.playbackRate > 0)
+      run.effect!.updateTiming({ delay: delay - 1 })
+    run.commitStyles()
+  } catch {}
+  run.effect!.updateTiming({ delay })
+}
+
+// The element's own style where a run that has ended began, so `reverse()` can take it back there.
+const undo = new WeakMap<Animation, [string, string][]>()
+const styleOf = (el: HTMLElement, own: Owns | undefined) =>
+  (own?.axes ? ['translate'] : [...(own?.props ?? [])]).map((prop): [string, string] => [
+    cssName(prop),
+    el.style.getPropertyValue(cssName(prop)),
+  ])
+
+/** Settled once all of them have ended: seeked or turned round meanwhile, it waits for the new end. */
+function whenOver(runs: Animation[], over: () => void) {
+  void Promise.all(runs.map((run) => run.finished)).then(
+    () =>
+      runs.some((run) => run.playState === 'running' || run.playState === 'paused')
+        ? whenOver(runs, over)
+        : over(),
+    () => {},
+  )
+}
+
+/** Each run's end becomes its element's own style, later runs over earlier ones, and they let go. */
+function rest(runs: Animation[]) {
+  const now = new Map<Element, string[]>()
+  for (const run of runs) {
+    const { target } = run.effect as KeyframeEffect
+    if (!now.has(target!)) now.set(target!, translateOf(getComputedStyle(target!).translate))
+  }
+  for (const run of runs) {
+    const { target, pseudoElement } = run.effect as KeyframeEffect
+    if (pseudoElement) continue
+    undo.set(run, styleOf(target as HTMLElement, owns.get(run)))
+    settle(run, now.get(target!))
+  }
+}
+
 /** Keeps where a run is as the element's own style, then cancels it; `now`: translate read first. */
 function settle(run: Animation, now?: string[]) {
   // A pseudo-element has no style of its own to keep the end in: its run holds it.
@@ -87,11 +136,77 @@ function settle(run: Animation, now?: string[]) {
   if (own?.axes && el) {
     const at = now ?? translateOf(getComputedStyle(el).translate)
     for (const axis of own.axes) setAxis(el, axis, at[AXIS[axis]]!)
-  } else
-    try {
-      run.commitStyles()
-    } catch {}
+  } else keep(run)
   run.cancel()
+}
+
+/**
+ * Turns these runs round as one. Those that have ended let go of their elements: they're taken up
+ * again, each starting back when the others reach where it ended.
+ */
+export function turnBack(runs: Animation[]): void {
+  const live = runs.filter((run) => run.playState !== 'idle')
+  const ended = runs.filter((run) => run.playState === 'idle')
+  // Where they all are: with those still playing, else at the end they reached.
+  const at = live.length
+    ? Math.max(...live.map((run) => Number(run.currentTime ?? 0)))
+    : ended[0] && ended[0].playbackRate < 0
+      ? 0
+      : Math.max(...ended.map((run) => Number(run.effect!.getComputedTiming().endTime)))
+  for (const run of live) run.reverse()
+  if (!ended.length) return
+  const mine = new Set(runs)
+  const byEl = new Map<HTMLElement, Animation[]>()
+  for (const run of ended) {
+    const { target, pseudoElement } = run.effect as KeyframeEffect
+    if (pseudoElement) continue
+    const el = target as HTMLElement
+    byEl.set(el, [...(byEl.get(el) ?? []), run])
+  }
+  for (const [el, own] of byEl) {
+    const keys = own.flatMap((run) => {
+      const { axes, props } = owns.get(run)!
+      return axes ? [...axes, 'translate'] : [...props]
+    })
+    giveWay(el, new Set(keys), mine)
+    playing.set(el, [...(playing.get(el) ?? []), ...own])
+  }
+  // What each began over, the last first, so a step with no start of its own finds it again.
+  for (const run of [...ended].reverse())
+    for (const [prop, value] of undo.get(run) ?? [])
+      ((run.effect as KeyframeEffect).target as HTMLElement).style.setProperty(prop, value)
+  for (const run of ended) {
+    const { target, pseudoElement } = run.effect as KeyframeEffect
+    run.reverse()
+    run.currentTime = at
+    if (pseudoElement)
+      whenOver([run], () =>
+        restPseudo(target!, pseudoElement, onPseudo.get(target!)?.get(pseudoElement) ?? []),
+      )
+    void track(run.finished.catch(() => {}))
+  }
+  whenOver(ended, () => rest(ended))
+}
+
+/** Stopped for good where they are: what shows becomes the element's own style, and the runs go. */
+export function stopRuns(runs: Animation[]): void {
+  const live = runs.filter((run) => run.playState !== 'idle')
+  // Read before any is let go: a later run may sit on an earlier one.
+  const shown = live.map((run) => {
+    const { target, pseudoElement } = run.effect as KeyframeEffect
+    const style = getComputedStyle(target!, pseudoElement ?? undefined)
+    if (!pseudoElement) return { at: translateOf(style.translate) }
+    const look: Keyframe = {}
+    for (const prop of owns.get(run)?.props ?? [])
+      look[prop] = style.getPropertyValue(cssName(prop))
+    return { pseudoElement, look }
+  })
+  live.forEach((run, i) => {
+    const { at, pseudoElement, look } = shown[i]!
+    if (!pseudoElement) return settle(run, at)
+    holdPseudo((run.effect as KeyframeEffect).target!, pseudoElement, look!)
+    run.cancel()
+  })
 }
 
 /** What's still moving on `el` gives way where `keys` overlap it; the rest of it plays on. */
@@ -121,9 +236,7 @@ function giveWay(el: HTMLElement, keys: Set<string>, mine?: Set<Animation>) {
       left.push(run)
       continue
     }
-    try {
-      run.commitStyles()
-    } catch {}
+    keep(run)
     if (shared.length === own.props.size) {
       run.cancel()
       continue
@@ -162,7 +275,8 @@ function parts(values: MotionValues): { values: MotionValues; axes?: Axis[] }[] 
   const out: { values: MotionValues; axes?: Axis[] }[] = []
   if (Object.keys(rest).length) out.push({ values: rest as MotionValues })
   const axes = (['x', 'y'] as const).filter((axis) => ({ x, y })[axis] !== undefined)
-  if (axes.length) out.push({ values: { x, y } as MotionValues, axes })
+  if (axes.length)
+    out.push({ values: Object.fromEntries(axes.map((axis) => [axis, values[axis]])), axes })
   return out
 }
 
@@ -204,7 +318,7 @@ export function playOn(
   const spring = motionSpringAt(el)
   const delay = ((options.delay ?? 0) + staggerAt(options.stagger, index, count, el, all)) * 1000
   const runs: Animation[] = []
-  for (const group of groupValues(values))
+  for (const group of groupValues(values).flatMap(axesApart))
     for (const part of parts(group.values)) {
       const own = { ...options, ...group.timing } as MotionTiming & AnimateOptions
       const { duration, easing } = resolveTiming(el, own, spring)
@@ -253,15 +367,24 @@ export function playOn(
       const pair = frames.length === 2 && !own.times
       const steps = pair ? frames.map(({ easing: _, ...step }) => ({ ...step, easing })) : frames
       const repeats = repeating(steps, duration, own)
-      const run = el.animate(
-        repeats?.frames ?? (pair ? frames.map(({ easing: _, ...s }) => s) : frames),
-        {
-          duration: repeats?.duration ?? duration,
-          easing: pair && !repeats ? easing : 'linear',
-          delay: delay + group.delay * 1000,
-          fill: 'both',
-          ...(repeats ?? repeatOf(own)),
-        },
+      wipe([[el, frames[0]!]])
+      const run = smooth(
+        el.animate(
+          repeats?.frames ??
+            (pair
+              ? throughAuto(
+                  el,
+                  frames.map(({ easing: _, ...s }) => s),
+                )
+              : frames),
+          {
+            duration: repeats?.duration ?? duration,
+            easing: pair && !repeats ? easing : 'linear',
+            delay: delay + group.delay * 1000,
+            fill: 'both',
+            ...(repeats ?? repeatOf(own)),
+          },
+        ),
       )
       // Else the browser drops a finished run that a later one covers, even an added one.
       run.persist()
@@ -280,7 +403,9 @@ export function playOn(
         const live = (playing.get(el) ?? []).some(
           (other) => owns.get(other)?.axes && other.playState !== 'idle' && !mine.runs.has(other),
         )
-        if (live || mine.spans.some(([a, b]) => a < span[1] && span[0] < b))
+        // Timed apart in one call too: `fill` has each hold the other's axis from the start.
+        const apart = runs.some((other) => owns.get(other)?.axes)
+        if (live || apart || mine.spans.some(([a, b]) => a < span[1] && span[0] < b))
           onAxes(run, part.axes, base)
         if (plan) {
           mine.spans.push(span)
@@ -293,11 +418,7 @@ export function playOn(
           kit.onRepeats(run, onRepeat, repeats?.every ?? duration),
         )
       // Done: the end stays as its own style, and the run lets go (a sequence does it at its end).
-      if (!plan)
-        run.finished.then(
-          () => settle(run),
-          () => {},
-        )
+      if (!plan) whenOver([run], () => rest([run]))
       // settled() waits for it, unless it loops forever.
       if (Number.isFinite(run.effect?.getTiming().iterations))
         void track(run.finished.catch(() => {}))
@@ -360,7 +481,11 @@ function playPseudo(
     const end = Object.fromEntries(Object.entries(instant).map(([k, v]) => [k, last(v)]))
     plays.push({ frames: [frameOf(end)], timing: { duration: 0 } })
   }
-  for (const group of groupValues(values as MotionValues)) {
+  const groups = groupValues(values as MotionValues)
+    .flatMap(axesApart)
+    .flatMap((group) => parts(group.values).map((part) => ({ ...group, values: part.values })))
+  const moves = groups.filter(({ values: { x, y } }) => x != null || y != null)
+  for (const group of groups) {
     if (!Object.keys(group.values).length) continue
     const own = { ...options, ...group.timing } as MotionTiming & AnimateOptions
     const { duration, easing } = resolveTiming(el, own, spring)
@@ -382,6 +507,14 @@ function playPseudo(
           i === 0 ? { ...from, ...frame } : i === sequence.length - 1 ? { ...frame, ...to } : frame,
         )
       : [from, to]
+    // Timed apart, the second adds its axis onto the first.
+    const composite = moves.indexOf(group) > 0 ? ('add' as const) : undefined
+    if (moves.length > 1 && moves.includes(group))
+      for (const frame of frames) {
+        if (frame.translate == null) continue
+        const { held, added } = splitAxis(frame, group.values, translateOf(style.translate))
+        frame.translate = composite ? added : held
+      }
     const pair = frames.length === 2 && !own.times
     const steps = pair ? frames.map(({ easing: _, ...step }) => ({ ...step, easing })) : frames
     const repeats = repeating(steps, duration, own)
@@ -391,6 +524,7 @@ function playPseudo(
         duration: repeats?.duration ?? duration,
         easing: pair && !repeats ? easing : 'linear',
         delay: delay + group.delay * 1000,
+        composite,
         ...(repeats ?? repeatOf(own)),
       },
       every: repeats?.every ?? duration,
@@ -413,7 +547,7 @@ function playPseudo(
     return true
   })
   const runs = plays.map(({ frames, timing, every, onRepeat }) => {
-    const run = el.animate(frames, { ...timing, fill: 'both', pseudoElement: pseudo })
+    const run = smooth(el.animate(frames, { ...timing, fill: 'both', pseudoElement: pseudo }))
     // At rest, the ends go into a rule of ours (pseudoHold.ts) and the runs go.
     void run.finished.then(
       () => restPseudo(el, pseudo, byPseudo.get(pseudo) ?? []),
@@ -504,18 +638,7 @@ export function playSequence(
       endDelay: total - Number(run.effect!.getComputedTiming().endTime),
     })
   // Over: each step's end stays as its own style, later steps over earlier ones.
-  if (finite.length === all.length && all.length)
-    void Promise.all(all.map((run) => run.finished)).then(
-      () => {
-        const now = new Map<Element, string[]>()
-        for (const run of all) {
-          const el = (run.effect as KeyframeEffect).target as HTMLElement
-          if (!now.has(el)) now.set(el, translateOf(getComputedStyle(el).translate))
-        }
-        for (const run of all) settle(run, now.get((run.effect as KeyframeEffect).target!))
-      },
-      () => {},
-    )
+  if (finite.length === all.length && all.length) whenOver(all, () => rest(all))
   return all
 }
 
@@ -541,9 +664,11 @@ export function tweenOn(
   const run = new Animation(effect, document.timeline)
   const tick = () => {
     if (run.playState === 'idle') return
+    // The sum rounds: 0.3 to 0.9 would end on 0.9000000000000001.
+    if (run.playState === 'finished') return onUpdate(to)
     const progress = effect.getComputedTiming().progress ?? 1
     onUpdate(from + (to - from) * progress)
-    if (run.playState !== 'finished') requestAnimationFrame(tick)
+    requestAnimationFrame(tick)
   }
   run.play()
   requestAnimationFrame(tick)

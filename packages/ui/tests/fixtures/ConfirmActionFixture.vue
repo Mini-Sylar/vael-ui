@@ -96,6 +96,13 @@ function openPopoverSync() {
     surface: 'popover',
     triggerEl: popoverTrigger.value!,
     title: 'Remove tag?',
+    description: 'It stays on past entries.',
+    ui: {
+      panel: 'my-panel',
+      title: 'my-title',
+      description: 'my-description',
+      footer: 'my-footer',
+    },
   }).result.then((value) => {
     resultText.value = String(value)
   })

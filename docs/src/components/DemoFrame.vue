@@ -45,7 +45,8 @@ import DemoExampleBlock from './DemoExampleBlock.vue'
 // A pair whose demo needs more than half the width (a two-month calendar) stacks, the twin under
 // the original. The width it needed is remembered, so stacking (where it then fits) can't undo it.
 const needed = new WeakMap<Element, number>()
-const watching = new Set<Element>()
+// Each pair on the page, with what watches its previews' children.
+const watching = new Map<HTMLElement, MutationObserver[]>()
 const observer =
   typeof ResizeObserver === 'undefined'
     ? undefined
@@ -63,21 +64,44 @@ function fit(sides: HTMLElement) {
   const gap = parseFloat(getComputedStyle(sides).columnGap) || 0
   sides.toggleAttribute('data-stacked', need > (sides.clientWidth - gap) / 2)
 }
-function fitPair(el: unknown) {
-  if (!(el instanceof HTMLElement) || !observer || watching.has(el)) return
-  watching.add(el)
-  observer.observe(el)
-  // What each preview shows, as it mounts and changes size.
+function observe(el: HTMLElement) {
+  observer!.observe(el)
   for (const preview of el.querySelectorAll('.demo-preview')) {
-    observer.observe(preview)
-    new MutationObserver(() => {
-      for (const child of preview.children) observer.observe(child)
-    }).observe(preview, { childList: true, subtree: false })
-    for (const child of preview.children) observer.observe(child)
+    observer!.observe(preview)
+    for (const child of preview.children) observer!.observe(child)
   }
+}
+function fitPair(el: unknown) {
+  // A pair gone (another page's demos in this frame): let go of it once it's off the page.
+  if (!(el instanceof HTMLElement)) return void queueMicrotask(sweep)
+  if (!observer || watching.has(el)) return
+  observe(el)
+  // What each preview shows, as it mounts and changes size.
+  watching.set(
+    el,
+    [...el.querySelectorAll('.demo-preview')].map((preview) => {
+      const children = new MutationObserver(() => {
+        for (const child of preview.children) observer.observe(child)
+      })
+      children.observe(preview, { childList: true, subtree: false })
+      return children
+    }),
+  )
+}
+// Drops pairs off the page; the rest are observed again, so removed children aren't held either.
+function sweep() {
+  const gone = [...watching.keys()].filter((el) => !el.isConnected)
+  if (!gone.length || !observer) return
+  for (const el of gone) {
+    for (const children of watching.get(el)!) children.disconnect()
+    watching.delete(el)
+  }
+  observer.disconnect()
+  for (const el of watching.keys()) observe(el)
 }
 onBeforeUnmount(() => {
   observer?.disconnect()
+  for (const observers of watching.values()) for (const children of observers) children.disconnect()
   watching.clear()
 })
 

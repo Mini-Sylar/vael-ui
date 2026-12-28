@@ -95,6 +95,7 @@ import { useListeners } from '../../composables/listen'
 import { ssrDocument } from '../../ssr'
 import { repeatsName, setDescribedBy, useTooltipCore } from '../../composables/useTooltip'
 import { TOOLTIP_ATTR, tooltipTargetListeners, tooltipTargets } from '../../directives/vTooltip'
+import { rowOnKey } from '../../composables/useFocusVisible'
 import Kbd from '../Kbd/Kbd.vue'
 import type { TooltipDirectiveOptions } from '../../directives/vTooltip'
 import { useClassMerge, resolveUiPart } from '../../classes'
@@ -138,6 +139,7 @@ const core = useTooltipCore(open, {
   closeDelay: () => config.value?.closeDelay ?? props.closeDelay ?? 100,
   beforeClose: () => config.value?.beforeClose ?? props.beforeClose,
   follow: () => config.value?.follow ?? false,
+  held: () => held,
 })
 const {
   positionerStyle,
@@ -165,9 +167,30 @@ const tooltipTransition = useTooltipMotion({
   placed: () => positionerStyle.value.visibility === 'visible',
 })
 
+// On a row the arrow keys reached while its field keeps the focus: it stays through the list's own
+// scrolling, until another key or a real move of the pointer.
+let held = false
+function hold(row: HTMLElement | null) {
+  const target = row?.hasAttribute(TOOLTIP_ATTR) ? row : null
+  if (held && target === currentEl.value) return
+  if (held) core.pointerLeave()
+  held = !!target
+  if (!target) return
+  adopt(target)
+  core.pointerEnter()
+}
+
 function findTarget(node: EventTarget | null): HTMLElement | null {
   if (!(node instanceof Element)) return null
   return node.closest<HTMLElement>(`[${TOOLTIP_ATTR}]`)
+}
+
+// The keyboard lands on the control, so a hint on what's inside it (a button's icon) shows then too.
+const CONTROL = 'button, a[href], [role="menuitem"]'
+function focusTarget(node: EventTarget | null): HTMLElement | null {
+  const own = findTarget(node)
+  if (own || !(node instanceof Element) || !node.matches(CONTROL)) return own
+  return node.querySelector<HTMLElement>(`[${TOOLTIP_ATTR}]`)
 }
 
 function adopt(target: HTMLElement) {
@@ -190,7 +213,8 @@ onBeforeUnmount(() => tooltipTargetListeners.delete(onTargetChange))
 useListeners(ssrDocument, {
   pointerover: (event: PointerEvent) => {
     const target = findTarget(event.target)
-    if (!target) return
+    // A row that scrolled under a resting pointer doesn't take it from the keyboard's.
+    if (!target || held) return
     adopt(target)
     core.pointerEnter(event)
   },
@@ -202,14 +226,16 @@ useListeners(ssrDocument, {
       return
     core.pointerLeave(event)
   },
+  keydown: [(event: KeyboardEvent) => rowOnKey(event, hold), true],
+  pointermove: () => held && hold(null),
   focusin: (event: FocusEvent) => {
-    const target = findTarget(event.target)
+    const target = focusTarget(event.target)
     if (!target) return
     adopt(target)
     core.focusEnter()
   },
   focusout: (event: FocusEvent) => {
-    const target = findTarget(event.target)
+    const target = focusTarget(event.target)
     if (target && target === currentEl.value) core.focusLeave(event)
   },
   pointerdown: [
@@ -223,13 +249,17 @@ useListeners(ssrDocument, {
 
 const tooltipId = useId()
 
+// Inside a control, the control is what's read out.
+const described = (el: HTMLElement) => el.closest<HTMLElement>(CONTROL) ?? el
+
 // A hint that only repeats the target's name isn't added as its description.
 watch(
   [open, currentEl, content] as const,
   ([isOpen, el], previous) => {
     const previousEl = previous?.[1]
-    if (previousEl && previousEl !== el) setDescribedBy(previousEl, tooltipId, false)
-    if (el) setDescribedBy(el, tooltipId, isOpen && !repeatsName(el, panelEl.value))
+    if (previousEl && previousEl !== el) setDescribedBy(described(previousEl), tooltipId, false)
+    if (el)
+      setDescribedBy(described(el), tooltipId, isOpen && !repeatsName(described(el), panelEl.value))
   },
   { flush: 'post' },
 )

@@ -46,9 +46,9 @@
       <span
         v-if="!hasCustomCell"
         ref="ringEl"
-        class="ui-otp-ring"
+        :class="uiParts.ring.class"
         :data-caret="activeCellEmpty || undefined"
-        :style="ringStyle"
+        :style="[uiParts.ring.style, ringStyle]"
       />
     </div>
     <input
@@ -84,6 +84,7 @@
 <!-- Invisible input for caret/paste handling; cellEls keyed on index (not char) to avoid remount on content change. -->
 <script setup lang="ts">
 import type { FormControlAttrs } from '../../attrs'
+import { autofocusOnMount } from '../../composables/autofocusOnMount'
 import { useModelProp } from '../../composables/useModelProp'
 import './OtpInput.css'
 import { withProviderDefaults } from '../../config'
@@ -100,6 +101,7 @@ import {
   useTemplateRef,
   watch,
 } from 'vue'
+import { indicatorGlide } from '../../composables/lazyParts'
 import { useSlotPresence } from '../../composables/dom'
 import { useTabIndicator } from '../../composables/useTabIndicator'
 import { formAttr, nativeRequired, useFieldControl } from '../../composables/useFieldControl'
@@ -148,6 +150,8 @@ const rawProps = withDefaults(
         /** The row that holds the cells and separators; set `gap` or `justifyContent` here. */
         cells: UiPartValue
         cell: UiPartValue
+        /** The ring that slides to the active cell. */
+        ring: UiPartValue
         separator: UiPartValue
       }>
     } & {
@@ -230,6 +234,7 @@ const rootAttrs = computed(() =>
     'onBlur',
     'required',
     'form',
+    'autofocus',
   ]),
 )
 const describedBy = computed(() => fieldControl.describedBy())
@@ -239,6 +244,7 @@ const hasSlot = useSlotPresence(slots)
 const hasCustomCell = computed(() => hasSlot('cell'))
 
 const inputEl = useTemplateRef<HTMLInputElement>('inputEl')
+autofocusOnMount(attrs, () => inputEl.value)
 const cellEls = useTemplateRef<HTMLElement[]>('cellEls')
 const activeIndex = shallowRef(-1)
 const isFocused = shallowRef(false)
@@ -377,6 +383,7 @@ const { style: ringStyle } = useTabIndicator(activeIndex, {
   matchCross: true,
   indicatorEl: ringEl,
   position: 'translate',
+  glide: indicatorGlide,
 })
 // Like a native caret, it stays solid when it moves and blinks once it rests.
 watch(activeIndex, () => {
@@ -429,6 +436,7 @@ const uiParts = computed(() => {
   return {
     input: resolveUiPart(cx, ui?.input, 'ui-otp-input'),
     cells: resolveUiPart(cx, ui?.cells, 'ui-otp-cells'),
+    ring: resolveUiPart(cx, ui?.ring, 'ui-otp-ring'),
     separator: resolveUiPart(cx, ui?.separator, 'ui-otp-separator'),
   }
 })

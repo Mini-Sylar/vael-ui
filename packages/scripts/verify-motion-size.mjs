@@ -151,13 +151,43 @@ const dist = join(dirname(fileURLToPath(import.meta.url)), '../ui/dist')
 // upFront +32 B (2026-12-12): a closed Select or Combobox holds its panel motion's watchers until
 // the first touch or open (`later` in useComponentMotion): fewer effects per closed field.
 // Measured 10019 B.
+// up front 9.8 → 10.15 KB (2026-12-23): elements that start or leave together are all read, then all
+// written, with one style pass and one look at what's playing: a 400-cell staggered grid starts in
+// 28 ms, from 255, and 400 rows leave in 40, from 78. Measured 10340 B.
+// up front 10.15 → 10.35 KB, morph 1.55 → 1.7 KB (2026-12-23): a long stagger shares its wave evenly
+// among what's on screen, and a morph's clip rests past the panel's own shadow. Measured 10537 and 1716 B.
+// morph 1.7 → 2.9 KB (2026-12-25): a shared edge stays put while the shadow comes in, and a morph
+// reopened mid-close goes on from there. Only a component that morphs loads it. Measured 2908 B.
+// up front 10.35 → 10.6 KB, runtime 8.35 → 8.4 KB, linked 3.4 → 3.45 KB (2026-12-23): Safari plays a
+// spring's linear() on the page's thread, at 60 frames a second. This is the check that hands it to
+// smoothSpring.ts, which only Safari loads, and which plays it at 120. Measured 10822, 8564 and 3498 B.
+// runtime 8.4 → 8.5 KB (2026-12-25): x and y keep to their own axis when one plays keyframes, on the
+// way in too.
+// runtime 8.5 → 8.6 KB, linked 3.45 → 3.5 KB (2026-12-25): x and y with the same timing of their own
+// share one run, and timed apart the second adds onto the first (one used to hide the other).
+// morph 2.9 → 3.15 KB (2026-12-27): the panel and its clip keep one clock in Chrome, and the shadow
+// fades in as the panel lands. Only a component that morphs loads it. Measured 3139 B.
+// up front 10.4 → 10.42 KB, morph 3.15 → 3.3 KB (2026-12-27): a morph's content stays in the box's
+// corner as it closes, and what the button and the panel share goes home as one. Measured 10653 and
+// 3341 B.
+// up front 10.6 → 10.4 KB, runtime 8.6 → 8.85 KB (2026-12-27): the book of names `after` and `swap` read
+// moved to its own chunk, loaded by what uses names. Measured 10551 and 9056 B.
+// up front 10.42 → 10.45 KB, morph 3.3 → 3.63 KB (2026-12-27): what a button and its panel share takes
+// its match's size too, and one still on a trip of its own is caught where it shows. Measured 10691
+// and 3699 B.
+// up front 10.45 → 10.47 KB (2026-12-27): the engine tells its own looks from an element's own styles
+// by what the browser stored. Measured 10704 B.
+// morph 3.63 → 3.85 KB (2026-12-27): a box whose content is on its way through shows no scrollbars.
+// Measured 3934 B.
+// morph 3.85 → 4.05 KB (2026-12-27): in Safari the panel's move goes by its clip's clock, frame by
+// frame. Measured 4122 B.
 const BUDGET = {
-  upFront: 9.75 * 1024 + 40,
-  runtime: 8.35 * 1024,
-  morph: 1.55 * 1024,
+  upFront: 10.47 * 1024,
+  runtime: 8.85 * 1024,
+  morph: 4.05 * 1024,
   button: 1.4 * 1024,
   states: 9.3 * 1024,
-  linked: 3.4 * 1024,
+  linked: 3.5 * 1024,
 }
 
 // Every chunk a file pulls in statically.

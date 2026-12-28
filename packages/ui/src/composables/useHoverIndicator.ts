@@ -1,3 +1,6 @@
+import '../components/shared/indicator.css'
+import '../components/shared/tokens.css'
+import '../motion/timing.css'
 import { effectScope, isRef, onScopeDispose, shallowRef, toValue, watch } from 'vue'
 import type { EffectScope } from 'vue'
 import { useListeners } from './listen'
@@ -5,10 +8,11 @@ import { watchRendered } from './watchRendered'
 import type { MaybeRefOrGetter } from 'vue'
 import type { IndicatorMode, UseTabIndicatorReturn } from './useTabIndicator'
 import type { ElRef } from './dom'
-import { loadHoverHandoff, loadTabIndicator } from './lazyParts'
+import { loadHoverHandoff, loadTabIndicator, indicatorGlide } from './lazyParts'
 import { injectDefaults, runOutside } from '../config'
 import { onLayoutMove } from '../motion/layoutMoved'
 import { onPointerCheck, pointer, watchPointer } from './pointerWatch'
+import { contextTarget, onContextTarget } from './contextTarget'
 
 export interface UseHoverIndicatorOptions {
   /** The rows the indicator moves between, matched inside `listEl`. */
@@ -35,6 +39,10 @@ export interface UseHoverIndicatorOptions {
   group?: MaybeRefOrGetter<string | false | undefined>
   /** @internal The caller's template renders `enabled` and `group` (props count): a regular-build component follows them as it updates, with no watcher. */
   rendered?: boolean
+  /** @internal Over a disabled row the highlight stays where it was, as over a group label, and glides on from there. */
+  keepOnDisabled?: boolean
+  /** @internal What the highlight takes its corners from: the selected look a theme or `ui` shaped. */
+  shapeOf?: (row: HTMLElement) => Element | null | undefined
 }
 
 const MARK = 'data-indicated'
@@ -116,6 +124,7 @@ export function useHoverIndicator(
           indicator: options.indicator,
           indicatorEl: options.indicatorEl,
           position: 'translate',
+          glide: indicatorGlide,
           // On a list already showing, it fades in on that row; on one that just opened, it shows with it.
           measured: !!current && frames > shownAt,
         }),
@@ -133,6 +142,9 @@ export function useHoverIndicator(
     current?.removeAttribute(MARK)
     current = el
     el?.setAttribute(MARK, id)
+    const shape = el && options.shapeOf?.(el)
+    const highlight = shape && indicatorOf()
+    if (highlight) highlight.style.borderRadius = getComputedStyle(shape).borderRadius
     fromKeyboard = keyboard
     if (el) start()
     indicator.update()
@@ -163,7 +175,7 @@ export function useHoverIndicator(
   let handoff: typeof import('./hoverHandoff') | undefined
   let unjoin: (() => void) | undefined
   let entry: import('./hoverHandoff').HoverList | undefined
-  const letGo = () => pointerInside || mark(null)
+  const letGo = () => pointerInside || behind() || mark(null)
   // Rows a neighbour's highlight can come over to; none while off or dragging.
   const rows = () => {
     const list = listEl.value
@@ -215,15 +227,22 @@ export function useHoverIndicator(
     if (dragging()) return BLOCKED
     // Between rows (a gap, a group label, a separator) it keeps the last one and glides on from
     // there; a row it can't take (disabled, or a nested list's) clears it.
-    return rowOf(target) ?? (target.closest(options.itemSelector) ? BLOCKED : GAP)
+    const row = target.closest(options.itemSelector)
+    if (!row || (options.keepOnDisabled && row.matches(DISABLED))) return GAP
+    return rowOf(target) ?? BLOCKED
   }
+  // Behind an open context menu a list stands still: the row the menu is for keeps the highlight.
+  // The menu's own lists go on.
+  const behind = () => !!contextTarget() && !listEl.value?.closest('.ui-menu-positioner')
   let on: Spot = OUT
+  // Its row was removed: over a label or a gap, there's nothing left to wait at.
+  const lost = () => !!current && !current.isConnected
   let unwatch: (() => void) | undefined
   function arrive(now: Exclude<Spot, typeof OUT>, at: { clientX: number; clientY: number }) {
     on = now
     pointerInside = true
     unwatch ??= watchPointer(at)
-    if (now === GAP) return
+    if (now === GAP) return void (lost() && mark(null))
     if (now === BLOCKED) return mark(null)
     mark(now)
     // In a group, the highlight comes over from the list that shows it.
@@ -242,31 +261,44 @@ export function useHoverIndicator(
   // Rows that slid, scrolled or went away under a resting pointer, or something now covering it:
   // only a change counts, so a highlight the keyboard moved stays where the keys put it.
   const forget = onPointerCheck((under) => {
-    if (toValue(options.enabled) === false) return
+    if (toValue(options.enabled) === false || behind()) return
     const now = spot(under)
-    if (now === on) return
+    if (now === on && !(now === GAP && lost())) return
     if (now === OUT) depart(pointer)
     else arrive(now, pointer)
     return true
   })
+  const unhold = onContextTarget((target, under) => {
+    if (toValue(options.enabled) === false) return
+    if (target) {
+      if (behind()) mark(rowOf(target), !pointerInside)
+      return
+    }
+    // Closed: back to the pointer, wherever it is by now, or to the row focus returned to.
+    const now = spot(under)
+    if (now !== OUT) arrive(now, pointer)
+    else if (pointerInside) depart(pointer)
+    else mark(focusedRow())
+  })
   // One listener for the four events, named by type: a closed popup's list sets up one watcher.
   const events = {
     pointerover(event: PointerEvent) {
-      if (event.pointerType === 'touch' || toValue(options.enabled) === false) return
+      if (event.pointerType === 'touch' || toValue(options.enabled) === false || behind()) return
       const now = spot(event.target)
       if (now !== OUT) arrive(now, event)
     },
     pointerleave(event: PointerEvent) {
-      if (event.pointerType !== 'touch') depart(event)
+      if (event.pointerType !== 'touch' && !behind()) depart(event)
     },
     // Keyboard focus always wins, even with the pointer resting in the list: arrow keys move the
     // highlight with them. Pointer focus isn't :focus-visible, so a click leaves the hover alone.
     focusin() {
-      if (toValue(options.enabled) === false) return
+      if (toValue(options.enabled) === false || behind()) return
       const row = focusedRow()
       if (row || !pointerInside) mark(row, true)
     },
     focusout(event: FocusEvent) {
+      if (behind()) return
       if (!pointerInside && !listEl.value?.contains(event.relatedTarget as Node | null)) mark(null)
     },
   }
@@ -291,6 +323,7 @@ export function useHoverIndicator(
     later?.stop()
     unjoin?.()
     forget()
+    unhold()
     unwatch?.()
   })
   if (isRef(options.enabled) || typeof options.enabled === 'function')
@@ -299,7 +332,15 @@ export function useHoverIndicator(
       (enabled) => enabled === false && mark(null),
     )
 
+  indicatorMarks.set(indicator, (el) => mark(el, true))
   return indicator
+}
+
+// Lets a list whose focus stays elsewhere (a Menu driven from an editor) place the highlight.
+const indicatorMarks = new WeakMap<UseTabIndicatorReturn, (el: HTMLElement | null) => void>()
+/** @internal Moves a list's highlight to `el`, as the keyboard would. */
+export function markIndicator(indicator: UseTabIndicatorReturn, el: HTMLElement | null): void {
+  indicatorMarks.get(indicator)?.(el)
 }
 
 /**

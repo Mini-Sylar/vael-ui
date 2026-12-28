@@ -17,7 +17,8 @@ const STATES = {
   highlighted: '[data-active]',
   open: "[data-state='open'],[aria-expanded='true']",
   current: '[aria-current]',
-  selected: "[aria-selected='true'],[data-selected]",
+  // The days inside a range are selected too, and keep the band's look.
+  selected: "[aria-selected='true']:not(:where(.ui-calendar-cell--in-range)),[data-selected]",
   checked:
     "[data-state='checked'],[data-checked],[aria-checked='true'],:checked,:has(> input:checked)",
   indeterminate: "[data-state='indeterminate'],[aria-checked='mixed']",
@@ -66,7 +67,8 @@ export type ThemedComponent<
   size?: [Z] extends [never] ? never : { [K in Z]?: Parts<P> }
 }
 
-interface Def {
+/** @internal */
+export interface Def {
   root: string
   /** A part's selector, with a modifier (`--sm`) on its class. */
   part: (name: string, modifier?: string) => string
@@ -77,8 +79,12 @@ interface Def {
   size: string
   /** The root paints its box on `::before`: a theme's fill and border go there. */
   before: boolean
+  /** A frame that rings for the control it holds, and that control's class (Select's trigger). */
+  ring?: string[]
   /** Parts on an outermost element, the root's included. */
   outer: string[]
+  /** Whether a part can sit in the one that carries a state, around it, and after it. */
+  can: (owner: string, part: string) => boolean[]
 }
 
 const kebab = (key: string) =>
@@ -95,13 +101,15 @@ const classList = (names: string | undefined) =>
     .join(',')
 
 const defs = new Map<string, Def>()
-function defOf(name: string): Def | undefined {
+/** @internal */
+export function defOf(name: string): Def | undefined {
   const row = REGISTRY[name]
   if (!row) return undefined
   let def = defs.get(name)
   if (!def) {
     const odd = row[1]
-    const flags = pairs(row[3] ?? '')
+    const flags = pairs(row[3])
+    const outer = ['root', ...(flags.outer?.split(',') ?? [])]
     // A class, or [class, inside these, not inside these, not this] where other components share it.
     const part = (name: string, modifier = '') => {
       const [cls, within, outside, raw] = ([] as string[]).concat(
@@ -120,7 +128,13 @@ function defOf(name: string): Def | undefined {
       variant: flags.variant ?? 'root',
       size: flags.size ?? 'root',
       before: 'before' in flags,
-      outer: ['root', ...(flags.outer?.split(',') ?? [])],
+      ring: flags.ring?.split(','),
+      outer,
+      can: (owner, part) => {
+        // Unread: any place but after an outermost element, whose siblings are other instances.
+        const lists = (row[4][owner] ?? (outer.includes(owner) ? '*|*' : '*|*|*')).split('|')
+        return [0, 1, 2].map((i) => lists[i] === '*' || !!lists[i]?.split(' ').includes(part))
+      },
     }
     defs.set(name, def)
   }
@@ -253,15 +267,25 @@ function selectors(
 }
 
 // Not through another of its kind without the mark: a plain Message nested in an error one, a
-// closed item in an open one, a child node of a selected one. `:where()` keeps the weight as written.
+// closed item in an open one, a row in the block after a selected folder's. `:where()` keeps the weight as written.
 const nearest = (above: string, between: string, own: string) =>
   `:where(:not(${above} ${between} ${own}))`
+
+const anyOf = (marks: string) => (marks.includes(',') ? `:is(${marks})` : marks)
+// An owner holds the focus itself, or in the one control it names: an unnamed `:has(:focus-visible)`
+// beside another part makes Safari restyle the page on every focus (about 100 ms on a big one).
+function ownerMarks(def: Def, owner: string, state: PartState): string {
+  if (state !== 'focus') return anyOf(STATES[state])
+  const [frame, control] = def.ring ?? []
+  const held = owner === frame ? `,:has(.ui-${control}:focus-visible)` : ''
+  return `:is(:focus-visible,[data-focus-visible]${held})`
+}
 
 // A state is read on the element that carries it: the part itself, one it sits in, one it holds,
 // or one it comes after. An outermost element (a Switch's root, a Select's trigger) is only read
 // around what it holds: a later sibling is another instance.
 function stateSelector(def: Def, base: string, part: string, state: PartState): string {
-  const marks = STATES[state].includes(',') ? `:is(${STATES[state]})` : STATES[state]
+  const marks = anyOf(STATES[state])
   const own = def.part(part)
   // The part's own place, before a variant's `nearest` guard (which names it too).
   const guard = base.indexOf(':where(:not(')
@@ -270,6 +294,7 @@ function stateSelector(def: Def, base: string, part: string, state: PartState): 
   const others = (def.owners[state] ?? []).filter((owner) => owner !== part)
   const forms = [`${base}${marks}`]
   for (const owner of others) {
+    const marks = ownerMarks(def, owner, state)
     const carrier = `${def.part(owner)}${marks}`
     // Under a variant the root is already in the selector: the state goes on it.
     if (before.includes(def.part(owner)))
@@ -277,19 +302,30 @@ function stateSelector(def: Def, base: string, part: string, state: PartState): 
         before.replace(def.part(owner), carrier) + own + (guard === -1 ? '' : base.slice(guard)),
       )
     else {
-      forms.push(
-        `${before}${carrier} ${own}${nearest(carrier, `${def.part(owner)}:not(${marks})`, own)}`,
-        `${base}:has(${carrier})`,
-      )
+      // Only the places the two can have: a selector that never matches still costs the browser
+      // on every element it adds.
+      const [inside, around, after] = def.can(owner, part)
+      if (inside)
+        forms.push(
+          `${before}${carrier} ${own}${nearest(carrier, `${def.part(owner)}:not(${marks})`, own)}`,
+        )
+      if (around) forms.push(`${base}:has(${carrier})`)
       // Not into a later carrier of the same kind: a selected row's cells, not the next row's.
-      if (!def.outer.includes(owner))
+      if (after)
         forms.push(
           `${before}${carrier} ~ ${own}`,
-          `${before}${carrier} ~ :not(${def.part(owner)}) ${own}`,
+          `${before}${carrier} ~ :not(${def.part(owner)}) ${own}${nearest(`${carrier} ~ *`, `${def.part(owner)}:not(${marks})`, own)}`,
+        )
+      // `:is()` weighs as its heaviest form, matched or not, and the order states win in rests on
+      // that: one left out leaves its weight behind, on a form nothing matches.
+      const outermost = def.outer.includes(owner)
+      if (outermost ? !inside && !around : !after)
+        forms.push(
+          `${base}:not(*, ${state === 'checked' ? 'a' : ''}${def.part(owner)}[x]${outermost ? '' : def.part(owner)})`,
         )
     }
   }
-  return forms.length > 1 ? `:is(${forms.join(', ')})` : forms[0]!
+  return forms.length > 1 ? `:is(${[...new Set(forms)].join(', ')})` : forms[0]!
 }
 
 // Where a theme's property and a component's overlap, the narrower of the two (`border-color` of
@@ -377,7 +413,8 @@ export function componentCss(
     if (!def || !isRecord(slice)) continue
     for (const [parts, modifier, path] of slices(def, slice)) {
       for (const [part, style] of partEntries(parts)) {
-        if (part === 'variant' || part === 'size' || !isRecord(style)) continue
+        // `ui` is the per-instance classes and styles, applied by the component, not CSS here.
+        if (part === 'variant' || part === 'size' || part === 'ui' || !isRecord(style)) continue
         const isRoot = def.part(part) === def.root
         const box = isRoot && def.before
         const where = `theme.${name}.${path}${part}`

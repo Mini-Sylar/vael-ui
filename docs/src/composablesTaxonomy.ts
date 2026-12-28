@@ -23,15 +23,13 @@ export const PAIRED_COMPOSABLES: Record<string, string> = {
   useDial: 'Dial',
   useResizable: 'Resizable',
   useDock: 'Dock',
-  dockItemSizes: 'Dock',
   useSwipeReveal: 'SwipeToReveal',
-  resolveSwipeCommit: 'SwipeToReveal',
   useSheetDrag: 'BottomSheet',
   usePullToRefresh: 'PullToRefresh',
 }
 
 /** Written up on their component's page only: an engine the host runs on, not something to build with. */
-export const PAIRED_WITHOUT_PAGE: string[] = ['useTooltipCore']
+export const PAIRED_WITHOUT_PAGE: string[] = []
 
 export const composableCategories: ComposableCategory[] = [
   {
@@ -90,6 +88,7 @@ export const composableCategories: ComposableCategory[] = [
       'useWheel',
       'usePanZoom',
       'useDragSelect',
+      'useDragToggle',
       'useSortable',
       'useSortableGroup',
       'moveTreeNode',
@@ -111,6 +110,7 @@ export const NEW_COMPOSABLES: Record<string, string> = {
   useResizable: '2026-11-23',
   usePanZoom: '2026-11-18',
   useDragSelect: '2026-11-19',
+  useDragToggle: '2026-12-20',
   useWheel: '2026-11-18',
   useColorScheme: '2026-10-21',
   useFileDrop: '2026-10-21',

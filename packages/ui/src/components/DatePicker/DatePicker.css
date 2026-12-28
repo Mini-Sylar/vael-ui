@@ -17,8 +17,10 @@
   }
   /* The calendar button: out of the tab order, ArrowDown opens the panel from the input. */
   .ui-date-picker-icon {
-    display: inline-grid;
-    place-items: center;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     inline-size: 1.5rem;
     block-size: 1.5rem;
     margin-inline-end: -0.25rem;
@@ -59,7 +61,7 @@
   .ui-date-picker-ampm {
     margin-inline-start: 0.25rem;
   }
-  @media (hover: none) and (pointer: coarse) {
+  @media (pointer: coarse) {
     .ui-date-picker-ampm .ui-select-button-option.ui-select-button-option {
       block-size: 2.25rem;
       block-size: round(2.25rem, 2px);

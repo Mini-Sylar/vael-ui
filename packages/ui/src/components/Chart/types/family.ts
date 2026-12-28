@@ -1,3 +1,4 @@
+import type { UiPartValue } from '../../../classes'
 // What a chart type outside bars, lines, areas and pies provides: Chart draws, moves and themes
 // the marks; a family turns its `chart` object into a TanStack definition and its tooltip.
 import type { ChartDefinition, ChartPoint } from '@tanstack/charts'
@@ -15,6 +16,8 @@ export interface ChartSeries<T> {
    * and its row, such as `(v) => (v < 0 ? 'danger' : 'success')`. @default the next chart colour
    */
   color?: string | ((value: number, row: T) => string | undefined)
+  /** Class and style for this series' own marks, by part: `{ line: { style: { strokeDasharray: '4 4' } } }`. */
+  ui?: Partial<{ bar: UiPartValue; line: UiPartValue; area: UiPartValue; dot: UiPartValue }>
 }
 
 /** What every chart type shares. */
@@ -91,8 +94,10 @@ export interface Family<C> {
   around?: boolean
   /** Labels in drawn order, each left out where it would cover a dot or a label before it. @default false */
   thin?: boolean
-  /** Keys of marks that stay lit with a focused point, such as a sankey node's links. @default none */
-  related?(point: ChartPoint, c: C): readonly string[]
+  /** The points that stay lit with a focused one, such as a sankey node's links. @default none */
+  related?(point: ChartPoint, c: C): (other: ChartPoint) => boolean
+  /** Which row a point was drawn from, by its place in `data`. @default its datum's `$i` */
+  rowAt?(point: ChartPoint, c: C): number | undefined
 }
 
 /** Typed by its config: `export const scatter = family<ScatterConfig<any>>({ … })`. */

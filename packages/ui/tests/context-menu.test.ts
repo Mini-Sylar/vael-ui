@@ -5,6 +5,7 @@ import { render } from 'vitest-browser-vue'
 import ContextMenuFixture from './fixtures/ContextMenuFixture.vue'
 import { h } from 'vue'
 import ContextMenu from '../src/components/ContextMenu/ContextMenu.vue'
+import { clickAndFocus } from './utils/keys'
 
 beforeEach(() => {
   // Teleported positioners can outlive a fixture torn down mid-transition —
@@ -138,7 +139,7 @@ test.each([['{Shift>}{F10}{/Shift}'], ['{ContextMenu}']])(
       slots: { default: () => h('button', { type: 'button' }, 'File') },
     })
     const file = screen.getByRole('button', { name: 'File' })
-    await file.click()
+    await clickAndFocus(file.element())
     await userEvent.keyboard(keys)
     await expect.element(page.getByRole('menu')).toBeInTheDocument()
     await vi.waitFor(() => expect(document.activeElement?.textContent?.trim()).toBe('Rename'))

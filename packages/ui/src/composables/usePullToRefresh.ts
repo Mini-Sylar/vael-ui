@@ -1,7 +1,6 @@
 import { computed, onScopeDispose, shallowRef, toValue } from 'vue'
 import { useListeners } from './listen'
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
-import { useScrollState } from './useScrollState'
 import type { ElRef } from './dom'
 import { createVelocityTracker, dampen, DRAG_THRESHOLD } from './gesture'
 
@@ -10,7 +9,8 @@ export type PullToRefreshState = 'idle' | 'pulling' | 'ready' | 'loading' | 'don
 export interface UsePullToRefreshOptions {
   /** The scrollable element the gesture engages on — only when its `scrollTop` is 0 and the drag moves down. */
   scrollEl: ElRef<HTMLElement | null>
-  onRefresh: () => Promise<void> | void
+  /** Runs on release. Return `false`, or a promise of it, to close without the `done` state. */
+  onRefresh: () => boolean | void | Promise<boolean | void>
   /** Px the zone can be dragged to before rubber-band resistance takes over. Default 80. */
   maxPull?: MaybeRefOrGetter<number | undefined>
   /** Px past which a release commits to a refresh. Default 60. */
@@ -33,7 +33,9 @@ const DEFAULT_THRESHOLD = 60
 const DEFAULT_DONE_HOLD_MS = 650
 const DAMPEN_FACTOR = 40 // px scale for the log curve below
 const VELOCITY_THRESHOLD = 0.5 // px/ms — a decisive flick commits even short of `threshold`
-const VELOCITY_MIN_DISTANCE_FRACTION = 0.5 // of `threshold` — guards a near-zero-distance jerk from reading as "fast"
+const VELOCITY_MIN_DISTANCE_FRACTION = 0.8 // of `threshold`: a flick still has to be most of a pull
+const RUBBER = 0.55 // the resistance a pull meets from its first pixel, as a scroll view's overscroll
+const SCROLL_IDLE_MS = 200 // a box that scrolled this recently may still be moving
 
 /*
   Touch events, not Pointer Events, drive the pull.
@@ -50,13 +52,10 @@ export function usePullToRefresh(options: UsePullToRefreshOptions): UsePullToRef
   const state = shallowRef<PullToRefreshState>('idle')
   const pullDistance = shallowRef(0)
 
-  // Guards `begin()` against arming mid a native momentum/rubber-band bounce-back — a raw
-  // `scrollTop === 0` read can't tell "settled at the top" apart from "still animating through
-  // 0 on the way back from an overshoot," so a touchstart landing in that window used to arm a
-  // pull even though the scroll box was never actually at rest. `isScrolling`
-  // (true for `idle`ms after the last scroll event) closes that gap generically, for whatever
-  // element `scrollEl` turns out to be.
-  const { isScrolling } = useScrollState(options.scrollEl)
+  // A box that just scrolled may be passing through the top on its way back from a bounce, so a
+  // touch then is a scroll. Scroll events don't bubble: one capture listener sees every box inside.
+  let lastScroll = -Infinity
+  const scrolledLately = () => performance.now() - lastScroll < SCROLL_IDLE_MS
 
   function maxPullValue(): number {
     return toValue(options.maxPull) ?? DEFAULT_MAX_PULL
@@ -68,11 +67,19 @@ export function usePullToRefresh(options: UsePullToRefreshOptions): UsePullToRef
     return toValue(options.doneHoldMs) ?? DEFAULT_DONE_HOLD_MS
   }
 
+  /** Where the content waits: where it would at the default `maxPull`, unless the ends say otherwise. */
+  function restValue(): number {
+    return Math.min(maxPullValue(), Math.max(thresholdValue(), DEFAULT_MAX_PULL))
+  }
+
   const progress = computed(() => Math.min(1, pullDistance.value / thresholdValue()))
 
   type DragSource = { kind: 'touch' | 'pointer'; id: number }
   let drag: DragSource | null = null
   let startY = 0
+  let startX = 0
+  // The box's height, read once per touch: the pull's resistance scales with it.
+  let span = 0
   // Speed over the end of the pull: a slow pull that ends in a flick reads as a flick.
   const tracker = createVelocityTracker()
   let dragging = false
@@ -95,13 +102,16 @@ export function usePullToRefresh(options: UsePullToRefreshOptions): UsePullToRef
     const myToken = Symbol('pull-to-refresh')
     refreshToken = myToken
     state.value = 'loading'
-    pullDistance.value = maxPullValue()
+    pullDistance.value = restValue()
+    let updated: boolean | void
     try {
-      await options.onRefresh()
+      updated = await options.onRefresh()
     } catch {
-      // Settle to idle regardless — never get stuck in `loading`.
+      updated = false
     }
     if (refreshToken !== myToken) return
+    // Nothing was updated, so it closes without saying so.
+    if (updated === false) return settleZero()
     state.value = 'done'
     await wait(doneHoldValue())
     if (refreshToken !== myToken) return
@@ -113,11 +123,29 @@ export function usePullToRefresh(options: UsePullToRefreshOptions): UsePullToRef
     return startRefresh()
   }
 
-  /** Arms a drag if the scroll box is at the top; returns whether it took. */
-  function begin(y: number): boolean {
+  /**
+   * Whether a press on `target` may pull: nothing on the way up owns the drag (`touch-action:
+   * none`), and every box that scrolls on the way, the scroll box included, sits at its top.
+   * One walk, at the start of a press only.
+   */
+  function canPull(target: EventTarget | null, box: HTMLElement): boolean {
+    for (let el = target as Element | null; el && el !== box; el = el.parentElement) {
+      if (el.nodeType !== 1) continue
+      const style = getComputedStyle(el)
+      if (style.touchAction === 'none') return false
+      if (el.scrollTop > 0 && (style.overflowY === 'auto' || style.overflowY === 'scroll'))
+        return false
+    }
+    return box.scrollTop === 0
+  }
+
+  /** Arms a drag if every box under the press is at its top; returns whether it took. */
+  function begin(x: number, y: number, target: EventTarget | null): boolean {
     const el = options.scrollEl.value
-    if (!el || el.scrollTop !== 0 || isScrolling.value || drag !== null) return false
+    if (!el || drag !== null || scrolledLately() || !canPull(target, el)) return false
+    startX = x
     startY = y
+    span = el.clientHeight || 700
     tracker.reset(0)
     dragging = false
     captured = false
@@ -127,21 +155,27 @@ export function usePullToRefresh(options: UsePullToRefreshOptions): UsePullToRef
   /**
    * Feeds a move into the state machine. `'pull'` means the caller should keep the browser out
    * of it (`preventDefault`); `'release'` means the scroll box left the top and the gesture is
-   * the page's now; `'ignore'` is an upward/flat move before the pull has committed.
+   * the page's now; `'ignore'` is a move too short to read; `'hold'` is one that already leans down,
+   * kept from the browser too: iOS gives the whole touch to the scroll if its first move isn't.
    */
-  function applyMove(y: number): 'pull' | 'release' | 'ignore' {
+  function applyMove(x: number, y: number): 'pull' | 'release' | 'ignore' | 'hold' {
     const el = options.scrollEl.value
     if (!el) return 'release'
     const delta = y - startY
     if (!dragging) {
       if (el.scrollTop !== 0) return 'release'
-      if (delta <= DRAG_THRESHOLD) return 'ignore'
+      // A pull is down first, and more down than sideways. Up first or sideways is the page's.
+      const across = Math.abs(x - startX)
+      if (delta < -DRAG_THRESHOLD || (across > DRAG_THRESHOLD && across >= delta)) return 'release'
+      if (delta <= DRAG_THRESHOLD) return delta > 0 && delta > across ? 'hold' : 'ignore'
       dragging = true
     }
     // Re-checked every move even after committing - reversing back past the start hands the gesture back to native scroll instead of staying locked into `pull` for the rest of the touch.
     if (delta <= 0) return 'release'
+    // Resistance from the first pixel, as a scroll view's overscroll: a refresh takes a real pull.
+    const band = (1 - 1 / ((delta * RUBBER) / span + 1)) * span
     const max = maxPullValue()
-    pullDistance.value = delta <= max ? delta : max + dampen(delta - max, DAMPEN_FACTOR)
+    pullDistance.value = band <= max ? band : max + dampen(band - max, DAMPEN_FACTOR)
     state.value = pullDistance.value >= thresholdValue() ? 'ready' : 'pulling'
     tracker.add(pullDistance.value)
     return 'pull'
@@ -177,28 +211,20 @@ export function usePullToRefresh(options: UsePullToRefreshOptions): UsePullToRef
     return null
   }
 
-  // A touch that starts on something that owns its own drag (a resize handle, a draggable bar:
-  // `touch-action: none`) is that drag's, not a pull.
-  function ownsTouch(target: EventTarget | null, boundary: HTMLElement | null) {
-    for (let el = target as HTMLElement | null; el && el !== boundary; el = el.parentElement)
-      if (el.nodeType === 1 && getComputedStyle(el).touchAction === 'none') return true
-    return false
-  }
-
   function onTouchStart(event: TouchEvent) {
     if (drag !== null || event.touches.length !== 1) return
-    if (ownsTouch(event.target, options.scrollEl.value)) return
     const touch = event.touches[0]!
-    if (begin(touch.clientY)) drag = { kind: 'touch', id: touch.identifier }
+    if (begin(touch.clientX, touch.clientY, event.target))
+      drag = { kind: 'touch', id: touch.identifier }
   }
 
   function onTouchMove(event: TouchEvent) {
     if (drag?.kind !== 'touch') return
     const touch = findTouch(event.touches, drag.id)
     if (!touch) return
-    const result = applyMove(touch.clientY)
+    const result = applyMove(touch.clientX, touch.clientY)
     if (result === 'release') abandonDrag()
-    else if (result === 'pull' && event.cancelable) event.preventDefault()
+    else if (result !== 'ignore' && event.cancelable) event.preventDefault()
   }
 
   function onTouchEnd(event: TouchEvent) {
@@ -214,12 +240,13 @@ export function usePullToRefresh(options: UsePullToRefreshOptions): UsePullToRef
     // Touch goes through the touch handlers, where `preventDefault` on a non-passive
     // `touchmove` can actually hold back the native scroll.
     if (event.pointerType === 'touch' || drag !== null) return
-    if (begin(event.clientY)) drag = { kind: 'pointer', id: event.pointerId }
+    if (begin(event.clientX, event.clientY, event.target))
+      drag = { kind: 'pointer', id: event.pointerId }
   }
 
   function onPointerMove(event: PointerEvent) {
     if (drag?.kind !== 'pointer' || event.pointerId !== drag.id) return
-    const result = applyMove(event.clientY)
+    const result = applyMove(event.clientX, event.clientY)
     if (result === 'release') {
       abandonDrag()
       return
@@ -253,6 +280,7 @@ export function usePullToRefresh(options: UsePullToRefreshOptions): UsePullToRef
     pointermove: [onPointerMove, { passive: false }],
     pointerup: onPointerUp,
     pointercancel: onPointerCancel,
+    scroll: [() => (lastScroll = performance.now()), { capture: true, passive: true }],
   })
 
   onScopeDispose(() => {

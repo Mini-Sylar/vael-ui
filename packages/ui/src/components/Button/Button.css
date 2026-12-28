@@ -116,16 +116,15 @@
   /* The hit area sits on the inner layer, so the root's ::after stays free for a theme. */
   .ui-button--icon .ui-button-inner {
     position: relative;
+    isolation: isolate;
   }
   .ui-button--icon .ui-button-inner::after {
     content: '';
     position: absolute;
-    inset-block-start: 50%;
-    /* Physical, like translate: centred in either direction. */
-    left: 50%;
-    translate: -50% -50%;
-    inline-size: max(100%, 2.5rem);
-    block-size: max(100%, 2.5rem);
+    /* Under the icon, so a tooltip on the icon itself gets the pointer. */
+    z-index: -1;
+    /* 2.5rem across at least, and centred: by its insets, as a transform costs memory at rest. */
+    inset: min(0px, (100% - 2.5rem) / 2);
   }
 
   .ui-button--block {
@@ -180,6 +179,13 @@
   .ui-button--outline[aria-pressed='true'],
   .ui-button--secondary[aria-pressed='true'] {
     --ui-button-bg: color-mix(in oklab, var(--ui-primary) 10%, var(--ui-muted-hover));
+  }
+  /* A ghost trigger keeps its hover fill while its popup is open; a section toggle doesn't. */
+  .ui-button--ghost[aria-expanded='true'][aria-haspopup]:not(
+      [aria-haspopup='false'],
+      [aria-pressed='true']
+    ) {
+    --ui-button-bg: var(--ui-muted);
   }
   .ui-button--outline[aria-pressed='true'] {
     --ui-button-border: color-mix(in oklab, var(--ui-primary) 18%, var(--ui-border));
@@ -323,12 +329,25 @@
     justify-content: inherit;
     /* Fills the content box, so this layer starts on a whole pixel (the border edge) and the label
        is centred inside it; a layer that itself sat on a fraction of a pixel lost that phase as
-       the button scaled. */
-    align-self: stretch;
+       the button scaled. By its smallest height, not stretched: the room below would hang out of a
+       fixed-height button, and a list ending in one got a scrollbar. */
+    align-self: center;
+    box-sizing: border-box;
+    min-block-size: 100%;
     flex: 1;
     min-inline-size: 0;
     will-change: transform;
     transition: scale var(--ui-press-timing);
+  }
+  /* Safari: only while pressed. A layer per control showed fast-scrolled lists blank, and one made
+     on hover in a row still arriving was never painted. */
+  @supports (font: -apple-system-body) {
+    .ui-button:not(:active) > .ui-button-inner {
+      will-change: auto;
+      /* What the layer gave: absolute children stay inside, a negative z-index too. */
+      position: relative;
+      isolation: isolate;
+    }
   }
   /* `truncate` (or overflow + text-overflow) on the button reaches the label. */
   .ui-button-inner,
@@ -348,12 +367,24 @@
   .ui-button-label {
     display: inline-block;
   }
-  /* An icon, image or avatar in the label is centred on the capitals, at any size; the label stays
-     one line of text, so it still truncates. */
-  .ui-button-label > :is(svg, img, picture, canvas, video, .ui-avatar, .ui-loader) {
+  /* An icon, image, avatar or pill in the label is centred on the capitals, at any size; the label
+     stays one line of text, so it still truncates. */
+  .ui-button-label
+    > :is(
+      svg,
+      img,
+      picture,
+      canvas,
+      video,
+      .ui-avatar,
+      .ui-avatar-group,
+      .ui-loader,
+      .ui-tag,
+      .ui-badge
+    ) {
     translate: 0 calc(0.5ex - 0.5cap);
   }
-  .ui-button-label > :is(.ui-avatar, .ui-loader) {
+  .ui-button-label > :is(.ui-avatar, .ui-avatar-group, .ui-loader, .ui-tag, .ui-badge) {
     vertical-align: middle;
   }
   /* An icon button's label has no text to trim or truncate: its icon sits in the box's centre. */
@@ -377,8 +408,10 @@
 
   .ui-button-leading,
   .ui-button-trailing {
-    display: inline-grid;
-    place-items: center;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     /* min-, not fixed: an icon larger than 1em must still fit and stay centered. */
     min-inline-size: 1em;
     min-block-size: 1em;
@@ -403,8 +436,10 @@
   }
 
   .ui-button-loader {
-    display: inline-grid;
-    place-items: center;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     opacity: 0;
     pointer-events: none;
   }
@@ -559,25 +594,44 @@
     pointer-events: none;
     will-change: transform;
   }
+  /* Safari: only while pressed, as Button's contents. */
+  @supports (font: -apple-system-body) {
+    .ui-button-badge-wrapper:not(:active) > .ui-button-badge {
+      will-change: auto;
+    }
+  }
 
   .ui-button-badge[data-placement='top-start'] {
     inset-block-start: 0;
     inset-inline-start: 0;
-    translate: -50% -50%;
   }
   .ui-button-badge[data-placement='top-end'] {
     inset-block-start: 0;
     inset-inline-end: 0;
-    translate: 50% -50%;
   }
   .ui-button-badge[data-placement='bottom-start'] {
     inset-block-end: 0;
     inset-inline-start: 0;
-    translate: -50% 50%;
   }
   .ui-button-badge[data-placement='bottom-end'] {
     inset-block-end: 0;
     inset-inline-end: 0;
+  }
+  /* `translate` is physical: the same corner is the other one, right to left. */
+  .ui-button-badge[data-placement='top-start'],
+  .ui-button-badge[data-placement='top-end']:dir(rtl) {
+    translate: -50% -50%;
+  }
+  .ui-button-badge[data-placement='top-end'],
+  .ui-button-badge[data-placement='top-start']:dir(rtl) {
+    translate: 50% -50%;
+  }
+  .ui-button-badge[data-placement='bottom-start'],
+  .ui-button-badge[data-placement='bottom-end']:dir(rtl) {
+    translate: -50% 50%;
+  }
+  .ui-button-badge[data-placement='bottom-end'],
+  .ui-button-badge[data-placement='bottom-start']:dir(rtl) {
     translate: 50% 50%;
   }
 }

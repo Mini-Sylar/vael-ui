@@ -126,8 +126,8 @@ const vaelUiVapor = useVaporComponents()
 // component — it isn't re-exported from 'vael-ui/vapor' (only PascalCase
 // component names are), so it's always imported from the base package
 // regardless of which Toaster host is currently rendered.
-const toasterComponent = computed<Component>(() =>
-  defaultVariant.value === 'vapor' ? vaelUiVapor.value.Toaster : vaelUi.Toaster,
+const toasterComponent = computed<Component>(
+  () => (defaultVariant.value === 'vapor' && vaelUiVapor.value.Toaster) || vaelUi.Toaster,
 )
 
 const position = shallowRef<ToasterPosition>('bottom-right')

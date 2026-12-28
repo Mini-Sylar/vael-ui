@@ -79,6 +79,7 @@ export default {
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import { Message, SelectButton } from 'vael-ui'
 import CodeBlock from '../../components/CodeBlock.vue'
@@ -88,6 +89,7 @@ import { useBreadcrumbSchema } from '../../composables/useBreadcrumbSchema'
 
 const { t } = useI18n()
 useHead({ title: () => t('autoImport.title') })
+usePageDescription(() => t('autoImport.intro'))
 
 useBreadcrumbSchema(() => [
   { name: 'Home', url: 'https://vael-ui.dev/' },

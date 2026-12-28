@@ -1,47 +1,54 @@
 <template>
   <label
     ref="root"
-    :class="partUi.root.class"
-    :style="partUi.root.style"
+    :class="rootPart().class"
+    :style="rootPart().style"
     :data-state="dataState()"
     :data-invalid="isInvalid() || undefined"
     :data-fresh="fresh.on || undefined"
     :onFocusin="focusListened() ? focusEvents.onFocusin : undefined"
     :onFocusout="focusListened() ? focusEvents.onFocusout : undefined"
-    v-bind="rootAttrs"
+    v-bind="controlAttrs().root"
   >
-    <span :class="partUi.control">
+    <span class="ui-checkbox-control">
       <input
         ref="inputEl"
         type="checkbox"
         :id="fieldControl.id"
-        class="ui-checkbox-input"
-        :checked="isChecked"
-        :indeterminate="indeterminate"
+        :class="uiParts().input.class"
+        :style="uiParts().input.style"
+        :checked="isChecked()"
+        :indeterminate="own().indeterminate"
         :disabled="isDisabled()"
-        :name="name"
-        :value="value"
+        :name="own().name"
+        :value="own().value"
         :aria-describedby="fieldControl.describedBy()"
         :aria-invalid="isInvalid() || undefined"
         :aria-required="fieldControl.required() || undefined"
+        :aria-readonly="own().readonly || undefined"
         @change="onNativeChange"
-        :onClick="attrs.onClick ? onNativeClick : undefined"
+        :onClick="attrs.onClick || own().readonly ? onNativeClick : undefined"
         :onFocus="fieldControl.inField ? onNativeFocus : undefined"
         :onBlur="fieldControl.inField ? onNativeBlur : undefined"
-        v-bind="fieldControl.own(inputAttrs)"
+        v-bind="fieldControl.own(controlAttrs().input)"
       />
-      <span ref="boxEl" :class="partUi.box.class" :style="partUi.box.style" aria-hidden="true">
+      <span
+        ref="boxEl"
+        :class="uiParts().box.class"
+        :style="uiParts().box.style"
+        aria-hidden="true"
+      >
         <!-- Without the slot, no fragment and its two anchors per checkbox. -->
         <slot
           v-if="$slots.indicator"
           name="indicator"
-          :checked="isChecked"
-          :indeterminate="indeterminate"
+          :checked="isChecked()"
+          :indeterminate="own().indeterminate"
         >
           <svg
             ref="checkEl"
-            :class="partUi.check.class"
-            :style="partUi.check.style"
+            :class="uiParts().check.class"
+            :style="uiParts().check.style"
             viewBox="0 0 16 16"
             width="12"
             height="12"
@@ -59,8 +66,8 @@
         <svg
           v-else
           ref="checkEl"
-          :class="partUi.check.class"
-          :style="partUi.check.style"
+          :class="uiParts().check.class"
+          :style="uiParts().check.style"
           viewBox="0 0 16 16"
           width="12"
           height="12"
@@ -76,9 +83,13 @@
         </svg>
       </span>
     </span>
-    <span v-if="label || $slots.default" :class="partUi.label.class" :style="partUi.label.style">
-      <slot v-if="$slots.default">{{ label }}</slot>
-      <template v-else>{{ label }}</template>
+    <span
+      v-if="own().label || $slots.default"
+      :class="uiParts().label.class"
+      :style="uiParts().label.style"
+    >
+      <slot v-if="$slots.default">{{ own().label }}</slot>
+      <template v-else>{{ own().label }}</template>
     </span>
   </label>
 </template>
@@ -91,16 +102,18 @@ import './Checkbox.css'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { computed, nextTick, useAttrs, useTemplateRef } from 'vue'
+import { nextTick, useAttrs, useTemplateRef } from 'vue'
+import { perRender, renderProps } from '../../composables/perRender'
 import { useFreshGuard } from '../../composables/dom'
 import { useFieldControl } from '../../composables/useFieldControl'
 import { useFormReset } from '../../composables/useFormReset'
+import { armCheckDrag } from '../../composables/lazyParts'
 import {
   useControlAttrs,
   useFocusEvents,
   useForwardedListener,
 } from '../../composables/forwardedListeners'
-import { useClassMerge, resolveUiPart } from '../../classes'
+import { plainPart, useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'
 import { useStateMotion } from '../../motion/useStateMotion'
@@ -111,7 +124,7 @@ defineOptions({ inheritAttrs: false })
 const attrs = useAttrs()
 // A click on the label reaches the root twice (the label, then the input it activates): the
 // consumer's `@click` is called once, from the input's.
-const { rootAttrs, inputAttrs } = useControlAttrs(attrs, ['onFocus', 'onBlur', 'onClick'])
+const controlAttrs = useControlAttrs(attrs, ['onFocus', 'onBlur', 'onClick'])
 const forward = useForwardedListener(attrs)
 const focusEvents = useFocusEvents(attrs, () => root.value)
 // Only a consumer's `@focus` or `@blur` needs the root to hear focus moving.
@@ -131,11 +144,16 @@ const rawProps = withDefaults(
       indeterminate?: boolean
       /** Disables the checkbox and blocks interaction. @default false */
       disabled?: boolean
+      /** Shows the state without letting it change: still focusable, not dimmed, read as read-only. @default false */
+      readonly?: boolean
       /** Shows the invalid state. A surrounding `Field` in error sets it too. @default false */
       invalid?: boolean
       /** Control size. @default 'md' */
       size?: 'sm' | 'md'
-      /** Native `name` for form submission. */
+      /**
+       * Native `name` for form submission. Boxes sharing one are a group: press a box and drag
+       * across the others, and each takes the state the first is switching to.
+       */
       name?: string
       /**
        * How it moves: its appearance (`{ initial: { control: { opacity: 0, scale: 0.8 } } }`) and its
@@ -152,14 +170,21 @@ const rawProps = withDefaults(
         /** The built-in check mark SVG. */
         check: UiPartValue
         label: UiPartValue
+        /** The native input, laid over the control as its hit area. */
+        input: UiPartValue
       }>
     } & /* @vue-ignore */ FormControlAttrs<
-      'disabled' | 'indeterminate' | 'name' | 'onChange' | 'size' | 'value'
+      'disabled' | 'indeterminate' | 'name' | 'onChange' | 'readonly' | 'size' | 'value'
     >
   >(),
   { indeterminate: false, disabled: false, invalid: false, motion: undefined },
 )
-const props = withProviderDefaults(rawProps, { size: 'md', motion: true }, ['sm', 'md'])
+const props = withProviderDefaults(renderProps(rawProps), { size: 'md', motion: true }, [
+  'sm',
+  'md',
+])
+// For the template, whose types would take `props` itself for a ref: it has a `value`.
+const own = () => props
 
 // Typed by the binding outside; inside, either shape.
 const modelValue = useModelProp<boolean | (string | number)[] | undefined>(
@@ -182,12 +207,14 @@ const slots = defineSlots<{
   indicator?(props: { checked: boolean; indeterminate: boolean }): unknown
 }>()
 
-const isChecked = computed(() => {
-  if (Array.isArray(modelValue.value)) {
-    return props.value !== undefined && modelValue.value.includes(props.value)
-  }
-  return !!modelValue.value
-})
+// Dragging across boxes that share a name ticks them all; one listener for the page.
+armCheckDrag()
+
+const isChecked = () => {
+  const model = modelValue.value
+  if (!Array.isArray(model)) return !!model
+  return rawProps.value !== undefined && model.includes(rawProps.value)
+}
 
 const fieldControl = useFieldControl({ filled: isChecked })
 const isDisabled = () => props.disabled || fieldControl.disabled()
@@ -206,11 +233,16 @@ function onNativeChange(event: Event) {
   // A parent that declines the toggle: put the native input back on the model.
   void nextTick(() => {
     if (!inputEl.value) return
-    inputEl.value.checked = isChecked.value
+    inputEl.value.checked = isChecked()
     inputEl.value.indeterminate = props.indeterminate
   })
 }
 function onNativeClick(event: MouseEvent) {
+  // A checkbox has no native readonly: cancel the click and stop it here, as `disabled`.
+  if (props.readonly) {
+    event.preventDefault()
+    return event.stopPropagation()
+  }
   forward('onClick', event)
 }
 function onNativeFocus() {
@@ -223,7 +255,7 @@ function onNativeBlur() {
 const inputEl = useTemplateRef<HTMLInputElement>('inputEl')
 
 const dataState = () =>
-  props.indeterminate ? 'indeterminate' : isChecked.value ? 'checked' : 'unchecked'
+  props.indeterminate ? 'indeterminate' : isChecked() ? 'checked' : 'unchecked'
 
 // First paint: no transitions, so a pre-checked box doesn't draw its check on load.
 const fresh = useFreshGuard(() => root.value)
@@ -235,7 +267,7 @@ const checkEl = useTemplateRef<SVGElement>('checkEl')
 const parts = useStateMotion({
   key: 'checkbox',
   mainPart: 'root',
-  motion: () => props.motion,
+  motion: () => rawProps.motion,
   root: () => root.value,
   selectors: {
     root: '.ui-checkbox',
@@ -244,11 +276,11 @@ const parts = useStateMotion({
     label: '.ui-checkbox-label',
   },
   states: () => ({
-    checked: isChecked.value,
-    unchecked: !isChecked.value && !props.indeterminate,
-    indeterminate: props.indeterminate,
-    invalid: isInvalid(),
-    disabled: isDisabled(),
+    checked: isChecked(),
+    unchecked: !isChecked() && !rawProps.indeterminate,
+    indeterminate: rawProps.indeterminate,
+    invalid: rawProps.invalid || fieldControl.invalid(),
+    disabled: rawProps.disabled || fieldControl.disabled(),
   }),
 })
 const cx = useClassMerge()
@@ -256,27 +288,30 @@ const themedUi = useThemedUi(
   (theme) => theme.checkbox,
   () => props.ui,
 )
-// Every part's class and style in one pass.
-const partUi = computed(() => {
+const rootPart = perRender(() =>
+  resolveUiPart(
+    cx,
+    themedUi()?.root,
+    'ui-checkbox',
+    `ui-checkbox--${props.size}`,
+    isDisabled() && 'ui-checkbox--disabled',
+    props.readonly && 'ui-checkbox--readonly',
+    !props.motion && 'ui-checkbox--no-anim',
+  ),
+)
+// Parts that follow only the theme and `ui`, resolved in one pass.
+const uiParts = perRender(() => {
   const ui = themedUi()
   return {
-    root: resolveUiPart(
-      cx,
-      ui?.root,
-      'ui-checkbox',
-      `ui-checkbox--${props.size}`,
-      isDisabled() && 'ui-checkbox--disabled',
-      !props.motion && 'ui-checkbox--no-anim',
-    ),
-    control: cx('ui-checkbox-control'),
     box: resolveUiPart(
       cx,
       ui?.box,
       'ui-checkbox-box',
       !!slots.indicator && 'ui-checkbox-box--custom',
     ),
-    check: resolveUiPart(cx, ui?.check, 'ui-checkbox-check'),
-    label: resolveUiPart(cx, ui?.label, 'ui-checkbox-label'),
+    check: ui?.check == null ? PLAIN.check : resolveUiPart(cx, ui?.check, 'ui-checkbox-check'),
+    label: ui?.label == null ? PLAIN.label : resolveUiPart(cx, ui?.label, 'ui-checkbox-label'),
+    input: ui?.input == null ? PLAIN.input : resolveUiPart(cx, ui?.input, 'ui-checkbox-input'),
   }
 })
 
@@ -297,6 +332,12 @@ defineExpose({
 </script>
 
 <script lang="ts">
+const PLAIN = {
+  check: plainPart('ui-checkbox-check'),
+  label: plainPart('ui-checkbox-label'),
+  input: plainPart('ui-checkbox-input'),
+}
+
 /** What Checkbox's `v-model` can be bound to: a boolean, or an array of values for a group. */
 export type CheckboxModelValue = boolean | null | undefined | readonly (string | number)[]
 

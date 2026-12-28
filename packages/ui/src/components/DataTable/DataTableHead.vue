@@ -4,7 +4,12 @@
     :style="theadPart.style"
     :role="split ? 'presentation' : undefined"
   >
-    <tr ref="rowEl" class="ui-datatable-tr" :role="split ? 'row' : undefined">
+    <tr
+      ref="rowEl"
+      class="ui-datatable-tr"
+      :role="split ? 'row' : undefined"
+      :aria-rowindex="counted ? 1 : undefined"
+    >
       <th
         v-if="selectColumnRendered"
         scope="col"
@@ -40,13 +45,19 @@
         :key="String(col.field)"
         scope="col"
         :role="split ? 'columnheader' : undefined"
-        :class="
+        :class="[
           thPart(
             isFrozenColumn(colIndex) && 'ui-datatable-th--frozen',
             colIndex === frozenColumns - 1 && 'ui-datatable-th--frozen-end',
-          ).class
-        "
-        :style="[thPart().style, columnStyle(col), columnFrozenStyle(colIndex)]"
+          ).class,
+          columnTh(col).class,
+        ]"
+        :style="[
+          thPart().style,
+          columnStyle(col),
+          columnFrozenStyle(colIndex),
+          columnTh(col).style,
+        ]"
         :aria-sort="col.sortable ? sortAriaValue(col) : undefined"
         :data-column-field="String(col.field)"
         :data-dragging="draggingColumn === col.field || undefined"
@@ -60,8 +71,11 @@
         @keydown="onHeaderKeydown(col, $event)"
       >
         <div
-          class="ui-datatable-th-inner"
-          :class="{ 'ui-datatable-th-inner--draggable': isColumnReorderable(col) }"
+          :class="[
+            thInnerPart.class,
+            isColumnReorderable(col) && 'ui-datatable-th-inner--draggable',
+          ]"
+          :style="thInnerPart.style"
         >
           <span
             v-if="isColumnReorderable(col)"
@@ -88,7 +102,9 @@
             :aria-keyshortcuts="isColumnReorderable(col) ? MOVE_KEYS : undefined"
             @click="onToggleSort(col.field)"
           >
-            <span class="ui-datatable-th-label">{{ col.label ?? String(col.field) }}</span>
+            <span :class="thLabelPart.class" :style="thLabelPart.style">{{
+              col.label ?? String(col.field)
+            }}</span>
             <span
               :class="sortChevronPart.class"
               :style="sortChevronPart.style"
@@ -106,7 +122,9 @@
               </svg>
             </span>
           </button>
-          <span v-else class="ui-datatable-th-label">{{ col.label ?? String(col.field) }}</span>
+          <span v-else :class="thLabelPart.class" :style="thLabelPart.style">{{
+            col.label ?? String(col.field)
+          }}</span>
         </div>
         <span
           v-if="isColumnResizable(col)"
@@ -166,9 +184,13 @@ const props = defineProps<{
   consumeColumnClick: () => boolean
   /** scrollHeight layout: head and body are separate tables joined by ARIA roles. */
   split: boolean
+  /** Only some rows are drawn, so rows carry their `aria-rowindex`; the header is row 1. */
+  counted?: boolean
   ui?: Partial<{
     thead: UiPartValue
     th: UiPartValue
+    thInner: UiPartValue
+    thLabel: UiPartValue
     sortButton: UiPartValue
     sortChevron: UiPartValue
     grip: UiPartValue
@@ -185,6 +207,12 @@ function headerTabStop(col: RegisteredColumn<T>): boolean {
 
 const cx = useClassMerge()
 const theadPart = computed(() => resolveUiPart(cx, props.ui?.thead, 'ui-datatable-thead'))
+// A Column's own `ui.th`.
+function columnTh(col: RegisteredColumn<T>) {
+  return col.ui?.th === undefined
+    ? { class: undefined, style: undefined }
+    : resolveUiPart(cx, col.ui.th)
+}
 function thPart(...extra: (string | false | undefined)[]) {
   return resolveUiPart(cx, props.ui?.th, 'ui-datatable-th', ...extra)
 }
@@ -194,6 +222,8 @@ const sortButtonPart = computed(() =>
 const sortChevronPart = computed(() =>
   resolveUiPart(cx, props.ui?.sortChevron, 'ui-datatable-sort-chevron'),
 )
+const thInnerPart = computed(() => resolveUiPart(cx, props.ui?.thInner, 'ui-datatable-th-inner'))
+const thLabelPart = computed(() => resolveUiPart(cx, props.ui?.thLabel, 'ui-datatable-th-label'))
 const gripPart = computed(() => resolveUiPart(cx, props.ui?.grip, 'ui-datatable-th-grip'))
 const resizeHandlePart = computed(() =>
   resolveUiPart(cx, props.ui?.resizeHandle, 'ui-datatable-resize-handle'),

@@ -1,3 +1,4 @@
+import { smooth } from './smooth'
 import { easingOf, resolveTiming } from './timing'
 import { groupValues, toKeyframe, toKeyframes } from './values'
 import type { Sequence } from './values'
@@ -21,12 +22,14 @@ export function animatePseudo(
       easing: easingOf(el, group.timing?.easing) ?? base.easing,
       times: (group.timing as Sequence | undefined)?.times,
     })
-    return el.animate(frames ?? [{ ...toKeyframe(group.values), offset: way === 'in' ? 0 : 1 }], {
-      duration: own.duration,
-      easing: frames ? 'linear' : own.easing,
-      delay: group.delay * 1000,
-      fill: 'both',
-      pseudoElement,
-    })
+    return smooth(
+      el.animate(frames ?? [{ ...toKeyframe(group.values), offset: way === 'in' ? 0 : 1 }], {
+        duration: own.duration,
+        easing: frames ? 'linear' : own.easing,
+        delay: group.delay * 1000,
+        fill: 'both',
+        pseudoElement,
+      }),
+    )
   })
 }

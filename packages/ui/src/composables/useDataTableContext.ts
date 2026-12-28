@@ -1,5 +1,6 @@
 import { inject, provide } from 'vue'
 import type { Component, InjectionKey, Ref } from 'vue'
+import type { UiPartValue } from '../classes'
 
 export interface RegisteredColumn<T> {
   field: keyof T
@@ -16,6 +17,10 @@ export interface RegisteredColumn<T> {
   reorderable?: boolean
   /** The row's expand toggle starts this column's cells, in place of its own column. */
   expander?: boolean
+  /** This column's cells name their row (`role="rowheader"`). */
+  rowHeader?: boolean
+  /** Classes and styles for this column's header cell and body cells; `td` may read the row. */
+  ui?: { th?: UiPartValue; td?: UiPartValue | ((row: T) => UiPartValue) }
   cellSlot?: (p: { row: T; value: T[keyof T] }) => unknown
   headerSlot?: (p: { column: RegisteredColumn<T> }) => unknown
   /** Internal: what the table renders for `cellSlot`, safe under vaporInteropPlugin. */

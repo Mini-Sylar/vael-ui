@@ -17,7 +17,13 @@ import type {
 } from './useSortable'
 import { createSpring } from '../motion/useSpringValue'
 import type { SpringHandle } from '../motion/useSpringValue'
-import { contentOffset, findScrollParent, scrollIntoReach } from './sortableAutoScroll'
+import {
+  contentOffset,
+  findScrollParent,
+  sightAlong,
+  moveRow,
+  scrollIntoReach,
+} from './sortableAutoScroll'
 import type { Point } from './sortableSettle'
 import { prefersReducedMotion } from './dom'
 import { nearestSlot, slotAt, slotOffset, translateOf } from './sortableGrid'
@@ -42,7 +48,8 @@ export interface UseSortableGroupOptions {
    * `to.groupId`'s. `value` is the item's key from a Sortable, but its position from `v-draggable`.
    */
   onTransfer: (value: string | number, from: GroupDropPosition, to: GroupDropPosition) => void
-  /** Vetoes a cross-container move — e.g. a WIP limit on the target column. */
+  /** Vetoes a cross-container move — e.g. a WIP limit on the target column. Asked again whenever
+   * the target list or slot changes while dragging, and once more at the drop. */
   canDrop?: (details: GroupDropDetails) => boolean
   /** Async gate at drop time. Rejection reverts, same contract as `useSortable`'s own. */
   beforeDrop?: (details: GroupDropDetails) => boolean | Promise<boolean>
@@ -122,8 +129,9 @@ function captureTops(binding: GroupMemberBinding): Map<HTMLElement, Point> {
 }
 
 function focusHandle(el: HTMLElement) {
-  const handle = el.querySelector<HTMLElement>('button, [tabindex]') ?? el
-  handle.focus()
+  // The row itself when it's what you hold (`handle="item"`), not a button in its card.
+  const handle = el.tabIndex < 0 && el.querySelector<HTMLElement>('button, [tabindex]')
+  ;(handle || el).focus()
 }
 
 /**
@@ -147,6 +155,9 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
   let currentIndex = 0
   let ghostBands: { value: string | number; start: number; size: number }[] = []
   let ghostSprings = new Map<string | number, SpringHandle>()
+  // canDrop's verdict on the current list and slot, and which ones it was asked about.
+  let vetoed = false
+  let askedFor = ''
 
   function reducedMotion(): boolean {
     if (toValue(options.motion) === false) return true
@@ -219,11 +230,16 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
       insertionIndex,
       layout ? 1 : blockSize,
     )
-    for (const [value, shift] of shifts) {
+    const near = ghostSight(axis)
+    for (const [home, band] of ghostBands.entries()) {
+      const { value } = band
+      const shift = shifts.get(value) ?? 0
+      const still = instant || !near(band)
       let spring = ghostSprings.get(value)
+      // Out of sight and in place already: nothing to move.
+      if (!spring && !near(band) && shift === 0) continue
       let settling: ReturnType<typeof createSpring> | undefined
       if (!spring) {
-        const home = ghostBands.findIndex((band) => band.value === value)
         // Still settling from a moment ago (the pointer came straight back): it takes over from
         // there, so two springs never write the same row.
         const row = hostBinding.getElement(value)
@@ -239,9 +255,15 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
         })
         ghostSprings.set(value, spring)
       }
-      if (instant) spring.jump(shift)
-      else spring.set(shift, settling ? { velocity: settling.velocity } : undefined)
+      moveRow(spring, shift, still, settling?.velocity)
     }
+  }
+
+  /** Whether a frozen band is near enough to the window to be seen moving, wherever it scrolled. */
+  function ghostSight(axis: SortableAxis): (band: { start: number; size: number }) => boolean {
+    const scrolled = contentOffset(ghostScrollEl, axis) - ghostOffsetAtFreeze
+    const inSight = sightAlong(axis)
+    return ({ start, size }) => inSight(start - scrolled, start - scrolled + size)
   }
 
   /** Springs a foreign host's ghost gap closed. Springs are abandoned, not
@@ -250,11 +272,14 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
   function settleGhost() {
     const instant = reducedMotion()
     const host = currentHostId == null ? undefined : members.get(currentHostId)
-    for (const [value, spring] of ghostSprings) {
-      if (instant) spring.jump(0)
-      else spring.set(0)
-      const row = host?.getElement(value)
-      if (row && !instant) settlingGhosts.set(row, spring)
+    const near = ghostSight(host?.axis() ?? 'y')
+    for (const band of ghostBands) {
+      const spring = ghostSprings.get(band.value)
+      if (!spring) continue
+      const still = instant || !near(band)
+      moveRow(spring, 0, still)
+      const row = host?.getElement(band.value)
+      if (row && !still) settlingGhosts.set(row, spring)
     }
     ghostSprings = new Map()
     ghostBands = []
@@ -292,6 +317,9 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
       members.get(currentHostId)?.makeRoom(0)
     }
     currentHostId = newHostId
+    askedFor = ''
+    if (vetoed) members.get(originGroupId!)?.setValidDrop(true)
+    vetoed = false
     if (newHostId === originGroupId) {
       members.get(originGroupId!)?.onHostChange(true)
     } else {
@@ -313,6 +341,9 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
       members.get(currentHostId)?.onForeignHover(false)
       members.get(currentHostId)?.makeRoom(0)
     }
+    if (vetoed && originGroupId != null) members.get(originGroupId)?.setValidDrop(true)
+    vetoed = false
+    askedFor = ''
     originGroupId = null
     currentHostId = null
     currentIndex = 0
@@ -353,6 +384,32 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
     currentIndex = members.get(groupId)?.sourceSlot() ?? 0
   }
 
+  // Asks canDrop about the list and slot the drag is over, once per change: a refused list shows
+  // refused and opens no gap, and the dragged row shows blocked.
+  function judge(origin: GroupMemberBinding, host: GroupMemberBinding): boolean {
+    const value = origin.draggedValue()
+    const key = `${String(currentHostId)}\u0000${currentIndex}`
+    if (!options.canDrop || value == null || key === askedFor) return vetoed
+    askedFor = key
+    const refused = !options.canDrop({
+      value,
+      from: { groupId: originGroupId!, index: origin.sourceSlot() },
+      to: { groupId: currentHostId!, index: currentIndex },
+    })
+    if (refused === vetoed) return vetoed
+    vetoed = refused
+    host.onForeignHover(true, !refused)
+    origin.setValidDrop(!refused)
+    host.makeRoom(refused ? 0 : origin.draggedBlockSize())
+    return vetoed
+  }
+
+  // The gap opens at the slot, or nowhere on a refused list.
+  function showSlot(origin: GroupMemberBinding, host: GroupMemberBinding) {
+    const refused = judge(origin, host)
+    driveGhost(host, refused ? ghostBands.length : currentIndex, origin.draggedBlockSize())
+  }
+
   function __pointerMove(point: { x: number; y: number }) {
     if (originGroupId == null) return
     const hoveredId = resolveHoveredGroup(containerRects(), point)
@@ -381,7 +438,7 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
             ghostBands,
             along + contentOffset(ghostScrollEl, axis) - ghostOffsetAtFreeze,
           )
-    driveGhost(hostBinding, currentIndex, origin.draggedBlockSize())
+    showSlot(origin, hostBinding)
   }
 
   function __keyboardMove(direction: 1 | -1, kind: 'reorder' | 'transfer') {
@@ -397,7 +454,7 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
       currentIndex = hostBinding.rows().length
       if (nextHostId === originGroupId) origin.resumeOwnRows(currentIndex)
       else {
-        driveGhost(hostBinding, currentIndex, origin.draggedBlockSize())
+        showSlot(origin, hostBinding)
         positionPreviewAtGap(origin, hostBinding, currentIndex)
       }
       return
@@ -407,7 +464,7 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
     currentIndex = Math.min(Math.max(currentIndex + direction, 0), hostBinding.rows().length)
     if (currentHostId === originGroupId) origin.resumeOwnRows(currentIndex)
     else {
-      driveGhost(hostBinding, currentIndex, origin.draggedBlockSize())
+      showSlot(origin, hostBinding)
       positionPreviewAtGap(origin, hostBinding, currentIndex)
     }
   }
@@ -455,6 +512,10 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
     const previewRect = origin.previewRect()
     const departCapture = origin.beginDepart()
     const destBefore = captureTops(dest)
+    // A list whose values are positions (`v-draggable`) already has a row by this one: there, the
+    // row that lands is the one at the drop's index.
+    const taken = !!dest.getElement(value)
+    const destCount = dest.rows().length
     const destAxis = dest.axis()
     const keyboardSourced = sessionSource === 'keyboard'
     const destGhostVelocities = new Map<HTMLElement, number>()
@@ -486,7 +547,12 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
 
     origin.finishDepart(departCapture)
 
-    const destEl = dest.getElement(value)
+    const landed = !taken
+      ? value
+      : dest.rows().length > destCount
+        ? dest.rows()[to.index]?.value
+        : undefined
+    const destEl = landed === undefined ? null : dest.getElement(landed)
     // Measured after any scroll that shows the new slot, so the column's rows glide through it.
     if (destEl) scrollIntoReach(destEl, destAxis)
     const destAfter = captureTops(dest)
@@ -500,7 +566,7 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
     // The list it left closes up behind it instead of snapping to its new size.
     origin.makeRoom(leaving, true)
     origin.makeRoom(0)
-    if (copy && destEl) dest.landCopy(copy, destEl, value, velocity)
+    if (copy && destEl) dest.landCopy(copy, destEl, landed!, velocity)
     if (!copy && destEl && previewRect) {
       const after = destAfter.get(destEl)
       if (after) {
@@ -508,7 +574,7 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
         // to the slot glides.
         const delta = { x: previewRect.left - after.x, y: previewRect.top - after.y }
         if (Math.abs(delta.x) >= 0.5 || Math.abs(delta.y) >= 0.5)
-          dest.settle(destEl, value, delta, velocity, true)
+          dest.settle(destEl, landed!, delta, velocity, true)
         else destEl.style.translate = ''
       }
     }
@@ -522,6 +588,7 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
       const el = dest.getElement(row.value)
       if (el) destValueOf.set(el, row.value)
     }
+    const inSight = sightAlong(destAxis)
     for (const [el, before] of destBefore) {
       if (el === destEl) continue
       const rowValue = destValueOf.get(el)
@@ -529,6 +596,8 @@ export function useSortableGroup(options: UseSortableGroupOptions): SortableGrou
       if (rowValue == null || !after) continue
       const delta = { x: before.x - after.x, y: before.y - after.y }
       if (Math.abs(delta.x) < 0.5 && Math.abs(delta.y) < 0.5) continue
+      const [from, to] = [before[destAxis], after[destAxis]]
+      if (!inSight(Math.min(from, to), Math.max(from, to) + leaving)) continue
       const carried = destGhostVelocities.get(el) ?? 0
       dest.settle(
         el,

@@ -42,9 +42,14 @@ export function classifyInline(code: string): InlineKind {
 }
 
 const themes = { light: 'github-light', dark: 'github-dark' } as const
-// The themes' comment grey is under 4.5:1 on the code background: GitHub's current, readable greys.
+// These are under 4.5:1 on the code background: GitHub's current, readable ones in their place.
 const colorReplacements = {
-  'github-light': { '#6a737d': '#59636e' },
+  'github-light': {
+    '#6a737d': '#59636e',
+    '#d73a49': '#cf222e',
+    '#22863a': '#1a7f37',
+    '#e36209': '#bc4c00',
+  },
   'github-dark': { '#6a737d': '#9198a1' },
 }
 

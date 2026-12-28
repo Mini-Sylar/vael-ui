@@ -35,13 +35,14 @@
   .ui-command-palette-input::placeholder {
     color: var(--ui-text-muted);
   }
-  @media (hover: none) and (pointer: coarse) {
+  @media (pointer: coarse) {
     .ui-command-palette-input {
       font-size: max(var(--ui-touch-font-size), calc(var(--ui-font-size) * 0.9375));
     }
   }
 
   .ui-command-palette-list {
+    --ui-duration-indicator: var(--ui-duration-indicator-wide);
     position: relative;
     isolation: isolate;
     flex: 1 1 auto;
@@ -59,6 +60,10 @@
   /* While the list eases to a new height: no scrollbar, and its bottom edge is soft, so rows at the
      moving edge fade into it instead of being cut mid-glyph. The edge eases away once it settles. */
   .ui-command-palette-list[data-resizing] {
+    scrollbar-width: none;
+  }
+  /* Only a list that fits hides its overflow; one that scrolls keeps its scroll fade as it moves. */
+  .ui-command-palette-list[data-resizing='fit'] {
     overflow-y: hidden;
   }
   .ui-command-palette-list[data-resizing='fit'],
@@ -79,12 +84,19 @@
     max-block-size: none;
   }
   .ui-command-palette-loading {
-    display: grid;
-    place-items: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
   }
-  .ui-command-palette-list:has(.ui-command-palette-empty) {
-    display: grid;
-    place-items: center;
+  /* Only the message is centred: it's still here for a moment when rows come back. */
+  .ui-command-palette-list:has(
+      > .ui-command-palette-empty:not(.ui-command-palette-row-leave-active)
+    ):not(:has(> [role='option']:not(.ui-command-palette-row-leave-active))) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
   }
 
   .ui-command-palette-group-label {
@@ -92,12 +104,18 @@
     inset-block-start: 0;
     z-index: 1;
     padding: 0.5rem 0.75rem 0.375rem;
-    background: var(--ui-surface);
     color: var(--ui-text-muted);
     font-size: calc(var(--ui-font-size) * 0.6875);
     font-weight: 600;
     letter-spacing: 0.02em;
     text-transform: uppercase;
+  }
+
+  /* Clear, so the highlight shows as it glides across; filled where rows pass under it, and on a
+     heading at the very top, which has no row above to glide from. */
+  .ui-command-palette-indicator + .ui-command-palette-group-label,
+  .ui-command-palette-group-label[data-stuck] {
+    background: var(--ui-surface);
   }
 
   .ui-command-palette-item {
@@ -188,6 +206,10 @@
   }
 
   /* Pressed, it shrinks; this keeps its full box clickable so a press at the edge still lands. */
+  .ui-command-palette-item:active {
+    /* What reaches past it below is nothing to scroll to: a list showed a scrollbar on each press. */
+    contain: layout;
+  }
   .ui-command-palette-item {
     position: relative;
   }

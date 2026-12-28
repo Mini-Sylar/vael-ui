@@ -1,6 +1,7 @@
 import '../src/style.css'
 import { userEvent } from 'vitest/browser'
 import { expect, test, vi } from 'vitest'
+import { h, nextTick, shallowRef } from 'vue'
 import { render } from 'vitest-browser-vue'
 import type { RenderResult } from 'vitest-browser-vue'
 import SliderFixture from './fixtures/SliderFixture.vue'
@@ -203,6 +204,60 @@ test('aria-label, aria-labelledby and aria-describedby name the thumb, not the w
   await expect.element(screen.getByRole('slider', { name: 'Balance' })).toBeInTheDocument()
 })
 
+test('range thumbs that meet come apart again, whichever one is pressed', async () => {
+  const values = shallowRef<[number, number]>([100, 100])
+  const screen = await render({
+    render: () =>
+      h(Slider, {
+        'data-testid': 'met',
+        modelValue: values.value,
+        'onUpdate:modelValue': (next: number | [number, number]) =>
+          (values.value = next as [number, number]),
+      }),
+  })
+  const rect = trackRect(screen, 'met')
+  const at = (share: number) => rect.left + rect.width * share
+
+  // At the top the second thumb lies over the first.
+  pointerdown(thumbEl(screen, 'met', 1), at(1))
+  pointermove(at(0.6))
+  pointermove(at(0.4))
+  pointerup(at(0.4))
+  expect(values.value).toEqual([40, 100])
+
+  values.value = [0, 0]
+  await nextTick()
+  pointerdown(thumbEl(screen, 'met', 0), at(0))
+  pointermove(at(0.3))
+  pointerup(at(0.3))
+  expect(values.value).toEqual([0, 30])
+
+  // Held off its middle and pulled the other way, the pointer's side of them says nothing.
+  for (const [from, to, expected] of [
+    [0.88, 0.97, [90, 97]],
+    [0.92, 0.6, [60, 90]],
+  ] as const) {
+    for (const index of [0, 1]) {
+      values.value = [90, 90]
+      await nextTick()
+      pointerdown(thumbEl(screen, 'met', index), at(from))
+      expect(values.value).toEqual([90, 90])
+      pointermove(at(from + (to - from) / 2))
+      pointermove(at(to))
+      pointerup(at(to))
+      expect(values.value).toEqual(expected)
+    }
+  }
+
+  // A press on the track beside them moves the one on that side.
+  values.value = [50, 50]
+  await nextTick()
+  const track = screen.container.querySelector('.ui-slider-track')!
+  pointerdown(track, at(0.8))
+  pointerup(at(0.8))
+  expect(values.value).toEqual([50, 80])
+})
+
 test('each range thumb gets its own name from the slider label', async () => {
   const screen = await render({
     components: { Slider, Field },
@@ -248,10 +303,13 @@ test('a jump glides: a value from outside, a key, a press on the track; a drag f
   const shown = () => Number(getComputedStyle(root).getPropertyValue('--ui-slider-p0'))
   const partway = async () => {
     await nextTick()
-    await new Promise(requestAnimationFrame)
-    await new Promise(requestAnimationFrame)
-    const now = shown()
-    return now > 0.02 && now < 0.98
+    // Safari's first frames of a transition can still show its start.
+    for (let frame = 0; frame < 12; frame++) {
+      await new Promise(requestAnimationFrame)
+      const now = shown()
+      if (now > 0.02 && now < 0.98) return true
+    }
+    return false
   }
   // Styled once at its first value, as on any page, so there's somewhere to glide from.
   expect(shown()).toBe(0)

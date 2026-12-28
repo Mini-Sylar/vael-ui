@@ -20,21 +20,6 @@
 
 <script lang="ts">
 import { useModelProp } from '../../composables/useModelProp'
-import type { InjectionKey } from 'vue'
-
-export interface RadioGroupContext {
-  /** Shared native `name` every Radio's input binds to. */
-  name: () => string
-  /** The `form` attribute set on the group, for each Radio's input. */
-  form?: () => string | undefined
-  isChecked: (value: string | number) => boolean
-  select: (value: string | number) => void
-  disabled: () => boolean
-  invalid?: () => boolean
-}
-
-/** Injection key for RadioGroup context. */
-export const radioGroupKey: InjectionKey<RadioGroupContext> = Symbol('ui-radio-group')
 
 /** What RadioGroup's `v-model` can be bound to: a Radio's value, or unset. */
 export type RadioGroupModelValue = string | number | null | undefined
@@ -42,6 +27,7 @@ export type RadioGroupModelValue = string | number | null | undefined
 
 <!-- Compound component: owns model and shared name; native radios give APG roving arrows for free; orientation is layout-only -->
 <script setup lang="ts" generic="M extends RadioGroupModelValue = string | number | null">
+import { radioGroupKey, type RadioGroupContext } from './radioGroupTypes'
 import type { FormControlAttrs } from '../../attrs'
 import './RadioGroup.css'
 import '../shared/tokens.css'
@@ -49,6 +35,7 @@ import '../../motion/timing.css'
 import { computed, nextTick, provide, useAttrs, useId, useTemplateRef } from 'vue'
 import { omitAttrs, useFocusEvents } from '../../composables/forwardedListeners'
 import { useFieldControl } from '../../composables/useFieldControl'
+import { endFieldScope } from '../../composables/fieldContext'
 import { useFormReset } from '../../composables/useFormReset'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
@@ -107,6 +94,8 @@ defineSlots<{
 }>()
 
 const fieldControl = useFieldControl({ filled: () => modelValue.value != null })
+// The group takes the Field's label; a Switch or field among its options doesn't.
+endFieldScope()
 const isInvalid = computed(() => fieldControl.invalid())
 
 const generatedName = useId()

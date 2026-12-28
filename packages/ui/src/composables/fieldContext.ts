@@ -1,3 +1,4 @@
+import { inject, provide } from 'vue'
 import type { InjectionKey } from 'vue'
 
 export interface FieldContext {
@@ -19,3 +20,8 @@ export interface FieldContext {
 
 /** Injection key for advanced consumers to provide/inject field-shaped context. */
 export const fieldKey: InjectionKey<FieldContext> = Symbol('ui-field')
+
+/** Inside a Field, the parts below (a filter, a slider) don't take its label, id or state. */
+export function endFieldScope(): void {
+  if (inject(fieldKey, undefined)) provide(fieldKey, undefined as unknown as FieldContext)
+}

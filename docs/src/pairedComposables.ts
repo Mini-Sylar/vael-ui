@@ -248,6 +248,60 @@ const { activeIndex, activeId, onKeydown, point, optionId } = useListbox({
     </li>
   </ul>
 </template>`,
+      sections: [
+        {
+          id: 'text-field',
+          title: 'A text field in charge',
+          text: "When focus is in a text field, such as a search box or an editor's mention list, the field needs Home, End and the letters for typing. Pass `onKeydown` only the keys the list takes, as `<Combobox>` does. Set the first match active each time the matches change, so Enter picks what's on top.",
+          code: `<script setup lang="ts">
+import { computed, shallowRef, useId, watch } from 'vue'
+import { Input, useListbox } from 'vael-ui'
+
+const people = ['Alex Morgan', 'Sam Taylor', 'Jordan Lee']
+const query = shallowRef('')
+const matches = computed(() =>
+  people.filter((name) => name.toLowerCase().includes(query.value.toLowerCase())),
+)
+const listboxId = useId()
+const { activeIndex, activeId, onKeydown, setActive, point, optionId } = useListbox({
+  items: matches,
+  getLabel: (name) => name,
+  onSelect: (name) => (query.value = name),
+  listboxId,
+})
+watch(matches, () => setActive(0))
+
+const listKeys = new Set(['ArrowDown', 'ArrowUp', 'Enter'])
+function onFieldKeydown(event: KeyboardEvent) {
+  if (listKeys.has(event.key)) onKeydown(event)
+}
+</script>
+
+<template>
+  <Input
+    v-model="query"
+    aria-label="Assignee"
+    role="combobox"
+    aria-expanded="true"
+    :aria-controls="listboxId"
+    :aria-activedescendant="activeId"
+    @keydown="onFieldKeydown"
+  />
+  <ul :id="listboxId" role="listbox">
+    <li
+      v-for="(name, index) in matches"
+      :id="optionId(index)"
+      :key="name"
+      role="option"
+      :aria-selected="index === activeIndex"
+      @pointermove="point(index)"
+    >
+      {{ name }}
+    </li>
+  </ul>
+</template>`,
+        },
+      ],
       params: [
         {
           name: 'items',
@@ -514,9 +568,9 @@ const { positionerStyle, transformOrigin } = useTooltip(open, {
         },
         {
           name: 'triggerEl',
-          type: 'Ref<HTMLElement | null>',
+          type: 'Ref<HTMLElement | VirtualElement | null>',
           description:
-            'The element the tooltip describes and anchors to. Removing it from the page closes the tooltip.',
+            'The element the tooltip describes and anchors to. Removing it from the page closes the tooltip. A rect (`VirtualElement`) has no hover or focus, so set `open` yourself.',
         },
         {
           name: 'positionerEl',
@@ -646,46 +700,6 @@ const { positionerStyle, transformOrigin } = useTooltip(open, {
         },
       ],
     },
-    {
-      name: 'useTooltipCore',
-      installNames: ['useTooltipCore'],
-      description:
-        '`useTooltip` without its trigger hover, focus and press listeners, so one tooltip can serve many triggers through event delegation. `<TooltipHost>` and `v-tooltip` run on it. It takes the same options and returns the same values as `useTooltip`, including the functions below, which `useTooltip` binds on the trigger for you. You call them from your own event listeners and swap `triggerEl` as the pointer moves between targets. It still binds touch long-press, Escape and positioner hover.',
-      params: [
-        {
-          name: 'open / options',
-          type: 'Ref<boolean>, UseTooltipOptions',
-          description:
-            'The same as in `useTooltip`. `triggerEl` can change while open: call `beginTravel()` first, and the tooltip glides to the new trigger.',
-        },
-      ],
-      returns: [
-        {
-          name: 'pointerEnter / pointerLeave',
-          type: '(event?: PointerEvent) => void',
-          description:
-            "Open and close for the current trigger's pointer enter and leave. Enter opens after `openDelay`, or at once when warm, and ignores touch. Leave closes after `closeDelay`.",
-        },
-        {
-          name: 'focusEnter / focusLeave',
-          type: '(event?: Event) => void',
-          description:
-            "Open and close on focus in and out. Focus opens only when the trigger matches `:focus-visible`, so a mouse click doesn't open it. Losing focus closes it.",
-        },
-        {
-          name: 'press',
-          type: '(event?: Event) => void',
-          description:
-            'Closes the tooltip on pointer down and keeps it closed until the pointer leaves.',
-        },
-        {
-          name: 'beginTravel',
-          type: '() => void',
-          description:
-            'Records where the visible tooltip is, before you swap `triggerEl`, so the next position glides from there. Glides longer than 320 px, or under reduced motion, jump instead.',
-        },
-      ],
-    },
   ],
 
   Popover: [
@@ -731,6 +745,12 @@ const { positionerStyle, close } = usePopover(open, {
           type: 'Ref<HTMLElement | null>',
           description:
             'The anchor. Pointer down on it never counts as outside, so your own click toggle works. If focus was in the panel when it closes, focus goes back to the element that had it before opening, or to the trigger.',
+        },
+        {
+          name: 'referenceEl',
+          type: 'Ref<HTMLElement | VirtualElement | null>',
+          description:
+            "What the panel is placed against when it isn't the trigger, such as the caret in a text field.",
         },
         {
           name: 'positionerEl',
@@ -796,10 +816,16 @@ const { positionerStyle, close } = usePopover(open, {
             'The region this popover belongs to, for Escape ownership in the layer stack. Omit it for a page-level popover.',
         },
         {
-          name: 'tabIntoPanel',
-          type: 'boolean',
+          name: 'closeOnHistoryBack',
+          type: 'MaybeRefOrGetter<boolean>',
           description:
-            'Tab from the trigger moves into the panel, and Tab past either end closes it and continues from the trigger. Turn it on for panels that take focus. Leave it off when focus stays on the trigger, as in a combobox. Not reactive.',
+            'Closes the panel on the back button or back gesture instead of leaving the page. Default `false`.',
+        },
+        {
+          name: 'tabIntoPanel',
+          type: 'MaybeRefOrGetter<boolean>',
+          description:
+            'Tab from the trigger moves into the panel, and Tab past either end closes it and continues from the trigger. Turn it on for panels that take focus. Leave it off when focus stays on the trigger, as in a combobox.',
         },
       ],
       returns: [
@@ -904,6 +930,12 @@ const { close, requestClose } = useDialog(open, { panelEl, wrapperEl })
             'The outermost teleported node, holding the overlay and the panel. The layer stack and `inert` treat it as the dialog, so the overlay stays clickable. Falls back to `panelEl`.',
         },
         {
+          name: 'overlayEl',
+          type: 'Ref<HTMLElement | null>',
+          description:
+            "The backdrop. The browser's theme colour darkens to match it while the dialog is open.",
+        },
+        {
           name: 'container',
           type: 'MaybeRefOrGetter<HTMLElement | string | null>',
           description:
@@ -934,9 +966,9 @@ const { close, requestClose } = useDialog(open, { panelEl, wrapperEl })
         },
         {
           name: 'initialFocus',
-          type: '() => HTMLElement | null | undefined',
+          type: '(panel: HTMLElement) => HTMLElement | null | undefined',
           description:
-            "The element to focus on open. Return nothing to fall back to an `[autofocus]` element, then the panel's first focusable element (Dialog tries its body and footer before its header buttons), then the panel.",
+            "The element to focus on open, given the panel: `(panel) => panel` focuses the panel itself. Return nothing to fall back to an `[autofocus]` element, then the panel's first focusable element (Dialog tries its body and footer before its header buttons), then the panel.",
         },
         {
           name: 'modal',
@@ -1016,9 +1048,9 @@ const { close, requestClose } = useDialog(open, { panelEl, wrapperEl })
   DataTable: [
     {
       name: 'useDataTableContext',
-      installNames: ['useDataTableContext', 'provideDataTableContext'],
+      installNames: ['useDataTableContext'],
       description:
-        "Reaches the nearest `<DataTable>`'s sort and selection state from a component rendered inside it, such as a custom cell. A slot function can't call a composable, so put the call in a small component and render that from a `<Column>`'s `#cell` or `#header` slot. `<DataTable>` provides the context with `provideDataTableContext()`, and `<Column>` registers itself through it. `useDataTableContext()` throws outside a DataTable.",
+        "Reaches the nearest `<DataTable>`'s sort and selection state from a component rendered inside it, such as a custom cell. A slot function can't call a composable, so put the call in a small component and render that from a `<Column>`'s `#cell` or `#header` slot. It throws outside a DataTable.",
       exampleCode: `<!-- StarCell.vue -->
 <script setup lang="ts">
 import { useDataTableContext } from 'vael-ui'
@@ -1041,14 +1073,7 @@ const table = useDataTableContext<Person>()
     <template #cell="{ row }"><StarCell :row="row" /></template>
   </Column>
 </DataTable>`,
-      params: [
-        {
-          name: 'provideDataTableContext(ctx)',
-          type: '(ctx: DataTableContext<T>) => void',
-          description:
-            'Provides the context; `<DataTable>` calls it in its setup. Call it yourself only to render a cell component outside a table, such as in a test or a story, with a stub context.',
-        },
-      ],
+      params: [],
       returns: [
         {
           name: 'sort',
@@ -1238,7 +1263,7 @@ const { rootStyle, onTrackPointerdown, onThumbPointerdown, onThumbKeydown } = us
   Knob: [
     {
       name: 'useKnob',
-      installNames: ['useKnob', 'KNOB_SWEEP_START_DEG', 'KNOB_SWEEP_DEG', 'KNOB_SWEEP_END_DEG'],
+      installNames: ['useKnob'],
       description:
         "The headless engine behind `<Knob>`: a value on a 270° sweep, from −135° to +135° with the gap at the bottom. Dragging reads the pointer's angle around the dial's center, so the value follows your finger around the circle instead of a straight-line distance. The arrow keys step, Page Up and Page Down jump 10 steps, and Home and End go to the bounds. It renders nothing: bind `rootStyle` on your root and draw the dial from `--ui-knob-angle` and `--ui-knob-fraction`. The `KNOB_SWEEP_*` constants give the arc in degrees, for drawing a track that matches.",
       exampleCode: `<script setup lang="ts">
@@ -1343,7 +1368,7 @@ const { rootStyle, onDialPointerdown, onDialKeydown } = useKnob(volume, {
   Dial: [
     {
       name: 'useDial',
-      installNames: ['useDial', 'DIAL_DEFAULT_DEGREES_PER_STEP'],
+      installNames: ['useDial'],
       description:
         "The headless engine behind `<Dial>`: a value you turn like a jog wheel, with no fixed sweep. Each `degreesPerStep` of rotation (15° by default, a mouse wheel's detent) is one `step`. Leave `min` and `max` unset for a value that keeps counting in either direction, or set either one to clamp that end. The dial's own rotation keeps following the pointer even when the value stops at a bound, so it never stalls under your finger. It renders nothing: bind `rootStyle` and draw from `--ui-dial-rotation` and, when both bounds are set, `--ui-dial-fraction`.",
       exampleCode: `<script setup lang="ts">
@@ -1406,8 +1431,7 @@ const { rootStyle, onDialPointerdown, onDialKeydown } = useDial(zoom, {
         {
           name: 'degreesPerStep',
           type: 'MaybeRefOrGetter<number | undefined>',
-          description:
-            'The rotation per step. Lower turns faster. Default `DIAL_DEFAULT_DEGREES_PER_STEP` (15).',
+          description: 'The rotation per step. Lower turns faster. Default `15`.',
         },
         {
           name: 'disabled',
@@ -1571,7 +1595,7 @@ const bar = useResizable(size, {
         },
         {
           name: 'offset',
-          type: 'Ref<number>',
+          type: 'Ref<number> | (() => Ref<number> | undefined)',
           description:
             "Where it starts, for a span such as a timeline bar. An `edge: 'start'` handle then moves the start and the size together, so the far end stays put, and `onMovePointerdown` moves the whole span. One instance makes a bar: each end's handle names its edge, `onHandlePointerdown(event, 'start')` and `onHandlePointerdown(event, 'end')`. A handle pulled past `min` flips the span over its other end.",
         },
@@ -1604,8 +1628,20 @@ const bar = useResizable(size, {
           description:
             'Fires once per settled interaction: on pointer release, or after each key press. Save the size here instead of on every drag frame.',
         },
+        {
+          name: 'valueText',
+          type: '(size: number) => string',
+          description:
+            "What a screen reader says for the size, as the handle's `aria-valuetext`: `(px) => px / 28 + ' days'`.",
+        },
       ],
       returns: [
+        {
+          name: 'handleAttrs',
+          type: "(edge?: 'start' | 'end') => ResizableHandleAttrs",
+          description:
+            'The handle\'s separator role and its values, from `min`, `max` and the size: `v-bind="handleAttrs()"`. Add your own `aria-label`. A pair of sizes doesn\'t return it.',
+        },
         {
           name: 'onMovePointerdown',
           type: '(event: PointerEvent) => void',
@@ -1754,7 +1790,7 @@ const { setItemEl, onPointerDown, onPointerMove, onPointerLeave } = useDock(
         },
         {
           name: 'onPointerLeave',
-          type: '() => void',
+          type: '(event?: PointerEvent) => void',
           description:
             'Bind it on the root `pointerleave`, `pointerup` and `pointercancel`. Items ease back to rest.',
         },
@@ -1775,37 +1811,6 @@ const { setItemEl, onPointerDown, onPointerMove, onPointerLeave } = useDock(
           type: '() => void',
           description:
             'Measures the resting item centers again. It already runs on mount, on root resize and when `itemCount` changes. Call it after a layout change none of those catch, such as a font swap.',
-        },
-      ],
-    },
-    {
-      name: 'dockItemSizes',
-      installNames: ['dockFalloff', 'dockItemSize', 'dockItemSizes'],
-      description:
-        'The pure, DOM-free size math `useDock` runs on every pointer move. Use them to drive your own magnification, or to preview the curve in a test or a chart. Distances are in px along the dock.',
-      exampleCode: `import { dockItemSizes } from 'vael-ui'
-
-// Four items 56 px apart, pointer over the second one.
-dockItemSizes(56, [0, 56, 112, 168], { baseSize: 48, maxSize: 76, range: 168 })`,
-      params: [],
-      returns: [
-        {
-          name: 'dockFalloff(distance, range)',
-          type: 'number',
-          description:
-            'Returns a raised cosine from `1` at distance 0 to `0` at `range` and beyond. The sign of `distance` is ignored. Returns `0` when `range` is 0 or less.',
-        },
-        {
-          name: 'dockItemSize(distance, options)',
-          type: 'number',
-          description:
-            'Returns the item size in px at `distance` from the pointer: `baseSize` plus `maxSize - baseSize` times the falloff. `options` is `{ baseSize, maxSize, range }`.',
-        },
-        {
-          name: 'dockItemSizes(pointerPosition, centers, options)',
-          type: 'number[]',
-          description:
-            "Returns every item's size at once, from the pointer position and each item's resting center along the same axis.",
         },
       ],
     },
@@ -1927,49 +1932,6 @@ const { offset, onContentPointerdown, onContentClick } = useSwipeReveal(open, {
           type: 'Ref<boolean>',
           description:
             '`true` once a press passes the 8 px drag threshold, until release. A plain tap never sets it.',
-        },
-      ],
-    },
-    {
-      name: 'resolveSwipeCommit',
-      installNames: ['resolveSwipeCommit'],
-      description:
-        'Decides whether a released row opens or closes, as `useSwipeReveal` does. A flick faster than 0.11 px/ms opens when it was moving toward open as it was let go, and closes when it was moving away. A slower drag opens when more than half the panel shows. Use it to give a gesture of your own the same feel.',
-      exampleCode: `import { resolveSwipeCommit } from 'vael-ui'
-
-// A panel of your own, released after a drag. \`speed\` is the release speed in px/ms, never negative.
-function shouldOpen(speed: number, towardOpen: boolean, shown: number, width: number): boolean {
-  return resolveSwipeCommit({ velocity: speed, towardOpen, openFraction: shown / width })
-}
-
-shouldOpen(0.3, true, 20, 100) // true: a quick flick toward open opens it
-shouldOpen(0.3, false, 80, 100) // false: a quick flick toward closed closes it
-shouldOpen(0.05, true, 40, 100) // false: a slow drag opens only past the halfway point
-shouldOpen(0.05, false, 60, 100) // true: a slow drag past halfway stays open`,
-      params: [
-        {
-          name: 'velocity',
-          type: 'number',
-          description:
-            'The release speed in px/ms, never negative. `useSwipeReveal` passes the speed over the last 100 ms of the drag, so a slow drag that ends in a flick counts as a flick.',
-        },
-        {
-          name: 'towardOpen',
-          type: 'boolean',
-          description: 'Whether it was moving toward open when let go.',
-        },
-        {
-          name: 'openFraction',
-          type: 'number',
-          description:
-            'How far open the panel is at release, as a fraction of its width. It can go below 0 or above 1 while rubber-banding.',
-        },
-      ],
-      returns: [
-        {
-          name: 'return',
-          type: 'boolean',
-          description: '`true` to settle open, `false` to settle closed.',
         },
       ],
     },
@@ -2117,9 +2079,9 @@ const { activeSnap, isDragging } = useSheetDrag(open, {
         },
         {
           name: 'setReceded',
-          type: '(receded: boolean) => void',
+          type: '(receded: boolean | number, timing?: SheetTiming | null) => void',
           description:
-            'Scales the panel down and shifts it up 16 px from its current snap point while another sheet stacks on top. `<BottomSheet>` calls it on the parent sheet when a nested one opens.',
+            'Scales the panel down and shifts it up 16 px from its current snap point while another sheet stacks on top. Pass a number for how many sheets are over it, a fraction while one is dragged. `timing` matches the sheet above; `null` moves it at once. `<BottomSheet>` calls it on the parent sheet when a nested one opens.',
         },
       ],
     },
@@ -2159,9 +2121,9 @@ const { state, pullDistance } = usePullToRefresh({
         },
         {
           name: 'onRefresh',
-          type: '() => Promise<void> | void',
+          type: '() => boolean | void | Promise<boolean | void>',
           description:
-            'Runs the refresh, while `state` is `loading`. A rejection still settles back to `idle` and the error is dropped, so handle it inside. Required.',
+            'Runs the refresh, while `state` is `loading`. Return `false`, or a promise of it, to go back to `idle` without `done`. A rejection does the same and the error is dropped, so handle it inside. Required.',
         },
         {
           name: 'threshold',

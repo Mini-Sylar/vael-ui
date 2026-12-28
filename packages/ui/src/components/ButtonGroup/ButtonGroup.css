@@ -17,45 +17,61 @@
     flex-wrap: wrap;
     gap: 0.5rem;
   }
-  .ui-button-group--attached:not(.ui-button-group--vertical) > .ui-button:not(:first-child),
+  /* First and last pass over v-hover-indicator's highlight and an item on its way out. */
   .ui-button-group--attached:not(.ui-button-group--vertical)
-    > :not(.ui-button, .ui-split-button):not(:first-child)
+    > .ui-button:not(:nth-child(1 of :where(:not(.ui-indicator, [data-leaving])))),
+  .ui-button-group--attached:not(.ui-button-group--vertical)
+    > :not(.ui-button, .ui-split-button):not(
+      :nth-child(1 of :where(:not(.ui-indicator, [data-leaving])))
+    )
     > .ui-button,
   .ui-button-group--attached:not(.ui-button-group--vertical)
-    > .ui-split-button:not(:first-child)
+    > .ui-split-button:not(:nth-child(1 of :where(:not(.ui-indicator, [data-leaving]))))
     > .ui-split-button-main {
     margin-inline-start: -1px;
     border-start-start-radius: 0;
     border-end-start-radius: 0;
   }
-  .ui-button-group--attached:not(.ui-button-group--vertical) > .ui-button:not(:last-child),
   .ui-button-group--attached:not(.ui-button-group--vertical)
-    > :not(.ui-button, .ui-split-button):not(:last-child)
+    > .ui-button:not(:nth-last-child(1 of :where(:not(.ui-indicator, [data-leaving])))),
+  .ui-button-group--attached:not(.ui-button-group--vertical)
+    > :not(.ui-button, .ui-split-button):not(
+      :nth-last-child(1 of :where(:not(.ui-indicator, [data-leaving])))
+    )
     > .ui-button,
   .ui-button-group--attached:not(.ui-button-group--vertical)
-    > .ui-split-button:not(:last-child)
+    > .ui-split-button:not(:nth-last-child(1 of :where(:not(.ui-indicator, [data-leaving]))))
     .ui-split-button-trigger {
     border-start-end-radius: 0;
     border-end-end-radius: 0;
   }
   /* Grows by the next segment's 1px overlap to keep a 24px target (WCAG 2.5.8). */
-  .ui-button-group--attached:not(.ui-button-group--vertical) > .ui-button:not(:last-child),
   .ui-button-group--attached:not(.ui-button-group--vertical)
-    > :not(.ui-button, .ui-split-button):not(:last-child)
+    > .ui-button:not(:nth-last-child(1 of :where(:not(.ui-indicator, [data-leaving])))),
+  .ui-button-group--attached:not(.ui-button-group--vertical)
+    > :not(.ui-button, .ui-split-button):not(
+      :nth-last-child(1 of :where(:not(.ui-indicator, [data-leaving])))
+    )
     > .ui-button {
     min-inline-size: calc(24px + 1px);
   }
-  .ui-button-group--attached.ui-button-group--vertical > .ui-button:not(:first-child),
   .ui-button-group--attached.ui-button-group--vertical
-    > :not(.ui-button, .ui-split-button):not(:first-child)
+    > .ui-button:not(:nth-child(1 of :where(:not(.ui-indicator, [data-leaving])))),
+  .ui-button-group--attached.ui-button-group--vertical
+    > :not(.ui-button, .ui-split-button):not(
+      :nth-child(1 of :where(:not(.ui-indicator, [data-leaving])))
+    )
     > .ui-button {
     margin-block-start: -1px;
     border-start-start-radius: 0;
     border-start-end-radius: 0;
   }
-  .ui-button-group--attached.ui-button-group--vertical > .ui-button:not(:last-child),
   .ui-button-group--attached.ui-button-group--vertical
-    > :not(.ui-button, .ui-split-button):not(:last-child)
+    > .ui-button:not(:nth-last-child(1 of :where(:not(.ui-indicator, [data-leaving])))),
+  .ui-button-group--attached.ui-button-group--vertical
+    > :not(.ui-button, .ui-split-button):not(
+      :nth-last-child(1 of :where(:not(.ui-indicator, [data-leaving])))
+    )
     > .ui-button {
     border-end-start-radius: 0;
     border-end-end-radius: 0;

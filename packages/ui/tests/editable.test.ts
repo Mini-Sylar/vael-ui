@@ -6,6 +6,7 @@ import { h, nextTick, ref, shallowRef } from 'vue'
 import Editable from '../src/components/Editable/Editable.vue'
 import DatePicker from '../src/components/DatePicker/DatePicker.vue'
 import Dialog from '../src/components/Dialog/Dialog.vue'
+import { tab } from './utils/keys'
 
 const preview = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('.ui-editable-preview')
 const input = (root: HTMLElement) => root.querySelector<HTMLInputElement>('.ui-editable input')
@@ -152,10 +153,10 @@ test('#edit swaps in any control: a textarea keeps Enter, Cmd+Enter saves, Tab t
   await userEvent.keyboard('{Enter}two')
   expect(onSubmit).not.toHaveBeenCalled()
   expect(note.value).toBe('one\ntwo')
-  await userEvent.tab()
+  await tab()
   expect(document.activeElement).toBe(screen.container.querySelector('.cancel'))
   expect(onSubmit).not.toHaveBeenCalled()
-  await userEvent.tab({ shift: true })
+  await tab({ shift: true })
   await userEvent.keyboard('{Meta>}{Enter}{/Meta}')
   expect(onSubmit).toHaveBeenCalledWith('one\ntwo')
 })
@@ -335,4 +336,17 @@ test('a custom #edit control with a button before its field opens with the field
   await screen.getByRole('button', { name: 'Mobile App' }).click()
   await vi.waitFor(() => expect(document.activeElement?.classList.contains('own-field')).toBe(true))
   expect((document.activeElement as HTMLInputElement).selectionEnd).toBe('Mobile App'.length)
+})
+
+test('the field fits a place narrower than an input', async () => {
+  const screen = await render({
+    setup: () => () =>
+      h('div', { style: { width: '90px', position: 'relative' } }, [
+        h(Editable, { modelValue: 'House keys, spare set', editing: true }),
+      ]),
+  })
+  const place = screen.container.firstElementChild!
+  const field = screen.container.querySelector('.ui-input')!
+  expect(field.getBoundingClientRect().width).toBeLessThanOrEqual(90)
+  expect(place.scrollWidth).toBe(90)
 })

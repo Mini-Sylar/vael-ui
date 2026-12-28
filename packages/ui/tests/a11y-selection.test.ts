@@ -9,6 +9,7 @@ import Tree from '../src/components/Tree/Tree.vue'
 import TreeSelect from '../src/components/TreeSelect/TreeSelect.vue'
 import Field from '../src/components/Field/Field.vue'
 import ConfigProvider from '../src/components/ConfigProvider/ConfigProvider.vue'
+import { tab } from './utils/keys'
 
 beforeEach(() => {
   for (const el of document.querySelectorAll('.ui-select-positioner, .ui-menu-positioner'))
@@ -124,8 +125,12 @@ test('Select with filter: the search box is the combobox while the panel is open
   })
   const trigger = screen.getByRole('combobox', { name: 'Fruit' })
   await trigger.click()
-  const search = document.querySelector<HTMLInputElement>('.ui-select-filter input')!
-  await vi.waitFor(() => expect(document.activeElement).toBe(search))
+  // The panel's code loads after the first render.
+  const search = await vi.waitFor(() => {
+    const input = document.querySelector<HTMLInputElement>('.ui-select-filter input')!
+    expect(document.activeElement).toBe(input)
+    return input
+  })
   const listbox = document.querySelector('[role="listbox"]')!
   expect(search.getAttribute('role')).toBe('combobox')
   expect(search.getAttribute('aria-expanded')).toBe('true')
@@ -158,7 +163,7 @@ test.each([
   const trigger = screen.container.querySelector<HTMLElement>(selector)!
   trigger.focus()
   // The clear button is the next tab stop, outside the trigger.
-  await userEvent.tab()
+  await tab()
   const clear = document.activeElement as HTMLElement
   expect(clear.tagName).toBe('BUTTON')
   expect(trigger.contains(clear)).toBe(false)

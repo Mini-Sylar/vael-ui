@@ -123,7 +123,7 @@ test('a vertical mouse wheel over a horizontal wheel is left to the page', async
   const across = new WheelEvent('wheel', { deltaX: 120, cancelable: true, bubbles: true })
   el.dispatchEvent(across)
   expect(across.defaultPrevented).toBe(true)
-  expect(wheel.position.value).toBeGreaterThan(3)
+  await expect.poll(() => wheel.position.value).toBeGreaterThan(3)
 })
 
 test('at an end, pushing further on is left to the page', () => {
@@ -293,4 +293,75 @@ test('a mouse notch over large items moves one item, either way, where a trackpa
   expect(await notch(-100, 250)).toBe(4)
   // A small trackpad nudge over the same items rounds back to where it was.
   expect(await notch(20, 250)).toBe(5)
+})
+
+test('a flick over large items moves one item, either way, and a slow drag as short goes back', async () => {
+  const drag = async (by: number, ms: number, options: Partial<UseWheelOptions> = {}) => {
+    const { el, settled } = setup(5, { size: 1000, ...options })
+    pointer(el, 'pointerdown', 500)
+    for (let i = 1; i <= 5; i++) {
+      await new Promise((resolve) => setTimeout(resolve, ms))
+      pointer(window, 'pointermove', 500 + (by / 5) * i)
+    }
+    pointer(window, 'pointerup', 500 + by)
+    return settled
+  }
+  expect(await drag(-90, 16)).toBe(6)
+  expect(await drag(90, 16)).toBe(4)
+  expect(await drag(-90, 60)).toBe(5)
+  // A page of three at a time goes a page, and a small item as far as it is thrown.
+  expect(await drag(-90, 16, { slidesToScroll: 3 })).toBe(6)
+  expect(await drag(-90, 16, { size: 36 })).toBeGreaterThan(7)
+})
+
+test('attrs give a picker its spinbutton role and values', async () => {
+  const { wheel } = setup(3, { valueText: (i) => `${i} o'clock`, onSettle: undefined })
+  expect(wheel.attrs.value).toEqual({
+    role: 'spinbutton',
+    'aria-valuenow': 3,
+    'aria-valuemin': 0,
+    'aria-valuemax': 23,
+    'aria-valuetext': "3 o'clock",
+    'aria-disabled': undefined,
+    tabindex: 0,
+  })
+  wheel.goTo(5, { animate: false })
+  await nextTick()
+  expect(wheel.attrs.value['aria-valuenow']).toBe(5)
+})
+
+test('a mouse notch glides, and the next goes on from where that one is heading', async () => {
+  const { el, wheel, model } = setup(2, { size: 40 })
+  const seen: number[] = []
+  const scope = effectScope()
+  scopes.push(scope)
+  scope.run(() => watchEffect(() => seen.push(wheel.position.value)))
+  const notch = () =>
+    el.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, cancelable: true, bubbles: true }))
+  notch()
+  expect(wheel.position.value).toBe(2)
+  for (let i = 0; i < 3; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    notch()
+  }
+  await expect.poll(() => wheel.position.value, { timeout: 3000 }).toBe(10)
+  expect(model.value).toBe(10)
+  const steps = seen.slice(1).map((at, i) => at - seen[i]!)
+  // Never back, and never a row and a half in one frame.
+  expect(Math.min(...steps)).toBeGreaterThan(-0.05)
+  expect(Math.max(...steps)).toBeLessThan(1)
+})
+
+test('a fast trackpad flick moves it at once, as a slow one does, and loses no distance', async () => {
+  const { el, wheel } = setup(0, { count: 60, size: 40 })
+  const flick = [8, 30, 60, 90, 120, 90, 60, 40, 28, 16, 8]
+  let px = 0
+  for (const deltaY of flick) {
+    el.dispatchEvent(new WheelEvent('wheel', { deltaY, cancelable: true, bubbles: true }))
+    px += deltaY <= 30 ? deltaY : 30 + (deltaY - 30) * 0.45
+    // Already there on the frame of its own event.
+    expect(wheel.position.value).toBeCloseTo(px / 40, 1)
+    await new Promise(requestAnimationFrame)
+  }
+  await expect.poll(() => wheel.position.value, { timeout: 3000 }).toBe(Math.round(px / 40))
 })

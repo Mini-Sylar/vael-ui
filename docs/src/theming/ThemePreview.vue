@@ -40,7 +40,7 @@ const attach = shallowRef(true)
 .theme-preview {
   padding: 1.25rem;
   color: var(--ui-text);
-  background: var(--ui-background, transparent);
+  background: var(--ui-background, var(--ui-surface));
 }
 .theme-preview > * {
   max-inline-size: 26rem;

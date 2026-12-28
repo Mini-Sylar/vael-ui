@@ -7,6 +7,8 @@
     cursor: pointer;
     font-size: calc(var(--ui-font-size) * 0.875);
     color: var(--ui-text);
+    max-inline-size: 100%;
+    overflow-wrap: break-word;
   }
   .ui-switch--sm {
     --ui-switch-track-w: 1.75rem;
@@ -17,6 +19,9 @@
     --ui-switch-track-w: 2.25rem;
     --ui-switch-track-h: 1.25rem;
     --ui-switch-thumb: 1rem;
+  }
+  .ui-switch-label {
+    min-inline-size: 0;
   }
   .ui-switch-control {
     position: relative;
@@ -70,12 +75,20 @@
     /* Own layer, so the press can't shift the thumb at fractional zoom (e.g. Windows scaling). */
     will-change: transform;
   }
+  /* Safari: only while pressed, as Button's contents. */
+  @supports (font: -apple-system-body) {
+    .ui-switch:not(:active, [data-dragging]) .ui-switch-thumb {
+      will-change: auto;
+    }
+  }
   /* Dragged, the thumb tracks the pointer with no lag; it eases home on release. */
   .ui-switch[data-dragging] .ui-switch-thumb {
     transition: scale var(--ui-duration-press) var(--ui-ease-out);
   }
   /* Pressed, the thumb stretches toward where it's going. */
-  .ui-switch-input:active:not(:disabled) + .ui-switch-track .ui-switch-thumb {
+  .ui-switch-input:active:not(:disabled, [aria-readonly='true'])
+    + .ui-switch-track
+    .ui-switch-thumb {
     scale: 1.15 1;
   }
   .ui-switch[data-state='checked'] .ui-switch-track {
@@ -112,6 +125,11 @@
   .ui-switch[data-invalid] .ui-switch-input:focus-visible + .ui-switch-track {
     outline-color: var(--ui-danger);
   }
+  /* Read-only: shown as it is, nothing to press. */
+  .ui-switch--readonly,
+  .ui-switch--readonly .ui-switch-input {
+    cursor: default;
+  }
   .ui-switch--disabled {
     opacity: 0.5;
     cursor: not-allowed;
@@ -129,7 +147,9 @@
     .ui-switch-thumb {
       transition: none;
     }
-    .ui-switch-input:active:not(:disabled) + .ui-switch-track .ui-switch-thumb {
+    .ui-switch-input:active:not(:disabled, [aria-readonly='true'])
+      + .ui-switch-track
+      .ui-switch-thumb {
       scale: 1;
     }
   }

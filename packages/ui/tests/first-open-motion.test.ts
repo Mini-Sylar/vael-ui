@@ -29,7 +29,8 @@ function entrance() {
     .map((a) => {
       const target = (a.effect as KeyframeEffect).target as Element
       const timing = a.effect!.getTiming()
-      const [from, to] = (a.effect as KeyframeEffect).getKeyframes()
+      const frames = (a.effect as KeyframeEffect).getKeyframes()
+      const [from, to] = [frames[0], frames.at(-1)]
       const property = a.transitionProperty
       const key = property.replace(/-(\w)/g, (_, c: string) => c.toUpperCase())
       // A sub-pixel re-measure (the row highlight) moves nothing you can see.
@@ -39,9 +40,11 @@ function entrance() {
       return [
         target.classList[0],
         property,
-        `${String(from![key])} → ${String(to![key])}`,
+        // A spring's points end on 0px where the plain transition says none.
+        `${String(from![key])} → ${String(to![key]).replace(/^0px$/, 'none')}`,
         `${String(timing.duration)}ms +${timing.delay}ms`,
-        String(timing.easing).slice(0, 40),
+        // Safari gets a spring's own points as keyframes once it runs (smooth.ts).
+        frames.length > 2 ? SPRING : String(timing.easing).slice(0, 40),
       ].join(' | ')
     })
     .filter(Boolean)
@@ -120,10 +123,24 @@ const cases: Record<string, { view: View; look: string[] }> = {
   },
 }
 
+// A spring's first stops, to two decimals: how Safari writes them.
+const curveOf = (line: string) =>
+  line.replace(/linear\((.*)$/, (_, stops: string) =>
+    [
+      'linear(',
+      ...stops
+        .split(',')
+        .slice(0, 3)
+        .map((stop) => Number(parseFloat(stop).toFixed(2))),
+    ].join(' '),
+  )
+
 async function firstOpen(view: View, settleFirst: boolean) {
   const open = shallowRef(false)
   const screen = await render(() => view(open.value, (v) => (open.value = v)), stubs)
   if (settleFirst) await wait(100)
+  // Drawn once closed: a chevron opened in the frame it mounts has nothing to turn from.
+  else document.querySelector('.ui-select-chevron, .ui-combobox-chevron')?.getBoundingClientRect()
   open.value = true
   await nextTick()
   // Opened before its panel's code is in: the entrance starts once it is.
@@ -137,8 +154,8 @@ async function firstOpen(view: View, settleFirst: boolean) {
 
 for (const [name, { view, look }] of Object.entries(cases))
   test(`${name}: opened at once or a while after mounting, the same entrance`, async () => {
-    expect(await firstOpen(view, true)).toEqual(look)
-    expect(await firstOpen(view, false)).toEqual(look)
+    expect((await firstOpen(view, true)).map(curveOf)).toEqual(look.map(curveOf))
+    expect((await firstOpen(view, false)).map(curveOf)).toEqual(look.map(curveOf))
   })
 
 test('the inner parts a dialog never moves get no transitions of the motion', async () => {

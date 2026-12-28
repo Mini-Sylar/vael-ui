@@ -11,15 +11,15 @@
       ref="zoneEl"
       :class="uiParts.zone.class"
       :style="[zoneStyle, uiParts.zone.style]"
-      :data-state="state"
+      :data-state="shown"
       aria-hidden="true"
     >
       <div class="ui-pull-to-refresh-center" :style="centerStyle">
         <div :class="uiParts.indicator.class" :style="uiParts.indicator.style">
-          <slot name="indicator" :state="state" :progress="progress" :pull-distance="pullDistance">
+          <slot name="indicator" :state="shown" :progress="progress" :pull-distance="pullDistance">
             <div :class="uiParts.bubble.class" :style="[bubbleStyle, uiParts.bubble.style]">
               <svg
-                v-if="state === 'idle' || state === 'pulling' || state === 'ready'"
+                v-if="shown === 'idle' || shown === 'pulling' || shown === 'ready'"
                 :class="uiParts.arrow.class"
                 :style="[arrowStyle, uiParts.arrow.style]"
                 viewBox="0 0 16 16"
@@ -36,7 +36,7 @@
                   stroke-linejoin="round"
                 />
               </svg>
-              <LoaderMark v-else-if="state === 'loading'" />
+              <LoaderMark v-else-if="shown === 'loading'" />
               <svg v-else viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none">
                 <path
                   d="M3 8.5l3.5 3.5L13 5"
@@ -52,7 +52,7 @@
         </div>
       </div>
     </div>
-    <div class="ui-pull-to-refresh-track" :style="trackStyle"><slot /></div>
+    <div :class="uiParts.track.class" :style="[uiParts.track.style, trackStyle]"><slot /></div>
     <!-- Always mounted: a live region created on demand isn't reliably read out. -->
     <span class="ui-pull-to-refresh-status" role="status" aria-live="polite">{{ statusText }}</span>
   </div>
@@ -63,13 +63,19 @@ import type { UiPartValue } from '../../classes'
 import type { PullToRefreshMotion } from '../../motion/types'
 
 export interface PullToRefreshProps {
-  /** Runs when you release a pull past `threshold`. The spinner shows until its promise settles. */
-  onRefresh: () => Promise<void> | void
+  /**
+   * Runs when you release a pull past `threshold`. The spinner shows until its promise settles.
+   * Return `false`, or a promise of it, to close without saying "Updated"; a rejection does too.
+   */
+  onRefresh: () => boolean | void | Promise<boolean | void>
   /** How far you pull, in pixels, before the refresh triggers. */
   threshold?: number
   /** Maximum pull distance in pixels; the pull stops growing past it. */
   maxPull?: number
-  /** Existing scroll container to detect pulls on. Unset, the root itself scrolls. */
+  /**
+   * Existing scroll container to detect pulls on. Unset, the root itself scrolls. Boxes inside that
+   * scroll on their own need nothing: a pull starts only when every box under the finger is at its top.
+   */
   scrollEl?: HTMLElement | { el: HTMLElement | null } | null
   /**
    * How it moves: its appearance (`{ initial: { indicator: { opacity: 0 } } }`) and its states
@@ -87,6 +93,8 @@ export interface PullToRefreshProps {
     label: UiPartValue
     /** The arrow in the bubble, turning as you pull. */
     arrow: UiPartValue
+    /** The box around your content, which slides down as you pull. */
+    track: UiPartValue
   }>
 }
 </script>
@@ -101,7 +109,7 @@ import '../shared/tokens.css'
 import '../../motion/timing.css'
 import '../shared/loader-spinner.css'
 import LoaderMark from '../internal/LoaderMark.vue'
-import { computed, useAttrs, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, shallowRef, useAttrs, useTemplateRef, watch } from 'vue'
 import { useComponentHaptic } from '../../composables/componentHaptic'
 import { usePullToRefresh } from '../../composables/usePullToRefresh'
 import { useFocusableScroller } from '../../composables/useFocusableScroller'
@@ -153,6 +161,16 @@ const { state, pullDistance, progress, refresh } = usePullToRefresh({
   threshold: () => props.threshold,
 })
 
+// What the indicator shows: after a refresh it keeps its tick (or spinner) until the zone has slid
+// shut, not back to the arrow in plain sight.
+const shown = shallowRef(state.value)
+watch(state, async (now, was) => {
+  if (now !== 'idle' || was === 'pulling') return void (shown.value = now)
+  await nextTick()
+  await Promise.allSettled(zoneEl.value?.getAnimations().map((run) => run.finished) ?? [])
+  if (state.value === 'idle') shown.value = 'idle'
+})
+
 const live = computed(() => state.value === 'pulling' || state.value === 'ready')
 
 const parts = useStateMotion({
@@ -184,6 +202,7 @@ const uiParts = computed(() => {
     bubble: resolveUiPart(cx, ui?.bubble, 'ui-pull-to-refresh-bubble'),
     label: resolveUiPart(cx, ui?.label, 'ui-pull-to-refresh-label'),
     arrow: resolveUiPart(cx, ui?.arrow, 'ui-pull-to-refresh-arrow'),
+    track: resolveUiPart(cx, ui?.track, 'ui-pull-to-refresh-track'),
   }
 })
 
@@ -207,7 +226,7 @@ const trackStyle = computed(() => ({
 }))
 
 const bubbleStyle = computed(() => {
-  if (state.value === 'loading' || state.value === 'done') {
+  if (shown.value === 'loading' || shown.value === 'done') {
     return { transform: 'scale(1)', opacity: 1, transition: noMotion() ? 'none' : undefined }
   }
   const p = progress.value
@@ -219,12 +238,12 @@ const bubbleStyle = computed(() => {
 })
 
 const arrowStyle = computed(() => ({
-  transform: state.value === 'ready' ? 'rotate(180deg)' : 'rotate(0deg)',
+  transform: shown.value === 'ready' ? 'rotate(180deg)' : 'rotate(0deg)',
   transition: noMotion() ? 'none' : undefined,
 }))
 
 const labelText = computed(() => {
-  switch (state.value) {
+  switch (shown.value) {
     case 'ready':
       return messages.value.pullToRefresh.release
     case 'loading':

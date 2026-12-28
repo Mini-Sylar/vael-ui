@@ -4,16 +4,19 @@ import type { SpringName } from '../motion/springNames'
 import type { Spring } from '../motion/types'
 import { motionOffAt } from '../motion/styleHolder'
 import { createSpring } from '../motion/useSpringValue'
-import { createClickGuard, isRtl, prefersReducedMotion } from './dom'
+import { isRtl, prefersReducedMotion } from './dom'
+import { createClickGuard, itemsIn } from './dragDom'
 import type { ElRef } from './dom'
 import {
   createVelocityTracker,
   dampen,
   DRAG_THRESHOLD,
   gestureSprings,
+  holdText,
   limitOvershoot,
 } from './gesture'
 import { wheelLayout } from './wheelLayout'
+import { isOwnPress } from './pointerOwner'
 
 // A wheel you can grab: a one-axis position you drag, throw, scroll with a mouse wheel or step with
 // keys, resting on an item. It moves a number and your items follow it (nothing native scrolls),
@@ -22,6 +25,8 @@ import { wheelLayout } from './wheelLayout'
 
 /** Apple's scroll deceleration (0.998 is a page; this is a short strip): where a fling would stop. */
 const DECELERATION = 0.995
+/** Let go faster than this (px/ms) is a flick: it moves at least one rest, however wide a row is. */
+const FLICK = 0.5
 /** It snaps to the nearest row this long after the last tick of a mouse wheel. */
 const WHEEL_IDLE = 60
 /** The same, while it is stretched past an end of a list. */
@@ -65,6 +70,8 @@ export interface UseWheelOptions {
    * ConfigProvider's `spring`, else the default every component uses. A throw gets a little give, reduced motion none.
    */
   spring?: MaybeRefOrGetter<Spring | SpringName | undefined>
+  /** The `aria-valuetext` of `attrs`, from a row's index: `(i) => hours[i].label`. */
+  valueText?: (index: number) => string
   /** Runs once it has come to rest on `index` (the model already changed when it was chosen). */
   onSettle?: (index: number) => void
   /**
@@ -93,6 +100,18 @@ export interface UseWheelReturn {
   progressOf: (i: number, reach?: number) => number
   /** The arrow keys along the axis, Home, End, PageUp and PageDown. Bind to `@keydown` on `el`. */
   onKeydown: (event: KeyboardEvent) => void
+  /** For a picker: `el`'s spinbutton role and values, `v-bind="attrs"`. Add your own `aria-label`. A carousel leaves it out. */
+  attrs: ComputedRef<WheelAttrs>
+}
+
+export interface WheelAttrs {
+  role: 'spinbutton'
+  'aria-valuenow': number
+  'aria-valuemin': 0
+  'aria-valuemax': number
+  'aria-valuetext': string | undefined
+  'aria-disabled': true | undefined
+  tabindex: 0 | -1
 }
 
 const wrap = (value: number, count: number) => ((value % count) + count) % count
@@ -163,7 +182,7 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
     const n = count()
     if (!el || !n) return
     const reach = reachRows()
-    const rows = el.children
+    const rows = itemsIn(el)
     const row = rowNow()
     const near: number[] = []
     for (let k = Math.floor(row) - reach; k <= Math.ceil(row) + reach; k++) {
@@ -172,7 +191,7 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
       if (!near.includes(i)) near.push(i)
     }
     const write = (i: number, far: boolean) => {
-      const node = rows[i] as HTMLElement | undefined
+      const node = rows[i]
       if (!node) return
       let offset = offsetOf(i)
       let distance = distanceOf(i)
@@ -300,13 +319,14 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
   let slack = 0
   // Screen px per px along the axis: 1 unless it or an ancestor is scaled.
   let scale = 1
-  let userSelect = ''
+  let freeText: (() => void) | undefined
   const along = (event: { clientX: number; clientY: number }) =>
     axis() === 'x' ? event.clientX : event.clientY
 
   function onPointerdown(event: PointerEvent) {
     if (toValue(options.disabled) || pointerId !== null) return
     if (event.pointerType === 'mouse' && event.button !== 0) return
+    if (isOwnPress(event, toValue(options.el))) return
     pointerId = event.pointerId
     committed = false
     caught = moving
@@ -338,9 +358,8 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
       slack = Math.sign(delta) * DRAG_THRESHOLD
       isDragging.value = true
       const el = toValue(options.el)
+      freeText = holdText(el)
       if (el) {
-        userSelect = el.style.userSelect
-        el.style.userSelect = 'none'
         try {
           el.setPointerCapture(event.pointerId)
         } catch {
@@ -371,8 +390,8 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
         return
       }
     } else {
-      const el = toValue(options.el)
-      if (el) el.style.userSelect = userSelect
+      freeText?.()
+      freeText = undefined
       isDragging.value = false
       clickGuard.arm()
       // A cancelled touch carries no real position: the drag's own samples are all there is.
@@ -384,7 +403,12 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
     const reduced = prefersReducedMotion()
     // Where it would stop if left to coast (Apple's projection), then where it rests near that.
     const coast = reduced ? 0 : (pxPerSecond / 1000) * (DECELERATION / (1 - DECELERATION))
-    const to = snaps() ? l.snapNear(px + coast) : l.clamp(px + coast)
+    let to = snaps() ? l.snapNear(px + coast) : l.clamp(px + coast)
+    if (snaps() && Math.abs(pxPerSecond) > FLICK * 1000) {
+      const way = Math.sign(pxPerSecond)
+      const next = way * Math.ceil((way * rowNow()) / snapEvery()) * snapEvery()
+      to = way * Math.max(way * to, way * l.snapNear(l.pxOf(next)))
+    }
     heading.value = l.rowAt(to)
     headFor(heading.value)
     select()
@@ -420,6 +444,8 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
   let gestureTimer = 0
   // The wheel is still pushing past an end and has already bounced once this gesture.
   let bounced = false
+  // A trackpad's run starts small, however fast the flick gets; a mouse notch is large at once.
+  let trackpad: boolean | null = null
   function onWheel(event: WheelEvent) {
     if (toValue(options.disabled) || !count()) return
     if (event.ctrlKey) return // a pinch-zoom, not a scroll
@@ -427,6 +453,7 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
     gestureTimer = window.setTimeout(() => {
       gesture = null
       bounced = false
+      trackpad = null
     }, WHEEL_IDLE)
     const lines = event.deltaMode === 1 ? 16 : 1
     const alongDelta = axis() === 'x' ? event.deltaX : event.deltaY
@@ -466,14 +493,18 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
       }
       return
     }
-    spring.stop()
+    // A trackpad moves it at once, like a finger, 1:1 while its deltas are small. A mouse notch (100 or more) is eased
+    // down to about a row and a half, so one click doesn't skip rows, and glides there: all of it
+    // in one frame read as dropped frames. The next notch goes on from where that one is heading.
+    const mag = Math.abs(delta)
+    trackpad ??= mag <= WHEEL_FINE
+    const glides = !trackpad && !motionOff() && !prefersReducedMotion()
+    const from = glides && moving ? l.pxOf(heading.value) : px
+    if (!glides) spring.stop()
     moving = true
     settleRow = null
-    // A trackpad's small deltas move it 1:1, like a finger. A mouse notch (100 or more) is eased
-    // down to about a row and a half, so one click doesn't skip rows.
-    const mag = Math.abs(delta)
     // Where this run of events started, and whether a mouse notch was among them.
-    notchFrom ??= rowNow()
+    notchFrom ??= l.rowAt(from)
     if (mag > WHEEL_FINE) notched = true
     const eased = mag <= WHEEL_FINE ? mag : WHEEL_FINE + (mag - WHEEL_FINE) * 0.45
     // Past an end the pull stretches only a little: there is no finger, and trackpad momentum
@@ -481,25 +512,25 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
     const stretch = Math.min(l.pitch * 0.3, 12)
     const moved = Math.sign(delta) * eased
     const next = loops()
-      ? px + moved
-      : Math.min(l.hi + stretch, Math.max(l.lo - stretch, soft(px + moved)))
+      ? from + moved
+      : Math.min(l.hi + stretch, Math.max(l.lo - stretch, soft(from + moved)))
     heading.value = l.rowAt(next)
     // The snap is pending before the jump, so the jump's frame isn't taken for rest.
     window.clearTimeout(wheelTimer)
     wheelTimer = window.setTimeout(
       () => {
         wheelTimer = 0
-        const now = rowNow()
+        const now = heading.value
         let to = snaps() ? Math.round(now / snapEvery()) * snapEvery() : now
         // Over large items a notch eases to less than half of one: it still moves one, that way.
-        const from = notchFrom ?? now
+        const began = notchFrom ?? now
         if (
           snaps() &&
           notched &&
-          to === Math.round(from / snapEvery()) * snapEvery() &&
-          now !== from
+          to === Math.round(began / snapEvery()) * snapEvery() &&
+          now !== began
         )
-          to += Math.sign(now - from) * snapEvery()
+          to += Math.sign(now - began) * snapEvery()
         notchFrom = null
         notched = false
         goTo(to)
@@ -507,7 +538,8 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
       },
       !loops() && (next < l.lo - 0.5 || next > l.hi + 0.5) ? WHEEL_IDLE_STRETCHED : WHEEL_IDLE,
     )
-    spring.jump(next)
+    if (glides) spring.set(next, springs().settle)
+    else spring.jump(next)
   }
 
   function onKeydown(event: KeyboardEvent) {
@@ -572,8 +604,9 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
       observer?.observe(el)
       onCleanup(() => {
         el.style.touchAction = previous
-        // Let go mid-drag (unmounted, or a new element): the old one gets its user-select back.
-        if (pointerId !== null && committed) el.style.userSelect = userSelect
+        // Let go mid-drag (unmounted, or a new element): text can be selected again.
+        freeText?.()
+        freeText = undefined
         el.removeEventListener('pointerdown', onPointerdown)
         el.removeEventListener('wheel', onWheel)
         el.removeEventListener('click', onClickCapture, true)
@@ -602,7 +635,22 @@ export function useWheel(model: Ref<number>, options: UseWheelOptions): UseWheel
     })
   }
 
+  // Lazy: a carousel that never reads it never computes it.
+  const attrs = computed<WheelAttrs>(() => {
+    const disabled = !!toValue(options.disabled)
+    return {
+      role: 'spinbutton',
+      'aria-valuenow': index.value,
+      'aria-valuemin': 0,
+      'aria-valuemax': Math.max(count() - 1, 0),
+      'aria-valuetext': options.valueText?.(index.value),
+      'aria-disabled': disabled || undefined,
+      tabindex: disabled ? -1 : 0,
+    }
+  })
+
   return {
+    attrs,
     position,
     index,
     isDragging,

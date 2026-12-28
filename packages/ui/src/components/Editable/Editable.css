@@ -90,6 +90,11 @@
   .ui-editable-edit {
     display: inline-flex;
     min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  /* An input is about 20 characters wide by itself: in a narrow place it gives way. */
+  .ui-editable-edit > * {
+    min-inline-size: 0;
   }
   .ui-editable-actions {
     display: inline-flex;

@@ -101,7 +101,7 @@
           :key="token.key"
           class="probe"
           :data-probe="token.key"
-          :style="{ background: `var(--ui-${token.css})` }"
+          :style="{ background: `var(--ui-${token.css}, var(--ui-surface))` }"
           aria-hidden="true"
         />
       </div>
@@ -117,6 +117,7 @@
 import type { Component } from 'vue'
 import { computed, nextTick, onMounted, onUnmounted, shallowRef, useTemplateRef, watch } from 'vue'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { Button, ConfigProvider, SelectButton, Tabs, useColorScheme, vTooltip } from 'vael-ui'
@@ -147,6 +148,7 @@ import type { ThemeId } from '../../theming/themes'
 
 const { t } = useI18n()
 useHead({ title: () => t('theming.gallery.title') })
+usePageDescription(() => t('theming.gallery.lede'))
 
 useBreadcrumbSchema(() => [
   { name: 'Home', url: 'https://vael-ui.dev/' },
@@ -207,7 +209,7 @@ const darkChoice = shallowRef<'auto' | 'hand'>('hand')
 // The address keeps every choice, so a reload or a link opens what you were looking at. Read after
 // mount: the prerendered page shows the defaults, hidden until then (see index.html).
 onMounted(async () => {
-  const before = active.value
+  const before = themeStyle()?.textContent
   const { theme, view, dark } = route.query
   if (typeof theme === 'string' && theme in THEMES) id.value = theme as ThemeId
   if (typeof view === 'string' && groupKeys.includes(view)) {
@@ -215,7 +217,7 @@ onMounted(async () => {
     group.value = view
   }
   if (dark === 'auto') darkChoice.value = 'auto'
-  void reveal(active.value !== before)
+  void reveal(before)
   watch([id, screen, group, darkChoice], () =>
     router.replace({
       query: {
@@ -244,23 +246,28 @@ const active = computed<UiTheme>(() => {
 })
 const source = computed(() => sourceOf(id.value).trim())
 
+const themeStyle = () => {
+  const scope = stage.value?.closest('[data-ui-theme]')?.getAttribute('data-ui-theme')
+  return document.querySelector(`style[data-ui-style="${CSS.escape(scope?.split(' ')[0] ?? '')}"]`)
+}
 // Shows the window once the linked theme is in whole: its part styles (a chunk that lands later),
 // its web font, and the fills that ease to its colours once those land.
-async function reveal(themeChanged: boolean) {
+async function reveal(before: string | null | undefined) {
+  const themed = id.value !== 'github' || darkChoice.value === 'auto'
   await nextTick()
   const root = stage.value
-  const scope = root?.closest('[data-ui-theme]')?.getAttribute('data-ui-theme')?.split(' ')[0]
-  const style = scope && document.querySelector(`style[data-ui-style="${CSS.escape(scope)}"]`)
-  const first = style ? style.textContent : null
   const until = performance.now() + 2000
   const frame = () => new Promise(requestAnimationFrame)
   const late = () => performance.now() > until
-  while (themeChanged && style && style.textContent === first && !late()) await frame()
+  // The old theme stays until the new one is whole, so any change means it landed.
+  while (themed && themeStyle()?.textContent === before && !late()) await frame()
   // A font starts loading once a styled element asks for it, so look a frame later.
   await frame()
   await Promise.race([document.fonts.ready, new Promise((done) => setTimeout(done, 1000))])
   const easing = () =>
-    root?.getAnimations({ subtree: true }).some((a) => a instanceof CSSTransition)
+    root
+      ?.getAnimations({ subtree: true })
+      .some((a) => a instanceof CSSTransition && /color|shadow|fill/.test(a.transitionProperty))
   while (easing() && !late()) await frame()
   measure()
   document.documentElement.removeAttribute('data-gallery-wait')
@@ -385,7 +392,8 @@ const paint = computed(() => {
     0 0 0 1px color-mix(in oklch, currentColor 12%, transparent),
     0 12px 32px -12px color-mix(in oklch, black 22%, transparent);
   overflow: clip;
-  background: var(--ui-background, transparent);
+  /* A theme without a background sits on its surface, as this site does. */
+  background: var(--ui-background, var(--ui-surface));
 }
 /* Set in index.html while a linked theme is still being applied. */
 :root[data-gallery-wait] .stage {

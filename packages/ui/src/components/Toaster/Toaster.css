@@ -35,6 +35,16 @@
       opacity var(--ui-duration-toast) var(--ui-ease-toast),
       transform var(--ui-duration-toast) var(--ui-ease-toast),
       block-size var(--ui-duration-toast) var(--ui-ease-toast);
+    overflow-wrap: break-word;
+  }
+
+  /* Touched, a toast opens the stack or swipes away: holding it selects nothing. */
+  @media (pointer: coarse) {
+    .ui-toast {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
   }
 
   .ui-toast > * {
@@ -105,12 +115,23 @@
   }
 
   .ui-toast-icon {
-    display: grid;
-    place-items: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     flex: none;
     inline-size: 1.25rem;
     block-size: 1.25rem;
     margin-block-start: 0.0625rem;
+    font-size: 0.9375rem;
+  }
+  .ui-toast--loading .ui-toast-icon {
+    font-size: 1rem;
+  }
+  .ui-toast-icon > svg,
+  .ui-toast-icon > img {
+    inline-size: 1em;
+    block-size: 1em;
   }
 
   .ui-toast--success .ui-toast-icon {
@@ -174,8 +195,10 @@
   }
 
   .ui-toast-close {
-    display: grid;
-    place-items: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     flex: none;
     inline-size: 1.5rem;
     block-size: 1.5rem;

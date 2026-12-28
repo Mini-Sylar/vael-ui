@@ -54,7 +54,7 @@ function load() {
   clearTimeout(timer)
   timer = setTimeout(() => {
     person.value = {
-      name: 'Ama Mensah',
+      name: 'Alex Morgan',
       role: 'Platform lead, Accra',
       status: 'Online',
       bio: 'Leads the platform team and keeps every release on time. Ask her about type systems, coffee, or the best jollof in town.',

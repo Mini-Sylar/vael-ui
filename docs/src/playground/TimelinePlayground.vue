@@ -95,8 +95,8 @@ const parts = partsOf('Timeline')
 const slots = slotsOf('Timeline')
 const specimen = specimenOf('Timeline')
 const vaelUiVapor = useVaporComponents()
-const timelineComponent = computed<Component>(() =>
-  defaultVariant.value === 'vapor' ? vaelUiVapor.value.Timeline : vaelUi.Timeline,
+const timelineComponent = computed<Component>(
+  () => (defaultVariant.value === 'vapor' && vaelUiVapor.value.Timeline) || vaelUi.Timeline,
 )
 
 interface Step {

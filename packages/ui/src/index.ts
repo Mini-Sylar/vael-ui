@@ -32,7 +32,6 @@ export type {
   MessageVariant,
 } from './components/Message/Message.vue'
 export { default as Field } from './components/Field/Field.vue'
-export { fieldKey } from './composables/fieldContext'
 export type { FieldContext } from './composables/fieldContext'
 export { default as Input } from './components/Input/Input.vue'
 export { default as Textarea } from './components/Textarea/Textarea.vue'
@@ -40,12 +39,13 @@ export { default as InputNumber } from './components/InputNumber/InputNumber.vue
 export { default as OtpInput } from './components/OtpInput/OtpInput.vue'
 export { default as Editable } from './components/Editable/Editable.vue'
 export { default as ColorPicker } from './components/ColorPicker/ColorPicker.vue'
+export type { ColorPickerPreset } from './components/ColorPicker/ColorPicker.vue'
 export { default as PasswordInput } from './components/PasswordInput/PasswordInput.vue'
 export type { PasswordRule, PasswordRuleResult } from './components/PasswordInput/PasswordInput.vue'
 export { default as Checkbox } from './components/Checkbox/Checkbox.vue'
 export { default as Switch } from './components/Switch/Switch.vue'
 export { default as RadioGroup } from './components/RadioGroup/RadioGroup.vue'
-export type { RadioGroupContext } from './components/RadioGroup/RadioGroup.vue'
+export type { RadioGroupContext } from './components/RadioGroup/radioGroupTypes'
 export { default as Radio } from './components/Radio/Radio.vue'
 export { default as SelectButton } from './components/SelectButton/SelectButton.vue'
 export type { SelectButtonItem } from './components/SelectButton/SelectButton.vue'
@@ -81,15 +81,10 @@ export { default as DataTable } from './components/DataTable/DataTable.vue'
 export { default as Column } from './components/Column.vue'
 // <Column>'s #cell/#header slot can call this directly to reach
 // selected/toggleSelect/isSelected — see DataTableDemo.vue.
-export { provideDataTableContext, useDataTableContext } from './composables/useDataTableContext'
+export { useDataTableContext } from './composables/useDataTableContext'
 export type { DataTableContext, RegisteredColumn } from './composables/useDataTableContext'
 export { default as Dialog } from './components/Dialog/Dialog.vue'
-export type {
-  DialogExposed,
-  DialogPosition,
-  DialogProps,
-  DialogSize,
-} from './components/Dialog/Dialog.vue'
+export type { DialogPosition, DialogProps, DialogSize } from './components/Dialog/Dialog.vue'
 export { default as DialogHost } from './components/DialogHost/DialogHost.vue'
 export { default as CommandPalette } from './components/CommandPalette/CommandPalette.vue'
 export type { CommandPaletteItem } from './components/CommandPalette/CommandPalette.vue'
@@ -121,12 +116,7 @@ export { default as Accordion } from './components/Accordion/Accordion.vue'
 export { default as AccordionItem } from './components/AccordionItem/AccordionItem.vue'
 export { default as Collapsible } from './components/Collapsible/Collapsible.vue'
 export { default as Popover } from './components/Popover/Popover.vue'
-export type {
-  PopoverAlign,
-  PopoverExposed,
-  PopoverProps,
-  PopoverSide,
-} from './components/Popover/Popover.vue'
+export type { PopoverAlign, PopoverProps, PopoverSide } from './components/Popover/Popover.vue'
 export { default as PopoverHost } from './components/PopoverHost/PopoverHost.vue'
 export { default as Menu } from './components/Menu/Menu.vue'
 export type { PanelWidth } from './composables/panelWidth'
@@ -135,6 +125,7 @@ export type {
   MenuEntry,
   MenuGroup,
   MenuItemData,
+  MenuSelectDetails,
   MenuProps,
   MenuSeparator,
   MenuSide,
@@ -174,9 +165,7 @@ export type { TooltipHostProps } from './components/TooltipHost/TooltipHost.vue'
 export { default as ConfigProvider } from './components/ConfigProvider/ConfigProvider.vue'
 export { default as Toaster } from './components/Toaster/Toaster.vue'
 export type { ToasterPosition } from './components/Toaster/Toaster.vue'
-export { generateThemeCss, useThemedUi, themeKey, themeScopeKey } from './theme'
 export { defineTheme } from './defineTheme'
-export { ssrWindow, ssrDocument } from './ssr'
 export type { PartHook, PartStyle, UiThemeParts } from './themeParts'
 export type {
   UiTheme,
@@ -264,24 +253,14 @@ export type {
 export { useHistoryEntry } from './composables/useHistoryEntry'
 export { useOverlayState } from './composables/useOverlayState'
 export type { UseOverlayStateReturn } from './composables/useOverlayState'
-export {
-  dialogRefKey,
-  openDialog,
-  useDialogQueue,
-  useDialogRef,
-} from './composables/useDialogService'
+export { closeAllDialogs, openDialog, useDialogRef } from './composables/useDialogService'
 export type {
   DialogRef,
   DynamicDialogEntry,
   OpenDialogHandle,
   OpenDialogOptions,
 } from './composables/useDialogService'
-export {
-  openPopover,
-  popoverRefKey,
-  usePopoverQueue,
-  usePopoverRef,
-} from './composables/usePopoverService'
+export { closeAllPopovers, openPopover, usePopoverRef } from './composables/usePopoverService'
 export type {
   DynamicPopoverEntry,
   OpenPopoverHandle,
@@ -323,14 +302,9 @@ export type {
 } from './composables/usePopover'
 export { useMenu } from './composables/useMenu'
 export type { UseMenuOptions, UseMenuReturn } from './composables/useMenu'
-export {
-  KNOB_SWEEP_DEG,
-  KNOB_SWEEP_END_DEG,
-  KNOB_SWEEP_START_DEG,
-  useKnob,
-} from './composables/useKnob'
+export { useKnob } from './composables/useKnob'
 export type { UseKnobOptions, UseKnobReturn } from './composables/useKnob'
-export { DIAL_DEFAULT_DEGREES_PER_STEP, useDial } from './composables/useDial'
+export { useDial } from './composables/useDial'
 export type { UseDialOptions, UseDialReturn } from './composables/useDial'
 export { useVirtualizer } from './composables/useVirtualizer'
 export type {
@@ -341,7 +315,7 @@ export type {
 } from './composables/useVirtualizer'
 export { useListbox } from './composables/useListbox'
 export type { UseListboxOptions, UseListboxReturn } from './composables/useListbox'
-export { normalizeText } from './composables/normalizeText'
+
 export { useSlider } from './composables/useSlider'
 export type { SliderOrientation, UseSliderOptions, UseSliderReturn } from './composables/useSlider'
 export { useResizable } from './composables/useResizable'
@@ -358,14 +332,18 @@ export type {
 } from './composables/useResizable'
 export { useFileDrop } from './composables/useFileDrop'
 export type { UseFileDropOptions, UseFileDropReturn } from './composables/useFileDrop'
-export { useTooltip, useTooltipCore } from './composables/useTooltip'
+export { useTooltip } from './composables/useTooltip'
 export type {
   TooltipCloseReason,
   TooltipOpenChangeDetails,
   UseTooltipOptions,
 } from './composables/useTooltip'
 export { useFloatingPosition } from './composables/useFloatingPosition'
-export type { Align, UseFloatingPositionOptions } from './composables/useFloatingPosition'
+export type {
+  Align,
+  UseFloatingPositionOptions,
+  VirtualElement,
+} from './composables/useFloatingPosition'
 export { useAsyncLoading } from './composables/useAsyncLoading'
 export type { UseAsyncLoadingReturn } from './composables/useAsyncLoading'
 export { useColorScheme } from './composables/useColorScheme'
@@ -376,7 +354,7 @@ export type {
   HapticOptions,
   UseHapticReturn,
 } from './composables/useHaptic'
-export { askGuard, closeContext, useCloseGuard } from './composables/useCloseGuard'
+
 export type {
   AccordionMotion,
   AccordionPart,
@@ -498,8 +476,6 @@ export type {
   TourMotion,
 } from './motion/types'
 export { preventFocusZoom } from './composables/preventFocusZoom'
-// Internal: exported only so vael-ui/vapor's components share them with this build. Not public API.
-export { defaultsKey, validLocale, withProviderDefaults } from './config'
 export type { UiDefaults } from './config'
 export type {
   ColorSchemeContext,
@@ -519,48 +495,28 @@ export type {
   ToastOptions,
   ToastVariant,
 } from './composables/useToast'
-export {
-  useDOMTarget,
-  resolveDOMTarget,
-  resolvePastDisplayContents,
-  nativeTag,
-} from './composables/dom'
+
 export type { DOMTarget } from './composables/dom'
-export { useLayer } from './composables/useLayerStack'
-export type { Layer, UseLayerOptions } from './composables/useLayerStack'
+
 export { useScrollLock } from './composables/useScrollLock'
 export type { UseScrollLockOptions } from './composables/useScrollLock'
-export { useInert } from './composables/useInert'
-export type { UseInertOptions, UseInertReturn } from './composables/useInert'
+
 export { useTour } from './composables/useTour'
 export type { UseTourOptions, UseTourReturn } from './composables/useTour'
 
-export {
-  defaultMessages,
-  mergeMessages,
-  messagesKey,
-  resolveMessagesFromI18n,
-  useUiMessages,
-} from './messages'
+export { defaultMessages, useUiMessages } from './messages'
 export type { I18nInstance, PartialUiMessages, UiMessages } from './messages'
-export { classMergerKey, useClassMerge, resolveUiPart, splitUiPart } from './classes'
+
 export type { ClassMerger, ClassValue, UiPartValue, UiPartStyle } from './classes'
 export { vDraggable, vDraggableVapor } from './directives/vDraggable'
 export type { DraggableOptions, DraggableValue } from './directives/vDraggable'
 export { vScrollMask, vScrollMaskVapor } from './directives/vScrollMask'
-export { vTruncate, vTruncateVapor, truncateTail } from './directives/vTruncate'
+export { vTruncate, vTruncateVapor } from './directives/vTruncate'
 export type { TruncateOptions, TruncateValue } from './directives/vTruncate'
 export { vHoverIndicator, vHoverIndicatorVapor } from './directives/vHoverIndicator'
 export type { HoverIndicatorOptions, HoverIndicatorValue } from './directives/vHoverIndicator'
-export { vTooltip, vTooltipVapor, tooltipTargets, TOOLTIP_ATTR } from './directives/vTooltip'
+export { vTooltip, vTooltipVapor } from './directives/vTooltip'
 export type { TooltipDirectiveOptions, TooltipDirectiveValue } from './directives/vTooltip'
-export {
-  clearFocusVisible,
-  focusIsFromKeyboard,
-  markFocusVisible,
-  showFocusVisible,
-} from './composables/useFocusVisible'
-export { omitAttrs, useForwardedListener } from './composables/forwardedListeners'
 
 // Lets Volar/vue-tsc resolve `v-tooltip`/`v-scroll-mask` in templates when
 // registered globally
@@ -586,13 +542,8 @@ export type {
 
 export { default as Dock } from './components/Dock/Dock.vue'
 export type { DockItemData } from './components/Dock/Dock.vue'
-export { dockFalloff, dockItemSize, dockItemSizes, useDock } from './composables/useDock'
-export type {
-  DockFalloffOptions,
-  DockOrientation,
-  UseDockOptions,
-  UseDockReturn,
-} from './composables/useDock'
+export { useDock } from './composables/useDock'
+export type { DockOrientation, UseDockOptions, UseDockReturn } from './composables/useDock'
 
 export { default as Calendar } from './components/Calendar/Calendar.vue'
 export type {
@@ -604,7 +555,7 @@ export type {
 export { default as DatePicker } from './components/DatePicker/DatePicker.vue'
 export type { DatePickerAlign, DatePickerSide } from './components/DatePicker/DatePicker.vue'
 
-export { default as SpeedDial, quarterCirclePoint } from './components/SpeedDial/SpeedDial.vue'
+export { default as SpeedDial } from './components/SpeedDial/SpeedDial.vue'
 export type {
   SpeedDialCorner,
   SpeedDialDirection,
@@ -614,7 +565,7 @@ export type {
 } from './components/SpeedDial/SpeedDial.vue'
 
 export { default as SwipeToReveal } from './components/SwipeToReveal/SwipeToReveal.vue'
-export { useSwipeReveal, resolveSwipeCommit } from './composables/useSwipeReveal'
+export { useSwipeReveal } from './composables/useSwipeReveal'
 
 export { useWheel } from './composables/useWheel'
 export type { UseWheelOptions, UseWheelReturn } from './composables/useWheel'
@@ -622,11 +573,18 @@ export { usePanZoom } from './composables/usePanZoom'
 export type { UsePanZoomOptions, UsePanZoomReturn } from './composables/usePanZoom'
 export { useDragSelect } from './composables/useDragSelect'
 export type { UseDragSelectOptions, UseDragSelectReturn } from './composables/useDragSelect'
+export { useDragToggle } from './composables/useDragToggle'
+export type { UseDragToggleOptions, UseDragToggleReturn } from './composables/useDragToggle'
 export { useDrag } from './composables/useDrag'
-export type { DragPoint, DragRelease, UseDragOptions, UseDragReturn } from './composables/useDrag'
+export type {
+  DragBounds,
+  DragPoint,
+  DragRelease,
+  UseDragOptions,
+  UseDragReturn,
+} from './composables/useDrag'
 export type {
   SwipeRevealSide,
-  SwipeCommitInput,
   UseSwipeRevealOptions,
   UseSwipeRevealReturn,
 } from './composables/useSwipeReveal'
@@ -634,32 +592,20 @@ export type {
 export { default as Sortable } from './components/Sortable/Sortable.vue'
 export { moveTreeNode, isDescendantOf } from './composables/sortableTree'
 export type { TreeAccessors } from './composables/sortableTree'
-export {
-  useSortable,
-  excludeSubtree,
-  resolveDropPosition,
-  resolveInsertionIndex,
-  resolveRowShifts,
-} from './composables/useSortable'
+export { useSortable } from './composables/useSortable'
 export type {
   DropPosition,
   FlatSortableRow,
   SortableAxis,
-  SortableBand,
   SortableDropDetails,
   SortableTreeNode,
   SortableSource,
   SortableAnnounceEvent,
-  ResolveDropInput,
   UseSortableOptions,
   UseSortableReturn,
   SortableGroupHandle,
 } from './composables/useSortable'
-export {
-  useSortableGroup,
-  resolveHoveredGroup,
-  resolveAdjacentGroup,
-} from './composables/useSortableGroup'
+export { useSortableGroup } from './composables/useSortableGroup'
 export type {
   GroupDropPosition,
   GroupDropDetails,

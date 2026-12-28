@@ -1,6 +1,7 @@
 <template>
   <!-- autocomplete before attrs so yours wins (autocomplete="bday"). -->
   <Input
+    v-if="!outside.is()"
     ref="inputRef"
     autocomplete="off"
     v-bind="inputAttrs"
@@ -145,6 +146,8 @@
           >
             <TimeField
               ref="hourFieldRef"
+              :class="uiParts.timeField.class"
+              :style="uiParts.timeField.style"
               v-model="hourDisplay"
               :min="resolvedHour12 ? 1 : 0"
               :max="resolvedHour12 ? 12 : 23"
@@ -157,6 +160,8 @@
             <span class="ui-date-picker-time-sep" aria-hidden="true">:</span>
             <TimeField
               ref="minuteFieldRef"
+              :class="uiParts.timeField.class"
+              :style="uiParts.timeField.style"
               v-model="minuteValue"
               :min="0"
               :max="59"
@@ -168,7 +173,8 @@
             />
             <SelectButton
               v-if="resolvedHour12"
-              class="ui-date-picker-ampm"
+              :class="uiParts.ampm.class"
+              :style="uiParts.ampm.style"
               size="sm"
               :items="ampmItems"
               :model-value="isPM ? 'PM' : 'AM'"
@@ -243,12 +249,18 @@ import type { Align } from '../../composables/useFloatingPosition'
 
 export type DatePickerSide = Side
 export type DatePickerAlign = Align
+
+// The panel's parts load apart from the field, once for the whole page.
+const loadCalendarModule = () => import('../Calendar/Calendar.vue')
+const loadTimeFieldModule = () => import('../internal/TimeField.vue')
+const loadSelectButtonModule = () => import('../SelectButton/SelectButton.vue')
 </script>
 
 <!-- Wraps Calendar in Select's popover chrome; the input takes typed dates too (composables/dateText). -->
 <script setup lang="ts">
 import type { InputAttrs } from '../../attrs'
 import { useModelProp } from '../../composables/useModelProp'
+import { lazyComponent } from '../../composables/lazyComponent'
 import { watchRendered } from '../../composables/watchRendered'
 import type { PopoverCloseReason } from '../../composables/usePopover'
 import type { BeforeClose, DatePickerMotion } from '../../motion/types'
@@ -279,6 +291,8 @@ import { useSelectPanelMotion } from '../../composables/useSelectPanelMotion'
 import type { PopoverOpenChangeDetails } from '../../composables/usePopover'
 import { formAttr, nativeRequired, useFieldControl } from '../../composables/useFieldControl'
 import RequiredInput from '../internal/RequiredInput.vue'
+import { outsideTrigger } from '../../composables/dom'
+import type { TriggerRef } from '../Menu/menuTypes'
 import { useFormReset } from '../../composables/useFormReset'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
@@ -338,6 +352,13 @@ const rawProps = withDefaults(
       view?: CalendarView
       /** Text shown in the input when nothing is selected. */
       placeholder?: string
+      /**
+       * Your own button, when the picker isn't drawn where it's used: an element, or a component
+       * ref. DatePicker then renders only its panel, so one can serve every row of a list. Toggle
+       * `open` from the button, and give it `aria-haspopup="dialog"` and `aria-expanded`. Focus
+       * moves into the panel, and back to the button as it closes.
+       */
+      triggerEl?: TriggerRef
       /**
        * Disables the input and keeps the panel from opening. A disabled parent Field also disables it.
        * @default false
@@ -438,6 +459,8 @@ const rawProps = withDefaults(
       ui?: Partial<{
         root: UiPartValue
         input: UiPartValue
+        /** The text drawn over the input, with a `#display` slot. */
+        display: UiPartValue
         positioner: UiPartValue
         panel: UiPartValue
         header: UiPartValue
@@ -447,7 +470,17 @@ const rawProps = withDefaults(
         weekday: UiPartValue
         grid: UiPartValue
         cell: UiPartValue
+        /** A week's number, with `showWeekNumbers`. */
+        weekNumber: UiPartValue
+        /** Each month, when choosing a month. */
+        monthCell: UiPartValue
+        /** Each year, when choosing a year. */
+        yearCell: UiPartValue
         time: UiPartValue
+        /** The hour and the minute boxes in `time`, each with its own steppers. */
+        timeField: UiPartValue
+        /** The AM / PM switch in `time`, when the hour is 12-hour. */
+        ampm: UiPartValue
         footer: UiPartValue
         /** The calendar button at the end of the field. */
         icon: UiPartValue
@@ -517,27 +550,20 @@ const props = withProviderDefaults(rawProps, { size: 'md', motion: true, locale:
 const valueSwap = useValueSwap(() => props.motion)
 
 // The time row's parts load only for a picker that shows time, fetched as it's set up, long before
-// the panel opens. A ref on an async component reaches the inner one once it's loaded.
-const loadTimeField = () => import('../internal/TimeField.vue')
-const loadSelectButton = () => import('../SelectButton/SelectButton.vue')
-const TimeField = defineAsyncComponent(loadTimeField)
-// The calendar is drawn only in the open panel, so it loads apart from the field: while the browser
-// is idle after mount, or as the pointer or focus reaches the field, whichever comes first.
-const Calendar = defineAsyncComponent(() => import('../Calendar/Calendar.vue'))
-// Through the component's own loader: once it has loaded, a calendar renders as it's mounted, not a
-// tick later, so the panel never comes in empty.
-const calendarLoader = Calendar as unknown as {
-  __asyncLoader: () => Promise<unknown>
-  __asyncResolved?: unknown
-}
-const calendarReady = shallowRef(!!calendarLoader.__asyncResolved)
-function loadCalendar(): Promise<void> {
-  return calendarLoader.__asyncLoader().then(
-    () => void (calendarReady.value = true),
-    // Opens anyway: a panel that never opened would be worse than one without its calendar.
-    () => void (calendarReady.value = true),
-  )
-}
+// the panel opens. The calendar is drawn only in the open panel, so it loads apart from the field:
+// while the browser is idle after mount, or as the pointer or focus reaches the field. Once loaded,
+// each renders as it's mounted, not a tick later, so the panel never comes in empty.
+const calendarPart = lazyComponent('Calendar', () => defineAsyncComponent(loadCalendarModule))
+const timeFieldPart = lazyComponent('TimeField', () => defineAsyncComponent(loadTimeFieldModule))
+const selectButtonPart = lazyComponent('SelectButton', () =>
+  defineAsyncComponent(loadSelectButtonModule),
+)
+const Calendar = calendarPart.component
+const TimeField = timeFieldPart.component
+const SelectButton = selectButtonPart.component
+const calendarReady = calendarPart.ready
+const loadCalendar = calendarPart.load
+const loadTimeField = timeFieldPart.load
 const prefetchCalendar = () => {
   if (!rawProps.timeOnly) void loadCalendar()
 }
@@ -545,10 +571,9 @@ onMounted(() => {
   const idle = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 200))
   idle(prefetchCalendar)
 })
-const SelectButton = defineAsyncComponent(loadSelectButton)
 if (rawProps.showTime || rawProps.timeOnly) {
   void loadTimeField()
-  void loadSelectButton()
+  void selectButtonPart.load()
 }
 
 const emit = defineEmits<{
@@ -811,9 +836,12 @@ function onCalendarChange(value: Date | CalendarRange | null) {
 const inputRef = useTemplateRef('inputRef')
 const el = computed(() => inputRef.value?.el ?? null)
 const inputEl = computed(() => inputRef.value?.inputEl ?? null)
+// `triggerEl`: your own button opens it, so DatePicker draws no field.
+const outside = outsideTrigger(() => rawProps.triggerEl, 'DatePicker')
+const trigger = computed(() => (outside.is() ? outside.el() : el.value))
 useFormReset(
   model,
-  () => inputEl.value,
+  () => inputEl.value ?? trigger.value,
   () => {
     resetDraft()
   },
@@ -833,7 +861,7 @@ const panelTransition = useSelectPanelMotion({
   motion: () => props.motion,
   positioner: () => positionerEl.value,
   panel: () => panelEl.value,
-  trigger: () => el.value,
+  trigger: () => trigger.value,
   placed: () => positionerStyle.value.visibility === 'visible',
   later: panelSetup,
 })
@@ -889,7 +917,8 @@ const {
   cancelClose,
   layerIndex,
 } = usePopover(shown, {
-  triggerEl: el,
+  triggerEl: trigger,
+  tabIntoPanel: outside.is,
   positionerEl,
   side: () => props.side,
   align: () => props.align,
@@ -995,9 +1024,12 @@ panelSetup.add(() =>
     },
   ),
 )
+// Moved to another button without closing: it starts over, on that button's date.
+panelSetup.add(() => watch(trigger, () => open.value && outside.is() && nextTick(focusPanel)))
 const innerUi = computed(() => ({
   root: themedUi()?.root,
   input: themedUi()?.input,
+  display: resolveUiPart(cx, themedUi()?.display, 'ui-date-picker-display'),
 }))
 const calendarUi = computed(() => ({
   header: themedUi()?.header,
@@ -1007,6 +1039,9 @@ const calendarUi = computed(() => ({
   weekday: themedUi()?.weekday,
   grid: themedUi()?.grid,
   cell: themedUi()?.cell,
+  weekNumber: themedUi()?.weekNumber,
+  monthCell: themedUi()?.monthCell,
+  yearCell: themedUi()?.yearCell,
 }))
 // Parts that follow only the theme and `ui`, resolved in one pass.
 const uiParts = computed(() => {
@@ -1021,6 +1056,8 @@ const uiParts = computed(() => {
     panel: resolveUiPart(cx, ui?.panel, 'ui-select-panel', 'ui-date-picker-panel'),
     footer: resolveUiPart(cx, ui?.footer, 'ui-select-footer', 'ui-date-picker-footer'),
     time: resolveUiPart(cx, ui?.time, 'ui-date-picker-time'),
+    timeField: resolveUiPart(cx, ui?.timeField),
+    ampm: resolveUiPart(cx, ui?.ampm, 'ui-date-picker-ampm'),
     icon: resolveUiPart(cx, ui?.icon, 'ui-date-picker-icon'),
   }
 })

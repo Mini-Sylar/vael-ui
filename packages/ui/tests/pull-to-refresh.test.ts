@@ -1,8 +1,10 @@
 import '../src/style.css'
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { nextTick } from 'vue'
+import { h, nextTick } from 'vue'
+import PullToRefresh from '../src/components/PullToRefresh/PullToRefresh.vue'
 import PullToRefreshFixture from './fixtures/PullToRefreshFixture.vue'
+import './utils/touch'
 
 /**
  * vueuse's `useEventListener` attaches to a computed target ref via a
@@ -39,13 +41,13 @@ function state(): string | undefined {
   return zone().dataset.state
 }
 
-function makeTouch(target: EventTarget, y: number, id = 1): Touch {
+function makeTouch(target: EventTarget, y: number, id = 1, x = 0): Touch {
   return new Touch({
     identifier: id,
     target: target as Element,
-    clientX: 0,
+    clientX: x,
     clientY: y,
-    pageX: 0,
+    pageX: x,
     pageY: y,
   })
 }
@@ -125,10 +127,11 @@ test.each(inputs)(
     g.move(60) // delta 40
     await vi.waitFor(() => expect(state()).toBe('pulling'))
 
-    g.move(110) // delta 90
+    // The pull meets resistance from the first pixel: in this 200px box, 60px of pull is ~160 of finger.
+    g.move(220) // delta 200
     await vi.waitFor(() => expect(state()).toBe('ready'))
 
-    g.end(110)
+    g.end(220)
     await vi.waitFor(() => expect(['loading', 'done']).toContain(state()))
     await vi.waitFor(() => expect(state()).toBe('idle'), { timeout: 1500 })
 
@@ -153,16 +156,81 @@ test.each(inputs)(
   },
 )
 
-test('a fast short flick below threshold still calls onRefresh', async () => {
+test('a fast flick refreshes once it is most of a pull, and a short one does not', async () => {
   const onRefresh = vi.fn().mockResolvedValue(undefined)
   await render(PullToRefreshFixture, { props: { onRefresh } })
   await settle()
 
-  // delta 35 (below the 60px threshold) over 20ms — 1.75px/ms, a decisive
-  // flick that should commit despite not reaching the raw distance.
-  await drag('pointer', root(), 20, 55, 20)
+  // A quick 40px flick is a twitch, not a pull.
+  await drag('pointer', root(), 20, 60, 20)
+  await vi.waitFor(() => expect(state()).toBe('idle'))
+  expect(onRefresh).not.toHaveBeenCalled()
 
+  // A quick 130px one: past 80% of the threshold once the resistance is counted.
+  await drag('pointer', root(), 20, 150, 20)
   await vi.waitFor(() => expect(onRefresh).toHaveBeenCalledOnce())
+})
+
+test('the pull meets resistance from the first pixel', async () => {
+  await render(PullToRefreshFixture, { props: { onRefresh: () => {} } })
+  await settle()
+  const g = gesture('touch', root())
+  g.start(20)
+  g.move(70) // delta 50
+  await vi.waitFor(() => expect(state()).toBe('pulling'))
+  const opened = zoneHeight()
+  expect(opened).toBeGreaterThan(10)
+  expect(opened).toBeLessThan(35)
+  g.end(70)
+})
+
+test('a sideways swipe at the top stays the page’s, even as it drifts down', async () => {
+  const onRefresh = vi.fn()
+  await render(PullToRefreshFixture, { props: { onRefresh } })
+  await settle()
+
+  const start = makeTouch(root(), 20, 1, 20)
+  fireTouch(root(), 'touchstart', [start], [start])
+  const move = makeTouch(root(), 32, 1, 90) // 12px down, 70px across
+  const notPrevented = fireTouch(root(), 'touchmove', [move], [move])
+  const later = makeTouch(root(), 120, 1, 100) // then mostly down: still the page's
+  const laterNotPrevented = fireTouch(root(), 'touchmove', [later], [later])
+  fireTouch(root(), 'touchend', [], [later])
+
+  expect(notPrevented).toBe(true)
+  expect(laterNotPrevented).toBe(true)
+  expect(state()).toBe('idle')
+  expect(onRefresh).not.toHaveBeenCalled()
+})
+
+test('a box inside that scrolls on its own: a pull starts only when it is at its top', async () => {
+  const onRefresh = vi.fn()
+  await render(PullToRefreshFixture, { props: { onRefresh } })
+  await settle()
+  const inner = document.createElement('div')
+  inner.style.cssText = 'block-size: 120px; overflow-y: auto'
+  inner.innerHTML = '<div style="block-size: 600px">page</div>'
+  root().querySelector('.ui-pull-to-refresh-track')!.prepend(inner)
+  const page = inner.firstElementChild!
+
+  const press = (y0: number, y1: number) => {
+    const start = makeTouch(page, y0)
+    fireTouch(page, 'touchstart', [start], [start])
+    const move = makeTouch(page, y1)
+    const notPrevented = fireTouch(page, 'touchmove', [move], [move])
+    fireTouch(page, 'touchend', [], [move])
+    return notPrevented
+  }
+
+  inner.scrollTop = 80
+  await new Promise((r) => setTimeout(r, 250)) // past the just-scrolled window
+  expect(press(20, 90)).toBe(true) // scrolled down: the box scrolls back up
+  expect(state()).toBe('idle')
+
+  inner.scrollTop = 0
+  await new Promise((r) => setTimeout(r, 250))
+  expect(press(20, 90)).toBe(false) // at its top: a pull
+  inner.remove()
 })
 
 test('programmatic refresh() walks the same loading/done state machine', async () => {
@@ -186,7 +254,7 @@ test('the #indicator slot receives state and progress', async () => {
   // Holds mid-drag (no release) so `ready` stays observable instead of
   // racing straight into `loading` the instant a release commits.
   root().dispatchEvent(new PointerEvent('pointerdown', { clientY: 20, pointerId, bubbles: true }))
-  root().dispatchEvent(new PointerEvent('pointermove', { clientY: 110, pointerId, bubbles: true }))
+  root().dispatchEvent(new PointerEvent('pointermove', { clientY: 240, pointerId, bubbles: true }))
 
   await vi.waitFor(() =>
     expect.element(screen.getByTestId('custom-indicator')).toHaveTextContent('ready:1.00'),
@@ -199,10 +267,8 @@ test('an onRefresh that rejects still settles back to idle instead of getting st
   await settle()
 
   await screen.getByTestId('programmatic-refresh').click()
-  await vi.waitFor(() => expect(['loading', 'done']).toContain(state()))
+  await vi.waitFor(() => expect(onRefresh).toHaveBeenCalledTimes(1))
   await vi.waitFor(() => expect(state()).toBe('idle'), { timeout: 2000 })
-
-  expect(onRefresh).toHaveBeenCalledTimes(1)
 })
 
 // ── Touch input ─────────────────────────────────────────────────────────────
@@ -223,6 +289,24 @@ test('touchmove during a pull is preventDefaulted, so the container cannot scrol
   fireTouch(root(), 'touchend', [], [move])
 
   expect(notPrevented).toBe(false) // preventDefault() ran
+})
+
+test('a slow pull holds the scroll back from its first pixel; up or sideways never does', async () => {
+  await render(PullToRefreshFixture, { props: { onRefresh: vi.fn() } })
+  await settle()
+  const firstMove = (dx: number, dy: number) => {
+    const start = makeTouch(root(), 20, 1, 20)
+    fireTouch(root(), 'touchstart', [start], [start])
+    const move = makeTouch(root(), 20 + dy, 1, 20 + dx)
+    const left = fireTouch(root(), 'touchmove', [move], [move])
+    fireTouch(root(), 'touchend', [], [move])
+    return left ? 'page' : 'pull'
+  }
+  expect(firstMove(0, 1)).toBe('pull')
+  expect(state()).toBe('idle') // held, not pulled yet
+  expect(firstMove(1, 3)).toBe('pull')
+  expect(firstMove(0, -1)).toBe('page')
+  expect(firstMove(2, 1)).toBe('page')
 })
 
 test('a touch that starts on something that owns its drag (touch-action: none) is not a pull', async () => {
@@ -290,7 +374,7 @@ test('a pull moves the content by transform: no layout writes, the zone stays on
   const g = gesture('pointer', root())
   g.start(20)
   g.move(70)
-  await vi.waitFor(() => expect(zoneHeight()).toBeCloseTo(50, 0))
+  await vi.waitFor(() => expect(zoneHeight()).toBeGreaterThan(10))
   // Layout untouched: the content's place and the zone's size are where they were.
   expect(content.offsetTop).toBe(top)
   expect(zone().style.blockSize).toBe(before)
@@ -299,6 +383,81 @@ test('a pull moves the content by transform: no layout writes, the zone stays on
   // The indicator is centred in the gap.
   const box = zone().querySelector('.ui-pull-to-refresh-indicator')!.getBoundingClientRect()
   const gapTop = root().getBoundingClientRect().top
-  expect((box.top + box.bottom) / 2 - gapTop).toBeCloseTo(25, 0)
+  expect((box.top + box.bottom) / 2 - gapTop).toBeCloseTo(zoneHeight() / 2, 0)
   g.end(70)
+})
+
+test('ui.track reaches the box around the content, beside its own slide', async () => {
+  const screen = await render(PullToRefresh, {
+    props: {
+      onRefresh: () => {},
+      ui: { track: { class: 'my-track', style: { display: 'flex' } } },
+    },
+    slots: { default: () => h('p', 'content') },
+  })
+  const track = screen.container.querySelector<HTMLElement>('.ui-pull-to-refresh-track')!
+  expect(track.classList.contains('my-track')).toBe(true)
+  expect(getComputedStyle(track).display).toBe('flex')
+  expect(track.textContent).toBe('content')
+})
+
+test('a refresh that fails closes without saying "Updated"', async () => {
+  let fail = () => {}
+  const onRefresh = () => new Promise<void>((_, reject) => (fail = () => reject(new Error('off'))))
+  const screen = await render(PullToRefreshFixture, { props: { onRefresh } })
+  const said: string[] = []
+  const status = screen.container.querySelector('[role="status"]')!
+  new MutationObserver(() => said.push(status.textContent!)).observe(status, {
+    childList: true,
+    characterData: true,
+    subtree: true,
+  })
+  screen.container.querySelector<HTMLElement>('[data-testid="programmatic-refresh"]')!.click()
+  await vi.waitFor(() => expect(state()).toBe('loading'))
+  fail()
+  await vi.waitFor(() => expect(state()).toBe('idle'))
+  expect(said).not.toContain('Updated')
+})
+
+test('a long maxPull is room to pull, not where the content waits', async () => {
+  const screen = await render(PullToRefreshFixture, {
+    props: { onRefresh: () => new Promise<void>(() => {}), maxPull: 160 },
+  })
+  screen.container.querySelector<HTMLElement>('[data-testid="programmatic-refresh"]')!.click()
+  await vi.waitFor(() => expect(state()).toBe('loading'))
+  await vi.waitFor(() => expect(zoneHeight()).toBeCloseTo(80, 0))
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  expect(zoneHeight()).toBeCloseTo(80, 0)
+})
+
+test.each([
+  ['false', () => false],
+  ['a promise of false', () => Promise.resolve(false)],
+])('returning %s closes without the tick', async (_, onRefresh) => {
+  const screen = await render(PullToRefreshFixture, { props: { onRefresh } })
+  const seen = new Set<string>()
+  new MutationObserver(() => seen.add(root().dataset.state!)).observe(root(), {
+    attributeFilter: ['data-state'],
+  })
+  screen.container.querySelector<HTMLElement>('[data-testid="programmatic-refresh"]')!.click()
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  expect(state()).toBe('idle')
+  expect(seen.has('done')).toBe(false)
+})
+
+test('it slides shut with its tick, and only then goes back to the arrow', async () => {
+  await render(PullToRefreshFixture, { props: { onRefresh: async () => {} } })
+  await settle()
+  const label = () => document.querySelector('.ui-pull-to-refresh-label')!.textContent
+  const seen: string[] = []
+  document.querySelector<HTMLElement>('[data-testid="programmatic-refresh"]')!.click()
+  await vi.waitFor(() => expect(root().dataset.state).toBe('done'))
+  await vi.waitFor(() => expect(root().dataset.state).toBe('idle'), { timeout: 1500 })
+  while (zoneHeight() > 0.5) {
+    seen.push(label()!)
+    await new Promise(requestAnimationFrame)
+  }
+  expect(seen.length).toBeGreaterThan(2)
+  expect(new Set(seen)).toEqual(new Set(['Updated']))
+  await vi.waitFor(() => expect(label()).toBe('Pull to refresh'))
 })

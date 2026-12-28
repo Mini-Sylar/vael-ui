@@ -3,7 +3,7 @@ import { pageHidden, prefersReducedMotion } from '../composables/dom'
 import { motionOffAt } from './styleHolder'
 import { resolveTiming } from './timing'
 import type { MotionTiming } from './types'
-import { LAYOUT_ID } from './ids'
+import { LAYOUT_ID, SNAP_ATTR } from './ids'
 
 const SIZE_ID = 'ui-size'
 
@@ -27,6 +27,11 @@ export function sizeTimingOf(box: HTMLElement): { duration: number; easing: stri
   const timing = timings.get(box)
   return timing && resolveTiming(box, timing() ?? {}, undefined)
 }
+
+// Boxes easing to a new size right now: what they push along is already moving smoothly.
+const resizing = new WeakSet<Element>()
+/** Whether `box` is on its way to its content's size. */
+export const isEasingSize = (box: Element) => resizing.has(box)
 
 export interface FollowSize {
   /** Check now: call after changing content in a way the observers can't see. */
@@ -59,6 +64,8 @@ export function followSize(
   clipEnd = false,
   /** `layout: true`: a size its own class or style gave it animates too. */
   layout = false,
+  /** Starts as `el` is made, before anyone has seen it (a list's box may be on screen already). */
+  arriving = false,
 ): FollowSize {
   if (typeof ResizeObserver === 'undefined' || typeof MutationObserver === 'undefined')
     return { sync: () => {}, stop: () => {} }
@@ -132,6 +139,8 @@ export function followSize(
   // grow from a sliver. An empty box that's there (a list with no rows yet) still grows.
   const sized = (): Box | undefined => (el.getClientRects().length ? measure() : undefined)
   let last = sized()
+  // A change before its first frame corrects a size nobody saw: there's nothing to ease from.
+  let shown = !arriving
   let target = last ?? { width: 0, height: 0 }
   let running: Animation | undefined
   // While the width moves, each child holds the width it lands at (the box clips what isn't
@@ -154,6 +163,15 @@ export function followSize(
   }
 
   function play(from: Box, to: Box) {
+    // Marked to snap (a panel gliding to a new anchor): its new size lands at once.
+    if (performance.now() < Number(el.getAttribute(SNAP_ATTR))) {
+      running?.cancel()
+      running = undefined
+      resizing.delete(el)
+      unpin()
+      target = to
+      return
+    }
     const { easing, duration } = resolveTiming(el, timing() ?? {}, undefined)
     running?.cancel()
     target = to
@@ -170,12 +188,18 @@ export function followSize(
   }
   function run(animation: Animation) {
     running = animation
+    resizing.add(el)
     animation.finished.then(
       () => {
         if (running !== animation) return
         running = undefined
         unpin()
-        requestAnimationFrame(() => running || note())
+        requestAnimationFrame(() => {
+          if (running) return
+          note()
+          // Its last step is reported at the end of this frame.
+          requestAnimationFrame(() => running || resizing.delete(el))
+        })
       },
       () => {},
     )
@@ -226,7 +250,10 @@ export function followSize(
       // Only our own animation resizing a child it stretches (a dialog's body), or nothing new:
       // carry on from where it was. Restarting on each of these made it crawl.
       const natural = measure()
-      if (close(natural.height, target.height) && close(natural.width, target.width)) {
+      // So does a width moved from outside while only the height eases: that's its container's.
+      const same = close(natural.width, target.width) || (!changed && !held)
+      if (close(natural.height, target.height) && same) {
+        target = last = natural
         if (held) pin()
         animation.currentTime = at
         animation.play()
@@ -234,13 +261,14 @@ export function followSize(
         return
       }
       running = undefined
+      resizing.delete(el)
     }
     const box = sized()
     const before = last
     last = box
     if (!box || !before || !showing) return
     const widthMoved = !changed && !close(box.width, before.width)
-    if (widthMoved || prefersReducedMotion() || pageHidden() || motionOffAt(el)) return
+    if (!shown || widthMoved || prefersReducedMotion() || pageHidden() || motionOffAt(el)) return
     if (close(box.height, showing.height) && close(box.width, showing.width)) return
     // Its height set on it (a sheet sized to the screen): content can't change it, so a change is
     // layout from outside, such as the keyboard going down, and doesn't animate.
@@ -293,7 +321,10 @@ export function followSize(
     attributes: true,
   })
   watchChildren()
-  requestAnimationFrame(() => running || note())
+  requestAnimationFrame(() => {
+    shown = true
+    if (!running) note()
+  })
   return {
     sync: () => sync(true),
     stop() {
@@ -302,6 +333,7 @@ export function followSize(
       changes.disconnect()
       sizes.disconnect()
       running?.cancel()
+      resizing.delete(el)
       unpin()
     },
   }

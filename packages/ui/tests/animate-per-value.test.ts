@@ -134,3 +134,22 @@ test('y on an x-and-y move stops only y; x flies on and lands', async () => {
   await Promise.all([both, y])
   expect(shown(el)).toEqual([200, -40])
 })
+
+test('a fade ends where it was going, whatever its timing', async () => {
+  const ends = await Promise.all(
+    Array.from({ length: 240 }, async (_, i) => {
+      await wait(i * 5)
+      const el = box()
+      const delay = [0, 0.1, 0.25][i % 3]!
+      await animate(el, { opacity: 0 }, { ...linear, duration: i % 2 ? 100 : 200, delay })
+      return el.style.opacity
+    }),
+  )
+  expect(new Set(ends)).toEqual(new Set(['0']))
+})
+
+test('a size in percent is kept in percent', async () => {
+  const el = box()
+  await animate(el, { width: '50%' }, linear)
+  expect(el.style.width).toBe('50%')
+})

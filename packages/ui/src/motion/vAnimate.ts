@@ -10,7 +10,8 @@ import type {
   ShallowRef,
   VNode,
 } from 'vue'
-import { findPresence, markLeaving, markNamed } from './presence'
+import { findPresence } from './presence'
+import { markLeaving, markNamed } from './named'
 import {
   arriveLayout,
   exitFrom,
@@ -18,7 +19,9 @@ import {
   leaveInPlace,
   notePaintedSiblings,
   placeOnLeave,
+  readLeaving,
   rememberLayout,
+  unwatchPaintedBox,
   watchLeaving,
   watchPaintedBox,
 } from './layout'
@@ -42,8 +45,10 @@ import { motionWarn } from './warn'
 import { holdAround, motionOffAt, motionSpringAt, motionStyleAt } from './styleHolder'
 import { motionStyleKey } from './context'
 import { prefersReducedMotion } from '../composables/dom'
-import { cssName, preparePath, toKeyframe } from './values'
-import { followLive, splitLive } from './live'
+import { cssName, isTimed, plain, preparePath, toKeyframe } from './values'
+import { followLive, leaveLive, splitLive } from './live'
+import { readScroll } from './scrollSource'
+import type { ScrollSource } from './scrollSource'
 import { SPRINGS, springOf } from './springNames'
 import type { SpringName } from './springNames'
 import { BUILTIN_PRESETS } from './presets'
@@ -146,6 +151,8 @@ function followPseudoLive(
 
 /** `animate`: the look it holds, moving to each new one as it changes (from the states player). */
 function followTarget(el: Marked, value: AnimateDirectiveValue | undefined, gone = false) {
+  // Its panel may still be playing an exit with it inside: it goes as it looks, never back to rest.
+  if (gone) leaveLive(el)
   // Live values (a getter, a ref) are followed on their own; the rest is held or scrubbed.
   const { live, fixed: own } = splitLive(objectOf(value)?.animate)
   const instant = () => motionOffAt(el) || prefersReducedMotion()
@@ -154,10 +161,10 @@ function followTarget(el: Marked, value: AnimateDirectiveValue | undefined, gone
   el._uiProgressStop?.()
   el._uiProgressStop = undefined
   if (!animate) {
-    el._uiTarget?.stop()
+    el._uiTarget?.stop(gone)
     el._uiTarget = el._uiTargetKey = undefined
-    putBack(el)
     if (gone) el._uiHeld = false
+    else putBack(el)
     return
   }
   const key = JSON.stringify(animate)
@@ -171,10 +178,15 @@ function followTarget(el: Marked, value: AnimateDirectiveValue | undefined, gone
       if (typeof progress !== 'function')
         return el._uiTarget?.scrub(animate, progress, timing, fresh)
       // A getter is followed here, so a scroll never re-renders the component around it.
+      let scroll: ScrollSource | undefined
       el._uiProgressStop = watch(
-        progress,
+        () => {
+          const [now, read] = readScroll(progress)
+          scroll = read
+          return now
+        },
         (now) => {
-          el._uiTarget?.scrub(animate, now, timing, fresh)
+          el._uiTarget?.scrub(animate, now, timing, fresh, scroll)
           fresh = false
         },
         { immediate: true },
@@ -203,28 +215,37 @@ function followTarget(el: Marked, value: AnimateDirectiveValue | undefined, gone
   const changed = el._uiTargetKey !== undefined || !!el._uiHeld
   el._uiTargetKey = key
   el._uiHeld = true
+  const loops = !!(timingOf(value) as { repeat?: number } | undefined)?.repeat
   const play = (moving: boolean) =>
-    void loadAnimateTarget().then((module) => {
-      // Changed again before it loaded: the latest call puts the mount look back.
-      if (el._uiTargetKey !== key) return
-      el._uiTarget ??= module.holdTarget(el)
-      const off = motionOffAt(el)
-      el._uiTarget.update(
-        animate,
-        timingOf(value) ?? {},
-        motionSpringAt(el),
-        moving,
-        off,
-        call(el, 'onAfterMove'),
-      )
-      putBack(el)
-    })
+    void loadAnimateTarget().then(
+      (module) => {
+        // Changed again before it loaded: the latest call puts the mount look back.
+        if (el._uiTargetKey !== key) return
+        el._uiTarget ??= module.holdTarget(el)
+        const off = motionOffAt(el)
+        el._uiTarget.update(
+          animate,
+          timingOf(value) ?? {},
+          motionSpringAt(el),
+          moving,
+          off,
+          call(el, 'onAfterMove'),
+        )
+        putBack(el)
+      },
+      () => {
+        // Couldn't load: in its look at once.
+        if (el._uiTargetKey !== key) return
+        putBack(el)
+        el._uiShown = showNow(el, animate, loops)
+      },
+    )
   if (changed) return play(true)
   // Its own entrance first, as with `states`: the look moves on from where the entrance ends.
   if (typeof value === 'object' && (value.initial || value.enter) && entranceArmed(el))
     return onceEntered(el, () => void (el._uiTargetKey === key && play(true)))
   // Mounting: shown in that look at once, so nothing flashes while its player loads.
-  el._uiShown = showNow(el, animate)
+  el._uiShown = showNow(el, animate, loops)
   play(false)
 }
 function putBack(el: Marked) {
@@ -234,11 +255,20 @@ function putBack(el: Marked) {
 const propOf = (key: string) => (key.startsWith('--') ? key : cssName(key))
 const put = (el: HTMLElement, prop: string, value: string) =>
   value ? el.style.setProperty(prop, value) : el.style.removeProperty(prop)
+/** Keyframes that end, at their end: the look they rest in. A loop starts from its first. */
+const ended = (values: MotionValues, loops: boolean) =>
+  Object.fromEntries(
+    Object.entries(values).map(([key, raw]) => {
+      const value = plain(raw)
+      const repeats = isTimed(raw) ? !!(raw as { repeat?: number }).repeat : loops
+      return [key, Array.isArray(value) && !repeats ? value.at(-1) : raw]
+    }),
+  ) as MotionValues
 /** Writes a look inline, returning what each property was before. */
-function showNow(el: HTMLElement, values: MotionValues): [string, string][] {
+function showNow(el: HTMLElement, values: MotionValues, loops: boolean): [string, string][] {
   // A pseudo-element's look has no inline style: its player shows it.
   const { '::before': _b, '::after': _a, ...own } = values as MotionValues & PseudoValues
-  const frame = toKeyframe(own, getComputedStyle(el).direction === 'rtl')
+  const frame = toKeyframe(ended(own, loops), getComputedStyle(el).direction === 'rtl')
   return Object.entries(frame).map(([key, value]) => {
     const prop = propOf(key)
     const before = el.style.getPropertyValue(prop)
@@ -404,6 +434,17 @@ const valueOf = (el: Element | undefined, binding: DirectiveBinding) =>
   withModifiers(el, binding.value as AnimateDirectiveValue | undefined, binding.modifiers)
 const hasPicks = (modifiers: Partial<Record<string, boolean>>) =>
   Object.keys(modifiers).some((name) => name !== 'size' && modifiers[name])
+// `v-animate.size` with nothing more than timing: it follows its content, and that's all it does.
+const LOOK = /^(initial|exit|enter|leave|animate|states|layout|layoutId)$/
+const onlySizes = (
+  modifiers: Partial<Record<string, boolean>>,
+  name: string | undefined,
+  value: AnimateDirectiveValue | undefined,
+) =>
+  modifiers.size &&
+  !name &&
+  !hasPicks(modifiers) &&
+  !(typeof value === 'object' && Object.keys(value).some((key) => LOOK.test(key)))
 // What a leaving element plays: a preset name on its own resolves the same way.
 const resolved = (el: Element, value: AnimateDirectiveValue | undefined) =>
   typeof value === 'string' && !findPresence(el) ? presetAround(el, value) : value
@@ -582,7 +623,7 @@ export const vAnimate: ObjectDirective<
     const sized = typeof value === 'object' && value.layout === true
     const size =
       binding.modifiers.size || sized
-        ? followSize(el, () => timingOf(marked._uiAnimateValue), true, sized)
+        ? followSize(el, () => timingOf(marked._uiAnimateValue), true, sized, true)
         : undefined
     marked._uiSizeStop = size?.stop
     if (typeof value === 'object' && value.layout)
@@ -591,7 +632,7 @@ export const vAnimate: ObjectDirective<
         () => timingOf(marked._uiAnimateValue) ?? {},
         call(marked, 'onAfterMove'),
       )
-    if (!binding.arg && binding.modifiers.size && !hasPicks(binding.modifiers)) return entered(el)
+    if (onlySizes(binding.modifiers, binding.arg, value)) return entered(el)
     // Beside `v-show`: it animates as that hides and shows it.
     if ((vnode as { dirs?: { dir: unknown }[] | null }).dirs?.some((d) => d.dir === vue.vShow))
       marked._uiShownStop = followShown(marked, binding.arg)
@@ -619,16 +660,20 @@ export const vAnimate: ObjectDirective<
   beforeUnmount(el, binding) {
     const value = valueOf(el, binding)
     const id = layoutIdOf(value)
+    const leaves = leaving(resolved(el, value))
+    if (id || leaves) readLeaving(el)
     if (id) rememberLayout(el, id)
-    if (leaving(resolved(el, value))) (el as Marked)._uiLeavingPlace = placeOnLeave(el)
+    if (leaves) (el as Marked)._uiLeavingPlace = placeOnLeave(el)
   },
   beforeUpdate(el, binding) {
     notePaintedSiblings(el)
     // Another `layoutId` on the same element (a detail showing another card): it leaves under the
     // old one, from where it's painted, for whoever comes back under it.
     const was = layoutIdOf(binding.oldValue as AnimateDirectiveValue | undefined)
-    if (was && was !== layoutIdOf(binding.value as AnimateDirectiveValue | undefined))
-      rememberLayout(el, was)
+    if (was && was !== layoutIdOf(binding.value as AnimateDirectiveValue | undefined)) {
+      rememberLayout(el, was, true)
+      delete el.dataset.layoutId
+    }
   },
   updated(el, binding) {
     const value = valueOf(el, binding)
@@ -645,10 +690,7 @@ export const vAnimate: ObjectDirective<
     // ...and arrives under the new one, from what just left under it.
     const id = layoutIdOf(value)
     if (id && id !== layoutIdOf(before)) arriveUnder(el, id, value, binding.arg)
-    if (
-      binding.value !== binding.oldValue &&
-      (binding.arg || !binding.modifiers.size || hasPicks(binding.modifiers))
-    )
+    if (binding.value !== binding.oldValue && !onlySizes(binding.modifiers, binding.arg, value))
       join(el as Marked, binding.arg, value)
   },
   unmounted(el, binding) {
@@ -659,6 +701,7 @@ export const vAnimate: ObjectDirective<
       binding.arg,
     )
     unwatchView(el)
+    unwatchPaintedBox(el)
     ;(el as Marked)._uiAnimateLeave?.()
     ;(el as Marked)._uiSizeStop?.()
     ;(el as Marked)._uiLayoutStop?.()
@@ -782,7 +825,9 @@ export function vAnimateVapor(
   // The value as last seen. After setup, only the effect below reads the template: once the element
   // is going, its expression may no longer hold (`v-if="selected"` around `selected.id`).
   let latest = value()
-  const stopSize = modifiers.size ? followSize(el, () => timingOf(latest), true).stop : undefined
+  const stopSize = modifiers.size
+    ? followSize(el, () => timingOf(latest), true, false, true).stop
+    : undefined
   if (stopSize) onScopeDispose(stopSize)
   let stopLayout: (() => void) | undefined
   let stopLayoutSize: (() => void) | undefined
@@ -790,7 +835,7 @@ export function vAnimateVapor(
     stopLayout?.()
     stopLayoutSize?.()
   })
-  if (modifiers.size && !name && !hasPicks(modifiers)) {
+  if (onlySizes(modifiers, name, latest)) {
     entered(el)
     return () => stopSize?.()
   }
@@ -810,7 +855,8 @@ export function vAnimateVapor(
     const was = layoutIdOf(before)
     const now = layoutIdOf(current)
     if (arrived && was !== now) {
-      if (was) rememberLayout(el, was)
+      if (was) rememberLayout(el, was, true)
+      delete el.dataset.layoutId
       if (now) arriveUnder(el, now, current, name)
     }
     before = current
@@ -819,7 +865,7 @@ export function vAnimateVapor(
       // `layout: true` follows its size as well as its place; `'position'` only moves.
       const size =
         current.layout === true && !modifiers.size
-          ? followSize(el, () => timingOf(latest), true, true)
+          ? followSize(el, () => timingOf(latest), true, true, true)
           : undefined
       // In an effect there's no scope to dispose with: stopped with the directive's, above.
       stopLayoutSize = size?.stop
@@ -847,9 +893,11 @@ export function vAnimateVapor(
   onScopeDispose(() => {
     const current = latest
     const id = layoutIdOf(current)
-    if (id && el.isConnected) rememberLayout(el, id)
     const leavingValue = resolved(el, current)
-    leaveIfRemoved(el, leavingValue, leaving(leavingValue) ? placeOnLeave(el) : undefined, name)
+    const leaves = leaving(leavingValue)
+    if (el.isConnected && (id || leaves)) readLeaving(el)
+    if (id && el.isConnected) rememberLayout(el, id)
+    leaveIfRemoved(el, leavingValue, leaves ? placeOnLeave(el) : undefined, name)
   })
   // Vapor has no list of the element's directives: one that can come and go watches `v-show`.
   const initialValue = latest
@@ -863,5 +911,6 @@ export function vAnimateVapor(
   onScopeDispose(() => followTarget(el as Marked, undefined, true))
   onScopeDispose(() => (el as Marked)._uiStatesStop?.())
   onScopeDispose(() => unwatchView(el))
+  onScopeDispose(() => unwatchPaintedBox(el))
   return leave
 }

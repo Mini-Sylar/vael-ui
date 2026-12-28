@@ -59,6 +59,7 @@
     text-transform: uppercase;
   }
   .ui-tour-title {
+    min-inline-size: 0;
     margin: 0;
     color: var(--ui-text);
     font-size: var(--ui-font-size);

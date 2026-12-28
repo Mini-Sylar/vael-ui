@@ -11,6 +11,8 @@ let holds = 0
 let quiet = 0
 let frame = 0
 let timer: ReturnType<typeof setTimeout> | undefined
+let after: ReturnType<typeof setTimeout> | undefined
+let moved = false
 // Checked every frame while things happen; a pointer at rest for this many frames is checked
 // every REST_MS instead, so an idle page stays idle.
 const QUIET_FRAMES = 30
@@ -28,10 +30,24 @@ function seen(event: PointerEvent) {
   if (event.pointerType === 'touch') return
   pointer.clientX = event.clientX
   pointer.clientY = event.clientY
+  moved = true
   wake()
 }
 function tick() {
   frame = 0
+  // A moving pointer is followed by the browser's own enter and leave events.
+  if (moved) {
+    moved = false
+    quiet = 0
+    frame = requestAnimationFrame(tick)
+    return
+  }
+  // After this frame renders: its layout is clean, so the hit test doesn't force one.
+  after ??= setTimeout(check)
+}
+function check() {
+  after = undefined
+  if (!holds) return
   const under = document.elementFromPoint(pointer.clientX, pointer.clientY)
   for (const check of Array.from(checks)) if (check(under)) quiet = 0
   if (!holds) return
@@ -42,6 +58,10 @@ function tick() {
       frame = requestAnimationFrame(tick)
     }, REST_MS)
 }
+
+/** What the pointer is on, while something watches it; else unknown. */
+export const underPointer = (): Element | null =>
+  holds ? document.elementFromPoint(pointer.clientX, pointer.clientY) : null
 
 /** Has `check` run whenever the pointer is watched; returns the stop. */
 export function onPointerCheck(check: Check): () => void {
@@ -68,7 +88,9 @@ export function watchPointer(at?: { clientX: number; clientY: number }): () => v
     for (const type of ['pointerdown', 'keydown', 'scroll']) removeEventListener(type, wake, LISTEN)
     cancelAnimationFrame(frame)
     clearTimeout(timer)
+    clearTimeout(after)
     frame = 0
     timer = undefined
+    after = undefined
   }
 }

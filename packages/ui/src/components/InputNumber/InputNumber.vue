@@ -41,12 +41,15 @@
         :data-disabled="atMin || undefined"
         :aria-label="messages.inputNumber.decrement"
         @pointerdown.prevent="onStepperDown(-step)"
+        @click="onStepperClick($event, -step)"
         @pointerup="onStepperUp"
         @pointerleave="onStepperUp"
       >
-        <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true" fill="none">
-          <path d="M2 5h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-        </svg>
+        <slot name="decrement">
+          <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true" fill="none">
+            <path d="M2 5h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          </svg>
+        </slot>
       </button>
     </template>
     <template v-if="$slots.display || animated" #display="displayProps">
@@ -66,7 +69,7 @@
     </template>
     <template #end>
       <slot name="end" />
-      <span v-if="showColumnControls" class="ui-input-number-steppers">
+      <span v-if="showColumnControls" :class="steppersPart.class" :style="steppersPart.style">
         <button
           type="button"
           tabindex="-1"
@@ -76,18 +79,21 @@
           :data-disabled="atMax || undefined"
           :aria-label="messages.inputNumber.increment"
           @pointerdown.prevent="onStepperDown(step)"
+          @click="onStepperClick($event, step)"
           @pointerup="onStepperUp"
           @pointerleave="onStepperUp"
         >
-          <svg viewBox="0 0 12 10" width="10" height="8" aria-hidden="true" fill="none">
-            <path
-              d="M2 7l4-4 4 4"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
+          <slot name="increment">
+            <svg viewBox="0 0 12 10" width="10" height="8" aria-hidden="true" fill="none">
+              <path
+                d="M2 7l4-4 4 4"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </slot>
         </button>
         <button
           type="button"
@@ -98,18 +104,21 @@
           :data-disabled="atMin || undefined"
           :aria-label="messages.inputNumber.decrement"
           @pointerdown.prevent="onStepperDown(-step)"
+          @click="onStepperClick($event, -step)"
           @pointerup="onStepperUp"
           @pointerleave="onStepperUp"
         >
-          <svg viewBox="0 0 12 10" width="10" height="8" aria-hidden="true" fill="none">
-            <path
-              d="M2 3l4 4 4-4"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
+          <slot name="decrement">
+            <svg viewBox="0 0 12 10" width="10" height="8" aria-hidden="true" fill="none">
+              <path
+                d="M2 3l4 4 4-4"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </slot>
         </button>
       </span>
       <button
@@ -122,12 +131,20 @@
         :data-disabled="atMax || undefined"
         :aria-label="messages.inputNumber.increment"
         @pointerdown.prevent="onStepperDown(step)"
+        @click="onStepperClick($event, step)"
         @pointerup="onStepperUp"
         @pointerleave="onStepperUp"
       >
-        <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true" fill="none">
-          <path d="M5 2v6M2 5h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-        </svg>
+        <slot name="increment">
+          <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true" fill="none">
+            <path
+              d="M5 2v6M2 5h6"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+            />
+          </svg>
+        </slot>
       </button>
     </template>
   </Input>
@@ -236,6 +253,10 @@ const rawProps = withDefaults(
         input: UiPartValue
         increment: UiPartValue
         decrement: UiPartValue
+        /** The box around the two stepper buttons, with `controls="column"`. */
+        steppers: UiPartValue
+        /** The text drawn over the input, with `animated` or a `#display` slot. */
+        display: UiPartValue
       }>
     } & {
       /** Numeric value; `null` when the field is empty. @default null */
@@ -292,6 +313,10 @@ defineSlots<{
    * rolling digits of `animated`. `value` is the formatted text.
    */
   display(props: { value: string; placeholder: string; focused: boolean }): unknown
+  /** The icon in the button that adds a step, in place of the chevron, or the plus with `'split'`. */
+  increment(): unknown
+  /** The icon in the button that takes a step away, in place of the chevron, or the minus with `'split'`. */
+  decrement(): unknown
 }>()
 
 const numberFormat = useNumberFormat({
@@ -482,6 +507,10 @@ function onStepperDown(delta: number) {
 function onStepperUp() {
   clearRepeat()
 }
+// A screen reader or voice control clicks with no pointer press before it.
+function onStepperClick(event: MouseEvent, delta: number) {
+  if (!event.detail) applyStep(delta)
+}
 onScopeDispose(clearRepeat)
 
 // Only reformat/clamp on blur and Enter here; focus/blur reported by Input's useFieldControl.
@@ -555,7 +584,11 @@ const themedUi = useThemedUi(
 const innerUi = computed(() => ({
   root: resolveUiPart(cx, themedUi()?.root, 'ui-input-number'),
   input: resolveUiPart(cx, themedUi()?.input, 'ui-input-number-input'),
+  display: resolveUiPart(cx, themedUi()?.display, 'ui-input-number-display'),
 }))
+const steppersPart = computed(() =>
+  resolveUiPart(cx, themedUi()?.steppers, 'ui-input-number-steppers'),
+)
 const incPart = computed(() =>
   resolveUiPart(
     cx,

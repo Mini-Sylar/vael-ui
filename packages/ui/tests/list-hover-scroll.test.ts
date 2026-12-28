@@ -22,6 +22,17 @@ function scroller() {
   return el!
 }
 
+// Fonts differ between browsers, so the list's bottom edge may fall right between two rows.
+async function cutARow(list: HTMLElement) {
+  const bottom = list.getBoundingClientRect().bottom
+  const row = [...list.querySelectorAll<HTMLElement>('[role="option"]')].find(
+    (el) => el.getBoundingClientRect().bottom > bottom + 2,
+  )!
+  const { top, height } = row.getBoundingClientRect()
+  list.scrollTop += Math.round(top + height / 2 - bottom)
+  await frames(2)
+}
+
 // Points at the visible part of the option the list's bottom edge cuts through, in page coordinates
 // so the pointer isn't scrolled to the row first.
 async function pointAtHalfHidden(list: HTMLElement) {
@@ -46,6 +57,7 @@ test('CommandPalette: pointing at a half-hidden row does not scroll the list', a
   await vi.waitFor(() => expect(document.querySelectorAll('[role="option"]')).toHaveLength(30))
   await frames(20)
   const list = scroller()
+  await cutARow(list)
   const before = list.scrollTop
   await pointAtHalfHidden(list)
   expect(list.scrollTop).toBe(before)
@@ -61,6 +73,7 @@ test('Select: pointing at a half-hidden option does not scroll the list', async 
   )
   await frames(20)
   const list = scroller()
+  await cutARow(list)
   const before = list.scrollTop
   await pointAtHalfHidden(list)
   expect(list.scrollTop).toBe(before)
@@ -76,6 +89,7 @@ test('Combobox: pointing at a half-hidden option does not scroll the list', asyn
   )
   await frames(20)
   const list = scroller()
+  await cutARow(list)
   const before = list.scrollTop
   await pointAtHalfHidden(list)
   expect(list.scrollTop).toBe(before)

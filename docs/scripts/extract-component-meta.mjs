@@ -3,7 +3,7 @@
 // straight from packages/ui/src/components/*.vue via vue-component-meta, so
 // the docs site's API tables can never drift from the real source.
 
-import { createChecker } from 'vue-component-meta'
+import { createCheckerByJson } from 'vue-component-meta'
 import ts from 'typescript'
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path'
 import { OWN_ENTRY } from '../../packages/scripts/component-names.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
-const TSCONFIG_PATH = join(__dirname, '../../packages/ui/tsconfig.json')
+const UI_DIR = join(__dirname, '../../packages/ui')
 const UI_INDEX_PATH = join(__dirname, '../../packages/ui/src/index.ts')
 const UI_COMPONENTS_DIR = join(__dirname, '../../packages/ui/src/components')
 const OUT_PATH = join(__dirname, '../src/generated/component-meta.json')
@@ -224,7 +224,12 @@ function main() {
   )
   const components = [indexSource, ...ownEntries].flatMap(collectPublicComponents)
 
-  const checker = createChecker(TSCONFIG_PATH, { schema: true })
+  // The source alone: test fixtures import motion-v, whose props would land on every component.
+  const checker = createCheckerByJson(
+    UI_DIR,
+    { extends: './tsconfig.json', include: ['src'] },
+    { schema: true },
+  )
   const meta = {}
   const errors = []
 

@@ -2,24 +2,30 @@
 // those that mount together play in page order, up to a budget, and only where they're seen.
 import { motionSpringAt } from './styleHolder'
 import { staggerAt, valuesAt } from './playable'
+import { preparePath } from './values'
 import type { MotionTiming, MotionValues, TargetMotion, Viewport } from './types'
 import { watchViewport } from './viewport'
-import { appear } from './useComponentMotion'
+import { appear, together } from './useComponentMotion'
 import { armEnter, entered } from './finish'
 import { loading } from './styleKey'
 import { holdUnseen } from './ids'
-import { leavingUnder } from './presence'
+import { leavingUnder } from './named'
 
 // `when: 'visible'`: settles once the element scrolls into view, by default a little past the edge
 // so it starts where it's seen (useInView's margin), once.
 const watching = new WeakMap<Element, () => void>()
 function inView(el: Element, viewport: Viewport | undefined): Promise<void> {
   return new Promise((resolve) => {
-    const stop = watchViewport(el, viewport, '0px 0px -10% 0px', (seen) => {
-      if (!seen) return
-      unwatchView(el)
-      resolve()
-    })
+    const stop = watchViewport(
+      el,
+      () => viewport,
+      '0px 0px -10% 0px',
+      (seen) => {
+        if (!seen) return
+        unwatchView(el)
+        resolve()
+      },
+    )
     watching.set(el, stop)
   })
 }
@@ -109,12 +115,37 @@ function flush() {
     void playTimeline(groups)
     return
   }
+  together(playBatch)
+  batch.clear()
+}
+
+function playBatch() {
   let played = 0
   for (const [name, items] of batch) {
     items.sort(byPage)
     const els = items.map((item) => item.el)
+    // A piece of the element before it (a tree's trunk after its row): that one's beat, not its own.
+    const joins = (el: Element) => el.hasAttribute('data-motion-joins')
+    // How many beats a joined piece spans: to the first element below its end (the row it reaches).
+    const reach = (at: number) => {
+      const end = els[at]!.getBoundingClientRect().bottom - 2
+      let beats = 0
+      for (let k = at + 1; k < els.length; k++) {
+        if (joins(els[k]!)) continue
+        // Below the fold it shows at once: the stroke ends with the last row that plays.
+        if (!onScreen(els[k]!)) return beats
+        beats++
+        if (els[k]!.getBoundingClientRect().top >= end) return beats
+      }
+      return beats
+    }
+    // Those that will play: rows out of view neither count nor use up the wave.
+    const count = items.filter(
+      ({ el, value }) => !joins(el) && (value.when === 'visible' || onScreen(el)),
+    ).length
     let i = -1
-    items.forEach(({ el, value, again }) => {
+    items.forEach(({ el, value, again }, at) => {
+      const joined = i >= 0 && joins(el)
       const later = value.when === 'visible'
       // Timed by you (a wave across a grid): yours, however many; otherwise a budget.
       const timed = value.delay !== undefined || value.stagger !== undefined
@@ -122,12 +153,21 @@ function flush() {
       // Scrolling recycles rows; a replay is yours, on screen, and always plays.
       if (!later && ((!timed && played >= BUDGET) || (!again && scrolling(el)) || !onScreen(el)))
         return entered(el)
-      const initial = valuesAt(value.initial, { direction: 0, index: i + 1, count: items.length })
+      const slot = joined ? i : i + 1
+      const initial = valuesAt(value.initial, { direction: 0, index: slot, count })
       // Nothing to come in from: it neither plays nor counts.
       if (!initial || !Object.keys(initial).length) return entered(el)
-      played++
-      i++
-      const delay = ((value.delay ?? 0) + staggerAt(value.stagger, i, items.length, el, els)) * 1000
+      if (!joined) {
+        played++
+        i++
+      }
+      const delay = ((value.delay ?? 0) + staggerAt(value.stagger, i, count, el, els)) * 1000
+      // Joined: one stroke on at an even pace, arriving at the row it reaches as that row starts.
+      const beats = joined ? reach(at) : 0
+      const span = beats
+        ? ((value.delay ?? 0) + staggerAt(value.stagger, i + beats, count, el, els)) * 1000 - delay
+        : 0
+      if (span > 0) value = { ...value, duration: span, easing: 'linear', spring: undefined }
       const until = later ? inView(el, value.viewport) : undefined
       // Played, or nothing to play: its `onFinish` runs either way.
       const play = () =>
@@ -145,7 +185,6 @@ function flush() {
       })
     })
   }
-  batch.clear()
 }
 
 /**
@@ -155,7 +194,10 @@ function flush() {
 async function playTimeline(groups: [string, { el: HTMLElement; value: TargetMotion }[]][]) {
   const all = groups.flatMap(([, items]) => items)
   const hidden = all.map(({ el }) => holdUnseen(el))
-  const { runTargets } = await loading(import('./schedule'))
+  const show = () => hidden.forEach((run) => run.cancel())
+  const kit = await loading(import('./schedule')).catch(show)
+  // Couldn't load: shown as they end.
+  if (!kit) return all.forEach(({ el }) => entered(el))
   let alone = 0
   const targets = groups.flatMap(([name, items]) => {
     items.sort(byPage)
@@ -170,12 +212,12 @@ async function playTimeline(groups: [string, { el: HTMLElement; value: TargetMot
         ]
       : items.map((i) => ({ name: `#${alone++}`, els: [i.el], motion: i.value }))
   })
-  const playing = runTargets(targets, new Map(), {
+  const playing = kit.runTargets(targets, new Map(), {
     spring: motionSpringAt(all[0]!.el),
     signal: new AbortController().signal,
   })
   // Held at their start by now: the stand-in comes off.
-  for (const run of hidden) run.cancel()
+  show()
   await playing
 }
 
@@ -190,7 +232,9 @@ export function queueAppearance(
   again = false,
 ) {
   if (!batch.size) queueMicrotask(flush)
-  batch.set(name ?? '', [...(batch.get(name ?? '') ?? []), { el, value, again }])
+  const items = batch.get(name ?? '')
+  if (items) items.push({ el, value, again })
+  else batch.set(name ?? '', [{ el, value, again }])
 }
 
 /** A component's `initial` by part, its own over its style's; a repeated part element by element. */
@@ -248,6 +292,8 @@ export function appearParts(
           pending++
           armEnter(el, one)
         }
+        // A stroke it draws measures 1 long, as with `v-animate`.
+        preparePath(el, values)
         queueAppearance(
           el as HTMLElement,
           `${key}:${part}`,

@@ -22,6 +22,8 @@ export const FLING_SPRING: IndicatorSpring = { damping: 1, response: 0.4 }
 const MAX_SECONDS = 30
 
 const cache = new Map<string, { easing: string; duration: number; arrival: number }>()
+/** @internal The curves compiled so far. */
+export const springCurves = (): string[] => [...cache.values()].map(({ easing }) => easing)
 
 // Settled once it's within this share of the distance and has all but stopped.
 const SETTLED = 0.005
@@ -103,16 +105,4 @@ function sampleSpring(
     duration: Math.round(t * 1000),
     arrival: Math.round((arrival < 0 ? t : arrival) * 1000),
   }
-}
-
-/** @internal The motion tokens that put drawers, toasts and numbers on one spring. Crossfades keep their own timing. */
-export function springTokens(spring: IndicatorSpring): Record<`--ui-${string}`, string> {
-  const { easing, duration } = springEasing(spring)
-  const tokens: Record<`--ui-${string}`, string> = {}
-  // Each easing, then its duration; `pop` keeps its own duration.
-  for (const name of ['drawer', 'toast', 'pop', 'number', 'spring']) {
-    tokens[`--ui-ease-${name}`] = easing
-    if (name !== 'pop') tokens[`--ui-duration-${name}`] = `${duration}ms`
-  }
-  return tokens
 }

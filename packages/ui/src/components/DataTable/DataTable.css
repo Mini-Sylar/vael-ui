@@ -1,5 +1,8 @@
 @layer ui-components {
   .ui-datatable {
+    /* A size sets these; a cell that wants none (a spacer, an expanded row) just says so. */
+    --ui-datatable-cell-padding: 0.625rem 0.75rem;
+    --ui-datatable-head-padding: 0.5rem 0.75rem;
     display: flex;
     flex-direction: column;
     border: 1px solid var(--ui-border);
@@ -36,7 +39,7 @@
   .ui-datatable-head-scroll[data-frozen].scroll-fade-x {
     mask-image:
       linear-gradient(#000 0 0), linear-gradient(#000 0 0),
-      linear-gradient(to right, #000 var(--fade-right-start), transparent 99%);
+      linear-gradient(to right, #000 var(--fade-right-start), transparent 100%);
   }
   .ui-datatable-scroll-x {
     overflow-x: auto;
@@ -67,7 +70,7 @@
   }
   .ui-datatable-th-label {
     display: block;
-    padding: 0.5rem 0.75rem;
+    padding: var(--ui-datatable-head-padding);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -77,7 +80,7 @@
     align-items: center;
     gap: 0.25rem;
     inline-size: 100%;
-    padding: 0.5rem 0.75rem;
+    padding: var(--ui-datatable-head-padding);
     background: none;
     border: none;
     font: inherit;
@@ -106,9 +109,11 @@
     outline-offset: -2px;
   }
   .ui-datatable-sort-chevron {
-    display: inline-grid;
+    display: inline-flex;
     flex: none;
-    place-items: center;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     color: var(--ui-text-muted);
     opacity: 0.4;
     transition:
@@ -134,7 +139,7 @@
     box-sizing: border-box;
   }
   .ui-datatable-td {
-    padding: 0.625rem 0.75rem;
+    padding: var(--ui-datatable-cell-padding);
     font-size: calc(var(--ui-font-size) * 0.875);
     color: var(--ui-text);
     overflow: hidden;
@@ -142,7 +147,8 @@
     white-space: nowrap;
     border-block-end: 1px solid var(--ui-border);
   }
-  .ui-datatable-tr:last-child .ui-datatable-td {
+  .ui-datatable-tr:nth-last-child(1 of :where(:not(.ui-indicator, [data-leaving])))
+    .ui-datatable-td {
     border-block-end: none;
   }
   /* Stripes and selection are see-through, so the sliding row hover (.ui-indicator) shows under
@@ -156,11 +162,11 @@
   .ui-datatable-hover {
     border-radius: 0;
   }
-  .ui-datatable--striped .ui-datatable-tr:nth-child(even) .ui-datatable-td {
+  .ui-datatable--striped .ui-datatable-tr[data-striped] .ui-datatable-td {
     background: color-mix(in oklch, var(--ui-primary) 3%, transparent);
   }
   .ui-datatable--striped
-    .ui-datatable-tr:nth-child(even)
+    .ui-datatable-tr[data-striped]
     .ui-datatable-td:is(.ui-datatable-td--frozen, .ui-datatable-td--frozen-end) {
     background: color-mix(in oklch, var(--ui-primary) 3%, var(--ui-surface));
   }
@@ -186,6 +192,14 @@
     outline: none;
   }
   .ui-datatable-tr--clickable:focus-visible {
+    outline: 2px solid var(--ui-primary);
+    outline-offset: -2px;
+  }
+  /* cellNavigation: the focused cell rings, inside its borders. */
+  .ui-datatable-td[data-cell]:focus {
+    outline: none;
+  }
+  .ui-datatable-td[data-cell]:focus-visible {
     outline: 2px solid var(--ui-primary);
     outline-offset: -2px;
   }
@@ -332,7 +346,7 @@
       transparent 0%,
       #000 var(--fade-top-end),
       #000 var(--fade-bottom-start),
-      transparent 99%
+      transparent 100%
     );
   }
   .ui-datatable-scroll-y.scroll-fade-x {
@@ -341,12 +355,16 @@
       transparent 0%,
       #000 var(--fade-left-end),
       #000 var(--fade-right-start),
-      transparent 99%
+      transparent 100%
     );
   }
   /* Frozen columns sit at the left edge, so only the right edge fades. */
   .ui-datatable-scroll-y[data-frozen].scroll-fade-x {
-    --ui-datatable-fade-x: linear-gradient(to right, #000 var(--fade-right-start), transparent 99%);
+    --ui-datatable-fade-x: linear-gradient(
+      to right,
+      #000 var(--fade-right-start),
+      transparent 100%
+    );
   }
 
   .ui-datatable[data-stacked] .ui-datatable-table,
@@ -361,7 +379,8 @@
     padding: 0.625rem 0.75rem;
     border-block-end: 1px solid var(--ui-border);
   }
-  .ui-datatable[data-stacked] .ui-datatable-tr:last-child {
+  .ui-datatable[data-stacked]
+    .ui-datatable-tr:nth-last-child(1 of :where(:not(.ui-indicator, [data-leaving]))) {
     border-block-end: none;
   }
   .ui-datatable[data-stacked] .ui-datatable-td {
@@ -407,10 +426,9 @@
     text-align: start;
   }
 
-  .ui-datatable--sm .ui-datatable-td,
-  .ui-datatable--sm .ui-datatable-th-label,
-  .ui-datatable--sm .ui-datatable-sort-button {
-    padding: 0.375rem 0.5rem;
+  .ui-datatable--sm {
+    --ui-datatable-cell-padding: 0.375rem 0.5rem;
+    --ui-datatable-head-padding: 0.375rem 0.5rem;
   }
   .ui-datatable--sm .ui-datatable-th--select,
   .ui-datatable--sm .ui-datatable-td--select,
@@ -418,10 +436,9 @@
   .ui-datatable--sm .ui-datatable-td--expand {
     padding-inline: 0.5rem;
   }
-  .ui-datatable--lg .ui-datatable-td,
-  .ui-datatable--lg .ui-datatable-th-label,
-  .ui-datatable--lg .ui-datatable-sort-button {
-    padding: 0.875rem 1rem;
+  .ui-datatable--lg {
+    --ui-datatable-cell-padding: 0.875rem 1rem;
+    --ui-datatable-head-padding: 0.875rem 1rem;
   }
   .ui-datatable--lg .ui-datatable-th--select,
   .ui-datatable--lg .ui-datatable-td--select,
@@ -498,13 +515,7 @@
     overflow: hidden;
   }
   .ui-datatable-expansion-inner {
-    padding: 0.625rem 0.75rem;
-  }
-  .ui-datatable--sm .ui-datatable-expansion-inner {
-    padding: 0.375rem 0.5rem;
-  }
-  .ui-datatable--lg .ui-datatable-expansion-inner {
-    padding: 0.875rem 1rem;
+    padding: var(--ui-datatable-cell-padding);
   }
   .ui-datatable-expand-chevron {
     transition: transform var(--ui-duration-enter) var(--ui-ease-out);

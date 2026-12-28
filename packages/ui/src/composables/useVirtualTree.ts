@@ -1,6 +1,7 @@
 import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 import type { ComputedRef } from 'vue'
 import { defaultWindow } from '@vueuse/core'
+import { inBatches } from './listScroll'
 import { useListeners } from './listen'
 import { watchResize } from './watchResize'
 import {
@@ -138,7 +139,9 @@ export function useVirtualTree<R extends VirtualTreeRow>(options: UseVirtualTree
     const take = (a: number, b: number, shift: number) => {
       const first = Math.max(a, Math.floor((top + shift) / p) - OVERSCAN)
       const last = Math.min(b, Math.ceil((bottom + shift) / p) + OVERSCAN)
-      for (let i = first; i <= last; i++) picked.push(i)
+      if (first > last) return
+      const batch = inBatches(first, last + 1, b + 1)
+      for (let i = Math.max(a, batch.start); i < batch.end; i++) picked.push(i)
     }
     let shift = 0
     let cursor = 0

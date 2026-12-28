@@ -26,6 +26,14 @@
           />
           <div class="pg-stage-tools">
             <SelectButton
+              v-if="isMenu"
+              v-model="menuMode"
+              size="sm"
+              :items="MENU_MODES"
+              :allow-empty="false"
+              aria-label="Opened from"
+            />
+            <SelectButton
               v-if="isSortable"
               v-model="sortableLayout"
               size="sm"
@@ -375,6 +383,19 @@
                 v-bind="boundProps"
                 @update:model-value="onModelUpdate"
               />
+              <!-- Menu driven from a field: type @, and the rows matching the word show. -->
+              <div v-else-if="isMenu && menuMode === 'field'" class="pg-menu-field">
+                <Textarea ref="menuField" v-model="menuText" :rows="3" aria-label="Message" />
+                <component
+                  :is="activeComponent"
+                  :key="`${resetKey}-field`"
+                  v-bind="boundProps"
+                  :items="menuFieldItems"
+                  :trigger-el="menuField"
+                  trigger="@"
+                  @update:query="(word: string) => (menuQuery = word)"
+                />
+              </div>
               <!-- Exclusively Menu today: its trigger slot wires its own click
                  on an internal wrapper (no setTriggerEl, unlike Popover/
                  Tooltip below) — an extra manual click here would double-
@@ -672,6 +693,7 @@ import {
   Select,
   SelectButton,
   Switch,
+  Textarea,
   useSortableGroup,
   vScrollMask,
 } from 'vael-ui'
@@ -696,10 +718,9 @@ import PlaygroundMotion from './PlaygroundMotion.vue'
 import { freshMotionTab, motionFromTab } from './PlaygroundMotion.vue'
 import type { MotionTabState } from './PlaygroundMotion.vue'
 import RichText from '../components/RichText.vue'
-import motionMeta from '../generated/motion-meta.json'
 import type { MotionInfo } from '../components/MotionTable.vue'
 import { inferControl, defaultControlValue, type PlaygroundControl } from './inferControl'
-import componentMeta from '../generated/component-meta.json'
+import { componentData } from '../componentData'
 import type { ComponentMetaEntry } from '../types'
 import { defaultVariant } from '../preferences'
 import { docsSettingsKey } from '../docsSettings'
@@ -707,10 +728,28 @@ import { useVaporComponents } from '../composables/useVaporComponents'
 
 const props = defineProps<{ name: string }>()
 
-const meta = computed(() => (componentMeta as Record<string, ComponentMetaEntry>)[props.name])
+const meta = computed(() => componentData(props.name)?.meta[props.name])
 
 const vaelUiVapor = useVaporComponents()
 const vaelUi = VaelUi as unknown as Record<string, Component | undefined>
+
+// Menu's preview opens from a button, or from a field you type @ in (its `input` mode).
+const isMenu = computed(() => props.name === 'Menu')
+const MENU_MODES = [
+  { label: 'From a button', value: 'trigger' },
+  { label: 'From a field', value: 'field' },
+]
+const menuMode = shallowRef<'trigger' | 'field'>('trigger')
+const menuField = useTemplateRef<InstanceType<typeof Textarea>>('menuField')
+const menuText = shallowRef('Type @ to pick a row: ')
+// Menu reports the word after @; the rows whose label holds it are what the demo passes.
+const menuQuery = shallowRef('')
+const menuFieldItems = computed(() =>
+  ((boundProps.value as { items?: { label?: string }[] }).items ?? []).filter((item) =>
+    (item.label ?? '').toLowerCase().includes(menuQuery.value.toLowerCase()),
+  ),
+)
+watch(menuMode, () => (openModelValue.value = false))
 
 // Sortable's preview can show one list or two in a group, for the options that act between lists.
 const isSortable = computed(() => props.name === 'Sortable')
@@ -894,7 +933,7 @@ const SPEED_DIAL_PLACEHOLDER_ITEMS = [
 
 // Matches activeComponent's own variant — a child rendered from the other build wasn't reliable (e.g. Radio/RadioGroup mismatched under Vapor).
 function resolveVariant(name: string): Component | undefined {
-  return defaultVariant.value === 'vapor' ? vaelUiVapor.value[name] : vaelUi[name]
+  return defaultVariant.value === 'vapor' ? (vaelUiVapor.value[name] ?? vaelUi[name]) : vaelUi[name]
 }
 const columnComponent = computed(() => resolveVariant('Column'))
 const accordionItemComponent = computed(() => resolveVariant('AccordionItem'))
@@ -1025,7 +1064,7 @@ const COMPONENT_OVERRIDES: Record<
   // Room to drag both ways, with limits you can feel: 0 and Infinity leave nothing to play with.
   Resizable: { number: { size: 200, min: 120, max: 280 } },
   // No static default in defineProps (real default is computed: baseSize * 3.5)
-  // — seeding to 0 makes dockFalloff's `range <= 0` guard kill magnification entirely.
+  // — seeding to 0 makes the dock's `range <= 0` guard kill magnification entirely.
   Dock: { number: { range: 168 } },
   Badge: { number: { count: 5 } },
   Chip: { string: { label: 'Chip label' } },
@@ -1545,6 +1584,7 @@ const codeNext = computed(() => {
   }
   if (motionValue.value !== undefined) attrs.push(`:motion="${motionLiteral(motionValue.value)}"`)
   if (isSortable.value && sortableLayout.value === 'group') return sortableGroupSnippet(attrs)
+  if (isMenu.value && menuMode.value === 'field') return menuFieldSnippet(attrs)
   if (previewLabel.value) attrs.push(`aria-label="${previewLabel.value}"`)
   if (hasItemsProp.value) attrs.push(':items="items"')
   if (progressSegments.value) attrs.push(':value="segments"')
@@ -1591,7 +1631,7 @@ const previewLabel = computed(() => {
 })
 
 // The Motion tab: a look for the `motion` prop, written into the preview and the snippet.
-const motionInfo = computed(() => (motionMeta as Record<string, MotionInfo>)[props.name])
+const motionInfo = computed(() => componentData(props.name)?.motion)
 const inspector = shallowRef<'props' | 'motion'>('props')
 const freshMotion = () => freshMotionTab(motionInfo.value)
 // Deep: the panel edits its fields in place.
@@ -1859,6 +1899,7 @@ const code = computed(() => {
     .filter(Boolean)
     .join(' ')
   if (isSortable.value && sortableLayout.value === 'group') return sortableGroupSnippet(attrs)
+  if (isMenu.value && menuMode.value === 'field') return menuFieldSnippet(attrs ? [attrs] : [])
   const labelAttr = previewLabel.value ? `aria-label="${previewLabel.value}"` : ''
   const itemsAttr = hasItemsProp.value ? ' :items="items"' : ''
   const modelAttr = modelProp.value ? 'v-model="value"' : ''
@@ -1878,6 +1919,42 @@ const code = computed(() => {
         : `<${openTag}>\n${children.map((line) => `  ${line}`).join('\n')}\n</${props.name}>`
   return sfcSnippet(names, pkg, body)
 })
+
+// Menu opened from a field: the whole pattern, so a pasted snippet works as an @-mention list.
+function menuFieldSnippet(attrs: string[]): string {
+  const pkg = defaultVariant.value === 'vapor' ? 'vael-ui/vapor' : 'vael-ui'
+  const tag = [
+    '<Menu',
+    ':items="matching"',
+    ':trigger-el="field"',
+    'trigger="@"',
+    'aria-label="People"',
+    '@update:query="(word) => (query = word)"',
+    ...attrs.filter((a) => !a.startsWith('aria-label=')),
+  ].join('\n    ')
+  return `<script setup lang="ts">
+import { computed, shallowRef, useTemplateRef } from 'vue'
+import { Menu, Textarea } from '${pkg}'
+
+const people = [
+  { label: 'Alex Morgan', value: 'alex' },
+  { label: 'Sam Taylor', value: 'sam' },
+]
+const field = useTemplateRef('field')
+const text = shallowRef('')
+// The word after @, from Menu: the people whose name holds it are the list.
+const query = shallowRef('')
+const matching = computed(() =>
+  people.filter((person) => person.label.toLowerCase().includes(query.value.toLowerCase())),
+)
+${SCRIPT_CLOSE}
+
+<template>
+  <Textarea ref="field" v-model="text" aria-label="Message" />
+  ${tag}
+  />
+</template>`
+}
 
 function sortableGroupSnippet(attrs: string | string[]): string {
   const pkg = defaultVariant.value === 'vapor' ? 'vael-ui/vapor' : 'vael-ui'
@@ -2345,6 +2422,9 @@ const snippetParts = computed<{ extraAttrs?: string; children?: string[]; import
   font-size: 0.85rem;
 }
 
+.pg-menu-field {
+  inline-size: min(100%, 22rem);
+}
 .pg-sortable-group {
   display: flex;
   align-items: flex-start;

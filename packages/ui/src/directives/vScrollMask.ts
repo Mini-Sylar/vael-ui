@@ -106,7 +106,26 @@ function check(el: HTMLElement, axis: ScrollMaskAxis) {
     scrolls(style.overflowX) ||
     (style.overflowX === 'visible' && el.hasAttribute('data-scroll-fit'))
   if (axis !== 'y') el.classList.toggle('scroll-fade-x', scrollsX && overflowsX(el))
-  if (state.get(el)?.onScroll) applyManualFade(el, axis)
+  if (state.get(el)?.onScroll) {
+    el.classList.toggle('scroll-fade-manual', true)
+    applyManualFade(el, axis)
+  }
+}
+
+// `.fixed`: every edge faded for good, whatever scrolls, for a box whose content you move yourself
+// (a marquee, a wheel). CSS alone, so nothing is watched or measured.
+function startFixed(el: HTMLElement, axis: ScrollMaskAxis) {
+  if (state.has(el)) stop(el)
+  el.classList.toggle('scroll-fade-fixed', true)
+  el.classList.toggle('scroll-fade', axis !== 'x')
+  el.classList.toggle('scroll-fade-x', axis !== 'y')
+}
+
+function apply(el: HTMLElement, value: ScrollMaskValue, modifiers?: Modifiers) {
+  if (value === false) return stop(el)
+  const axis = resolveAxis(value, modifiers)
+  if (modifiers?.fixed) startFixed(el, axis)
+  else start(el, axis)
 }
 
 function start(el: HTMLElement, axis: ScrollMaskAxis) {
@@ -127,7 +146,27 @@ function start(el: HTMLElement, axis: ScrollMaskAxis) {
     if (records.some((r) => r.type === 'childList' && r.target === el)) watchChildren()
     // vael-ui's sliding highlight (an aria-hidden, positioned decoration) moving changes nothing
     // that scrolls.
-    if (records.every((r) => (r.target as Element).classList?.contains('ui-indicator'))) return
+    // A held or settling Sortable writes its rows' translate every frame: transforms, not size.
+    // One look per list per batch, however many rows moved.
+    let held: Map<Element, boolean> | undefined
+    const inHeldList = (target: Element) => {
+      const list = target.closest?.('.ui-sortable')
+      if (!list) return false
+      let value = (held ??= new Map()).get(list)
+      if (value === undefined) {
+        value = list.hasAttribute('data-settling') || !!list.querySelector('[data-grabbed]')
+        held.set(list, value)
+      }
+      return value
+    }
+    if (
+      records.every(
+        (r) =>
+          (r.target as Element).classList?.contains('ui-indicator') ||
+          (r.attributeName === 'style' && inHeldList(r.target as Element)),
+      )
+    )
+      return
     if (entry.frame) return
     entry.frame = requestAnimationFrame(() => {
       entry.frame = 0
@@ -177,17 +216,15 @@ function stop(el: HTMLElement, keepLook = false) {
   state.delete(el)
   scrollMasked.delete(el)
   if (keepLook) return
-  el.classList.remove('scroll-fade', 'scroll-fade-x', 'scroll-fade-manual')
+  el.classList.remove('scroll-fade', 'scroll-fade-x', 'scroll-fade-manual', 'scroll-fade-fixed')
 }
 
 export const vScrollMask: Directive<HTMLElement, ScrollMaskValue> = {
   mounted(el, binding) {
-    if (binding.value === false) return
-    start(el, resolveAxis(binding.value, binding.modifiers))
+    if (binding.value !== false) apply(el, binding.value, binding.modifiers)
   },
   updated(el, binding) {
-    if (binding.value === false) stop(el)
-    else start(el, resolveAxis(binding.value, binding.modifiers))
+    apply(el, binding.value, binding.modifiers)
   },
   unmounted(el) {
     stop(el, true)
@@ -209,10 +246,17 @@ export function vScrollMaskVapor(
 ): (() => void) | void {
   // No value (`v-x.mod`): Vapor passes `undefined` and the modifiers apart.
   const picked = typeof value === 'object' && value ? value.modifiers : modifiers
+  let current: ScrollMaskValue
   watchEffect(() => {
-    const current = typeof value === 'function' ? value() : value?.value
-    if (current === false) stop(el)
-    else start(el, resolveAxis(current, picked))
+    current = typeof value === 'function' ? value() : value?.value
+    apply(el, current, picked)
   }, POST)
-  return () => stop(el, true)
+  if (!picked?.fixed) return () => stop(el, true)
+  // Vue writes the whole class anew when a class of yours changes. vdom's `updated` puts ours back.
+  const classes = new MutationObserver(() => current !== false && apply(el, current, picked))
+  classes.observe(el, { attributeFilter: ['class'] })
+  return () => {
+    classes.disconnect()
+    stop(el, true)
+  }
 }

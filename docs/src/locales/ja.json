@@ -162,7 +162,7 @@
     "Stepper": "進み具合を示し、ステップ間を移動できる一連のステップ。購入手続き、サインアップの流れ、セットアップウィザードに使います。",
     "Breadcrumb": "サイトの最上位から現在のページまでのリンクの道筋。階層の深いページで使います。",
     "AvatarGroup": "複数のアバターを重ねて 1 行に並べ、収まらない分は数で表示します。チーム、チャット、ドキュメントのメンバーを示すのに使います。",
-    "ScrollArea": "テーマに合わせた細いスクロールバーと端のフェードを備えたスクロール領域。縦横どちらにも対応します。ページ内でスクロールするパネルやリストに使います。"
+    "ScrollArea": "テーマに合わせた細いスクロールバーと端のフェードを備えたスクロール領域。縦横どちらにも対応します。ページ内でスクロールするパネルやリストに使います。端まで来るとスクロールはそこで止まり、後ろのページは動きません。ただし、スクロールする内容があるときだけです。"
   },
   "gettingStarted": {
     "darkModeIntro": "ダークモードは CSS のみで実装されています。<code>&lt;html data-theme=\"dark\"&gt;</code> に従い、指定がなければ <code>prefers-color-scheme</code> にフォールバックします。vael-ui は切り替え UI を提供しませんが、<code>useColorScheme()</code> は OS 設定の変更を追跡し、渡した <code>persist</code> オプションを通じて選択を保存します:",
@@ -170,8 +170,8 @@
     "darkModeRevealLink": "useColorScheme のページ",
     "appearanceHeadIntro": "カラーモードやアプリ全体のフォントサイズを <code>localStorage</code> に保存する場合は、このスクリプトを HTML の <code>&lt;head&gt;</code> の、アプリのバンドルより前に置きます。両方を初回表示前に復元します。<code>13px</code> や <code>1rem</code> などの CSS フォントサイズを <code>app-font-size</code> に保存してください。スコープ付きの <code>theme.fontSize</code> を指定しない限り、コンポーネントはその値を継承します。",
     "darkModeTitle": "ダークモード",
-    "directivesIntro": "<code>v-tooltip</code>、<code>v-scroll-mask</code>、<code>v-truncate</code>、<code>v-hover-indicator</code> は、デフォルトではグローバル登録されていません。いずれかを複数のコンポーネントで使う場合は、一度だけ登録してください:",
-    "directivesNote": "<code>v-tooltip</code> を使うには、アプリに <code>&lt;TooltipHost /&gt;</code> を 1 つマウントしておく必要もあります。Vapor アプリでは、両方のディレクティブを <code>vael-ui/vapor</code> からインポートしてください。",
+    "directivesIntro": "<code>v-tooltip</code>、<code>v-scroll-mask</code>、<code>v-truncate</code>、<code>v-hover-indicator</code>、<code>v-draggable</code> は、デフォルトではグローバル登録されていません。いずれかを複数のコンポーネントで使う場合は、一度だけ登録してください:",
+    "directivesNote": "<code>v-tooltip</code> を使うには、アプリに <code>&lt;TooltipHost /&gt;</code> を 1 つマウントしておく必要もあります。Vapor アプリでは、ディレクティブを <code>vael-ui/vapor</code> からインポートしてください。",
     "ssrTitle": "サーバーレンダリング",
     "ssrIntro": "どちらのビルドもサーバーでレンダリングでき、ブラウザでハイドレートされます。{link}を使えば、以下の設定はすべて自動で行われます。",
     "ssrIntroLink": "Nuxt モジュール",
@@ -283,7 +283,7 @@
       "wheelLabel": "ホイールを回す",
       "boardLabel": "並び替わる行",
       "chartsTitle": "ひとつのオブジェクトでチャート",
-      "chartsBody": "種類、行、x と y のキーを渡すだけ。27 種類すべてがテーマの色、ツールチップ、矢印キー、モーションを使います。",
+      "chartsBody": "種類、行、x と y のキーを渡すだけ。28 種類すべてがテーマの色、ツールチップ、矢印キー、モーションを使います。",
       "chartsLink": "チャートを見る",
       "composablesTitle": "ダイアログもトーストも一回の呼び出しで",
       "composablesBody": "テンプレートに何も足さず、どの関数からでも呼べます。押してみてください。",
@@ -356,6 +356,7 @@
     "link": "リンク:"
   },
   "nav": {
+    "skip": "本文へスキップ",
     "animationIntegrationGuide": "モーションのカスタマイズ",
     "components": "コンポーネント",
     "gettingStarted": "はじめに",
@@ -402,7 +403,7 @@
     "cascadeLayersTitle": "レイヤーの順序",
     "colorsTitle": "色",
     "cssVariablesIntro": "vael-ui の色、角丸、影、デフォルトのモーションタイミングは CSS カスタムプロパティから来ています。レイヤー外の自分のスタイルシートで、どれでも上書きできます:",
-    "cssVariablesThemeNote": "<code>ConfigProvider</code> の <code>theme</code> は <code>primary</code>、<code>danger</code>、<code>radius</code>、<code>fontSize</code> を設定します。<code>fontSize</code> を指定しない場合、フォーム欄を含むコンポーネントは <code>html</code> のフォントサイズに従います。16 px 未満なら、iPhone が欄にズームしないよう <code>preventFocusZoom()</code> を一度呼び出してください。その他のトークンは CSS で設定します。",
+    "cssVariablesThemeNote": "<code>ConfigProvider</code> の <code>theme</code> は、主な色と <code>radius</code>、<code>panelShadow</code>、<code>fontFamily</code>、<code>fontSize</code> を設定します。その他の変数は <code>vars</code> で設定できます。<code>fontSize</code> を指定しない場合、フォーム欄を含むコンポーネントは <code>html</code> のフォントサイズに従います。16 px 未満なら、iPhone が欄にズームしないよう <code>preventFocusZoom()</code> を一度呼び出してください。",
     "cssVariablesTitle": "CSS変数",
     "default": "デフォルト",
     "description": "説明",
@@ -516,12 +517,12 @@
         "server": {
           "theme": "ほかのキーあり、サーバーで描画するアプリ",
           "as": "<code>satisfies UiTheme</code> を付けた普通のオブジェクト",
-          "cost": "約 12 KB、最初の描画のあとに読み込み"
+          "cost": "約 14 KB、最初の描画のあとに読み込み"
         },
         "browser": {
           "theme": "ほかのキーあり、ブラウザーだけで描画するアプリ",
           "as": "<code>defineTheme()</code>",
-          "cost": "約 12 KB、アプリと一緒に読み込み"
+          "cost": "約 14 KB、アプリと一緒に読み込み"
         }
       },
       "configTitle": "テーマを ConfigProvider に渡す",
@@ -538,7 +539,7 @@
         "colours": "ブランドカラー、ページと面の色、角丸、フォント。",
         "darkMode": "vael-ui が反転してくれる色と、自分で設定する色。",
         "components": "どのコンポーネントも、パーツ、状態、バリアント、サイズごとにスタイルを付けます。",
-        "gallery": "11 個のテーマを、それぞれすべてのコンポーネントで表示します。",
+        "gallery": "13 個のテーマを、それぞれすべてのコンポーネントで表示します。",
         "builder": "ギャラリーのどのテーマからでも始めて、コンポーネントの一つのパーツまで何でもスタイルを変えられます。",
         "reference": "すべてのコンポーネントのパーツ、状態、バリアント、サイズ。"
       },
@@ -581,7 +582,7 @@
       "brandTitle": "ブランドカラーから始める",
       "brandBody": "<code>primary</code> にブランドカラーを設定します。ボタン、フォーカスリング、選択中の項目がこれを使います。vael-ui はホバー時の色と、その上で読みやすいテキスト色も自動で求めます。",
       "brandOthers": "<code>danger</code>、<code>success</code>、<code>warning</code>、<code>info</code> も同じように、エラー、確認、警告、お知らせに使われます。<code>radius</code> は角の丸さ、<code>fontSize</code> は基本の文字サイズを設定します。",
-      "brandCost": "この 7 つのキーだけのテーマは JavaScript を増やしません。ほかのキーは約 12 KB 増え、テーマが初めて使うときに読み込まれます。ブラウザーだけで描画するアプリでは、そのテーマを <code>defineTheme()</code> で包んでください。コードがアプリと一緒に届き、最初の描画からテーマが適用されます。サーバーレンダリングでは不要です。テーマのスタイルは HTML に含まれます。",
+      "brandCost": "この 7 つのキーだけのテーマは JavaScript を増やしません。ほかのキーは約 14 KB 増え、テーマが初めて使うときに読み込まれます。ブラウザーだけで描画するアプリでは、そのテーマを <code>defineTheme()</code> で包んでください。コードがアプリと一緒に届き、最初の描画からテーマが適用されます。サーバーレンダリングでは不要です。テーマのスタイルは HTML に含まれます。",
       "neutralTitle": "ページ、面、テキストの色を変える",
       "neutralBody": "各キーは CSS 変数名から <code>--ui-</code> を除いて camelCase にしたものです。たとえば <code>textMuted</code> は <code>--ui-text-muted</code> を設定します。値には CSS の色なら何でも使えます。16 進数の値、<code>oklch()</code>、<code>var()</code> で参照する自分の変数などです。",
       "key": "キー",
@@ -604,7 +605,7 @@
       "varsBody": "<code>vars</code> はプロバイダー内に自分の CSS 変数を設定するので、パーツとアプリの CSS で 1 つの値を共有できます。名前はそれぞれ <code>--</code> で始めます。",
       "varsDark": "vael-ui はダークモードで自分の変数を反転しません。それぞれに <code>dark.vars</code> でダーク用の値を設定するか、<code>color-mix(in oklab, var(--ui-surface) 90%, black)</code> のように、変化するキーから作ります。",
       "backgroundTitle": "ページの背景は自分で適用する",
-      "backgroundBody": "vael-ui のコンポーネントは <code>background</code> を使わないので、キーを適用するまでページは元の色のままです。プロバイダー内の要素に <code>background: var(--ui-background)</code> を設定してください。この変数はプロバイダーの外では定義されていません。",
+      "backgroundBody": "vael-ui のコンポーネントは <code>background</code> を使わないので、キーを適用するまでページは元の色のままです。プロバイダー内の要素に <code>background: var(--ui-background)</code> を設定してください。プロバイダーの外でこの変数を使えるのは、テーマを <code>:root</code> に書き込む <code>global</code> を付けたときだけです。",
       "boxText": "<code>text</code> と <code>textMuted</code> は、ほとんどのコンポーネントが置かれるボックス用です。ページに別の文字色が必要な場合は、ページに直接置くコンポーネントに独自の <code>--ui-text</code> と <code>--ui-text-muted</code> を指定します。その中はすべてその色になります："
     },
     "dark": {
@@ -669,7 +670,7 @@
     },
     "gallery": {
       "title": "テーマギャラリー",
-      "lede": "11 個のテーマを、それぞれが合うアプリの形で紹介します。決済、メール、ショップ、アシスタント、ウェルネスボード、スマートフォン。どれも ConfigProvider に渡すオブジェクト 1 つです。1 つ選んでアプリを試し、すべてのコンポーネントを確認してください。",
+      "lede": "13 個のテーマを、それぞれが合うアプリの形で紹介します。決済、メール、ショップ、アシスタント、ウェルネスボード、スマートフォン。どれも ConfigProvider に渡すオブジェクト 1 つです。1 つ選んでアプリを試し、すべてのコンポーネントを確認してください。",
       "ledeGuide": "テーマは ConfigProvider に渡すオブジェクト 1 つです。すべてのキーの説明は{link}にあります。",
       "ledeLink": "テーマのガイド",
       "theme": "テーマ",
@@ -949,7 +950,7 @@
     "useVirtualizer": "長いリストの表示中の行だけを描画するので、DOM が小さく保たれます。独自の長いリストに使います。",
     "useFieldControl": "カスタムフォームコントロールを最も近い Field に接続します。id、ARIA 属性、フォーカス状態と入力済み状態を扱います。独自のコントロールを Field の中に置くときに使います。",
     "useHoverIndicator": "vael-ui のリストの背後にある、スライドするホバーとキーボードのハイライト。独自のリストに同じハイライトを付けるのに使います。",
-    "useSpringValue": "中断できるスプリング物理を 3 つの形で提供します。リアクティブな値、再レンダリングせずに毎フレーム書き込む命令的なスプリング、その両方を支える純粋なステップ関数です。途中で目標が変わるモーションに使います。",
+    "useSpringValue": "中断できるスプリング物理を 2 つの形で提供します。リアクティブな値と、再レンダリングせずに毎フレーム書き込む命令的なスプリングです。途中で目標が変わるモーションに使います。",
     "useScrollProgress": "スクロールの進み具合を 0〜1 の ref で返します。ページ全体、または要素が画面を通る進み具合です。v-animate の progress にゲッターとして渡します。",
     "settled": "vael-ui が始めたアニメーションがすべて終わると解決します。全体でも、1 つの要素だけでも待てます。テスト用です。",
     "useTabIndicator": "Tabs、SelectButton、MenuList、Pagination の背後にある、スライドする選択インジケーター。独自のセグメントコントロールやリストに使います。",
@@ -958,6 +959,7 @@
     "useFileDrop": "任意の要素をファイルのドロップ先にします。ドラッグ中の状態は子要素の上でも安定して保たれ、ドラッグされたテキストやリンクは無視します。独自のドロップゾーンを作るのに使います。",
     "useWheel": "項目の並びに沿った位置を、ドラッグ・フリック・ホイール・キーで動かし、いずれかの項目で止めます。ピッカーのドラム、カルーセル、ページャーに使えます。各項目は止まる位置からの距離を CSS 変数で読み取ります。",
     "usePanZoom": "ボックス内のコンテンツ（画像、地図、図）を、パン、ピンチ、ズームします。指やマウスでドラッグ、2 本指でピンチ、ダブルタップで拡大します。",
+    "useDragToggle": "トグルを押して他のトグルの上をドラッグすると、最初のトグルが切り替わる状態にそろいます。チップ、時間、曜日に。Checkbox と Switch のドラッグを、自作のトグルにも。",
     "useDragSelect": "ボックス内の空いた場所をドラッグして、バンドが触れたものを選択します。Shift で追加、Ctrl または Cmd で切り替え、バンドはバネで伸びることもできます。",
     "useDrag": "離したときに行き先を決めるドラッグです。要素はポインターに追従し、離すと指定した位置へ、投げた速さを保つスプリングで移動します。カードの山やスワイプで閉じる操作に。",
     "useScrollLength": "ページまたはコンテナがスクロールできる距離 (px) を ref として返します。コンテンツの増減に追従します。",
@@ -1004,7 +1006,7 @@
     "appSetupIntro": "モジュールはホストをマウントしません。使うホストを app.vue に一度だけマウントしてください。各ホストの役割は {link} で説明しています。",
     "appSetupIntroLink": "グローバル設定",
     "composablesIntro": "<code>toast()</code> や <code>openDialog()</code> などのコンポーザブルは自動インポートされません。<code>'vael-ui'</code> から、Vapor バリアントでは <code>'vael-ui/vapor'</code> からインポートしてください:",
-    "directivesIntro": "モジュールは <code>v-animate</code> を登録しますが、<code>v-tooltip</code>、<code>v-scroll-mask</code>、<code>v-truncate</code>、<code>v-hover-indicator</code> は登録しません。これらはプラグインで登録してください。Vapor バリアントでは <code>'vael-ui/vapor'</code> からインポートします:",
+    "directivesIntro": "モジュールは <code>v-animate</code> を登録しますが、<code>v-tooltip</code>、<code>v-scroll-mask</code>、<code>v-truncate</code>、<code>v-hover-indicator</code>、<code>v-draggable</code> は登録しません。これらはプラグインで登録してください。Vapor バリアントでは <code>'vael-ui/vapor'</code> からインポートします:",
     "setupTitle": "設定",
     "title": "ナクスト",
     "vaporIntro": "<code>variant: 'vapor'</code> を設定すると <code>vael-ui/vapor</code> を使います。<code>vael-ui/resolver</code> と同じオプションです。モジュールが Nuxt の <code>vue.vapor</code> を自動で有効にします。Nuxt 4.6 以降と Vue 3.6 が必要です。Vue は「はじめに」に記載の正確なバージョンに固定してください。",
@@ -1300,7 +1302,7 @@
         },
         "off": {
           "title": "オフにする",
-          "body": "コンポーネントに <code>:motion=\"false\"</code> を付けると、開閉が即座になります。<code>ConfigProvider</code> に付ければ、その中すべてに効きます。モーションがオンの間、動きを減らす設定にしている人には、移動のないフェードだけが表示されます。 ローダーは回り続けます。まだ処理中であることを伝えるためです。"
+          "body": "コンポーネントに <code>:motion=\"false\"</code> を付けると、開閉が即座になります。<code>ConfigProvider</code> に付ければ、その中すべてに効きます。モーションがオンの間、動きを減らす設定にしている人には、移動のないフェードだけが表示されます。 ローダーは回り続けます。まだ処理中であることを伝えるためです。canvas など自分で動かすものについては、<code>vael-ui/motion</code> の <code>prefersReducedMotion(el)</code> で止めるべきかどうかがわかります。"
         }
       },
       "elements": {
@@ -1334,7 +1336,7 @@
         },
         "inView": {
           "title": "画面に入っている間",
-          "body": "<code>states.inView</code> は要素が画面にある間その見た目を保ち、スクロールで出ると戻します。<code>viewport</code> で数え方を決めます：<code>amount</code>（<code>'some'</code>、<code>'all'</code>、または 0〜1）、画面の周りの <code>margin</code>、一度見えたら保つ <code>once</code>。<code>when: 'visible'</code> も同じ <code>viewport</code> を受け取ります。 <code>when: 'visible'</code> と判定を変えたいときは、<code>inView</code> に専用の <code>viewport</code> を指定します。<code>onAfterEnter</code> と <code>onAfterLeave</code> を渡すと、状態がオンやオフになったときにコードを実行できます。読んでいるセクションに目次で印を付ける、といった使い方です。"
+          "body": "<code>states.inView</code> は要素が画面にある間その見た目を保ち、スクロールで出ると戻します。<code>viewport</code> で数え方を決めます：<code>amount</code>（<code>'some'</code>、<code>'all'</code>、または 0〜1）、画面の周りの <code>margin</code>、一度見えたら保つ <code>once</code>。<code>when: 'visible'</code> も同じ <code>viewport</code> を受け取ります。 <code>when: 'visible'</code> と判定を変えたいときは、<code>inView</code> に専用の <code>viewport</code> を指定します。<code>onAfterEnter</code> と <code>onAfterLeave</code> を渡すと、状態がオンやオフになったときにコードを実行できます。読んでいるセクションに目次で印を付ける、といった使い方です。スクロールする枠の中では、<code>root</code> を渡すと画面ではなくその枠を基準に測ります：<code>root: () =&gt; list</code>。"
         },
         "progress": {
           "title": "スクロールに連動",
@@ -1569,7 +1571,7 @@
           "body": "スタイルは <code>ConfigProvider</code> に渡す 1 つのオブジェクトです。<code>version: 1</code>、内側すべてに効く <code>spring</code>、そしてロール別またはコンポーネント別のキーを持ちます。各コンポーネントでは、自身の <code>motion</code>、スタイル内のそのキー、そのロール、組み込みの見た目の順に優先されます。ロールは次のとおりです：",
           "items": [
             "<code>overlay</code>：Dialog、Drawer、BottomSheet、Popover、Menu、Tooltip、および Select、Combobox、DatePicker、TreeSelect のパネル",
-            "<code>list</code>：Toaster、Timeline、FileUpload、SpeedDial、DataTable の行、CommandPalette の行、Breadcrumb、AvatarGroup",
+            "<code>list</code>：Toaster、Timeline、FileUpload、SpeedDial、Sortable、DataTable の行、CommandPalette の行、Breadcrumb、AvatarGroup",
             "<code>press</code>：Button の押下とホバーの動き",
             "<code>reveal</code>：Message のように自ら出入りするコンテンツ",
             "<code>content</code>：コンポーネント内のあなたの要素（その <code>targets</code>）"
@@ -1837,7 +1839,7 @@
         "<strong>標準でアクセシブル。</strong><code>attrs</code> が <code>aria-invalid</code> と <code>aria-describedby</code> を設定し、送信に失敗すると最初の無効なフィールドにフォーカスします。",
         "<strong>ちょうどよいタイミングでエラー表示。</strong>エラーはフィールドを変更して離れたときに表示され、通り過ぎただけでは出ません。自動入力や、動いてしまうボタンのクリックにも対応しています。",
         "<strong>自分のカタログで翻訳。</strong>スキーマのエラーは自分のロケールファイルのキーを参照し、ロケールを切り替えると再検証なしで追従します。",
-        "<strong>小さい。</strong>gzip で約 8 KB。ルール、メッセージカタログ、スキーマの制限は、フォームが使うときだけ読み込まれます。"
+        "<strong>小さい。</strong>gzip で約 10 KB。ルール、メッセージカタログ、スキーマの制限は、フォームが使うときだけ読み込まれます。"
       ]
     },
     "card": {
@@ -1925,7 +1927,7 @@
         },
         "server": {
           "title": "サーバーからのエラー",
-          "body": "サーバーが拒否した内容は <code>setErrors</code> でフィールドに設定します。エラーはすぐに表示され、そのフィールドが変わると消えます。<code>taken{'@'}example.com</code> を試してください。"
+          "body": "サーバーが拒否した内容は <code>setErrors</code> でフィールドに設定します。エラーはすぐに表示され、そのフィールドが変わると消えます。<code>onSubmit</code> の実行中に設定すると、フォーカスもそのフィールドに移ります。<code>taken{'@'}example.com</code> を試してください。"
         },
         "buttons": {
           "title": "ひとつのフォームに 2 つのボタン",
@@ -1992,7 +1994,7 @@
         },
         "steps": {
           "title": "ステップ",
-          "body": "各ステップはスキーマの中のグループです。<code>validate('account')</code> はひとつのグループをチェックし、そのエラーだけを表示します。画面にないステップも入力内容を保ち、最後の送信ですべてのステップをチェックします。"
+          "body": "各ステップはスキーマの中のグループです。<code>validate('account')</code> はひとつのグループをチェックし、そのエラーだけを表示します。<code>{'{'} focus: true {'}'}</code> を付けると、有効でないステップでは最初の無効なフィールドにフォーカスが移ります。画面にないステップも入力内容を保ち、最後の送信ですべてのステップをチェックします。"
         },
         "unions": {
           "title": "ユニオン",
@@ -2068,7 +2070,7 @@
         },
         "vapor": {
           "title": "Vapor",
-          "body": "同じ API が Vapor コンポーネントでも、VDOM アプリの中の Vapor でも動き、両方でテストしています。Vue にはまだ Vapor のサーバーレンダラーがないので、サーバーレンダリングは VDOM でのみテストしています。"
+          "body": "同じ API が Vapor コンポーネントでも、VDOM アプリの中の Vapor でも動き、両方でテストしています。サーバーレンダリングは VDOM でのみテストしています。"
         }
       }
     },
@@ -2108,7 +2110,7 @@
         "errorList": "表示中のエラー。<code>{'{'} path, message {'}'}</code> の形式です。",
         "allErrors": "表示の有無にかかわらず、すべてのエラー。",
         "reset": "<code>reset(values?)</code>：初期値に戻すか、新しい初期値にします。dirty も touched もなくなります。",
-        "validateFn": "<code>validate(path?)</code>：フォームまたはひとつのグループをチェックしてエラーを表示し、有効かどうかで解決します。",
+        "validateFn": "<code>validate(path?, options?)</code>：フォームまたはひとつのグループをチェックしてエラーを表示し、有効かどうかで解決します。<code>{'{'} focus: true {'}'}</code> を付けると、最初の無効なフィールドにフォーカスが移ります。",
         "setValue": "<code>setValue(path, value)</code>。ユーザーの編集として扱います。",
         "setValues": "<code>setValues(values)</code>。何も dirty にしません。",
         "setErrors": "<code>setErrors({'{'} path: message {'}'})</code>。サーバーからのエラーなどに使います。それぞれ、そのフィールドが変わると消えます。",
@@ -2176,6 +2178,7 @@
       "actions": "画面上で行われた変更を保存し、Undo を表示するトーストを出します。",
       "components": "自分のコンポーネントを、モデルが画面に配置できるようにします。",
       "chat": "チャットに画面を表示します。古い画面は折りたたまれ、どの画面もフルスクリーンに展開できます。",
+      "charts": "チャートやスケジュールを頼むと、モデルが描きます。",
       "api": "defineCatalog と AgentScreen のすべてのオプション。",
       "how": "vael-agent が何を検証し、コンポーネントをどう描画し、何を対象外にしているかを説明します。"
     },
@@ -2418,6 +2421,13 @@
     "tourTitle": "ガイド",
     "card": {
       "types": "縦棒、グループ、積み上げ、横棒、折れ線、面、円、ドーナツ。",
+      "points": "散布図、バブル、ヒートマップ、ヘックスビン。",
+      "distributions": "ヒストグラム、箱ひげ図、バイオリン、リッジライン、密度。",
+      "ranges": "ウォーターフォール、ローソク足、範囲、2 系列の差。",
+      "radial": "レーダー、放射状の棒、ローズ、ゲージ。",
+      "hierarchies": "ツリーマップ、サンバースト、ワッフル、ファネル。",
+      "flows": "サンキー、ネットワーク、地図。",
+      "interaction": "マークのクリックと、リストと連動するチャート。",
       "data": "行データ、系列の名前と色、値の書式。",
       "tooltip": "デフォルトのツールチップ、独自のコンテンツ、キーボード。",
       "style": "ブランドカラー、系列の色、パーツ、テーマ。",
@@ -2605,11 +2615,11 @@
         },
         "reference": {
           "title": "参照線",
-          "body": "<code>referenceLines</code> は大事な値ごとに破線を引き、その端に名前を添えます。<code>{'{'} y: 50, label: '目標' {'}'}</code> はある値で図を横切り、<code>{'{'} x: 'Thu', label: '今日' {'}'}</code> はカテゴリ、数値、<code>Date</code> の位置に立ちます。系列と同じように <code>color</code> を指定できます。ホバーや矢印キーの対象にはなりません。系列全体を破線にするなら、そのキーで選びます：<code>.ui-chart-line[data-series='forecast']</code>。"
+          "body": "<code>referenceLines</code> は大事な値ごとに破線を引き、その端に名前を添えます。<code>{'{'} y: 50, label: '目標' {'}'}</code> はある値で図を横切り、<code>{'{'} x: 'Thu', label: '今日' {'}'}</code> はカテゴリ、数値、<code>Date</code> の位置に立ちます。系列と同じように <code>color</code> を指定できます。ホバーや矢印キーの対象にはなりません。系列全体を破線にするなら、その系列に <code>ui</code> を渡します：<code>{'{'} key: 'forecast', ui: {'{'} line: {'{'} style: {'{'} strokeDasharray: '4 4' {'}'} {'}'} {'}'} {'}'}</code>。"
         },
         "chrome": {
           "title": "凡例とグリッド",
-          "body": "系列が 2 つ以上になると凡例が表示され、グリッド線が値の目盛りごとに引かれます。どちらも <code>legend: false</code> または <code>grid: false</code> で非表示にできます。"
+          "body": "系列が 2 つ以上になると凡例が表示され、グリッド線が値の目盛りごとに引かれます。どちらも <code>legend: false</code> または <code>grid: false</code> で非表示にできます。<code>axes: false</code> は軸のラベルも消し、スパークラインに向いています。<code>'x'</code> か <code>'y'</code> なら片方だけ残ります。"
         }
       },
       "tooltip": {
@@ -2676,7 +2686,7 @@
         },
         "parts": {
           "title": "パーツ",
-          "body": "<code>ui</code> prop は、各パーツにクラスやスタイルを追加します。対象は <code>root</code>、<code>plot</code>、<code>grid</code>、<code>bar</code>、<code>line</code>、<code>area</code> (面と円グラフのスライス)、<code>dot</code>、<code>tick</code>、<code>label</code>、<code>band</code>、<code>tooltip</code>、<code>legend</code> です。"
+          "body": "<code>ui</code> prop は、各パーツにクラスやスタイルを追加します。対象は <code>root</code>、<code>plot</code>、<code>grid</code>、<code>bar</code>、<code>line</code>、<code>area</code> (面と円グラフのスライス)、<code>dot</code>、<code>tick</code>、<code>label</code>、<code>band</code>、<code>tooltip</code>、<code>legend</code>、<code>legendItem</code> です。"
         },
         "oneMark": {
           "title": "ひとつのマークにスタイルを付ける",
@@ -2780,7 +2790,7 @@
         },
         "parts": {
           "title": "パーツ",
-          "body": "<code>root</code>、<code>plot</code>、<code>grid</code>、<code>bar</code>、<code>line</code>、<code>area</code> (面と円グラフのスライス)、<code>dot</code>、<code>tick</code>、<code>label</code>、<code>band</code> (ホバー時のハイライト)、<code>tooltip</code>、<code>legend</code>。"
+          "body": "<code>root</code>、<code>plot</code>、<code>grid</code>、<code>bar</code>、<code>line</code>、<code>area</code> (面と円グラフのスライス)、<code>dot</code>、<code>tick</code>、<code>label</code>、<code>band</code> (ホバー時のハイライト)、<code>tooltip</code>、<code>legend</code>、<code>legendItem</code>。"
         },
         "vars": {
           "title": "CSS 変数",

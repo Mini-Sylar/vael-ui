@@ -204,6 +204,7 @@ const { style: hoverStyle } = useHoverIndicator(root, {
   itemSelector: '.ui-select-button-option',
   orientation: 'horizontal',
   indicatorEl: hoverEl,
+  shapeOf: (option) => indicatorEl.value ?? option,
 })
 const indicatorEl = useTemplateRef<HTMLElement>('indicatorEl')
 const indicatorMotion = useIndicatorMotion({
@@ -212,7 +213,9 @@ const indicatorMotion = useIndicatorMotion({
   indicator: () => indicatorEl.value,
   parts: () => parts(),
 })
-const { style: indicatorStyle, follow } = useTabIndicator(modelValue, {
+// The order too: options of one width changing places resize nothing.
+const placeKey = () => `${modelValue.value}|${props.items?.map((item) => item.value)}`
+const { style: indicatorStyle, follow } = useTabIndicator(placeKey, {
   listEl: root,
   rendered: true,
   selector: '[data-checked]',

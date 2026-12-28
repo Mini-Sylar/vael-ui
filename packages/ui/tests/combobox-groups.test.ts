@@ -183,3 +183,13 @@ test('opening and arrowing through a grouped list scrolls only the list, never t
   for (let i = 0; i < 8; i++) await userEvent.keyboard('{ArrowUp}')
   expect(window.scrollY).toBe(before)
 })
+
+test('ui.optionLabel reaches the label inside each option', async () => {
+  const { screen } = renderCombobox({ ui: { optionLabel: 'my-label' } })
+  await (await screen).getByRole('combobox').click()
+  await vi.waitFor(() =>
+    expect(
+      document.querySelectorAll('[role="option"] .ui-select-option-label.my-label'),
+    ).toHaveLength(5),
+  )
+})

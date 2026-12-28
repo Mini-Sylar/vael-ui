@@ -47,8 +47,10 @@ test('a long menu opened as it mounts waits for the virtualizer, then works as b
       fetchedWhenShown = fetched()
   })
   watcher.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['style'] })
-  await render(() => menu(1000))
+  const rendering = render(() => menu(1000))
+  // Read at once: a cached one is quick.
   expect(fetched()).toBe(false)
+  await rendering
   await vi.waitFor(() => expect(focusedText()).toBe('Item 0'))
   expect(fetched()).toBe(true)
   watcher.disconnect()

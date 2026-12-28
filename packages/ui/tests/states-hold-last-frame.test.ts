@@ -113,7 +113,10 @@ test('a quick tap plays the array to its end, then eases back', async () => {
   await wait(30)
   release()
   // Released early: it still reaches its last frame before going back.
-  await vi.waitFor(() => expect(Number(getComputedStyle(button).opacity)).toBeLessThan(0.3))
+  // It's down there for about 25ms: looked for more often than waitFor's own 50.
+  await vi.waitFor(() => expect(Number(getComputedStyle(button).opacity)).toBeLessThan(0.3), {
+    interval: 5,
+  })
   await vi.waitFor(() => expect(getComputedStyle(button).opacity).toBe('1'))
   await vi.waitFor(() => expect(states(button)).toHaveLength(0))
 })

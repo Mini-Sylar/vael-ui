@@ -157,10 +157,10 @@ export const vaelOs = defineTheme({
   input: { variant: { outline: { root: field } } },
   textarea: { variant: { outline: { root: field } } },
   otpInput: { cell: field },
-  passwordInput: { root: field },
   editable: { input: field },
   select: {
     trigger: field,
+    variant: { ghost: { trigger: { background: 'transparent' } } },
     panel: {
       ...popup,
       borderRadius: '16px',
@@ -201,7 +201,7 @@ export const vaelOs = defineTheme({
     thumb: { background: '#ffffff', boxShadow: '0 1px 3px rgb(0 0 0 / 0.25)' },
   },
   slider: {
-    track: { background: 'var(--fill-hover)', blockSize: '4px', borderRadius: '999px' },
+    track: { background: 'var(--fill-hover)', borderRadius: '999px' },
     fill: { background: signal, borderRadius: '999px' },
     thumb: {
       inlineSize: '18px',
@@ -218,7 +218,14 @@ export const vaelOs = defineTheme({
     option: { borderRadius: '999px', checked: { color: 'var(--ui-text)' } },
   },
   tabs: {
-    root: { background: 'var(--fill)', padding: '3px', gap: '2px', borderRadius: '999px' },
+    // As wide as its tabs: a track stretched by a grid or a column leaves a dead strip.
+    root: {
+      inlineSize: 'fit-content',
+      background: 'var(--fill)',
+      padding: '3px',
+      gap: '2px',
+      borderRadius: '999px',
+    },
     indicator: lifted,
     item: { borderRadius: '999px', selected: { color: 'var(--ui-text)' } },
   },
@@ -278,8 +285,10 @@ export const vaelOs = defineTheme({
 
   // A bar that fills is live: a thin line in the signal colour.
   progress: {
+    // The variable, so a segment and the other variants keep a color of their own.
+    root: { '--ui-primary': signal },
     track: { background: 'var(--fill-hover)', blockSize: '4px', borderRadius: '999px' },
-    fill: { background: signal, borderRadius: '999px' },
+    fill: { borderRadius: '999px' },
   },
   tag: {
     root: {
@@ -316,5 +325,6 @@ export const vaelOs = defineTheme({
   fileUpload: {
     dropzone: { borderRadius: '20px', borderColor: 'var(--hairline)', background: 'var(--fill)' },
   },
-  sortable: { item: { ...glass, borderRadius: '14px' } },
+  // Plain rows draw themselves.
+  sortable: { variant: { card: { item: { ...glass, borderRadius: '14px' } } } },
 })

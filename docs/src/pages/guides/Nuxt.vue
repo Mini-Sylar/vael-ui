@@ -50,13 +50,14 @@ import { toast } from 'vael-ui'
     <CodeBlock
       lang="typescript"
       code="// plugins/vael-ui.ts
-import { vTooltip, vScrollMask, vTruncate, vHoverIndicator } from 'vael-ui'
+import { vTooltip, vScrollMask, vTruncate, vHoverIndicator, vDraggable } from 'vael-ui'
 
 export default defineNuxtPlugin((nuxtApp) => {
   nuxtApp.vueApp.directive('tooltip', vTooltip)
   nuxtApp.vueApp.directive('scroll-mask', vScrollMask)
   nuxtApp.vueApp.directive('truncate', vTruncate)
   nuxtApp.vueApp.directive('hover-indicator', vHoverIndicator)
+  nuxtApp.vueApp.directive('draggable', vDraggable)
 })"
     />
 
@@ -106,6 +107,7 @@ export default defineNuxtPlugin((nuxtApp) => {
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import CodeBlock from '../../components/CodeBlock.vue'
@@ -114,6 +116,7 @@ import { useBreadcrumbSchema } from '../../composables/useBreadcrumbSchema'
 
 const { t } = useI18n()
 useHead({ title: () => t('nuxt.title') })
+usePageDescription(() => t('nuxt.intro'))
 
 useBreadcrumbSchema(() => [
   { name: 'Home', url: 'https://vael-ui.dev/' },

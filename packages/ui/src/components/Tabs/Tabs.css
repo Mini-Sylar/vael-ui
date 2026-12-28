@@ -78,6 +78,8 @@
   .ui-tabs-indicator {
     position: absolute;
     z-index: -1; /* paints behind in-flow tab content without needing z-index on every tab */
+    /* Not what a scrolled list holds still: Safari would scroll the list along with it. */
+    overflow-anchor: none;
     pointer-events: none;
     inline-size: 1px;
     transform-origin: 0 0;
@@ -87,7 +89,12 @@
       inset-inline-start var(--ui-duration-press) var(--ui-ease-in-out),
       inline-size var(--ui-duration-press) var(--ui-ease-in-out),
       inset-block-start var(--ui-duration-press) var(--ui-ease-in-out),
-      block-size var(--ui-duration-press) var(--ui-ease-in-out);
+      block-size var(--ui-duration-press) var(--ui-ease-in-out),
+      opacity var(--ui-duration-press) var(--ui-ease-out);
+  }
+  /* Tabs being reordered slide out from over it: it shows again under where the drop lands. */
+  .ui-tabs:has(> [data-sortable-source]) > .ui-tabs-indicator {
+    opacity: 0;
   }
   .ui-tabs--vertical .ui-tabs-indicator {
     inline-size: auto;
@@ -123,14 +130,15 @@
     inline-size: 2px;
     block-size: auto;
   }
+  /* Inside the list's own padding, as the tabs are (useTabIndicator writes it). */
   .ui-tabs-indicator--background {
-    inset-block: 0;
+    inset-block: var(--ui-tabs-inset, 0);
     border-radius: calc(var(--ui-radius) - 4px);
     background: var(--ui-muted);
   }
   .ui-tabs--vertical .ui-tabs-indicator--background {
     inset-block: auto;
-    inset-inline: 0;
+    inset-inline: var(--ui-tabs-inset, 0);
   }
   .ui-tabs-indicator--underline {
     inset-block-end: 0;

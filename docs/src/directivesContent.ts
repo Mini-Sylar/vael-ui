@@ -64,7 +64,7 @@ export const directivesContent: Record<string, DirectiveContent> = {
         name: 'animate',
         type: 'AnimateValues',
         description:
-          'A look it holds while bound, moving to each new one from wherever it is on screen: `{ rotate: open ? 180 : 0 }`. Keyframe arrays play once per change, or loop with `repeat`. A getter or ref is followed every frame without re-rendering: `{ rotate: () => mapRange(drag.x.value, [-300, 300], [-20, 20]) }`. `{ value: getter, spring }` follows it on a spring instead, and `spring: true` uses the spring of the app.',
+          'A look it holds while bound, moving to each new one from wherever it is on screen: `{ rotate: open ? 180 : 0 }`. A `width` or `height` eases to and from `auto`. Keyframe arrays play once per change, or loop with `repeat`. A getter or ref is followed every frame without re-rendering: `{ rotate: () => mapRange(drag.x.value, [-300, 300], [-20, 20]) }`. `{ value: getter, spring }` follows it on a spring instead, and `spring: true` uses the spring of the app.',
       },
       {
         name: 'spring / duration / easing',
@@ -272,12 +272,18 @@ export const directivesContent: Record<string, DirectiveContent> = {
         description:
           'Sets the axis, as the value does: `v-scroll-mask.x` fades the sides of a box that scrolls across.',
       },
+      {
+        name: '.fixed',
+        type: '—',
+        description:
+          'Keeps every edge faded, wherever the scroll is: `v-scroll-mask.x.fixed`. For a box whose content you move yourself, such as a marquee or a carousel. Set `--fade-size` on the box for a longer or shorter fade.',
+      },
     ],
   },
   vTruncate: {
     label: 'v-truncate',
     description:
-      "Keeps one line of text on one line and says what happens to the part that doesn't fit. On its own it ends the text with an ellipsis. `.middle` cuts the middle instead, so the end stays: `quarterly-report-…v2.pdf`. `.marquee` slides the text to its end when someone points at it, focuses it or selects it, and back when they leave. Text that fits is left alone. The text itself never changes, so screen readers read all of it and copying copies all of it. On a Button it truncates the label and leaves the icons where they are. The Vapor build exports its own version under the same name from `vael-ui/vapor`.",
+      'Truncates one line of text. On its own it ends the text with an ellipsis. `.middle` cuts the middle so the end stays: `quarterly-report-…v2.pdf`. `.marquee` slides the cut part into view on hover or focus. `.tooltip` shows cut text whole in a tooltip. The text itself never changes, so screen readers and copying get all of it. On a Button it truncates the label and keeps the icons. The Vapor build exports it from `vael-ui/vapor`.',
     installNames: ['vTruncate'],
     value: [
       {
@@ -289,25 +295,23 @@ export const directivesContent: Record<string, DirectiveContent> = {
         name: 'tail',
         type: 'number',
         description:
-          "`.middle`: how many characters stay after the ellipsis. Default: a file's extension and the 4 characters before it (`l-v2.pdf`), or the last 8.",
+          "`.middle`: characters kept after the ellipsis. Default: a file's extension and the 4 characters before it (`l-v2.pdf`), or the last 8.",
       },
       {
         name: 'speed',
         type: 'number',
         description:
-          '`.marquee`: how fast it slides, in pixels per second. Default `60`. A long text slides faster, so reaching the end never takes more than 4 seconds.',
+          '`.marquee`: pixels per second. Default `60`. Text that would take more than 4 seconds shows in the tooltip instead.',
       },
       {
         name: 'delay',
         type: 'number',
-        description:
-          "`.marquee`: seconds before it starts, so a pointer passing over doesn't set it off. Default `0.8`.",
+        description: '`.marquee`: seconds before it starts. Default `0.8`.',
       },
       {
         name: 'fade',
         type: 'string',
-        description:
-          "`.marquee`: how far an edge fades where text is cut off, while it slides or rests at the end. Default `'1em'`.",
+        description: "`.marquee`: width of the fade at a cut edge. Default `'1em'`.",
       },
       {
         name: 'false',
@@ -319,21 +323,41 @@ export const directivesContent: Record<string, DirectiveContent> = {
       {
         name: '.middle',
         type: '—',
-        description:
-          'Cuts the middle and keeps the end: for file names, paths and IDs, where the end tells one from another.',
+        description: 'Cuts the middle and keeps the end, for file names, paths and IDs.',
       },
       {
         name: '.marquee',
         type: '—',
         description:
-          'Slides the text until its end shows, holds it there while it is pointed at or focused, then slides back the way it came. Combine it with `.middle` to rest on a middle ellipsis.',
+          'Slides the cut part into view on hover or focus, and back when it ends. Add `.middle` to rest on a middle ellipsis.',
+      },
+      {
+        name: '.tooltip',
+        type: '—',
+        description:
+          'Shows cut text whole in a tooltip on hover or keyboard focus. Needs one `<TooltipHost />` at the root of your app.',
       },
     ],
     sections: [
       {
+        id: 'tooltip',
+        title: 'The tooltip',
+        body: "Add `.tooltip` to show cut text whole on hover or keyboard focus: `v-truncate.tooltip`, `v-truncate.middle.tooltip`. A `.marquee` that can't slide (text that needs more than 4 seconds, reduced motion, `motion: false`) shows it without the modifier. In a palette or combobox, resting on a row with the arrow keys shows it too, and typing hides it. Text that fits and touch show nothing. Your own `v-tooltip` or `title` on the text or its control replaces it. Screen readers already read the whole text, so the tooltip isn't added to its description. It needs one `<TooltipHost />` at the root of your app; without one, development warns once.",
+      },
+      {
+        id: 'which',
+        title: 'Which one to use',
+        body: 'End the text when its start says what it is: a title, a name. Cut the middle when the end does: `invoice-2026-03-final.pdf` and `invoice-2026-03-draft.pdf` look the same with their ends cut. Add the marquee to a label that must stay on one line, such as a tab. If a second line fits, wrap instead.',
+      },
+      {
+        id: 'when',
+        title: 'When the marquee plays',
+        body: 'On hover or keyboard focus, after `delay`. It holds at the end until the pointer or focus leaves, then slides back. In a palette or combobox, the row the arrow keys are on counts as focused. On a phone, selecting the control (`aria-selected`, `aria-current`, `aria-pressed`) slides it once. It never hurries: text that needs more than 4 seconds at `speed` shows the tooltip instead, and so does any cut text with reduced motion or `motion: false`.',
+      },
+      {
         id: 'defaults',
         title: 'Defaults for an area',
-        body: 'Every option but `tail` has a CSS variable, so one rule sets them for a sidebar, a page or the whole app. A value on the element wins over the variable.',
+        body: 'Every option but `tail` has a CSS variable. A value on the element wins.',
         code: `.sidebar {
   --ui-truncate-speed: 80;
   --ui-truncate-delay: 0.5;
@@ -341,23 +365,13 @@ export const directivesContent: Record<string, DirectiveContent> = {
 }`,
       },
       {
-        id: 'when',
-        title: 'When the marquee plays',
-        body: "The text slides when a mouse rests on it or on the control around it, and when that control gets keyboard focus. As it starts, the ellipsis fades into the text behind it, and the text slides on until its end is in view. It stays there until the pointer or the focus leaves, then slides back the same way, from wherever it is, and the ellipsis fades back in. A pointer that leaves before the delay starts nothing. It also slides when the control becomes selected, current or pressed (`aria-selected`, `aria-current`, `aria-pressed`): a phone has no hover, so tapping a tab is what shows its label. Nothing holds it then, so it rests for the length of the delay and goes back. It never loops. It doesn't slide with reduced motion on, under a ConfigProvider with `motion: false`, or when the text fits.",
-      },
-      {
         id: 'no-room',
         title: "When it doesn't truncate",
-        body: "Text only truncates in a box narrower than the text. A grid track or a flex item grows to fit what's inside it unless told not to, and then nothing overflows. Give the grid column `minmax(0, 1fr)`, or the flex item around the text `min-width: 0`. The element with `v-truncate` gets that much already.",
+        body: 'Text truncates only in a box narrower than it. Grid tracks and flex items grow to fit their content, so give the column `minmax(0, 1fr)` or the flex item `min-width: 0`.',
         code: `.files {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }`,
-      },
-      {
-        id: 'which',
-        title: 'Which one to use',
-        body: 'End the text when its start says what it is: a title, a name, a label. Cut the middle when the end does: `invoice-2026-03-final.pdf` and `invoice-2026-03-draft.pdf` look the same with their ends cut off. Add the marquee where a label must stay on one line and people may need all of it, such as a tab or a toolbar button. If there is room for a second line, wrapping the text is better than any of these.',
       },
     ],
   },

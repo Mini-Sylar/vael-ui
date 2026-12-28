@@ -13,7 +13,7 @@
     </div>
     <div class="glide-app">
       <div class="glide-bar">
-        <Avatar id="glide-avatar" name="Ama Mensah" />
+        <Avatar id="glide-avatar" name="Alex Morgan" />
         <Button id="glide-new" size="sm">New project</Button>
       </div>
       <Card

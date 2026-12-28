@@ -90,7 +90,7 @@ import { useVaporComponents } from '../composables/useVaporComponents'
 const vaelUi = VaelUi as unknown as Record<string, Component>
 const vaelUiVapor = useVaporComponents()
 function pick(name: string): Component {
-  return defaultVariant.value === 'vapor' ? vaelUiVapor.value[name] : vaelUi[name]
+  return defaultVariant.value === 'vapor' ? (vaelUiVapor.value[name] ?? vaelUi[name]) : vaelUi[name]
 }
 const ConfigProviderComp = computed(() => pick('ConfigProvider'))
 const ButtonComp = computed(() => pick('Button'))

@@ -17,8 +17,34 @@
   >
     <!-- Several series: their names and colours, so colour is never the only cue. -->
     <div v-if="showLegend" :class="uiParts.legend.class" :style="uiParts.legend.style">
-      <span v-for="s in legendItems" :key="s.key" class="ui-chart-legend-item">
-        <span class="ui-chart-tooltip-swatch" :style="{ background: s.color }" />{{ s.label }}
+      <span
+        v-for="s in legendItems"
+        :key="s.key"
+        :class="uiParts.legendItem.class"
+        :style="uiParts.legendItem.style"
+      >
+        <!-- A line series with its own look (a dashed target) shows that line, not a square. -->
+        <svg
+          v-if="lineSwatch(s.label)"
+          class="ui-chart-tooltip-swatch ui-chart-tooltip-swatch--line"
+          viewBox="0 0 16 8"
+          aria-hidden="true"
+        >
+          <line
+            x1="1"
+            y1="4"
+            x2="15"
+            y2="4"
+            :stroke="s.color"
+            stroke-width="2"
+            stroke-linecap="round"
+            :class="lineSwatch(s.label)!.class"
+            :style="lineSwatch(s.label)!.style"
+          />
+        </svg>
+        <span v-else class="ui-chart-tooltip-swatch" :style="{ background: s.color }" />{{
+          s.label
+        }}
       </span>
     </div>
     <svg
@@ -127,17 +153,17 @@
               v-else-if="n.kind === 'dot'"
               :data-k="n.key"
               v-bind="markData(n)"
-              :class="uiParts.dot.class"
+              :class="[uiParts.dot.class, ownPart(n)?.class]"
               :fill="fillOf(n)"
-              :style="[uiParts.dot.style, unfilled(n), originOf(n)]"
+              :style="[uiParts.dot.style, unfilled(n), ownPart(n)?.style, originOf(n)]"
             />
             <path
               v-else-if="n.kind !== 'rule'"
               :data-k="n.key"
               v-bind="markData(n)"
-              :class="[markPart(n).class, focusClass(n)]"
+              :class="[markPart(n).class, ownPart(n)?.class, focusClass(n)]"
               :fill="fillOf(n)"
-              :style="[markPart(n).style, unfilled(n), originOf(n)]"
+              :style="[markPart(n).style, unfilled(n), ownPart(n)?.style, originOf(n)]"
               :mask="dither && n.kind !== 'polyline' ? ditherOf(n) : undefined"
             />
           </template>
@@ -147,11 +173,15 @@
         <circle
           v-for="p in focusDots"
           :key="p.key"
-          :class="uiParts.dot.class"
+          :class="[uiParts.dot.class, seriesParts?.get(String(p.groupLabel))?.dot.class]"
           :cx="p.x"
           :cy="p.y"
           r="4"
-          :style="[uiParts.dot.style, { fill: p.color }]"
+          :style="[
+            uiParts.dot.style,
+            { fill: p.color },
+            seriesParts?.get(String(p.groupLabel))?.dot.style,
+          ]"
         />
       </g>
     </svg>
@@ -298,6 +328,8 @@ import {
   toSlices,
   tilePath,
   shapePath,
+  sectorOf,
+  sectorPath,
 } from './chartData'
 import { FAMILIES, isFamily, loadFamily } from './types/index'
 import { chartMessages, useMessages } from '../../messages'
@@ -325,7 +357,7 @@ import { animate } from '../../motion/animate'
 import { loading, motionSettingsKey, useMotionStyle } from '../../motion/context'
 import { holdUnseen } from '../../motion/ids'
 import { loadAppearance } from '../../composables/lazyParts'
-import type { MotionTiming } from '../../motion/types'
+import type { AnimateOptions, MotionTiming } from '../../motion/types'
 import { createSpring } from '../../motion/useSpringValue'
 import { springOf } from '../../motion/springNames'
 import type { SceneNode } from '@tanstack/charts'
@@ -380,6 +412,11 @@ function geometry(n: Leaf): Record<string, number> {
       return { cx: n.x + n.tx, cy: n.y + n.ty, r: n.radius }
     case 'label':
       return { x: n.x + n.tx, y: n.y + n.ty }
+    case 'area': {
+      // A slice turns and grows about its centre; its outline's points would cut across the circle.
+      const s = sectorOf(n)
+      return s ? { ...s, cx: n.tx, cy: n.ty } : {}
+    }
     default:
       return {}
   }
@@ -427,8 +464,16 @@ function resample(pts: Points, count: number): Points {
   return out
 }
 
-const mix = (a: Points, b: Points, t: number): Points =>
-  a.map((p, i) => [p[0]! + (b[i]![0]! - p[0]!) * t, p[1]! + (b[i]![1]! - p[1]!) * t])
+/** Each point `t` of the way from `a` to `b`, plus `k` of the speed it came in with. */
+const mix = (a: Points, b: Points, t: number, speed?: Points, k = 0): Points =>
+  a.map((p, i) =>
+    p.map((from, axis) => from + (b[i]![axis]! - from) * t + (speed ? speed[i]![axis]! * k : 0)),
+  )
+/** How fast `mix` is moving each point, in px a second. */
+const speedOf = (a: Points, b: Points, t: number, speed?: Points, k = 0): Points =>
+  a.map((p, i) =>
+    p.map((from, axis) => (b[i]![axis]! - from) * t + (speed ? speed[i]![axis]! * k : 0)),
+  )
 
 defineSlots<{
   /** The tooltip's content: `title`, `rows` (`label`, `value`, `formatted`, `color`) and `points`. */
@@ -478,6 +523,8 @@ const rawProps = withDefaults(
         band: UiPartValue
         tooltip: UiPartValue
         legend: UiPartValue
+        /** One series' name and colour in the legend. */
+        legendItem: UiPartValue
       }>
     } & {
       /**
@@ -576,6 +623,7 @@ const uiParts = computed(() => {
     label: resolveUiPart(cx, ui?.label, 'ui-chart-label'),
     band: resolveUiPart(cx, ui?.band, 'ui-chart-band'),
     legend: resolveUiPart(cx, ui?.legend, 'ui-chart-legend'),
+    legendItem: resolveUiPart(cx, ui?.legendItem, 'ui-chart-legend-item'),
     tooltip: resolveUiPart(cx, ui?.tooltip, 'ui-chart-tooltip'),
   }
 })
@@ -598,7 +646,8 @@ const paint = (n: Leaf) => {
   const s = (n.style ?? {}) as Record<string, any>
   const own = (n.kind === 'rect' || n.kind === 'dot') && colorFor(n.key)
   if (own) return { fill: own, opacity: s.opacity }
-  // A family's marks keep their own opacity, width and dashes; built-in ones take the CSS.
+  // A family's marks keep their own opacity and width; built-in ones take the CSS. Dashes are
+  // always the chart's own.
   const extra = fam.value
     ? {
         fillOpacity: s.fillOpacity,
@@ -606,7 +655,9 @@ const paint = (n: Leaf) => {
         strokeOpacity: s.strokeOpacity,
         strokeDasharray: s.strokeDasharray,
       }
-    : {}
+    : s.strokeDasharray
+      ? { strokeDasharray: s.strokeDasharray }
+      : {}
   if (n.kind === 'polyline') return { stroke: s.stroke, ...extra, fillOpacity: undefined }
   if (n.kind === 'label') {
     const fill = s.fill && !String(s.fill).includes('--ui-text') ? { fill: s.fill } : {}
@@ -752,10 +803,14 @@ interface Live {
   springs: Record<string, Spring>
   write: () => void
   points?: Points
+  /** A morphing path's speed at each point; nothing at rest. */
+  speed?: () => Points | undefined
   /** The staggered entrance, until it starts. */
   timer?: ReturnType<typeof setTimeout>
   /** Below zero, as last drawn: where it grows from and shrinks to. */
   below?: boolean
+  /** Fading out: its row left the data. */
+  gone?: boolean
 }
 const live = new Map<string, Live>()
 const drop = (l: Live) => {
@@ -861,6 +916,15 @@ function writer(n: Leaf, l: Live, r: number): () => void {
     default: {
       // A map's outline or a contour's rings come whole; they don't morph.
       const whole = shapePath(n as { path?: string })
+      if (whole && l.springs.a0) {
+        const to = geometry(n)
+        return () => {
+          const there = Object.entries(to).every(([k, v]) => Math.abs(g(k) - v) < 0.01)
+          const at = { a0: g('a0'), a1: g('a1'), r0: g('r0'), r1: g('r1'), rc: g('rc') }
+          el.setAttribute('d', there ? whole : sectorPath(at))
+          el.setAttribute('transform', `translate(${num(g('cx'))} ${num(g('cy'))})`)
+        }
+      }
       if (whole)
         return () => {
           el.setAttribute('d', whole)
@@ -871,20 +935,35 @@ function writer(n: Leaf, l: Live, r: number): () => void {
   }
 }
 
+// `pathLength`: a line that was drawn in before, whose dash is only how that ended.
+const isDashed = (el: Element) =>
+  !el.hasAttribute('pathLength') && getComputedStyle(el).strokeDasharray !== 'none'
+
+/** Fades a mark in, then lets go of its opacity, so CSS (a dimmed mark) has it back. */
+function fadeIn(l: Live, options: AnimateOptions, from?: number) {
+  const el = l.el as SVGElement
+  void animate(el, { opacity: from === undefined ? 1 : [from, 1] }, options).then(() => {
+    if (!l.gone) el.style.removeProperty('opacity')
+  })
+}
+
 function paintScene() {
   const svg = root.value?.querySelector('svg')
   if (!svg || waiting.value) return
+  // Nothing drawn yet, such as a type still loading: the entrance waits for it.
+  if (firstPaint && !layers.value.some((l) => l.nodes.length)) return
   const r = radius()
   const calm = still()
   const seen = new Set<string>()
   let bars = 0
   let lines = 0
-  // Many rects (a waffle's hundred squares) share ~0.6 s of stagger instead of 0.028 s each.
-  const rects = layers.value.reduce(
-    (n, l) => n + (l.role === 'marks' ? l.nodes.filter((m) => m.kind === 'rect').length : 0),
-    0,
-  )
-  const each = Math.min(step(), 0.6 / Math.max(1, rects))
+  // Many marks (a waffle's hundred squares, a sunburst's files) share ~0.6 s of stagger.
+  const shared = (kind: Leaf['kind'], gap: number) => {
+    const marks = layers.value.filter((l) => l.role === 'marks').flatMap((l) => l.nodes)
+    return Math.min(gap, 0.6 / Math.max(1, marks.filter((m) => m.kind === kind).length))
+  }
+  const each = shared('rect', step())
+  const slice = shared('area', step() * 3)
   const entrance = firstPaint
   const appearing: Partial<Record<ChartPart, Element[]>> = {}
   for (const layer of layers.value)
@@ -907,6 +986,7 @@ function paintScene() {
             sp.h!.set(0)
           }
         }
+        if (l) l.gone = true
         animate(el, { opacity: 0 }, { duration: n.kind === 'rect' ? 240 : 160 })
         continue
       }
@@ -914,7 +994,10 @@ function paintScene() {
       const points = pointsOf(n)
       if (!l || l.el !== el) {
         const part = partOf(n, layer.role)
-        const own = !calm && part && initials.value[part] ? part : undefined
+        const look = part && initials.value[part]
+        // Drawing a line you dashed would stretch its dashes over the whole path: it fades in.
+        const drawn = !!look && 'pathLength' in look && isDashed(el)
+        const own = !calm && look && !drawn ? part : undefined
         const from = calm || own ? target : enterFrom(n, target)
         const fresh: Live = { el, springs: {}, write: () => {}, points }
         for (const [k, v] of Object.entries(from))
@@ -931,12 +1014,11 @@ function paintScene() {
         const frame = layer.role !== 'marks'
         if (n.kind === 'label' || n.kind === 'rule' || (frame && n.kind !== 'rect')) {
           // A new tick on a data change waits for the moving ones to clear its place.
-          animate(el, { opacity: [0, 1] }, { duration: 240, delay: firstPaint ? 0 : 0.14 })
+          fadeIn(fresh, { duration: 240, delay: firstPaint ? 0 : 0.14 }, 0)
           continue
         }
         if (n.kind === 'polyline') {
-          // A line you dashed fades in: drawing it would stretch your dashes over the whole path.
-          if (firstPaint && getComputedStyle(el).strokeDasharray === 'none')
+          if (firstPaint && !isDashed(el))
             void animate(
               el,
               { pathLength: [0, 1] },
@@ -945,18 +1027,13 @@ function paintScene() {
               el.removeAttribute('pathLength')
               ;(el as SVGElement).style.removeProperty('stroke-dasharray')
             })
-          else
-            animate(
-              el,
-              { opacity: [0, 1] },
-              { duration: firstPaint ? 500 : 200, delay: firstPaint ? 0.36 : 0 },
-            )
+          else fadeIn(fresh, { duration: firstPaint ? 500 : 200, delay: firstPaint ? 0.36 : 0 }, 0)
           continue
         }
         if (n.kind === 'area') {
           // Slices one after another round the circle; a series' area under its line.
-          const delay = !firstPaint ? 0 : polar.value ? 0.08 + lines++ * step() * 3 : 0.36
-          animate(el, { opacity: [0, 1] }, { duration: polar.value ? 360 : 500, delay })
+          const delay = !firstPaint ? 0 : polar.value ? 0.08 + lines++ * slice : 0.36
+          fadeIn(fresh, { duration: polar.value ? 360 : 500, delay }, 0)
           continue
         }
         const delay = firstPaint ? (n.kind === 'rect' ? 120 + bars++ * each * 1000 : 560) : 0
@@ -970,27 +1047,50 @@ function paintScene() {
       clearTimeout(l.timer)
       l.timer = undefined
       l.write = writer(n, l, r)
-      if ((n.kind === 'polyline' || n.kind === 'area') && shapePath(n as { path?: string })) {
+      // Its row came back while it was fading out.
+      if (l.gone) {
+        l.gone = false
+        fadeIn(l, { duration: 160 })
+      }
+      const sector = 'a0' in target && !!l.springs.a0
+      if (
+        !sector &&
+        (n.kind === 'polyline' || n.kind === 'area') &&
+        shapePath(n as { path?: string })
+      ) {
         l.write()
         continue
       }
-      if (n.kind === 'polyline' || n.kind === 'area') {
+      if (!sector && (n.kind === 'polyline' || n.kind === 'area')) {
         // A path morphs from what's on screen to the new points on one spring.
         const count = Math.max(points.length, l.points?.length ?? 0)
         const a = resample(l.points ?? points, count)
         const b = resample(points, count)
         const ll = l
+        // Data that changes again on the way (a drag) keeps each point's speed, or it never keeps up.
+        const moving = calm ? undefined : ll.speed?.()
+        const speed = moving && resample(moving, count)
+        ll.springs.kick?.destroy()
         ll.springs.t?.destroy()
         if (calm) {
+          ll.speed = undefined
           ll.points = points
           ll.write()
           continue
         }
-        ll.springs.t = createSpring(0, spring(), (t) => {
-          ll.points = t >= 1 ? points : mix(a, b, t)
+        const fine = { ...spring(), epsilon: 0.001 }
+        const kick = createSpring(0, fine)
+        const t = createSpring(0, fine, (at) => {
+          ll.points = t.isAnimating ? mix(a, b, at, speed, kick.value) : points
           ll.write()
         })
-        ll.springs.t.set(1)
+        ll.springs.kick = kick
+        ll.springs.t = t
+        ll.speed = () =>
+          t.isAnimating ? speedOf(a, b, t.velocity, speed, kick.velocity) : undefined
+        // Before `t`, so each frame reads this frame's kick.
+        if (speed) kick.set(0, { velocity: 1 })
+        t.set(1)
         continue
       }
       for (const [k, v] of Object.entries(target))
@@ -1122,7 +1222,11 @@ const ownKey = (n: Leaf) =>
 const lit = computed(() => {
   const keys = new Set(focus.value.map((p) => p.key))
   const related = fam.value?.related
-  if (related) for (const p of focus.value) for (const k of related(p, props.chart)) keys.add(k)
+  if (related)
+    for (const p of focus.value) {
+      const stays = related(p, props.chart)
+      for (const o of scene.value?.points ?? []) if (stays(o)) keys.add(o.key)
+    }
   return keys
 })
 const focused = (n: Leaf) => lit.value.has(ownKey(n))
@@ -1263,14 +1367,14 @@ function onFocus(points: readonly ChartPoint[]) {
   void nextTick(() => place(points))
 }
 
-// The user's row behind a point: the datum itself, or the row a bar or slice was made from.
-const rowSet = computed(() => new Set<unknown>(toRaw(cfg.value.data).map((r) => toRaw(r))))
+// The user's row behind a point, by its place in the data they hold now: a chart whose values
+// didn't change keeps its layout, and the rows it was drawn from may be gone.
 function rowOf(p: ChartPoint): T | undefined {
-  const d = p.datum as { row?: unknown } | null
-  if (!d || typeof d !== 'object') return undefined
-  const own = toRaw(d)
-  if (rowSet.value.has(own)) return own as unknown as T
-  return rowSet.value.has(toRaw(d.row)) ? (toRaw(d.row) as T) : undefined
+  if (props.definition) return undefined
+  const at = fam.value?.rowAt
+    ? fam.value.rowAt(p, props.chart)
+    : (p.datum as { $i?: number } | null)?.$i
+  return at === undefined ? undefined : toRaw(toRaw(cfg.value.data)[at])
 }
 function onSelect(point: ChartPoint | null) {
   if (!point) return
@@ -1400,8 +1504,9 @@ function place(points: readonly ChartPoint[]) {
     tx = f.x
     ty = f.y
   }
-  const go = (sp: Spring, v: number) =>
-    hover.shown && !still() && !follow ? sp.set(v) : sp.jump(v)
+  // Still fading out from the mark before it: it glides on from there.
+  const seen = hover.shown || (!!tip.value && Number(getComputedStyle(tip.value).opacity) > 0)
+  const go = (sp: Spring, v: number) => (seen && !still() && !follow ? sp.set(v) : sp.jump(v))
   go(hover.x, x)
   go(hover.w, w)
   go(hover.y, y)
@@ -1502,9 +1607,39 @@ const series = computed(() =>
       color: colorOf(by ? undefined : (o.color as string | undefined), i),
       by,
       i,
+      ui: o.ui,
     }
   }),
 )
+// Each series' own parts by its label, resolved once. Most charts set none, so marks skip the lookup.
+const seriesParts = computed(() => {
+  if (fam.value || polar.value) return undefined
+  let parts:
+    | Map<string, Record<'bar' | 'line' | 'area' | 'dot', ReturnType<typeof resolveUiPart>>>
+    | undefined
+  for (const s of series.value)
+    if (s.ui)
+      (parts ??= new Map()).set(s.label, {
+        bar: resolveUiPart(cx, s.ui.bar),
+        line: resolveUiPart(cx, s.ui.line),
+        area: resolveUiPart(cx, s.ui.area),
+        dot: resolveUiPart(cx, s.ui.dot),
+      })
+  return parts
+})
+const ownPart = (n: Leaf) => {
+  const parts = seriesParts.value
+  if (!parts) return undefined
+  const own = parts.get(String(valueOf.value.get(ownKey(n))?.groupLabel ?? seriesOfPath(n.key)))
+  if (!own) return undefined
+  return n.kind === 'rect'
+    ? own.bar
+    : n.kind === 'area'
+      ? own.area
+      : n.kind === 'dot'
+        ? own.dot
+        : own.line
+}
 const round = () => cfg.value.type === 'pie' || cfg.value.type === 'donut'
 // A pie's legend names its slices: one per row.
 const slices = computed(() => {
@@ -1526,6 +1661,11 @@ const ctx: FamilyContext = {
   get t() {
     return messages.value.chart
   },
+}
+const lineSwatch = (label: string) => {
+  const type = cfg.value.type
+  const line = type === 'line' || type === 'area' ? seriesParts.value?.get(label)?.line : undefined
+  return line && (line.class || line.style) ? line : undefined
 }
 const legendItems = computed(() =>
   fam.value ? (fam.value.legend?.(props.chart, ctx) ?? []) : round() ? slices.value : series.value,
@@ -1622,7 +1762,12 @@ function fromData(): ChartDefinition<any, any, any> {
 // Pie and donut: TanStack lays out the angles, a slice per row with a value above zero.
 function fromSlices(): ChartDefinition<any, any, any> {
   // Own field names, so a row's keys never meet the layout's (`value`, `index`, `angle`…).
-  const rows = slices.value.map((sl) => ({ $key: sl.key, $name: sl.name, $value: sl.value }))
+  const rows = slices.value.map((sl) => ({
+    $key: sl.key,
+    $name: sl.name,
+    $value: sl.value,
+    $i: sl.$i,
+  }))
   const name = (r: { $key: string }) => r.$key
   const arcs = pieLayout(rows, { value: (r) => r.$value })
   return defineChart({
@@ -1697,19 +1842,25 @@ function withAxes(d: ChartDefinition<any, any, any>) {
   return { ...d, scales: { ...scales, x: hide('x'), y: hide('y') } } as typeof d
 }
 
-const styled = (raw: ChartDefinition<any, any, any>, d = withAxes(raw)) =>
-  ({
-    // Bars across are read row by row, so the arrow keys step through the categories.
-    focus: fam.value
+const styled = (raw: ChartDefinition<any, any, any>, d = withAxes(raw)) => {
+  const focus =
+    (d as { focus?: unknown }).focus ??
+    (fam.value
       ? (fam.value.focus ?? 'nearest')
       : polar.value
         ? 'nearest'
-        : !props.definition && cfg.value.orientation === 'horizontal'
+        : // Bars across are read row by row, so the arrow keys step through the categories.
+          !props.definition && cfg.value.orientation === 'horizontal'
           ? 'group-y'
-          : 'group-x',
+          : 'group-x')
+  return {
+    // Read by column or row, the nearest one always answers: no dead gap between wide columns.
+    ...(typeof focus === 'string' && focus !== 'nearest' ? { maxFocusDistance: Infinity } : {}),
     ...d,
+    focus,
     theme: { ...THEME, ...(d as { theme?: Partial<ChartTheme> }).theme },
-  }) as ChartDefinition<any, any, any>
+  } as ChartDefinition<any, any, any>
+}
 
 // ---- The renderer TanStack mounts: it hands over each scene; Vue draws it, the springs move it.
 const renderer: ChartRenderer = {

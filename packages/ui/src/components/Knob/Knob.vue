@@ -40,7 +40,7 @@
           pathLength="100"
         />
       </svg>
-      <span class="ui-knob-face" />
+      <span :class="uiParts.face.class" :style="uiParts.face.style" />
       <span class="ui-knob-indicator-pivot">
         <span ref="indicatorEl" :class="uiParts.indicator.class" :style="uiParts.indicator.style" />
       </span>
@@ -61,7 +61,7 @@ const KNOB_ARC_RADIUS = 42
 const KNOB_ARC_CENTER = 50
 const start = polarPoint(KNOB_ARC_CENTER, KNOB_ARC_CENTER, KNOB_ARC_RADIUS, -135)
 const end = polarPoint(KNOB_ARC_CENTER, KNOB_ARC_CENTER, KNOB_ARC_RADIUS, 135)
-export const KNOB_ARC_PATH = `M ${start.x.toFixed(3)} ${start.y.toFixed(3)} A ${KNOB_ARC_RADIUS} ${KNOB_ARC_RADIUS} 0 1 1 ${end.x.toFixed(3)} ${end.y.toFixed(3)}`
+const KNOB_ARC_PATH = `M ${start.x.toFixed(3)} ${start.y.toFixed(3)} A ${KNOB_ARC_RADIUS} ${KNOB_ARC_RADIUS} 0 1 1 ${end.x.toFixed(3)} ${end.y.toFixed(3)}`
 </script>
 
 <script setup lang="ts">
@@ -124,6 +124,8 @@ const props = withDefaults(
         track: UiPartValue
         fill: UiPartValue
         indicator: UiPartValue
+        /** The cap that turns. */
+        face: UiPartValue
       }>
       /** How it moves: its appearance (`{ initial: { root: { opacity: 0, scale: 0.9 } } }`) and its states, like `active` while you turn it (`{ states: { active: { indicator: { scale: '1.2' } } } }`). `false` turns its own animation off. */
       motion?: KnobMotion
@@ -224,6 +226,7 @@ const uiParts = computed(() => {
     dial: resolveUiPart(cx, ui?.dial, 'ui-knob-dial'),
     track: resolveUiPart(cx, ui?.track, 'ui-knob-track'),
     fill: resolveUiPart(cx, ui?.fill, 'ui-knob-fill'),
+    face: resolveUiPart(cx, ui?.face, 'ui-knob-face'),
     indicator: resolveUiPart(cx, ui?.indicator, 'ui-knob-indicator'),
   }
 })

@@ -165,3 +165,51 @@ test('a trigger whose label never changes still follows open and disabled', asyn
   disabled.value = true
   await expect.element(trigger).toHaveAttribute('aria-disabled', 'true')
 })
+
+test('an [autofocus] field inside takes focus each time it opens, not while closed', async () => {
+  const isOpen = ref(false)
+  await render({
+    render: () =>
+      h(
+        Collapsible,
+        { open: isOpen.value, 'onUpdate:open': (v: boolean) => (isOpen.value = v) },
+        { default: () => h('input', { 'aria-label': 'Find', autofocus: true }) },
+      ),
+  })
+  const field = document.querySelector('input')!
+  expect(document.activeElement).not.toBe(field)
+  for (let round = 0; round < 2; round++) {
+    isOpen.value = true
+    await vi.waitFor(() => expect(document.activeElement).toBe(field))
+    isOpen.value = false
+    field.blur()
+    await vi.waitFor(() => expect(panel().dataset.state).toBe('closed'))
+  }
+})
+
+test("the open state's onAfterEnter / onAfterLeave wait for the height to settle", async () => {
+  const isOpen = ref(false)
+  const calls: string[] = []
+  await render({
+    render: () =>
+      h(
+        Collapsible,
+        {
+          open: isOpen.value,
+          motion: {
+            states: {
+              open: {
+                onAfterEnter: () => calls.push(`enter ${panel().dataset.state}`),
+                onAfterLeave: () => calls.push(`leave ${panel().dataset.state}`),
+              },
+            },
+          },
+        },
+        { default: () => h('p', { style: 'block-size: 120px' }, 'Body') },
+      ),
+  })
+  isOpen.value = true
+  await vi.waitFor(() => expect(calls).toEqual(['enter open']))
+  isOpen.value = false
+  await vi.waitFor(() => expect(calls).toEqual(['enter open', 'leave closed']))
+})

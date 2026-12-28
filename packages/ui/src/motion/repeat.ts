@@ -3,7 +3,16 @@
 /** Calls `onRepeat` as each repeat of `run` starts, with how many it has done (1, 2, …). `every`
  * is one run and its pause, in ms. */
 export function onRepeats(run: Animation, onRepeat: (count: number) => void, every: number): void {
+  const length = Number(run.effect?.getComputedTiming().activeDuration ?? 0)
   let seen = 0
+  // Over: a last repeat shorter than the frames around it still counts.
+  void run.finished.then(
+    () => {
+      const last = Math.ceil(length / every - 1e-6) - 1
+      if (run.playbackRate > 0 && last > seen) onRepeat((seen = last))
+    },
+    () => {},
+  )
   const tick = () => {
     if (run.playState === 'finished' || run.playState === 'idle') return
     const timing = run.effect?.getComputedTiming()

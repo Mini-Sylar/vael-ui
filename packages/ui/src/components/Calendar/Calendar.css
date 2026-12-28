@@ -42,6 +42,11 @@
     display: flex;
     flex-direction: column;
   }
+  /* A calendar given a width fills it with bigger days. Three months or more can wrap unevenly,
+     so those keep their size. */
+  .ui-calendar-panes--fill > .ui-calendar-pane {
+    flex-grow: 1;
+  }
   .ui-calendar-pane-head {
     position: relative;
     display: flex;
@@ -94,8 +99,10 @@
     margin-inline-start: auto;
   }
   .ui-calendar-nav {
-    display: inline-grid;
-    place-items: center;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     inline-size: 1.75rem;
     block-size: 1.75rem;
     border: none;
@@ -133,11 +140,12 @@
      instead of one riding the text baseline and hopping as they swap. */
   .ui-calendar-label {
     position: relative;
-    display: inline-grid;
-    place-items: center;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     /* Centres the text's track too, so a wider name arriving while the button eases to its width
        grows out from the middle instead of hanging off the start edge. */
-    justify-content: center;
     font-size: calc(var(--ui-font-size) * 0.875);
     font-weight: 600;
     color: var(--ui-text);
@@ -187,15 +195,19 @@
     grid-template-columns: minmax(1.75rem, auto) repeat(7, minmax(2rem, 1fr));
   }
   .ui-calendar-week-number {
-    display: grid;
-    place-items: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     font-size: calc(var(--ui-font-size) * 0.6875);
     font-variant-numeric: tabular-nums;
     color: var(--ui-text-muted);
   }
   .ui-calendar-weekday {
-    display: grid;
-    place-items: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     padding-block: 0.25rem;
     font-size: calc(var(--ui-font-size) * 0.75);
     font-weight: 500;
@@ -226,8 +238,10 @@
     box-sizing: content-box;
     border-block: 1px solid transparent;
     background-clip: padding-box;
-    display: grid;
-    place-items: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     aspect-ratio: 1;
     border-radius: calc(var(--ui-radius) - 4px);
     color: var(--ui-text);
@@ -239,10 +253,12 @@
       transform var(--ui-duration-press) var(--ui-ease-out),
       border-radius var(--ui-duration-press) var(--ui-ease-out);
   }
-  /* Not on in-range days, where a pressed day would punch a gap in the band. */
+  /* Not on a range's days, where a pressed one would punch a gap in the band. */
   .ui-calendar-cell:active:not(
       .ui-calendar-cell--disabled,
       .ui-calendar-cell--in-range,
+      .ui-calendar-cell--join-end,
+      .ui-calendar-cell--join-start,
       .ui-calendar-cell--blank
     ) {
     transform: scale(0.94);
@@ -264,6 +280,13 @@
   .ui-calendar-body:has(:is(.ui-calendar-month-cell, .ui-calendar-year-cell)[data-indicated])
     .ui-calendar-hover {
     border-width: 0.125rem;
+  }
+  /* A range's ends are solid. Picked under the pointer, one changes shape and would show it. */
+  .ui-calendar-body:has(
+      :is(.ui-calendar-cell--range-start, .ui-calendar-cell--range-end)[data-indicated]
+    )
+    .ui-calendar-hover {
+    visibility: hidden;
   }
   .ui-calendar-cell--blank {
     visibility: hidden;
@@ -292,6 +315,7 @@
     display: flex;
     flex-direction: column;
     align-items: stretch;
+    justify-content: flex-start;
     gap: 0.25rem;
     aspect-ratio: auto;
     min-block-size: 6rem;
@@ -391,8 +415,10 @@
   .ui-calendar-year-cell {
     border: 0.125rem solid transparent;
     background-clip: padding-box;
-    display: grid;
-    place-items: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     min-block-size: 2.5rem;
     border-radius: calc(var(--ui-radius) - 4px);
     color: var(--ui-text);
@@ -558,7 +584,7 @@
   }
 
   /* Touch has no hover: the press itself shows the month or year was hit. */
-  @media (hover: none) and (pointer: coarse) {
+  @media (pointer: coarse) {
     .ui-calendar-month-cell:active:not(.ui-calendar-month-cell--disabled):not(
         .ui-calendar-month-cell--selected
       ),

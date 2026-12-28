@@ -9,6 +9,8 @@ import TooltipInDialogFixture from './fixtures/TooltipInDialogFixture.vue'
 import { __resetTooltipWarmth } from '../src/composables/useTooltip'
 import { vTooltipVapor, vTooltip } from '../src/directives/vTooltip'
 import TooltipHost from '../src/components/TooltipHost/TooltipHost.vue'
+import Tooltip from '../src/components/Tooltip/Tooltip.vue'
+import { tab } from './utils/keys'
 
 beforeEach(() => {
   __resetTooltipWarmth()
@@ -103,7 +105,7 @@ test('keyboard focus shows immediately; Escape hides', async () => {
   // Focus can start anywhere depending on prior tests — tab until the trigger.
   const trigger = screen.getByTestId('trigger-a').element()
   for (let i = 0; i < 8 && document.activeElement !== trigger; i++) {
-    await userEvent.keyboard('{Tab}')
+    await tab()
   }
   expect(document.activeElement).toBe(trigger)
   await vi.waitFor(
@@ -283,9 +285,9 @@ test('Escape on a focus-opened tooltip inside a Dialog closes only the tooltip',
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
 
   // The dialog opens on Save without a ring; Tab away and back for a keyboard focus.
-  await userEvent.keyboard('{Tab}')
+  await tab()
   for (let i = 0; i < 8 && document.activeElement !== inner.element(); i++) {
-    await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+    await tab({ shift: true })
   }
   expect(document.activeElement).toBe(inner.element())
   await expect.element(screen.getByTestId('tip-inner')).toBeVisible()
@@ -352,6 +354,8 @@ test('a touch that moves away before the long press fires is a scroll, not a lon
 
 test('a glide lays the positioner out once, at its destination, and moves it with translate only', async () => {
   const screen = await render(TooltipHostFixture)
+  // Room on the left, so the first tooltip isn't held at the window's edge.
+  screen.container.style.paddingLeft = '200px'
   await screen.getByTestId('host-a').hover()
   await vi.waitFor(() => expect(document.querySelector('.ui-tooltip-positioner')).not.toBeNull())
   const positioner = document.querySelector<HTMLElement>('.ui-tooltip-positioner')!
@@ -475,4 +479,66 @@ test('v-tooltip: a button inside the card closes it, so what it opens is not cov
         document.querySelector<HTMLElement>('.ui-tooltip-panel .view'),
     ).toBeFalsy(),
   )
+})
+
+// Scrolling moves a trigger out from under a still pointer without a pointer event.
+async function scrollingTip() {
+  const trigger = shallowRef<HTMLElement | null>(null)
+  const screen = await render({
+    render: () => [
+      h('div', { 'data-testid': 'other', style: 'height:60px;overflow:auto' }, [
+        h('div', { style: 'height:400px' }),
+      ]),
+      h('div', { 'data-testid': 'box', style: 'height:200px;overflow:auto' }, [
+        h('button', { ref: trigger, 'data-testid': 'chip' }, 'chip'),
+        h('div', { style: 'height:1000px' }),
+      ]),
+      h(Tooltip, { triggerEl: trigger.value, openDelay: 0, closeDelay: 40 }, () =>
+        h('span', { 'data-testid': 'tip' }, 'Tip'),
+      ),
+    ],
+  })
+  const tip = () => document.querySelector('[data-testid="tip"]')
+  return {
+    screen,
+    tip,
+    scroll: (id: string) => screen.getByTestId(id).element().dispatchEvent(new Event('scroll')),
+  }
+}
+
+test('a hovered tooltip closes when the box holding its trigger scrolls', async () => {
+  const { screen, tip, scroll } = await scrollingTip()
+  await userEvent.hover(screen.getByTestId('chip'))
+  await vi.waitFor(() => expect(tip()).not.toBeNull())
+  scroll('other')
+  await new Promise((r) => setTimeout(r, 200))
+  expect(tip()).not.toBeNull()
+  scroll('box')
+  await vi.waitFor(() => expect(tip()).toBeNull())
+})
+
+test('a tooltip opened by keyboard focus stays when the page scrolls the trigger into view', async () => {
+  const { screen, tip, scroll } = await scrollingTip()
+  const chip = screen.getByTestId('chip').element()
+  // The scrolling box above takes the first Tab, except in Safari.
+  for (let i = 0; i < 3 && document.activeElement !== chip; i++) await tab()
+  expect(document.activeElement).toBe(chip)
+  await vi.waitFor(() => expect(tip()).not.toBeNull())
+  scroll('box')
+  await new Promise((r) => setTimeout(r, 200))
+  expect(tip()).not.toBeNull()
+})
+
+test('v-tooltip with an empty text shows none; a text that arrives later does', async () => {
+  const text = shallowRef('')
+  await render(() => [
+    h(TooltipHost as never, { openDelay: 0 }),
+    withDirectives(h('button', { class: 'maybe' }, 'Save'), [[vTooltip, text.value]]),
+  ])
+  const button = document.querySelector('.maybe')!
+  expect(button.hasAttribute('data-ui-tooltip')).toBe(false)
+  text.value = 'Saved a minute ago'
+  await expect.poll(() => button.hasAttribute('data-ui-tooltip')).toBe(true)
+  text.value = ' '
+  await expect.poll(() => button.hasAttribute('data-ui-tooltip')).toBe(false)
 })

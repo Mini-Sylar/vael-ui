@@ -1,4 +1,4 @@
-import meta from '../../../generated/component-meta.json'
+import { names } from 'virtual:components'
 
 // Parts and hosts of a component, not components you'd reach for on their own.
 const PARTS = new Set([
@@ -11,7 +11,7 @@ const PARTS = new Set([
   'TooltipHost',
 ])
 
-export const COMPONENT_NAMES = Object.keys(meta)
+export const COMPONENT_NAMES = names
   .filter((name) => !PARTS.has(name))
   .sort((a, b) => a.localeCompare(b))
 
@@ -19,6 +19,6 @@ export const STATS = {
   components: COMPONENT_NAMES.length,
   composables: 54,
   directives: 6,
-  charts: 27,
+  charts: 28,
   builds: 2,
 }

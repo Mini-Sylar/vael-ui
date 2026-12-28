@@ -106,6 +106,10 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  /* The browser's own cross on a search field, where ours shows. */
+  .ui-input-el[type='search']:has(~ .ui-input-clear)::-webkit-search-cancel-button {
+    display: none;
+  }
   /* clearable: Select's clear button, a 24px target with a circle painted behind the icon. */
   .ui-input-clear {
     position: relative;
@@ -160,7 +164,8 @@
     }
   }
   /* Pointer focus: the 1px border quietly turns primary (transitioned). The full ring is reserved for keyboard travel — data-focus-visible, set from the tracked input modality (useFocusVisible.ts), because native :focus-visible matches text controls on mouse clicks too. */
-  .ui-input:focus-within {
+  /* A read-only field doesn't invite typing: no primary border or hover fill, the keyboard ring stays. */
+  .ui-input:focus-within:not(.ui-input--readonly) {
     border-color: var(--ui-primary);
   }
   .ui-input[data-focus-visible] {
@@ -190,7 +195,7 @@
       outline-color var(--ui-color-fade, var(--ui-duration-press)) ease;
   }
   @media (hover: hover) and (pointer: fine) {
-    .ui-input--ghost:hover:not(.ui-input--disabled) {
+    .ui-input--ghost:hover:not(.ui-input--disabled):not(.ui-input--readonly) {
       background: var(--ui-muted);
     }
   }
@@ -223,7 +228,7 @@
     }
   }
 
-  @media (hover: none) and (pointer: coarse) {
+  @media (pointer: coarse) {
     .ui-input--sm {
       font-size: max(var(--ui-touch-font-size), round(calc(var(--ui-font-size) * 0.8125), 1px));
     }

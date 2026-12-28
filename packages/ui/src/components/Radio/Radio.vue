@@ -1,77 +1,91 @@
 <template>
   <label
     ref="root"
-    :class="rootPart.class"
-    :style="rootPart.style"
-    :data-state="dataState"
+    :class="rootPart().class"
+    :style="rootPart().style"
+    :data-state="isChecked() ? 'checked' : 'unchecked'"
     :data-fresh="fresh.on || undefined"
-    @focusin="focusEvents.onFocusin"
-    @focusout="focusEvents.onFocusout"
-    v-bind="rootAttrs"
+    :onFocusin="focusListened() ? focusEvents.onFocusin : undefined"
+    :onFocusout="focusListened() ? focusEvents.onFocusout : undefined"
+    v-bind="controlAttrs().root"
   >
-    <span :class="uiParts.frame.class" :style="uiParts.frame.style">
+    <span :class="uiParts().frame.class" :style="uiParts().frame.style">
       <input
         ref="inputEl"
         type="radio"
         :id="inputId"
-        class="ui-radio-input"
+        :class="uiParts().input.class"
+        :style="uiParts().input.style"
         :name="ctx.name()"
         :form="ctx.form?.()"
-        :value="value"
-        :checked="isChecked"
-        :disabled="isDisabled"
+        :value="own().value"
+        :checked="isChecked()"
+        :disabled="isDisabled()"
         @change="onNativeChange"
-        @click="onNativeClick"
-        v-bind="inputAttrs"
+        :onClick="attrs.onClick ? onNativeClick : undefined"
+        v-bind="controlAttrs().input"
       />
       <span
         ref="controlEl"
-        :class="uiParts.control.class"
-        :style="uiParts.control.style"
+        :class="uiParts().control.class"
+        :style="uiParts().control.style"
         aria-hidden="true"
       >
-        <span ref="dotEl" :class="uiParts.dot.class" :style="uiParts.dot.style" />
+        <span ref="dotEl" :class="uiParts().dot.class" :style="uiParts().dot.style" />
       </span>
     </span>
     <span
-      v-if="label || $slots.default || description"
-      :class="uiParts.text.class"
-      :style="uiParts.text.style"
+      v-if="own().label || $slots.default || own().description"
+      :class="uiParts().text.class"
+      :style="uiParts().text.style"
     >
       <span
-        v-if="label || $slots.default"
-        :class="uiParts.label.class"
-        :style="uiParts.label.style"
+        v-if="own().label || $slots.default"
+        :class="uiParts().label.class"
+        :style="uiParts().label.style"
       >
-        <slot v-if="$slots.default" :checked="isChecked">{{ label }}</slot>
-        <template v-else>{{ label }}</template>
+        <slot v-if="$slots.default" :checked="isChecked()">{{ own().label }}</slot>
+        <template v-else>{{ own().label }}</template>
       </span>
       <span
-        v-if="description"
-        :class="uiParts.description.class"
-        :style="uiParts.description.style"
-        >{{ description }}</span
+        v-if="own().description"
+        :class="uiParts().description.class"
+        :style="uiParts().description.style"
+        >{{ own().description }}</span
       >
     </span>
   </label>
 </template>
 
 <!-- Injects RadioGroup's name; APG roving arrows are native; throws outside group -->
+<script lang="ts">
+const PLAIN = {
+  frame: plainPart('ui-radio-frame'),
+  control: plainPart('ui-radio-control'),
+  dot: plainPart('ui-radio-dot'),
+  text: plainPart('ui-radio-text'),
+  label: plainPart('ui-radio-label'),
+  input: plainPart('ui-radio-input'),
+  description: plainPart('ui-radio-description'),
+}
+</script>
+
 <script setup lang="ts">
 import type { FormControlAttrs } from '../../attrs'
 import './Radio.css'
 import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { computed, inject, useAttrs, useId, useTemplateRef } from 'vue'
+import { inject, useAttrs, useId, useTemplateRef } from 'vue'
+import { perRender, renderProps } from '../../composables/perRender'
 import { useFreshGuard } from '../../composables/dom'
-import { radioGroupKey } from '../RadioGroup/RadioGroup.vue'
+import { radioGroupKey } from '../RadioGroup/radioGroupTypes'
 import {
   useControlAttrs,
   useFocusEvents,
   useForwardedListener,
 } from '../../composables/forwardedListeners'
-import { useClassMerge, resolveUiPart } from '../../classes'
+import { plainPart, useClassMerge, resolveUiPart } from '../../classes'
 import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'
 import { useStateMotion } from '../../motion/useStateMotion'
@@ -82,9 +96,11 @@ defineOptions({ inheritAttrs: false })
 const attrs = useAttrs()
 // A click on the label reaches the root twice (the label, then the input it activates): the
 // consumer's `@click` is called once, from the input's.
-const { rootAttrs, inputAttrs } = useControlAttrs(attrs, ['onFocus', 'onBlur', 'onClick'])
+const controlAttrs = useControlAttrs(attrs, ['onFocus', 'onBlur', 'onClick'])
 const forward = useForwardedListener(attrs)
 const focusEvents = useFocusEvents(attrs, () => root.value)
+// Only a consumer's `@focus` or `@blur` needs the root to hear focus moving.
+const focusListened = () => !!(attrs.onFocus || attrs.onBlur)
 const rawProps = withDefaults(
   defineProps<
     {
@@ -116,12 +132,16 @@ const rawProps = withDefaults(
         text: UiPartValue
         label: UiPartValue
         description: UiPartValue
+        /** The native input, laid over the control as its hit area. */
+        input: UiPartValue
       }>
     } & /* @vue-ignore */ FormControlAttrs<'disabled' | 'value'>
   >(),
   { motion: undefined },
 )
-const props = withProviderDefaults(rawProps, { motion: true })
+const props = withProviderDefaults(renderProps(rawProps), { motion: true })
+// For the template, whose types would take `props` itself for a ref: it has a `value`.
+const own = () => props
 
 defineSlots<{
   /** Label content; replaces the `label` text. Receives `checked`. */
@@ -134,8 +154,8 @@ if (!injectedCtx) {
 }
 const ctx = injectedCtx
 
-const isChecked = computed(() => ctx.isChecked(props.value))
-const isDisabled = computed(() => props.disabled || ctx.disabled())
+const isChecked = () => ctx.isChecked(rawProps.value)
+const isDisabled = () => props.disabled || ctx.disabled()
 
 function onNativeChange() {
   ctx.select(props.value)
@@ -144,8 +164,6 @@ function onNativeChange() {
 function onNativeClick(event: MouseEvent) {
   forward('onClick', event)
 }
-
-const dataState = computed(() => (isChecked.value ? 'checked' : 'unchecked'))
 
 // First paint: no transitions; cleared on the element, so it doesn't re-render the radio.
 const fresh = useFreshGuard(() => root.value)
@@ -158,7 +176,7 @@ const dotEl = useTemplateRef<HTMLElement>('dotEl')
 const parts = useStateMotion({
   key: 'radio',
   mainPart: 'root',
-  motion: () => props.motion,
+  motion: () => rawProps.motion,
   root: () => root.value,
   selectors: {
     root: '.ui-radio',
@@ -167,10 +185,10 @@ const parts = useStateMotion({
     description: '.ui-radio-description',
   },
   states: () => ({
-    checked: isChecked.value,
-    unchecked: !isChecked.value,
+    checked: isChecked(),
+    unchecked: !isChecked(),
     invalid: ctx.invalid?.(),
-    disabled: isDisabled.value,
+    disabled: rawProps.disabled || ctx.disabled(),
   }),
 })
 const cx = useClassMerge()
@@ -178,25 +196,30 @@ const themedUi = useThemedUi(
   (theme) => theme.radio,
   () => props.ui,
 )
-const rootPart = computed(() =>
+const rootPart = perRender(() =>
   resolveUiPart(
     cx,
     themedUi()?.root,
     'ui-radio',
-    isDisabled.value && 'ui-radio--disabled',
+    isDisabled() && 'ui-radio--disabled',
     !props.motion && 'ui-radio--no-anim',
   ),
 )
 // Parts that follow only the theme and `ui`, resolved in one pass.
-const uiParts = computed(() => {
+const uiParts = perRender(() => {
   const ui = themedUi()
   return {
-    frame: resolveUiPart(cx, ui?.frame, 'ui-radio-frame'),
-    control: resolveUiPart(cx, ui?.control, 'ui-radio-control'),
-    dot: resolveUiPart(cx, ui?.dot, 'ui-radio-dot'),
-    text: resolveUiPart(cx, ui?.text, 'ui-radio-text'),
-    label: resolveUiPart(cx, ui?.label, 'ui-radio-label'),
-    description: resolveUiPart(cx, ui?.description, 'ui-radio-description'),
+    frame: ui?.frame == null ? PLAIN.frame : resolveUiPart(cx, ui?.frame, 'ui-radio-frame'),
+    control:
+      ui?.control == null ? PLAIN.control : resolveUiPart(cx, ui?.control, 'ui-radio-control'),
+    dot: ui?.dot == null ? PLAIN.dot : resolveUiPart(cx, ui?.dot, 'ui-radio-dot'),
+    text: ui?.text == null ? PLAIN.text : resolveUiPart(cx, ui?.text, 'ui-radio-text'),
+    label: ui?.label == null ? PLAIN.label : resolveUiPart(cx, ui?.label, 'ui-radio-label'),
+    input: ui?.input == null ? PLAIN.input : resolveUiPart(cx, ui?.input, 'ui-radio-input'),
+    description:
+      ui?.description == null
+        ? PLAIN.description
+        : resolveUiPart(cx, ui?.description, 'ui-radio-description'),
   }
 })
 

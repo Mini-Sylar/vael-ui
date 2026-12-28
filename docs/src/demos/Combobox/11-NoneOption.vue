@@ -24,8 +24,8 @@ import { Combobox } from 'vael-ui'
 const assignee = shallowRef<string | null>(null)
 const people = [
   { value: null, label: 'Unassigned' },
-  { value: 'ana', label: 'Ana Mensah' },
-  { value: 'kofi', label: 'Kofi Boateng' },
+  { value: 'alex', label: 'Alex Morgan' },
+  { value: 'sam', label: 'Sam Taylor' },
 ]
 </script>
 

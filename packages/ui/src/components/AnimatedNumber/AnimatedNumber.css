@@ -23,6 +23,10 @@
   .ui-animated-number-symbol {
     display: inline-block;
   }
+  /* A space alone in its box would collapse: `172 cm` read `172cm`. */
+  .ui-animated-number-symbol {
+    white-space: pre;
+  }
   /* The hidden glyph sets the column's width and baseline; the reel rolls over it. Clipped by
      paint containment: overflow would move WebKit's baseline to the bottom edge, and clip-path
      left the reel's nine hidden rows in the scroll height of every box around it. */
@@ -36,7 +40,7 @@
   /* Drawn, not text: the element's text is only the value, for copying and for tools that read it. */
   .ui-animated-number-symbol::before,
   .ui-animated-number-placeholder::before,
-  .ui-animated-number-reel > ::before {
+  .ui-animated-number-reel::before {
     content: attr(data-glyph);
   }
   .ui-animated-number-reel {
@@ -44,19 +48,18 @@
     inset-block-start: 0;
     inset-inline: 0;
     display: flex;
-    flex-direction: column;
-    align-items: center;
+    justify-content: center;
     /* A whole-pixel row height, and so a whole-pixel roll: with a fractional one (12.64px, say) a 7 or a 9 came to rest a fraction off its neighbours, drawn a little high or low. */
     --ui-cell: round(up, 1lh, 1px);
     translate: 0 calc(var(--ui-digit) * var(--ui-cell) * -1);
     transition: translate var(--ui-duration-number) var(--ui-ease-number);
   }
-  .ui-animated-number-reel > * {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    block-size: var(--ui-cell);
-    line-height: inherit;
+  /* Its glyphs as the lines of one text: an element each cost a number 100 KB. */
+  .ui-animated-number-reel::before {
+    flex: none;
+    line-height: var(--ui-cell);
+    white-space: pre;
+    text-align: center;
   }
   .ui-animated-number-enter-active,
   .ui-animated-number-leave-active {

@@ -76,11 +76,14 @@
     font-size: var(--ui-font-size);
     font-weight: 600;
     letter-spacing: -0.01em;
+    min-inline-size: 0;
   }
   .ui-bottom-sheet-close {
-    display: grid;
+    display: flex;
     flex: none;
-    place-items: center;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     inline-size: 1.75rem;
     block-size: 1.75rem;
     border: 0;

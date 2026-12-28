@@ -4,21 +4,16 @@
       <template #leading><PhTag weight="bold" /></template>
       urgent ×
     </Button>
-    <p class="demo-status">
-      Last result: <strong>{{ lastResult }}</strong><br />
-      Live queue (<code>usePopoverQueue()</code>): <strong>{{ queue.length }}</strong> open
-    </p>
+    <p class="demo-status">Last result: <strong>{{ lastResult }}</strong></p>
   </section>
 </template>
 
 <script setup lang="ts">
 import { shallowRef, useTemplateRef } from 'vue'
-import { openPopover, usePopoverQueue, Button } from 'vael-ui'
+import { openPopover, Button } from 'vael-ui'
 import RemoveTagPopoverBody from './RemoveTagPopoverBody.vue'
 import { PhTag } from '@phosphor-icons/vue'
 
-// The same reactive queue <PopoverHost/> renders from.
-const queue = usePopoverQueue()
 const lastResult = shallowRef('none yet')
 const triggerRef = useTemplateRef('triggerRef')
 

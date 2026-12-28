@@ -28,7 +28,7 @@ The Vapor build needs Vue 3.6, which is still a prerelease. Pin the exact versio
 built against. A range such as `^3.5.0` can install Vue 3.5, which has no Vapor mode.
 
 ```sh
-pnpm add vue@3.6.0-rc.19 --save-exact
+pnpm add vue@3.6.0-rc.21 --save-exact
 ```
 
 A minimal Vapor app:
@@ -137,8 +137,9 @@ Full theming/i18n/ConfigProvider setup: [Global Setup guide](https://vael-ui.dev
 
 ## Directives
 
-`v-tooltip` and `v-scroll-mask` need global registration unless imported directly as
-`vTooltip`/`vScrollMask` inside the same `<script setup>` that uses them:
+vael-ui has `v-tooltip`, `v-scroll-mask`, `v-truncate`, `v-hover-indicator` and `v-draggable`, plus
+`v-animate` from `vael-ui/motion`. Import one in the `<script setup>` that uses it (`vTooltip`), or
+register it for the whole app:
 
 ```ts
 import { createApp } from 'vue'
@@ -154,8 +155,8 @@ app.directive('scroll-mask', vScrollMask)
 singleton every tooltip target renders through). Skipping either step is what causes a
 `Failed to resolve directive` warning, or a tooltip that silently never shows.
 
-Vapor apps import the same names from `vael-ui/vapor` instead. Full options and the
-Vapor-specific directive shape: [Animation Integration guide](https://vael-ui.dev/docs/guides/animation-integration).
+Vapor apps import the same names from `vael-ui/vapor`, and `vAnimateVapor` from `vael-ui/motion`.
+Every option: [vael-ui.dev](https://vael-ui.dev/directives/vTooltip).
 
 ## Server rendering
 
@@ -191,6 +192,7 @@ docs/         the vael-ui.dev site — generated component reference + guides
 | `pnpm build`                                      | Builds the library (`packages/ui/dist`) and the Vapor variant (`dist/vapor`) |
 | `pnpm typecheck`                                  | Builds, then `vue-tsc` over every workspace package                          |
 | `pnpm test`                                       | Browser tests for the library (vitest + Playwright, real Chromium)           |
+| `VITEST_BROWSER=firefox pnpm test`                | The same tests in Firefox, or `webkit` for Safari's engine                   |
 | `pnpm test:vapor` / `test:vapor-interop`          | Vapor build and interop verification                                         |
 | `pnpm play` / `play:vapor` / `play:vapor-interop` | Dev servers for each playground                                              |
 | `pnpm lint` / `pnpm format`                       | `oxlint` + `eslint` / `oxfmt` write                                          |

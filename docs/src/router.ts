@@ -6,12 +6,19 @@ import { MOTION_CHAPTERS } from './motionChapters'
 import { FORMS_CHAPTERS } from './formsChapters'
 import { AGENT_CHAPTERS } from './agentChapters'
 import { CHART_CHAPTERS } from './chartChapters'
+import { loadWords, type Guide } from './i18n'
+
+// A guide's page and its words load together, on a visit and on a prefetch alike.
+const withWords =
+  <T>(guide: Guide, page: () => Promise<T>) =>
+  () =>
+    Promise.all([page(), loadWords(guide)]).then(([module]) => module)
 
 // Pages live at their folder (/forms/), the address the server answers without a redirect.
 const withSlash = (path: string) => (path.endsWith('/') || path.includes('(') ? path : `${path}/`)
 
 const pages: RouteRecordRaw[] = [
-  { path: '/', name: 'home', component: () => import('./pages/Home.vue') },
+  { path: '/', name: 'home', component: withWords('benchmarks', () => import('./pages/Home.vue')) },
   {
     path: '/docs/getting-started',
     name: 'getting-started',
@@ -30,12 +37,12 @@ const pages: RouteRecordRaw[] = [
   {
     path: '/docs/guides/animation-integration',
     name: 'guide-animation-integration',
-    component: () => import('./pages/guides/AnimationIntegration.vue'),
+    component: withWords('animation', () => import('./pages/guides/AnimationIntegration.vue')),
   },
   {
     path: '/docs/guides/styling-and-layers',
     name: 'guide-styling-and-layers',
-    component: () => import('./pages/guides/StylingAndLayers.vue'),
+    component: withWords('stylingLayers', () => import('./pages/guides/StylingAndLayers.vue')),
   },
   {
     path: '/docs/guides/i18n-keys',
@@ -55,7 +62,7 @@ const pages: RouteRecordRaw[] = [
   {
     path: '/docs/guides/benchmarks',
     name: 'guide-benchmarks',
-    component: () => import('./pages/guides/Benchmarks.vue'),
+    component: withWords('benchmarks', () => import('./pages/guides/Benchmarks.vue')),
   },
   {
     path: '/docs/guides/skill',
@@ -65,126 +72,126 @@ const pages: RouteRecordRaw[] = [
   {
     path: '/motion',
     name: 'motion-overview',
-    component: () => import('./pages/motion/MotionOverview.vue'),
+    component: withWords('motionDocs', () => import('./pages/motion/MotionOverview.vue')),
   },
   {
     path: '/motion/springs',
     name: 'motion-springs',
-    component: () => import('./pages/motion/MotionSprings.vue'),
+    component: withWords('motionDocs', () => import('./pages/motion/MotionSprings.vue')),
   },
   // The Motion guide's chapters share one page, driven by motionChapters.ts.
   ...MOTION_CHAPTERS.map((chapter) => ({
     path: chapter.path,
     name: chapter.routeName,
-    component: () => import('./pages/motion/MotionChapter.vue'),
+    component: withWords('motionDocs', () => import('./pages/motion/MotionChapter.vue')),
   })),
   // Internal: every showpiece side by side, to compare engines. Not in the nav.
   {
     path: '/motion/side-by-side',
     name: 'motion-showpieces',
-    component: () => import('./pages/motion/MotionShowcase.vue'),
+    component: withWords('motionDocs', () => import('./pages/motion/MotionShowcase.vue')),
   },
   {
     path: '/motion/examples',
     name: 'motion-blocks',
-    component: () => import('./pages/motion/MotionBlocks.vue'),
+    component: withWords('motionDocs', () => import('./pages/motion/MotionBlocks.vue')),
   },
   // Its old address, from before it was called Examples.
   { path: '/motion/blocks', redirect: '/motion/examples' },
   {
     path: '/motion/options',
     name: 'motion-options',
-    component: () => import('./pages/motion/MotionOptions.vue'),
+    component: withWords('motionDocs', () => import('./pages/motion/MotionOptions.vue')),
   },
   {
     path: '/motion/types',
     name: 'motion-types',
-    component: () => import('./pages/motion/MotionTypes.vue'),
+    component: withWords('motionDocs', () => import('./pages/motion/MotionTypes.vue')),
   },
   {
     path: '/motion/engines',
     name: 'motion-engines',
-    component: () => import('./pages/motion/MotionEngines.vue'),
+    component: withWords('motionDocs', () => import('./pages/motion/MotionEngines.vue')),
   },
   {
     path: '/forms',
     name: 'forms-overview',
-    component: () => import('./pages/forms/FormsOverview.vue'),
+    component: withWords('formsDocs', () => import('./pages/forms/FormsOverview.vue')),
   },
   // The Forms guide's chapters share one page, driven by formsChapters.ts.
   ...FORMS_CHAPTERS.map((chapter) => ({
     path: chapter.path,
     name: chapter.routeName,
-    component: () => import('./pages/forms/FormsChapter.vue'),
+    component: withWords('formsDocs', () => import('./pages/forms/FormsChapter.vue')),
   })),
   {
     path: '/forms/api',
     name: 'forms-api',
-    component: () => import('./pages/forms/FormsApi.vue'),
+    component: withWords('formsDocs', () => import('./pages/forms/FormsApi.vue')),
   },
   {
     path: '/charts',
     name: 'charts-overview',
-    component: () => import('./pages/charts/ChartsOverview.vue'),
+    component: withWords('chartDocs', () => import('./pages/charts/ChartsOverview.vue')),
   },
   // The Charts guide's chapters share one page, driven by chartChapters.ts.
   ...CHART_CHAPTERS.map((chapter) => ({
     path: chapter.path,
     name: chapter.routeName,
-    component: () => import('./pages/charts/ChartsChapter.vue'),
+    component: withWords('chartDocs', () => import('./pages/charts/ChartsChapter.vue')),
   })),
   {
     path: '/agent',
     name: 'agent-overview',
-    component: () => import('./pages/agent/AgentOverview.vue'),
+    component: withWords('agentDocs', () => import('./pages/agent/AgentOverview.vue')),
   },
   // The Agent UI guide's chapters share one page, driven by agentChapters.ts.
   ...AGENT_CHAPTERS.map((chapter) => ({
     path: chapter.path,
     name: chapter.routeName,
-    component: () => import('./pages/agent/AgentChapter.vue'),
+    component: withWords('agentDocs', () => import('./pages/agent/AgentChapter.vue')),
   })),
   {
     path: '/theming',
     name: 'theming-overview',
-    component: () => import('./pages/theming/ThemingOverview.vue'),
+    component: withWords('theming', () => import('./pages/theming/ThemingOverview.vue')),
   },
   {
     path: '/theming/colours',
     name: 'theming-colours',
-    component: () => import('./pages/theming/ThemingColours.vue'),
+    component: withWords('theming', () => import('./pages/theming/ThemingColours.vue')),
   },
   {
     path: '/theming/dark-mode',
     name: 'theming-dark-mode',
-    component: () => import('./pages/theming/ThemingDarkMode.vue'),
+    component: withWords('theming', () => import('./pages/theming/ThemingDarkMode.vue')),
   },
   {
     path: '/theming/components',
     name: 'theming-components',
-    component: () => import('./pages/theming/ThemingComponents.vue'),
+    component: withWords('theming', () => import('./pages/theming/ThemingComponents.vue')),
   },
   {
     path: '/theming/gallery',
     name: 'theming-gallery',
-    component: () => import('./pages/theming/ThemeGallery.vue'),
+    component: withWords('theming', () => import('./pages/theming/ThemeGallery.vue')),
   },
   {
     path: '/theming/builder',
     name: 'theming-builder',
-    component: () => import('./pages/theming/ThemeBuilder.vue'),
+    component: withWords('theming', () => import('./pages/theming/ThemeBuilder.vue')),
   },
   {
     // The builder's preview, alone in its own window: its open panels can't reach the builder.
     path: '/theming/builder/frame',
     name: 'theming-builder-frame',
-    component: () => import('./pages/theming/ThemeBuilderFrame.vue'),
+    component: withWords('theming', () => import('./pages/theming/ThemeBuilderFrame.vue')),
     meta: { bare: true },
   },
   {
     path: '/theming/reference',
     name: 'theming-reference',
-    component: () => import('./pages/theming/ThemeReference.vue'),
+    component: withWords('theming', () => import('./pages/theming/ThemeReference.vue')),
   },
   {
     path: '/components/:name',

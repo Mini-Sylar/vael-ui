@@ -6,7 +6,7 @@
     ref="panel"
     v-bind="{ ...$attrs, ...panelProps }"
     :model="model"
-    :trigger-el="triggerElRef"
+    :trigger-el="triggerAnchor"
     @open-change="
       (value: boolean, details: TooltipOpenChangeDetails) => emit('open-change', value, details)
     "
@@ -31,7 +31,7 @@ import TooltipPanel from './TooltipPanel.vue'
 import type { TooltipOpenChangeDetails } from '../../composables/useTooltip'
 import { elementOf, withoutModel } from '../../composables/dom'
 import { useOwnerScope } from '../../composables/ownerScope'
-import { HIDDEN_STYLE } from '../../composables/useFloatingPosition'
+import { HIDDEN_STYLE, isVirtualElement } from '../../composables/useFloatingPosition'
 
 defineOptions({ inheritAttrs: false })
 
@@ -105,8 +105,14 @@ const triggerProps = {
 }
 const triggerElRef = computed<HTMLElement | null>(() =>
   props.triggerEl !== undefined
-    ? elementOf(props.triggerEl, 'Tooltip triggerEl')
+    ? isVirtualElement(props.triggerEl)
+      ? null
+      : elementOf(props.triggerEl, 'Tooltip triggerEl')
     : elementOf(slotTriggerEl.value, 'Tooltip setTriggerEl'),
+)
+// What the panel opens at: the trigger, or the rect you passed.
+const triggerAnchor = computed(() =>
+  isVirtualElement(props.triggerEl) ? props.triggerEl : triggerElRef.value,
 )
 
 let everOpened = false
@@ -131,11 +137,16 @@ const bind = (el: HTMLElement | null) => {
 }
 // One watcher: the trigger is followed until the panel is ready, then its events replay into it.
 watch(
-  () => panel.value ?? triggerElRef.value,
-  (next) => {
-    const ready = panel.value
-    if (!ready) return bind(next as HTMLElement | null)
-    bind(null)
+  [panel, triggerElRef] as const,
+  ([ready, el], [, before]) => {
+    bind(ready ? null : el)
+    // A `triggerEl` that arrives under the pointer missed its own enter, as in Popover.
+    if (el !== before && props.triggerEl !== undefined && el?.matches(':hover')) {
+      const enter = new PointerEvent('pointerenter')
+      if (ready) void nextTick(() => panel.value?.replay(enter))
+      else onTriggerEvent(enter)
+    }
+    if (!ready) return
     const events = pending
     pending = []
     for (const event of events) ready.replay(event)

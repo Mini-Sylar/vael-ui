@@ -1,3 +1,4 @@
+import type { SpringHandle } from '../motion/useSpringValue'
 import type { SortableAxis } from './useSortable'
 
 export const AUTO_SCROLL_EDGE = 48
@@ -59,7 +60,6 @@ function viewportRect(el: HTMLElement) {
   return el.getBoundingClientRect()
 }
 
-/** Scrolls every container the point sits near the edge of; returns whether anything moved. */
 /** Scrolls `el`'s nearest scroller along `axis` just far enough to show it whole (its start, when
  * it's taller than the view). A row dropped at the end of a scrolled list is otherwise left
  * below the fold: the list grew under it, but its scroll stayed. */
@@ -93,6 +93,20 @@ export function visibleExtent(el: HTMLElement, axis: SortableAxis): [number, num
   return [Math.max(start, 0), Math.min(end, x ? window.innerWidth : window.innerHeight)]
 }
 
+/** Tells whether a row spanning `start` to `end` is within a window's length of the window. One
+ * further away can't be seen moving, so it goes straight to its place instead of costing every
+ * frame. Ask for it once per pass over the rows: reading the window's size lays the page out. */
+export function sightAlong(axis: SortableAxis): (start: number, end: number) => boolean {
+  const length = axis === 'x' ? window.innerWidth : window.innerHeight
+  return (start, end) => end > -length && start < length * 2
+}
+
+/** Points a row's spring at `target`, or puts it there at once. */
+export function moveRow(spring: SpringHandle, target: number, instant: boolean, velocity?: number) {
+  if (!instant) spring.set(target, velocity === undefined ? undefined : { velocity })
+  else if (spring.isAnimating || spring.value !== target) spring.jump(target)
+}
+
 /** How far autoscroll may take each box around the dragged row during one drag: as far as it
  * could scroll when the drag began. A real row moving inside its list makes the list bigger (a moved row counts
  * toward what the list scrolls over); scrolling into that chases the row into empty space, or
@@ -112,46 +126,63 @@ export function recordScrollReach(reach: ScrollReach, el: Element | null) {
   if (document.scrollingElement) record(document.scrollingElement)
 }
 
-/** Scrolls whatever the pointer is near the edge of. The `lists` the drag is working in also
- * scroll while the pointer is past their start or end (still within their width, or height):
- * held below a column, the column keeps scrolling toward its end, so the drop can get there. */
-// Per drag (its reach map): the element last under the pointer and the scrollers above it.
-const lastScan = new WeakMap<ScrollReach, { under: Element | null; found: HTMLElement[] }>()
+/** `el`'s scrollers along both axes, itself first when it scrolls, out to the page. */
+function scrollersAbove(el: Element | null, into: Set<HTMLElement>) {
+  for (const axis of ['x', 'y'] as const) {
+    let node = findScrollParent(el, axis)
+    while (node) {
+      into.add(node)
+      if (isPage(node)) break
+      node = findScrollParent(node.parentElement, axis)
+    }
+  }
+}
 
+interface Scan {
+  under: Element | null
+  around: Element | null
+  lists: (HTMLElement | null)[]
+  /** The scrollers under the pointer and around the lists. */
+  found: Set<HTMLElement>
+  /** The lists' own, and those around `around`. */
+  working: Set<HTMLElement>
+}
+// Per drag (its reach map): walked again only when the pointer or the lists change place.
+const lastScan = new WeakMap<ScrollReach, Scan>()
+
+/** Scrolls whatever the pointer is near the edge of. The `lists` the drag is working in, and
+ * whatever `around` (the list showing the gap) scrolls in, also scroll while the pointer is past
+ * their start or end (still within their width, or height): held below a column, the column keeps scrolling toward its end, and
+ * held beside a board that stops short of the screen's edge, the board keeps coming. */
 export function autoScrollAt(
   point: { x: number; y: number },
   lists: (HTMLElement | null)[],
   reach?: ScrollReach,
+  around: Element | null = null,
 ): boolean {
   const under = document.elementFromPoint(point.x, point.y)
-  // The scrollers above what the pointer is over, walked again only when that changes.
-  const seen = reach && lastScan.get(reach)
-  let found: HTMLElement[]
-  if (seen && seen.under === under) found = seen.found
-  else {
-    const walked = new Set<HTMLElement>()
-    for (const axis of ['x', 'y'] as const) {
-      let node = findScrollParent(under, axis)
-      while (node) {
-        walked.add(node)
-        if (isPage(node)) break
-        node = findScrollParent(node.parentElement, axis)
-      }
-    }
-    found = [...walked]
-    if (reach) lastScan.set(reach, { under, found })
+  let scan = reach && lastScan.get(reach)
+  if (
+    !scan ||
+    scan.under !== under ||
+    scan.around !== around ||
+    lists.some((el, i) => el !== scan!.lists[i])
+  ) {
+    const working = new Set(lists.filter((el): el is HTMLElement => !!el))
+    if (around) scrollersAbove(around, working)
+    const found = new Set(working)
+    scrollersAbove(under, found)
+    scan = { under, around, lists, found, working }
+    if (reach) lastScan.set(reach, scan)
   }
-  const candidates = new Set<HTMLElement>(found)
-  const working = new Set(lists.filter((el): el is HTMLElement => !!el))
-  for (const el of working) candidates.add(el)
 
   let moved = false
-  for (const el of candidates) {
+  for (const el of scan.found) {
     const rect = viewportRect(el)
     const acrossX = point.y >= rect.top && point.y <= rect.bottom
     const acrossY = point.x >= rect.left && point.x <= rect.right
     const inside = acrossX && acrossY
-    if (!inside && !working.has(el)) continue
+    if (!inside && !scan.working.has(el)) continue
     const limit = reach?.get(el)
     const dx =
       acrossX && canScroll(el, 'x') && limit?.x !== 0 ? edgeStep(point.x, rect.left, rect.right) : 0

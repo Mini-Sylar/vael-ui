@@ -2,7 +2,7 @@
   <div
     ref="root"
     :class="rootPart.class"
-    :style="rootPart.style"
+    :style="[rootPart.style, outside.is() && !inlinePresets && { display: 'none' }]"
     :data-state="isDisabled ? 'disabled' : undefined"
     :data-motion="props.motion ? undefined : 'off'"
     v-bind="rootAttrs"
@@ -10,21 +10,27 @@
     <!-- presets-placement="inline": the presets sit beside the swatch, which still opens the panel. -->
     <span v-if="inlinePresets" role="group" :aria-label="labelText" class="ui-color-picker-inline">
       <button
-        v-for="preset in presets"
-        :key="preset"
+        v-for="preset in presetList"
+        :key="preset.value"
         type="button"
         :class="uiParts.preset.class"
-        :style="[{ '--ui-color-picker-value': preset }, uiParts.preset.style]"
-        :aria-label="preset"
-        :aria-pressed="sameColor(preset, modelValue)"
+        :style="[{ '--ui-color-picker-value': preset.value }, uiParts.preset.style]"
+        :aria-label="preset.label"
+        :aria-pressed="sameColor(preset.value, modelValue)"
         :disabled="isDisabled"
-        @click="pick(preset)"
+        @click="pick(preset.value)"
       >
-        <slot name="preset" :color="preset" :selected="sameColor(preset, modelValue)" />
+        <slot
+          name="preset"
+          :color="preset.value"
+          :label="preset.label"
+          :selected="sameColor(preset.value, modelValue)"
+        />
       </button>
     </span>
     <Popover
       ref="popover"
+      :trigger-el="props.triggerEl"
       v-model:open="open"
       open-on-trigger-click
       side="bottom"
@@ -41,7 +47,7 @@
         },
       }"
     >
-      <template #trigger>
+      <template v-if="!outside.is()" #trigger>
         <!-- A click anywhere in the trigger opens the panel, so a custom trigger needs no wiring. -->
         <slot name="trigger" :color="modelValue" :open="open">
           <button
@@ -63,8 +69,8 @@
         <!-- Saturation across, brightness up: the whole plane is a target, so the thumb tracks the pointer 1:1. -->
         <div
           ref="areaEl"
-          class="ui-color-picker-area"
-          :style="{ '--ui-color-picker-hue': hueColor }"
+          :class="uiParts.area.class"
+          :style="[{ '--ui-color-picker-hue': hueColor }, uiParts.area.style]"
           role="slider"
           tabindex="0"
           :aria-label="messages.colorPicker.saturationAndBrightness"
@@ -81,12 +87,15 @@
         >
           <span
             ref="thumbEl"
-            class="ui-color-picker-area-thumb"
-            :style="{
-              left: `${hsv.s * 100}%`,
-              top: `${(1 - hsv.v) * 100}%`,
-              '--ui-color-picker-value': modelValue,
-            }"
+            :class="uiParts.areaThumb.class"
+            :style="[
+              uiParts.areaThumb.style,
+              {
+                left: `${hsv.s * 100}%`,
+                top: `${(1 - hsv.v) * 100}%`,
+                '--ui-color-picker-value': modelValue,
+              },
+            ]"
           />
         </div>
         <Slider
@@ -97,7 +106,7 @@
           :value-text="hueText"
           :ui="hueUi"
         />
-        <div class="ui-color-picker-row">
+        <div :class="uiParts.row.class" :style="uiParts.row.style">
           <Input
             :model-value="modelValue"
             size="sm"
@@ -112,7 +121,8 @@
           <button
             v-if="showEyeDropper && eyeDropperSupported"
             type="button"
-            class="ui-color-picker-eyedropper"
+            :class="uiParts.eyedropper.class"
+            :style="uiParts.eyedropper.style"
             :aria-label="messages.colorPicker.pickFromScreen"
             @click="pickFromScreen"
           >
@@ -132,16 +142,21 @@
           :style="uiParts.presets.style"
         >
           <button
-            v-for="preset in presets"
-            :key="preset"
+            v-for="preset in presetList"
+            :key="preset.value"
             type="button"
             :class="uiParts.preset.class"
-            :style="[{ '--ui-color-picker-value': preset }, uiParts.preset.style]"
-            :aria-label="preset"
-            :aria-pressed="sameColor(preset, modelValue)"
-            @click="pick(preset)"
+            :style="[{ '--ui-color-picker-value': preset.value }, uiParts.preset.style]"
+            :aria-label="preset.label"
+            :aria-pressed="sameColor(preset.value, modelValue)"
+            @click="pick(preset.value)"
           >
-            <slot name="preset" :color="preset" :selected="sameColor(preset, modelValue)" />
+            <slot
+              name="preset"
+              :color="preset.value"
+              :label="preset.label"
+              :selected="sameColor(preset.value, modelValue)"
+            />
           </button>
         </div>
         <slot :color="modelValue" :pick="pick" />
@@ -152,6 +167,12 @@
 </template>
 
 <script lang="ts">
+/** A swatch with a name: `{ value: '#0ea5e9', label: 'Ocean' }`. */
+export interface ColorPickerPreset {
+  value: string
+  label: string
+}
+
 interface Hsv {
   h: number
   s: number
@@ -201,18 +222,23 @@ import '../../motion/timing.css'
 import { computed, shallowRef, useAttrs, useTemplateRef, watch } from 'vue'
 import Input from '../Input/Input.vue'
 import Popover from '../Popover/Popover.vue'
-import type { PopoverExposed } from '../Popover/Popover.vue'
+import type { PopoverExposed } from '../Popover/popoverTypes'
 import Slider from '../Slider/Slider.vue'
 import { useClassMerge, resolveUiPart } from '../../classes'
+import { endFieldScope } from '../../composables/fieldContext'
 import { formAttr, useFieldControl } from '../../composables/useFieldControl'
 import { omitAttrs } from '../../composables/forwardedListeners'
 import type { UiPartValue } from '../../classes'
 import { useThemedUi } from '../../theme'
 import { useMessages, colorPickerMessages } from '../../messages'
+import { outsideTrigger } from '../../composables/dom'
+import { PRESS_FOCUS } from '../../composables/dragDom'
+import type { TriggerRef } from '../Menu/menuTypes'
 import { useFormReset } from '../../composables/useFormReset'
 import { useStateMotion } from '../../motion/useStateMotion'
 import type { ColorPickerMotion, PopoverMotion } from '../../motion/types'
 import { useOwnerScope } from '../../composables/ownerScope'
+import { takePointer } from '../../composables/pointerOwner'
 
 defineOptions({ inheritAttrs: false })
 
@@ -223,8 +249,15 @@ const rootAttrs = computed(() => omitAttrs(attrs, ['form']))
 const rawProps = withDefaults(
   defineProps<
     {
-      /** Colors offered as swatches, as `#rrggbb`. */
-      presets?: string[]
+      /**
+       * Your own button, when the picker isn't drawn where it's used: an element, or a component
+       * ref. ColorPicker then renders only its panel, so one can serve every row of a list. Toggle
+       * `open` from the button, and give it `aria-haspopup="dialog"` and `aria-expanded`. Tab
+       * steps into the panel, and focus goes back to the button as it closes.
+       */
+      triggerEl?: TriggerRef
+      /** Colors offered as swatches, as `#rrggbb`, or `{ value, label }` to name one for screen readers ("Ocean" rather than its hex). */
+      presets?: ReadonlyArray<string | ColorPickerPreset>
       /** Where the presets show: in the panel, or inline beside the swatch, which then opens the panel for any other color. @default 'panel' */
       presetsPlacement?: 'panel' | 'inline'
       /** Shows the eyedropper button in browsers that have one. @default true */
@@ -254,6 +287,16 @@ const rawProps = withDefaults(
         value: UiPartValue
         presets: UiPartValue
         preset: UiPartValue
+        /** The square that picks saturation and brightness. */
+        area: UiPartValue
+        /** The handle on that square. */
+        areaThumb: UiPartValue
+        /** The hue slider. */
+        hue: UiPartValue
+        /** The row with the hex field and the eyedropper. */
+        row: UiPartValue
+        /** The button that picks a colour from the screen. */
+        eyedropper: UiPartValue
       }>
     } & {
       /** The color as `#rrggbb`. @default '#000000' */
@@ -296,7 +339,9 @@ const open = useModelProp<boolean>(
   () => false,
 )
 // Hands a consumer's scoped CSS on to the teleported panel inside, and to its parts there.
-useOwnerScope('.ui-color-picker-value,.ui-color-picker-presets,.ui-color-picker-preset')
+useOwnerScope(
+  '.ui-color-picker-area,.ui-color-picker-area-thumb,.ui-color-picker-hue,.ui-color-picker-row,.ui-color-picker-eyedropper,.ui-color-picker-value,.ui-color-picker-presets,.ui-color-picker-preset',
+)
 
 const props = withProviderDefaults(rawProps, { motion: true })
 
@@ -304,7 +349,7 @@ defineSlots<{
   /** Replaces the swatch; a click on it opens the panel. */
   trigger(props: { color: string; open: boolean }): unknown
   /** Content inside each preset swatch, such as a check on the selected one. */
-  preset(props: { color: string; selected: boolean }): unknown
+  preset(props: { color: string; label: string; selected: boolean }): unknown
   /** Extra panel content under the presets: recent colors, a note, your own controls. */
   default(props: { color: string; pick: (color: string) => void }): unknown
 }>()
@@ -314,6 +359,8 @@ const labelText = computed(() => props.label ?? messages.value.colorPicker.label
 
 // Inside a Field: its label names the swatch, its description describes it, its disabled holds.
 const fieldControl = useFieldControl({})
+// Its slider and value field are parts of it, not the Field's control.
+endFieldScope()
 const isDisabled = computed(() => props.disabled || fieldControl.disabled())
 
 // A disabled picker stays shut whatever opens it.
@@ -366,8 +413,9 @@ function setFromPointer(event: PointerEvent) {
 function onAreaPointerdown(event: PointerEvent) {
   if (event.button !== 0) return
   event.preventDefault()
+  takePointer(event, areaEl.value)
   areaEl.value?.setPointerCapture(event.pointerId)
-  areaEl.value?.focus()
+  areaEl.value?.focus(PRESS_FOCUS)
   dragging.value = true
   setFromPointer(event)
 }
@@ -413,6 +461,8 @@ async function pickFromScreen() {
 }
 
 const root = useTemplateRef<HTMLElement>('root')
+// `triggerEl`: your own button opens it, so ColorPicker draws no swatch.
+const outside = outsideTrigger(() => rawProps.triggerEl, 'ColorPicker')
 useFormReset(modelValue, () => root.value)
 const popover = useTemplateRef<PopoverExposed>('popover')
 const swatchEl = useTemplateRef<HTMLButtonElement>('swatchEl')
@@ -430,6 +480,9 @@ const cx = useClassMerge()
 const themedUi = useThemedUi(
   (theme) => theme.colorPicker,
   () => props.ui,
+)
+const presetList = computed(() =>
+  (props.presets ?? []).map((p) => (typeof p === 'string' ? { value: p, label: p } : p)),
 )
 const inlinePresets = computed(
   () => props.presetsPlacement === 'inline' && !!props.presets && props.presets.length > 0,
@@ -451,6 +504,10 @@ const uiParts = computed(() => {
     panel: resolveUiPart(cx, ui?.panel, 'ui-color-picker-panel'),
     presets: resolveUiPart(cx, ui?.presets, 'ui-color-picker-presets'),
     preset: resolveUiPart(cx, ui?.preset, 'ui-color-picker-preset'),
+    area: resolveUiPart(cx, ui?.area, 'ui-color-picker-area'),
+    areaThumb: resolveUiPart(cx, ui?.areaThumb, 'ui-color-picker-area-thumb'),
+    row: resolveUiPart(cx, ui?.row, 'ui-color-picker-row'),
+    eyedropper: resolveUiPart(cx, ui?.eyedropper, 'ui-color-picker-eyedropper'),
   }
 })
 // Stable props: placing the panel re-renders its content, and the slider and field skip it.
@@ -458,7 +515,9 @@ const valueUi = computed(() => ({
   root: resolveUiPart(cx, themedUi()?.value, 'ui-color-picker-value'),
 }))
 const hueText = (value: number) => `${Math.round(value)}°`
-const hueUi = { root: 'ui-color-picker-hue' }
+const hueUi = computed(() => ({
+  root: resolveUiPart(cx, themedUi()?.hue, 'ui-color-picker-hue'),
+}))
 // The teleported panel can't inherit the root's custom property, so it's read and passed along.
 const radius = shallowRef('')
 watch(open, (value) => {
@@ -469,7 +528,7 @@ watch(open, (value) => {
 defineExpose({
   /** Root element. */
   el: root,
-  /** The default swatch button; `null` with a `#trigger` slot. */
+  /** The default swatch button; `null` with a `#trigger` slot or `triggerEl`. */
   swatchEl,
   /** The open panel; `null` while closed. */
   panelEl: computed(() => popover.value?.panelEl ?? null),

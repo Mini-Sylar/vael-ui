@@ -12,7 +12,8 @@ function selfScalingPresses(css: string): string[] {
   const source = css.replace(/\/\*[\s\S]*?\*\//g, '')
   for (const [, selectors, body] of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     if (!/\b(?:scale\s*:\s*0|transform\s*:[^;]*scale\(0)/.test(body!)) continue
-    for (const raw of selectors!.split(',')) {
+    // Top-level commas only: `:not(a, b)` stays whole.
+    for (const raw of selectors!.split(/,(?![^(]*\))/)) {
       const last = raw.trim().split(/\s+/).at(-1) ?? ''
       const match = last.match(/^(\.[\w-]+)[^:]*:active(?!.*::)/)
       if (match) found.push(match[1]!)

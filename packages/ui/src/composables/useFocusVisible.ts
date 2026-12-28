@@ -30,6 +30,26 @@ export function focusIsFromKeyboard(): boolean {
   return modality === 'keyboard'
 }
 
+const TRAVEL = /^(Arrow.+|Home|End|Page(Up|Down))$/
+/**
+ * For a list whose field, or box, keeps the focus (a palette, a grid of options): on a travel key,
+ * hands over the row it then names with `aria-activedescendant`; on any other key but Escape, null.
+ */
+export function rowOnKey(event: KeyboardEvent, run: (row: HTMLElement | null) => void): void {
+  // An open tooltip takes Escape itself, so the layer under it stays open.
+  if (event.key === 'Escape') return
+  // Left and Right in a field move its caret, not the row.
+  const caret =
+    (event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
+    (event.target as Element | null)?.matches?.('input,textarea,[contenteditable]')
+  if (caret || !TRAVEL.test(event.key)) return run(null)
+  // Once the list has moved its highlight and rendered.
+  requestAnimationFrame(() => {
+    const id = document.activeElement?.getAttribute('aria-activedescendant')
+    run(id ? document.getElementById(id) : null)
+  })
+}
+
 // For controls that focus themselves on pointerdown: Chrome matches native
 // :focus-visible there, so they style [data-focus-visible] instead.
 

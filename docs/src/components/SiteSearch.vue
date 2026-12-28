@@ -29,13 +29,15 @@ import { useRoute } from 'vue-router'
 import { useEventListener } from '@vueuse/core'
 import { PhMagnifyingGlass } from '@phosphor-icons/vue'
 import { Input, Kbd } from 'vael-ui'
+import { loadWords } from '../i18n'
 import { siteSearchOpen } from '../siteSearch'
 import { valueFor } from '../docsNav'
 import { remember } from '../search/recent'
 
 // The palette and its search index load the first time search opens, so the header paints
 // without them; an idle prefetch keeps that first open instant.
-const loadPalette = () => import('./SiteSearchPalette.vue')
+const loadPalette = () =>
+  Promise.all([import('./SiteSearchPalette.vue'), loadWords()]).then(([palette]) => palette)
 const SiteSearchPalette = defineAsyncComponent(loadPalette)
 
 // Two roots (the button and the palette): the header's class belongs on the button.

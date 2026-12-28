@@ -231,34 +231,3 @@ export function elementScopeIds(el: Element): ScopeIds {
   for (const { name } of el.attributes) if (name.startsWith('data-v-')) (ids ??= []).push(name)
   return ids ?? NONE
 }
-
-const CARRIER = 'data-ui-scope'
-
-// The scoped-CSS ids on the elements around `el`: what its `:deep()` rules match through.
-function ancestorScopeIds(el: Element): ScopeIds {
-  let ids: string[] | undefined
-  for (let node = el.parentElement; node; node = node.parentElement)
-    for (const { name } of node.attributes)
-      if (name.startsWith('data-v-') && !ids?.includes(name)) (ids ??= []).push(name)
-  return ids ?? NONE
-}
-
-/** @internal Puts a copy of `source` in `<body>` inside a `display: contents` carrier of the ids
- * around `source`, so the page's scoped and `:deep()` rules still reach it. */
-export function appendToBody(copy: Element, source: Element) {
-  const ids = ancestorScopeIds(source)
-  if (!ids.length) return void document.body.appendChild(copy)
-  const carrier = document.createElement('div')
-  carrier.setAttribute(CARRIER, '')
-  carrier.style.display = 'contents'
-  stampScope(carrier, ids)
-  carrier.appendChild(copy)
-  document.body.appendChild(carrier)
-}
-
-/** @internal Removes a copy put in `<body>` by `appendToBody`, with its carrier. */
-export function removeFromBody(copy: Element) {
-  const carrier = copy.parentElement
-  copy.remove()
-  if (carrier?.hasAttribute(CARRIER) && !carrier.firstChild) carrier.remove()
-}

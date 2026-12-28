@@ -1,7 +1,8 @@
 // A Progress segment's tooltip, class and style through the BUILT vapor bundle, bar and ring.
 import { expect, test } from 'vitest'
 import { createVaporApp } from 'vue'
-import { tooltipTargets } from 'vael-ui'
+// Not public: read from the built file the package itself imports, so it's the same copy.
+import { tooltipTargets } from '../../ui/dist/directives/vTooltip.js'
 import ProgressSegmentsVaporRoot from './fixtures/ProgressSegmentsVaporRoot.vue'
 
 test('the built vapor bundle puts a segment tooltip, class and style on its fill', () => {

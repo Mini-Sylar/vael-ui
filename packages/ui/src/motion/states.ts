@@ -2,6 +2,8 @@
 // while it's on; plain values held while it's on. Never writes `transition`, so the component's own transitions keep working underneath.
 // Loaded only when a component's states are customised (useStateMotion), with the listeners for
 // hover, press and focus.
+import { SIZE, sizesOf, throughAuto } from './autoSize'
+import { smooth } from './smooth'
 import { cssDuration, cssEasing } from './ease'
 import { effectScope, onScopeDispose, shallowReactive, shallowRef, watch } from 'vue'
 import { prefersReducedMotion } from '../composables/dom'
@@ -52,6 +54,8 @@ export interface StateFrame {
   instant?: boolean
   /** For an element of a repeated part: its place, for values given as a function. */
   where?: MotionWhere
+  /** The look is where the element belongs: reduced motion puts it there at once, not nowhere. */
+  lands?: boolean
   /** States to play again though they're already on (a `v-animate` target that changed). */
   again?: string[]
 }
@@ -75,11 +79,17 @@ const withoutDurations = (plays: string) => plays.replace(/"duration":[^,}\]]+/g
 const sameButDuration = (a: string | undefined, b: string) =>
   a !== undefined && withoutDurations(a) === withoutDurations(b)
 
-/** @internal A state's values: played once (keyframes) or held. Reduced motion keeps colour and opacity only. */
+/**
+ * @internal A state's values: played once (keyframes) or held. Reduced motion keeps colour and
+ * opacity only; with `lands`, the rest is held too, at its end. `landed`: there already, so every
+ * sequence that ends is held at its end.
+ */
 export function split(
   raw: unknown,
   reduced: boolean,
   where: MotionWhere = WHERE,
+  lands = false,
+  landed = false,
 ): { once: MotionValues; held: MotionValues } {
   const values = (typeof raw === 'function' ? raw(where) : raw) as MotionValues | undefined
   const once: Record<string, unknown> = {}
@@ -87,13 +97,18 @@ export function split(
   for (const [key, value] of Object.entries(values ?? {})) {
     // A pseudo-element's own values, split the same way.
     if (key in PSEUDO && typeof value === 'object' && !isTimed(value) && !Array.isArray(value)) {
-      const inner = split(value, reduced)
+      const inner = split(value, reduced, where, lands, landed)
       if (Object.keys(inner.once).length) once[key] = inner.once
       if (Object.keys(inner.held).length) held[key] = inner.held
       continue
     }
-    if (reduced && !keptReduced(key)) continue
-    ;(Array.isArray(plain(value)) ? once : held)[key] = value
+    const end = plain(value)
+    if ((reduced && !keptReduced(key)) || (landed && Array.isArray(end))) {
+      const loops = isTimed(value) && !!(value as SequenceTiming).repeat
+      if (lands && !loops) held[key] = Array.isArray(end) ? end.at(-1) : end
+      continue
+    }
+    ;(Array.isArray(end) ? once : held)[key] = value
   }
   return { once: once as MotionValues, held: held as MotionValues }
 }
@@ -111,8 +126,8 @@ const styleOf = (t: Target) =>
   'host' in t ? getComputedStyle(t.host, t.pseudo) : getComputedStyle(t)
 const animateOn = (t: Target, frames: Keyframe[], options: KeyframeAnimationOptions) =>
   'host' in t
-    ? t.host.animate(frames, { ...options, pseudoElement: t.pseudo })
-    : t.animate(frames, options)
+    ? smooth(t.host.animate(frames, { ...options, pseudoElement: t.pseudo }))
+    : smooth(t.animate(frames, options))
 /** An element and the pseudo-elements it has played on. */
 const withPseudos = (el: HTMLElement): Target[] => [el, ...Object.values(pseudos.get(el) ?? {})]
 /** The element's values, then each pseudo-element's. */
@@ -141,6 +156,32 @@ const same = (a: Keyframe, b: Keyframe) =>
 interface Held {
   runs: Animation[]
   target: Keyframe
+}
+
+// `translate: 0px` and `none` look the same: compared as the same.
+const IDENTITY: Record<string, RegExp> = {
+  translate: /^(0px ?)+$/,
+  scale: /^(1 ?)+$/,
+  rotate: /^0deg$/,
+}
+const zero = (length: string) => !Number.parseFloat(length)
+const shownAs = (key: string, value: string) => (IDENTITY[key]?.test(value) ? 'none' : value)
+/** What shows now of the properties `run` animates. */
+function readRun(run: Animation): Record<string, string> {
+  const effect = run.effect as KeyframeEffect | null
+  const el = effect?.target
+  const style = el ? getComputedStyle(el, effect.pseudoElement ?? undefined) : undefined
+  const out: Record<string, string> = {}
+  for (const key of Object.keys(effect?.getKeyframes()[0] ?? {}))
+    if (!['offset', 'easing', 'composite', 'computedOffset'].includes(key))
+      out[key] = shownAs(key, style?.getPropertyValue(cssName(key)) ?? '')
+  return out
+}
+
+/** The element `run` plays on and how it looks now; none for a pseudo-element or one off the page. */
+export function lookOf(run: Animation): [HTMLElement | null, Record<string, string>] {
+  const { target, pseudoElement } = run.effect as KeyframeEffect
+  return target?.isConnected && !pseudoElement ? [target as HTMLElement, readRun(run)] : [null, {}]
 }
 
 export function createStatePlayer() {
@@ -173,21 +214,37 @@ export function createStatePlayer() {
     // Held from the start through any delay; nothing held, back to its own value after.
     const fill: FillMode = Object.keys(target).length ? 'both' : 'backwards'
     const runs: Animation[] = []
-    const play = (keys: string[], timing: MotionTiming, delay: number, fade: boolean) => {
+    const still = prefersReducedMotion()
+    const play = (
+      keys: string[],
+      timing: MotionTiming,
+      delay: number,
+      fade: boolean,
+      instant = !!frame.instant,
+      stays = fill,
+    ) => {
+      if (still && !instant) {
+        const moves = keys.filter((key) => !keptReduced(key))
+        play(moves, timing, 0, fade, true, stays)
+        keys = keys.filter((key) => keptReduced(key))
+      }
       const start: Keyframe = {}
       const end: Keyframe = {}
       for (const key of keys) {
         start[key] = from[key]
         if (key in target) end[key] = target[key]
+        // Back to its own size, as measured now: `auto` can't be eased to.
+        else if (SIZE.test(key)) Object.assign(end, sizesOf(style, { [key]: '' }))
       }
       if (!keys.length) return
       const { easing, duration } = resolveTiming(el, timing, frame.spring)
-      const run = animateOn(at, frame.instant ? [end, end] : [start, end], {
+      const frames = instant ? [end, end] : at === el ? throughAuto(el, [start, end]) : [start, end]
+      const run = animateOn(at, frames, {
         id: STATE_ID,
-        duration: frame.instant ? 1 : fade ? Math.min(duration, FADE_CAP) : duration,
+        duration: instant ? 1 : fade ? Math.min(duration, FADE_CAP) : duration,
         easing: fade ? EASE_OUT : easing,
-        delay: frame.instant ? 0 : delay * 1000,
-        fill,
+        delay: instant ? 0 : delay * 1000,
+        fill: stays,
       })
       // A state's keyframes held on top would have the browser drop it as replaced.
       run.persist()
@@ -201,6 +258,10 @@ export function createStatePlayer() {
       own.forEach((key) => shared.delete(key))
       play(own, group.timing ?? frame.timing, group.delay, false)
     }
+    // A size going back to the element's own lets go once there, so it follows its content again.
+    const back = keys.filter((key) => !(key in target) && SIZE.test(key))
+    back.forEach((key) => shared.delete(key))
+    play(back, frame.timing, 0, false, undefined, 'backwards')
     const { moves, fades } = splitFrame(Object.fromEntries([...shared].map((key) => [key, ''])))
     // Movement rides the spring; fades ease, capped, so nothing bounces see-through.
     play(Object.keys(moves), frame.timing, 0, false)
@@ -221,25 +282,6 @@ export function createStatePlayer() {
     return runs
   }
 
-  // `translate: 0px` and `none` look the same: compared as the same.
-  const IDENTITY: Record<string, RegExp> = {
-    translate: /^(0px ?)+$/,
-    scale: /^(1 ?)+$/,
-    rotate: /^0deg$/,
-  }
-  const plain = (key: string, value: string) => (IDENTITY[key]?.test(value) ? 'none' : value)
-  /** What shows now of the properties `run` animates. */
-  function readRun(run: Animation): Record<string, string> {
-    const effect = run.effect as KeyframeEffect | null
-    const el = effect?.target
-    const style = el ? getComputedStyle(el, effect.pseudoElement ?? undefined) : undefined
-    const out: Record<string, string> = {}
-    for (const key of Object.keys(effect?.getKeyframes()[0] ?? {}))
-      if (!['offset', 'easing', 'composite', 'computedOffset'].includes(key))
-        out[key] = plain(key, style?.getPropertyValue(cssName(key)) ?? '')
-    return out
-  }
-
   // Keyframes repeating forever, by state: they stop, easing home, when the state turns off.
   const loops = new Map<string, Animation[]>()
   // Keyframes that played through, by state: held on their last frame until it turns off.
@@ -258,6 +300,12 @@ export function createStatePlayer() {
     const rtl = getComputedStyle(el).direction === 'rtl'
     const started: Animation[] = []
     let looping = false
+    // x and y timed apart share `translate`: the second adds onto the first.
+    let moved = false
+    // So does one beside the other axis held by a state.
+    const [heldX = '0px', heldY = '0px'] = String(holds.get(at)?.target.translate ?? '').split(' ')
+    const beside = (values: MotionValues) =>
+      'x' in values ? !('y' in values) && !zero(heldY) && zero(heldX) : !zero(heldX) && zero(heldY)
     // A value with its own timing plays on its own.
     for (const group of groupValues(values)) {
       const own = (group.timing ?? frame.timing) as MotionTiming & SequenceTiming
@@ -266,6 +314,9 @@ export function createStatePlayer() {
         times: own.times,
       })
       if (!frames) continue
+      const moves = 'x' in group.values || 'y' in group.values
+      const added = moves && (moved || beside(group.values))
+      moved ||= moves
       const { duration, easing } = resolveTiming(el, own, frame.spring)
       // Two keyframes ride the spring or easing, overshoot and all; more share the time, each
       // segment eased. Capped unless you gave a duration.
@@ -287,9 +338,12 @@ export function createStatePlayer() {
           delay: group.delay * 1000,
           easing: pair && !plan ? easing : 'linear',
           fill: 'both',
+          composite: added ? 'add' : 'replace',
           ...(plan ?? repeatOf(own)),
         },
       )
+      // The browser drops a finished run that a later one covers, even one only added onto it.
+      if (added) for (const each of [...started, run]) each.persist()
       const onRepeat = own.onRepeat
       if (onRepeat)
         void import('./repeat').then((kit) => kit.onRepeats(run, onRepeat, plan?.every ?? length))
@@ -338,7 +392,13 @@ export function createStatePlayer() {
     for (const [part, raw] of Object.entries(byPart)) {
       const el = frame.parts[part]
       if (!(el instanceof HTMLElement || el instanceof SVGElement)) continue
-      const { once: all } = split(raw, reduced, frame.where)
+      const { once: all } = split(
+        raw,
+        reduced,
+        frame.where,
+        frame.lands,
+        frame.lands && frame.instant,
+      )
       for (const [, values] of byTarget(el as HTMLElement, all, {}))
         for (const group of groupValues(values)) {
           const own = (group.timing ?? frame.timing) as MotionTiming & SequenceTiming
@@ -432,7 +492,7 @@ export function createStatePlayer() {
         const plays = JSON.stringify(
           Object.entries(byPart).map(([part, raw]) => [
             part,
-            split(raw, reduced, frame.where).once,
+            split(raw, reduced, frame.where, frame.lands).once,
           ]),
           (_, v) => (v === Infinity ? 'Infinity' : v),
         )
@@ -466,7 +526,13 @@ export function createStatePlayer() {
         for (const [part, raw] of Object.entries(byPart)) {
           const el = frame.parts[part]
           if (!(el instanceof HTMLElement || el instanceof SVGElement)) continue
-          const { once: all, held: allHeld } = split(raw, reduced, frame.where)
+          const { once: all, held: allHeld } = split(
+            raw,
+            reduced,
+            frame.where,
+            frame.lands,
+            frame.lands && frame.instant,
+          )
           for (const [target, keyframes, held] of byTarget(el as HTMLElement, all, allHeld)) {
             if (!targets.has(target)) targets.set(target, {})
             if (frame.flags[state]) Object.assign(targets.get(target)!, held)
@@ -508,7 +574,17 @@ export function createStatePlayer() {
       }
       return { entered: report, left }
     },
-    dispose() {
+    /** `gone`: its element went, maybe inside a panel still fading: it stays as it looked. */
+    dispose(gone = false) {
+      const looks: ReturnType<typeof lookOf>[] = []
+      if (gone) {
+        for (const [at, { runs, target }] of holds)
+          // There already, it looks as it's told to: nothing to read.
+          if (at instanceof HTMLElement && runs.every((run) => run.playState === 'finished'))
+            looks.push([at, target as Record<string, string>])
+          else looks.push(...runs.map(lookOf))
+        looks.push(...[...loops.values(), ...ends.values()].flat().map(lookOf))
+      }
       for (const [at, { runs }] of holds) {
         for (const run of runs) run.cancel()
         if ('host' in at)
@@ -519,6 +595,8 @@ export function createStatePlayer() {
       loops.clear()
       for (const runs of ends.values()) runs.forEach(drop)
       ends.clear()
+      for (const [el, look] of looks)
+        for (const key in look) el?.style.setProperty(cssName(key), String(look[key]))
     },
   }
 }
@@ -859,10 +937,10 @@ export function startStates(ctx: StatesContext): void {
 
   onScopeDispose(() => {
     unlisten?.()
-    player.dispose()
+    player.dispose(true)
     for (const one of ones.values()) {
       one.stop?.()
-      one.player.dispose()
+      one.player.dispose(true)
     }
   })
 }
@@ -893,7 +971,7 @@ export function holdElementStates(
         stop = () => (live = false)
         void import('./viewport').then((kit) => {
           if (!live) return
-          stop = kit.watchViewport(el, inViewport(), '0px', (now) => {
+          stop = kit.watchViewport(el, inViewport, '0px', (now) => {
             seen.value = now || (!!inViewport()?.once && seen.value)
           })
         })

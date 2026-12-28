@@ -62,10 +62,12 @@ test('a page opened from elsewhere scrolls its row in as the highlight glides, a
   const pageTop = scrollY
   active.value = 'p20'
   await nextTick()
-  await frame()
-  await frame()
-  // Mid-way: it moves over a few frames, not in one jump.
-  const mid = side().scrollTop
+  // Mid-way: it moves over a few frames, not in one jump. Safari's scroll offsets are whole pixels.
+  let mid = 0
+  for (let i = 0; i < 20 && !mid; i++) {
+    await frame()
+    mid = side().scrollTop
+  }
   await vi.waitFor(() => expect(inView(side(), rowOf(side(), 'p20')!)).toBe(true))
   expect(mid).toBeGreaterThan(0)
   expect(mid).toBeLessThan(side().scrollTop)
@@ -153,8 +155,7 @@ for (const kind of ['menu', 'tree'] as const)
     requestAnimationFrame(film)
     await new Promise((done) => setTimeout(done, 400))
     filming = false
-    for (let i = 1; i < tops.length; i++)
-      expect(tops[i]!).toBeGreaterThanOrEqual(tops[i - 1]! - 0.5)
+    for (let i = 1; i < tops.length; i++) expect(tops[i]!).toBeGreaterThanOrEqual(tops[i - 1]! - 1)
     expect(Math.max(...tops)).toBeLessThanOrEqual(side().clientHeight)
     expect(inView(side(), rowOf(side(), 'p20')!)).toBe(true)
   })

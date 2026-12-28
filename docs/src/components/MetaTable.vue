@@ -227,10 +227,10 @@ tbody tr[data-landed] {
 }
 
 /* Name: the row's anchor, so it carries the weight. */
+/* nowrap: `overflow-wrap: anywhere` let the table squeeze names to a few letters a line. */
 .name-cell {
   font-weight: 400;
-  max-width: 14rem;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .name {
@@ -338,6 +338,8 @@ tbody tr[data-landed] {
     display: flex;
     align-items: baseline;
     gap: 0.5rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .required {

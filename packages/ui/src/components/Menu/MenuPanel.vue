@@ -30,24 +30,31 @@
           :data-level="level"
           data-ui-presence
           v-bind="panelAttrs"
+          @mousedown="onPanelMousedown"
         >
-          <div v-if="$slots.header" :class="uiParts.header.class" :style="uiParts.header.style">
+          <div
+            v-if="$slots.header"
+            :class="uiParts.header.class"
+            :style="uiParts.header.style"
+            @keydown="onHeaderKeydown"
+          >
             <slot name="header" />
           </div>
           <div
             ref="list"
             :id="menuId"
-            role="menu"
+            :role="input ? 'listbox' : 'menu'"
             :aria-label="ownLabel"
             :aria-labelledby="ownLabel ? undefined : labelledBy"
-            class="ui-menu-body"
+            :class="uiParts.body.class"
             v-scroll-mask="scrollFade"
             :data-virtual="virtualActive || undefined"
             :tabindex="virtualActive ? -1 : undefined"
-            :style="virtualListStyle"
+            :style="[uiParts.body.style, virtualListStyle]"
             @keydown="onListKeydown"
             @focusin="onListFocusin"
             @pointermove="onListPointermove"
+            @pointerleave="fromInput?.leave()"
           >
             <div
               ref="indicatorEl"
@@ -88,18 +95,21 @@
                     {{ block.group.label }}
                   </slot>
                 </template>
-                <template v-for="{ entry, i } in block.rows" :key="i">
+                <template v-for="{ entry, i, key } in block.rows" :key="key">
                   <div
                     v-if="isSeparator(entry)"
                     :ref="virtualActive ? rowRef(i) : undefined"
-                    role="separator"
-                    class="ui-menu-separator"
+                    :role="input ? 'none' : 'separator'"
+                    :class="uiParts.separator.class"
+                    :style="uiParts.separator.style"
                   />
                   <component
                     :is="nativeTag(tagOf(entry))"
                     v-else
                     :type="tagOf(entry) === 'button' ? 'button' : undefined"
-                    :role="isCheckable(entry) ? 'menuitemcheckbox' : 'menuitem'"
+                    :role="input ? 'option' : isCheckable(entry) ? 'menuitemcheckbox' : 'menuitem'"
+                    :id="input ? optionId(i) : undefined"
+                    :data-menu-item="input ? '' : undefined"
                     :aria-checked="isCheckable(entry) ? entry.checked : undefined"
                     :class="[uiParts.item.class, { 'ui-menu-item--danger': entry.danger }]"
                     :style="uiParts.item.style"
@@ -109,11 +119,13 @@
                     "
                     :data-menu-index="i"
                     :data-keep-open="entry.keepOpen ? '' : undefined"
-                    :aria-haspopup="entry.items ? 'menu' : undefined"
-                    :aria-expanded="entry.items ? !!submenuOpen[i] : undefined"
+                    :aria-haspopup="entry.items && !input ? 'menu' : undefined"
+                    :aria-expanded="entry.items && !input ? !!submenuOpen[i] : undefined"
                     :ref="rowRef(i)"
-                    @mouseenter="entry.items ? onRowMouseEnter(i, entry.disabled) : undefined"
-                    @mouseleave="entry.items ? onRowMouseLeave(i, $event) : undefined"
+                    @mouseenter="
+                      entry.items && !input ? onRowMouseEnter(i, entry.disabled) : undefined
+                    "
+                    @mouseleave="entry.items && !input ? onRowMouseLeave(i, $event) : undefined"
                     v-bind="safeAttrs(entry.attrs)"
                   >
                     <slot name="item" :item="entry">
@@ -124,13 +136,17 @@
                       >
                         <component :is="entry.icon" />
                       </span>
-                      <span class="ui-menu-item-label">
+                      <span :class="uiParts.itemLabel.class" :style="uiParts.itemLabel.style">
                         <slot v-if="$slots.label" name="label" :item="entry">{{
                           entry.label
                         }}</slot>
                         <template v-else>{{ entry.label }}</template>
                       </span>
-                      <span v-if="entry.shortcut" class="ui-menu-item-shortcut">
+                      <span
+                        v-if="entry.shortcut"
+                        :class="uiParts.shortcut.class"
+                        :style="uiParts.shortcut.style"
+                      >
                         {{ entry.shortcut }}
                       </span>
                       <span
@@ -155,7 +171,8 @@
                     <BaseTransition v-bind="transitionProps({ name: 'ui-tick' })">
                       <span
                         v-if="isCheckable(entry) && entry.checked"
-                        class="ui-menu-item-check ui-tick"
+                        :class="[uiParts.check.class, 'ui-tick']"
+                        :style="uiParts.check.style"
                         aria-hidden="true"
                       >
                         <svg viewBox="0 0 16 16" width="14" height="14" fill="none">
@@ -210,7 +227,20 @@
                 </MenuSelf>
               </template>
             </template>
+            <!-- Inside the list, so it moves with the list as it eases to its new height. -->
+            <div
+              v-if="items && !$slots.default && !entries.length"
+              aria-hidden="true"
+              :class="uiParts.empty.class"
+              :style="uiParts.empty.style"
+            >
+              <slot name="empty">{{ messages.menu.empty }}</slot>
+            </div>
           </div>
+          <!-- Read out while focus stays in a field; there before it fills, or it isn't announced. -->
+          <span v-if="items && !$slots.default" role="status" class="ui-menu-status">
+            <slot v-if="!entries.length" name="empty">{{ messages.menu.empty }}</slot>
+          </span>
           <div v-if="$slots.footer" :class="uiParts.footer.class" :style="uiParts.footer.style">
             <slot name="footer" />
           </div>
@@ -231,6 +261,7 @@ import {
   BaseTransition,
   computed,
   inject,
+  getCurrentScope,
   nextTick,
   onBeforeUnmount,
   provide,
@@ -258,12 +289,16 @@ import { elementOf, isRtl, nativeTag, useSlotPresence } from '../../composables/
 import { usePopover } from '../../composables/usePopover'
 import type { PopoverOpenChangeDetails } from '../../composables/usePopover'
 import { useMenu } from '../../composables/useMenu'
-import { loadSubmenuGrace } from '../../composables/lazyParts'
+import { loadMenuInput, loadSubmenuGrace, menuInput } from '../../composables/lazyParts'
 import type { SubmenuGrace } from '../../composables/submenuGrace'
 import { useLazyVirtualizer } from '../../composables/lazyVirtualizer'
 import { useComponentMotion } from '../../motion/useComponentMotion'
 import { whenPlaced } from '../../composables/useSelectPanelMotion'
 import { useHoverIndicator } from '../../composables/useHoverIndicator'
+import { menuMessages, useMessages } from '../../messages'
+import { useEasedHeight } from '../../composables/useEasedHeight'
+import type { MenuInput } from '../../composables/menuInput'
+import type { VirtualElement } from '../../composables/useFloatingPosition'
 import '../shared/indicator.css'
 import { useClassMerge, resolveUiPart } from '../../classes'
 import { themeScopeKey, useThemedUi } from '../../theme'
@@ -271,7 +306,8 @@ import { useOwnerScope } from '../../composables/ownerScope'
 import { normalizeText } from '../../composables/normalizeText'
 import { panelWidthStyle } from '../../composables/panelWidth'
 import { safeAttrs, safeTag } from '../../composables/safeAttrs'
-import { menuHoverOpenKey, menuLevelKey } from './menuTypes'
+import { menuHoverOpenKey, menuLevelKey, menuTriggerKey } from './menuTypes'
+import type { MenuSelectDetails } from './menuTypes'
 import type {
   MenuEntry,
   MenuGroup,
@@ -286,9 +322,16 @@ import { vScrollMask } from '../../directives/vScrollMask'
 
 defineOptions({ inheritAttrs: false })
 
-interface MenuPanelProps<T extends MenuItemData> extends MenuProps<T> {
+interface MenuPanelProps<T extends MenuItemData> extends Omit<
+  MenuProps<T>,
+  'trigger' | 'insertText'
+> {
   /** The element the panel anchors to, resolved by Menu.vue. */
   anchor: HTMLElement | null
+  /** A rect the panel opens at instead, such as the caret's. */
+  reference?: VirtualElement | null
+  /** The field that keeps focus and drives the rows, resolved by Menu.vue. */
+  input?: HTMLElement | null
   menuId: string
   labelledBy?: string
   initialFocusEdge?: 'first' | 'last'
@@ -330,7 +373,7 @@ const emit = defineEmits<{
   /** Fires before the menu closes, with the reason; `details.cancel()` keeps it open. */
   'open-change': [value: boolean, details: PopoverOpenChangeDetails]
   /** Fires when a data-driven row is activated, including rows in submenus. */
-  select: [item: T]
+  select: [item: T, details: MenuSelectDetails]
   /** Fires on ArrowLeft inside the menu (ArrowRight right to left); a parent menu uses it to close this submenu. */
   collapse: []
   /** Fires when the pointer enters or leaves any submenu row or panel in this subtree; a parent menu uses it to stay open. */
@@ -364,6 +407,8 @@ defineSlots<{
   }): unknown
   /** Content below the item list, outside its scroll region; it stays put while `items` scrolls. */
   footer(): unknown
+  /** Replaces the "No results" line shown when `items` is empty. */
+  empty(): unknown
 }>()
 
 const slots = useSlots()
@@ -440,14 +485,23 @@ const panelAttrs = useAttrListeners(
   () => omitAttrs(attrs, ['aria-label']),
 )
 const listEl = useTemplateRef<HTMLElement>('list')
+// Rows filtered while open (a field driving it, a search in the header): the rows change at once
+// and the list eases to its new height with a soft moving edge, as CommandPalette's does.
+useEasedHeight({
+  el: () => listEl.value,
+  source: entries,
+  enabled: () => props.motion !== false && !virtualActive.value && maxHeight.value != null,
+})
 const indicatorEl = useTemplateRef<HTMLElement>('indicatorEl')
 // The hover and keyboard highlight slides between rows; a submenu's rows have their own.
-const { style: indicatorStyle } = useHoverIndicator(listEl, {
+const rowIndicator = useHoverIndicator(listEl, {
   itemSelector: '.ui-menu-item',
   scope: '.ui-menu-body',
   scroller: true,
+  keepOnDisabled: true,
   indicatorEl,
 })
+const indicatorStyle = rowIndicator.style
 const cx = useClassMerge()
 const themedUi = useThemedUi(
   (theme) => theme.menu,
@@ -459,11 +513,19 @@ const themeScope = inject(themeScopeKey, undefined)
 useOwnerScope(
   () => positionerEl.value,
   () => panelEl.value,
-  '.ui-menu-header,.ui-menu-item-icon,.ui-menu-item-chevron,.ui-menu-group,.ui-menu-group-label,.ui-menu-footer',
+  '.ui-menu-header,.ui-menu-body,.ui-menu-item-icon,.ui-menu-item-chevron,.ui-menu-group,.ui-menu-group-label,.ui-menu-footer',
 )
 // Each level's panel carries `data-level`, so CSS can style one level, like a second menu.
 const level = inject(menuLevelKey, 0) + 1
+const messages = useMessages({ menu: menuMessages })
 provide(menuLevelKey, level)
+// The top panel's trigger (or a ContextMenu's target) is every level's: a submenu's anchor is its row.
+const menuTrigger =
+  level === 1
+    ? (inject(menuTriggerKey, undefined) ?? (() => props.anchor ?? null))
+    : inject(menuTriggerKey, () => null)
+if (level === 1) provide(menuTriggerKey, menuTrigger)
+const selectDetails = (): MenuSelectDetails => ({ trigger: menuTrigger() })
 const openedOnHover = inject(menuHoverOpenKey, undefined)
 // Rows whose submenu the pointer opened; the keyboard (ArrowRight, Enter) takes a row back out.
 const hoverOpened = new Set<number>()
@@ -508,9 +570,11 @@ const {
   cancelClose,
   layerIndex,
 } = usePopover(open, {
-  tabIntoPanel: true,
+  // A field driving the rows keeps focus: Tab leaves it as usual.
+  tabIntoPanel: () => !props.input,
   keepOpenOnOpenerFocus: level > 1,
   triggerEl: triggerElRef,
+  referenceEl: computed(() => props.reference ?? props.anchor),
   positionerEl: placedEl,
   side: () => props.side,
   align: () => props.align,
@@ -539,6 +603,8 @@ const motion = useComponentMotion({
   exitDefaults: () => ({ panel: { opacity: 0, scale: '0.99' } }),
   timing: () => ({ duration: 'var(--ui-duration-enter)', easing: 'var(--ui-ease-out)' }),
   owns: () => true,
+  // A panel whose rows change while open (a filter, a second level) eases to its new size.
+  resizes: true,
   trigger: () => triggerElRef.value,
   ready: () => whenPlaced(() => positionerStyle.value.visibility === 'visible'),
 })
@@ -593,11 +659,27 @@ function rowElOf(i: number, el: unknown): HTMLElement | null {
 
 // Stable ref callbacks: an inline arrow makes Vue call it with null, then the element, every update.
 const rowRefs = new Map<number, (el: unknown) => void>()
+// Rows are keyed by item, so a filter moves one into a place another leaves: that one's null can
+// come after the new row's element. A place is cleared once the update is through, if still gone.
+const leaving = new Set<number>()
+function clearLeft() {
+  for (const i of leaving) {
+    if (rowEls[i]?.isConnected) continue
+    rowEls[i] = null
+    virtualizer.measureRow(i, null)
+  }
+  leaving.clear()
+}
 function rowRef(i: number) {
   let fn = rowRefs.get(i)
   if (!fn) {
     fn = (ref) => {
       const el = rowElOf(i, ref)
+      if (!el) {
+        if (!leaving.size) void nextTick(clearLeft)
+        leaving.add(i)
+        return
+      }
       rowEls[i] = el
       virtualizer.measureRow(i, el)
     }
@@ -733,7 +815,7 @@ function collapseSubmenu(i: number) {
 
 // Select bubbles and closes whole chain unless keepOpen set (native menu behavior).
 function onDescendantSelect(item: MenuItemData, i: number) {
-  emit('select', item as T)
+  emit('select', item as T, selectDetails())
   if (!item.keepOpen) {
     submenuOpen[i] = false
     rowHovered[i] = false
@@ -752,8 +834,9 @@ const { onKeydown, focusFirst, focusItem } = useMenu({
     if (indexAttr !== undefined) {
       const entry = entries.value[Number(indexAttr)]
       if (entry && !isSeparator(entry)) {
-        emit('select', entry)
-        entry.onSelect?.()
+        const details = selectDetails()
+        emit('select', entry, details)
+        entry.onSelect?.(details)
       }
     }
     // Space toggles a checkbox or radio row and keeps the menu open (APG); Enter closes it.
@@ -827,18 +910,27 @@ watch(
   () => open.value && positionerStyle.value.visibility === 'visible',
   (ready) => {
     if (!ready) return
+    // A field driving the rows keeps focus; the highlight shows once the panel does.
+    if (props.input) return startFromInput()
     // Opened by hovering its row: focus stays on the row, as in a native menu.
     if (openedOnHover?.(triggerElRef.value)) return
     nextTick(() => focusHeaderField() || revealOpenPath() || focusEdge())
   },
 )
 
-// A field in the header that asks for focus, such as CascadeSelect's search box, gets it on open
-// instead of the first row. Internal: set by vael-ui's own components, not a public contract.
+// A header field with `autofocus` (or CascadeSelect's search box) gets focus on open instead of
+// the first row, as in a Dialog.
 function focusHeaderField(): boolean {
-  const field = panelEl.value?.querySelector<HTMLElement>('[data-menu-autofocus]')
+  const field = panelEl.value?.querySelector<HTMLElement>('[data-menu-autofocus], [autofocus]')
   field?.focus()
   return !!field
+}
+
+// Down from a header field moves into the rows.
+function onHeaderKeydown(event: KeyboardEvent) {
+  if (event.key !== 'ArrowDown' || event.defaultPrevented) return
+  event.preventDefault()
+  focusFirst()
 }
 
 function focusEdge() {
@@ -852,19 +944,47 @@ function focusEdge() {
   focusItem(rows?.[rows.length - 1])
 }
 
+// Rows follow their item, not their place: a filter moves a row instead of rewriting another's
+// avatar and text in place. No `value`, or a repeated one, falls back to the place.
+function rowKeys(items: readonly MenuEntry<T>[]): (string | number)[] {
+  const seen = new Set<string>()
+  return items.map((entry, i) => {
+    const value = (entry as MenuItemData).value
+    if (typeof value !== 'string' || seen.has(value)) return i
+    seen.add(value)
+    return `v:${value}`
+  })
+}
 const renderedEntries = computed(() => {
   const items = entries.value
-  if (!virtualActive.value) return items.map((entry, i) => ({ entry, i }))
-  return virtualizer.items.value.map(({ index }) => ({ entry: items[index]!, i: index }))
+  const keys = rowKeys(items)
+  if (!virtualActive.value) return items.map((entry, i) => ({ entry, i, key: keys[i]! }))
+  return virtualizer.items.value.map(({ index }) => ({
+    entry: items[index]!,
+    i: index,
+    key: keys[index]!,
+  }))
 })
 // One run of rows, or one per group and per run between groups.
 const renderedBlocks = computed(() => {
   if (!layout.value.grouped) return [{ key: 'rows', group: undefined, rows: renderedEntries.value }]
-  return layout.value.blocks.map((block, n) => ({
-    key: `${block.group ? 'group' : 'rows'}-${n}`,
-    group: block.group,
-    rows: renderedEntries.value.slice(block.start, block.end),
-  }))
+  // A group by its label, so one dropping out of a filter doesn't hand its box to the next.
+  const seen = new Map<string, number>()
+  return layout.value.blocks.map((block, n) => {
+    if (!block.group)
+      return {
+        key: `rows-${n}`,
+        group: undefined,
+        rows: renderedEntries.value.slice(block.start, block.end),
+      }
+    const count = seen.get(block.group.label) ?? 0
+    seen.set(block.group.label, count + 1)
+    return {
+      key: `group:${block.group.label}:${count}`,
+      group: block.group,
+      rows: renderedEntries.value.slice(block.start, block.end),
+    }
+  })
 })
 const topSpacerHeight = computed(() => virtualizer.items.value[0]?.start ?? 0)
 const bottomSpacerHeight = computed(() => {
@@ -885,6 +1005,9 @@ watch(
 )
 watch(open, (value) => {
   if (!value) lockedWidth.value = 0
+  if (!value) fromInput?.stop()
+  // Keys typed while the panel is still being placed already move the rows.
+  else if (props.input) void nextTick(() => open.value && startFromInput())
 })
 // {} not undefined: undefined clears the whole style attribute, dropping v-scroll-mask's vars.
 const virtualListStyle = computed(() =>
@@ -990,13 +1113,51 @@ function onListPointermove(event: PointerEvent) {
   )
     return
   const row = event.target.closest<HTMLElement>(
-    ':is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"])',
+    ':is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"])',
   )
   if (!row || row === document.activeElement || row.closest('.ui-menu-body') !== listEl.value)
     return
   if (row.matches(':disabled, [aria-disabled="true"]')) return
+  // The pointer moves the active row, so Enter in the field picks what it points at.
+  if (props.input) return fromInput?.point(Number(row.dataset.menuIndex))
   if (document.activeElement?.matches(EDITABLE)) return
   focusItem(row, { preventScroll: true })
+}
+
+// A field driving the rows (`input`): its code is its own chunk, which Menu starts loading at setup.
+let fromInput: MenuInput | undefined
+const optionId = (i: number) => `${props.menuId}-option-${i}`
+const panelScope = getCurrentScope()
+// A start deferred to the next tick, or to the chunk loading, can land after the panel is gone.
+let gone = false
+function startFromInput() {
+  if (gone) return
+  if (fromInput) return fromInput.ready()
+  const loaded = menuInput()
+  if (!loaded) return void loadMenuInput().then(() => open.value && props.input && startFromInput())
+  fromInput = panelScope?.run(() =>
+    loaded.createMenuInput({
+      field: () => props.input,
+      menuId: () => props.menuId,
+      open,
+      entries,
+      rowEls,
+      indicator: rowIndicator,
+      stepEnabled,
+      reveal: (i) => (virtualActive.value ? (virtualizer.scrollToIndex(i), true) : false),
+    }),
+  )
+  fromInput?.ready()
+}
+onBeforeUnmount(() => {
+  gone = true
+  fromInput?.stop()
+})
+// The panel sets up on its first open, already open.
+if (open.value && props.input) void nextTick(() => open.value && startFromInput())
+function onPanelMousedown(event: MouseEvent) {
+  // A press keeps focus in the field.
+  if (fromInput?.isListening()) event.preventDefault()
 }
 
 // Before a scroll unmounts the focused row, focus moves to the list and its submenu closes.
@@ -1038,9 +1199,15 @@ const uiParts = computed(() => {
     panel: resolveUiPart(cx, ui?.panel, 'ui-menu-panel'),
     header: resolveUiPart(cx, ui?.header, 'ui-menu-header'),
     footer: resolveUiPart(cx, ui?.footer, 'ui-menu-footer'),
+    body: resolveUiPart(cx, ui?.body, 'ui-menu-body'),
     item: resolveUiPart(cx, ui?.item, 'ui-menu-item'),
     icon: resolveUiPart(cx, ui?.icon, 'ui-menu-item-icon'),
     chevron: resolveUiPart(cx, ui?.chevron, 'ui-menu-item-chevron'),
+    itemLabel: resolveUiPart(cx, ui?.itemLabel, 'ui-menu-item-label'),
+    shortcut: resolveUiPart(cx, ui?.shortcut, 'ui-menu-item-shortcut'),
+    separator: resolveUiPart(cx, ui?.separator, 'ui-menu-separator'),
+    check: resolveUiPart(cx, ui?.check, 'ui-menu-item-check'),
+    empty: resolveUiPart(cx, ui?.empty, 'ui-menu-empty'),
   }
 })
 

@@ -1,5 +1,11 @@
 // The motion API contract (plans/008, plans/009 M0). Types only; the runtime implements them.
-import type { ComponentPublicInstance, CSSProperties, Ref, TransitionProps } from 'vue'
+import type {
+  ComponentPublicInstance,
+  CSSProperties,
+  MaybeRefOrGetter,
+  Ref,
+  TransitionProps,
+} from 'vue'
 import type { SpringName } from './springNames'
 import type { BuiltinPreset } from './presets'
 import type { SpringOptions } from './useSpringValue'
@@ -301,8 +307,8 @@ export type MotionStep<N extends string = string> = MotionTiming & {
 export type StaggerFrom = 'end' | 'center' | 'edges' | 'random'
 
 /**
- * Elements one after another: `true` spaces them by the stagger token (40 ms) in page order, for up to
- * 7 steps (about 0.3 s): later elements come in with the last one;
+ * Elements one after another: `true` spaces them by the stagger token (40 ms) in page order. More than
+ * 8 on screen share the same 7 steps (about 0.3 s) evenly;
  * `'end'`, `'center'` or `'edges'` start the wave there instead, and `'random'` shuffles the order (across a grid, `'center'` and
  * `'edges'` go by where each sits: from the middle cell, or from the corners). A number is the
  * seconds between them, however far it goes; a function gives each its own start:
@@ -604,6 +610,7 @@ type ReplayMotion = {
 // Exemplars, one per kind; M3–M5 add the rest from each component's `ui` keys and real states.
 /** Dialog's parts, by their `ui` names: the elements its `motion` can animate. */
 export type DialogPart =
+  | 'root'
   | 'overlay'
   | 'panel'
   | 'header'
@@ -1067,10 +1074,21 @@ export type SkeletonMotion = ComponentMotion<{ parts: SkeletonPart }>
 
 /** Sortable's parts, by their `ui` names: the elements its `motion` can animate. */
 export type SortablePart = 'root' | 'item' | 'handle'
-/** Sortable: its appearance, row by row, and states. */
-export type SortableMotion = WithStagger<
-  ComponentMotion<{ parts: SortablePart; states: 'dragging' | 'settling' }>
->
+/**
+ * Sortable: its appearance, row by row, and states. Rows added or removed outside a drag enter
+ * with `initial.item` and leave with `exit.item` (`leaving` as DataTable's), and the rest slide.
+ */
+export type SortableMotion =
+  | boolean
+  | Omit<
+      Exclude<
+        WithStagger<
+          ComponentMotion<{ parts: SortablePart; states: 'dragging' | 'settling'; list: true }>
+        >,
+        boolean
+      >,
+      'appear'
+    >
 
 /** Stepper's parts, by their `ui` names: the elements its `motion` can animate. */
 export type StepperPart = 'root' | 'step' | 'circle' | 'connector' | 'content'
@@ -1127,7 +1145,7 @@ export type TextareaMotion = ComponentMotion<{
 }>
 
 /** Tree's parts, by their `ui` names: the elements its `motion` can animate. */
-export type TreePart = 'list' | 'node' | 'chevron' | 'label'
+export type TreePart = 'list' | 'node' | 'chevron' | 'label' | 'line'
 /** Tree: its appearance, row by row. */
 export type TreeMotion = WithStagger<ComponentMotion<{ parts: TreePart }>>
 
@@ -1390,6 +1408,11 @@ export type TweenOptions = MotionTiming & {
 
 /** When it counts as in view, for `when: 'visible'` and `states.inView`. */
 export interface Viewport {
+  /**
+   * The scrolling box it sits in, to measure there instead of in the window: `margin` counts from
+   * the box's edges. In a template, a getter: `root: () => list`.
+   */
+  root?: MaybeRefOrGetter<Element | null | undefined>
   /** How much of it must show: `'some'` (any of it), `'all'`, or a share from 0 to 1. @default 'some' */
   amount?: 'some' | 'all' | number
   /** Grows or shrinks the viewport it must enter, as CSS margin: `'0px 0px -20% 0px'`. */

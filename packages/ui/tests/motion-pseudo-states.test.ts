@@ -108,7 +108,8 @@ test('a held pseudo-element look survives its element being hidden and shown', a
 test('a pseudo-element follows a live value through a CSS variable on its element', async () => {
   const pull = shallowRef(0)
   const style = document.createElement('style')
-  style.textContent = '.puller::after { content: ""; translate: var(--pull, 0px) 0 }'
+  style.textContent =
+    '.puller::after { content: ""; display: block; translate: var(--pull, 0px) 0 }'
   document.head.append(style)
   render(() =>
     withDirectives(h('div', { class: 'puller' }), [

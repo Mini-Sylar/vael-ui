@@ -7,6 +7,8 @@
     cursor: pointer;
     font-size: calc(var(--ui-font-size) * 0.875);
     color: var(--ui-text);
+    max-inline-size: 100%;
+    overflow-wrap: break-word;
   }
   .ui-radio-frame {
     position: relative;
@@ -38,6 +40,12 @@
       var(--ui-press-timing, var(--ui-duration-press-release) var(--ui-ease-press-release));
     /* Own layer, so the press can't shift the dot at fractional zoom (e.g. Windows scaling). */
     will-change: transform;
+  }
+  /* Safari: only while pressed, as Button's contents. */
+  @supports (font: -apple-system-body) {
+    .ui-radio:not(:active) .ui-radio-control {
+      will-change: auto;
+    }
   }
   .ui-radio-input:active:not(:disabled) + .ui-radio-control {
     --ui-press-timing: var(--ui-duration-press) var(--ui-ease-out);
@@ -86,6 +94,7 @@
     flex-direction: column;
     gap: 0.125rem;
     padding-block-start: 0.0625rem;
+    min-inline-size: 0;
   }
   .ui-radio-description {
     font-size: calc(var(--ui-font-size) * 0.8125);

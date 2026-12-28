@@ -1,10 +1,11 @@
 // Layout motion, a transform from where an element was to where it is now (FLIP: the compositor's).
 // `layoutId`: elements sharing one are one element moving between places; the newcomer starts at
 // the box of the one that just left. `layout`: the element slides to wherever layout puts it.
+import { easedProgress, smooth } from './smooth'
 import { onBeforeUpdate } from 'vue'
 import type { ComponentInternalInstance } from 'vue'
 import { pageHidden, prefersReducedMotion } from '../composables/dom'
-import { cssSize, quietAttribute, sizeTimingOf } from './size'
+import { cssSize, isEasingSize, quietAttribute, sizeTimingOf } from './size'
 import { springEasing } from './springEasing'
 import { resolveTiming, track } from './timing'
 import { speedOf } from './velocity'
@@ -13,9 +14,9 @@ import { LAYOUT_ID } from './ids'
 import { layoutMoved } from './layoutMoved'
 import { runHook } from './hook'
 import { motionOffAt } from './styleHolder'
-import { groupValues, plain, reducePresence, toKeyframe } from './values'
+import { cssName, groupValues, plain, reducePresence, toKeyframe } from './values'
 import { additive, splitAxis, translateOf } from './translate'
-import { markNamed, markSliding } from './presence'
+import { markNamed, markSliding } from './named'
 import { fly, flightBox, needsFlight, turnOf } from './flight'
 import type { Turn } from './flight'
 
@@ -24,7 +25,15 @@ import type { Turn } from './flight'
 const FRESH = 34
 // Every box that just left under an id, with where it sat (its parent), so each newcomer can take
 // the one nearest it: two copies of a tab row on a page each keep their own underline.
-type Left = { box: DOMRect; at: number; near: Element | null; el: Element; turn?: Turn }
+type Left = {
+  box: DOMRect
+  at: number
+  near: Element | null
+  el: Element
+  turn?: Turn
+  /** It gave the id up and is still in the page. */
+  stays: boolean
+}
 const boxes = new Map<string, Left[]>()
 const fresh = (left: { at: number }) => performance.now() - left.at <= FRESH
 // How deep the nearest element holding both sits: deeper is closer.
@@ -54,8 +63,23 @@ function shownBox(el: Element): DOMRect {
 // moved it (a row inserted above). Dropped once the flush is over.
 const painted = new WeakMap<Element, DOMRect>()
 const watched = new WeakMap<ComponentInternalInstance, Set<Element>>()
+// The sets each element is in, so it leaves them as it unmounts: in a slot its owner may never
+// re-render to drop it.
+const heldIn = new WeakMap<Element, Set<Set<Element>>>()
+function hold(set: Set<Element>, el: Element): void {
+  set.add(el)
+  const held = heldIn.get(el)
+  if (held) held.add(set)
+  else heldIn.set(el, new Set([set]))
+}
+/** `el` is unmounted: nothing here keeps it. */
+export function unwatchPaintedBox(el: Element): void {
+  heldIn.get(el)?.forEach((set) => set.delete(el))
+  heldIn.delete(el)
+}
 /** Notes `el`'s box each time `owner` is about to re-render, for `rememberLayout` and leaving. */
 export function watchPaintedBox(el: Element, owner: ComponentInternalInstance | null): void {
+  noticeScrolls()
   // A component's root is removed by the parent rendering it: noted as that one updates too.
   for (let at = owner; at; at = at.parent as ComponentInternalInstance | null) {
     watchOwner(el, at)
@@ -74,27 +98,36 @@ function watchOwner(el: Element, owner: ComponentInternalInstance) {
       queueMicrotask(() => set.forEach((each) => painted.delete(each)))
     }, owner)
   }
-  els.add(el)
+  hold(els, el)
 }
 
 // Elements that can leave, by parent: a sibling patched first in the same render may move them
 // before they're removed, and inside a slot their owner doesn't re-render to note them.
 const leavers = new WeakMap<Element, Set<Element>>()
 const noted = new Set<Element>()
+// Parents looked through in this flush: once for all of a list's rows, not once per row.
+const notedIn = new Set<Element>()
 /** Notes `el`'s box whenever a `v-animate` sibling is about to be patched. */
 export function watchLeaving(el: Element): void {
   const parent = el.parentElement
   if (!parent) return
   let set = leavers.get(parent)
   if (!set) leavers.set(parent, (set = new Set()))
-  set.add(el)
+  hold(set, el)
 }
 /** `el` is about to be patched: its siblings that can leave note where they're painted. */
 export function notePaintedSiblings(el: Element): void {
-  const set = el.parentElement && leavers.get(el.parentElement)
+  const parent = el.parentElement
+  if (!parent || notedIn.has(parent)) return
+  const set = leavers.get(parent)
   if (!set) return
-  if (!noted.size)
-    queueMicrotask(() => noted.forEach((each) => noted.delete(each) && painted.delete(each)))
+  if (!notedIn.size)
+    queueMicrotask(() => {
+      for (const each of noted) painted.delete(each)
+      noted.clear()
+      notedIn.clear()
+    })
+  notedIn.add(parent)
   for (const each of set) {
     if (!each.isConnected) set.delete(each)
     else if (!painted.has(each)) {
@@ -104,21 +137,60 @@ export function notePaintedSiblings(el: Element): void {
   }
 }
 
-/** Leaving: where it was, for whoever arrives next under the same id. */
-export function rememberLayout(el: Element, id: string): void {
-  const box = painted.get(el) ?? shownBox(el)
-  // Ids that left and never came back: dropped, so one id per item can't grow this for good.
-  for (const [key, list] of boxes) {
-    const kept = list.filter(fresh)
-    if (kept.length) boxes.set(key, kept)
-    else boxes.delete(key)
+interface Read {
+  box: DOMRect
+  turn?: ReturnType<typeof turnOf>
+  place?: LeavingRead
+}
+// What rows still to go looked like, for this flush, and how often each parent's were read.
+const ahead = new Map<Element, Read>()
+const reads = new Map<Element, number>()
+/**
+ * `el` is about to be removed. When others went before it in this flush, the next ones are read
+ * with it, twice as many each time: read one by one between removals, each is a layout of its own.
+ */
+export function readLeaving(el: Element): void {
+  const parent = el.parentElement
+  if (!parent || ahead.has(el)) return
+  if (!reads.size)
+    queueMicrotask(() => {
+      ahead.clear()
+      reads.clear()
+    })
+  const before = reads.get(parent) ?? 0
+  reads.set(parent, before + 1)
+  // The first is read as it goes, alone.
+  if (!before) return
+  const set = leavers.get(parent)
+  let at: Element | null = el
+  for (let left = 2 ** before; at && left > 0; at = at.nextElementSibling, left--) {
+    const id = (at as HTMLElement).dataset?.layoutId
+    if (!ahead.has(at) && (id || set?.has(at)))
+      ahead.set(at, {
+        box: painted.get(at) ?? shownBox(at),
+        turn: id ? turnOf(at) : undefined,
+        place: set?.has(at) && placeable(at) ? leavingRead(at) : undefined,
+      })
   }
+}
+
+/** Leaving, or `stays` and only gave the id up: where it was, for whoever arrives next under it. */
+export function rememberLayout(el: Element, id: string, stays = false): void {
+  const read = ahead.get(el)
+  const box = painted.get(el) ?? read?.box ?? shownBox(el)
   if (!box.width && !box.height) return
   // Still in its flush until the microtasks after it.
-  const left: Left = { box, at: Infinity, near: el.parentElement, el, turn: turnOf(el) }
+  const left: Left = {
+    box,
+    at: Infinity,
+    near: el.parentElement,
+    el,
+    turn: read ? read.turn : turnOf(el),
+    stays,
+  }
   boxes.set(id, [...(boxes.get(id) ?? []), left])
   queueMicrotask(() => (left.at = performance.now()))
-  // Not taken by then, it's let go, with the parent it left from.
+  // Not taken by then, it's let go, with the parent it left from: one id per item can't grow this.
   setTimeout(() => {
     const list = boxes.get(id)?.filter((each) => each !== left)
     if (list?.length) boxes.set(id, list)
@@ -153,7 +225,7 @@ export function arriveLayout(
     if (!before) return otherwise()
     // Its twin is flying in from where it was: a node a Transition still holds (a closing dialog's
     // panel) would show a second copy under it, so it goes at once.
-    if (before.el.isConnected && before.el instanceof HTMLElement)
+    if (!before.stays && before.el.isConnected && before.el instanceof HTMLElement)
       before.el.style.visibility = 'hidden'
     if (prefersReducedMotion() || pageHidden() || motionOffAt(el)) return moved?.()
     const now = el.getBoundingClientRect()
@@ -285,7 +357,7 @@ function slide(
         { transformOrigin: '0 0', transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` },
         { transformOrigin: '0 0', transform: 'none' },
       ]
-  const run = el.animate(frames, { id: LAYOUT_ID, duration, easing, ...delayOf(timing) })
+  const run = smooth(el.animate(frames, { id: LAYOUT_ID, duration, easing, ...delayOf(timing) }))
   void track(run.finished.catch(() => {}))
   return run
 }
@@ -359,14 +431,18 @@ function laidOut(el: HTMLElement): Place {
  * Where layout puts it in its parent: transforms anywhere between (its own entrance, a row's
  * entrance around it, a panel scaling open) and scrolling aren't moves.
  */
-function placeIn(el: Element, parent: Element): Place | undefined {
+function placeIn(
+  el: Element,
+  parent: Element,
+  /** The parent's own place, read once for all its members. */
+  around = parent instanceof HTMLElement ? laidOut(parent) : undefined,
+): Place | undefined {
   // Not rendered (display: none around it): no place, so showing it isn't a move.
   if (el instanceof HTMLElement && !el.offsetParent && !el.getClientRects().length) return undefined
-  if (el instanceof HTMLElement && parent instanceof HTMLElement) {
+  if (el instanceof HTMLElement && around) {
     const own = laidOut(el)
-    const box = laidOut(parent)
-    if (own.via === box.via)
-      return { x: own.x - box.x, y: own.y - box.y, via: own.via, through: own.through }
+    if (own.via === around.via)
+      return { x: own.x - around.x, y: own.y - around.y, via: own.via, through: own.through }
   }
   const box = el.getBoundingClientRect()
   const at = parent.getBoundingClientRect()
@@ -397,7 +473,7 @@ function shownBy(runs: Animation[]): Point {
   return runs.reduce(
     (sum, run) => {
       const start = offsets.get(run)
-      const progress = run.effect?.getComputedTiming().progress ?? 1
+      const progress = easedProgress(run)
       const o = start
         ? { x: start.x * (1 - progress), y: start.y * (1 - progress) }
         : { x: 0, y: 0 }
@@ -412,13 +488,15 @@ function slideBy(el: Element, offset: Point, timing: MotionTiming) {
   if (pageHidden()) return movedOf.get(el)?.()
   if (Math.abs(offset.x) < 0.5 && Math.abs(offset.y) < 0.5) return
   const { duration, easing } = resolveTiming(el, timing, undefined, Math.hypot(offset.x, offset.y))
-  const run = el.animate([{ translate: `${offset.x}px ${offset.y}px` }, { translate: '0px 0px' }], {
-    id: LAYOUT_ID,
-    duration,
-    easing,
-    composite: 'add',
-    ...delayOf(timing),
-  })
+  const run = smooth(
+    el.animate([{ translate: `${offset.x}px ${offset.y}px` }, { translate: '0px 0px' }], {
+      id: LAYOUT_ID,
+      duration,
+      easing,
+      composite: 'add',
+      ...delayOf(timing),
+    }),
+  )
   offsets.set(run, offset)
   void track(run.finished.catch(() => {}))
   // Interrupted by the next move: only the last one counts.
@@ -437,7 +515,8 @@ function relayout(parent: Element, members: Set<Element>) {
   const runs = list.map(glides)
   const shown = runs.map(shownBy)
   // One layout read for all.
-  const now = list.map((el) => placeIn(el, parent))
+  const around = parent instanceof HTMLElement ? laidOut(parent) : undefined
+  const now = list.map((el) => placeIn(el, parent, around))
   const ownNow = list.map((el, i) => ownShift(el, shown[i]))
   let moved = false
   list.forEach((el, i) => {
@@ -512,6 +591,10 @@ export function followLayout(
         if (members.has(at)) return true
       return false
     }
+    const isSized = (node: Node) => {
+      const box = (node instanceof Element ? node : node.parentElement)?.closest('[data-ui-size]')
+      return !!box && box !== parent && parent.contains(box)
+    }
     const observer = new MutationObserver((records) => {
       // Assistive-tech state and the motion system's own marks don't move anything.
       if (
@@ -522,7 +605,9 @@ export function followLayout(
         )
       )
         return
-      relayout(parent, members)
+      // Inside something that eases to its size: that holds its size first, and places are read then.
+      if (records.some((r) => isSized(r.target))) queueMicrotask(() => relayout(parent, members))
+      else relayout(parent, members)
     })
     observer.observe(parent, {
       childList: true,
@@ -531,14 +616,16 @@ export function followLayout(
       characterData: true,
     })
     // Resized from outside (the window, a pane: its width changed): places noted again, nothing
-    // slides. A member resizing moves its siblings.
+    // slides. A member jumping to a size moves its siblings.
     let width = -1
     const resize = new ResizeObserver((entries) => {
       const own = entries.find((entry) => entry.target === parent)
       const outside = !!own && own.contentRect.width !== width
       if (own) width = own.contentRect.width
-      if (!outside && entries.some((entry) => entry.target !== parent))
-        return relayout(parent, members)
+      const resized = entries.filter((entry) => entry.target !== parent)
+      // One easing to its size carries the others along: a slide on top would trail behind it.
+      const carried = resized.every((entry) => isEasingSize(entry.target))
+      if (!outside && resized.length && !carried) return relayout(parent, members)
       for (const each of members)
         if (each.isConnected) {
           placeOf.set(each, placeIn(each, parent))
@@ -568,7 +655,10 @@ export function followLayout(
 export interface LeavingPlace {
   parent: Node
   next: Node | null
+  /** Where it was painted, its look included. */
   box: DOMRect
+  /** Its size without its look. */
+  size: { width: number; height: number }
   at: number
   /** Its look as it started leaving: where its exit starts from. */
   look?: Record<string, string>
@@ -586,49 +676,74 @@ export interface LeavingPlace {
 export const placeable = (el: Element): el is HTMLElement | SVGSVGElement =>
   el instanceof HTMLElement || (el instanceof SVGSVGElement && !el.ownerSVGElement)
 
-export function placeOnLeave(el: Element): LeavingPlace | undefined {
-  if (!placeable(el) || !el.parentNode || !el.isConnected) return undefined
-  const at = performance.now()
+type LeavingRead = Pick<LeavingPlace, 'box' | 'size' | 'look' | 'floats' | 'scrolled'>
+function leavingRead(el: HTMLElement | SVGSVGElement): LeavingRead {
   // How it looks now, an entrance mid-way included: its animations end when Vue removes it.
   const style = getComputedStyle(el)
   const look: Record<string, string> = {}
   for (const prop of HELD_LOOK) look[prop] = style.getPropertyValue(prop)
+  // And whatever else it was playing: a loop along a path leaves from where it had got to.
+  for (const run of el.getAnimations())
+    for (const key of Object.keys((run.effect as KeyframeEffect | null)?.getKeyframes()[0] ?? {}))
+      if (!NOT_LOOK.test(key)) look[cssName(key)] ??= style.getPropertyValue(cssName(key))
   // What its live values had it at (a band's size): clearing them as it goes mustn't change its look.
   Object.assign(
     look,
     (el as HTMLElement & { _uiLiveStyle?: () => Record<string, string> })._uiLiveStyle?.(),
   )
   // Where it was painted: the render removing it may have moved it already (a sibling grew).
-  let box = untransformed(el)
-  const was = painted.get(el)
-  if (was) {
-    const now = el.getBoundingClientRect()
-    box = new DOMRect(box.x + was.x - now.x, box.y + was.y - now.y, box.width, box.height)
-  }
-  const floats = /^(absolute|fixed)$/.test(style.position)
-  const after = floats ? undefined : followersIn(el)
-  const speed = speedOf(el)
-  const scrolled = scrolledIn(el)
+  const now = el.getBoundingClientRect()
+  const was = painted.get(el) ?? now
   return {
+    box: new DOMRect(was.x, was.y, now.width, now.height),
+    size: sizeOf(el, style, now),
+    look,
+    floats: /^(absolute|fixed)$/.test(style.position),
+    scrolled: scrolledIn(el),
+  }
+}
+
+export function placeOnLeave(el: Element): LeavingPlace | undefined {
+  if (!placeable(el) || !el.parentNode || !el.isConnected) return undefined
+  const read = ahead.get(el)?.place ?? leavingRead(el)
+  return {
+    ...read,
     parent: el.parentNode,
     next: el.nextSibling,
-    box,
-    at,
-    look,
-    floats,
-    after,
-    speed,
-    scrolled,
+    at: performance.now(),
+    after: read.floats ? undefined : followersIn(el),
+    speed: speedOf(el),
   }
+}
+
+// What has scrolled, noted as it scrolls. Asking everything inside a leaving element instead lays
+// all of it out, even what `content-visibility` skips.
+const scrollers = new Set<WeakRef<Element>>()
+const noticed = new WeakSet<Element>()
+let noticing = false
+function noticeScrolls() {
+  if (noticing) return
+  noticing = true
+  // Scroll events don't bubble, but they are captured on the way down.
+  document.addEventListener(
+    'scroll',
+    ({ target }) => {
+      if (!(target instanceof Element) || noticed.has(target)) return
+      noticed.add(target)
+      scrollers.add(new WeakRef(target))
+    },
+    { capture: true, passive: true },
+  )
 }
 
 /** It and its descendants that are scrolled away from the start. */
 function scrolledIn(el: Element) {
   const scrolled: { el: Element; left: number; top: number }[] = []
-  const walker = document.createTreeWalker(el, NodeFilter.SHOW_ELEMENT)
-  for (let node: Node | null = el; node; node = walker.nextNode()) {
-    const { scrollLeft: left, scrollTop: top } = node as Element
-    if (left || top) scrolled.push({ el: node as Element, left, top })
+  for (const ref of scrollers) {
+    const each = ref.deref()
+    if (!each) scrollers.delete(ref)
+    else if (el.contains(each) && (each.scrollLeft || each.scrollTop))
+      scrolled.push({ el: each, left: each.scrollLeft, top: each.scrollTop })
   }
   return scrolled.length ? scrolled : undefined
 }
@@ -661,35 +776,29 @@ function closeGap(place: LeavingPlace, box: HTMLElement | null) {
     const x = was.left - now.left
     const y = was.top - now.top
     if (Math.abs(x) < 0.5 && Math.abs(y) < 0.5) continue
-    const run = el.animate([{ translate: `${x}px ${y}px` }, { translate: '0px 0px' }], {
-      ...timing,
-      composite: 'add',
-    })
+    const run = smooth(
+      el.animate([{ translate: `${x}px ${y}px` }, { translate: '0px 0px' }], {
+        ...timing,
+        composite: 'add',
+      }),
+    )
     void track(run.finished.catch(() => {}))
   }
 }
 const HELD_LOOK = ['translate', 'scale', 'rotate', 'transform', 'opacity', 'filter', 'clip-path']
+// A keyframe's own fields, and what placing it out of the flow writes.
+const NOT_LOOK = /^(offset|computedOffset|easing|composite|width|height|margin.*|top|left)$/
 
-/**
- * Its box as layout has it, without its own translate and scale: caught mid-animation (a strike
- * half drawn), it keeps that look as it leaves, so the look mustn't be in its size too.
- */
-function untransformed(el: Element): DOMRect {
-  const box = el.getBoundingClientRect()
-  if (!(el instanceof HTMLElement)) return box
-  const style = getComputedStyle(el)
-  const [tx, ty, m] = shiftOf(style)
-  const [sx = '1', sy = sx] = style.scale === 'none' ? [] : style.scale.split(' ')
-  const scaleX = Number(sx) * (m?.a ?? 1)
-  const scaleY = Number(sy) * (m?.d ?? 1)
-  const [ox = '0', oy = '0'] = style.transformOrigin.split(' ')
-  const left = box.left - tx - (m?.e ?? 0) - (Number.parseFloat(ox) || 0) * (1 - scaleX)
-  const top = box.top - ty - (m?.f ?? 0) - (Number.parseFloat(oy) || 0) * (1 - scaleY)
-  // Untransformed, the box is exact; offsetWidth rounds to whole pixels.
-  const flat = scaleX === 1 && scaleY === 1 && style.rotate === 'none' && (!m || (!m.b && !m.c))
-  const width = flat ? box.width : el.offsetWidth || box.width
-  const height = flat ? box.height : el.offsetHeight || box.height
-  return new DOMRect(left, top, width, height)
+/** Its size without its look: caught mid-animation (a strike half drawn), it keeps that look. */
+function sizeOf(el: Element, style: CSSStyleDeclaration, { width, height }: DOMRect) {
+  const m = shiftOf(style)[2]
+  // Neither scaled nor turned, the box is exact; offsetWidth rounds to whole pixels.
+  const flat =
+    /^(none|1)$/.test(style.scale) &&
+    style.rotate === 'none' &&
+    (!m || (m.a === 1 && m.d === 1 && !m.b && !m.c))
+  if (flat || !(el instanceof HTMLElement)) return { width, height }
+  return { width: el.offsetWidth || width, height: el.offsetHeight || height }
 }
 
 // Removed in the flush it started leaving in. Later, a Transition held it and played its own leave.
@@ -756,9 +865,9 @@ function clipWhileLeaving(box: HTMLElement): () => void {
 
 /**
  * A scroller between it and what holds it, unpositioned, doesn't clip it once it's out of the
- * flow: clipped to what that scroller shows instead.
+ * flow: clipped to what that scroller shows instead. The clip, if it needs one.
  */
-function clipToScrollers(el: HTMLElement | SVGSVGElement, place: LeavingPlace) {
+function clipToScrollers(el: HTMLElement | SVGSVGElement, place: LeavingPlace): string | undefined {
   const holder = el instanceof HTMLElement ? el.offsetParent : null
   if (!holder || (place.look?.['clip-path'] ?? 'none') !== 'none') return
   let view: { top: number; right: number; bottom: number; left: number } | undefined
@@ -778,7 +887,29 @@ function clipToScrollers(el: HTMLElement | SVGSVGElement, place: LeavingPlace) {
   const { top, right, bottom, left } = place.box
   const inset = [view.top - top, right - view.right, bottom - view.bottom, view.left - left]
   if (inset.some((side) => side > 0))
-    el.style.clipPath = `inset(${inset.map((side) => `${Math.max(0, side)}px`).join(' ')})`
+    return `inset(${inset.map((side) => `${Math.max(0, side)}px`).join(' ')})`
+}
+
+// What each leaving element does next; a step may return the one after it.
+type Step = () => Step | void
+let leavingNow: { step: Step | void; gone: () => void }[] = []
+function leaveTogether() {
+  // In step, each reading only once all have written: a cleared list is laid out once, not once
+  // per row.
+  let all = leavingNow
+  leavingNow = []
+  while (all.length)
+    all = all.filter((each) => {
+      try {
+        each.step = each.step?.()
+      } catch (error) {
+        // One that can't play goes at once, and the others still leave.
+        each.step = undefined
+        each.gone()
+        reportError(error)
+      }
+      return each.step
+    })
 }
 
 /**
@@ -793,8 +924,17 @@ export function leaveInPlace(
   /** Your own `leave`: it plays instead of `values`. */
   hook?: (el: HTMLElement, context: ElementHookContext) => MotionResult,
 ): Promise<void> {
-  return new Promise((resolve) => queueMicrotask(() => putBack(resolve)))
-  function putBack(resolve: () => void) {
+  let unclip = () => {}
+  return new Promise((resolve) => {
+    if (!leavingNow.length) queueMicrotask(leaveTogether)
+    const gone = () => {
+      el.remove()
+      unclip()
+      resolve()
+    }
+    leavingNow.push({ step: () => putBack(resolve, gone), gone })
+  })
+  function putBack(resolve: () => void, gone: () => void): Step | void {
     if (el.isConnected || !place.parent.isConnected || performance.now() - place.at > HELD)
       return resolve()
     if (pageHidden()) return resolve()
@@ -806,38 +946,49 @@ export function leaveInPlace(
         position: 'absolute',
         top: '0px',
         left: '0px',
-        width: `${place.box.width}px`,
-        height: `${place.box.height}px`,
+        width: `${place.size.width}px`,
+        height: `${place.size.height}px`,
         boxSizing: 'border-box',
         margin: '0',
       })
     el.style.pointerEvents = 'none'
     // Placed there, not transitioned to it.
     el.style.setProperty('transition', 'none')
+    // From the look it had, not its resting one, and on before it's measured: a turn or a scale
+    // moves the box's corner.
+    // (`none` as a place, not nothing: Safari doubles a move added onto nothing.)
+    for (const [prop, value] of Object.entries(place.look ?? {}))
+      el.style.setProperty(prop, prop === 'translate' && value === 'none' ? '0px 0px' : value)
+    el.setAttribute('data-leaving', '')
     el.setAttribute('aria-hidden', 'true')
     if (el instanceof HTMLElement) el.inert = true
     // In a box that follows its size, it leaves inside it: the box shrinks over it, not past it.
     const box =
       place.parent instanceof Element ? place.parent.closest<HTMLElement>('[data-ui-size]') : null
-    const unclip = box ? clipWhileLeaving(box) : () => {}
+    if (box) unclip = clipWhileLeaving(box)
     place.parent.insertBefore(el, next)
     for (const s of place.scrolled ?? [])
       s.el.scrollTo({ left: s.left, top: s.top, behavior: 'instant' })
-    // Placed at 0,0 of whatever holds it, then moved by what that turned out to be.
-    if (!place.floats) {
-      const at = el.getBoundingClientRect()
-      el.style.top = `${place.box.top - at.top}px`
-      el.style.left = `${place.box.left - at.left}px`
+    return () => {
+      // Placed at 0,0 of whatever holds it, then moved by what that turned out to be.
+      const at = place.floats ? undefined : el.getBoundingClientRect()
+      return () => {
+        if (at) {
+          el.style.top = `${place.box.top - at.top}px`
+          el.style.left = `${place.box.left - at.left}px`
+        }
+        return () => {
+          const clip = clipToScrollers(el, place)
+          return () => {
+            if (clip) el.style.clipPath = clip
+            play(box, gone)
+          }
+        }
+      }
     }
-    // From the look it had, not its resting one: on top of the place it's measured into.
-    for (const [prop, value] of Object.entries(place.look ?? {})) el.style.setProperty(prop, value)
-    clipToScrollers(el, place)
+  }
+  function play(box: HTMLElement | null, gone: () => void) {
     closeGap(place, box)
-    const gone = () => {
-      el.remove()
-      unclip()
-      resolve()
-    }
     if (hook) {
       const signal = new AbortController().signal
       const context = { signal, reducedMotion: prefersReducedMotion(), index: 0 }
@@ -868,23 +1019,36 @@ export function leaveInPlace(
       if (split && !added) frame.translate = split.held
       const resolved = resolveTiming(el, group.timing ?? timing)
       // A spring carries on at the speed it was moving: a thrown card keeps going, it doesn't stop.
-      const carried = resolved.spring ? carry(group.values, place) : 0
+      const carried = resolved.spring ? carry(group.values, place, rtl) : 0
       const { duration, easing } = carried ? springEasing(resolved.spring!, carried) : resolved
       // A timed group is one value: its axis, onto the first group's.
+      const keep = (run: Animation) => {
+        // Finished before the rest, neither of the two is dropped for the other.
+        if (at) run.persist()
+        return run.finished
+      }
       if (added)
-        return el.animate([{ translate: '0px 0px' }, { translate: split!.added }], {
-          duration,
-          easing,
-          delay: group.delay * 1000,
-          fill: 'forwards',
-          composite: 'add',
-        }).finished
-      return el.animate([{ ...frame, offset: 1 }], {
-        duration,
-        easing,
-        delay: group.delay * 1000,
-        fill: 'forwards',
-      }).finished
+        return keep(
+          smooth(
+            el.animate([{ translate: '0px 0px' }, { translate: split!.added }], {
+              duration,
+              easing,
+              delay: group.delay * 1000,
+              fill: 'forwards',
+              composite: 'add',
+            }),
+          ),
+        )
+      return keep(
+        smooth(
+          el.animate([{ ...frame, offset: 1 }], {
+            duration,
+            easing,
+            delay: group.delay * 1000,
+            fill: 'forwards',
+          }),
+        ),
+      )
     })
     void track(Promise.all(runs).then(gone, gone))
   }
@@ -892,7 +1056,7 @@ export function leaveInPlace(
 
 // The speed an exit's spring starts at, relative to how far it goes (per second): for the one
 // moving value in `values` that was moving as it left, from where it was to where it's going.
-function carry(values: MotionValues, place: LeavingPlace): number {
+function carry(values: MotionValues, place: LeavingPlace, rtl: boolean): number {
   const look = place.look ?? {}
   const now: Record<string, number> = {}
   const [tx = '0', ty = '0'] = (look.translate ?? '').split(' ')
@@ -905,7 +1069,10 @@ function carry(values: MotionValues, place: LeavingPlace): number {
   )
   if (keys.length !== 1) return 0
   const key = keys[0]!
-  const to = Number((values as Record<string, unknown>)[key])
+  // As it's drawn: a number for `x` mirrors right to left, text (`'600px'`) is the screen's own.
+  const raw = (values as Record<string, unknown>)[key]
+  const text = /^(-?[\d.]+)(px|deg)?$/.exec(String(raw))
+  const to = text ? Number(text[1]) * (rtl && key === 'x' && typeof raw === 'number' ? -1 : 1) : NaN
   const distance = to - now[key]!
   if (!Number.isFinite(to) || Math.abs(distance) < 0.5) return 0
   return place.speed![key]! / distance

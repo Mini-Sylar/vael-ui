@@ -4,7 +4,8 @@
 import { defineAsyncComponent } from 'vue'
 import type { Component } from 'vue'
 import anatomy from './generated/anatomy.json'
-import componentMeta from './generated/component-meta.json'
+import { componentData } from './componentData'
+import { PIECES } from './componentPieces'
 
 export interface Part {
   /** The component whose `ui` prop styles it. */
@@ -17,22 +18,9 @@ export interface Part {
   slots: string[]
 }
 
-// The pieces that go inside a component, shown with it.
-const PIECES: Record<string, string[]> = {
-  Accordion: ['AccordionItem'],
-  AvatarGroup: ['Avatar'],
-  Breadcrumb: ['BreadcrumbItem', 'BreadcrumbSeparator'],
-  ButtonGroup: ['Button'],
-  RadioGroup: ['Radio'],
-}
-
 const table = anatomy as Record<
   string,
   { parts: Record<string, string[]>; slots: Record<string, string[]> }
->
-const meta = componentMeta as unknown as Record<
-  string,
-  { slots?: { name: string; description?: string }[] }
 >
 
 /** Its parts and its pieces' parts, in source order. */
@@ -68,7 +56,7 @@ export interface Slot {
 /** Its slots and its pieces', each with where its content lands. */
 export function slotsOf(name: string): Slot[] {
   return [name, ...(PIECES[name] ?? [])].flatMap((owner) =>
-    (meta[owner]?.slots ?? []).map((slot) => ({
+    (componentData(name)?.meta[owner]?.slots ?? []).map((slot) => ({
       owner,
       name: slot.name,
       description: slot.description?.split(/(?<=\.)\s/)[0] ?? '',

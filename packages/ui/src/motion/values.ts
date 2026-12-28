@@ -36,19 +36,29 @@ export interface ValueGroup {
   delay: number
 }
 
-/** Values sharing the element's timing first, then one group per value that has its own. */
+/** Values sharing the element's timing first, then a group per timing of their own. */
 export function groupValues(values: MotionValues): ValueGroup[] {
   const shared: Record<string, unknown> = {}
   const own: ValueGroup[] = []
+  const timed: Record<string, ValueGroup> = {}
   for (const [key, raw] of Object.entries(values)) {
     if (!isTimed(raw)) shared[key] = raw
     else {
-      const { value, delay, ...timing } = raw
-      own.push({
-        values: { [key]: value } as MotionValues,
-        timing: Object.keys(timing).length ? (timing as MotionTiming) : undefined,
-        delay: delay ?? 0,
-      })
+      const { value, delay = 0, ...timing } = raw
+      // The same timing is one run: x and y share a property, and a run each would hide the first.
+      // A callback (`onRepeat`) is each value's own.
+      const id = JSON.stringify([delay, timing], (_, v) =>
+        typeof v === 'function' ? own.length : v,
+      )
+      if (!timed[id]) {
+        timed[id] = {
+          values: {},
+          timing: Object.keys(timing).length ? (timing as MotionTiming) : undefined,
+          delay,
+        }
+        own.push(timed[id])
+      }
+      Object.assign(timed[id].values, { [key]: value })
     }
   }
   return [{ values: shared as MotionValues, delay: 0 }, ...own]

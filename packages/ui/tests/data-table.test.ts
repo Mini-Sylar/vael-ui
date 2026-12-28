@@ -13,6 +13,7 @@ import DataTableDateSortFixture from './fixtures/DataTableDateSortFixture.vue'
 import type { UiPartValue } from '../src/classes'
 import DataTable from '../src/components/DataTable/DataTable.vue'
 import Column from '../src/components/Column.vue'
+import { WEBKIT } from '../src/composables/dom'
 
 // DataTable loads the drag engine on demand. Loading it up front means a test can drag as soon as
 // the table renders.
@@ -78,6 +79,9 @@ async function renderTable(props: {
     expansionRow: UiPartValue
     expansionContent: UiPartValue
     footer: UiPartValue
+    headScroll: UiPartValue
+    thInner: UiPartValue
+    thLabel: UiPartValue
   }>
 }) {
   // Vue Test Utils auto-stubs transition-group by default (a <transition-group-stub>
@@ -541,6 +545,36 @@ test('stacked rows in a scrolling table stay as wide as the box, so no value is 
   const right = root.getBoundingClientRect().right
   for (const td of screen.container.querySelectorAll('.ui-datatable-tbody .ui-datatable-td'))
     expect(td.getBoundingClientRect().right).toBeLessThanOrEqual(right)
+})
+
+test('stacked rows drop column sizing: a fill column shows its value, a fixed width spans the card', async () => {
+  const data = [{ id: 1, name: 'Quarterly planning', owner: 'Alex Morgan' }]
+  const screen = await render({
+    render: () =>
+      h('div', { style: 'inline-size: 390px' }, [
+        h(
+          DataTable as never,
+          { data, rowKey: 'id', stackedBreakpoint: '99999px' },
+          {
+            columns: ({ columnData }: { columnData: unknown }) => [
+              h(Column as never, { data: columnData, field: 'name', label: 'Name', fill: true }),
+              h(Column as never, { data: columnData, field: 'owner', label: 'Owner', width: 152 }),
+            ],
+          },
+        ),
+      ]),
+  })
+  await nextTick()
+  const root = screen.container.querySelector<HTMLElement>('.ui-datatable')!
+  await vi.waitFor(() => expect(root.hasAttribute('data-stacked')).toBe(true))
+  const cells = [
+    ...screen.container.querySelectorAll<HTMLElement>('.ui-datatable-tbody .ui-datatable-td'),
+  ]
+  const row = cells[0]!.parentElement!.getBoundingClientRect()
+  for (const td of cells) {
+    expect(td.getBoundingClientRect().width).toBeGreaterThan(row.width - 40)
+    expect(td.style.maxWidth).toBe('')
+  }
 })
 
 test('stackedBreakpoint narrower than the viewport leaves the normal table layout active', async () => {
@@ -1123,6 +1157,55 @@ test('virtualize: scrolling the container windows in later rows', async () => {
   })
 })
 
+test('virtualize: a screen reader is told how many rows there are and which one each is', async () => {
+  const screen = await render(DataTableVirtualizeFixture, { props: { rowCount: 2000 } })
+  const table = () => screen.container.querySelector('[role="table"], [role="grid"]')!
+  await vi.waitFor(() => expect(table().getAttribute('aria-rowcount')).toBe('2001'))
+  expect(headerCells(screen.container)[0]!.closest('tr')!.getAttribute('aria-rowindex')).toBe('1')
+
+  const scrollEl = screen.container.querySelector<HTMLElement>('.ui-datatable-scroll-y')!
+  scrollEl.scrollTop = 20000
+  await vi.waitFor(() => {
+    const row = screen.container.querySelector<HTMLElement>('[data-virtual-index]')!
+    expect(Number(row.dataset.virtualIndex)).toBeGreaterThan(200)
+    expect(Number(row.getAttribute('aria-rowindex'))).toBe(Number(row.dataset.virtualIndex) + 2)
+  })
+})
+
+test.each(['sm', 'md', 'lg'] as const)(
+  'virtualize: no gap above the first row at size %s',
+  async (size) => {
+    const screen = await render(DataTableVirtualizeFixture, { props: { rowCount: 200, size } })
+    const row = await vi.waitFor(() => {
+      const el = screen.container.querySelector('[data-virtual-index="0"]')
+      expect(el).not.toBeNull()
+      return el!
+    })
+    const body = screen.container.querySelector('.ui-datatable-scroll-y')!
+    expect(row.getBoundingClientRect().top - body.getBoundingClientRect().top).toBeLessThan(1)
+  },
+)
+
+test.each(['sm', 'md', 'lg'] as const)(
+  'size %s: a sortable header starts where its cells do',
+  async (size) => {
+    const screen = await renderTable({ rowCount: 2, size })
+    const label = screen.container.querySelector(
+      '.ui-datatable-sort-button .ui-datatable-th-label',
+    )!
+    const th = label.closest('th')!
+    const td = screen.container.querySelectorAll('tbody tr')[0]!.children[th.cellIndex]!
+    const pad = (el: Element) => parseFloat(getComputedStyle(el).paddingInlineStart)
+    const start = label.getBoundingClientRect().left + pad(label) - th.getBoundingClientRect().left
+    expect(Math.abs(start - pad(td))).toBeLessThan(1)
+  },
+)
+
+test('every row drawn: the browser counts them, so nothing is said twice', async () => {
+  const screen = await renderTable({ rowCount: 3, showStatusColumn: false })
+  expect(screen.container.querySelector('[aria-rowcount], [aria-rowindex]')).toBeNull()
+})
+
 test('virtualize: reach-end fires once the window nears the last row, then re-arms only when data grows', async () => {
   const screen = await render(DataTableVirtualizeFixture, {
     props: { rowCount: 8, virtualize: true },
@@ -1386,7 +1469,10 @@ test('a focusable scroll strip in the split layout is a rowgroup, not a stray ch
 test('selection controls keep their press layer in a small table and go static in one too big to animate', async () => {
   const small = await renderTable({ rowCount: 3, builtinSelectable: true })
   const box = () => small.container.querySelector<HTMLElement>('tbody .ui-checkbox-box')!
-  await vi.waitFor(() => expect(getComputedStyle(box()).willChange).toBe('transform'))
+  // Safari's controls take a layer only while hovered or pressed.
+  await vi.waitFor(() =>
+    expect(getComputedStyle(box()).willChange).toBe(WEBKIT ? 'auto' : 'transform'),
+  )
   small.unmount()
 
   // Above 150 rendered rows the body is data-motion="off".
@@ -1556,4 +1642,29 @@ test('without an expander column the toggle keeps a column of its own', async ()
     expect(screen.container.querySelector('.ui-datatable-td--expand')).not.toBeNull(),
   )
   expect(screen.container.querySelector('.ui-datatable-cell-expander')).toBeNull()
+})
+
+test('ui.headScroll reaches the header strip of a scrolling table', async () => {
+  const screen = await renderTable({
+    rowCount: 5,
+    scrollHeight: '160px',
+    ui: { headScroll: { class: 'my-head', style: { background: 'rgb(1, 2, 3)' } } },
+  })
+  const head = screen.container.querySelector<HTMLElement>('.ui-datatable-head-scroll')!
+  expect(head.classList.contains('my-head')).toBe(true)
+  expect(getComputedStyle(head).backgroundColor).toBe('rgb(1, 2, 3)')
+  // Its own padding (the body's scrollbar width) still lands beside yours.
+  expect(head.style.paddingInlineEnd).toMatch(/px$/)
+})
+
+test('ui.thInner and ui.thLabel reach each header cell, sortable or not', async () => {
+  const screen = await renderTable({
+    rowCount: 2,
+    ui: { thInner: 'my-inner', thLabel: 'my-label' },
+  })
+  const inners = screen.container.querySelectorAll('.ui-datatable-th-inner')
+  const labels = screen.container.querySelectorAll('.ui-datatable-th-label')
+  expect(inners.length).toBeGreaterThan(0)
+  expect([...inners].every((el) => el.classList.contains('my-inner'))).toBe(true)
+  expect([...labels].every((el) => el.classList.contains('my-label'))).toBe(true)
 })

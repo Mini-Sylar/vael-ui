@@ -80,7 +80,7 @@ export const brutalist = defineTheme({
   checkbox: { box: { ...boxed, checked: { background: 'var(--ui-primary)' } } },
   radio: { control: { border: line } },
   switch: { track: boxed, thumb: { borderRadius: 0 } },
-  slider: { track: { borderRadius: 0, height: '6px' }, thumb: boxed },
+  slider: { root: { '--ui-slider-track': '6px' }, track: { borderRadius: 0 }, thumb: boxed },
   selectButton: {
     root: block,
     option: { ...caps, checked: { color: 'var(--ui-primary-contrast)' } },
@@ -102,7 +102,8 @@ export const brutalist = defineTheme({
 
   // Small things
   tabs: {
-    root: block,
+    // As wide as its tabs: a track stretched by a grid or a column leaves a dead strip.
+    root: { ...block, inlineSize: 'fit-content' },
     item: { selected: { color: 'var(--ui-primary-contrast)' } },
     indicator: { background: 'var(--ui-primary)', borderRadius: 0 },
   },

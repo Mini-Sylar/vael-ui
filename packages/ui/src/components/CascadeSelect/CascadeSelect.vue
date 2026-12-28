@@ -1,7 +1,13 @@
 <template>
-  <div ref="root" class="ui-cascade-select" :data-disabled="isDisabled || undefined">
+  <div
+    ref="root"
+    class="ui-cascade-select"
+    :style="outside.is() ? { display: 'none' } : undefined"
+    :data-disabled="isDisabled || undefined"
+  >
     <Menu
       ref="menuRef"
+      :trigger-el="props.triggerEl"
       v-model:open="open"
       :items="mappedItems"
       :open-path="openKeyPath"
@@ -17,12 +23,7 @@
       :motion="menuMotion"
       :teleport-to="teleportTo"
       :scroll-fade="scrollFade"
-      :ui="{
-        positioner: themedUi()?.positioner,
-        panel: panelUi,
-        header: themedUi()?.header,
-        footer: themedUi()?.footer,
-      }"
+      :ui="menuUi"
       @open-change="onOpenChange"
       @select="onMenuSelect"
     >
@@ -68,10 +69,10 @@
           </Input>
         </div>
       </template>
-      <template #trigger="{ open: menuOpen }">
+      <template v-if="!outside.is()" #trigger="{ open: menuOpen }">
         <!-- A menu button (Menu sets its popup state); the clear button sits beside it, not in it. -->
         <div
-          ref="triggerEl"
+          ref="frameEl"
           :data-ui-frame="props.size"
           :class="triggerClass"
           :style="[triggerStyle, attrs.style as never]"
@@ -89,12 +90,13 @@
             ><slot name="start"
           /></span>
           <div
-            :id="controlId"
             ref="controlEl"
-            class="ui-cascade-select-control"
             role="button"
             data-menu-trigger
             v-bind="restAttrs"
+            :class="uiParts.control.class"
+            :style="uiParts.control.style"
+            :id="controlId"
             :tabindex="isDisabled ? -1 : 0"
             :aria-disabled="isDisabled || undefined"
             :aria-describedby="fieldControl.describedBy()"
@@ -106,17 +108,35 @@
             @blur="onTriggerBlur"
           >
             <span ref="valueEl" :class="uiParts.value.class" :style="uiParts.value.style">
-              <slot name="value" :selected="selectedForSlot" :path="pathForSlot">
+              <slot
+                name="value"
+                :selected="selectedForSlot"
+                :path="pathForSlot"
+                :path-items="pathItemsForSlot"
+              >
                 <!-- The placeholder is the same text element, so the first choice crossfades in too. -->
-                <LazyAnimatedText
-                  v-if="!multiple"
-                  :class="isEmpty && 'ui-cascade-select-placeholder'"
-                  :value="isEmpty ? (placeholder ?? '') : (selectedItem?.label ?? '')"
-                  :motion="!!props.motion && valueSwap()"
-                />
+                <template v-if="!multiple">
+                  <component
+                    :is="valueAnimated"
+                    v-if="valueAnimated"
+                    :class="isEmpty && uiParts.placeholder.class"
+                    :style="isEmpty ? uiParts.placeholder.style : undefined"
+                    :value="valueShown"
+                    :motion="valueMotion()"
+                  />
+                  <span
+                    v-else
+                    class="ui-animated-text"
+                    :class="isEmpty && uiParts.placeholder.class"
+                    :style="isEmpty ? uiParts.placeholder.style : undefined"
+                    :data-motion="valueMotion() ? undefined : 'off'"
+                    ><span class="ui-animated-text-value">{{ valueShown }}</span></span
+                  >
+                </template>
                 <span
                   v-else-if="isEmpty && display !== 'chip'"
-                  class="ui-cascade-select-placeholder"
+                  :class="uiParts.placeholder.class"
+                  :style="uiParts.placeholder.style"
                   >{{ placeholder }}</span
                 >
                 <span v-else-if="display === 'text'">{{ displayLabel }}</span>
@@ -128,7 +148,8 @@
                     v-bind="chipsTransition"
                     :data-motion="props.motion ? undefined : 'off'"
                     tag="span"
-                    class="ui-cascade-select-chips"
+                    :class="uiParts.chips.class"
+                    :style="uiParts.chips.style"
                   >
                     <Chip
                       v-for="match in visibleChips"
@@ -146,9 +167,12 @@
                       +{{ hiddenChipCount }}
                     </span>
                   </TransitionGroup>
-                  <span v-if="isEmpty" class="ui-cascade-select-placeholder">{{
-                    placeholder
-                  }}</span>
+                  <span
+                    v-if="isEmpty"
+                    :class="uiParts.placeholder.class"
+                    :style="uiParts.placeholder.style"
+                    >{{ placeholder }}</span
+                  >
                 </template>
               </slot>
             </span>
@@ -209,7 +233,7 @@
       </template>
       <!-- Empty tree: fall through to Menu's #default escape hatch. Non-empty: use #item to reproduce Menu's label+chevron. -->
       <template v-if="mappedItems.length === 0" #default>
-        <div class="ui-cascade-select-empty" role="presentation">
+        <div :class="uiParts.empty.class" :style="uiParts.empty.style" role="presentation">
           <slot name="empty">{{ messages.cascadeSelect.empty }}</slot>
         </div>
       </template>
@@ -220,14 +244,21 @@
           :has-children="!!entry.items"
           :path="pathOf(entry) as T[]"
         >
-          <span class="ui-menu-item-label">{{ entry.label }}</span>
-          <!-- The leading space keeps "Accra Africa / Ghana" apart when read as one name. -->
-          <span v-if="searching && pathOf(entry).length" class="ui-cascade-select-path">{{
-            ' ' +
-            pathOf(entry)
-              .map((ancestor) => ancestor.label)
-              .join(' / ')
+          <span :class="uiParts.optionLabel.class" :style="uiParts.optionLabel.style">{{
+            entry.label
           }}</span>
+          <!-- The leading space keeps "Accra Africa / Ghana" apart when read as one name. -->
+          <span
+            v-if="searching && pathOf(entry).length"
+            :class="uiParts.path.class"
+            :style="uiParts.path.style"
+            >{{
+              ' ' +
+              pathOf(entry)
+                .map((ancestor) => ancestor.label)
+                .join(' / ')
+            }}</span
+          >
           <span v-if="entry.items" class="ui-menu-item-chevron" aria-hidden="true">
             <svg viewBox="0 0 16 16" width="14" height="14" fill="none">
               <path
@@ -316,7 +347,13 @@ import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
 import '../shared/clear-transition.css'
-import { measureClearSpace, resetLeaveStyles, startClearLeave } from '../../composables/dom'
+import {
+  measureClearSpace,
+  outsideTrigger,
+  resetLeaveStyles,
+  startClearLeave,
+} from '../../composables/dom'
+import type { TriggerRef } from '../Menu/menuTypes'
 import { useChipRowWidth } from '../../composables/useChipRowWidth'
 import { useChipTransition } from '../../composables/useChipTransition'
 import '../shared/chip.css'
@@ -333,8 +370,9 @@ import {
 import { transitionProps } from '../../motion/transitionProps'
 import type { ComponentExposed } from 'vue-component-type-helpers'
 import Menu from '../Menu/Menu.vue'
-import Chip, { chipFocusFallbackKey } from '../Chip/Chip.vue'
-import LazyAnimatedText from '../internal/LazyAnimatedText.vue'
+import Chip from '../Chip/Chip.vue'
+import { chipFocusFallbackKey } from '../Chip/chipTypes'
+import { useLazyAnimatedText } from '../internal/LazyAnimatedText.vue'
 import RequiredInput from '../internal/RequiredInput.vue'
 import Input from '../Input/Input.vue'
 import {
@@ -344,10 +382,11 @@ import {
   searchLeaves,
   textMatcher,
 } from '../../composables/cascadePaths'
-import type { CascadeEntry } from '../../composables/cascadePaths'
+import type { CascadeEntry, CascadeRow } from '../../composables/cascadePaths'
 import { useEasedHeight } from '../../composables/useEasedHeight'
 import type { MenuAlign, MenuItemData, MenuSide } from '../Menu/Menu.vue'
 import type { PopoverOpenChangeDetails } from '../../composables/usePopover'
+import { endFieldScope } from '../../composables/fieldContext'
 import { formAttr, nativeRequired, useFieldControl } from '../../composables/useFieldControl'
 import { isComposing } from '../../composables/useLayerStack'
 import { useFormReset } from '../../composables/useFormReset'
@@ -367,6 +406,13 @@ const rawProps = withDefaults(
       items: readonly T[]
       /** Text shown in the trigger when nothing is selected. */
       placeholder?: string
+      /**
+       * Your own button, when the picker isn't drawn where it's used: an element, or a component
+       * ref. CascadeSelect then renders only its panel, so one can serve every row of a list. Toggle
+       * `open` from the button, and give it `aria-haspopup="menu"` and `aria-expanded`. Focus
+       * moves into the panel, and back to the button as it closes.
+       */
+      triggerEl?: TriggerRef
       /**
        * Selects several leaves: the model becomes an array and the panel stays open on pick.
        * @default false
@@ -458,6 +504,20 @@ const rawProps = withDefaults(
         chevron: UiPartValue
         /** The search icon at the start of the filter box. */
         filterIcon: UiPartValue
+        /** The focusable control between `start` and `end`, which holds the value and grows to fill. */
+        control: UiPartValue
+        /** The placeholder text, shown while nothing is chosen. */
+        placeholder: UiPartValue
+        /** The row of chips with `display="chip"`. */
+        chips: UiPartValue
+        /** The parent path after a match while searching, such as "Africa / Ghana". */
+        path: UiPartValue
+        /** Each row. */
+        option: UiPartValue
+        /** A row's text. */
+        optionLabel: UiPartValue
+        /** The line shown when nothing matches. */
+        empty: UiPartValue
       }>
     } & {
       /** Whether the panel is open. @default false */
@@ -556,10 +616,13 @@ defineSlots<{
   start(): unknown
   /** Content before the built-in clear button and chevron. */
   end(): unknown
-  /** Custom trigger content; receives the selected leaf and its path, or arrays of both. */
+  /** Custom trigger content. `path` is the values from the root to the selected leaf, and
+   * `pathItems` the items themselves, for a breadcrumb of their labels. With `multiple`, each
+   * prop is an array with one entry per selection. */
   value(props: {
     selected: V extends unknown[] ? T[] : T | null
     path: V extends unknown[] ? CascadeSelectPath[] : CascadeSelectPath
+    pathItems: V extends unknown[] ? T[][] : T[]
   }): unknown
   /** Content above the row list, forwarded to the underlying Menu's `#header`. */
   header(): unknown
@@ -572,11 +635,6 @@ defineSlots<{
   footer(): unknown
 }>()
 
-interface LeafMatch {
-  item: CascadeSelectItem
-  path: CascadeSelectPath
-}
-
 const selectedValues = computed<(string | number)[]>(() => {
   const value = model.value
   if (props.multiple) return Array.isArray(value) ? value : []
@@ -585,7 +643,9 @@ const selectedValues = computed<(string | number)[]>(() => {
 const selectedSet = computed(() => new Set(selectedValues.value))
 
 // Derive from model + tree at render time, not capture at selection; handles programmatic resets.
-const selectedMatches = computed<LeafMatch[]>(() => findLeaves(props.items, selectedSet.value))
+const selectedMatches = computed(() =>
+  findLeaves<CascadeSelectItem>(props.items, selectedSet.value),
+)
 const selectedItem = computed(() =>
   props.multiple ? null : ((selectedMatches.value[0]?.item as T | undefined) ?? null),
 )
@@ -605,8 +665,23 @@ const pathForSlot = computed(
       ? selectedMatches.value.map((match) => match.path)
       : selectedPath.value) as V extends unknown[] ? CascadeSelectPath[] : CascadeSelectPath,
 )
+const pathItemsForSlot = computed(() => {
+  const paths = selectedMatches.value.map((match) => [...match.ancestors, match.item])
+  return (props.multiple ? paths : (paths[0] ?? [])) as V extends unknown[] ? T[][] : T[]
+})
 const displayLabel = computed(() =>
   selectedMatches.value.map((match) => match.item.label).join(', '),
+)
+// The trigger's text, plain until it first changes, then crossfading. Multiple shows no text.
+const valueMotion = () => !!props.motion && valueSwap()
+const { shown: valueShown, loaded: valueAnimated } = useLazyAnimatedText(
+  () =>
+    props.multiple
+      ? ''
+      : isEmpty.value
+        ? (props.placeholder ?? '')
+        : (selectedItem.value?.label ?? ''),
+  valueMotion,
 )
 const visibleChips = computed(() =>
   props.maxLabels != null ? selectedMatches.value.slice(0, props.maxLabels) : selectedMatches.value,
@@ -622,10 +697,7 @@ const selectedCountLabel = computed(() =>
 )
 
 // Rebuilt each render: maps synthetic Menu keys back to their node, path and ancestors.
-interface MenuNode extends LeafMatch {
-  ancestors: CascadeSelectItem[]
-}
-const nodeByKey = new Map<string, MenuNode>()
+const nodeByKey = new Map<string, CascadeRow<CascadeSelectItem>>()
 let nodeSeq = 0
 
 // Rows on a selected path get `data-cascade-selected`.
@@ -659,7 +731,7 @@ function matcher(): (item: CascadeSelectItem, ancestors: CascadeSelectItem[]) =>
   }
   return textMatcher(q)
 }
-function searchResults(): MenuNode[] {
+function searchResults(): CascadeRow<CascadeSelectItem>[] {
   return searchLeaves(props.items, matcher())
 }
 
@@ -851,14 +923,18 @@ const messages = useMessages({ cascadeSelect: cascadeSelectMessages })
 const searchText = computed(() => props.filterPlaceholder ?? messages.value.cascadeSelect.search)
 const fieldControl = useFieldControl({
   filled: () => (props.multiple ? !isEmpty.value : model.value != null),
-  frame: { el: () => triggerEl.value, size: () => props.size },
+  frame: { el: () => frameEl.value, size: () => props.size },
 })
+// Its filter field is part of it, not the Field's control.
+endFieldScope()
 const isInvalid = computed(() => props.invalid || fieldControl.invalid())
 const isDisabled = computed(() => props.disabled || fieldControl.disabled())
 
 const root = useTemplateRef<HTMLElement>('root')
 useFormReset(model, () => root.value)
-const triggerEl = useTemplateRef<HTMLElement>('triggerEl')
+const frameEl = useTemplateRef<HTMLElement>('frameEl')
+// `triggerEl`: your own button opens it, so CascadeSelect draws no trigger.
+const outside = outsideTrigger(() => rawProps.triggerEl, 'CascadeSelect')
 const controlEl = useTemplateRef<HTMLElement>('controlEl')
 function focusControl() {
   controlEl.value?.focus()
@@ -919,6 +995,13 @@ const themedUi = useThemedUi(
   (theme) => theme.cascadeSelect,
   () => props.ui,
 )
+const menuUi = computed(() => ({
+  positioner: themedUi()?.positioner,
+  panel: panelUi.value,
+  header: themedUi()?.header,
+  footer: themedUi()?.footer,
+  item: resolveUiPart(cx, themedUi()?.option, 'ui-cascade-select-option'),
+}))
 const triggerSplit = computed(() => splitUiPart(themedUi()?.trigger))
 const triggerClass = computed(() =>
   cx(
@@ -942,6 +1025,17 @@ const uiParts = computed(() => {
     clear: resolveUiPart(cx, ui?.clear, 'ui-cascade-select-clear'),
     chevron: resolveUiPart(cx, ui?.chevron, 'ui-cascade-select-chevron'),
     filterIcon: resolveUiPart(cx, ui?.filterIcon, 'ui-cascade-select-search-icon'),
+    control: resolveUiPart(cx, ui?.control, 'ui-cascade-select-control'),
+    placeholder: resolveUiPart(cx, ui?.placeholder, 'ui-cascade-select-placeholder'),
+    chips: resolveUiPart(cx, ui?.chips, 'ui-cascade-select-chips'),
+    path: resolveUiPart(cx, ui?.path, 'ui-cascade-select-path'),
+    optionLabel: resolveUiPart(
+      cx,
+      ui?.optionLabel,
+      'ui-menu-item-label',
+      'ui-cascade-select-option-label',
+    ),
+    empty: resolveUiPart(cx, ui?.empty, 'ui-cascade-select-empty'),
   }
 })
 
@@ -967,8 +1061,8 @@ watch(open, (isOpen) => {
 defineExpose({
   /** Root element. */
   el: root,
-  /** Trigger element: the frame around the button and its clear button. Focusing it focuses the button. */
-  triggerEl,
+  /** Trigger element: the frame around the button and its clear button, or your `triggerEl`. Focusing the frame focuses the button. */
+  triggerEl: computed(() => (outside.is() ? outside.el() : frameEl.value)),
   /** Panel element (null while closed). */
   panelEl: computed(() => menuRef.value?.panelEl ?? null),
   /** Positioning wrapper around the panel (null while closed). */

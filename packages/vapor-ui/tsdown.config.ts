@@ -4,8 +4,11 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { defineConfig } from 'tsdown'
 import type { Plugin } from 'rolldown'
 import Vue from 'unplugin-vue/rolldown'
+import * as compiler from 'vue/compiler-sfc'
 import { collectBarrelEntries } from '../scripts/collect-barrel-entries.mjs'
 import { OWN_ENTRY } from '../scripts/component-names.mjs'
+import { keepDirInBuild } from '../scripts/keep-dir.mjs'
+import { clearVueTypeCache } from '../scripts/vue-type-cache.mjs'
 
 const UI_DIR = resolve(process.cwd(), '../ui')
 
@@ -125,6 +128,11 @@ function objectDirectivesOnServer(): Plugin {
           'defineVaporAsyncComponent as defineAsyncComponent',
           'defineAsyncComponent',
         )
+      // The attrs spread's server form (attrsSpread.ts): no Vapor runtime to import there.
+      code = code.replace(
+        /(['"][^'"]*composables\/)vaporAttrs((?:\.js|\.ts)?['"])/g,
+        '$1attrsSpread$2',
+      )
       if (!code.includes('vAnimateVapor')) return code
       return code.replace(
         /\{([^}]*)\}(\s*from\s*['"][^'"]*motion\/vAnimate(?:\.js|\.ts)?['"])/g,
@@ -146,7 +154,10 @@ export default defineConfig([
     plugins: [
       useVdomFiles(join(UI_DIR, 'dist/vapor')),
       useVdomCss(join(UI_DIR, 'dist/vapor')),
-      Vue({ isProduction: true, template: { compilerOptions: { comments: false } } }),
+      Vue({ compiler, isProduction: true, template: { compilerOptions: { comments: false } } }),
+      clearVueTypeCache(compiler),
+      // As in the vdom build, or no CSS file matches its twin there.
+      keepDirInBuild(),
     ],
     // No dts here: vue-tsc types a Vapor SFC as a plain callable function
     // signature, not a DefineComponent — that fails template type-checking in
@@ -156,6 +167,8 @@ export default defineConfig([
     // between "typed as vdom" and "compiled as vapor" is harmless).
     css: { minify: true, splitting: true, inject: true },
     minify: true,
+    // Short names between our own chunks, off by default since tsdown 0.23.11: 1% of the package.
+    outputOptions: { minifyInternalExports: true },
   },
   // The same components compiled for the server. Vue's server renderer has no Vapor runtime,
   // so a server gets string-rendering output whose HTML Vapor hydrates in the browser.
@@ -169,9 +182,18 @@ export default defineConfig([
       objectDirectivesOnServer(),
       useVdomFiles(join(UI_DIR, 'dist/vapor-server')),
       useVdomCss(join(UI_DIR, 'dist/vapor-server')),
-      Vue({ isProduction: true, ssr: true, template: { compilerOptions: { comments: false } } }),
+      Vue({
+        compiler,
+        isProduction: true,
+        ssr: true,
+        template: { compilerOptions: { comments: false } },
+      }),
+      clearVueTypeCache(compiler),
+      // As in the vdom build, or no CSS file matches its twin there.
+      keepDirInBuild(),
     ],
     css: { minify: true, splitting: true, inject: true },
     minify: true,
+    outputOptions: { minifyInternalExports: true },
   },
 ])

@@ -10,7 +10,8 @@ import DialogLongContentFixture from './fixtures/DialogLongContentFixture.vue'
 import DialogFooterEdgeFixture from './fixtures/DialogFooterEdgeFixture.vue'
 import Dialog from '../src/components/Dialog/Dialog.vue'
 import { vTruncate } from '../src/directives/vTruncate'
-import type { DialogExposed } from '../src/components/Dialog/Dialog.vue'
+import type { DialogExposed } from '../src/components/Dialog/dialogTypes'
+import { tab } from './utils/keys'
 
 function activeTestId() {
   return document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.className
@@ -31,15 +32,15 @@ test('opens with dialog semantics, traps focus, escape closes and restores focus
   expect(document.body.style.overflow).toBe('hidden')
 
   // Tab cycles forward through panel content and wraps
-  await userEvent.keyboard('{Tab}')
+  await tab()
   expect(activeTestId()).toBe('second')
-  await userEvent.keyboard('{Tab}')
+  await tab()
   expect(activeTestId()).toBe('done')
-  await userEvent.keyboard('{Tab}')
+  await tab()
   expect(document.activeElement!.className).toContain('ui-dialog-close')
 
   // Shift+Tab wraps backwards from the first focusable
-  await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+  await tab({ shift: true })
   expect(activeTestId()).toBe('done')
 
   await userEvent.keyboard('{Escape}')
@@ -423,4 +424,23 @@ test('a #title slot fills the heading, names the dialog, and a long one truncate
   expect(heading.getBoundingClientRect().right).toBeLessThanOrEqual(
     panel.getBoundingClientRect().right,
   )
+})
+
+test('Escape a control inside already handled (preventDefault) leaves the dialog open', async () => {
+  const open = shallowRef(true)
+  // An editor's suggestion list: it takes Escape for itself, as ProseMirror does.
+  const onKeydown = (e: KeyboardEvent) => e.key === 'Escape' && e.preventDefault()
+  render(() =>
+    h(
+      Dialog as never,
+      { open: open.value, 'onUpdate:open': (v: boolean) => (open.value = v), title: 'Task' },
+      { default: () => h('input', { 'aria-label': 'Comment', onKeydown }) },
+    ),
+  )
+  const field = page.getByLabelText('Comment')
+  await expect.element(field).toBeInTheDocument()
+  ;(field.element() as HTMLInputElement).focus()
+  await userEvent.keyboard('{Escape}')
+  await new Promise((r) => setTimeout(r, 50))
+  expect(open.value).toBe(true)
 })

@@ -246,6 +246,114 @@
     </section>
 
     <section class="demo">
+      <h3>Keep the open folders</h3>
+      <p>
+        <code>v-model:expanded</code> holds the values of the open folders. Save it, and the tree
+        opens the same way next time. <code>expandAll</code> and <code>collapseAll</code> update it
+        too.
+      </p>
+      <div class="tree-demo-sidebar">
+        <Tree
+          v-model:expanded="openFolders"
+          :items="fileTree"
+          aria-label="Files, open folders kept"
+        />
+      </div>
+      <output class="panel-text">
+        {{ openFolders.length ? `Open: ${openFolders.join(', ')}` : 'Every folder is closed' }}
+      </output>
+    </section>
+
+    <section class="demo">
+      <h3>Branch lines</h3>
+      <p>
+        <code>show-lines</code> draws a line from each folder down to its children, at any depth and
+        in a large tree too. <code>show-lines="guides"</code> keeps only the verticals, and
+        <code>show-lines="elbows"</code> only each row's own corner. The lines are the
+        <code>line</code> part: give it <code>--ui-tree-line-color</code> to recolour them, and an
+        <code>initial</code> in <code>motion</code> to draw them in with their rows.
+      </p>
+      <div class="tree-lines-controls">
+        <SelectButton
+          v-model="linesLook"
+          :items="lineLooks"
+          :allow-empty="false"
+          size="sm"
+          aria-label="Line look"
+        />
+        <Switch v-model="linesRowIndent" label="Indent the whole row" />
+        <Button size="sm" variant="outline" @click="linesRun++">Replay</Button>
+      </div>
+      <div class="tree-lines-demo">
+        <div class="tree-demo-sidebar">
+          <Tree
+            v-model="linesPick"
+            v-model:expanded="linesOpen"
+            :items="fileTree"
+            selection-mode="single"
+            :show-lines="linesLook"
+            :indent="linesRowIndent ? 'row' : 'content'"
+            aria-label="Files with branch lines"
+          />
+        </div>
+        <div class="tree-demo-sidebar">
+          <Tree
+            :key="linesRun"
+            v-model:expanded="linesOpen"
+            :items="fileTree"
+            :show-lines="linesLook"
+            :indent="linesRowIndent ? 'row' : 'content'"
+            :ui="{ line: { style: { '--ui-tree-line-color': 'var(--ui-primary)' } } }"
+            :motion="{
+              initial: {
+                label: { opacity: 0, x: -4 },
+                chevron: { opacity: 0 },
+                line: { clipPath: 'inset(0 0 100% 0)' },
+              },
+              stagger: 0.04,
+            }"
+            aria-label="Files with lines that draw in"
+          />
+        </div>
+      </div>
+    </section>
+
+    <section class="demo">
+      <h3>Indent the whole row</h3>
+      <p>
+        With <code>indent="row"</code>, each row starts at its node, so its hover and selection
+        start there too instead of at the tree's edge.
+      </p>
+      <div class="tree-demo-sidebar">
+        <Tree
+          v-model="rowPick"
+          v-model:expanded="linesOpen"
+          :items="fileTree"
+          selection-mode="single"
+          indent="row"
+          aria-label="Files indented by row"
+        />
+      </div>
+    </section>
+
+    <section class="demo">
+      <h3>A tree to read</h3>
+      <p>
+        <code>selection-mode="none"</code> is for a tree people only read, such as an outline or a
+        log. Rows can't be selected, and a click or <Kbd>Enter</Kbd> on a folder opens it.
+      </p>
+      <div class="tree-demo-sidebar">
+        <Tree
+          v-model:expanded="readOpen"
+          :items="fileTree"
+          selection-mode="none"
+          show-lines="guides"
+          aria-label="Files to read"
+        />
+      </div>
+    </section>
+
+    <section class="demo">
       <h3>A large tree: 12,280 rows</h3>
       <p>
         Past 500 visible rows, a tree renders only the rows in view, so this one opens, scrolls and
@@ -282,6 +390,8 @@ import {
   Input,
   removeTreeNode,
   Resizable,
+  SelectButton,
+  Switch,
   Toolbar,
   Tree,
   vTooltip,
@@ -305,6 +415,19 @@ const guardedTree = ref<TreeNode[]>([
   { label: 'todo.txt', value: 'todo.txt' },
 ])
 const treeDropError = ref('')
+const openFolders = ref<(string | number)[]>(['src'])
+const linesOpen = ref<(string | number)[]>(['src', 'src/components', 'src/components/forms'])
+const readOpen = ref<(string | number)[]>(['src', 'src/components'])
+const linesRun = shallowRef(0)
+const lineLooks = [
+  { label: 'Connectors', value: 'connectors' },
+  { label: 'Guides', value: 'guides' },
+  { label: 'Elbows', value: 'elbows' },
+]
+const linesLook = shallowRef<'connectors' | 'guides' | 'elbows'>('connectors')
+const linesRowIndent = shallowRef(false)
+const linesPick = shallowRef<string>()
+const rowPick = shallowRef<string>()
 
 // Structural rule, checked every frame while dragging.
 function canDropHere({ to }: SortableDropDetails) {
@@ -795,7 +918,7 @@ const contextMenuItems = computed(() =>
 )
 function openContextMenu(node: GitTreeNode, event: MouseEvent) {
   contextMenuTarget.value = node
-  contextMenuRef.value?.openAt(event.clientX, event.clientY)
+  contextMenuRef.value?.openAt(event.clientX, event.clientY, event.target as Element)
 }
 </script>
 
@@ -969,5 +1092,18 @@ function openContextMenu(node: GitTreeNode, event: MouseEvent) {
 }
 .vscode-badge[data-status='U'] {
   color: var(--ui-success);
+}
+/* One line per ancestor, under its chevron (0.375rem in, 1rem wide, 1.25rem a level). */
+.tree-lines-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+.tree-lines-demo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-block-start: 0.75rem;
 }
 </style>

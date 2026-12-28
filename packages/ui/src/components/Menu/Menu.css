@@ -76,7 +76,8 @@
   .ui-menu-item:focus-visible {
     outline: none;
   }
-  .ui-menu-item:active:not(:disabled):not([aria-disabled='true']) {
+  /* Not a row with a submenu: the submenu hangs off its edge and would move with it. */
+  .ui-menu-item:active:not(:disabled, [aria-expanded]):not([aria-disabled='true']) {
     transform: scale(0.96);
   }
   .ui-menu-item:disabled,
@@ -108,6 +109,20 @@
     min-inline-size: 0;
     overflow-wrap: anywhere;
   }
+  /* A row's padding, in muted text, so the panel keeps its shape with nothing in it. */
+  .ui-menu-empty {
+    padding: 0.5rem 0.625rem;
+    color: var(--ui-text-muted);
+    font-size: calc(var(--ui-font-size) * 0.875);
+  }
+  .ui-menu-status {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   .ui-menu-item-shortcut {
     margin-inline-start: 1.5rem;
     color: var(--ui-text-muted);
@@ -116,8 +131,10 @@
   }
   .ui-menu-item-chevron {
     flex: none;
-    display: inline-grid;
-    place-items: center;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     margin-inline-start: 0.5rem;
     color: var(--ui-text-muted);
   }
@@ -128,8 +145,10 @@
   /* Keeps the check at the row's end even when a custom #item has no flexible label. */
   .ui-menu-item-check {
     flex: none;
-    display: inline-grid;
-    place-items: center;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     margin-inline-start: auto;
     color: var(--ui-primary);
   }
@@ -187,6 +206,10 @@
       --ui-list-edge var(--ui-duration-exit) var(--ui-ease-out);
   }
   .ui-menu-body[data-resizing] {
+    scrollbar-width: none;
+  }
+  /* Only a list that fits hides its overflow; one that scrolls keeps its scroll fade as it moves. */
+  .ui-menu-body[data-resizing='fit'] {
     overflow-y: hidden;
   }
   .ui-menu-body[data-resizing='fit'],
@@ -204,6 +227,10 @@
   }
 
   /* Pressed, it shrinks; this keeps its full box clickable so a press at the edge still lands. */
+  .ui-menu-item:active {
+    /* What reaches past it below is nothing to scroll to: a list showed a scrollbar on each press. */
+    contain: layout;
+  }
   .ui-menu-item:active::after {
     content: '';
     position: absolute;

@@ -1,13 +1,20 @@
 import type { Component, InjectionKey } from 'vue'
 import type { PanelWidth } from '../../composables/panelWidth'
 import type { Side } from '@floating-ui/dom'
-import type { Align } from '../../composables/useFloatingPosition'
+import type { Align, VirtualElement } from '../../composables/useFloatingPosition'
 import type { UiPartValue } from '../../classes'
 import type { BeforeClose, MenuMotion } from '../../motion/types'
 import type { PopoverCloseReason } from '../../composables/usePopover'
 
 /** @internal How deep a Menu sits: 1 for the top level, 2 for its submenus, and so on. */
 export const menuLevelKey: InjectionKey<number> = Symbol('ui-menu-level')
+/** @internal The element a whole menu opened from, for every level's `select` details. */
+export const menuTriggerKey: InjectionKey<() => HTMLElement | null> = Symbol('ui-menu-trigger')
+/** What `@select` and an item's `onSelect` get beside the item. */
+export interface MenuSelectDetails {
+  /** The element the menu opened from: its trigger, the element a ContextMenu opened for, or a MenuList's row. Anchor a confirm beside it. */
+  trigger: HTMLElement | null
+}
 /** @internal Whether the submenu on this row opened on hover: it leaves focus on the row. */
 export const menuHoverOpenKey: InjectionKey<(row: Element | null | undefined) => boolean> =
   Symbol('ui-menu-hover-open')
@@ -52,8 +59,8 @@ export interface MenuItemData {
   keepOpen?: boolean
   /** Makes the row a checkbox toggle, checked when `true`; Menu doesn't flip it, so update it in `@select`. */
   checked?: boolean
-  /** Per-item handler; the `@select` event fires alongside it. */
-  onSelect?: () => void
+  /** Per-item handler, with the element the menu opened from; the `@select` event fires alongside it. */
+  onSelect?: (details: MenuSelectDetails) => void
   /**
    * Nested rows; the row becomes a submenu trigger that opens on hover intent, click, Enter/Space or
    * ArrowRight (ArrowLeft right to left, where the submenu opens to the left). Nested levels don't support custom item types. In MenuList, the row becomes an inert
@@ -76,8 +83,44 @@ export type TriggerRef = HTMLElement | { el: HTMLElement | null } | null | undef
 export interface MenuProps<T extends MenuItemData = MenuItemData> {
   /** Data-driven rows. Ignored when the default slot renders custom markup instead. */
   items?: ReadonlyArray<MenuEntry<T>>
-  /** External ref for a trigger that can't live in the `#trigger` slot. */
-  triggerEl?: TriggerRef
+  /**
+   * What the menu opens from when it isn't in the `#trigger` slot: an element, a component ref, or
+   * a rect such as a `Range` (anything with `getBoundingClientRect()`).
+   *
+   * A text field makes the menu its suggestion list, for `@`-mentions and `/` commands: an input,
+   * a textarea, an editor's editable element, or an Input or Textarea ref. Focus stays in the
+   * field, ArrowUp, ArrowDown, Enter and Tab pick rows, and the menu opens at the word the caret is
+   * in. Give the menu an `aria-label`. With `trigger`, Menu opens on the word and inserts the pick;
+   * without it (an editor such as Tiptap), you set `open`. Either way the `items` are yours.
+   */
+  triggerEl?: TriggerRef | VirtualElement
+  /**
+   * With a textarea or input as `triggerEl`, the text that starts a word, such as `'@'` or `'/'`. Menu
+   * then opens on that word, reports what's typed after it on `update:query` for you to pass the
+   * `items` that match, and puts the pick in its place the way typing would, so Cmd+Z takes it
+   * back. Escape keeps it closed until the next word.
+   *
+   * A RegExp, for other rules, is tested against the caret's line up to the caret (its last 256
+   * characters) and must match at its end: the match is what a pick replaces, and its first group
+   * is the query. It runs on every key, so avoid nested quantifiers such as `(a+)+`.
+   * `/\[\[([^\]]*)$/` takes wiki links with spaces, `/^\/(\S*)$/` a `/` at a line's start,
+   * `/(\w{2,})$/` any word as you type.
+   *
+   * A function decides by what's around: it gets the text before the caret and returns the
+   * trigger that applies there, or nothing. `(before) => before.includes('\n') ? null : '/'` opens
+   * commands only at the message's start.
+   *
+   * Set `open` yourself, from a shortcut such as Ctrl+Space, and it opens at the word the caret is
+   * in. Several triggers are several Menus on the same `triggerEl`. An editor such as Tiptap finds its
+   * own words: leave this out there.
+   */
+  trigger?: string | RegExp | ((textBeforeCaret: string) => string | RegExp | null | undefined)
+  /**
+   * What a pick puts in place of the word: the typed trigger and all. `@select` runs once it's in,
+   * with the caret at its end: `setSelectionRange` there puts the caret inside a snippet.
+   * @default `${trigger}${item.label} `
+   */
+  insertText?: (item: T) => string
   /** Which side of the trigger the panel opens on. @default 'bottom' */
   side?: MenuSide
   /** How the panel aligns against the trigger along that side. @default 'start' */
@@ -128,15 +171,27 @@ export interface MenuProps<T extends MenuItemData = MenuItemData> {
     panel: UiPartValue
     header: UiPartValue
     footer: UiPartValue
+    /** The scrolling box around the rows, between the header and footer. */
+    body: UiPartValue
     /** Each row. */
     item: UiPartValue
     /** The icon at the start of an item. */
     icon: UiPartValue
+    /** An item's text. */
+    itemLabel: UiPartValue
     /** The chevron at the end of an item that opens a submenu. */
     chevron: UiPartValue
+    /** An item's `shortcut` text. Give it `truncate` and a `max-width` to end a long one in "…". */
+    shortcut: UiPartValue
     /** A group's box, around its label and rows. */
     group: UiPartValue
     /** A group's label. */
     groupLabel: UiPartValue
+    /** The line between items. */
+    separator: UiPartValue
+    /** The check on a checked item. */
+    check: UiPartValue
+    /** The line shown when `items` is empty, such as "No results". */
+    empty: UiPartValue
   }>
 }

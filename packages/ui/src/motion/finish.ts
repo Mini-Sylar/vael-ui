@@ -13,6 +13,8 @@ type Tracked = Element & {
 /** It's about to come in: `start` as it starts moving, `run` once it's in. The latest arming wins. */
 export function armEnter(el: Element, run: () => void, start?: () => void) {
   const tracked = el as Tracked
+  // Armed again before its delay was up (a replay): the first start doesn't run too.
+  clearTimeout(tracked._uiStartTimer)
   tracked._uiEntered = run
   tracked._uiStart = start
   tracked._uiGone = false

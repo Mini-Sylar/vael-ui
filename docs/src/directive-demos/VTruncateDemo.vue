@@ -6,36 +6,24 @@
 
     <div class="figures" :style="{ '--demo-width': `${width}px` }">
       <figure>
-        <ul class="files" aria-label="Files">
-          <li v-for="file in files" :key="file">
-            <span v-truncate.middle class="name">{{ file }}</span>
-          </li>
-        </ul>
+        <Middle />
         <figcaption><code>.middle</code>: the version and the extension stay.</figcaption>
       </figure>
 
       <figure>
-        <ul class="files" aria-label="Files">
-          <li v-for="file in files" :key="file">
-            <span v-truncate class="name">{{ file }}</span>
-          </li>
-        </ul>
+        <End />
         <figcaption>On its own: the end goes, and the files look alike.</figcaption>
       </figure>
 
       <figure>
-        <!-- Tabs scroll rather than squeeze; a cap on each tab is what makes a label truncate. -->
-        <Tabs
-          v-model:active="scope"
-          :items="scopes"
-          :ui="{ item: { style: { maxInlineSize: '8.5rem' } } }"
-          aria-label="Scope"
-          class="tabs"
-        >
-          <template #tab="{ item }">
-            <span v-truncate.marquee class="tab">{{ item }}</span>
-          </template>
-        </Tabs>
+        <Tooltip />
+        <figcaption>
+          <code>.tooltip</code>: point at a task, or Tab to it, to read it whole.
+        </figcaption>
+      </figure>
+
+      <figure>
+        <Marquee />
         <figcaption>
           <code>.marquee</code> on tabs capped at 8.5rem: point at one, focus it or pick it to see
           its end.
@@ -43,10 +31,7 @@
       </figure>
 
       <figure>
-        <Button v-truncate.middle.marquee variant="outline" class="download">
-          <template #leading><PhDownloadSimple /></template>
-          {{ files[0] }}
-        </Button>
+        <OnAButton />
         <figcaption>On a Button the label truncates; the icon stays put.</figcaption>
       </figure>
     </div>
@@ -55,18 +40,14 @@
 
 <script setup lang="ts">
 import { shallowRef } from 'vue'
-import { PhDownloadSimple } from '@phosphor-icons/vue'
-import { Button, Field, Slider, Tabs, vTruncate } from 'vael-ui'
+import { Field, Slider } from 'vael-ui'
+import Middle from './VTruncate/01-Middle.vue'
+import End from './VTruncate/02-End.vue'
+import Tooltip from './VTruncate/03-Tooltip.vue'
+import Marquee from './VTruncate/04-Marquee.vue'
+import OnAButton from './VTruncate/05-OnAButton.vue'
 
 const width = shallowRef(170)
-const files = [
-  'quarterly-report-final-v2.pdf',
-  'quarterly-report-final-v3.pdf',
-  'brand-guidelines-2026-draft.fig',
-  'customer-interviews-march.mp4',
-]
-const scopes = ['Assigned and following', 'Created by me', 'Everything in the workspace']
-const scope = shallowRef(scopes[0]!)
 </script>
 
 <style scoped>
@@ -85,6 +66,7 @@ const scope = shallowRef(scopes[0]!)
 }
 figure {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   inline-size: var(--demo-width);
   max-inline-size: 100%;
@@ -97,29 +79,5 @@ figcaption {
 }
 figcaption code {
   font-size: 0.75rem;
-}
-.files {
-  display: grid;
-  /* A grid track grows to its content unless told otherwise, and then nothing overflows. */
-  grid-template-columns: minmax(0, 1fr);
-  gap: 2px;
-  margin: 0;
-  padding: 0.25rem;
-  list-style: none;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius);
-}
-.files li {
-  padding: 0.375rem 0.5rem;
-  font-size: 0.875rem;
-}
-.name {
-  display: block;
-}
-.tabs {
-  max-inline-size: 100%;
-}
-.download {
-  max-inline-size: 100%;
 }
 </style>

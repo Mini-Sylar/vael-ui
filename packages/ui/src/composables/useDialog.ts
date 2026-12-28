@@ -3,7 +3,15 @@ import type { MaybeRefOrGetter, Ref } from 'vue'
 import { useLayer } from './useLayerStack'
 import { useScrollLock } from './useScrollLock'
 import { useInert } from './useInert'
-import { getFocusable, opener, placeFocus, useDOMTarget, type DOMTarget, type ElRef } from './dom'
+import {
+  getFocusable,
+  opener,
+  placeFocus,
+  TAB_FOCUS,
+  useDOMTarget,
+  type DOMTarget,
+  type ElRef,
+} from './dom'
 import { ssrDocument } from '../ssr'
 import { useCloseGuard } from './useCloseGuard'
 import { useLazyHistoryEntry } from './lazyHistoryEntry'
@@ -45,7 +53,7 @@ export interface UseDialogOptions {
   /** Getter so the underlying prop stays reactive without being invoked by `toValue`. */
   beforeClose?: () => BeforeClose<DialogCloseReason> | undefined
   /** Overrides which element receives focus on open. Return null/undefined to fall back to `[autofocus]`, the content's first control, the first focusable element, then the panel. */
-  initialFocus?: () => HTMLElement | null | undefined
+  initialFocus?: (panel: HTMLElement) => HTMLElement | null | undefined
   /** Gates scroll-lock, inert and the Tab focus-trap. Escape-close, layer stacking and focus on open and close stay active either way. Default true. */
   modal?: MaybeRefOrGetter<boolean>
   /** Pushes a history entry on open so the mobile hardware/gesture back action closes this dialog instead of navigating the underlying page away, popping that entry again on any other close path. Default false — opt in per instance, since it alters the browser's history stack. */
@@ -207,7 +215,7 @@ export function useDialog(open: Ref<boolean>, options: UseDialogOptions) {
     const focusables = getFocusable(panel)
     if (focusables.length === 0) {
       event.preventDefault()
-      panel.focus()
+      panel.focus(TAB_FOCUS)
       return
     }
     const first = focusables[0]
@@ -215,13 +223,13 @@ export function useDialog(open: Ref<boolean>, options: UseDialogOptions) {
 
     if (!inside) {
       event.preventDefault()
-      first.focus()
+      first.focus(TAB_FOCUS)
     } else if (event.shiftKey && (current === first || current === panel)) {
       event.preventDefault()
-      last.focus()
+      last.focus(TAB_FOCUS)
     } else if (!event.shiftKey && current === last) {
       event.preventDefault()
-      first.focus()
+      first.focus(TAB_FOCUS)
     }
   }
 
@@ -266,7 +274,7 @@ export function useDialog(open: Ref<boolean>, options: UseDialogOptions) {
   function initialFocusIn(panel: HTMLElement): HTMLElement {
     const content = [...panel.querySelectorAll<HTMLElement>('[data-ui-focus-first]')]
     return (
-      options.initialFocus?.() ??
+      options.initialFocus?.(panel) ??
       panel.querySelector<HTMLElement>('[autofocus]') ??
       content.map((el) => getFocusable(el)[0]).find(Boolean) ??
       getFocusable(panel)[0] ??

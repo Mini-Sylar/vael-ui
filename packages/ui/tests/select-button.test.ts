@@ -6,6 +6,7 @@ import { render } from 'vitest-browser-vue'
 import SelectButtonFixture from './fixtures/SelectButtonFixture.vue'
 import Field from '../src/components/Field/Field.vue'
 import SelectButton from '../src/components/SelectButton/SelectButton.vue'
+import { clickAndFocus, isWebKit } from './utils/keys'
 
 test('single select via click', async () => {
   const screen = await render(SelectButtonFixture, {})
@@ -23,13 +24,13 @@ test('arrow keys move selection and skip the disabled option, wrapping', async (
   )!
   // Click first so focus and checked state agree (list starts pre-checked by
   // the fixture already, but a real click keeps the premise unambiguous).
-  await userEvent.click(list)
+  await clickAndFocus(list)
 
   await userEvent.keyboard('{ArrowRight}')
   await expect.element(screen.getByTestId('single-value')).toHaveTextContent('grid')
 
-  // "board" is disabled — native roving skips it and wraps back to "list".
-  await userEvent.keyboard('{ArrowRight}')
+  // "board" is disabled: native roving skips it and wraps back to "list". Safari's radios stop at the end.
+  await userEvent.keyboard(isWebKit ? '{ArrowLeft}' : '{ArrowRight}')
   await expect.element(screen.getByTestId('single-value')).toHaveTextContent('list')
 })
 

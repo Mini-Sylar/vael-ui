@@ -21,7 +21,7 @@ import PullToRefresh from '../../src/components/PullToRefresh/PullToRefresh.vue'
 
 withDefaults(
   defineProps<{
-    onRefresh: () => Promise<void> | void
+    onRefresh: () => boolean | void | Promise<boolean | void>
     threshold?: number
     maxPull?: number
     customIndicator?: boolean

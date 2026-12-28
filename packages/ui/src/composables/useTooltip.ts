@@ -1,8 +1,8 @@
 import { onScopeDispose, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import type { Side } from '@floating-ui/dom'
-import { useFloatingPosition } from './useFloatingPosition'
-import type { Align } from './useFloatingPosition'
+import { isVirtualElement, useFloatingPosition } from './useFloatingPosition'
+import type { Align, VirtualElement } from './useFloatingPosition'
 import type { ElRef } from './dom'
 import { useCloseGuard } from './useCloseGuard'
 import type { BeforeClose } from '../motion/types'
@@ -71,8 +71,16 @@ export function __resetTooltipWarmth() {
   visiblePeers.clear()
 }
 
+// The element under the pointer and focus; a rect only places it.
+function nodeOf(options: UseTooltipOptions): HTMLElement | null {
+  const el = options.triggerEl.value
+  return el && !isVirtualElement(el) ? el : null
+}
+
 export interface UseTooltipOptions {
-  triggerEl: ElRef<HTMLElement | null>
+  /** What it points at: an element, or a rect to open at (a `Range` on a word). A rect has no
+   * hover or focus of its own, so you open it. */
+  triggerEl: ElRef<HTMLElement | VirtualElement | null>
   positionerEl: ElRef<HTMLElement | null>
   side?: MaybeRefOrGetter<Side>
   align?: MaybeRefOrGetter<Align>
@@ -80,6 +88,8 @@ export interface UseTooltipOptions {
   alignOffset?: MaybeRefOrGetter<number>
   /** Tracks a mouse or pen along the trigger while open, in place of `align` and `alignOffset`. */
   follow?: MaybeRefOrGetter<boolean>
+  /** Held by the keyboard on a trigger without focus: it stays while the trigger scrolls, as with focus. */
+  held?: () => boolean
   /** Delay before a cold open, ms. Warm opens are always instant. */
   openDelay?: MaybeRefOrGetter<number>
   /** Grace period after the pointer leaves, ms — long enough to travel onto the tooltip. */
@@ -544,7 +554,7 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
   let rtl: boolean | undefined
   function measureFollow() {
     followFrame = 0
-    const el = options.triggerEl.value
+    const el = nodeOf(options)
     if (!el || !pointer || !following()) return
     const box = el.getBoundingClientRect()
     const placed = positionerStyle.value.visibility === 'visible'
@@ -622,9 +632,9 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
     followOffset.value = 0
     // Touch owns its own trigger (long-press, below) - WebKit can mark a tapped button's resulting focus as `:focus-visible`, which would otherwise open the tooltip on every plain tap.
     if (lastPointerWasTouch) return
-    const trigger = options.triggerEl.value
-    // Only :focus-visible (mouse clicks would fight click-dismiss).
-    if (!trigger?.matches(':focus-visible')) return
+    const trigger = nodeOf(options)
+    // Only :focus-visible (mouse clicks would fight click-dismiss), on it or the control it's in.
+    if (!trigger?.closest(':focus-visible')) return
     clearTimers()
     if (isClosing.value) {
       cancelClose()
@@ -662,8 +672,7 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
   // A tap outside hides a long-press tip.
   function onOutsidePress(event: PointerEvent) {
     const target = event.target as Node | null
-    if (options.triggerEl.value?.contains(target) || options.positionerEl.value?.contains(target))
-      return
+    if (nodeOf(options)?.contains(target) || options.positionerEl.value?.contains(target)) return
     clearTimers()
     requestClose('pointer', event)
   }
@@ -693,7 +702,7 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
     hold = current
   }
   const triggerListeners = listenOn(
-    () => options.triggerEl.value,
+    () => nodeOf(options),
     [
       ['pointerdown', touchDown],
       [
@@ -770,7 +779,7 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
     if (open.value && !isClosing.value) return
     event.preventDefault()
     // The pointer still on the trigger (or its icon) mustn't reopen it until it leaves.
-    if (options.triggerEl.value?.matches(':hover')) suppressed = true
+    if (nodeOf(options)?.matches(':hover')) suppressed = true
   }
   // Bound only while open.
   const listenEscape = (on: boolean) =>
@@ -781,10 +790,29 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
     )
   if (open.value) listenEscape(true)
 
+  // Scrolling moves the trigger out from under a still pointer with no pointer event, so a
+  // hovered tooltip closes on a scroll of the page or of a box holding its trigger. Not one
+  // opened by focus: focusing scrolls the trigger into view, and it stays focused.
+  function onScroll(event: Event) {
+    const trigger = nodeOf(options)
+    const box = event.target
+    if (!trigger || !(box instanceof Node) || !box.contains(trigger)) return
+    if (trigger.matches(':focus-visible') || options.held?.()) return
+    clearTimers()
+    requestClose('pointer', event)
+  }
+  const listenScroll = (on: boolean) =>
+    window[on ? 'addEventListener' : 'removeEventListener']('scroll', onScroll, {
+      capture: true,
+      passive: true,
+    } as AddEventListenerOptions)
+  if (open.value) listenScroll(true)
+
   watch(
     open,
     (value) => {
       listenEscape(value)
+      listenScroll(value)
       if (value) {
         warmth.visible++
         visiblePeers.add(peer)
@@ -804,6 +832,7 @@ export function useTooltipCore(open: Ref<boolean>, options: UseTooltipOptions) {
     clearTravelSchedule()
     stopFollow()
     listenEscape(false)
+    listenScroll(false)
     touchTip(false)
     visiblePeers.delete(peer)
     if (open.value) {
@@ -867,7 +896,8 @@ export function accessibleName(el: HTMLElement): string {
 /** Whether the tooltip's text only repeats the trigger's name, so describing it would read it twice. */
 export function repeatsName(el: HTMLElement, panel: HTMLElement | null | undefined): boolean {
   const hint = squash(panel?.textContent)
-  return !!hint && hint === accessibleName(el)
+  // Part of the name (a row's cut title) is read already: describing it would read it twice.
+  return !!hint && accessibleName(el).includes(hint)
 }
 
 /** Headless tooltip behavior bound to a trigger element. `Tooltip.vue` is a thin skin over this. */
@@ -876,7 +906,7 @@ export function useTooltip(open: Ref<boolean>, options: UseTooltipOptions) {
   if (typeof window === 'undefined') return { ...core, replay: (_event: Event) => {} }
 
   const own = listenOn(
-    () => options.triggerEl.value,
+    () => nodeOf(options),
     [
       ['pointerenter', core.pointerEnter],
       ['pointerleave', core.pointerLeave],

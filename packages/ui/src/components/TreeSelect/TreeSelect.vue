@@ -1,7 +1,8 @@
 <template>
   <!-- The clear button sits beside the combobox, not in it; a press on the frame focuses the combobox. -->
   <div
-    ref="triggerEl"
+    v-if="!outside.is()"
+    ref="frameEl"
     :data-ui-frame="props.size"
     :class="triggerPart.class"
     :style="[triggerPart.style, attrs.style as never]"
@@ -21,7 +22,8 @@
     /></span>
     <div
       ref="controlEl"
-      class="ui-select-control"
+      :class="uiParts.control.class"
+      :style="uiParts.control.style"
       role="combobox"
       :id="fieldControl.id"
       v-bind="triggerAttrs"
@@ -41,11 +43,20 @@
       <span :class="uiParts.value.class" :style="uiParts.value.style">
         <slot name="value" :selected="selectedNodes as T[]">
           <!-- The placeholder is the same text element, so the first choice crossfades in too. -->
-          <LazyAnimatedText
+          <component
+            :is="valueAnimated"
+            v-if="valueAnimated"
             :class="isEmpty && 'ui-select-placeholder'"
-            :value="isEmpty ? (placeholder ?? '') : displayLabel"
-            :motion="!!props.motion && valueSwap()"
+            :value="valueShown"
+            :motion="valueMotion()"
           />
+          <span
+            v-else
+            class="ui-animated-text"
+            :class="isEmpty && 'ui-select-placeholder'"
+            :data-motion="valueMotion() ? undefined : 'off'"
+            ><span class="ui-animated-text-value">{{ valueShown }}</span></span
+          >
         </slot>
       </span>
     </div>
@@ -131,7 +142,7 @@
             ref="treeRef"
             v-memo="[
               labelledBy,
-              attrs['aria-label'],
+              treeLabel(),
               model,
               query,
               nodeModel,
@@ -144,6 +155,8 @@
               !!props.motion,
               expandOnRowClick,
               stickyScroll,
+              showLines,
+              indent,
               scrollFade,
               treeUi,
               $slots.node,
@@ -152,7 +165,7 @@
             ]"
             :id="treeId"
             :aria-labelledby="labelledBy"
-            :aria-label="labelledBy ? undefined : (attrs['aria-label'] as string | undefined)"
+            :aria-label="treeLabel()"
             v-model="model"
             v-model:query="query"
             v-model:node="nodeModel"
@@ -165,13 +178,15 @@
             :motion="!!props.motion"
             :expand-on-row-click="expandOnRowClick"
             :sticky-scroll="stickyScroll"
+            :show-lines="showLines"
+            :indent="indent"
             :scroll-fade="scrollFade"
             :ui="treeUi"
             @change="(value) => emit('change', value)"
             @select="onTreeSelect"
             @expand-change="onExpandChange"
           >
-            <template #node="slotProps">
+            <template v-if="$slots.node" #node="slotProps">
               <slot name="node" v-bind="slotProps" />
             </template>
             <template #label="slotProps">
@@ -230,7 +245,7 @@ export type TreeSelectNode = TreeNode
 
 export type TreeSelectSide = Side
 export type TreeSelectAlign = Align
-export type TreeSelectSelectionMode = TreeSelectionMode
+export type TreeSelectSelectionMode = Exclude<TreeSelectionMode, 'none'>
 </script>
 
 <script setup lang="ts" generic="T extends TreeSelectNode = TreeSelectNode">
@@ -243,7 +258,13 @@ import { withProviderDefaults } from '../../config'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
 import '../shared/clear-transition.css'
-import { measureClearSpace, resetLeaveStyles, startClearLeave } from '../../composables/dom'
+import {
+  measureClearSpace,
+  outsideTrigger,
+  resetLeaveStyles,
+  startClearLeave,
+} from '../../composables/dom'
+import type { TriggerRef } from '../Menu/menuTypes'
 import '../shared/select-panel.css'
 import '../shared/select-value.css'
 import {
@@ -271,13 +292,13 @@ import type { UiPartValue } from '../../classes'
 import { themeScopeKey, useThemedUi } from '../../theme'
 import { useOwnerScope, useRootScope } from '../../composables/ownerScope'
 import Tree, { findTreeNode } from '../Tree/Tree.vue'
-import LazyAnimatedText from '../internal/LazyAnimatedText.vue'
+import { useLazyAnimatedText } from '../internal/LazyAnimatedText.vue'
 import RequiredInput from '../internal/RequiredInput.vue'
 
 defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
-const focusEvents = useFocusEvents(attrs, () => triggerEl.value)
+const focusEvents = useFocusEvents(attrs, () => frameEl.value)
 // id, aria-* and data-* name and identify the combobox, so they go on the
 // trigger; the panel keeps the rest (class, style, listeners) as before.
 const isTriggerAttr = (key: string) =>
@@ -304,6 +325,13 @@ const rawProps = withDefaults(
       items: readonly T[]
       /** Text shown in the trigger while nothing is selected. */
       placeholder?: string
+      /**
+       * Your own button, when the picker isn't drawn where it's used: an element, or a component
+       * ref. TreeSelect then renders only its panel, so one can serve every row of a list. Toggle
+       * `open` from the button, and give it `aria-haspopup="tree"` and `aria-expanded`. Focus
+       * moves into the panel, and back to the button as it closes.
+       */
+      triggerEl?: TriggerRef
       /**
        * `'single'`: a click replaces the selection and closes the panel. `'multiple'`: a click toggles that node only. `'checkbox'`: checkboxes with cascading parent/child toggles.
        * @default 'single'
@@ -344,6 +372,20 @@ const rawProps = withDefaults(
        * @default false
        */
       stickyScroll?: boolean
+      /**
+       * Draws lines from each folder to its children. `true` or `'connectors'` joins them with
+       * ├ and └; `'guides'` keeps only the verticals, as an editor's indent guides; `'elbows'`
+       * gives each row its own └ with nothing joining them.
+       * Style them with the `line` part.
+       * @default false
+       */
+      showLines?: boolean | 'connectors' | 'guides' | 'elbows'
+      /**
+       * What each level indents. `'content'` keeps rows full width; `'row'` indents the whole row,
+       * so its hover and selection start at the node.
+       * @default 'content'
+       */
+      indent?: 'content' | 'row'
       /**
        * Fades the panel's top and bottom edges while there are more rows past them. With
        * `stickyScroll`, only the bottom fades, so pinned rows stay solid.
@@ -400,6 +442,8 @@ const rawProps = withDefaults(
         filter: UiPartValue
         list: UiPartValue
         node: UiPartValue
+        /** With `showLines`, the lines, as Tree's `line` part. */
+        line: UiPartValue
         empty: UiPartValue
         footer: UiPartValue
         /** Wraps the `#start` slot, before the value. */
@@ -410,6 +454,8 @@ const rawProps = withDefaults(
         clear: UiPartValue
         /** The chevron at the end of the trigger. */
         chevron: UiPartValue
+        /** The combobox between `start` and `end`, which holds the value and grows to fill. */
+        control: UiPartValue
       }>
     } & {
       /** Selected value, or an array of values outside `'single'` mode. @default null */
@@ -441,6 +487,8 @@ const rawProps = withDefaults(
     emptyText: undefined,
     expandOnRowClick: false,
     stickyScroll: false,
+    showLines: false,
+    indent: 'content',
     scrollFade: true,
     name: undefined,
     side: 'bottom',
@@ -570,8 +618,11 @@ function onTreeSelect(node: T) {
   if (props.selectionMode === 'single') close()
 }
 
-const triggerEl = useTemplateRef<HTMLElement>('triggerEl')
-useFormReset(model, () => triggerEl.value)
+const frameEl = useTemplateRef<HTMLElement>('frameEl')
+// `triggerEl`: your own button opens it, so TreeSelect draws no trigger.
+const outside = outsideTrigger(() => rawProps.triggerEl, 'TreeSelect')
+const trigger = computed(() => (outside.is() ? outside.el() : frameEl.value))
+useFormReset(model, () => frameEl.value ?? trigger.value)
 const controlEl = useTemplateRef<HTMLElement>('controlEl')
 function focusControl() {
   controlEl.value?.focus()
@@ -586,7 +637,7 @@ const panelTransition = useSelectPanelMotion({
   motion: () => props.motion,
   positioner: () => positionerEl.value,
   panel: () => panelEl.value,
-  trigger: () => triggerEl.value,
+  trigger: () => trigger.value,
   placed: () => positionerStyle.value.visibility === 'visible',
   later: panelSetup,
 })
@@ -611,7 +662,7 @@ useOwnerScope(
   () => panelEl.value,
   '.ui-select-header,.ui-select-filter,.ui-select-search-icon,.ui-select-body,.ui-select-empty,.ui-select-group,.ui-select-group-label,.ui-select-option,.ui-select-footer',
 )
-useRootScope(() => triggerEl.value)
+useRootScope(() => frameEl.value)
 
 const {
   positionerStyle,
@@ -623,7 +674,8 @@ const {
   cancelClose,
   layerIndex,
 } = usePopover(open, {
-  triggerEl,
+  triggerEl: trigger,
+  tabIntoPanel: outside.is,
   positionerEl,
   side: () => props.side,
   align: () => props.align,
@@ -648,11 +700,17 @@ const panelMounted = computed(() => (everShown ||= open.value || props.forceMoun
 const treeId = useId()
 
 const messages = useMessages({ treeSelect: treeSelectMessages })
+// The trigger's text, plain until it first changes, then crossfading.
+const valueMotion = () => !!props.motion && valueSwap()
+const { shown: valueShown, loaded: valueAnimated } = useLazyAnimatedText(
+  () => (isEmpty.value ? (props.placeholder ?? '') : displayLabel.value),
+  valueMotion,
+)
 const searchText = computed(() => props.filterPlaceholder ?? messages.value.treeSelect.search)
 const emptyLabel = computed(() => props.emptyText ?? messages.value.treeSelect.empty)
 const fieldControl = useFieldControl({
   filled: () => !isEmpty.value,
-  frame: { el: () => triggerEl.value, size: () => props.size },
+  frame: { el: () => frameEl.value, size: () => props.size },
 })
 const isInvalid = computed(() => props.invalid || fieldControl.invalid())
 const isDisabled = computed(() => props.disabled || fieldControl.disabled())
@@ -660,6 +718,11 @@ const isDisabled = computed(() => props.disabled || fieldControl.disabled())
 const labelledBy = computed(
   () => (attrs['aria-labelledby'] as string | undefined) ?? fieldControl.labelledBy(),
 )
+// Without one, it takes the name of the button outside that opened it.
+const treeLabel = () =>
+  labelledBy.value
+    ? undefined
+    : ((attrs['aria-label'] as string | undefined) ?? (open.value ? outside.name() : undefined))
 
 function openTree() {
   if (isDisabled.value) return
@@ -678,24 +741,27 @@ function onTriggerKeydown(event: KeyboardEvent) {
   }
 }
 
+function focusTree() {
+  const tree = treeRef.value
+  const selected = selectedNodes.value[0]
+  if (props.filterable) {
+    // Focus stays in the filter; the selected row is still opened and scrolled to.
+    if (selected) tree?.focusNode(selected.value, { focus: false })
+    else tree?.initRoving()
+    tree?.filterInputRef?.inputEl?.focus()
+  } else if (selected) tree?.focusNode(selected.value)
+  else tree?.focusFirstRow()
+}
 // Gate on visibility:hidden resolution; Tree owns mechanics, TreeSelect owns policy (steal focus on open).
 watch(
   () => open.value && positionerStyle.value.visibility === 'visible',
   (ready) => {
     if (!ready) return
-    nextTick(() => {
-      const tree = treeRef.value
-      const selected = selectedNodes.value[0]
-      if (props.filterable) {
-        // Focus stays in the filter; the selected row is still opened and scrolled to.
-        if (selected) tree?.focusNode(selected.value, { focus: false })
-        else tree?.initRoving()
-        tree?.filterInputRef?.inputEl?.focus()
-      } else if (selected) tree?.focusNode(selected.value)
-      else tree?.focusFirstRow()
-    })
+    nextTick(focusTree)
   },
 )
+// Moved to another button without closing: it starts over, for that button's value.
+panelSetup.add(() => watch(trigger, () => open.value && outside.is() && nextTick(focusTree)))
 // Only steal focus back to trigger if it was inside panel when closed (don't override outside click/Tab).
 if (open.value || props.forceMount) panelSetup.start()
 function onTriggerFocusin(event: FocusEvent) {
@@ -736,6 +802,7 @@ const uiParts = computed(() => {
     end: resolveUiPart(cx, ui?.end, 'ui-select-end', 'ui-tree-select-end'),
     clear: resolveUiPart(cx, ui?.clear, 'ui-select-clear'),
     chevron: resolveUiPart(cx, ui?.chevron, 'ui-select-chevron'),
+    control: resolveUiPart(cx, ui?.control, 'ui-select-control'),
     positioner: resolveUiPart(
       cx,
       ui?.positioner,
@@ -757,6 +824,7 @@ const treeUi = computed(() => ({
   filter: withLegacyClass('ui-tree-select-filter', themedUi()?.filter),
   list: withLegacyClass('ui-tree-select-list', themedUi()?.list),
   empty: withLegacyClass('ui-tree-select-empty', themedUi()?.empty),
+  line: themedUi()?.line,
   // Static passenger classes only; Tree's own classes stay single source of truth.
   chevron: 'ui-tree-select-chevron',
   label: 'ui-tree-select-label',
@@ -770,9 +838,9 @@ const resolvedAlign = computed<TreeSelectAlign>(() => {
 
 defineExpose({
   /** Root element: the trigger frame. */
-  el: triggerEl,
-  /** Trigger element: the frame around the combobox and its clear button. Focusing it focuses the combobox. */
-  triggerEl,
+  el: frameEl,
+  /** Trigger element: the frame around the combobox and its clear button, or your `triggerEl`. Focusing the frame focuses the combobox. */
+  triggerEl: trigger,
   /** Panel element (null while closed). */
   panelEl,
   /** Positioning wrapper around the panel (null while closed). */

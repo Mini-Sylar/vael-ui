@@ -260,6 +260,7 @@ const field = useFieldControl({ frame: { el: () => box.value, size: () => "md" }
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { Button, Collapsible, Message } from 'vael-ui'
@@ -270,6 +271,7 @@ import { useBreadcrumbSchema } from '../../composables/useBreadcrumbSchema'
 
 const { t } = useI18n()
 useHead({ title: () => t('stylingLayers.title') })
+usePageDescription(() => t('stylingLayers.intro', { layer: '@layer ui-components' }))
 
 useBreadcrumbSchema(() => [
   { name: 'Home', url: 'https://vael-ui.dev/' },
@@ -402,7 +404,7 @@ const motionRows = computed<TokenRow[]>(() => [
   },
   {
     name: '--ui-ease-press-release',
-    value: 'linear(…)',
+    value: 'cubic-bezier(0.27, 0.41, 0.06, 1.15)',
     description: t('stylingLayers.rows.easePressRelease'),
   },
   {

@@ -19,7 +19,7 @@
       :style="[{ '--ui-swipe-reveal-progress': leadingProgress }, uiParts.actions.style]"
       data-side="leading"
       :data-shut="leadingProgress === 0 || undefined"
-      @focusin="onActionsFocus('leading')"
+      @focusin="onActionsFocus($event, 'leading')"
     >
       <slot
         name="leading-actions"
@@ -44,7 +44,7 @@
       :style="[{ '--ui-swipe-reveal-progress': trailingProgress }, uiParts.actions.style]"
       data-side="trailing"
       :data-shut="trailingProgress === 0 || undefined"
-      @focusin="onActionsFocus('trailing')"
+      @focusin="onActionsFocus($event, 'trailing')"
     >
       <slot
         name="trailing-actions"
@@ -85,7 +85,7 @@ import { useThemedUi } from '../../theme'
 import { useStateMotion } from '../../motion/useStateMotion'
 import { motionSettingsKey, useMotionStyle } from '../../motion/context'
 import { useSpringValue } from '../../motion/useSpringValue'
-import { isRtl, prefersReducedMotion } from '../../composables/dom'
+import { getFocusable, isRtl } from '../../composables/dom'
 import type { Spring, SwipeToRevealMotion } from '../../motion/types'
 import { DEFAULT_SPRING, springOf } from '../../motion/springNames'
 
@@ -202,7 +202,10 @@ const parts = useStateMotion({
 // Tabbing into a closed row's actions reveals them, so the focused button is
 // visible; tabbing out of the row closes what focus opened.
 let openedByFocus = false
-function onActionsFocus(side: SwipeRevealSide) {
+let focusedBefore: HTMLElement | null = null
+function onActionsFocus(event: FocusEvent, side: SwipeRevealSide) {
+  const from = event.relatedTarget as HTMLElement | null
+  if (contentEl.value?.contains(from)) focusedBefore = from
   if (openSide.value === side) return
   openedByFocus = true
   reveal(side)
@@ -220,6 +223,10 @@ function onKeydown(event: KeyboardEvent) {
   event.preventDefault()
   event.stopPropagation()
   openedByFocus = false
+  // Focus on an action would be left on something you can't see.
+  if (!contentEl.value?.contains(event.target as Node)) {
+    ;(focusedBefore ?? getFocusable(contentEl.value!)[0])?.focus()
+  }
   close()
 }
 // Like a native list row, a press anywhere else, another row included, closes an open row.
@@ -270,12 +277,9 @@ const {
   ),
   epsilon: 0.1,
 })
-watch(
-  offset,
-  (next) =>
-    isDragging.value || !props.motion || prefersReducedMotion() ? jump(next) : glide(next),
-  { flush: 'sync' },
-)
+watch(offset, (next) => (isDragging.value || !props.motion ? jump(next) : glide(next)), {
+  flush: 'sync',
+})
 
 // 0 → 1: how far each edge is revealed on screen. Exposed for consumer-driven effects; also
 // drives the opt-in `revealScale` grow-in.

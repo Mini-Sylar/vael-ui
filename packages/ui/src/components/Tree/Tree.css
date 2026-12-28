@@ -22,7 +22,7 @@
     flex: 1 1 auto;
     min-block-size: 0;
     min-inline-size: 0;
-    /* Per-level sticky offset (depth * this) — row height + its trailing gap. */
+    /* `--ui-tree-row-height` is a row's height with its gap: stuck rows stack by it, and a first child's line reaches up by half. */
     --ui-tree-row-height: 2.0625rem;
   }
   .ui-tree-filter {
@@ -59,6 +59,10 @@
     --fade-top-end: 0% !important;
   }
   .ui-tree-list[data-resizing] {
+    scrollbar-width: none;
+  }
+  /* Only a list that fits hides its overflow; one that scrolls keeps its scroll fade as it moves. */
+  .ui-tree-list[data-resizing='fit'] {
     overflow-y: hidden;
   }
   .ui-tree-list[data-resizing='fit'],
@@ -95,6 +99,13 @@
     gap: 0.0625rem;
     min-inline-size: 0;
   }
+  /* Safari only: the rows keep one layer, or their text moves half a pixel whenever the highlight
+     under them starts or stops. */
+  @supports (font: -apple-system-body) {
+    .ui-tree-list > .ui-tree-rows {
+      will-change: opacity;
+    }
+  }
   /* Only the root wrapper, not nested per-folder children blocks (same
      class) — those must stay flush with their row for the sticky depth math. */
   .ui-tree-list > .ui-tree-rows {
@@ -106,7 +117,8 @@
     gap: 0.375rem;
     inline-size: 100%;
     min-inline-size: 0;
-    padding-inline-start: calc(0.375rem + var(--ui-tree-depth, 0) * 1.25rem);
+    /* `--ui-tree-indent` is the step each level moves in. */
+    padding-inline-start: calc(0.375rem + var(--ui-tree-depth, 0) * var(--ui-tree-indent, 1.25rem));
     padding-inline-end: 0.625rem;
     padding-block: 0.375rem;
     border-radius: calc(var(--ui-radius) - 4px);
@@ -116,13 +128,6 @@
     text-align: start;
     cursor: pointer;
     user-select: none;
-  }
-  /* Static, not set from JS — the browser reads touch-action at the moment
-     of contact, before any handler runs, so setting it reactively is
-     always too late. useSortable's touchDragDelay drives scrolling by hand
-     instead once a hold loses to an early move. */
-  .ui-tree[data-reorderable] .ui-tree-row {
-    touch-action: none;
   }
   /* Hover and focus backgrounds are the sliding .ui-indicator; a stuck row covers it, so it paints its own. */
   .ui-tree-list {
@@ -158,6 +163,21 @@
   .ui-tree-row--sticky:is([data-stuck], [data-tree-pinned]) {
     z-index: calc(6 - var(--ui-tree-depth, 0));
     background: var(--ui-surface);
+  }
+  /* indent="row": the row starts at its node, so its hover and selection do too. */
+  .ui-tree-root[data-indent='row'] .ui-tree-row {
+    --tree-row-shift: calc(var(--ui-tree-depth, 0) * var(--ui-tree-indent, 1.25rem));
+    inline-size: calc(100% - var(--tree-row-shift));
+    margin-inline-start: var(--tree-row-shift);
+    padding-inline-start: 0.375rem;
+  }
+  /* A stuck row fills its indent too, so rows passing under it don't show there. */
+  .ui-tree-root[data-indent='row'] .ui-tree-row--sticky:is([data-stuck], [data-tree-pinned]) {
+    box-shadow: calc(-1 * var(--tree-row-shift)) 0 var(--ui-surface);
+  }
+  .ui-tree-root[data-indent='row']
+    .ui-tree-row--sticky:is([data-stuck], [data-tree-pinned]):dir(rtl) {
+    box-shadow: var(--tree-row-shift) 0 var(--ui-surface);
   }
   /* Quiet permanent tint for current value. */
   .ui-tree-row--selected {
@@ -200,6 +220,10 @@
   .ui-tree-root[data-motion='off'] .ui-tree-row-highlight {
     animation: none;
   }
+  /* `selectionMode="none"`: a leaf has nothing to press. */
+  .ui-tree-row[role]:not([aria-selected], [aria-checked], [aria-expanded]) {
+    cursor: default;
+  }
   .ui-tree-row--disabled {
     opacity: 0.5;
     cursor: not-allowed;
@@ -207,8 +231,10 @@
   .ui-tree-chevron,
   .ui-tree-chevron-spacer {
     flex: none;
-    display: inline-grid;
-    place-items: center;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     inline-size: 1rem;
     block-size: 1rem;
   }
@@ -334,21 +360,16 @@
     cursor: grabbing;
   }
 
-  /* Lifted out of the tree: dimmed and shadowed so the row you're holding
-     reads as separate from the rows it's passing over. */
-  /* Lifted out into the floating preview, so what's left is the HOLE, not a
-     faded copy of the row. It still occupies its slot — that gap is what the
-     other rows spring around, and it's what shows you where the item will
-     land. Kept fully invisible rather than dimmed: a ghost at any opacity
-     sits in the same space the shifting rows pass through, and the two read
-     as overlapping text. */
-  .ui-tree-row[data-dragging] {
+  /* A pointer drag carries a floating copy: the row it left is the hole the other rows spring
+     around, hidden rather than dimmed so it never reads as overlapping text. */
+  .ui-tree-row[data-sortable-source] {
     opacity: 0;
   }
 
-  /* The thing you're actually carrying. Fully opaque and elevated so it never
-     blends into the rows it passes over. */
-  [data-sortable-preview].ui-tree-row {
+  /* The thing you're carrying: the floating copy, or the row itself when it's lifted with a key
+     or with preview-mode="element". Opaque and raised over the rows it passes. */
+  [data-sortable-preview].ui-tree-row,
+  .ui-tree-row[data-dragging]:not([data-sortable-source]) {
     z-index: var(--ui-z-drag, 45);
     opacity: 1;
     background: var(--ui-surface);
@@ -357,6 +378,10 @@
     outline: 1px solid var(--ui-border);
     scale: 1.02;
     cursor: grabbing;
+  }
+  /* In the list, it needs a position for its z-index; the floating copy has its own. */
+  .ui-tree-row[data-dragging]:not([data-sortable-source], [data-sortable-preview]) {
+    position: relative;
   }
 
   /* Dropping INTO a folder shifts no rows (there's no gap to open), so the
@@ -389,6 +414,143 @@
     background: var(--ui-primary);
   }
 
+  /* showLines. Nested, a row draws its elbow, and a first child reaches up to its parent's
+     chevron; a row with a sibling below has a run on its branch, past its open rows to that
+     sibling. A fold clips and fades the rows it holds, so the runs that pass it stay whole. A flat
+     (large) tree has no fold: each row draws every line through it, over the gap above it. Nothing
+     is drawn twice, so a see-through colour stays even. */
+  .ui-tree-root[data-lines] .ui-tree-row {
+    position: relative;
+  }
+  /* `--ui-tree-line-color` recolours the lines. */
+  /* `--ui-tree-line-width` sets the lines' thickness. */
+  /* `--ui-tree-line-radius` rounds the last child's corner. */
+  /* `--ui-tree-line-start` is where a top-level row's chevron centre sits, for rows laid out your own way. */
+  /* `--ui-tree-line-reach` is how far each arm runs into its row, for rows laid out your own way. */
+  .ui-tree-line,
+  .ui-tree-line-run {
+    /* On a whole pixel, so a mirrored box and a plain one round it alike. */
+    --tree-line-x: calc(
+      var(--ui-tree-line-start, 0.875rem) + (var(--ui-tree-depth, 0) - 1) *
+        var(--ui-tree-indent, 1.25rem)
+    );
+    position: absolute;
+    pointer-events: none;
+  }
+  .ui-tree-line-run {
+    inset-block: 0 -0.0625rem;
+    inset-inline-start: var(--tree-line-x);
+    inline-size: var(--ui-tree-line-width, 1px);
+    background: var(--ui-tree-line-color, var(--ui-border-strong));
+  }
+  .ui-tree-line {
+    --tree-line-above: 0px;
+    --tree-line-below: 0px;
+    /* The row's middle, from the line box's top. */
+    --tree-line-mid: calc(
+      var(--tree-line-above) + (100% - var(--tree-line-above) - var(--tree-line-below)) / 2
+    );
+    inset: calc(-1 * var(--tree-line-above)) 0 calc(-1 * var(--tree-line-below));
+    /* Back to the list's edge when the row is indented from outside, so the lines stay put. */
+    inset-inline-start: calc(-1 * var(--tree-row-shift, 0px));
+    background-repeat: no-repeat;
+  }
+  /* Up through the gap and the parent row's lower half, to under its chevron. */
+  .ui-tree-line[data-first]:not([data-flat]) {
+    --tree-line-above: calc((var(--ui-tree-row-height, 2.0625rem) + 0.0625rem) / 2 - 0.625rem);
+  }
+  .ui-tree-line[data-flat]:not([data-first]) {
+    --tree-line-above: 0.0625rem;
+  }
+  .ui-tree-line[data-flat][data-open] {
+    --tree-line-below: 0.0625rem;
+  }
+  .ui-tree-line:dir(rtl) {
+    scale: -1 1;
+  }
+  .ui-tree-line[data-elbow]::before,
+  .ui-tree-line[data-elbow='mid']::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: var(--tree-line-x);
+    inline-size: var(--ui-tree-line-reach, calc(var(--ui-tree-indent, 1.25rem) - 0.625rem));
+    border-color: var(--ui-tree-line-color, var(--ui-border-strong));
+    border-style: solid;
+    border-width: 0;
+  }
+  /* A leaf has no chevron to stop at: its arm runs into the empty slot. */
+  .ui-tree-line[data-leaf][data-elbow='mid']::after,
+  .ui-tree-line[data-leaf][data-elbow='last']::before {
+    inline-size: calc(
+      var(--ui-tree-line-reach, calc(var(--ui-tree-indent, 1.25rem) - 0.625rem)) + 0.75rem
+    );
+  }
+  /* A sibling below: down to the row's middle, where the run takes over (flat: on through). */
+  .ui-tree-line[data-elbow='mid']::before {
+    inline-size: 0;
+    block-size: var(--tree-line-above);
+    border-left-width: var(--ui-tree-line-width, 1px);
+  }
+  .ui-tree-line[data-elbow='mid'][data-flat]::before {
+    block-size: 100%;
+  }
+  /* From the far side of the line down, so the two never overlap. */
+  .ui-tree-line[data-elbow='mid']::after {
+    top: calc(var(--tree-line-mid) - var(--ui-tree-line-width, 1px) / 2);
+    left: calc(var(--tree-line-x) + var(--ui-tree-line-width, 1px));
+    border-top-width: var(--ui-tree-line-width, 1px);
+  }
+  /* The last: down and round into the row. */
+  .ui-tree-line[data-elbow='last']::before {
+    block-size: calc(var(--tree-line-mid) + var(--ui-tree-line-width, 1px) / 2);
+    border-left-width: var(--ui-tree-line-width, 1px);
+    border-bottom-width: var(--ui-tree-line-width, 1px);
+    border-bottom-left-radius: var(--ui-tree-line-radius, 0.375rem);
+  }
+  /* Guides: the verticals only, on through the last child's row. */
+  .ui-tree-root[data-lines='guides'] .ui-tree-line[data-elbow='mid']::after {
+    display: none;
+  }
+  .ui-tree-root[data-lines='guides'] .ui-tree-line[data-elbow='last']::before {
+    block-size: 100%;
+    inline-size: 0;
+    border-bottom-width: 0;
+    border-radius: 0;
+  }
+  /* Elbows: each row's own └ from its top, nothing joining them. */
+  .ui-tree-root[data-lines='elbows'] .ui-tree-line {
+    --tree-line-above: 0px;
+    --tree-line-below: 0px;
+  }
+  .ui-tree-root[data-lines='elbows'] .ui-tree-line[data-elbow='mid']::after {
+    display: none;
+  }
+  .ui-tree-root[data-lines='elbows'] .ui-tree-line[data-elbow]::before {
+    block-size: calc(var(--tree-line-mid) + var(--ui-tree-line-width, 1px) / 2);
+    inline-size: var(--ui-tree-line-reach, calc(var(--ui-tree-indent, 1.25rem) - 0.625rem));
+    border-left-width: var(--ui-tree-line-width, 1px);
+    border-bottom-width: var(--ui-tree-line-width, 1px);
+    border-bottom-left-radius: var(--ui-tree-line-radius, 0.375rem);
+  }
+  .ui-tree-root[data-lines='elbows'] .ui-tree-line[data-leaf]::before {
+    inline-size: calc(
+      var(--ui-tree-line-reach, calc(var(--ui-tree-indent, 1.25rem) - 0.625rem)) + 0.75rem
+    );
+  }
+  /* A first child's reach crosses the top of its folding block: clipped only below. */
+  .ui-tree-root[data-lines] .ui-tree-rows[data-folding] {
+    overflow: visible;
+    /* What's clipped below isn't there to scroll to, so no scrollbar flashes. */
+    contain: layout;
+    clip-path: inset(calc(-1 * var(--ui-tree-row-height, 2.0625rem)) 0 0 0);
+  }
+  /* A pinned row stands for its folder; a dragged one has left its place. */
+  .ui-tree-row--sticky:is([data-stuck], [data-tree-pinned]) > .ui-tree-line,
+  [data-reordering] :is(.ui-tree-line, .ui-tree-line-run) {
+    display: none;
+  }
+
   /* Dropping BETWEEN rows: a real insertion line, indented to the depth the
      row will actually land at, so nesting is visible before you release. */
   .ui-tree-row[data-drop-edge] {
@@ -397,7 +559,11 @@
   .ui-tree-row[data-drop-edge]::before {
     content: '';
     position: absolute;
-    inset-inline: calc(0.375rem + var(--ui-tree-depth, 0) * 1.25rem) 0.25rem;
+    inset-inline: calc(
+        0.375rem + var(--ui-tree-depth, 0) * var(--ui-tree-indent, 1.25rem) -
+          var(--tree-row-shift, 0px)
+      )
+      0.25rem;
     block-size: 2px;
     border-radius: 1px;
     background: var(--ui-primary);
@@ -436,7 +602,7 @@
   }
 
   /* Touch has no hover: the press itself shows the row was hit. */
-  @media (hover: none) and (pointer: coarse) {
+  @media (pointer: coarse) {
     .ui-tree-row:active:not(.ui-tree-row--disabled, .ui-tree-row--selected) {
       background: var(--ui-muted);
     }

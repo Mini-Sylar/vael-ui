@@ -1,34 +1,35 @@
 name: CI
 
+# On a pull request, and from release.yml on a merge to main: the same checks, run once.
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
+  workflow_call:
 
 # Read only: a dependency running in a test can't push or publish.
 permissions:
   contents: read
 
-# A newer push to the same branch or PR stops the run it replaces.
+# A newer push to the same PR stops the run it replaces. A release's checks always finish.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# The jobs run side by side: the unit tests in four shards, the build with what runs on it (the
+# The jobs run side by side: the unit tests in six shards (split evenly by
+# packages/ui/shards.ts), the build with what runs on it (the
 # Vapor and interop tests, the changeset check), and the typecheck.
 jobs:
   test:
-    name: test (${{ matrix.shard }}/4)
+    name: test (${{ matrix.shard }}/6)
     runs-on: ubuntu-latest
     # Playwright's image has Chromium and every library it needs, so nothing is downloaded or
     # apt-installed per run. Keep its tag at the lockfile's Playwright version (checked below).
     container:
-      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
@@ -42,19 +43,19 @@ jobs:
       - name: Playwright image matches the lockfile
         run: |
           installed=$(node -p "require('./packages/ui/node_modules/playwright/package.json').version")
-          if [ "$installed" != "1.66.0" ]; then
+          if [ "$installed" != "1.66.1" ]; then
             echo "playwright is $installed: change the image tag in this workflow to v$installed-noble"
             exit 1
           fi
 
       # The resolver test reads the Vapor build's generated index, which isn't committed.
       - run: pnpm --filter vapor-ui gen
-      - run: pnpm --filter vael-ui test --shard=${{ matrix.shard }}/4
+      - run: pnpm --filter vael-ui test --shard=${{ matrix.shard }}/6
 
   build:
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

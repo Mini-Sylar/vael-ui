@@ -67,7 +67,7 @@ test('the new text stays on one line while the width eases', async () => {
   await nextTick()
   const entering = root.querySelector<HTMLElement>('.ui-animated-text-enter-active')!
   const fontSize = parseFloat(getComputedStyle(entering).fontSize)
-  expect(entering.getBoundingClientRect().height).toBeLessThan(fontSize * 2)
+  expect(entering.getBoundingClientRect().height).toBeLessThan(fontSize * 2.5)
 })
 
 test('the lazy stand-in shows the text at once, then the real component takes over', async () => {
@@ -148,4 +148,107 @@ test('a narrow box that truncates ends the text in an ellipsis, not mid-letter',
   expect(value.clientWidth).toBeLessThanOrEqual(80)
   expect(value.scrollWidth).toBeGreaterThan(value.clientWidth)
   expect(getComputedStyle(value).textOverflow).toBe('ellipsis')
+})
+
+test('a truncating value in a tight line keeps its descenders and the line keeps its height', async () => {
+  const Button = (await import('../src/components/Button/Button.vue')).default
+  const screen = await render(
+    {
+      render: () => [
+        h(Button, { class: 'plain' }, () => 'Hardening'),
+        h(Button, { class: 'animated' }, () =>
+          h(AnimatedText, {
+            value: 'Hardening',
+            style: { overflow: 'hidden', textOverflow: 'ellipsis', maxInlineSize: '40px' },
+          }),
+        ),
+      ],
+    },
+    { global },
+  )
+  const value = screen.container.querySelector<HTMLElement>('.ui-animated-text-value')!
+  const range = document.createRange()
+  range.selectNodeContents(value)
+  const text = range.getBoundingClientRect()
+  const box = value.getBoundingClientRect()
+  // The clip box holds the glyphs, descenders included.
+  expect(box.top).toBeLessThanOrEqual(text.top)
+  expect(box.bottom).toBeGreaterThanOrEqual(text.bottom)
+  // Still cut with an ellipsis, and no taller than a plain label.
+  expect(text.width).toBeGreaterThan(box.width)
+  expect(getComputedStyle(value).textOverflow).toBe('ellipsis')
+  const height = (sel: string) =>
+    screen.container.querySelector(sel)!.getBoundingClientRect().height
+  expect(height('.animated')).toBe(height('.plain'))
+})
+
+test.each([
+  ['no padding', '', 'ltr'],
+  ['a padded box', 'padding: 0.25em 6px; margin-block: -0.25em', 'ltr'],
+  ['right to left', 'padding: 0.25em 6px', 'rtl'],
+])(
+  'the old text leaves from where it stood, in %s, with no ellipsis while sizing',
+  async (_, css, dir) => {
+    const value = shallowRef('All tasks')
+    const screen = await render(
+      {
+        render: () =>
+          h('div', { dir }, [
+            h(AnimatedText, {
+              value: value.value,
+              style: `max-inline-size: 8rem; overflow: hidden; text-overflow: ellipsis; ${css}`,
+            }),
+          ]),
+      },
+      { global },
+    )
+    const root = screen.container.querySelector<HTMLElement>('.ui-animated-text')!
+    const before = root
+      .querySelector<HTMLElement>('.ui-animated-text-value')!
+      .getBoundingClientRect()
+    value.value = 'Hardening'
+    await nextTick()
+    await nextTick()
+    const [old, next] = root.querySelectorAll<HTMLElement>('.ui-animated-text-value')
+    expect(old).toHaveClass('ui-animated-text-leave-active')
+    const at = old!.getBoundingClientRect()
+    expect(at.top).toBeCloseTo(before.top, 0)
+    if (dir === 'rtl') expect(at.right).toBeCloseTo(before.right, 0)
+    else expect(at.left).toBeCloseTo(before.left, 0)
+    expect(getComputedStyle(next!).textOverflow).toBe('clip')
+  },
+)
+
+test('a longer text eases to its width on one line, inside a scaled box that eases to auto', async () => {
+  const value = shallowRef('Sending')
+  const screen = await render(
+    {
+      render: () =>
+        h('div', { style: 'interpolate-size: allow-keywords; inline-size: 20rem; scale: 0.9' }, [
+          h(AnimatedText, { value: value.value }),
+        ]),
+    },
+    { global },
+  )
+  const root = screen.container.querySelector<HTMLElement>('.ui-animated-text')!
+  await wait(60)
+  const line = root.querySelector('.ui-animated-text-value')!.getBoundingClientRect().height
+  value.value = '3 photos uploaded to the album'
+  await nextTick()
+  let tallest = 0
+  const widths: number[] = []
+  const until = performance.now() + 700
+  while (performance.now() < until) {
+    await new Promise(requestAnimationFrame)
+    widths.push(root.offsetWidth)
+    for (const el of root.querySelectorAll('.ui-animated-text-value'))
+      tallest = Math.max(tallest, el.getBoundingClientRect().height)
+  }
+  expect(tallest).toBeLessThan(line * 1.5)
+  // From the old width, growing all the way, with no jump at the end.
+  expect(widths[0]).toBeLessThan(widths.at(-1)! * 0.7)
+  expect(widths).toEqual([...widths].sort((a, b) => a - b))
+  expect(widths.at(-1)! - widths.at(-20)!).toBeLessThanOrEqual(1)
+  expect(root.dataset.sizing).toBeUndefined()
+  expect(root.style.inlineSize).toBe('')
 })

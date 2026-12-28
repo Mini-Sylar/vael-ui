@@ -126,39 +126,172 @@ const ATTR_STATES = [
   [/^(?:data-active)$/, ['highlighted']],
   [/^(?:data-dragging)$/, ['dragging']],
 ]
-// Components that render another and hand it these `ui` keys (TreeSelect's rows are Tree's).
-const FORWARDS = { TreeSelect: { Tree: ['node'] } }
+// Components that render another and hand it `ui` keys: its key, then the name they give it
+// (TreeSelect's rows are Tree's).
+const MENU_ROWS = {
+  item: 'item',
+  icon: 'icon',
+  shortcut: 'shortcut',
+  separator: 'separator',
+  check: 'check',
+}
+const FORWARDS = {
+  TreeSelect: { Tree: { node: 'node' } },
+  ContextMenu: { Menu: MENU_ROWS },
+  SplitButton: { Menu: MENU_ROWS },
+  CascadeSelect: { Menu: { item: 'option' } },
+}
 // States a script sets on an element (the select list marks its highlighted option itself).
 const SCRIPT_STATES = { 'ui-select-option': ['highlighted'] }
 const DATA_STATES = ['open', 'checked', 'indeterminate', 'invalid']
 // Wrappers that render no element of their own.
 const NO_ELEMENT = /^(?:Transition|TransitionGroup|template|slot|KeepAlive|Teleport)$/
 
+const TAGS =
+  /<(\/?)([A-Za-z][\w-]*)((?:\s+(?:[^\s"'>=/][^\s"'>=]*)(?:=(?:"[^"]*"|'[^']*'))?)*)\s*(\/?)>/g
+const templateOf = (source) => source.match(/<template>([\s\S]*)<\/template>/)?.[1] ?? ''
+// The parts an element is, by the class it binds.
+function partsOn(attrs, partOfVar, partsOfClass) {
+  const parts = new Set()
+  for (const m of attrs.matchAll(/:class="\[?\s*(?:\w+(?:\(\))?\.)?(\w+)(?:\([^)]*\))?\.class/g))
+    for (const part of partOfVar[m[1]] ?? []) parts.add(part)
+  for (const m of attrs.matchAll(/\sclass="([^"]+)"/g))
+    for (const cls of m[1].split(/\s+/)) for (const part of partsOfClass(cls)) parts.add(part)
+  return parts
+}
+
+// How the parts can sit to each other: `in` (inside it), `holds` (around it), `after` (inside or
+// on a later sibling), each as "owner part". `known` are the parts whose place was read.
+const VOID = /^(?:input|img|br|hr|col|wbr|path|circle|rect|line|polyline)$/
+function readPlaces(files, main, partOfVar, partsOfClass, partNames) {
+  const places = {
+    in: new Set(),
+    holds: new Set(),
+    after: new Set(),
+    known: new Set(),
+    unread: new Set(),
+  }
+  // Every part a class binding names, `triggerParts().start.class` by its key too.
+  const partsAt = (attrs) => {
+    const parts = partsOn(attrs, partOfVar, partsOfClass)
+    let unread = false
+    for (const [, value] of attrs.matchAll(/:class="([^"]*)"/g)) {
+      for (const [cls] of value.matchAll(/ui-[\w-]+/g))
+        for (const part of partsOfClass(cls)) parts.add(part)
+      // Calls without what they are given: `tdPart(isFrozen(i) && '…').class` is `tdPart.class`.
+      let bare = value
+      while (/\([^()]*\)/.test(bare)) bare = bare.replace(/\([^()]*\)/g, '')
+      for (const [, path] of bare.matchAll(/([\w.]+)\??\.class\b/g)) {
+        const names = path.split('.')
+        const name = names.at(-1)
+        const short = name.replace(/Part$/, '')
+        const ends = partNames.filter((part) =>
+          part.endsWith(short[0].toUpperCase() + short.slice(1)),
+        )
+        // By its key, or handed on under a shorter name (`chevron` for `expandChevron`): any it fits.
+        const key = [name, short].find((part) => partNames.includes(part))
+        const named = key ? [key] : ends
+        // `parts.value.class` is the part `value`, or a ref of one part.
+        const found = [partOfVar[name], named, partOfVar[names.at(-2)]].find((list) => list?.length)
+        // One of an object of parts with a name no theme has isn't a part.
+        if (!found && (names.length < 2 || name.endsWith('Part'))) unread = true
+        for (const part of found ?? []) parts.add(part)
+      }
+    }
+    if (unread && !parts.size) places.unread.add(attrs)
+    return parts
+  }
+  // Its element tree, with the SFCs of its own it renders in place (a tree's row holds rows: twice).
+  const build = (file, path) => {
+    const top = { parts: new Set(), children: [] }
+    const stack = [top]
+    for (const [, close, tag, attrs, selfClose] of templateOf(files[file])
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .matchAll(TAGS)) {
+      if (close) {
+        const at = stack.findLastIndex((node) => node.name === tag)
+        if (at > 0) stack.length = at
+        continue
+      }
+      const node = {
+        // A TransitionGroup with a `tag` is that element.
+        tag: tag === 'TransitionGroup' && /\stag="/.test(attrs) ? 'ul' : tag,
+        name: tag,
+        loop: /\sv-for="/.test(attrs),
+        parts: partsAt(attrs),
+        children: [],
+      }
+      if (files[tag] && path.filter((name) => name === tag).length < 2)
+        node.inner = build(tag, [...path, tag])
+      stack.at(-1).children.push(node)
+      if (!selfClose && !VOID.test(tag)) stack.push(node)
+    }
+    return top.children
+  }
+  const all = (nodes) =>
+    nodes.flatMap((node) => [...node.parts, ...all(node.children), ...all(node.inner ?? [])])
+  const add = (kind, owners, parts) => {
+    for (const owner of owners) for (const part of parts) places[kind].add(`${owner} ${part}`)
+  }
+  const walk = (nodes, above, loose) => {
+    // A wrapper that renders no element puts its children among its siblings.
+    const flat = nodes.flatMap(function open(node) {
+      if (!NO_ELEMENT.test(node.tag)) return [node]
+      const inside = node.children.flatMap(open)
+      // A loop over several elements: each comes after the others, a turn later.
+      if (node.loop) for (const child of inside) child.around = inside
+      return inside
+    })
+    flat.forEach((node, i) => {
+      const own = [...node.parts]
+      for (const part of own) places.known.add(part)
+      add('in', above, own)
+      add('holds', own, above)
+      // Slots of a component land where it puts them, in any order.
+      const later = loose
+        ? flat.filter((_, j) => j !== i)
+        : [...(node.around ?? []).filter((other) => other !== node), ...flat.slice(i + 1)]
+      add('after', own, all(later))
+      const inside = [...above, ...own]
+      walk(node.children, inside, /^[A-Z]/.test(node.tag))
+      if (node.inner) {
+        walk(node.inner, inside, false)
+        // What it is given and what it renders: either may be around the other.
+        const [given, rendered] = [all(node.children), all(node.inner)]
+        for (const kind of ['in', 'holds', 'after']) {
+          add(kind, given, rendered)
+          add(kind, rendered, given)
+        }
+      }
+    })
+  }
+  // The one element of its own at the top is the root, however its class is put together.
+  const tree = build(main, [main])
+  const top = tree.filter((node) => node.tag !== 'Teleport')
+  if (top.length === 1 && !top[0].parts.size) top[0].parts.add('root')
+  walk(tree, [], false)
+  // An element whose part can't be told could be any of them.
+  if (places.unread.size) places.known.clear()
+  return places
+}
+
 // What a template says about its parts: the states each element binds, which parts sit on the
 // outermost element (of the component, or of what it teleports), and which are teleported.
 function readTemplate(source, partOfVar, partsOfClass) {
-  const template = source.match(/<template>([\s\S]*)<\/template>/)?.[1] ?? ''
   const states = {}
   const outer = new Set()
   const away = new Set()
   const seen = new Set()
   let first = true
   let teleports = 0
-  const tags = template.matchAll(
-    /<(\/?)([A-Za-z][\w-]*)((?:\s+(?:[^\s"'>=]+)(?:=(?:"[^"]*"|'[^']*'))?)*)\s*(\/?)>/g,
-  )
-  for (const [, close, tag, attrs, selfClose] of tags) {
+  for (const [, close, tag, attrs, selfClose] of templateOf(source).matchAll(TAGS)) {
     if (tag === 'Teleport') {
       teleports += close ? -1 : selfClose ? 0 : 1
       if (!close) first = true
       continue
     }
     if (close || NO_ELEMENT.test(tag)) continue
-    const parts = new Set()
-    for (const m of attrs.matchAll(/:class="\[?\s*(?:\w+\.)?(\w+)(?:\([^)]*\))?\.class/g))
-      for (const part of partOfVar[m[1]] ?? []) parts.add(part)
-    for (const m of attrs.matchAll(/\sclass="([^"]+)"/g))
-      for (const cls of m[1].split(/\s+/)) for (const part of partsOfClass(cls)) parts.add(part)
+    const parts = partsOn(attrs, partOfVar, partsOfClass)
     if (first) for (const part of parts) outer.add(part)
     first = false
     for (const part of parts) {
@@ -261,14 +394,29 @@ for (const name of readdirSync(COMPONENTS_DIR).sort()) {
   const partOf = {}
   for (const [part, cls] of Object.entries(parts))
     for (const c of new Set([cls, ...(candidates[part] ?? [])])) (partOf[c] ??= new Set()).add(part)
+  // Parts handed to another component sit on its elements, with its classes and its CSS.
+  let handedCss = ''
+  for (const [child, names] of Object.entries(FORWARDS[name] ?? {})) {
+    const childDir = join(COMPONENTS_DIR, child)
+    for (const f of readdirSync(childDir).filter((f) => f.endsWith('.vue')))
+      for (const [key, classes] of uiParts(
+        readFileSync(join(childDir, f), 'utf8'),
+        /^(?:props\.ui|ui|themedUi\(\)|\w+\(\))\?\.(\w+)$/,
+      ))
+        if (names[key] in parts) for (const c of classes) (partOf[c] ??= new Set()).add(names[key])
+    const file = join(childDir, `${child}.css`)
+    if (existsSync(file)) handedCss += readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  }
   // state → the parts whose own element carries it.
   const owners = {}
-  for (const m of css.matchAll(
+  // A frame that rings for the one control it holds → that control's class.
+  const rings = {}
+  for (const m of (css + handedCss).matchAll(
     // A pseudo-class's argument may hold one level of its own: `:has(… :not(:disabled))`.
     /\.(ui-[\w-]+?)(?:--[\w-]+)?((?:\[[^\]]+\]|:[\w-]+(?:\((?:[^()]|\([^()]*\))*\))?)+)/g,
   )) {
     // What `:has()` or `:not()` holds is about another element, or is not there.
-    const own = m[2]
+    const held = m[2]
       .replace(':has(> input:checked)', ':checked')
       // A frame that rings while the one control it holds has focus carries the focus (Select's
       // trigger); a list holding many focusable rows doesn't (MenuList).
@@ -276,17 +424,22 @@ for (const name of readdirSync(COMPONENTS_DIR).sort()) {
         /:has\(\s*>?\s*\.ui-[\w-]+-(?:control|input|viewport):focus-visible\)/g,
         ':focus-visible',
       )
-      .replace(/:(?:has|not)\((?:[^()]|\([^()]*\))*\)/g, '')
-    for (const part of partOf[m[1]] ?? [])
+    const control =
+      m[2].match(/:has\(\s*>?\s*\.ui-([\w-]+-(?:control|input|viewport)):focus-visible\)/)?.[1] ??
+      (m[2].includes(':focus-within') && (parts.input ?? parts.textarea)?.slice(3))
+    const own = held.replace(/:(?:has|not)\((?:[^()]|\([^()]*\))*\)/g, '')
+    for (const part of partOf[m[1]] ?? []) {
+      if (control) rings[part] = control
       for (const [state, marks] of Object.entries(STATE_MARKS))
         if (marks.some((mark) => own.includes(mark))) (owners[state] ??= new Set()).add(part)
+    }
   }
 
   // ... and what the templates bind (`aria-current` on Stepper's trigger, which its CSS never styles).
   // `const triggerPart = computed(() => resolveUiPart(…))` or `function pagePart() { return resolveUiPart(…) }`.
   const partOfVar = {}
   // The component it hands its `ui` to (TreeSelect's Tree): those parts' states are read there too.
-  const handed = Object.values(FORWARDS[name] ?? {}).flat()
+  const handed = Object.values(FORWARDS[name] ?? {}).flatMap(Object.values)
   const forwarded = Object.keys(FORWARDS[name] ?? {}).flatMap((child) =>
     readdirSync(join(COMPONENTS_DIR, child))
       .filter((f) => f.endsWith('.vue'))
@@ -294,14 +447,16 @@ for (const name of readdirSync(COMPONENTS_DIR).sort()) {
   )
   for (const text of [...sources, ...forwarded])
     for (const m of text.matchAll(
-      /(?:const (\w+) = computed\(\s*\(\)\s*=>|function (\w+)\([^)]*\)\s*\{\s*return)\s*resolveUiPart\(\s*cx,\s*(?:props\.ui|themedUi\(\)|ui|\w+\(\))\?\.(\w+),\s*'(ui-[\w-]+)'/g,
+      /(?:const (\w+) = (?:computed|perRender)\(\s*\(\)\s*=>|function (\w+)\([^)]*\)\s*\{\s*return)\s*resolveUiPart\(\s*cx,\s*(?:props\.ui|themedUi\(\)|ui|\w+\(\))\?\.(\w+),\s*'(ui-[\w-]+)'/g,
     ))
       partOfVar[m[1] ?? m[2]] = [...(partOf[m[4]] ?? (m[3] in parts ? [m[3]] : []))]
   // Parts resolved together, `uiParts.step.class` in the template: `step: resolveUiPart(cx, ui?.step, 'ui-…')`.
   for (const text of [...sources, ...forwarded])
-    for (const block of text.matchAll(/const uiParts = computed\(\(\) => \{[\s\S]*?\n\}\)/g))
+    for (const block of text.matchAll(
+      /const uiParts = (?:computed|perRender)\(\(\) => \{[\s\S]*?\n\}\)/g,
+    ))
       for (const m of block[0].matchAll(
-        /(\w+):\s*resolveUiPart\(\s*cx,\s*(?:props\.ui|themedUi\(\)|ui|\w+\(\))\?\.(\w+),\s*'(ui-[\w-]+)'/g,
+        /(\w+):\s*(?:ui\?\.\w+ == null\s+\? PLAIN\.\w+\s+: )?resolveUiPart\(\s*cx,\s*(?:props\.ui|themedUi\(\)|ui|\w+\(\))\?\.(\w+),\s*'(ui-[\w-]+)'/g,
       ))
         partOfVar[m[1]] ??= [...(partOf[m[3]] ?? (m[2] in parts ? [m[2]] : []))]
   // A row SFC's `const part = computed(() => ctx.nodePart(…))`: the part its parent resolves.
@@ -324,11 +479,14 @@ for (const name of readdirSync(COMPONENTS_DIR).sort()) {
   for (const [cls, states] of Object.entries(SCRIPT_STATES))
     for (const part of partOf[cls] ?? [])
       for (const state of states) (owners[state] ??= new Set()).add(part)
-  const teleported = [
-    ...(source.match(/<template>([\s\S]*)<\/template>/)?.[1] ?? '').matchAll(
-      /<Teleport[\s\S]*?<\/Teleport>/g,
-    ),
-  ].join('\n')
+  // Teleports in any of its files: Select's sits in its own SelectPanel, around SelectListBody.
+  const teleported = sources
+    .flatMap((text) => [
+      ...(text.match(/<template>([\s\S]*)<\/template>/)?.[1] ?? '').matchAll(
+        /<Teleport[\s\S]*?<\/Teleport>/g,
+      ),
+    ])
+    .join('\n')
   for (const text of sources.slice(1)) {
     const tag = text.match(/defineOptions\(\{\s*name:\s*'(\w+)'/)?.[1]
     const file = internalFiles[sources.indexOf(text) - 1]
@@ -337,6 +495,17 @@ for (const name of readdirSync(COMPONENTS_DIR).sort()) {
       for (const part of readTemplate(text, partOfVar, (cls) => [...(partOf[cls] ?? [])]).parts)
         away.add(part)
   }
+
+  const places = readPlaces(
+    {
+      [name]: source,
+      ...Object.fromEntries(internalFiles.map((f, i) => [f.match(/(\w+)\.vue$/)[1], internals[i]])),
+    },
+    name,
+    partOfVar,
+    (cls) => [...(partOf[cls] ?? [])],
+    Object.keys(parts),
+  )
 
   // Which element takes the prop's class (`ui-select-trigger--sm`), read from where it's built.
   const partOfClass = (cls) => Object.keys(parts).find((part) => parts[part] === cls)
@@ -357,7 +526,7 @@ for (const name of readdirSync(COMPONENTS_DIR).sort()) {
   const frames = new Set()
   for (const text of sources)
     for (const [tag] of text.matchAll(/<[A-Za-z][^<>]*?data-ui-frame[^<>]*?>/g)) {
-      const bound = tag.match(/:class="(\w+?)(?:Part\.class|Class)"/)?.[1]
+      const bound = tag.match(/:class="(\w+?)(?:Part(?:\(\))?\.class|Class(?:\(\))?)"/)?.[1]
       for (const part of partOfVar[`${bound}Part`] ?? (bound in parts ? [bound] : []))
         frames.add(part)
     }
@@ -385,7 +554,9 @@ for (const name of readdirSync(COMPONENTS_DIR).sort()) {
     owners: Object.fromEntries(Object.entries(owners).map(([k, v]) => [k, [...v]])),
     outer,
     away,
+    places,
     frames,
+    rings,
     paintsBefore,
   }
 }
@@ -433,6 +604,15 @@ for (const c of Object.values(components))
       for (const owned of Object.values(c.owners))
         if (owned.includes(part)) owned.splice(owned.indexOf(part), 1, 'root')
       if (c.away.delete(part)) c.away.add('root')
+      for (const [kind, set] of Object.entries(c.places))
+        c.places[kind] = new Set(
+          [...set].map((pair) =>
+            pair
+              .split(' ')
+              .map((p) => (p === part ? 'root' : p))
+              .join(' '),
+          ),
+        )
     }
 
 // A part a theme styles in one form only: a ring's track is its square box (its visible track is
@@ -506,6 +686,8 @@ const PAINT =
   /^(color|background(-color|-image)?|border(-[a-z]+)*|box-shadow|outline(-[a-z]+)*|opacity|filter|text-decoration(-[a-z]+)*|font-weight|fill|stroke|padding(-[a-z]+)*|margin(-[a-z]+)*|--ui-[\w-]+-(bg|border))$/
 // Transition classes are motion, and the theme's states own the box variables they set.
 const MOTION = /-(enter|leave)-(active|from|to)$/
+// What's picked, written as a modifier alone (`.ui-calendar-cell--in-range`).
+const PICKED = '(?:selected|range-start|range-end|in-range|join-start|join-end)'
 const FRAME = new Map()
 // Classes Field's joins name beside `[data-ui-frame]`.
 const FRAME_CLASS = /^ui-button$/
@@ -518,7 +700,7 @@ for (const c of Object.values(components)) {
   const modifiers = new Set([...c.variant.values, ...c.size.values])
   const holds = {}
   for (const [part, cls] of Object.entries(c.parts)) {
-    const own = new RegExp(`\\.${cls}(?![\\w-])`)
+    const own = new RegExp(`\\.${cls}(?:--${PICKED})?(?![\\w-])`)
     const found = new Map()
     for (const [list, props] of CSS_RULES)
       for (const selector of splitTop(list, ',')) {
@@ -571,10 +753,30 @@ const rows = Object.entries(components)
       c.variant.host !== 'root' && `variant=${c.variant.host}`,
       c.size.host !== 'root' && `size=${c.size.host}`,
       c.paintsBefore && 'before',
+      ...Object.entries(c.rings).map(([part, control]) => `ring=${part},${control}`),
       outer.length && `outer=${outer.join(',')}`,
     ].filter(Boolean)
-    const row = [c.root.slice(3), parts, owners]
-    if (flags.length) row.push(flags.join(' '))
+    // Where each part can sit to one that carries a state. What nobody read stays possible: a part
+    // is in every list, and a carrier has no entry.
+    const others = (owner) => Object.keys(c.parts).filter((part) => part !== owner)
+    const can = (kind, owner) => {
+      const list = others(owner).filter(
+        (part) => !c.places.known.has(part) || c.places[kind].has(`${owner} ${part}`),
+      )
+      return list.length && list.length === others(owner).length ? '*' : list.join(' ')
+    }
+    const places = Object.fromEntries(
+      [...new Set(Object.values(c.owners).flat())]
+        .filter((owner) => owner in c.parts && c.places.known.has(owner) && others(owner).length)
+        .map((owner) => [
+          owner,
+          // A state on an outermost element reaches only what is inside it.
+          [can('in', owner), can('holds', owner), c.outer.has(owner) ? '' : can('after', owner)]
+            .join('|')
+            .replace(/\|+$/, ''),
+        ]),
+    )
+    const row = [c.root.slice(3), parts, owners, flags.join(' '), places]
     return `  ${name}: ${JSON.stringify(row)},`
   })
   .join('\n')
@@ -623,10 +825,10 @@ ${holds}
 /** Field's rules for any control's frame. */
 export const FRAME_HOLDS: [string, string][] = ${JSON.stringify([...FRAME].map(([selector, props]) => [selector, props.join(' ')]))}
 
-/** [root class, off-pattern part classes, which part carries each state, flags]. */
+/** [root class, off-pattern part classes, which part carries each state, flags, by that part: the parts that can sit in it, around it, after it]. */
 export const REGISTRY: Record<
   string,
-  [string, Record<string, string | string[]>, string, string?]
+  [string, Record<string, string | string[]>, string, string, Record<string, string>]
 > = {
 ${rows}
 }

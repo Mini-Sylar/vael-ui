@@ -1,12 +1,15 @@
 // Dev only: a misspelled or missing prop falls through as an HTML attribute and does nothing.
 import { getCurrentInstance, onMounted, onUpdated, useAttrs } from 'vue'
 
-// Always fine: they mean the same on every element, or Vue or a child component consumes them.
+// Always fine: they mean the same on every element, or Vue or a child component consumes them. The
+// keyboard hints are here because a browser without a touch keyboard may not know them.
 const SAFE =
-  /^(class|style|id|key|ref|role|slot|part|is|title|lang|dir|tabindex|for|xmlns(:.*)?|on[A-Z].*|aria-.*|data-.*)$/
+  /^(class|style|id|key|ref|role|slot|part|is|title|lang|dir|tabindex|for|autocapitalize|autocorrect|enterkeyhint|inputmode|xmlns(:.*)?|on[A-Z].*|aria-.*|data-.*)$/
 
 const flat = (key: string) => key.replace(/-/g, '').toLowerCase()
 const warned = new Set<string>()
+// A component's attribute seen landing where it works: every instance after it is fine too.
+const fine = new Set<string>()
 const checked = new WeakSet<object>()
 const elementProps = new Map<string, Set<string>>()
 
@@ -59,15 +62,21 @@ export function warnUnknownAttrs() {
   const nameOf = (type: unknown) =>
     (type as { name?: string; __name?: string }).name ?? (type as { __name?: string }).__name
   const own = nameOf(instance.type) ?? 'component'
-  const outer = instance.parent && nameOf(instance.parent.type)
+  // Past the wrapper of a panel that loads apart.
+  let parent = instance.parent
+  while (parent && nameOf(parent.type)?.endsWith('AsyncComponentWrapper')) parent = parent.parent
+  const outer = parent && nameOf(parent.type)
   // A panel set up by its component on first open (DialogPanel in Dialog) is named as that one.
   const name = outer && own === `${outer}Panel` ? outer : own
   // Checked once it renders, and again on each update: a panel's attributes land when it opens.
   const check = () => {
     for (const key of Object.keys(attrs)) {
-      if (SAFE.test(key) || warned.has(`${name} ${key}`)) continue
+      const id = `${name} ${key}`
+      if (SAFE.test(key) || warned.has(id) || fine.has(id)) continue
       const el = landedOn(key, attrs[key])
-      if (el && !propsOf(el).has(flat(key))) warn(name, key, el)
+      if (!el) continue
+      if (propsOf(el).has(flat(key))) fine.add(id)
+      else warn(name, key, el)
     }
   }
   onMounted(check)

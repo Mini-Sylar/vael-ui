@@ -1,6 +1,7 @@
 import { computed, nextTick, onScopeDispose, shallowRef, toValue, watch } from 'vue'
 import type { ComponentPublicInstance, MaybeRefOrGetter, Ref } from 'vue'
-import { focusTargetIn, getFocusable } from './dom'
+import { focusTargetIn, getFocusable, scrollBoxOf, TAB_FOCUS } from './dom'
+import { inBatches } from './listScroll'
 import { watchResize } from './watchResize'
 import type { ElRef } from './dom'
 
@@ -8,8 +9,8 @@ export type ScrollAlign = 'nearest' | 'start' | 'end' | 'center'
 
 export interface UseVirtualizerOptions {
   /** The scrollable box — for Select/Combobox this is the panel body that
-   * already receives `maxHeight` from usePopover. */
-  containerEl: ElRef<HTMLElement | null>
+   * already receives `maxHeight` from usePopover. Unset, the nearest box around `listEl` that scrolls. */
+  containerEl?: ElRef<HTMLElement | null>
   count: MaybeRefOrGetter<number>
   /** The list's own element, the one `listStyle` is bound to. Given, `keepFocused` and the
    * first-row measurement only look at rows inside it, so several lists can share one scroll box,
@@ -120,6 +121,9 @@ function findIndexAtOffset(offsets: number[], target: number): number {
 }
 
 export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerReturn {
+  // Read once per list element, not per scroll.
+  const containerEl: ElRef<HTMLElement | null> =
+    options.containerEl ?? computed(() => scrollBoxOf(options.listEl?.value))
   const scrollTop = shallowRef(0)
   // The box's visible height and top padding (where the list starts), read while it has rows.
   const containerSize = shallowRef(0)
@@ -142,10 +146,12 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
   const keepFocused = computed(() => toValue(options.keepFocused) ?? true)
 
   // Read when it gets rows, then on each resize of its border box (a padding change included).
-  const sizedBox = () => (count.value > 0 && options.containerEl.value) || null
+  const sizedBox = () => (count.value > 0 && containerEl.value) || null
   function readSize() {
     const container = sizedBox()
     containerSize.value = container?.clientHeight ?? 0
+    // Hidden, or out of the page (KeepAlive), a box goes back to the top and fires no scroll.
+    if (containerSize.value) scrollTop.value = container!.scrollTop
     paddingTop.value = container
       ? Number.parseFloat(getComputedStyle(container).paddingTop) || 0
       : 0
@@ -191,7 +197,7 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
     if (size > 0 && dynamicSizes.get(key) !== size) {
       const before = sizeAt(index) ?? estimateSize.value
       // A row above the view changing size would shift what's on screen: the scroll follows it.
-      const container = options.containerEl.value
+      const container = containerEl.value
       const rowTop = dynamicOffsets.value[index]! + listTop.value
       if (container && index < count.value && rowTop < scrollTop.value) {
         container.scrollTop += size - before
@@ -282,10 +288,14 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
     const dynamic = isDynamic.value
     const size = dynamic ? estimateSize.value : resolvedSize.value
     if (size <= 0) return EMPTY
-    const clamp = (start: number, end: number) =>
-      start > end || end < 0 || start >= total
-        ? EMPTY
-        : { start: Math.max(0, start), end: Math.min(total - 1, end) }
+    const clamp = (start: number, end: number) => {
+      if (start > end || end < 0 || start >= total) return EMPTY
+      const rows = { start: Math.max(0, start), end: Math.min(total - 1, end) }
+      // Not before the box is read: the first render has to match the server's.
+      if (!containerSize.value) return rows
+      const batch = inBatches(rows.start, rows.end + 1, total)
+      return { start: batch.start, end: batch.end - 1 }
+    }
     // Wholly below the view: only the rows within `overscan` of it, so a far list renders none.
     if (viewEnd <= 0) return clamp(0, Math.ceil(viewEnd / size) - 1 + over)
     if (dynamic) {
@@ -381,7 +391,7 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
   )
 
   // Where this list's rows live: its own element, so lists sharing a box don't read each other's.
-  const scopeEl = () => options.listEl?.value ?? options.containerEl.value
+  const scopeEl = () => options.listEl?.value ?? containerEl.value
 
   function measureFirstRow() {
     if (isDynamic.value) return
@@ -396,11 +406,11 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
   watch(items, () => measureFirstRow(), { flush: 'post' })
 
   function onScroll() {
-    scrollTop.value = options.containerEl.value?.scrollTop ?? 0
+    scrollTop.value = containerEl.value?.scrollTop ?? 0
   }
   // Follows `containerEl`, so a new box gets the listener and the old one loses it.
   watch(
-    options.containerEl,
+    containerEl,
     (container, _, onCleanup) => {
       if (!container) return
       scrollTop.value = container.scrollTop
@@ -463,14 +473,14 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
     const row = scopeEl()?.querySelector<HTMLElement>(`[data-virtual-index="${index}"]`)
     if (!row) return
     const target = back ? (getFocusable(row).at(-1) ?? focusTargetIn(row)) : focusTargetIn(row)
-    target?.focus()
+    target?.focus(TAB_FOCUS)
   }
 
   // The list's offset in the box. Its ancestors and everything before them are watched, so the
   // content above resizing moves the window with it.
   function measureListTop() {
     const list = options.listEl?.value
-    const container = options.containerEl.value
+    const container = containerEl.value
     if (!list || !container?.contains(list)) return
     const top =
       list.getBoundingClientRect().top -
@@ -481,7 +491,7 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
   }
   if (options.listEl)
     watch(
-      [options.listEl, options.containerEl, autoMargin] as const,
+      [options.listEl, containerEl, autoMargin] as const,
       ([list, container, auto], _, onCleanup) => {
         if (!list || !container || !auto || !container.contains(list)) return
         measureListTop()
@@ -501,7 +511,7 @@ export function useVirtualizer(options: UseVirtualizerOptions): UseVirtualizerRe
   onScopeDispose(() => rowResizeObserver?.disconnect())
 
   function scrollToIndex(index: number, align: ScrollAlign = 'nearest') {
-    const container = options.containerEl.value
+    const container = containerEl.value
     if (!container) return
     const dynamic = isDynamic.value
     const size = dynamic ? (sizeAt(index) ?? estimateSize.value) : resolvedSize.value

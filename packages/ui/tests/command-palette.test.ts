@@ -1,10 +1,12 @@
 import '../src/style.css'
-import { h, ref, shallowRef } from 'vue'
+import { defineComponent, h, ref, shallowRef } from 'vue'
 import { page, userEvent } from 'vitest/browser'
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-vue'
 import CommandPalette from '../src/components/CommandPalette/CommandPalette.vue'
 import type { CommandPaletteItem } from '../src/components/CommandPalette/CommandPalette.vue'
+import { WEBKIT } from '../src/composables/dom'
+import { SHOWN_IN } from '../src/motion/smooth'
 
 const items: CommandPaletteItem[] = [
   { id: 'new-file', label: 'New File', keywords: ['create'] },
@@ -238,4 +240,49 @@ test('a footer slot sits under the list and knows the highlighted item', async (
   await userEvent.keyboard('{ArrowDown}')
   await expect.element(page.getByTestId('hint')).toHaveTextContent('on New Folder')
   expect(document.querySelector('.ui-command-palette-footer')).not.toBeNull()
+})
+
+test('its highlight glides as long as other wide lists, however far the pointer goes', async () => {
+  const items = Array.from({ length: 7 }, (_, i) => ({ id: String(i), label: `Item ${i}` }))
+  render(defineComponent({ setup: () => () => h(CommandPalette as never, { open: true, items }) }))
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  const rows = [...document.querySelectorAll<HTMLElement>('[role="option"]')]
+  const highlight = document.querySelector<HTMLElement>('.ui-command-palette-indicator')!
+  const glide = () =>
+    highlight
+      .getAnimations()
+      .find((run) =>
+        run instanceof CSSTransition ? run.transitionProperty === 'translate' && !WEBKIT : WEBKIT,
+      )
+  await userEvent.hover(rows[1]!)
+  await vi.waitFor(() => expect(highlight.getAnimations()).toHaveLength(0))
+  // Six rows at once: a jump from the keys, a glide under the pointer.
+  rows[6]!.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }))
+  await vi.waitFor(() => expect(glide()).toBeDefined())
+  expect(glide()!.effect!.getTiming().duration).toBeCloseTo(WEBKIT ? 200 + SHOWN_IN : 200, 1)
+})
+
+test('the highlight shows as it glides across a heading; one with rows passing under it is filled', async () => {
+  const items = Array.from({ length: 24 }, (_, i) => ({
+    id: String(i),
+    label: `Item ${i}`,
+    group: i < 3 ? undefined : i < 12 ? 'Go to' : 'Projects',
+  }))
+  render(defineComponent({ setup: () => () => h(CommandPalette as never, { open: true, items }) }))
+  await vi.waitFor(() => expect(document.querySelectorAll('[role="group"]')).toHaveLength(2))
+  const list = document.querySelector<HTMLElement>('.ui-command-palette-list')!
+  const [goTo, projects] = [...document.querySelectorAll<HTMLElement>('[role="group"]')]
+  const clear = (el: HTMLElement) => getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0)'
+  expect(clear(goTo!)).toBe(true)
+  expect(clear(projects!)).toBe(true)
+
+  list.scrollTop = goTo!.offsetTop + 40
+  await vi.waitFor(() => expect(clear(goTo!)).toBe(false))
+  expect(clear(projects!)).toBe(true)
+  // The next heading slides over the stuck one, so it's filled by the time they touch.
+  list.scrollTop = projects!.offsetTop - goTo!.offsetHeight
+  await vi.waitFor(() => expect(clear(projects!)).toBe(false))
+  list.scrollTop = 0
+  await vi.waitFor(() => expect(clear(goTo!)).toBe(true))
+  expect(clear(projects!)).toBe(true)
 })

@@ -28,6 +28,9 @@ export interface ListMotionOptions {
   arranged?: boolean
   /** An item's own parts (a timeline step's `marker`): handed to hooks, and values play on them. */
   parts?: (el: HTMLElement) => Record<string, HTMLElement | null>
+  /** True while the component moves its items itself (a Sortable drop): changes land as they are.
+   * Given the item entering or leaving, true when that one only came into or went out of view. */
+  quiet?: (el?: Element) => boolean
 }
 
 export interface ListMotion {
@@ -42,8 +45,6 @@ export interface ListMotion {
   ready: () => void
   stop: () => void
 }
-
-type Pinned = HTMLElement & { _uiPinned?: true }
 
 /** Where layout put it, ignoring any transform or slide in flight. */
 const layoutRect = (el: HTMLElement): DOMRect =>
@@ -80,30 +81,52 @@ export function createListMotion(options: ListMotionOptions): ListMotion {
   }
   const find = () => adopt(document.querySelector<HTMLElement>(`[data-ui-list="${id}"]`))
   const items = () =>
-    [...(container?.children ?? [])].filter((el) => !(el as Pinned)._uiPinned) as HTMLElement[]
+    [...(container?.children ?? [])].filter(
+      (el) => !el.hasAttribute('data-leaving'),
+    ) as HTMLElement[]
 
   const positions = () => new Map(items().map((el) => [el, layoutRect(el)]))
 
+  // Quiet (a drag or its settle): nothing slides, so rows aren't measured mid-update. The next
+  // frame notes where they are, for a sort that comes after.
+  const still = () => options.resolved().off || !!options.quiet?.()
+  let baseline = 0
+  function rebase() {
+    before = new Map()
+    baseline ||= requestAnimationFrame(() => {
+      baseline = 0
+      if (!capturing) before = positions()
+    })
+  }
+
   /** First hook of an update, before the DOM moves: remember where everything is, slide after. */
   function capture() {
-    find()
+    // Once per update: a drag drawing a long list's rows enters them all in one go.
     if (capturing) return
+    find()
     capturing = true
-    before = positions()
+    if (!still()) {
+      cancelAnimationFrame(baseline)
+      baseline = 0
+      before = positions()
+    }
     queueMicrotask(() => {
       capturing = false
       play()
+      // This update is played: its own reorders aren't another.
+      reorders?.takeRecords()
     })
   }
 
   function play() {
     if (options.arranged) return
+    if (still()) return rebase()
     const now = positions()
-    if (!options.resolved().off)
-      for (const [el, rect] of now) {
-        const was = before.get(el)
-        if (was) slideFrom(el, was.left - rect.left, was.top - rect.top, timingFor(el))
-      }
+    for (const [el, rect] of now) {
+      const was = before.get(el)
+      if (!was || (was.left === rect.left && was.top === rect.top)) continue
+      slideFrom(el, was.left - rect.left, was.top - rect.top, timingFor(el))
+    }
     before = now
   }
 
@@ -174,7 +197,7 @@ export function createListMotion(options: ListMotionOptions): ListMotion {
     adopt(el.parentElement)
     leavingNow.delete(el)
     const motion = options.resolved()
-    if (motion.off) return after(el, 'onAfterEnter', 0, done)()
+    if (motion.off || options.quiet?.(el)) return after(el, 'onAfterEnter', 0, done)()
     // Items arriving in the same tick are one group, started together before the next paint.
     if (!batch.length) queueMicrotask(enterBatch)
     batch.push({ el, done })
@@ -206,8 +229,8 @@ export function createListMotion(options: ListMotionOptions): ListMotion {
     // Left in the tick it came: it never starts entering (Vue cancels that entry itself).
     batch = batch.filter((entry) => entry.el !== el)
     const motion = options.resolved()
-    if (motion.off) return after(el, 'onAfterLeave', 0, done)()
-    const box = el as Pinned
+    if (motion.off || options.quiet?.(el)) return after(el, 'onAfterLeave', 0, done)()
+    const box = el as HTMLElement
     if (options.leaving() === 'pop') {
       // Lifted out where it was painted, so the others slide up under it while it fades. Read
       // from this update's capture: a neighbour lifted out just before would have moved it.
@@ -221,11 +244,12 @@ export function createListMotion(options: ListMotionOptions): ListMotion {
         margin: '0',
         pointerEvents: 'none',
       })
-      box._uiPinned = true
+      // CSS that asks which item is first or last passes over it.
+      box.setAttribute('data-leaving', '')
     }
     // Held in place until now: the rest slide on from where they are, not from before it left.
     const finish = () => {
-      if (!box._uiPinned) before = positions()
+      if (!box.hasAttribute('data-leaving')) before = positions()
       done()
     }
     // Items leaving in the same tick are one group: each knows its place in it, in page order.
@@ -264,6 +288,7 @@ export function createListMotion(options: ListMotionOptions): ListMotion {
       if (!capturing && !before.size) before = positions()
     },
     stop() {
+      cancelAnimationFrame(baseline)
       size?.stop()
       reorders?.disconnect()
     },

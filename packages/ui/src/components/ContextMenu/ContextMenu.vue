@@ -30,7 +30,7 @@
     :scroll-fade="scrollFade"
     :ui="menuUi"
     v-bind="$attrs"
-    @select="(item) => emit('select', item)"
+    @select="(item, details) => emit('select', item, details)"
     @open-change="(value, details) => emit('open-change', value, details)"
   >
     <template v-if="$slots.header" #header>
@@ -52,7 +52,15 @@
 </template>
 
 <script lang="ts">
-import type { MenuAlign, MenuEntry, MenuGroup, MenuItemData, MenuSide } from '../Menu/Menu.vue'
+import type {
+  MenuAlign,
+  MenuEntry,
+  MenuGroup,
+  MenuItemData,
+  MenuSelectDetails,
+  MenuSide,
+} from '../Menu/Menu.vue'
+import { menuTriggerKey } from '../Menu/menuTypes'
 import { resolveUiPart, useClassMerge } from '../../classes'
 import type { UiPartValue } from '../../classes'
 
@@ -103,6 +111,28 @@ export interface ContextMenuProps<T extends MenuItemData = MenuItemData> {
     panel: UiPartValue
     header: UiPartValue
     footer: UiPartValue
+    /** The scrolling box around the rows. */
+    body: UiPartValue
+    /** Each row. */
+    item: UiPartValue
+    /** The icon at the start of an item. */
+    icon: UiPartValue
+    /** An item's text. */
+    itemLabel: UiPartValue
+    /** An item's `shortcut` text. */
+    shortcut: UiPartValue
+    /** The chevron on an item that opens a submenu. */
+    chevron: UiPartValue
+    /** A group's box, around its label and rows. */
+    group: UiPartValue
+    /** A group's label. */
+    groupLabel: UiPartValue
+    /** The line between items. */
+    separator: UiPartValue
+    /** The check on a checked item. */
+    check: UiPartValue
+    /** The line shown when `items` is empty. */
+    empty: UiPartValue
   }>
 }
 </script>
@@ -121,10 +151,13 @@ import { overStyleKey, useMotionStyle } from '../../motion/context'
 import './ContextMenu.css'
 import '../shared/tokens.css'
 import '../../motion/timing.css'
-import { computed, nextTick, onScopeDispose, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onScopeDispose, provide, useTemplateRef, watch } from 'vue'
 import type { ComponentExposed } from 'vue-component-type-helpers'
 import Menu from '../Menu/Menu.vue'
 import { focusTargetIn } from '../../composables/dom'
+import { PRESS_FOCUS } from '../../composables/dragDom'
+import { focusIsFromKeyboard } from '../../composables/useFocusVisible'
+import { contextTarget, setContextTarget } from '../../composables/contextTarget'
 import type { PopoverOpenChangeDetails } from '../../composables/usePopover'
 import { useThemedUi } from '../../theme'
 import { useOwnerScope, useRootScope } from '../../composables/ownerScope'
@@ -180,14 +213,14 @@ const menuMotion = computed(() =>
 const emit = defineEmits<{
   /** Fires before the menu closes, with the reason; `details.cancel()` keeps it open. */
   'open-change': [value: boolean, details: PopoverOpenChangeDetails]
-  /** Fires when a data-driven row is activated, including rows in submenus. */
-  select: [item: T]
+  /** Fires when a data-driven row is activated, including rows in submenus; `details.trigger` is the element it opened for. */
+  select: [item: T, details: MenuSelectDetails]
   /** Fires when `open` changes (`v-model:open`). */
   'update:open': [value: boolean]
 }>()
 
 defineSlots<{
-  /** Wrapped content, such as a card, row or image. Right-clicking it, or long-pressing it on touch, opens the menu. */
+  /** Wrapped content, such as a card, row or image. Right-clicking it, or long-pressing it on touch, opens the menu. What you clicked carries `data-context-open` while the menu is open, to style its row with `:has([data-context-open])`. */
   default(props: { open: boolean }): unknown
   /** Forwarded to Menu's own `#header`. */
   header(): unknown
@@ -231,11 +264,23 @@ function setAnchorPosition(x: number, y: number) {
 // Closing returns focus to what had it, else to what was right-clicked, never to the page.
 let returnTo: HTMLElement | null = null
 let openPanel: HTMLElement | null = null
-function rememberFocus(target: EventTarget | null) {
+// What it opened for (the row right-clicked, or openAt's target): `select` details' trigger.
+let openedFor: HTMLElement | null = null
+provide(menuTriggerKey, () => openedFor)
+// The element right-clicked, marked while the menu is open.
+let marked: Element | null = null
+function rememberFocus(on: EventTarget | null) {
   const active = document.activeElement
-  if (openPanel?.contains(active)) return
+  const before = openedFor
+  marked = on instanceof Element ? on : null
+  openedFor = marked && focusableFrom(marked)
+  if (openPanel?.contains(active)) {
+    // Reopened on another row: focus that was going back to the last one goes to this one.
+    if (returnTo === before) returnTo = openedFor
+    return
+  }
   if (active instanceof HTMLElement && active !== document.body) returnTo = active
-  else returnTo = target instanceof Element ? focusableFrom(target) : null
+  else returnTo = openedFor
 }
 // The nearest focusable ancestor, else the nearest element with a box (focused with tabindex -1).
 function focusableFrom(target: Element): HTMLElement | null {
@@ -250,30 +295,44 @@ function focusableFrom(target: Element): HTMLElement | null {
 function restoreFocus() {
   // Reopened at a new point: keep the target for the real close.
   if (open.value) return
-  const target = returnTo
+  const back = returnTo
   const panel = openPanel
   returnTo = openPanel = null
   const active = document.activeElement
-  if (!target?.isConnected || (active && active !== document.body && !panel?.contains(active)))
-    return
-  if (target.tabIndex < 0 && !target.hasAttribute('tabindex')) {
-    target.setAttribute('tabindex', '-1')
-    target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true })
+  if (!back?.isConnected || (active && active !== document.body && !panel?.contains(active))) return
+  if (back.tabIndex < 0 && !back.hasAttribute('tabindex')) {
+    back.setAttribute('tabindex', '-1')
+    back.addEventListener('blur', () => back.removeAttribute('tabindex'), { once: true })
   }
-  target.focus({ preventScroll: true })
+  // Closed with the mouse, the row takes no focus ring.
+  back.focus(focusIsFromKeyboard() ? { preventScroll: true } : PRESS_FOCUS)
 }
 watch(
   open,
   (value) => {
-    if (value) openPanel = menuRef.value?.positionerEl ?? null
+    if (value) {
+      openPanel = menuRef.value?.positionerEl ?? null
+      // Here, not where it's asked to open: a parent's `v-model:open` answers later, or refuses.
+      setContextTarget(marked)
+    }
     // After Menu's own restore, which can't reach the zero-size anchor it opened from.
-    else nextTick(restoreFocus)
+    else
+      nextTick(() => {
+        restoreFocus()
+        // Focus is back first, so a list can give the highlight to the row that has it.
+        if (!open.value) unmark()
+      })
   },
   { flush: 'post' },
 )
+// Another context menu may be open by now, for an element of its own.
+function unmark() {
+  if (marked && contextTarget() === marked) setContextTarget(null)
+}
+onScopeDispose(unmark)
 
-function openAt(x: number, y: number) {
-  rememberFocus(null)
+function openAt(x: number, y: number, target: Element | null = null) {
+  rememberFocus(target)
   return show(x, y)
 }
 
@@ -355,12 +414,26 @@ const themedUi = useThemedUi(
 )
 const cx = useClassMerge()
 // Its own classes on Menu's parts, so a theme's `contextMenu` reaches them and `menu` doesn't.
-const menuUi = computed(() => ({
-  positioner: resolveUiPart(cx, themedUi()?.positioner, 'ui-context-menu-positioner'),
-  panel: resolveUiPart(cx, themedUi()?.panel, 'ui-context-menu-panel'),
-  header: resolveUiPart(cx, themedUi()?.header, 'ui-context-menu-header'),
-  footer: resolveUiPart(cx, themedUi()?.footer, 'ui-context-menu-footer'),
-}))
+const menuUi = computed(() => {
+  const ui = themedUi()
+  return {
+    positioner: resolveUiPart(cx, ui?.positioner, 'ui-context-menu-positioner'),
+    panel: resolveUiPart(cx, ui?.panel, 'ui-context-menu-panel'),
+    header: resolveUiPart(cx, ui?.header, 'ui-context-menu-header'),
+    footer: resolveUiPart(cx, ui?.footer, 'ui-context-menu-footer'),
+    body: resolveUiPart(cx, ui?.body, 'ui-context-menu-body'),
+    item: resolveUiPart(cx, ui?.item, 'ui-context-menu-item'),
+    icon: resolveUiPart(cx, ui?.icon, 'ui-context-menu-icon'),
+    itemLabel: resolveUiPart(cx, ui?.itemLabel, 'ui-context-menu-item-label'),
+    shortcut: resolveUiPart(cx, ui?.shortcut, 'ui-context-menu-shortcut'),
+    chevron: resolveUiPart(cx, ui?.chevron, 'ui-context-menu-chevron'),
+    group: resolveUiPart(cx, ui?.group, 'ui-context-menu-group'),
+    groupLabel: resolveUiPart(cx, ui?.groupLabel, 'ui-context-menu-group-label'),
+    separator: resolveUiPart(cx, ui?.separator, 'ui-context-menu-separator'),
+    check: resolveUiPart(cx, ui?.check, 'ui-context-menu-check'),
+    empty: resolveUiPart(cx, ui?.empty, 'ui-context-menu-empty'),
+  }
+})
 
 defineExpose({
   /** Element wrapping the default slot; listens for right-click and long-press. */
@@ -375,7 +448,7 @@ defineExpose({
   listEl: computed(() => menuRef.value?.listEl ?? null),
   /** `true` while a `beforeClose` close is pending. */
   isClosing: computed(() => menuRef.value?.isClosing ?? false),
-  /** Opens the menu at a viewport point, for example from a custom "⋮" button instead of a right-click. */
+  /** Opens the menu at a viewport point, for example from a custom "⋮" button. Pass the element it's for (an event's `target`) so focus goes back to it on close. It carries `data-context-open` meanwhile, and a hover highlight stays on its row. */
   openAt,
   /** Closes the menu, running `@open-change` and `beforeClose` first. */
   close: () => menuRef.value?.close(),

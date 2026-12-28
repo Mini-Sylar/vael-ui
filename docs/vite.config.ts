@@ -14,6 +14,8 @@ import { DIRECTIVES } from './src/directivesTaxonomy.ts'
 import { directivesContent } from './src/directivesContent.ts'
 import messages from './src/locales/en.json' with { type: 'json' }
 import { a11yContent } from './src/a11yContent.ts'
+import { componentDataModules, componentFiles } from './scripts/component-data.ts'
+import { splitMessages } from './scripts/split-messages.ts'
 import { writeLlms } from './scripts/llms.mjs'
 import { highlightPrerenderedCode } from './scripts/highlight-prerendered.ts'
 
@@ -97,8 +99,10 @@ import { useSSRContext as __docsSsr } from 'vue'
 
 // Every page is prerendered and the app hydrates it, so its scripts start after the first paint
 // instead of sharing the network with the CSS and fonts that paint it.
-function bootAfterFirstPaint(html: string): string {
-  const preloads: string[] = []
+// A component page's own data is asked for too, so it doesn't wait for the app to ask.
+function bootAfterFirstPaint(html: string, route: string): string {
+  const own = componentFiles.get(/^\/components\/(\w+)\/$/.exec(route)?.[1] ?? '')
+  const preloads: string[] = own ? [own] : []
   let entry = ''
   const out = html
     .replace(/<link rel="modulepreload" crossorigin href="([^"]+)">/g, (_tag, href: string) => {
@@ -115,7 +119,13 @@ function bootAfterFirstPaint(html: string): string {
 }
 
 export default defineConfig({
-  plugins: [vue(), batchLibraryReloads(), registerLibraryModules()],
+  plugins: [
+    vue(),
+    batchLibraryReloads(),
+    registerLibraryModules(),
+    splitMessages(),
+    componentDataModules(),
+  ],
   // vael-agent is linked from its own repo: it must use the docs' vael-ui, not a copy of its own.
   resolve: { dedupe: ['vue', 'vael-ui'] },
   // A linked package isn't pre-bundled, but web_core under it has a CommonJS dependency that must be.
@@ -155,8 +165,8 @@ export default defineConfig({
     // `dirStyle: 'nested'` would otherwise write `404/index.html` — static
     // hosts (Netlify, Vercel, GitHub Pages) look for `404.html` at the root.
     // Prose code the app would highlight after it loads is highlighted in the HTML already.
-    onPageRendered: async (_route, html) =>
-      bootAfterFirstPaint(await highlightPrerenderedCode(html)),
+    onPageRendered: async (route, html) =>
+      bootAfterFirstPaint(await highlightPrerenderedCode(html), route),
     htmlFileName(filename) {
       if (filename === '404/index.html') return '404.html'
       return undefined

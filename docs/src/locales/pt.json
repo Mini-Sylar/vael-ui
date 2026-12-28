@@ -162,7 +162,7 @@
     "Stepper": "Uma sequência de etapas que mostra o progresso e permite navegar entre elas. Use-o para checkouts, fluxos de cadastro e assistentes de configuração.",
     "Breadcrumb": "Uma trilha de links do topo do site até a página atual. Use-o em páginas profundas de uma hierarquia.",
     "AvatarGroup": "Vários avatares empilhados em uma linha sobreposta, com um contador para os que não cabem. Use-o para mostrar quem faz parte de uma equipe, um chat ou um documento.",
-    "ScrollArea": "Uma área de rolagem com barras finas no estilo do tema e bordas esmaecidas, em uma ou nas duas direções. Use-a para painéis e listas que rolam dentro da página."
+    "ScrollArea": "Uma área de rolagem com barras finas no estilo do tema e bordas esmaecidas, em uma ou nas duas direções. Use-a para painéis e listas que rolam dentro da página. A rolagem para nas extremidades em vez de mover a página atrás, mas só enquanto houver algo para rolar."
   },
   "gettingStarted": {
     "darkModeIntro": "O modo escuro é só CSS. Ele segue <code>&lt;html data-theme=\"dark\"&gt;</code> e, na falta dele, usa <code>prefers-color-scheme</code>. O vael-ui não inclui nenhum seletor de tema, mas <code>useColorScheme()</code> acompanha as mudanças na preferência do sistema e salva a escolha pela opção <code>persist</code> que você passar:",
@@ -170,8 +170,8 @@
     "darkModeRevealLink": "A página de useColorScheme",
     "appearanceHeadIntro": "Se você salvar o modo de cor ou um tamanho de fonte para todo o app em <code>localStorage</code>, coloque este script no <code>&lt;head&gt;</code> do HTML, antes do bundle do app. Ele restaura ambos antes da primeira exibição. Salve um tamanho de fonte CSS como <code>13px</code> ou <code>1rem</code> em <code>app-font-size</code>. Os componentes herdam esse valor, a menos que você defina um <code>theme.fontSize</code> com escopo.",
     "darkModeTitle": "Modo escuro",
-    "directivesIntro": "<code>v-tooltip</code>, <code>v-scroll-mask</code>, <code>v-truncate</code> e <code>v-hover-indicator</code> não são registradas globalmente por padrão. Se você usa alguma delas em mais de um componente, registre-as uma vez:",
-    "directivesNote": "<code>v-tooltip</code> também precisa de um <code>&lt;TooltipHost /&gt;</code> montado no seu app. Em um app Vapor, importe as duas diretivas de <code>vael-ui/vapor</code>.",
+    "directivesIntro": "<code>v-tooltip</code>, <code>v-scroll-mask</code>, <code>v-truncate</code>, <code>v-hover-indicator</code> e <code>v-draggable</code> não são registradas globalmente por padrão. Se você usa alguma delas em mais de um componente, registre-as uma vez:",
+    "directivesNote": "<code>v-tooltip</code> também precisa de um <code>&lt;TooltipHost /&gt;</code> montado no seu app. Em um app Vapor, importe as diretivas de <code>vael-ui/vapor</code>.",
     "ssrTitle": "Renderização no servidor",
     "ssrIntro": "As duas builds renderizam no servidor e são hidratadas no navegador. {link} configura tudo abaixo para você.",
     "ssrIntroLink": "O módulo do Nuxt",
@@ -283,7 +283,7 @@
       "wheelLabel": "Gire a roda",
       "boardLabel": "Linhas que se reordenam",
       "chartsTitle": "Gráficos a partir de um objeto",
-      "chartsBody": "Passe um tipo, as linhas e as chaves de x e y. Os 27 tipos de gráfico usam as cores, tooltips, setas do teclado e animação do tema.",
+      "chartsBody": "Passe um tipo, as linhas e as chaves de x e y. Os 28 tipos de gráfico usam as cores, tooltips, setas do teclado e animação do tema.",
       "chartsLink": "Ver os gráficos",
       "composablesTitle": "Diálogos e toasts com uma chamada",
       "composablesBody": "Chame de qualquer função, sem acrescentar nada ao template. Experimente um.",
@@ -356,6 +356,7 @@
     "link": "Link para"
   },
   "nav": {
+    "skip": "Ir para o conteúdo",
     "animationIntegrationGuide": "Personalizar o movimento",
     "components": "Componentes",
     "gettingStarted": "Primeiros passos",
@@ -402,7 +403,7 @@
     "cascadeLayersTitle": "Ordem das camadas",
     "colorsTitle": "Cores",
     "cssVariablesIntro": "As cores, raios, sombras e tempos de movimento padrão do vael-ui vêm de propriedades personalizadas de CSS. Sobrescreva qualquer uma delas na sua própria folha de estilo sem camada:",
-    "cssVariablesThemeNote": "A prop <code>theme</code> do <code>ConfigProvider</code> define <code>primary</code>, <code>danger</code>, <code>radius</code> e <code>fontSize</code>. Sem <code>fontSize</code>, os componentes seguem o tamanho de fonte do <code>html</code>, campos de formulário incluídos. Se for menor que 16 px, chame <code>preventFocusZoom()</code> uma vez para o iPhone não ampliar os campos. Defina os demais tokens com CSS.",
+    "cssVariablesThemeNote": "A prop <code>theme</code> do <code>ConfigProvider</code> define as cores principais, <code>radius</code>, <code>panelShadow</code>, <code>fontFamily</code> e <code>fontSize</code>, e a chave <code>vars</code> define qualquer outra variável. Sem <code>fontSize</code>, os componentes seguem o tamanho de fonte do <code>html</code>, campos de formulário incluídos. Se for menor que 16 px, chame <code>preventFocusZoom()</code> uma vez para o iPhone não ampliar os campos.",
     "cssVariablesTitle": "Variáveis ​​CSS",
     "default": "Padrão",
     "description": "Descrição",
@@ -516,12 +517,12 @@
         "server": {
           "theme": "Outras chaves, em um app renderizado no servidor",
           "as": "Um objeto simples com <code>satisfies UiTheme</code>",
-          "cost": "Cerca de 12 KB, carregados depois da primeira pintura"
+          "cost": "Cerca de 14 KB, carregados depois da primeira pintura"
         },
         "browser": {
           "theme": "Outras chaves, em um app que renderiza só no navegador",
           "as": "<code>defineTheme()</code>",
-          "cost": "Cerca de 12 KB, carregados com o seu app"
+          "cost": "Cerca de 14 KB, carregados com o seu app"
         }
       },
       "configTitle": "Coloque o tema no ConfigProvider",
@@ -538,7 +539,7 @@
         "colours": "Cores da marca, cores da página e das superfícies, raio dos cantos e fonte.",
         "darkMode": "As cores que o vael-ui inverte para você, e as que você define.",
         "components": "Estilize qualquer componente pelas suas partes, estados, variantes e tamanhos.",
-        "gallery": "Onze temas, cada um mostrado em todos os componentes.",
+        "gallery": "Treze temas, cada um mostrado em todos os componentes.",
         "builder": "Comece de qualquer tema da galeria e mude o estilo de tudo, até uma única parte de um componente.",
         "reference": "As partes, estados, variantes e tamanhos de cada componente."
       },
@@ -581,7 +582,7 @@
       "brandTitle": "Comece pela cor da sua marca",
       "brandBody": "Defina <code>primary</code> com a cor da sua marca. Botões, anéis de foco e itens selecionados a usam. O vael-ui também calcula o tom de hover e uma cor de texto que continua legível sobre ela.",
       "brandOthers": "<code>danger</code>, <code>success</code>, <code>warning</code> e <code>info</code> funcionam do mesmo jeito para erros, confirmações, avisos e notificações. <code>radius</code> define o arredondamento dos cantos, e <code>fontSize</code> define o tamanho base do texto.",
-      "brandCost": "Um tema com só estas sete chaves não adiciona JavaScript. Qualquer outra chave precisa de cerca de 12 KB a mais, carregados na primeira vez que um tema a usa. Em um app que renderiza só no navegador, envolva esse tema em <code>defineTheme()</code>: o código chega com o seu app e a primeira pintura já vem com o tema. Com renderização no servidor, não é preciso: os estilos do tema estão no HTML.",
+      "brandCost": "Um tema com só estas sete chaves não adiciona JavaScript. Qualquer outra chave precisa de cerca de 14 KB a mais, carregados na primeira vez que um tema a usa. Em um app que renderiza só no navegador, envolva esse tema em <code>defineTheme()</code>: o código chega com o seu app e a primeira pintura já vem com o tema. Com renderização no servidor, não é preciso: os estilos do tema estão no HTML.",
       "neutralTitle": "Mude as cores da página, das superfícies e do texto",
       "neutralBody": "Cada chave é o nome de uma variável CSS sem <code>--ui-</code>, em camelCase, então <code>textMuted</code> define <code>--ui-text-muted</code>. Você pode usar qualquer cor CSS: um valor hex, <code>oklch()</code> ou uma variável sua com <code>var()</code>.",
       "key": "Chave",
@@ -604,7 +605,7 @@
       "varsBody": "<code>vars</code> define as suas próprias variáveis CSS dentro do provider, para que as suas partes e o CSS do seu app compartilhem um valor. Cada nome começa com <code>--</code>:",
       "varsDark": "O vael-ui não inverte as suas variáveis no modo escuro. Dê a cada uma um valor escuro em <code>dark.vars</code>, ou monte-a a partir de uma chave que muda, como <code>color-mix(in oklab, var(--ui-surface) 90%, black)</code>.",
       "backgroundTitle": "Aplique você mesmo o fundo da página",
-      "backgroundBody": "Os componentes do vael-ui não usam <code>background</code>, então a sua página mantém a própria cor até você aplicar a chave. Defina <code>background: var(--ui-background)</code> em um elemento dentro do provider. A variável não existe fora do provider.",
+      "backgroundBody": "Os componentes do vael-ui não usam <code>background</code>, então a sua página mantém a própria cor até você aplicar a chave. Defina <code>background: var(--ui-background)</code> em um elemento dentro do provider. Fora do provider, a variável só existe com <code>global</code>, que escreve o tema em <code>:root</code>.",
       "boxText": "<code>text</code> e <code>textMuted</code> são para as caixas, onde fica a maioria dos componentes. Se a página precisar de outras cores de texto, dê a um componente que fica direto na página os seus próprios <code>--ui-text</code> e <code>--ui-text-muted</code>. Tudo dentro dele os usa:"
     },
     "dark": {
@@ -669,7 +670,7 @@
     },
     "gallery": {
       "title": "Galeria de temas",
-      "lede": "Onze temas, cada um mostrado no tipo de app para o qual serve: pagamentos, e-mail, uma loja, um assistente, um painel de bem-estar, um celular. Cada um é um único objeto passado ao ConfigProvider. Escolha um, experimente o app dele e depois confira todos os componentes nele.",
+      "lede": "Treze temas, cada um mostrado no tipo de app para o qual serve: pagamentos, e-mail, uma loja, um assistente, um painel de bem-estar, um celular. Cada um é um único objeto passado ao ConfigProvider. Escolha um, experimente o app dele e depois confira todos os componentes nele.",
       "ledeGuide": "Um tema é um objeto passado ao ConfigProvider. {link} explica cada chave.",
       "ledeLink": "O guia de temas",
       "theme": "Tema",
@@ -949,7 +950,7 @@
     "useVirtualizer": "Renderiza só as linhas visíveis de uma lista longa, para que o DOM continue pequeno. Use-o para suas próprias listas longas.",
     "useFieldControl": "Conecta um controle de formulário personalizado ao Field mais próximo: id, atributos ARIA e estado de foco e preenchimento. Use-o quando seu próprio controle fica dentro de um Field.",
     "useHoverIndicator": "O destaque deslizante de hover e de teclado por trás das listas do vael-ui. Use-o para dar o mesmo destaque às suas próprias listas.",
-    "useSpringValue": "Física de molas interrompível em três formas: um valor reativo, uma mola imperativa que escreve cada quadro sem nova renderização e a função de passo pura por trás de ambos. Use-o para movimentos que podem mudar de destino no meio do caminho.",
+    "useSpringValue": "Física de molas interrompível em duas formas: um valor reativo e uma mola imperativa que escreve cada quadro sem nova renderização. Use-o para movimentos que podem mudar de destino no meio do caminho.",
     "useScrollProgress": "O progresso da rolagem como ref de 0 a 1: o da página, ou o caminho de um elemento pela tela. Passe para o progress do v-animate como getter.",
     "settled": "Resolve quando nada do que o vael-ui iniciou ainda está animando, em toda parte ou num elemento. Para testes.",
     "useTabIndicator": "O indicador de seleção deslizante por trás de Tabs, SelectButton, MenuList e Pagination. Use-o para seus próprios controles segmentados e listas.",
@@ -958,6 +959,7 @@
     "useFileDrop": "Transforma qualquer elemento em uma área para soltar arquivos, com um estado de arraste que se mantém estável sobre os elementos filhos e ignora texto ou links arrastados. Use-o para criar sua própria área de soltar.",
     "useWheel": "Uma posição que você arrasta, lança, rola ou avança com as teclas ao longo de uma fila de itens, e que para em um deles: um seletor de roda, um carrossel, um paginador. Cada item lê sua distância como variáveis CSS.",
     "usePanZoom": "Move, faz pinça e amplia o conteúdo de uma caixa: uma imagem, um mapa, um diagrama. Arraste com o dedo ou o mouse, faça pinça com dois dedos, toque duas vezes para ampliar.",
+    "useDragToggle": "Pressione um alternador e arraste sobre os outros: cada um assume o estado para o qual o primeiro está mudando. Para chips, horas, dias: o arrastar de Checkbox e Switch, para seus próprios alternadores.",
     "useDragSelect": "Arraste pelo espaço vazio de uma caixa para selecionar o que a banda toca. Shift acrescenta, ctrl ou cmd alterna, e a banda pode esticar numa mola.",
     "useDrag": "Um arraste que decide ao soltar: o elemento segue o ponteiro e depois vai para onde você indicar, com uma mola que mantém a velocidade do lançamento. Para pilhas de cartões e deslizar para dispensar.",
     "useScrollLength": "Quanto a página ou um contêiner pode rolar, em px, como ref. Acompanha o conteúdo quando ele cresce ou diminui.",
@@ -1004,7 +1006,7 @@
     "appSetupIntro": "O módulo não monta os hosts. Monte uma vez em app.vue os que você usa. {link} explica o que cada um faz.",
     "appSetupIntroLink": "Configuração global",
     "composablesIntro": "Composables como <code>toast()</code> e <code>openDialog()</code> não são importados automaticamente. Importe-os de <code>'vael-ui'</code>, ou de <code>'vael-ui/vapor'</code> com a variante Vapor:",
-    "directivesIntro": "O módulo registra <code>v-animate</code> para você, mas não <code>v-tooltip</code>, <code>v-scroll-mask</code>, <code>v-truncate</code> nem <code>v-hover-indicator</code>. Registre-as em um plugin. Com a variante Vapor, importe-as de <code>'vael-ui/vapor'</code>:",
+    "directivesIntro": "O módulo registra <code>v-animate</code> para você, mas não <code>v-tooltip</code>, <code>v-scroll-mask</code>, <code>v-truncate</code>, <code>v-hover-indicator</code> nem <code>v-draggable</code>. Registre-as em um plugin. Com a variante Vapor, importe-as de <code>'vael-ui/vapor'</code>:",
     "setupTitle": "Configurar",
     "title": "Nuxt",
     "vaporIntro": "Defina <code>variant: 'vapor'</code> para usar <code>vael-ui/vapor</code>, a mesma opção que o <code>vael-ui/resolver</code> aceita. O módulo ativa o <code>vue.vapor</code> do Nuxt para você. É preciso Nuxt 4.6 ou mais recente e Vue 3.6. Fixe o Vue na versão exata indicada em Primeiros passos.",
@@ -1300,7 +1302,7 @@
         },
         "off": {
           "title": "Desligue",
-          "body": "<code>:motion=\"false\"</code> em um componente, ou no <code>ConfigProvider</code> para tudo dentro dele, deixa abrir e fechar instantâneos. Com o movimento ligado, quem pede movimento reduzido recebe os esmaecimentos sem o deslocamento. Os loaders continuam a rodar, porque mostram que algo ainda está a acontecer."
+          "body": "<code>:motion=\"false\"</code> em um componente, ou no <code>ConfigProvider</code> para tudo dentro dele, deixa abrir e fechar instantâneos. Com o movimento ligado, quem pede movimento reduzido recebe os esmaecimentos sem o deslocamento. Os loaders continuam a rodar, porque mostram que algo ainda está a acontecer. Para o movimento que você mesmo executa, como o de um canvas, <code>prefersReducedMotion(el)</code> de <code>vael-ui/motion</code> diz se ele deve ficar parado."
         }
       },
       "elements": {
@@ -1334,7 +1336,7 @@
         },
         "inView": {
           "title": "Enquanto está à vista",
-          "body": "<code>states.inView</code> mantém um visual enquanto o elemento está na tela e o solta quando ele sai rolando. <code>viewport</code> define quando conta: <code>amount</code> (<code>'some'</code>, <code>'all'</code> ou de 0 a 1), uma <code>margin</code> em volta da tela e <code>once</code> para manter depois de visto. <code>when: 'visible'</code> aceita o mesmo <code>viewport</code>. Dá a <code>inView</code> o seu próprio <code>viewport</code> quando deve contar de forma diferente de <code>when: 'visible'</code>, e <code>onAfterEnter</code> e <code>onAfterLeave</code> para correr o teu código quando liga e desliga, por exemplo para marcar a secção que se está a ler."
+          "body": "<code>states.inView</code> mantém um visual enquanto o elemento está na tela e o solta quando ele sai rolando. <code>viewport</code> define quando conta: <code>amount</code> (<code>'some'</code>, <code>'all'</code> ou de 0 a 1), uma <code>margin</code> em volta da tela e <code>once</code> para manter depois de visto. <code>when: 'visible'</code> aceita o mesmo <code>viewport</code>. Dá a <code>inView</code> o seu próprio <code>viewport</code> quando deve contar de forma diferente de <code>when: 'visible'</code>, e <code>onAfterEnter</code> e <code>onAfterLeave</code> para correr o teu código quando liga e desliga, por exemplo para marcar a secção que se está a ler. Numa caixa com scroll, <code>root</code> mede a partir da caixa em vez da tela: <code>root: () =&gt; list</code>."
         },
         "progress": {
           "title": "Ligado à rolagem",
@@ -1569,7 +1571,7 @@
           "body": "Um estilo é um objeto no <code>ConfigProvider</code>: <code>version: 1</code>, um <code>spring</code> para tudo o que está dentro e chaves por papel ou por componente. Em cada componente, vale primeiro o seu próprio <code>motion</code>, depois a sua chave no estilo, depois o seu papel e depois o aspeto integrado. Os papéis:",
           "items": [
             "<code>overlay</code>: Dialog, Drawer, BottomSheet, Popover, Menu, Tooltip e os painéis de Select, Combobox, DatePicker e TreeSelect",
-            "<code>list</code>: Toaster, Timeline, FileUpload, SpeedDial, linhas de DataTable, linhas de CommandPalette, Breadcrumb e AvatarGroup",
+            "<code>list</code>: Toaster, Timeline, FileUpload, SpeedDial, Sortable, linhas de DataTable, linhas de CommandPalette, Breadcrumb e AvatarGroup",
             "<code>press</code>: o que um toque e o hover fazem a um Button",
             "<code>reveal</code>: conteúdo que aparece e desaparece sozinho, como uma Message",
             "<code>content</code>: os teus elementos dentro de um componente, os seus <code>targets</code>"
@@ -1837,7 +1839,7 @@
         "<strong>Acessível por padrão.</strong> <code>attrs</code> define <code>aria-invalid</code> e <code>aria-describedby</code>, e um envio que falha foca o primeiro campo inválido.",
         "<strong>Erros na hora certa.</strong> Um erro aparece quando um campo foi alterado e deixado, não enquanto você passa por ele. O preenchimento automático e um clique em um botão que se move são tratados.",
         "<strong>Traduzido com o seu catálogo.</strong> Os erros do schema buscam chaves nos seus próprios arquivos de idioma e acompanham uma troca de idioma sem validar de novo.",
-        "<strong>Pequeno.</strong> Cerca de 8 KB com gzip. As regras, o catálogo de mensagens e os limites do schema só carregam quando um formulário os usa."
+        "<strong>Pequeno.</strong> Cerca de 10 KB com gzip. As regras, o catálogo de mensagens e os limites do schema só carregam quando um formulário os usa."
       ]
     },
     "card": {
@@ -1925,7 +1927,7 @@
         },
         "server": {
           "title": "Erros do seu servidor",
-          "body": "Coloque no campo o que o seu servidor rejeita com <code>setErrors</code>. O erro aparece na hora e some quando aquele campo muda. Experimente <code>taken{'@'}example.com</code>."
+          "body": "Coloque no campo o que o seu servidor rejeita com <code>setErrors</code>. O erro aparece na hora e some quando aquele campo muda. Definido enquanto <code>onSubmit</code> roda, ele também leva o foco ao campo. Experimente <code>taken{'@'}example.com</code>."
         },
         "buttons": {
           "title": "Dois botões, um formulário",
@@ -1992,7 +1994,7 @@
         },
         "steps": {
           "title": "Etapas",
-          "body": "Cada etapa é um grupo no schema. <code>validate('account')</code> verifica um grupo e mostra só os erros dele. Uma etapa que não está na tela mantém o que foi digitado, e o envio final verifica todas as etapas."
+          "body": "Cada etapa é um grupo no schema. <code>validate('account')</code> verifica um grupo e mostra só os erros dele. Com <code>{'{'} focus: true {'}'}</code>, uma etapa inválida leva o foco ao seu primeiro campo inválido. Uma etapa que não está na tela mantém o que foi digitado, e o envio final verifica todas as etapas."
         },
         "unions": {
           "title": "Uniões",
@@ -2068,7 +2070,7 @@
         },
         "vapor": {
           "title": "Vapor",
-          "body": "A mesma API funciona em componentes Vapor e em Vapor dentro de um app VDOM, testada nos dois. O Vue ainda não tem um renderizador de servidor para Vapor, então a renderização no servidor é testada só para VDOM."
+          "body": "A mesma API funciona em componentes Vapor e em Vapor dentro de um app VDOM, testada nos dois. A renderização no servidor é testada só para VDOM."
         }
       }
     },
@@ -2108,7 +2110,7 @@
         "errorList": "Os erros que estão aparecendo, como <code>{'{'} path, message {'}'}</code>.",
         "allErrors": "Todos os erros, visíveis ou não.",
         "reset": "<code>reset(values?)</code>: volta aos valores padrão, ou a novos. Nada fica dirty nem touched.",
-        "validateFn": "<code>validate(path?)</code>: verifica o formulário ou um grupo, mostra os erros dele e resolve indicando se é válido.",
+        "validateFn": "<code>validate(path?, options?)</code>: verifica o formulário ou um grupo, mostra os erros dele e resolve indicando se é válido. Com <code>{'{'} focus: true {'}'}</code>, o foco vai para o primeiro campo inválido.",
         "setValue": "<code>setValue(path, value)</code>, como uma edição do usuário.",
         "setValues": "<code>setValues(values)</code>, sem marcar nada como dirty.",
         "setErrors": "<code>setErrors({'{'} path: message {'}'})</code>, como os de um servidor. Cada um some quando o campo dele muda.",
@@ -2176,6 +2178,7 @@
       "actions": "Salve as alterações que as pessoas fazem em uma tela, com um toast que oferece Undo.",
       "components": "Deixe o modelo colocar seus próprios componentes nas telas.",
       "chat": "Mostre telas em um chat: as mais antigas recolhidas, e qualquer uma expansível para tela cheia.",
+      "charts": "Peça um gráfico ou um cronograma e o modelo o desenha.",
       "api": "Cada opção de defineCatalog e AgentScreen.",
       "how": "O que o vael-agent verifica, como ele renderiza um componente e o que ele deixa de fora."
     },
@@ -2418,6 +2421,13 @@
     "tourTitle": "O guia",
     "card": {
       "types": "Colunas, grupos, pilhas, barras horizontais, linhas, áreas, pizzas e roscas.",
+      "points": "Dispersão, bolhas, mapas de calor e hexágonos.",
+      "distributions": "Histogramas, diagramas de caixa, violinos, cristas e densidade.",
+      "ranges": "Cascatas, velas, intervalos e a diferença entre duas séries.",
+      "radial": "Radares, barras radiais, rosas e medidores.",
+      "hierarchies": "Treemaps, sunbursts, waffles e funis.",
+      "flows": "Diagramas de Sankey, redes e mapas.",
+      "interaction": "Cliques em uma marca, e um gráfico ligado a uma lista.",
       "data": "Linhas, nomes e cores das séries, e formatação de valores.",
       "tooltip": "A tooltip padrão, seu próprio conteúdo e o teclado.",
       "style": "Cor da marca, cores das séries, partes e o tema.",
@@ -2605,11 +2615,11 @@
         },
         "reference": {
           "title": "Linhas de referência",
-          "body": "<code>referenceLines</code> desenha uma linha tracejada em cada valor que importa, com o nome no fim: <code>{'{'} y: 50, label: 'Meta' {'}'}</code> cruza o gráfico num valor, e <code>{'{'} x: 'Thu', label: 'Hoje' {'}'}</code> fica numa categoria, num número ou numa <code>Date</code>. Dê-lhe uma <code>color</code> como a uma série. O hover e as setas a ignoram. Para tracejar uma série inteira, selecione a chave dela: <code>.ui-chart-line[data-series='forecast']</code>."
+          "body": "<code>referenceLines</code> desenha uma linha tracejada em cada valor que importa, com o nome no fim: <code>{'{'} y: 50, label: 'Meta' {'}'}</code> cruza o gráfico num valor, e <code>{'{'} x: 'Thu', label: 'Hoje' {'}'}</code> fica numa categoria, num número ou numa <code>Date</code>. Dê-lhe uma <code>color</code> como a uma série. O hover e as setas a ignoram. Para tracejar uma série inteira, dê-lhe um <code>ui</code>: <code>{'{'} key: 'forecast', ui: {'{'} line: {'{'} style: {'{'} strokeDasharray: '4 4' {'}'} {'}'} {'}'} {'}'}</code>."
         },
         "chrome": {
           "title": "Legenda e grade",
-          "body": "A legenda aparece quando há mais de uma série, e as linhas de grade marcam cada divisão de valor. Desative qualquer uma com <code>legend: false</code> ou <code>grid: false</code>."
+          "body": "A legenda aparece quando há mais de uma série, e as linhas de grade marcam cada divisão de valor. Desative qualquer uma com <code>legend: false</code> ou <code>grid: false</code>. <code>axes: false</code> remove também os rótulos dos eixos, para um sparkline; <code>'x'</code> ou <code>'y'</code> mantém um deles."
         }
       },
       "tooltip": {
@@ -2676,7 +2686,7 @@
         },
         "parts": {
           "title": "Partes",
-          "body": "A prop <code>ui</code> adiciona classes ou estilos a cada parte: <code>root</code>, <code>plot</code>, <code>grid</code>, <code>bar</code>, <code>line</code>, <code>area</code> (áreas e fatias de pizza), <code>dot</code>, <code>tick</code>, <code>label</code>, <code>band</code>, <code>tooltip</code> e <code>legend</code>."
+          "body": "A prop <code>ui</code> adiciona classes ou estilos a cada parte: <code>root</code>, <code>plot</code>, <code>grid</code>, <code>bar</code>, <code>line</code>, <code>area</code> (áreas e fatias de pizza), <code>dot</code>, <code>tick</code>, <code>label</code>, <code>band</code>, <code>tooltip</code>, <code>legend</code> e <code>legendItem</code>."
         },
         "oneMark": {
           "title": "Estilizar uma marca",
@@ -2780,7 +2790,7 @@
         },
         "parts": {
           "title": "Partes",
-          "body": "<code>root</code>, <code>plot</code>, <code>grid</code>, <code>bar</code>, <code>line</code>, <code>area</code> (áreas e fatias de pizza), <code>dot</code>, <code>tick</code>, <code>label</code>, <code>band</code> (o destaque no hover), <code>tooltip</code> e <code>legend</code>."
+          "body": "<code>root</code>, <code>plot</code>, <code>grid</code>, <code>bar</code>, <code>line</code>, <code>area</code> (áreas e fatias de pizza), <code>dot</code>, <code>tick</code>, <code>label</code>, <code>band</code> (o destaque no hover), <code>tooltip</code>, <code>legend</code> e <code>legendItem</code>."
         },
         "vars": {
           "title": "Variáveis CSS",

@@ -244,7 +244,7 @@ export const classic = defineTheme({
     thumb: { ...bump, borderRadius: 0 },
   },
   slider: {
-    track: { ...well, blockSize: '4px' },
+    track: well,
     fill: { background: 'transparent' },
     thumb: {
       ...bump,

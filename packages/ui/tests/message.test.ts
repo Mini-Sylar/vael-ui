@@ -5,6 +5,7 @@ import { render } from 'vitest-browser-vue'
 import { h, ref } from 'vue'
 import MessageFixture from './fixtures/MessageFixture.vue'
 import Message from '../src/components/Message/Message.vue'
+import { tab } from './utils/keys'
 
 test.each([
   [{}, 'status'],
@@ -159,7 +160,7 @@ async function renderBetweenButtons() {
 test('closing by keyboard moves focus to the next focusable element, not <body>', async () => {
   const { screen, open } = await renderBetweenButtons()
   ;(screen.getByRole('button', { name: 'Before' }).element() as HTMLElement).focus()
-  await userEvent.tab()
+  await tab()
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Dismiss' }).element())
   await userEvent.keyboard('{Enter}')
   await vi.waitFor(() => expect(open.value).toBe(false))

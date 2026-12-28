@@ -20,8 +20,10 @@
   }
   .ui-color-picker-swatch,
   .ui-color-picker-preset {
-    display: inline-grid;
-    place-items: center;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     flex: none;
     padding: 0;
     border: 1px solid color-mix(in oklab, var(--ui-border) 70%, var(--ui-color-picker-value));
@@ -145,12 +147,14 @@
     font-variant-numeric: tabular-nums;
   }
   .ui-color-picker-eyedropper {
-    display: inline-grid;
+    display: inline-flex;
     flex: none;
     /* The hex field's height, square, whatever size the field is. */
     align-self: stretch;
     aspect-ratio: 1;
-    place-items: center;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     padding: 0;
     border: 1px solid var(--ui-border);
     border-radius: calc(var(--ui-radius) - 2px);

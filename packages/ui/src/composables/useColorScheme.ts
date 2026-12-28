@@ -5,6 +5,7 @@ import {
   onMounted,
   onScopeDispose,
   shallowRef,
+  watch,
 } from 'vue'
 import type { MaybeRefOrGetter, ShallowRef } from 'vue'
 import { prefersReducedMotion } from './dom'
@@ -117,7 +118,8 @@ export interface UseColorSchemeReturn {
 
 const OLD = '::view-transition-old(root)'
 const NEW = '::view-transition-new(root)'
-// The name `motion.enter`'s layer carries, so it shows live above the snapshots.
+// The name `motion.enter`'s layer carries, so it shows live above the snapshots. Without a layer, a
+// clear pixel at the viewport's top left has it, to be found on the snapshots by.
 const LAYER = 'ui-color-scheme-layer'
 const SETTLED: ColorSchemeSwitch = { ready: Promise.resolve(), finished: Promise.resolve() }
 
@@ -141,6 +143,21 @@ function revealPoint(
     return { x: innerWidth / 2, y: innerHeight / 2 }
   }
   return from
+}
+
+// Where the viewport lies on the snapshots, and their size. A phone's snapshots reach under the
+// browser's toolbars: the viewport starts lower on them, and they end below it.
+function snapshotPlace() {
+  const html = document.documentElement
+  const box = getComputedStyle(html, '::view-transition')
+  const { transform } = getComputedStyle(html, `::view-transition-group(${LAYER})`)
+  const at = new DOMMatrix(transform.startsWith('matrix') ? transform : undefined)
+  return {
+    left: at.e,
+    top: at.f,
+    width: Math.max(innerWidth, Number.parseFloat(box.width) || 0),
+    height: Math.max(innerHeight, Number.parseFloat(box.height) || 0),
+  }
 }
 
 // The element the reveal starts on: its ConfigProvider's motion setting and tokens apply.
@@ -231,15 +248,15 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
   const resolve = (value: ColorSchemeMode): 'light' | 'dark' =>
     value !== 'system' ? value : options.local ? pageScheme() : query?.matches ? 'dark' : 'light'
 
-  function apply() {
+  function apply(until?: Promise<void>) {
     if (options.local) resolvedMode.value = mode.value === 'system' ? pageScheme() : mode.value
     else if (mode.value === 'system') {
-      if (document.documentElement.dataset.theme) holdColorFades(document.documentElement)
+      if (document.documentElement.dataset.theme) holdColorFades(document.documentElement, until)
       delete document.documentElement.dataset.theme
       resolvedMode.value = query?.matches ? 'dark' : 'light'
     } else {
       if (document.documentElement.dataset.theme !== mode.value)
-        holdColorFades(document.documentElement)
+        holdColorFades(document.documentElement, until)
       document.documentElement.dataset.theme = mode.value
       resolvedMode.value = mode.value
     }
@@ -262,9 +279,9 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
       return own.result
     }
     // Inside the switch, so a reveal pictures the old scheme first (a section reads `mode` itself).
-    const commit = () => {
+    const commit = (until?: Promise<void>) => {
       mode.value = next
-      apply()
+      apply(until)
     }
     const doc = document as ViewTransitionDocument
     // This switch's motion, else this call's; with either, it plays without a `reveal`.
@@ -294,13 +311,16 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
       finished: new Promise((done) => (over = done)),
     }
     const { x, y } = revealPoint(reveal?.from)
-    // A little past the farthest corner: the curve's slow tail then ends off screen, not in the corners.
-    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) * 1.02
     const html = document.documentElement
     // Switches inside a View Transition, then hands `play` the browser's own animations of it.
     // `play` returns what it animates, so a click mid-switch can turn those back.
     const run = (
-      play: (root: Animation[], done: Promise<unknown>, own: Playing) => Animation[] | void,
+      play: (
+        root: Animation[],
+        place: ReturnType<typeof snapshotPlace>,
+        done: Promise<unknown>,
+        own: Playing,
+      ) => Animation[] | void,
       layer?: HTMLElement,
     ) => {
       // One still on screen (another toggle's) stops here, before it can paint this one.
@@ -319,7 +339,10 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
       }
       playing = own
       // In the page before the old snapshot is taken, so the browser shows it live above both.
-      if (layer) document.body.append(layer)
+      const marked = layer ?? document.createElement('div')
+      if (!layer)
+        marked.style.cssText = `position:fixed;inset:0 auto auto 0;width:1px;height:1px;pointer-events:none;view-transition-name:${LAYER}`
+      document.body.append(marked)
       // Settles on what was asked for last, the scheme under it first, so the end shows no jump.
       const settle = async () => {
         if (mode.value === own.want) return
@@ -331,9 +354,9 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
       // browser would skip it and flash its old snapshot.
       const begin = () => {
         // Another switch took over while this one waited: it never shows.
-        if (playing !== own) return void (shownNow(), over())
+        if (playing !== own) return void (marked.remove(), shownNow(), over())
         const transition = doc.startViewTransition!(async () => {
-          commit()
+          commit(ended)
           // Asked back before it started: it still shows the way back.
           if (own.back) resolvedMode.value = resolve(own.want)
           await nextTick()
@@ -347,7 +370,7 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
         void transition.finished
           .catch(() => {})
           .then(() => {
-            layer?.remove()
+            marked.remove()
             // Whatever your code left on the snapshots goes with them, unless a new switch is on.
             if (!playing || playing === own)
               for (const animation of document.getAnimations())
@@ -363,6 +386,7 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
           shownNow()
           const pseudo = (animation: Animation) =>
             (animation.effect as KeyframeEffect | null)?.pseudoElement ?? ''
+          const place = snapshotPlace()
           // The layer shows as drawn, without the browser's crossfade.
           for (const animation of document.getAnimations())
             if (pseudo(animation).includes(LAYER)) animation.cancel()
@@ -371,6 +395,7 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
               document
                 .getAnimations()
                 .filter((animation) => [OLD, NEW].includes(pseudo(animation))),
+              place,
               transition.finished,
               own,
             ) ?? []
@@ -424,7 +449,7 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
       if (layer)
         layer.style.cssText = `position:fixed;inset:0;pointer-events:none;view-transition-name:${LAYER}`
       void import('../motion/pseudo').then(({ animatePseudo }) =>
-        run((root, done, own) => {
+        run((root, place, done, own) => {
           for (const animation of root) animation.cancel()
           if (motion.enter && layer) {
             own.abort = new AbortController()
@@ -452,15 +477,13 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
             0,
             ...runs.map((each) => Number(each.effect?.getComputedTiming().endTime ?? 0)),
           )
+          const origin = `${x + place.left}px ${y + place.top}px`
           for (const [pseudoElement, values] of [
             [OLD, motion.exit?.old],
             [NEW, motion.initial?.new],
           ] as const)
             if (!values?.transformOrigin)
-              html.animate(
-                { transformOrigin: [`${x}px ${y}px`, `${x}px ${y}px`] },
-                { duration: end, pseudoElement },
-              )
+              html.animate({ transformOrigin: [origin, origin] }, { duration: end, pseudoElement })
           // Held at their ends until the switch is over, then gone: the next one starts clean.
           void done.then(() => runs.forEach((each) => each.cancel()))
           return runs
@@ -468,20 +491,45 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
       )
       return result
     }
-    run((root) => {
+    run((root, place) => {
       // The page animates these in its own CSS: that plays instead of the circle.
       if (!root.every(fromBrowser)) return
       // Drop the browser's crossfade, so the new scheme only shows inside the growing circle.
       for (const animation of root) animation.cancel()
+      const [left, top] = [x + place.left, y + place.top]
+      // A little past the farthest corner: the curve's slow tail then ends off screen, not in the corners.
+      const radius =
+        Math.hypot(Math.max(left, place.width - left), Math.max(top, place.height - top)) * 1.02
+      const at = `${left}px ${top}px`
       return [
         html.animate(
-          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+          { clipPath: [`circle(0px at ${at})`, `circle(${radius}px at ${at})`] },
           // Held at either end: turned back to nothing, it stays hidden until the switch is undone.
           { ...timing, fill: 'both', pseudoElement: NEW },
         ),
       ]
     })
     return result
+  }
+
+  // Hydrating, it starts on what the server rendered and follows from mount: Vue leaves an attribute
+  // the two disagree on as the server wrote it.
+  const instance = getCurrentInstance()
+  const shown = { mode, resolvedMode }
+  if (instance?.vnode?.el && typeof window !== 'undefined') {
+    const initial = options.initial ?? 'system'
+    shown.mode = shallowRef(initial)
+    shown.resolvedMode = shallowRef(initial === 'dark' ? 'dark' : 'light')
+    onMounted(() =>
+      watch(
+        [mode, resolvedMode],
+        () => {
+          shown.mode.value = mode.value
+          shown.resolvedMode.value = resolvedMode.value
+        },
+        { flush: 'sync', immediate: true },
+      ),
+    )
   }
 
   // On mount, so the server's HTML and the first client render agree. Outside a component (a store
@@ -515,8 +563,8 @@ export function useColorScheme(options: UseColorSchemeOptions = {}): UseColorSch
       onScopeDispose(() => page.disconnect(), true)
     }
   }
-  if (getCurrentInstance()) onMounted(start)
+  if (instance) onMounted(start)
   else if (typeof window !== 'undefined') start()
 
-  return { mode, resolvedMode, setMode }
+  return { ...shown, setMode }
 }

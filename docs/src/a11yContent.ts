@@ -330,8 +330,9 @@ export const a11yContent: Record<string, A11yInfo> = {
     notes: [
       'The swatch is a `button` with `aria-haspopup="dialog"` and `aria-expanded`. The `label` prop (default “Color”) names both the swatch and the panel, which has `role="dialog"`. Label a custom `#trigger` yourself.',
       'Opening keeps focus on the swatch. Tabbing past the last panel control closes the panel and moves on. Closing it while focus is inside returns focus to the swatch.',
-      'The color area is a `role="slider"` with an `aria-valuetext` that reads saturation and brightness; hold Shift for 10% steps. The hue slider, the hex field and the eyedropper button have labels, and presets use `aria-pressed`.',
+      'The color area is a `role="slider"` with an `aria-valuetext` that reads saturation and brightness; hold Shift for 10% steps. The hue slider, the hex field and the eyedropper button have labels, and presets use `aria-pressed`. A preset given as `{ value, label }` is read by its label.',
       'Right to left, ArrowLeft and ArrowRight swap on the hue slider, and its hues run from the right. On the color area they keep their direction, because saturation always runs left to right.',
+      'With `triggerEl`, Tab steps into the panel, and focus goes back to your button on close. Give the button `aria-haspopup="dialog"` and `aria-expanded`.',
     ],
   },
   Checkbox: {
@@ -340,6 +341,7 @@ export const a11yContent: Record<string, A11yInfo> = {
     notes: [
       'A native checkbox inside a `<label>`, so the `label` prop or the default slot names it.',
       '`indeterminate` sets the native mixed state, which screen readers announce.',
+      'With `readonly`, it gets `aria-readonly` and stays focusable, and nothing changes it.',
       'Inside a `Field`, the description and error are linked with `aria-describedby`, and it sets `aria-invalid` and `aria-required`.',
       '`id` and `aria-*` attributes you pass go to the input.',
     ],
@@ -372,6 +374,7 @@ export const a11yContent: Record<string, A11yInfo> = {
     keyboard: [{ keys: 'Space', action: 'Turns it on or off.' }],
     notes: [
       'A native checkbox with `role="switch"` and `aria-checked`, inside a `<label>`, so the `label` prop or the default slot names it.',
+      'With `readonly`, it gets `aria-readonly` and stays focusable, and nothing changes it.',
       'Inside a `Field`, the description and error are linked with `aria-describedby`, and it sets `aria-invalid` and `aria-required`.',
       '`id` and `aria-*` attributes you pass go to the input.',
     ],
@@ -461,6 +464,8 @@ export const a11yContent: Record<string, A11yInfo> = {
     notes: [
       'The trigger has `role="combobox"` with `aria-haspopup="listbox"`, `aria-expanded` and `aria-controls`. Options have `role="option"` and `aria-selected`; `multiple` adds `aria-multiselectable`, and a virtualized list adds `aria-setsize` and `aria-posinset`. Groups render as `role="group"`, named by their label.',
       'Focus stays on the trigger, and `aria-activedescendant` points at the highlighted option, starting on the selected one. With `filter`, focus moves to the search box, which becomes the combobox; Space types a space there.',
+      'With `triggerEl`, focus moves into the panel, to the search box or the list, and back to your button on close. Give the button `aria-haspopup="listbox"` and `aria-expanded`; the list takes its name.',
+      'With `readonly`, the trigger gets `aria-readonly` and stays focusable, and the list doesn’t open.',
       'A single select closes when you pick; `multiple` stays open. Chip remove buttons are pointer only. The clear button is a Tab stop, and clearing puts focus back on the trigger.',
       'Inside a `Field`, the label names the trigger. Without one, pass `aria-label` or `aria-labelledby`.',
     ],
@@ -537,6 +542,7 @@ export const a11yContent: Record<string, A11yInfo> = {
       'Each level is a `role="menu"` named by what opened it. Options are `menuitem`s, or `menuitemcheckbox`es with `aria-checked` in `multiple`; parent options add `aria-haspopup` and `aria-expanded`. A single pick closes the menu; `multiple` keeps it open.',
       'Focus moves into the menu on open, to the selected option’s path or the first option, and returns to the trigger on close or clear. With `filter`, focus starts in the search box: ArrowDown moves to the results, Enter picks the first one, and typing or Backspace on a result goes back to the search box.',
       'Inside a `Field`, the label names the trigger. Without one, pass `aria-label` or `aria-labelledby`; the value is still read after it. Right to left, ArrowLeft and ArrowRight swap, and levels open to the left.',
+      'With `triggerEl`, focus moves into the menu and back to your button on close. Give the button `aria-haspopup="menu"` and `aria-expanded`.',
     ],
   },
   Tree: {
@@ -551,6 +557,18 @@ export const a11yContent: Record<string, A11yInfo> = {
       { keys: 'ArrowLeft', action: 'Collapses an open folder, or moves focus to the parent row.' },
       { keys: 'Enter / Space', action: 'Selects or checks the focused row.' },
       {
+        keys: 'Shift + ArrowDown / Shift + ArrowUp',
+        action: 'Moves to the next or previous row and selects or clears it, in `multiple` mode.',
+      },
+      {
+        keys: 'Shift + Space',
+        action: 'Selects from the last picked row to the focused one, in `multiple` mode.',
+      },
+      {
+        keys: 'Ctrl + A',
+        action: 'Selects every visible row, in `multiple` mode. On a Mac, Cmd + A.',
+      },
+      {
         keys: 'A letter',
         action: 'Moves focus to the next row whose label starts with the typed letters.',
       },
@@ -563,7 +581,7 @@ export const a11yContent: Record<string, A11yInfo> = {
     ],
     notes: [
       '`role="tree"` holds `role="treeitem"` rows with `aria-level`, `aria-setsize` and `aria-posinset`; folders add `aria-expanded`. `aria-label`, `aria-labelledby` and `aria-describedby` go on the tree.',
-      'Rows carry `aria-selected`, or `aria-checked` in `checkbox` mode, with `"mixed"` for a partly checked folder. `aria-multiselectable` is set unless the mode is `single`.',
+      'Rows carry `aria-selected`, or `aria-checked` in `checkbox` mode, with `"mixed"` for a partly checked folder. `aria-multiselectable` is set in `multiple` and `checkbox` modes. With `selectionMode="none"`, rows aren’t announced as selectable, and Enter opens a folder.',
       'One row is in the tab order at a time, starting on the selected row; in `checkbox` mode the checkboxes stay out of it. The exposed `focusNode(value)` opens the folders above a row and focuses it. Typing the same letter again cycles through matches.',
       'With `reorderable`, Space picks a row up instead of selecting it; Enter still selects. Each move is announced through a `role="status"` live region. Right to left, ArrowLeft and ArrowRight swap.',
     ],
@@ -590,6 +608,7 @@ export const a11yContent: Record<string, A11yInfo> = {
       'On open, focus moves to the selected row, opening the folders above it, or else to the first row. With `filterable`, it moves to the search box. A single selection closes the panel; `multiple` and `checkbox` keep it open.',
       'The clear button is a Tab stop, and clearing puts focus back on the trigger.',
       'Inside a `Field`, the label names the trigger. Without one, pass `aria-label` or `aria-labelledby`. Right to left, ArrowLeft and ArrowRight swap.',
+      'With `triggerEl`, focus moves into the panel and back to your button on close. Give the button `aria-haspopup="tree"` and `aria-expanded`.',
     ],
   },
   Calendar: {
@@ -666,6 +685,7 @@ export const a11yContent: Record<string, A11yInfo> = {
       'It opens on click, ArrowDown, Enter or the calendar button, not on focus. A click keeps focus in the input for typing; the keys and the button move it to the calendar, and closing returns it to the input. The button is named “Choose date” and is out of the tab order.',
       'The panel is a non-modal `role="dialog"` named “Choose date” (the `datePicker.chooseDate` message). A range stays open until both ends are set, and `showTime` stays open for the time. The hour and minute fields are `role="spinbutton"` inputs.',
       'Inside a `Field`, the label names the input and `error` sets `aria-invalid`. Without one, pass `aria-label`. Right to left, ArrowLeft and ArrowRight swap in the calendar.',
+      'With `triggerEl`, focus moves to the calendar and back to your button on close. Give the button `aria-haspopup="dialog"` and `aria-expanded`.',
     ],
   },
   FileUpload: {
@@ -701,7 +721,7 @@ export const a11yContent: Record<string, A11yInfo> = {
     notes: [
       'The panel has `role="dialog"`, or `role="alertdialog"` with the `role` prop, and `aria-modal="true"` while modal. `title` wires `aria-labelledby` and `description` wires `aria-describedby`.',
       'Without `title`, such as with a custom `#header`, pass `aria-label` or `aria-labelledby`: attributes go on the panel. The close and maximize buttons have built-in, translated labels.',
-      'On open, focus moves to `initialFocus()`, else an `[autofocus]` element, else the first control in the body or footer, else the first focusable element, else the panel. On close, focus returns to the element that opened it. `modal: false` turns off the focus trap and the inert page; focus still moves in, and returns on close unless you moved it elsewhere.',
+      'On open, focus moves to the element `initialFocus` returns, else an `[autofocus]` element, else the first control in the body or footer, else the first focusable element, else the panel. On close, focus returns to the element that opened it. `modal: false` turns off the focus trap and the inert page; focus still moves in, and returns on close unless you moved it elsewhere.',
       'Escape closes only the topmost layer. While modal, the rest of the page, or of the `container`, is `inert`; toasts, live regions, tooltips and overlays opened from inside stay usable.',
     ],
   },
@@ -774,8 +794,8 @@ export const a11yContent: Record<string, A11yInfo> = {
     ],
     notes: [
       'The panel is a non-modal dialog: `role="dialog"` with `aria-modal="false"`, named by the button in the `#trigger` slot through `aria-labelledby`. It isn’t a focus trap. Attributes go on the panel, so your own `role`, `aria-label` or `aria-labelledby` replace these.',
-      'A button in the `#trigger` slot gets `aria-expanded`, and `aria-controls` while open. A trigger passed with `triggerEl` gets neither.',
-      'Opening doesn’t move focus. If focus is in the panel when it closes, it returns to the trigger.',
+      'A button in the `#trigger` slot gets `aria-haspopup="dialog"` (unless you set the panel’s `role`), `aria-expanded`, and `aria-controls` while open. A trigger passed with `triggerEl` gets neither.',
+      'Opening doesn’t move focus, unless a control in the panel has `autofocus`. If focus is in the panel when it closes, it returns to the trigger.',
       'Moving focus outside the panel closes it, unless `closeOnOutside` is `false`.',
     ],
   },
@@ -791,7 +811,7 @@ export const a11yContent: Record<string, A11yInfo> = {
     ],
     notes: [
       'The panel has `role="tooltip"`. While it’s open, the trigger’s `aria-describedby` includes its id, and your own ids stay. A tooltip that only repeats the trigger’s name isn’t added, so it isn’t read twice.',
-      'It opens on `:focus-visible` only, so a mouse click doesn’t open it. On touch, a 500 ms long press opens it, and it closes 1.5 s after you lift your finger or when you tap elsewhere.',
+      'It opens on `:focus-visible` only, so a mouse click doesn’t open it. On touch, a 500 ms long press opens it, and it closes 1.5 s after you lift your finger or when you tap elsewhere. Scrolling the page closes one opened by hover; one opened by keyboard focus stays.',
       'The tooltip describes the trigger but doesn’t name it. An icon-only trigger still needs an `aria-label`. `v-tooltip` with text sets that `aria-label` on a button or link with no name of its own.',
       'Keyboard users can’t move into the tooltip. Put links and buttons in a Popover.',
       'The trigger must be focusable for keyboard users to reach the tooltip.',
@@ -819,7 +839,7 @@ export const a11yContent: Record<string, A11yInfo> = {
     ],
     notes: [
       'It opens on the native `contextmenu` event, and the panel is a Menu with the same roles and keys.',
-      'Browsers also fire `contextmenu` from the keyboard on a focused element, so put something focusable inside. To open it from your own button, call the exposed `openAt(x, y)`. Pass `aria-label` to name the menu.',
+      'Browsers also fire `contextmenu` from the keyboard on a focused element, so put something focusable inside. To open it from your own button, call the exposed `openAt(x, y, target)`; focus returns to `target` on close. Pass `aria-label` to name the menu.',
       'Focus moves to the first item on open. On close, it returns to what had it, or to the element you right-clicked.',
       'Right to left, ArrowLeft and ArrowRight swap, and submenus open to the left.',
     ],
@@ -910,6 +930,7 @@ export const a11yContent: Record<string, A11yInfo> = {
       'The trigger gets `aria-haspopup="menu"`, `aria-expanded`, and `aria-controls` while open. The list has `role="menu"` and is named by its trigger, and a submenu by its row.',
       'Rows are `role="menuitem"`, or `role="menuitemcheckbox"` with `aria-checked` when `checked` is set. Submenu rows add `aria-haspopup` and `aria-expanded`.',
       'Items use a roving `tabindex`, and disabled items are skipped. The row under the mouse takes focus, so Enter activates the row you see highlighted. With the default slot, render your own `role="menuitem"` elements.',
+      'Driven from a text field, as for mentions, the list is a `listbox` of `option` rows. Focus stays in the field, its `aria-activedescendant` points at the highlighted row, and “No results” is announced.',
       'Right to left, ArrowLeft and ArrowRight swap, and submenus open to the left.',
     ],
   },
@@ -1018,12 +1039,36 @@ export const a11yContent: Record<string, A11yInfo> = {
         keys: 'Alt + ArrowLeft / Alt + ArrowRight',
         action: 'Moves a reorderable column one place, from its header.',
       },
+      {
+        keys: 'ArrowLeft / ArrowRight / ArrowUp / ArrowDown',
+        action: 'Moves focus to the next cell that way, with `cellNavigation`.',
+      },
+      {
+        keys: 'Home / End',
+        action:
+          "Moves focus to the row's first or last cell, with `cellNavigation`; with Ctrl, to the table's first or last cell.",
+      },
+      {
+        keys: 'PageDown / PageUp',
+        action:
+          'Moves focus down or up by the rows in view, with `cellNavigation` or `selectionMode="row"`.',
+      },
+      {
+        keys: 'Enter / F2',
+        action: "Moves focus into the cell's first control, with `cellNavigation`.",
+      },
+      {
+        keys: 'Escape',
+        action:
+          'From a control inside a cell, moves focus back to the cell, with `cellNavigation`, unless the control handled it.',
+      },
     ],
     notes: [
       'The sorted column header sets `aria-sort` to `ascending` or `descending`, and each sortable header label is a `<button>`. A header click announces the new sort through a polite status region. The expand button has `aria-expanded`, and `aria-controls` while open.',
       'With row selection, the table is a `role="grid"` and rows carry `aria-selected`. With `selectionMode="row"`, rows are one Tab stop with a roving `tabindex`, and keys inside a cell’s own controls stay with them. In checkbox mode, each row’s Checkbox (a Radio with `single`) is named after its row, such as “Select row Alice”.',
+      'With `cellNavigation`, the table is a `role="grid"` with one Tab stop on a cell (a roving `tabindex`), and a `row-header` column’s cells are `role="rowheader"`. Keys inside a cell’s own controls stay with them. `aria-label` and `aria-labelledby` name the table or grid itself.',
       'Resize handles are focusable `role="separator"` elements. An always-mounted `role="status"` region announces new column widths and positions, and reads “Loading…” while `loading` sets `aria-busy`.',
-      'With `scrollHeight`, the head and body are separate tables, so ARIA roles rebuild one table for screen readers. Right to left, ArrowLeft and ArrowRight swap.',
+      'With `scrollHeight`, the head and body are separate tables, so ARIA roles rebuild one table for screen readers. With `virtualize`, `aria-rowcount` and `aria-rowindex` count every row, not only the drawn ones. Right to left, ArrowLeft and ArrowRight swap.',
     ],
   },
   Pagination: {
@@ -1171,10 +1216,11 @@ export const a11yContent: Record<string, A11yInfo> = {
       { keys: 'Enter / Space', action: 'Opens or closes the panel from the trigger button.' },
     ],
     notes: [
-      'Put a `<button>` in the `#trigger` slot. The first `button`, `[role="button"]` or `a[href]` in it gets `aria-expanded` and `aria-controls`.',
+      'Put a `<button>` in the `#trigger` slot. The first `button`, `[role="button"]` or `a[href]` in it gets `aria-expanded` and `aria-controls`. A toggle elsewhere on the page gets them through `triggerEl`.',
+      'A control with `autofocus` in the panel takes focus each time it opens. If focus is inside when it closes, it goes back to the trigger.',
       'Keyboard support comes from the element you put in the slot. The wrapper around it only listens for clicks.',
       'With `disabled`, the trigger gets `aria-disabled="true"` and clicks do nothing.',
-      'The panel has `role="region"`, named by the trigger. A closed panel stays mounted as `hidden="until-found"`: out of the tab order and the accessibility tree, but the browser\'s find reaches it and opens it. Where a browser has no `until-found`, it is `aria-hidden` and `inert` instead.',
+      'The panel has `role="region"`, named by the trigger when the trigger has text. A closed panel stays mounted as `hidden="until-found"`: out of the tab order and the accessibility tree, but the browser\'s find reaches it and opens it. Where a browser has no `until-found`, it is `aria-hidden` and `inert` instead.',
     ],
   },
   Separator: {
@@ -1192,11 +1238,11 @@ export const a11yContent: Record<string, A11yInfo> = {
     keyboard: [
       {
         keys: 'ArrowLeft / ArrowRight',
-        action: 'Moves the handle 16 px and resizes the panel, when `direction` is `horizontal`.',
+        action: 'Moves the handle 16 px, or one `step`, when `direction` is `horizontal`.',
       },
       {
         keys: 'ArrowUp / ArrowDown',
-        action: 'Moves the handle 16 px and resizes the panel, when `direction` is `vertical`.',
+        action: 'Moves the handle 16 px, or one `step`, when `direction` is `vertical`.',
       },
       { keys: 'Home', action: 'Sets the panel to its `min` size.' },
       { keys: 'End', action: 'Sets the panel to its `max` size, when `max` is set.' },
@@ -1224,7 +1270,11 @@ export const a11yContent: Record<string, A11yInfo> = {
         action:
           'Reveals an actions panel when focus moves into it, and closes it when focus leaves the row.',
       },
-      { keys: 'Escape', action: 'Closes an open row without closing a dialog around it.' },
+      {
+        keys: 'Escape',
+        action:
+          'Closes an open row without closing a dialog around it, and moves focus from an action to the row.',
+      },
     ],
     notes: [
       'Both actions panels stay mounted and in the tab order while closed, so every action is reachable without swiping.',
@@ -1237,7 +1287,7 @@ export const a11yContent: Record<string, A11yInfo> = {
     keyboard: [],
     notes: [
       'The pull is touch and pointer only. Call the exposed `refresh()` from a button to give keyboard and screen reader users the same action.',
-      'The pull zone, with its arrow, spinner and label, is `aria-hidden`. An always-mounted `role="status"` region reads “Refreshing…” and then “Updated”.',
+      'The pull zone, with its arrow, spinner and label, is `aria-hidden`. An always-mounted `role="status"` region reads “Refreshing…” and then “Updated”, unless `onRefresh` returns `false` or rejects.',
       'Without `scrollEl`, the root scrolls, and it becomes a Tab stop while it overflows with nothing focusable inside.',
     ],
   },
@@ -1292,6 +1342,8 @@ export const a11yContent: Record<string, A11yInfo> = {
       'Each item\'s handle is a `<button>` named by `labelKey`, with `aria-roledescription="sortable item"`, and `aria-pressed` while its item is grabbed. Its `aria-describedby` points at hidden instructions for the keys. Escape cancels a grab or drag without closing a Dialog or Drawer around the list.',
       'An always-mounted `role="status"` region with `aria-live="polite"` announces each grab, move, drop and cancel with the position, such as “Position 2 of 5”.',
       'After a keyboard drop, focus stays on the moved item’s handle. Focus leaving the handle during a keyboard move cancels it. With `disabled`, the handles are disabled buttons.',
+      'When the focused row leaves `items`, focus moves to the row now in its place. Enter on a focused row fires `activate`.',
+      'With `handle="custom"`, bind `handleAttrs` from the `#item` slot on your own button: it carries the name, role description and keys.',
       'Right to left, ArrowLeft and ArrowRight swap.',
     ],
   },

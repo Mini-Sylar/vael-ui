@@ -39,6 +39,7 @@
 <script setup lang="ts">
 import { computed, reactive } from 'vue'
 import { useHead } from '@unhead/vue'
+import { usePageDescription } from '../../composables/usePageDescription'
 import { useI18n } from 'vue-i18n'
 import { gsap } from 'gsap'
 import { animate } from 'motion-v'
@@ -49,6 +50,7 @@ import GuideLayout from '../../components/GuideLayout.vue'
 
 const { t } = useI18n()
 useHead({ title: () => t('motionDocs.engines.title') })
+usePageDescription(() => t('motionDocs.engines.intro'))
 
 // What every engine plays: the same values, in vael-ui's names.
 const overlay = { initial: { opacity: 0, y: 12, scale: 0.9 } }
