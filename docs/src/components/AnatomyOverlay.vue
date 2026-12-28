@@ -299,7 +299,6 @@ let raf = 0
 let last = ''
 function follow() {
   raf = requestAnimationFrame(follow)
-  if (!props.shown) return
   const style = getComputedStyle(props.root)
   const primary = style.getPropertyValue('--ui-primary').trim()
   if (primary !== accent.value['--accent'])
@@ -348,10 +347,15 @@ watch(
     copied.value = false
     last = ''
     marks.value = []
+    run()
   },
 )
+function run() {
+  cancelAnimationFrame(raf)
+  if (props.shown) follow()
+}
 onMounted(() => {
-  follow()
+  run()
   document.addEventListener('pointerover', point)
 })
 onBeforeUnmount(() => {

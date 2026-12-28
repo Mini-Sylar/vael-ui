@@ -1,32 +1,38 @@
 <template>
-  <!-- Real text, so search and selection still read it: a flame in the theme colour rises through
-       the letters, a heat haze bends them, and a canvas throws pixel vapor off their tops. -->
-  <span ref="root" class="vapor-word" :data-paused="paused || undefined">
-    <span class="vapor-word-text" :style="{ filter: `url(#${filterId}) var(--vapor-glow)` }">{{
-      text
-    }}</span>
+  <!-- Real text, so search and selection still read it. It burns when it comes on screen: a flame in the theme
+       colour rises through the letters, a heat haze bends them, and a canvas throws pixel vapor. -->
+  <span ref="root" class="vapor-word" @pointerenter="light(POKE)" @click="light(POKE)">
+    <span
+      ref="word"
+      class="vapor-word-text"
+      :style="{ filter: `url(#${filterId}) var(--vapor-glow)` }"
+      >{{ text }}</span
+    >
     <canvas ref="canvas" class="vapor-word-canvas" aria-hidden="true" />
-    <svg ref="svg" class="vapor-word-defs" aria-hidden="true" focusable="false">
+    <svg class="vapor-word-defs" aria-hidden="true" focusable="false">
       <filter :id="filterId" x="-10%" y="-40%" width="120%" height="180%">
         <!-- Noise stretched tall, like rising heat, bends the letters a little. -->
-        <feTurbulence type="fractalNoise" baseFrequency="0.01 0.06" numOctaves="2" seed="3">
-          <animate
-            attributeName="baseFrequency"
-            dur="5s"
-            values="0.01 0.06; 0.014 0.09; 0.01 0.06"
-            repeatCount="indefinite"
-          />
-        </feTurbulence>
-        <feDisplacementMap in="SourceGraphic" scale="4" xChannelSelector="R" yChannelSelector="G">
-          <animate attributeName="scale" dur="3s" values="3;6;3" repeatCount="indefinite" />
-        </feDisplacementMap>
+        <feTurbulence
+          ref="noise"
+          type="fractalNoise"
+          baseFrequency="0.01 0.06"
+          numOctaves="2"
+          seed="3"
+        />
+        <feDisplacementMap
+          ref="haze"
+          in="SourceGraphic"
+          scale="0"
+          xChannelSelector="R"
+          yChannelSelector="G"
+        />
       </filter>
     </svg>
   </span>
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, shallowRef, useId, useTemplateRef, watch } from 'vue'
+import { onBeforeUnmount, onMounted, useId, useTemplateRef, watch } from 'vue'
 import { primaryColor } from '../../preferences'
 
 const props = defineProps<{ text: string }>()
@@ -34,8 +40,9 @@ const props = defineProps<{ text: string }>()
 const filterId = `vapor-${useId()}`
 const root = useTemplateRef<HTMLElement>('root')
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas')
-const svg = useTemplateRef<SVGSVGElement>('svg')
-const paused = shallowRef(false)
+const word = useTemplateRef<HTMLElement>('word')
+const noise = useTemplateRef<SVGFETurbulenceElement>('noise')
+const haze = useTemplateRef<SVGFEDisplacementMapElement>('haze')
 
 // A 4×4 Bayer matrix: a puff shows fewer of its cells as it thins out.
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16)
@@ -49,7 +56,7 @@ let tops: number[] = []
 let colors = ['#ffd2a8', '#ff9a52']
 
 function measure() {
-  const el = root.value?.querySelector<HTMLElement>('.vapor-word-text')
+  const el = word.value
   const cv = canvas.value
   if (!el || !cv) return
   const style = getComputedStyle(el)
@@ -128,7 +135,7 @@ function draw(time: number, dt: number) {
   ctx.clearRect(0, 0, cols * cell, rows * cell)
   const t = time / 1000
   // Bursts: the rate swells and falls, so it shoots rather than drizzles.
-  emit += dt * cols * (0.8 + 1.4 * Math.max(0, Math.sin(t * 2.3) * Math.sin(t * 0.9 + 1)))
+  emit += dt * heat * cols * (0.8 + 1.4 * Math.max(0, Math.sin(t * 2.3) * Math.sin(t * 0.9 + 1)))
   while (emit >= 1) {
     emit--
     const cx = Math.floor(Math.random() * cols)
@@ -162,27 +169,52 @@ function draw(time: number, dt: number) {
   puffs = puffs.filter((p) => p.age < p.life && p.y > 0)
 }
 
-// ---- Time: only while on screen; reduced motion keeps the look and stops it ----
+// ---- Time: it catches when it comes on screen, burns for a while and dies down, so an open page
+// rests. A pointer or a tap lights it again; reduced motion keeps the look, still. ----
+const BURN = 10_000
+const POKE = 4000
+// 30 frames a second: pixels this size look the same, for half the work.
+const STEP = 1000 / 30
 let frame = 0
 let last = 0
-let visible = false
-const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+let until = 0
+// 0 out, 1 burning: every part of the fire scales with it, so it catches rather than starts.
+let heat = 0
+let rise = 0
+
 function loop(now: number) {
+  frame = requestAnimationFrame(loop)
+  // A little early counts, or a 60 Hz screen would skip two frames in three.
+  if (now - last < STEP - 4) return
   const dt = Math.min(0.05, (now - last) / 1000)
   last = now
+  const lit = now < until
+  heat += ((lit ? 1 : 0) - heat) * (1 - Math.exp(-dt / (lit ? 0.2 : 0.5)))
+  // The fill repeats every two heights of the word, so the bands rise without a seam.
+  rise = (rise + (dt * heat * 100) / 2.4) % 200
+  if (word.value) word.value.style.backgroundPositionY = `${rise}%`
+  const t = now / 1000
+  const swell = Math.sin(t * 1.3) * heat
+  noise.value?.setAttribute('baseFrequency', `${0.012 + swell * 0.002} ${0.075 + swell * 0.015}`)
+  haze.value?.setAttribute('scale', `${heat * (4.5 + 1.5 * Math.sin(t * 2.1))}`)
   draw(now, dt)
-  frame = requestAnimationFrame(loop)
+  if (!lit && heat < 0.01 && !puffs.length) out()
 }
-function play() {
-  cancelAnimationFrame(frame)
-  frame = 0
-  const still = !visible || reduced()
-  paused.value = still
-  if (still) svg.value?.pauseAnimations()
-  else svg.value?.unpauseAnimations()
-  if (still) return
+function light(ms: number) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  until = Math.max(until, performance.now() + ms)
+  if (frame) return
   last = performance.now()
   frame = requestAnimationFrame(loop)
+}
+function out() {
+  cancelAnimationFrame(frame)
+  frame = 0
+  until = 0
+  heat = 0
+  puffs = []
+  haze.value?.setAttribute('scale', '0')
+  ctx?.clearRect(0, 0, cols * cell, rows * cell)
 }
 
 // The theme menu's colour is set on the app shell, not <html>: follow the preference itself.
@@ -201,8 +233,8 @@ onMounted(async () => {
   await document.fonts?.ready
   measure()
   observer = new IntersectionObserver(([entry]) => {
-    visible = !!entry?.isIntersecting
-    play()
+    if (entry?.isIntersecting) light(BURN)
+    else out()
   })
   observer.observe(root.value!)
   sizes = new ResizeObserver(() => measure())
@@ -244,16 +276,16 @@ onBeforeUnmount(() => {
   }
 }
 
-/* Hot and pale at the base, the flame's colour through the middle, darker at the tips; the bands
-   rise through the letters on a loop, so the fill flickers upward. */
+/* Hot and pale at the base, the flame's colour through the middle, darker at the tips. The bands
+   rise through the letters while it burns; both ends match, so they repeat without a seam. */
 .vapor-word-text {
   display: inline-block;
   color: transparent;
   background-image: linear-gradient(
     to top,
-    var(--flame-3) 0%,
-    var(--flame-2) 18%,
-    var(--flame-1) 34%,
+    var(--flame-1) 0%,
+    var(--flame-2) 16%,
+    var(--flame-3) 34%,
     var(--flame-2) 50%,
     var(--flame-3) 66%,
     var(--flame-2) 84%,
@@ -262,20 +294,6 @@ onBeforeUnmount(() => {
   background-size: 100% 200%;
   background-clip: text;
   -webkit-background-clip: text;
-  animation: vapor-rise 2.4s linear infinite;
-}
-
-@keyframes vapor-rise {
-  from {
-    background-position: 0 0%;
-  }
-  to {
-    background-position: 0 100%;
-  }
-}
-
-.vapor-word[data-paused] .vapor-word-text {
-  animation-play-state: paused;
 }
 
 .vapor-word-canvas {
@@ -293,8 +311,7 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .vapor-word,
-  .vapor-word-text {
+  .vapor-word {
     animation: none;
   }
 }

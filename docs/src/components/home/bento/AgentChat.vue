@@ -76,7 +76,7 @@ const answerWords = computed(() => {
   return spaced.value ? text.split(' ') : (text.match(/.{1,3}/gu) ?? [text])
 })
 
-// The page HTML holds the finished exchange; it replays from the start while on screen.
+// The page HTML holds the finished exchange; it replays from the start each time it comes on screen.
 // 0 nothing, 1 the question types in, 2 thinking, 3 the answer streams, 4 the card loads, 5 done.
 const stage = shallowRef(5)
 const typed = shallowRef(Number.POSITIVE_INFINITY)
@@ -115,8 +115,6 @@ async function play(id: number) {
   await wait(900)
   if (!live()) return
   stage.value = 5
-  await wait(6000)
-  if (live()) play(id)
 }
 
 watch(active, (on) => {

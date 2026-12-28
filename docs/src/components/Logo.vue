@@ -8,8 +8,8 @@
     class="vael-logo"
   >
     <!-- A halftone sphere: one dot per cell, sized by how much light reaches that point of the
-         orb, with a Bayer threshold so the falloff dithers instead of fading. The light drifts
-         slowly around the orb, so the dense side keeps moving. Dots taper toward the rim and the
+         orb, with a Bayer threshold so the falloff dithers instead of fading. The light goes round
+         the orb while `moving`, and rests otherwise. Dots taper toward the rim and the
          whole thing is clipped to the circle, so the edge reads round rather than stepped. -->
     <defs>
       <clipPath :id="clipId">
@@ -30,9 +30,16 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, useId, useTemplateRef } from 'vue'
+import { onMounted, onUnmounted, useId, useTemplateRef, watch } from 'vue'
 
-withDefaults(defineProps<{ size?: number }>(), { size: 24 })
+const props = withDefaults(
+  defineProps<{
+    size?: number
+    /** The light goes round the orb. */
+    moving?: boolean
+  }>(),
+  { size: 24 },
+)
 
 const clipId = `vael-logo-${useId()}`
 
@@ -95,46 +102,51 @@ function radii(angle: number): number[] {
 }
 const initial = radii(-0.9)
 
-// Every frame, straight to the dots (Vue at 20 Hz stuttered); a turn per ~40 s, paused off screen.
+// Straight to the dots, without a render per frame. Eases up to a turn in 8 s and back to rest,
+// and nothing runs at rest: a logo that never stopped kept every open page busy (#136).
+const TURN = (Math.PI * 2) / 8000
+const EASE = 300
 const svg = useTemplateRef<SVGSVGElement>('svg')
 let angle = -0.9
+let speed = 0
 let frame = 0
 let last = 0
-let observer: IntersectionObserver | undefined
 let dots: Element[] = []
-// What each dot shows now: a frame moves the light a thousandth of a pixel, so only a dot whose
-// radius changes by a visible step (a hundredth) is written.
-let shown: string[] = initial.map((r) => r.toFixed(2))
+// What each dot shows now: only a dot whose radius changes by a visible step is written.
+const shown: string[] = initial.map((r) => r.toFixed(2))
 function tick(now: number) {
   const dt = last ? Math.min(now - last, 100) : 16
   last = now
-  angle += (Math.PI * 2 * dt) / 40_000
+  speed += ((props.moving ? TURN : 0) - speed) * (1 - Math.exp(-dt / EASE))
+  angle += speed * dt
   radii(angle).forEach((r, i) => {
     const text = r.toFixed(2)
     if (text === shown[i]) return
     shown[i] = text
     dots[i]!.setAttribute('r', text)
   })
+  if (props.moving || speed > TURN * 0.02) frame = requestAnimationFrame(tick)
+  else stop()
+}
+function start() {
+  if (frame || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
   frame = requestAnimationFrame(tick)
 }
 function stop() {
   cancelAnimationFrame(frame)
   frame = 0
   last = 0
+  speed = 0
 }
+watch(
+  () => props.moving,
+  (moving) => moving && start(),
+)
 onMounted(() => {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !svg.value) return
-  dots = [...svg.value.querySelectorAll('circle[fill]')]
-  observer = new IntersectionObserver(([entry]) => {
-    if (!entry?.isIntersecting) stop()
-    else if (!frame) frame = requestAnimationFrame(tick)
-  })
-  observer.observe(svg.value)
+  dots = [...svg.value!.querySelectorAll('circle[fill]')]
+  if (props.moving) start()
 })
-onUnmounted(() => {
-  observer?.disconnect()
-  stop()
-})
+onUnmounted(stop)
 </script>
 
 <style scoped>
