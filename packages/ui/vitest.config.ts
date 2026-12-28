@@ -36,13 +36,18 @@ export default defineConfig({
       '**/*.oracle.test.ts',
       ...(browser === 'chromium' ? [] : CHROMIUM_ONLY),
     ],
-    setupFiles: browser === 'firefox' ? ['./tests/utils/firefoxPointers.ts'] : [],
+    setupFiles: [
+      './tests/utils/parkMouse.ts',
+      ...(browser === 'firefox' ? ['./tests/utils/firefoxPointers.ts'] : []),
+    ],
     browser: {
       enabled: true,
       provider: playwright(),
       // VITEST_BROWSER=webkit runs the suite in Safari's engine, VITEST_BROWSER=firefox in Firefox.
       instances: [{ browser: browser as 'chromium' }],
       headless: true,
+      // Off the page, where it hovers nothing (tests/utils/parkMouse.ts).
+      commands: { parkMouse: ({ page }) => page.mouse.move(-10, -10) },
     },
   },
 })
