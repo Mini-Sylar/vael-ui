@@ -101,7 +101,8 @@ const live = useLiveCard(root)
 const reduced = live.reduced
 const active = computed(() => live.active.value && props.revealed)
 
-// It runs itself while on screen: filled, lit, boiled dry, refilled, until someone touches it.
+// On screen it runs itself once: filled, lit, boiled dry, refilled. Then it rests until it is
+// switched or comes back into view.
 // Each end rests this long before the other build takes over.
 const REST = 2.5
 
@@ -152,6 +153,7 @@ function surfaceAt(vnodes: number): [number, number] {
 // ---- The state the picture draws. ----
 let level = 0
 let rested = 0
+let played = false
 let heat = 0
 let time = 0
 let wobble = 0
@@ -359,8 +361,10 @@ function step(now: number) {
   if (next !== shown.value) shown.value = next
   const settled = lit ? level <= 0 : level >= FULL
   rested = settled ? rested + dt : 0
-  if (rested >= REST && !touched.value) {
+  const done = rested >= REST && (touched.value || (played && !lit))
+  if (rested >= REST && !done) {
     rested = 0
+    played = true
     build.value = lit ? 'vdom' : 'vapor'
   }
 
@@ -420,7 +424,7 @@ function step(now: number) {
   drawStream(filling && heat < 0.3)
   drawFlame()
   drawCanvas()
-  frame = requestAnimationFrame(step)
+  frame = done && !puffs.length ? 0 : requestAnimationFrame(step)
 }
 
 // Not running (offscreen or reduced motion): show where the build ends up, without motion.
@@ -439,17 +443,23 @@ function still() {
   drawCanvas()
 }
 
-watch(build, () => {
-  if (!frame) still()
-})
+function start() {
+  rested = 0
+  last = performance.now()
+  if (!frame) frame = requestAnimationFrame(step)
+}
+
+watch(build, () => (active.value ? start() : still()))
 
 watch(active, (on) => {
+  if (on) {
+    played = false
+    start()
+    return
+  }
   cancelAnimationFrame(frame)
   frame = 0
-  if (on) {
-    last = performance.now()
-    frame = requestAnimationFrame(step)
-  } else still()
+  still()
 })
 
 let sizes: ResizeObserver | undefined

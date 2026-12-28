@@ -275,6 +275,8 @@ const { pressed, visible } = useAutoplayCursor({
   stage,
   cursor,
   enabled: () => enabled.value,
+  // One run through each dashboard, then it waits for you.
+  passes: 2,
   reset,
   get steps() {
     return variant.value === 'repo' ? REPO_STEPS : STORE_STEPS

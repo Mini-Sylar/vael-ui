@@ -21,8 +21,8 @@ class Cancelled extends Error {}
 
 /**
  * Drives a fake cursor through `steps` inside `stage`, clicking and typing on
- * the real components underneath. It runs only while `enabled` is true and
- * restarts from the first step each time it resumes; `reset` runs first so
+ * the real components underneath. It runs only while `enabled` is true, `passes`
+ * times through, then rests; it restarts from the first step each time it resumes; `reset` runs first so
  * every loop starts from a known state.
  */
 export function useAutoplayCursor(options: {
@@ -31,6 +31,7 @@ export function useAutoplayCursor(options: {
   enabled: () => boolean
   steps: AutoplayStep[]
   reset: () => void
+  passes?: number
   /** Called on each scripted click, after it lands. */
   onClick?: () => void
 }) {
@@ -168,7 +169,7 @@ export function useAutoplayCursor(options: {
       paint()
     }
     visible.value = true
-    for (;;) {
+    for (let pass = options.passes ?? 1; pass > 0; pass--) {
       for (const step of options.steps) {
         const found = step.to?.()
         // Hidden or not laid out (a layout that differs on narrow screens): skip
@@ -230,6 +231,8 @@ export function useAutoplayCursor(options: {
       }
       options.reset()
     }
+    visible.value = false
+    releaseFocus()
   }
 
   watch(

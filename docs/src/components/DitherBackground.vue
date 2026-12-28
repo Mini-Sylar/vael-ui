@@ -28,6 +28,9 @@ let intervalId: ReturnType<typeof setInterval> | undefined
 let cols = 0
 let rows = 0
 let t = 0
+// It drifts for about 20 s each time it comes on screen, slowing over the last few, then rests.
+const TICKS = 140
+const SLOWING = 30
 
 // Sized to the canvas's own containing block, not the viewport — this fills
 // whatever section hosts it (e.g. the 404 page's content column) without
@@ -85,15 +88,18 @@ const schemeQuery =
 let visibilityObserver: IntersectionObserver | undefined
 let onScreen = false
 
-// Drift only while it's on screen in a visible tab; the canvas keeps its
-// last frame otherwise.
+// Only while it's on screen in a visible tab; the canvas keeps its last frame otherwise.
 function syncAnimation() {
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const run = !props.still && onScreen && document.visibilityState === 'visible' && !reduceMotion
   if (run && !intervalId) {
+    let left = TICKS
     intervalId = setInterval(() => {
-      t += 0.06
+      t += 0.06 * Math.min(1, left / SLOWING)
       draw()
+      if (--left > 0) return
+      clearInterval(intervalId)
+      intervalId = undefined
     }, 140)
   } else if (!run && intervalId) {
     clearInterval(intervalId)

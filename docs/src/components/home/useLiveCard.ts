@@ -23,8 +23,11 @@ export function useLiveCard(target: MaybeRefOrGetter<HTMLElement | null | undefi
   return { active, reduced, visible }
 }
 
-/** Calls `tick` every `ms` while `active` is true; stops (and cleans up) otherwise. */
-export function useTicker(active: () => boolean, ms: number, tick: () => void) {
+/**
+ * Calls `tick` every `ms` while `active` is true, `times` times at most, then rests until the card
+ * comes back on screen: a page left open does no work.
+ */
+export function useTicker(active: () => boolean, ms: number, tick: () => void, times = 10) {
   const timer = shallowRef<ReturnType<typeof setInterval>>()
   const stop = () => {
     if (timer.value) clearInterval(timer.value)
@@ -34,7 +37,12 @@ export function useTicker(active: () => boolean, ms: number, tick: () => void) {
     active,
     (on) => {
       stop()
-      if (on) timer.value = setInterval(tick, ms)
+      if (!on) return
+      let left = times
+      timer.value = setInterval(() => {
+        tick()
+        if (--left <= 0) stop()
+      }, ms)
     },
     { immediate: true },
   )

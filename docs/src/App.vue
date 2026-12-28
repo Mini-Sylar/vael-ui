@@ -11,8 +11,13 @@
     <div v-else class="app-shell" :style="accent ? { '--docs-accent': accent } : undefined">
       <a href="#content" class="skip-link" @click.prevent="focusPage">{{ t('nav.skip') }}</a>
       <header class="app-header">
-        <RouterLink to="/" class="brand">
-          <Logo :size="22" class="brand-logo" />
+        <RouterLink
+          to="/"
+          class="brand"
+          @pointerenter="onBrand = true"
+          @pointerleave="onBrand = false"
+        >
+          <Logo :size="22" :moving="onBrand" class="brand-logo" />
           <span class="brand-text"
             ><span class="brand-vael">vael</span><span class="brand-hyphen">-</span
             ><span class="brand-ui">ui</span></span
@@ -431,6 +436,8 @@ const Tour = defineAsyncComponent(() => import('./components/LazyTour.vue'))
 const BottomSheet = defineAsyncComponent(() => import('./components/LazyBottomSheet.vue'))
 
 const version = shallowRef(__VAEL_UI_VERSION__)
+// Pointing at the brand sends its light round.
+const onBrand = shallowRef(false)
 
 // Someone who visited before had the menu in the header and the scheme toggle
 // in the dock; a first visit has nothing to relearn. Read here, before the

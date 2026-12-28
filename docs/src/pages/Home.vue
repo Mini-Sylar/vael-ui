@@ -311,12 +311,6 @@ const startMenuItems = computed<MenuItemData[]>(() => [
   initial-value: 0deg;
 }
 
-@keyframes border-angle-rotate {
-  to {
-    --border-angle: 360deg;
-  }
-}
-
 .news-pill {
   --pill-a: var(--docs-accent, var(--ui-info));
   --pill-b: oklch(from var(--pill-a) l c calc(h + 70));
@@ -331,7 +325,21 @@ const startMenuItems = computed<MenuItemData[]>(() => [
   font-size: 0.8125rem;
   color: var(--ui-text-muted);
   text-decoration: none;
-  transition: color var(--ui-duration-press) var(--ui-ease-out);
+  transition:
+    color var(--ui-duration-press) var(--ui-ease-out),
+    --border-angle 2.5s var(--ui-ease-out);
+}
+
+/* The border turns once on load and again under the pointer, then rests. */
+@starting-style {
+  .news-pill {
+    --border-angle: -360deg;
+  }
+}
+@media (hover: hover) {
+  .news-pill:hover {
+    --border-angle: 360deg;
+  }
 }
 
 /* One line, always: a narrow screen trims the end instead of wrapping. */
@@ -357,7 +365,7 @@ const startMenuItems = computed<MenuItemData[]>(() => [
   inset: 0;
   z-index: 0;
   background: conic-gradient(
-    from var(--border-angle),
+    from calc(var(--border-angle) * -0.5),
     var(--pill-a),
     transparent,
     var(--pill-b),
@@ -365,7 +373,6 @@ const startMenuItems = computed<MenuItemData[]>(() => [
   );
   filter: blur(4px);
   opacity: 0.35;
-  animation: border-angle-rotate 6s linear infinite reverse;
 }
 
 .news-pill::after {
@@ -383,7 +390,6 @@ const startMenuItems = computed<MenuItemData[]>(() => [
         var(--pill-c)
       )
       border-box;
-  animation: border-angle-rotate 3.5s linear infinite;
 }
 
 .news-pill > * {
@@ -401,9 +407,8 @@ const startMenuItems = computed<MenuItemData[]>(() => [
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .news-pill::before,
-  .news-pill::after {
-    animation: none;
+  .news-pill {
+    transition: none;
   }
 }
 
