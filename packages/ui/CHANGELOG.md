@@ -1,5 +1,449 @@
 # vael-ui
 
+## 0.6.1
+
+### Patch Changes
+
+- [#133](https://github.com/Mini-Sylar/vael-ui/pull/133) [`35656a0`](https://github.com/Mini-Sylar/vael-ui/commit/35656a0e5c2e7a8a09132848c61c8ff80cd9a1ec) Thanks [@Mini-Sylar](https://github.com/Mini-Sylar)! - 0.6.1 is mostly fixes, many of them for Safari, phones and right-to-left pages. It also adds `@`-mention lists to Menu, spreadsheet-style keys to DataTable, guide lines to Tree, and components that hold less memory.
+
+  **On this page:** [Highlights](#highlights) · [Upgrading from 0.6.0](#upgrading-from-060) · [New](#new) · [Faster](#faster) · [Fixes](#fixes)
+
+  ## Highlights
+  - **Mentions and commands:** point a Menu at a text field with `trigger="@"` and it becomes the field's suggestion list.
+  - **Safari:** springs run at your screen's full rate, fast scrolling leaves less blank space, and menus and dialogs open much faster in themed apps.
+  - **DataTable `cellNavigation`:** move through a table cell by cell with the arrow keys.
+  - **Tree `show-lines`:** lines from each folder to its children, at any depth.
+  - **`triggerEl` in more places:** one Select, DatePicker, TreeSelect, CascadeSelect or ColorPicker can open from any button.
+  - **More to style:** over 80 new `ui` parts, so you need fewer CSS selectors.
+  - **Lighter:** a closed Dialog holds about 80% less memory and a closed Popover about 70% less.
+
+  ## Upgrading from 0.6.0
+
+  Most apps need no changes. Check this table if you do any of the following:
+
+  | If you…                                                                            | Do this                                                                                                                     |
+  | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+  | Use `vael-ui/vapor`                                                                | Install Vue `3.6.0-rc.21` exactly: `pnpm add vue@3.6.0-rc.21 --save-exact`. The regular build still runs on Vue 3.5 and up. |
+  | Import helpers that only vael-ui used                                              | See [Exports removed](#exports-removed).                                                                                    |
+  | Import more than the component and its prop types from `vael-ui/components/<Name>` | Those paths no longer give the inject keys and constants.                                                                   |
+  | Type a template ref with `DialogExposed` or `PopoverExposed`                       | Use `useTemplateRef('name')`, which gets its type from the template.                                                        |
+
+  Things that look or behave differently, with nothing to change:
+
+  - **Tooltip:** one opened by hover closes when the page or a box around its trigger scrolls. One opened by keyboard focus stays.
+  - **Popover with `openOnTriggerHover`:** hover cards act as a group. While one shows, or right after it closes, the next opens without its delay.
+  - **Checkbox, Switch:** drag across several with the same `name` to set them all, as in a mail list. Going back over them undoes. This works with a mouse or pen, and in DataTable's selection column.
+  - **Toast:** a plain one, with no icon, starts its text at the card's edge.
+  - **Menu:** with an empty `items`, it says "No results" instead of showing an empty panel.
+  - **Calendar:** one you give a width fills it with bigger days.
+  - **PullToRefresh:** it takes a more deliberate pull. With a `maxPull` over 80 it waits at 80px, or at `threshold` if that's further.
+  - **CommandPalette:** its highlight glides over 200 ms instead of 120 ms, as in other lists.
+  - **CommandPalette `shortcut`:** modifiers you didn't name no longer match, so `mod+k` ignores mod+shift+k.
+  - **Collapsible:** the open state's `onAfterEnter` and `onAfterLeave` run once the height has finished moving, not at once.
+  - **`useSpringValue`:** it respects reduced motion and `motion: false`. `createSpring` still leaves that to you.
+  - **SpeedDial, Breadcrumb, AvatarGroup, Sortable:** they no longer run a per-item `onAfterEnter` as they mount.
+  - **Input, Textarea with `readonly`:** no hover fill on the ghost variant, and no primary border on a click. The keyboard ring stays.
+  - **Ghost Button, ghost Select:** they keep their hover fill while their menu or popover is open.
+  - **Ghost and text Buttons under `v-hover-indicator`:** they no longer paint their own hover over the sliding highlight.
+
+  ### Exports removed
+
+  These were only used inside vael-ui:
+
+  - **With a replacement:**
+    - `useTooltipCore`: use `useTooltip`.
+    - `mergeMessages`, `resolveMessagesFromI18n`: pass `messages` or `i18n` to ConfigProvider.
+    - `ssrWindow`, `ssrDocument`: use VueUse's `defaultWindow` and `defaultDocument`.
+  - **Types:** `DialogExposed`, `PopoverExposed`, and the chart family registries in `vael-ui/chart`.
+  - **`ui` and theme:** `useClassMerge`, `resolveUiPart`, `splitUiPart`, `useThemedUi`, `generateThemeCss`, `withProviderDefaults`.
+  - **Injection keys:** `themeKey`, `themeScopeKey`, `messagesKey`, `classMergerKey`, `fieldKey`, `dialogRefKey`, `popoverRefKey`, `defaultsKey`.
+  - **Overlays and focus:** `useDialogQueue`, `usePopoverQueue`, `askGuard`, `closeContext`, `useCloseGuard`, `useLayer`, `useInert`, `tooltipTargets`, `TOOLTIP_ATTR`, and the focus-visible handlers.
+  - **DOM and text:** `useDOMTarget`, `resolveDOMTarget`, `resolvePastDisplayContents`, `nativeTag`, `omitAttrs`, `useForwardedListener`, `normalizeText`, `validLocale`, `truncateTail`.
+  - **Component internals:** `provideDataTableContext`, `dockItemSizes`, `dockFalloff`, `dockItemSize`, `resolveSwipeCommit`, `stepSpring`, `quarterCirclePoint`, and the Knob and Dial angle constants.
+  - **Sortable:** `excludeSubtree`, `resolveDropPosition`, `resolveInsertionIndex`, `resolveRowShifts`, `resolveHoveredGroup`, `resolveAdjacentGroup`.
+
+  ## New
+
+  ### Menus for mentions and commands
+
+  Give a Menu a text field as its `triggerEl`, and a `trigger`:
+
+  ```vue
+  <Menu
+    :items="matching"
+    :trigger-el="field"
+    trigger="@"
+    @update:query="(word) => (query = word)"
+  />
+  ```
+
+  - **Field:** an input, a textarea, an editor's editable element, or an Input or Textarea ref.
+  - **Opening:** typing `@` at the start or after a space opens the list at that word. `update:query` gives you what follows, so you pass the `items` that match.
+  - **Picking:** ArrowUp, ArrowDown, Enter and Tab pick a row while focus stays in the field. The pick replaces the word with `@` and the label, or with what `insertText(item)` returns. Undo takes it back.
+  - **Closing:** Escape, or a pick, keeps it closed until the next word.
+  - **Other rules:** `trigger` also takes a RegExp, such as `/\[\[([^\]]*)$/` for wiki links, or a function that gets the text before the caret and returns the trigger that applies there.
+  - **From a shortcut:** set `open` yourself, such as on Ctrl+Space, and it opens at the word the caret is in.
+  - **Editors that find their own words**, such as Tiptap: leave out `trigger`, and drive `v-model:open` and `items`.
+  - **Screen readers:** the list is a listbox, and the field names the active option with `aria-activedescendant`.
+
+  ### Overlays
+  - **`triggerEl`:** Select, TreeSelect, CascadeSelect, DatePicker and ColorPicker take it, as Menu and Popover do.
+  - **`triggerEl` as a rect:** Popover, `openPopover` and Tooltip open at anything with `getBoundingClientRect()`, such as a `Range` on a word. A `Range` follows scrolling, for Menu too.
+  - **Popover:** one with `openOnTriggerHover` opens on hovering its `triggerEl`. When `triggerEl` changes while it's open, the panel glides there, so one panel can serve a whole nav bar.
+  - **`closeAllDialogs()`, `closeAllPopovers()`:** close everything that `openDialog`, `openPopover` and `confirmAction` opened, such as on sign-out. A `beforeClose` guard still runs.
+  - **`initialFocus`:** it receives the panel on Dialog and Drawer, and BottomSheet takes it too.
+  - **Menu `onSelect` and `@select`:** they receive `{ trigger }`, so a confirm can open beside it: `confirmAction({ surface: 'popover', triggerEl: trigger })`.
+  - **Menu `#empty`:** a slot for when nothing matches. The text is `messages.menu.empty`.
+  - **ContextMenu:** `openAt(x, y, target)` returns focus to `target` on close. The row you right-clicked keeps its highlight and carries `data-context-open`.
+  - **`useFloatingPosition`:** takes a virtual reference, `{ getBoundingClientRect, contextElement }`, exported as `VirtualElement`.
+
+  ### Lists and tables
+  - **DataTable `cellNavigation`:** one Tab stop, then arrow keys between cells.
+    - Home and End go to the row's ends. With Ctrl, to the first and last cell.
+    - Enter or F2 goes into a cell's controls, and Escape comes back.
+    - `row-header` on a Column names its row. `@cell-keydown` gets the keys the grid doesn't use, with the row and `field`.
+  - **DataTable:** `scrollToRow(key, align?)` on its template ref turns to the row's page first.
+  - **Column `ui`:** `{ th, td }`, where `td` may be a function of the row.
+  - **Tree, TreeSelect `show-lines`:** `"connectors"` (the default), `"guides"` for verticals only, or `"elbows"` for each row's own corner. Style them with the `line` part, `--ui-tree-line-color`, `-width` and `-radius`. For rows you lay out yourself, set `--ui-tree-line-start` and `--ui-tree-line-reach`.
+  - **Tree, TreeSelect `indent="row"`:** hover and selection start at the node.
+  - **Tree:**
+    - `v-model:expanded` holds the open folders.
+    - `selection-mode="none"` is for a list you only read.
+    - With `selectionMode="multiple"`, Shift-click, Shift with the arrow keys, Shift+Space, and Ctrl or Cmd+A select a range.
+    - Branches carry `--ui-tree-depth`, and the indent step is `--ui-tree-indent`. A group carries `data-folding` while it opens or closes.
+  - **Sortable:** `@activate(value, event)` fires for a click on a row or Enter, but not for a drag or a control inside. `handle="custom"` lets you bind `#item`'s `handleAttrs` on a button of your own.
+  - **`useDragToggle`:** drag across chips, hours or days of your own to toggle them: `useDragToggle({ el, items: '.ui-button', getKey: (el) => Number(el.dataset.hour), selected: free })`.
+  - **`useDragSelect`:** `getKey` selects by id, which a virtual list needs, and `selected` takes a ref of your own.
+  - **`useVirtualizer`:** finds the scrolling box when you don't pass `containerEl`.
+
+  ### Forms
+  - **Checkbox, Switch, Select `readonly`:** the value shows at full strength, can't change, and is announced as read-only.
+  - **Select, Combobox:** a `#label` slot replaces an option's text and keeps the tick.
+  - **CascadeSelect:** `#value` gets `pathItems`, the items from the root to the selected one.
+  - **ColorPicker:** `presets` take `{ value, label }`, so a swatch is read out by name. `#preset` gets the `label`.
+  - **InputNumber:** `#increment` and `#decrement` slots for its stepper icons.
+  - **`autofocus`:** Input, Textarea, OtpInput and the fields built on Input take focus each time they appear, not only on the first page load.
+
+  ### Text, toasts and other components
+  - **`v-truncate.tooltip`:** shows cut text whole on hover or keyboard focus, through `<TooltipHost />`. It combines with `.middle`. A `.marquee` too long to slide in 4 seconds shows the tooltip by itself, as it does when motion is off.
+  - **`v-scroll-mask.fixed`:** keeps both edges faded, for content you move yourself. `--fade-size` sets how far the fade reaches.
+  - **`toast()`:** takes `icon`, any component, and `data`, which the Toaster's default slot reads as `entry.data`. Toaster's `#icon="{ entry }"` slot draws all icons.
+  - **Chart:** a series takes `ui` for its own marks: `{ key: 'ideal', ui: { line: { style: { strokeDasharray: '4 4' } } } }`.
+  - **Collapsible:** `triggerEl` wires a toggle outside it.
+  - **Tour:** `target`, `container` and `scrollTarget` take a component's ref.
+  - **PullToRefresh:** return `false` from `onRefresh` when there was nothing to update.
+  - **Badge:** its slot receives `display`, the count capped at `max`.
+  - **Tag:** `--ui-tag-color` tints its fill, border and text. `--ui-tag-base` is what the tint mixes onto.
+  - **ConfigProvider `global`:** writes the theme on `:root`, so popups and pages outside the provider follow it.
+
+  ### Motion and gestures
+  - **`width` and `height` to `auto`:** `v-animate`, `states` and `animate()` ease to and from it.
+  - **`viewport.root`:** the scrolling box that `v-animate` measures in.
+  - **`pathLength`:** `motion.initial` draws strokes on in any component's parts.
+  - **`prefersReducedMotion(el?)`** from `vael-ui/motion`: for motion you run yourself.
+  - **`useDrag`:** `bounds` limits how far it goes, `bounds: () => ({ x: [0, width.value] })`, with resistance past an end. Its release gives `point` and `target`, the element under the pointer.
+  - **`useWheel`, `useResizable`:** `attrs` and `handleAttrs(edge)` give the role and `aria-value*` attributes, with an optional `valueText`.
+
+  ### New `ui` parts
+
+  A `ui` part also takes a class array now, as `:class` does: `:ui="{ th: ['sticky', { muted: off }] }"`.
+
+  | Component                                                         | Parts                                                                                              |
+  | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+  | AccordionItem                                                     | `title`                                                                                            |
+  | Calendar, DatePicker                                              | `weekNumber`, `monthCell`, `yearCell`                                                              |
+  | CascadeSelect                                                     | `control`, `placeholder`, `chips`, `path`, `option`, `optionLabel`, `empty`                        |
+  | Chart                                                             | `legendItem`                                                                                       |
+  | Checkbox, Radio, Switch                                           | `input`                                                                                            |
+  | ColorPicker                                                       | `area`, `areaThumb`, `hue`, `row`, `eyedropper`                                                    |
+  | Combobox                                                          | `optionLabel`, `chips`                                                                             |
+  | CommandPalette                                                    | `body`, `itemLabel`, `itemDescription`, `itemShortcut`                                             |
+  | `confirmAction` in a popover                                      | `title`, `description`, `footer`                                                                   |
+  | ContextMenu, SplitButton                                          | the parts of their rows, named as on Menu; a theme's `contextMenu` and `splitButton` take them too |
+  | DataTable                                                         | `headScroll`, `thInner`, `thLabel`                                                                 |
+  | DatePicker                                                        | `timeField`, `ampm`                                                                                |
+  | Dial                                                              | `value`                                                                                            |
+  | Dialog, Drawer, BottomSheet                                       | `root`                                                                                             |
+  | Dock                                                              | `badge`                                                                                            |
+  | Field                                                             | `required`                                                                                         |
+  | FileUpload                                                        | `text`, `itemName`, `itemSize`                                                                     |
+  | Input, Textarea, InputNumber, Combobox, DatePicker, PasswordInput | `display`                                                                                          |
+  | InputNumber                                                       | `steppers`                                                                                         |
+  | Knob                                                              | `face`                                                                                             |
+  | Menu                                                              | `separator`, `check`, `itemLabel`, `body`, `shortcut`, `empty`                                     |
+  | MenuList                                                          | `itemLabel`, `shortcut`                                                                            |
+  | OtpInput                                                          | `ring`                                                                                             |
+  | Progress                                                          | `center`, `swatch`, `legendLabel`, `legendValue`                                                   |
+  | PullToRefresh                                                     | `track`                                                                                            |
+  | Rating                                                            | `icon`                                                                                             |
+  | Select                                                            | `control`, `placeholder`, `chips`, `optionLabel`                                                   |
+  | Timeline                                                          | `dot`                                                                                              |
+  | Toolbar                                                           | `indicator`                                                                                        |
+  | Tour                                                              | `header`, `title`, `description`, `progress`, `actions`, `back`, `skip`, `next`                    |
+  | Tree, TreeSelect                                                  | `line`                                                                                             |
+  | TreeSelect                                                        | `control`                                                                                          |
+
+  ## Faster
+
+  | What                                                                           | Before  | Now        |
+  | ------------------------------------------------------------------------------ | ------- | ---------- |
+  | Starting a staggered grid of 400 cells                                         | 255 ms  | 30 ms      |
+  | Mounting 2,000 rows that rise in                                               | 88 ms   | 25 ms      |
+  | Rendering those rows again                                                     | 75 ms   | 11 ms      |
+  | Clearing 2,000 rows with an `exit`                                             | 240 ms  | 40 ms      |
+  | Clearing 2,000 rows with a `layoutId`                                          | 390 ms  | 20 ms      |
+  | Mounting 300 Selects                                                           | 12.4 ms | 9 ms       |
+  | Mounting 300 Inputs in the Vapor build                                         | 7.4 ms  | 6.3 ms     |
+  | Checking 1,000 items in `useDragSelect`                                        | 1.1 ms  | 0.4 ms     |
+  | Safari restyling a large page with five themes, on each menu open or Tab press | 100 ms  | under 1 ms |
+
+  Memory, compared with 0.6.0:
+
+  | Component                          | Holds less by about          |
+  | ---------------------------------- | ---------------------------- |
+  | Dialog, closed                     | 80%                          |
+  | Popover, closed                    | 70%                          |
+  | Input, and every field built on it | 30%                          |
+  | Combobox, closed                   | 30%                          |
+  | Switch, Textarea                   | 28%                          |
+  | Button                             | 25% (12% in the Vapor build) |
+  | Checkbox, Radio, Select            | 14 to 19%                    |
+  - **Vapor build:** with Vue rc.21, components mount 4 to 20% faster and hold up to 17% less script memory. Textarea and CascadeSelect also mount faster.
+  - **AnimatedNumber:** mounts in less than half the time and takes about half the browser memory. InputNumber and OtpInput take about a quarter less.
+  - **Combobox:** a closed one mounts about a quarter faster.
+  - **DatePicker:** its calendar loads once for the page, so a second picker opens with it ready.
+  - **Select, Combobox:** a page with one loads about 3 KB less code up front, gzipped.
+  - **Themes:** in a theme that styles most components, adding rows takes about a third less time.
+  - **Live values:** 200 elements following one drag cost about a fifth as much per move.
+  - **Hover highlights and closing animations:** they no longer force the browser to lay out the page every frame.
+  - **Boards:** starting a drag does one search instead of about 190 on a long column. Dropping in a long virtualized column no longer plays an exit on every row, which held the page for about 300 ms.
+  - **`v-truncate.middle`:** a long list of them resizes about twice as fast.
+  - **`v-scroll-mask`:** it skips its per-frame checks while a Sortable inside is dragged.
+  - **`v-animate` exits:** an element with a lot inside no longer stalls the page as it leaves.
+  - **Development:** the check for misspelled props no longer searches the page once per instance.
+
+  ## Fixes
+
+  ### Forms and fields
+  - Input, Textarea: `#display` follows a later font size change, and pressing it puts the caret there.
+  - Input: `type="search"` with `clearable` shows one cross, not two.
+  - Input, Textarea, Combobox: with `animated`, a placeholder or a value, they no longer render on every frame.
+  - Textarea: one with a set height fills it.
+  - Field: only the control takes its label and id, not a panel's search box, ColorPicker's slider or a Switch among a RadioGroup's options.
+  - Combobox: with `multiple` and `allow-custom`, typed text that isn't in `items` shows a chip.
+  - Combobox: with `multiple` in a grid, its text stays inside once the chips wrap.
+  - Select, Combobox: the highlight slides to the option under the pointer, however far that is in view.
+  - Select: it opens with its highlight on the selected option.
+  - InputNumber, DatePicker: the stepper buttons answer a screen reader's or voice control's press.
+  - Slider: two range thumbs that meet can be pulled apart again.
+  - Slider, Knob, Dial, Rating, ColorPicker: a mouse press no longer shows the keyboard focus ring.
+  - ButtonGroup, `v-model:pressed`: a value that starts `undefined` toggles.
+  - Editable: the field shrinks to fit a narrow place.
+
+  ### Buttons, tags and text
+  - Button: a Tag or Badge in its label is centred.
+  - Button: a scrolling list that ends in one no longer has a scrollbar for 3px of nothing.
+  - Button: an icon's hit area lies under the icon, so a `v-tooltip` on the icon works.
+  - Badge: slot content is no longer remounted on every count change.
+  - Message: the close icon is centred.
+  - AnimatedNumber: it keeps the space before a unit, as in `172 cm`.
+  - AnimatedText: truncated text keeps the tails of "g", "p" and "y", and a swap to a longer value isn't cut while the box grows.
+  - AnimatedText: new text stays on one line inside something scaled, such as a stacked toast.
+  - Separator: a vertical one shows in a Toolbar.
+  - Long links and other unbroken text wrap inside toasts, Message, Card, overlays, Timeline, and the text of AccordionItem, Field, Checkbox, Radio and Switch.
+
+  ### Truncated text
+  - `v-truncate.marquee`: in a CommandPalette or Combobox, it follows the highlighted row from the keyboard.
+  - `v-truncate.marquee`: its ellipsis fades cleanly into the text, with no ghost letters.
+  - `v-truncate.marquee`, `.middle`: their dots and tail sit right in text with `tabular-nums` or `font-variation-settings`, and in a span of another size.
+  - `v-truncate.middle`: the ellipsis stays whole on text that scales in.
+  - `v-truncate.middle`: it keeps to its width without a `box-sizing` reset.
+  - `v-truncate.middle`: a name that reads the other way from the page is cut at its own end.
+  - `v-truncate`: it measures an AnimatedText where it's cut, and keeps working after a swap.
+  - `v-truncate`: letters keep their tails in a line trimmed with `text-box-trim`.
+
+  ### Dialogs, popovers and menus
+  - An `[autofocus]` control in a Popover, and in a Collapsible each time it opens, takes focus.
+  - Focus stays in a Dialog, Drawer, BottomSheet or Popover whose content swaps (`motion.swap`).
+  - Dialog: Tab stops on the chosen radio when it begins or ends with a radio group, so focus stays inside.
+  - Escape already handled inside a layer (`preventDefault()`) no longer closes the layer too.
+  - Popover: one with `openOnTriggerHover` stays closed after Escape or a keyboard pick, and stays open when you press plain text inside.
+  - Popover: its trigger gets `aria-haspopup="dialog"`, unless you set another `role`.
+  - Popover: with `motion: { swap: 'sync' }`, the leaving view shows whole when the next is smaller.
+  - `closeOnHistoryBack`: a popup your app closes takes its history entry back.
+  - An open popup keeps the side it opened on while its content changes.
+  - A Popover, Menu or Tooltip stays on screen when its trigger is larger than the window.
+  - A popup opened on a Range stays put when the text under it is rewritten, as when a toolbar makes it bold.
+  - Menu: it eases to its new height as `items` change, and rows follow their item, so icons don't reload.
+  - Menu: a `#header` field with `autofocus` takes focus, and ArrowDown moves into the rows.
+  - Menu: pressing a row whose submenu is open no longer moves the submenu.
+  - Menu: one shared by many buttons no longer leaves the same `id` on each.
+  - ContextMenu: closing it with the mouse leaves no focus ring. Opened again for another row, `details.trigger` is the new row.
+  - CommandPalette: rows are full width at once after no results, and the highlight no longer flies in from the corner.
+  - CommandPalette: `:close-on-select="false"` keeps focus in the input after a mouse pick.
+  - CommandPalette `shortcut`: Alt shortcuts match the physical key on a Mac, and `mod++` binds `+`.
+  - BottomSheet: one opened from another pushes it back, eases that in when it mounts open, and follows the finger closely.
+  - Collapsible: closing with focus inside returns it to the trigger. Other buttons in the trigger row no longer toggle it.
+  - Collapsible: an icon trigger's label is no longer used as the panel's name.
+
+  ### Tooltips
+  - Tooltip: it opens when `triggerEl` changes to the element already under the pointer.
+  - `v-tooltip`: an empty text shows no tooltip.
+  - `v-tooltip`: on an icon inside a button or link, it shows on keyboard focus too.
+  - `v-tooltip`: it shows for a row highlighted from the keyboard, and Left and Right show the tooltip of the option they reach.
+
+  ### Hover highlights and lists
+  - The highlight stays on its row over a disabled row or a label, then glides on. It goes when its row leaves from under the pointer.
+  - The highlight glides while a menu is still opening.
+  - MenuList, Tree: with an `indicatorGroup`, the current page's highlight waits, then glides to the other list.
+  - MenuList: laid out in a row, its current-page fill is on the current item.
+  - Tabs, SelectButton, MenuList: the highlight follows the selected item when items change order.
+  - Tabs: the selected pill keeps to the list's padding at the top and bottom.
+  - Tabs: a mouse wheel scrolls a row that's too long.
+  - SelectButton, Tabs, Pagination, Calendar: the highlight has the corners of the item under it.
+  - Toolbar: a hovered button is no longer moved into the overflow menu when there's room.
+  - ButtonGroup, AvatarGroup, Accordion: `v-hover-indicator` no longer counts as the first item, so corners and borders stay.
+  - AvatarGroup, ButtonGroup, Accordion, Stepper: an item on its way out no longer counts as first or last.
+  - `v-hover-indicator`, `v-scroll-mask`: they survive a changing `:class` on their element.
+  - `useHoverIndicator`, `useTabIndicator`: they bring their own styles.
+  - ScrollArea: with nothing to scroll, it passes the wheel to the scroller around it. Your own `overscroll-behavior` still wins.
+  - Scroll fades reach the edge of their box, and stay while a list eases to a new height.
+  - `useVirtualizer`, DataTable: rows show when you come back to a page kept by `<KeepAlive>` or hidden with `v-show`.
+  - Pressing a row or card no longer brings up a horizontal scrollbar on Windows.
+
+  ### Tree and DataTable
+  - Tree: a row lifted with Space stays visible as the arrow keys move it, and so does one carried with `preview-mode="element"`.
+  - Tree: no scrollbar flashes as a folder opens in a list that fits.
+  - Tree, Calendar: a control with `aria-haspopup` in a row or day keeps its own press.
+  - DataTable: the stacked layout ignores column widths and `fill`, which squeezed cards on a phone.
+  - DataTable: a click on a control in a row no longer selects the row or fires `row-click`.
+  - DataTable: `striped-rows` keep their stripe as rows scroll, expand or leave.
+  - DataTable: `aria-label` and `aria-labelledby` name the table, and with `virtualize` screen readers hear the row count.
+  - DataTable: PageUp and PageDown move by the rows in view.
+  - DataTable: at `size="sm"` and `"lg"`, headers, first rows and expanded rows line up.
+
+  ### Sortable and dragging
+  - Dragging a slider, dial, switch or field no longer moves what's around it, and one `useDrag` inside another moves alone. This covers `useDrag`, `useWheel`, `usePanZoom`, `v-draggable`, SwipeToReveal and Sortable with `handle="item"`.
+  - The row you hold looks like the one you picked up: same font, colours, size and scroll position.
+  - Dragging no longer selects text on the way.
+  - `useSortableGroup`: `canDrop` runs while you drag, and a list it refuses gets `data-invalid-drop`.
+  - Sortable: focus stays on a row after a keyboard drop, and moves to the next row when the focused one leaves.
+  - Sortable: `drag-end` fires when the list goes away with the drop.
+  - Sortable: a virtualized one shows every row it renders, works with `v-hover-indicator`, and animates only rows you add or remove.
+  - Sortable: with list motion, rows added outside a drag animate, and the list stays still during one.
+  - Sortable, `useSortable`: a board keeps scrolling while you hold a card past its edge.
+  - `useSortable`: a row dropped in another list shows once while it lands.
+  - `v-draggable`: in a group, the row you dropped is the one that glides to its place.
+  - `v-draggable`: a drop that hands back a new array lands in full, and the click that ends a drag doesn't count.
+  - `v-draggable`, `useSortable`: a row no longer keeps `data-sortable-settling`, which stopped its later slides.
+  - `v-draggable`, Sortable: scaled rows make room by the space they're laid out in.
+  - `v-draggable`, `useWheel`, `useDragSelect`: an item on its way out no longer counts.
+  - Dock with `v-draggable`: icons keep their size as you reorder them.
+  - Tabs with `v-draggable`: the highlight fades while a tab is held.
+
+  ### Other gestures
+  - `useDragSelect`: a column that scrolls inside the box keeps its selection and scrolls near its edge.
+  - `useDragSelect`: a drag can start on an item in a multi-select list, or on a checkbox. A press on a button, link or field stays that control's.
+  - `useDragSelect`: the band is placed right in a scaled box, and ends when the window loses focus.
+  - `useDragToggle`: without `getKey`, disabled items count in the keys.
+  - `useWheel`: a flick moves at least one item, and a mouse wheel click glides.
+  - `useWheel`: with `v-hover-indicator`, each row gets its own offset.
+  - `useResizable`: `onCommit` runs once per release with a pair of sizes.
+  - `usePanZoom`: zooming leaves no thin lines, and two presses on a button inside no longer zoom.
+  - `usePanZoom`: dragging a card on a canvas no longer moves the canvas.
+  - SwipeToReveal: the row keeps its look on a glass or tinted card, and Escape puts focus back in the row.
+
+  ### Charts
+  - `v-model:active` and `@select` work on every chart type.
+  - Round charts turn and grow to new data, and marks that arrive later dim with the rest.
+  - Sankey nodes light their flows, and sunburst rings light their groups.
+  - `treemap`, `sunburst`: they take rows of uneven depth.
+  - `sunburst`, `ridgeline`: empty data no longer throws.
+  - Lines and areas keep up with data that changes every frame.
+  - A `definition`'s dashed marks keep their `strokeDasharray`, and a legend shows a series' own dash.
+  - The tooltip glides across wide columns.
+  - A chart in view before its type has loaded plays its whole entrance. One with many slices is in within about 0.6s.
+  - `--ui-chart-2` to `--ui-chart-8` can be read and set anywhere on the page.
+
+  ### Other components
+  - PullToRefresh: a sideways swipe at the top stays a scroll, and a slow pull on iPhone is caught.
+  - PullToRefresh: it no longer says "Updated" when `onRefresh` rejects. The tick stays until it has slid shut, and so does the `#indicator` slot's `done` state.
+  - Tour: it skips a step whose target isn't on the page, and waits about a second for one still being drawn.
+  - Tour: the callout stays on screen for a large target, and clear of a wide `spotlightPadding`.
+  - Tour: one that starts open shows its first step and fires `step-change`.
+  - Calendar, Tree, TreeSelect: a theme's selected look no longer covers the days or rows inside a range.
+  - Timeline: a large `#marker` sits above the line.
+  - Accordion: with `v-hover-indicator`, it keeps the line above its first item.
+  - Progress rings, Knob and Dial: they show their value in Firefox, where they always drew a full circle.
+  - Progress: a ring takes its track colour from `ui.track`.
+  - `useColorScheme`: the spreading circle covers the whole screen on Android, and keeps its first frames on a slower machine.
+  - Themes: a state on a part no longer reaches the rows inside, and a theme's `ui` entry no longer logs a CSS warning.
+  - ConfigProvider: one inside another is freed when its page goes away.
+
+  ### Motion
+  - `v-animate`: an `exit` starts from where the element is, even when it's turned, scaled or thrown, and keeps the throw's speed.
+  - `v-animate`: an `exit` with only an `easing`, or `duration: 0`, uses it. A value's own timing in a swap's `exit` counts too.
+  - `v-animate`, `animate()`: `x` and `y` with their own timing or keyframes both play, on pseudo-elements too.
+  - `v-animate`: a held or followed value stays while the panel around it closes, in Vapor too, and a loop leaves from where it had got to.
+  - `v-animate`: an `x` held by a state stays while a `y` loop plays.
+  - `v-animate`: with reduced motion, `animate` puts an element in its place at once.
+  - `v-animate`: one-shot keyframes rest on their last frame.
+  - `v-animate`: with `progress`, keyframes stay with the scroll, on the browser's own timeline where it has one.
+  - `v-animate`: an element with an `exit` or `layoutId` is freed once removed.
+  - `v-animate`: a false warning about hooks is gone.
+  - `v-animate.size`: it plays your `initial`, starts at the right size, and keeps easing when the width changes.
+  - `layout`: an item that grows as text arrives pushes the others smoothly.
+  - `layoutId`: an element that gives its id away shows again, a disabled one keeps its look, and a flight picks up no border on the way.
+  - `stagger: true`: more than 8 elements share the wave evenly.
+  - When many elements leave together and one can't play its `exit`, the others still leave.
+  - `animate()`: `reverse()` works after the end, `speed` keeps the direction, and `stop()` holds pseudo-elements. A value the browser can't read warns instead of failing.
+  - `settled()`: it no longer waits on keyframes held at a `progress`.
+  - `onRepeat`, `onStart`: the last repeat is reported on a busy page, and a replaced entrance no longer fires `onStart`.
+  - `useScrollProgress`, `useScrollLength`: they start at 0 until the page can be measured, and progress is right in right-to-left pages and bordered scrollers.
+  - Motion filters: `filters` no longer tint dark colours.
+  - When motion code can't be fetched, elements show in their final look and `useTween` jumps to its value.
+  - `useTween`: it ends on the exact number, where 0.9 could end as 0.9000000000000001.
+
+  ### Panels that grow from their button (`morph`)
+  - The panel no longer jitters on a busy phone, and its shadow fades in as it lands.
+  - Reopening while it closes turns it back from where it is, with no trace of the close.
+  - An edge shared with the trigger stays put, and content around a shared `layoutId` no longer blanks.
+  - On the way out, rows stay in place, shared pictures scale to their match, and no scrollbars show.
+  - The spot where the hidden trigger was no longer shows a hand cursor.
+
+  ### Safari
+  - Springs run at the screen's full rate, up to 120 a second, and keep moving while the page is busy. So do rows making room for a drag.
+  - A fast scroll through rows with buttons or checkboxes shows much less blank space, and long lists scroll more evenly.
+  - `v-truncate.middle` works, and a marquee's ellipsis stays on its line.
+  - `v-animate`'s `progress` works on `'::before'` and `'::after'`.
+  - `animate()` keeps its end value.
+  - `morph: 'trigger'` grows and closes smoothly.
+  - A Menu, Popover or SpeedDial closes when you press its trigger again.
+  - Option+Tab steps from a Popover's trigger into its panel, and focus that vael-ui moves shows its ring.
+  - Sliding rows start from where they were, and a replayed entrance leaves no edges behind.
+  - Hover highlights glide smoothly at 60fps, start where they should, and no longer move Tree labels or the scroll position.
+  - A server-rendered entrance moves while the page hydrates.
+  - A button's release is smooth: `--ui-ease-press-release` is now a `cubic-bezier()`.
+  - Development no longer warns about `autocapitalize` and other touch keyboard attributes.
+
+  ### Phones and touch
+  - Lists you can reorder scroll with their usual glide until the hold that picks a row up.
+  - Toaster: a tap on a stack opens it until you tap elsewhere, and holding a toast doesn't select its text.
+  - Larger touch targets and 16px field text apply in Samsung Internet too.
+
+  ### Right to left
+  - Styles hold in production builds. Vite 8 rewrote `:dir(rtl)`, which put Slider thumbs, Switches and Progress bars on the wrong side.
+  - Toaster is centred, badges sit on their corner, and Drawer paints no strip over the page and clears the notch.
+  - A `morph` panel goes back to its button.
+
+  ### Server rendering and Vapor
+  - `useColorScheme`: a dark mode toggle no longer keeps the server's icon.
+  - AnimatedNumber, Calendar: they follow the visitor's language, day and time zone.
+  - Sortable: a virtualized one renders its first screenful on the server and keeps those rows.
+  - Vapor: a server-rendered Button takes the `<style scoped>` rules around it.
+  - Vapor: Input and Textarea with `#display` draw their text at the caret while loading.
+  - Vapor: `v-animate.size` plays `animate`, `states`, `layout` and `layoutId`.
+
 ## 0.6.0
 
 ### Minor Changes
