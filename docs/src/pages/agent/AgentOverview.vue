@@ -12,7 +12,7 @@
         </span>
       </div>
       <div class="agent-hero-text">
-        <p class="eyebrow">{{ t('agentDocs.eyebrow') }}</p>
+        <p class="eyebrow">{{ t('agentDocs.eyebrow') }} · {{ t('skill.experimentalTitle') }}</p>
         <h1>{{ t('agentDocs.title') }}</h1>
         <p class="lede" v-html="t('agentDocs.lede')" />
       </div>
@@ -189,6 +189,8 @@ const tocLinks = computed(() => [
 }
 .agent-setup {
   display: grid;
+  /* A long code line scrolls in its block instead of widening the page. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   padding-inline-start: 1.25rem;
 }
@@ -230,6 +232,13 @@ const tocLinks = computed(() => [
 @media (hover: hover) and (pointer: fine) {
   .agent-card:hover {
     border-color: var(--ui-border-strong, var(--ui-text-muted));
+  }
+}
+@media (max-width: 850px) {
+  .agent-hero {
+    /* The phone page's own side padding. */
+    margin-inline: -1.25rem;
+    padding-inline: 1.25rem;
   }
 }
 @media (max-width: 640px) {

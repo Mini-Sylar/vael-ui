@@ -2155,9 +2155,9 @@
     "setup": {
       "title": "设置",
       "intro": "你需要添加一个共享文件、服务器上的一个工具，以及页面上的一个组件。",
-      "install": "安装 vael-agent。它需要 vael-ui 0.6 或更高版本。",
+      "install": "安装 vael-agent。它需要 vael-ui 0.6 或更高版本。它仍是实验性的，API 在 1.0 之前可能会变化。",
       "shared": "在服务器和页面都导入的文件中描述你的数据和 action。",
-      "server": "把工具和提示词提供给模型。",
+      "server": "把工具和提示词交给模型。检查时传入聊天中之前的调用，模型就能修改它已经做好的界面。",
       "page": "用 <code>AgentScreen</code> 渲染每个界面。传入页面已加载的数据行，并用你自己的代码保存 action。"
     },
     "why": {
@@ -2189,7 +2189,7 @@
         "intro": "设置分三步：描述你的应用，把工具提供给模型，并渲染它编写的界面。",
         "install": {
           "title": "安装包",
-          "body": "在使用 vael-ui 0.6 或更高版本的应用中安装 vael-agent。"
+          "body": "在使用 vael-ui 0.6 或更高版本的应用中安装 vael-agent。它仍是实验性的，API 在 1.0 之前可能会变化。"
         },
         "describe": {
           "title": "描述你的应用",
@@ -2197,11 +2197,11 @@
         },
         "server": {
           "title": "把工具提供给模型",
-          "body": "把 <code>catalog.tool</code> 添加到 agent 的工具中，并以 <code>catalog.check</code> 作为它的处理函数。把 <code>catalog.prompt()</code> 添加到它的系统提示词中：它会向模型介绍组件、你的数据源和你的 action。"
+          "body": "把 <code>catalog.tool</code> 添加到 agent 的工具中，并用 <code>catalog.check</code> 检查每次调用。检查时传入聊天中之前的调用，模型就能只发送变化的部分来修改界面。把 <code>catalog.prompt()</code> 添加到系统提示词中：它会向模型介绍组件、你的数据源和你的 action。"
         },
         "page": {
           "title": "渲染界面",
-          "body": "为每次工具调用渲染一个 <code>AgentScreen</code>。向它传入流式到达的调用参数、每个数据源的数据行，以及 action 的处理函数。"
+          "body": "为每次工具调用渲染一个 <code>AgentScreen</code>。向它传入截至该次的所有调用参数（从最早的开始，可流式到达）、每个数据源的数据行，以及 action 的处理函数。"
         },
         "vapor": {
           "title": "在 Vapor 应用中使用",
@@ -2209,7 +2209,11 @@
         },
         "lazy": {
           "title": "它给应用增加了什么",
-          "body": "导入 vael-agent 几乎不会给应用增加任何体积，服务器也可以导入同一个文件。渲染器和 A2UI 库（gzip 后约 140 KB）会在第一次出现界面时下载。界面用到的每个 vael-ui 组件在第一次需要时下载，应用已经加载的组件不会重复下载。"
+          "body": "导入 vael-agent 几乎不会给应用增加任何体积，服务器也可以导入同一个文件。渲染器（gzip 后约 38 KB）会在第一次出现界面时下载。界面用到的每个 vael-ui 组件在第一次需要时下载，应用已经加载的组件不会重复下载。"
+        },
+        "devtools": {
+          "title": "查看界面的构成",
+          "body": "在根组件中添加一次 <code>AgentDevtools</code>。开发时，点击圆形按钮会打开一个面板，显示界面的组件和 props、数据、每个查询的行数和耗时、已执行的 action、检查发现的问题以及模型的调用。在生产构建中，它是一个空组件。"
         }
       },
       "data": {
@@ -2217,11 +2221,19 @@
         "intro": "模型从不查看你的数据行。它按数据源名称请求数据，并附带筛选、分组和排序，<code>AgentScreen</code> 用你传入的数据行回答。",
         "sources": {
           "title": "描述你的数据源",
-          "body": "为每个数据源提供一行描述和它的字段。字段的类型是 <code>text</code>、<code>number</code>、<code>boolean</code>、<code>date</code>、<code>money</code> 或 <code>percent</code>。对于只有少数取值的字段，改为列出这些值，模型就能按它们筛选。"
+          "body": "为每个数据源提供一行描述和它的字段。字段的类型是 <code>text</code>、<code>number</code>、<code>boolean</code>、<code>date</code>、<code>money</code> 或 <code>percent</code>。对于只有少数取值的字段，改为列出这些值，模型就能按它们筛选。数据行会按你列出这些值的顺序排序和分组。日期写成 ISO 字符串：<code>2026-12-28</code> 或 <code>2026-12-28T10:00:00Z</code>。"
+        },
+        "mine": {
+          "title": "标明哪些数据行属于用户",
+          "body": "模型不知道是谁在提问。添加一个字段，例如 <code>mine</code>，并在传入数据行时设置它。这样，“我的预订”就会变成 <code>mine: true</code>。"
         },
         "rows": {
           "title": "传入你的数据行",
           "body": "向 <code>AgentScreen</code> 提供每个数据源的数据行：页面已经加载的数组，或加载数据的函数。你的 API 决定用户可以看到什么。<code>AgentScreen</code> 在浏览器中筛选、分组、计数和排序数据行，并在数据行变化时更新界面。"
+        },
+        "loading": {
+          "title": "加载中、为空和失败",
+          "body": "数据行加载时传入 <code>undefined</code>，界面会显示占位内容。没有数据行时传入 <code>[]</code>，界面会显示“No results”。如果加载数据行的函数失败，界面会说明情况并提供重试。"
         },
         "live": {
           "title": "会重新运行查询的筛选",
@@ -2241,7 +2253,7 @@
         },
         "handler": {
           "title": "处理 action",
-          "body": "<code>AgentScreen</code> 会用 action 的名称和值调用你的 <code>&#64;action</code> 处理函数。用你现有的代码保存修改。处理函数完成后，界面会重新加载它的数据行。"
+          "body": "<code>AgentScreen</code> 会用 action 的名称和值调用你的 <code>&#64;action</code> 处理函数。用你现有的代码保存修改。处理函数完成后，界面会重新加载它的数据行。这些值可能包含数据行中的内容：如果把它们发回给模型，它们就会离开你的应用。"
         },
         "undo": {
           "title": "为可撤销的修改提供 Undo",
@@ -2257,7 +2269,7 @@
         "intro": "你已经做好的界面通常是对请求的最佳回答。注册你的组件，模型就能把它们放到界面上，其数据加载、编辑和权限检查保持不变。",
         "define": {
           "title": "描述你的组件",
-          "body": "在 <code>defineCatalog</code> 中列出每个组件。说明模型何时使用它，并用与字段相同的类型给出它的 props。"
+          "body": "在 <code>defineCatalog</code> 中列出每个组件。说明模型何时使用它，并用与字段相同的类型给出它的 props。如果模型需要的信息不止类型，就给 prop 一个对象：<code>description</code> 适用于所有类型，<code>min</code> 和 <code>max</code> 适用于数字和日期。<code>catalog.check</code> 会退回超出范围的值。"
         },
         "pass": {
           "title": "传入 Vue 组件",
@@ -2307,6 +2319,10 @@
           "title": "最新的界面展开，较早的折叠",
           "body": "最新的界面以内联方式显示。较早的界面折叠为标题并卸载，打开其中一个会用最新数据重新渲染它。展开会在全屏对话框中打开卡片。"
         },
+        "change": {
+          "title": "通过提问修改界面",
+          "body": "当有人要求改成折线图时，模型只发送一个组件，而不是重新发送整个界面。给每个 <code>AgentScreen</code> 传入截至它自己的所有调用（包括被拒绝的），它就会把修改应用到之前的界面上。把变长的列表传给已经打开的界面，它的数据行会保持加载状态，用户输入的内容也会保留。"
+        },
         "expand": {
           "title": "把界面展开到整个窗口",
           "body": "展开后的视图是最大化的 <code>Dialog</code>。卡片带有 <code>v-animate</code> 的 <code>layoutId</code>，因此它会在聊天中的位置和对话框之间过渡。路由保持不变，聊天在对话框后面保持打开。"
@@ -2318,7 +2334,7 @@
       },
       "api": {
         "title": "API 参考",
-        "intro": "vael-agent 有一个函数和一个组件，都从 <code>vael-agent</code> 导入，Vapor 应用中则从 <code>vael-agent/vapor</code> 导入。服务器也可以导入它们：<code>AgentScreen</code> 只在第一次出现界面时才加载渲染器。",
+        "intro": "vael-agent 有一个函数、一个组件和一个 devtools 面板。前两个从 <code>vael-agent</code> 导入，Vapor 应用中则从 <code>vael-agent/vapor</code> 导入。服务器也可以导入它们：<code>AgentScreen</code> 只在第一次出现界面时才加载渲染器。",
         "defineCatalog": {
           "title": "defineCatalog()",
           "body": "描述你的应用：它的数据源、action、你自己的组件，以及给模型的额外说明。它返回 <code>catalog</code>，供你的服务器和页面使用。"
@@ -2329,7 +2345,7 @@
         },
         "check": {
           "title": "catalog.check()",
-          "body": "按组件和设计规则检查一次工具调用。把它用作工具的处理函数，这样模型会读取错误并修正界面。"
+          "body": "按组件和设计规则检查一次工具调用。把它用作工具的处理函数，这样模型会读取错误并修正界面。把聊天中之前的调用作为 <code>previous</code> 传入，它会把修改与被修改的界面一起检查。不传入时，修改会被拒绝。"
         },
         "prompt": {
           "title": "catalog.prompt()",
@@ -2337,7 +2353,11 @@
         },
         "AgentScreen": {
           "title": "AgentScreen",
-          "body": "渲染一个界面。<code>args</code> 接收工具调用的参数，可以是流式到达时的文本，也可以是对象。<code>data</code> 接收每个数据源的数据行，或加载它们的函数。<code>components</code> 接收你的 Vue 组件，<code>&#64;action</code> 接收每个 action 的名称和值。"
+          "body": "渲染一个界面。<code>args</code> 接收工具调用的参数，可以是流式到达时的文本，也可以是对象；如果调用可以修改之前的界面，则传入到目前为止所有调用的列表。<code>data</code> 接收每个数据源的数据行（加载时为 <code>undefined</code>），或加载它们的函数。<code>components</code> 接收你的 Vue 组件，<code>&#64;action</code> 接收每个 action 的名称和值。"
+        },
+        "AgentDevtools": {
+          "title": "AgentDevtools",
+          "body": "devtools 面板，没有 props。在 Vapor 应用中，从 <code>vael-agent/vapor/devtools</code> 导入。"
         }
       },
       "how": {
@@ -2345,7 +2365,7 @@
         "intro": "本章介绍 vael-agent 基于什么构建、检查什么，以及哪些内容留给你的应用。",
         "standards": {
           "title": "基于 A2UI 和 AG-UI",
-          "body": "界面是 <a href=\"https://a2ui.org\">A2UI</a> 1.0 消息，由 A2UI 参考库处理，工具遵循 AG-UI 的 <code>render_a2ui</code>。vael-agent 在此基础上补充了应用所需的部分：",
+          "body": "界面是 <a href=\"https://a2ui.org\">A2UI</a> 1.0 消息。<code>catalog.check</code> 用 A2UI 自己的库验证它们，工具遵循 AG-UI 的 <code>render_a2ui</code>。vael-agent 在此基础上补充了应用所需的部分：",
           "items": [
             "适用于 VDOM 和 Vapor 应用的 Vue 渲染器，所有组件共用一个桥接层",
             "由 vael-ui 生成的目录，因此每个 prop、插槽和事件始终保持最新",
@@ -2356,7 +2376,7 @@
         },
         "catalog": {
           "title": "组件目录",
-          "body": "目录列出每个 vael-ui 组件，其中 props 为值或数据路径，v-model 为双向绑定，事件为 action。vael-agent 增加了页面部件：Page、Panes、Stat，以及带有 Bar、Label 和 Line 的 Canvas，用于时间线和热力图。"
+          "body": "目录列出每个 vael-ui 组件，其中 props 为值或数据路径，v-model 为双向绑定，事件为 action。vael-agent 增加了页面部件：Page、Panes、Stat，以及带有 Bar、Label 和 Line 的 Canvas，用于时间线和热力图。它还有五个现成的视图：Record 显示单个条目的完整信息，Agenda 显示即将到来的事项，Activity 显示发生过的事，Compare 并排比较几个条目，Ranking 显示谁或什么最多。"
         },
         "checks": {
           "title": "设计检查",
@@ -2374,13 +2394,23 @@
           "title": "组件如何渲染",
           "body": "<code>AgentScreen</code> 读取每个组件，根据界面的数据解析它的值，用 v-model 绑定双向值，把 action 绑定为监听器，然后渲染 vael-ui 组件，并把它的子项放入插槽。同一个桥接层渲染每个组件。"
         },
+        "safety": {
+          "title": "界面不能做什么",
+          "body": "模型读到的文本可能会左右它，因此 <code>AgentScreen</code> 把每个界面都视为不可信，即使它通过了检查：",
+          "items": [
+            "它只读取你传入的数据源，以及用户本来就能看到的数据行。它从不持有密钥，也不会调用你的 API。",
+            "它只运行你列出的 action，并且只在点击或更改之后。你的 API 仍需检查用户是否有权执行。",
+            "它不能编写 HTML、脚本或样式。",
+            "它不能通过图片或链接把你的数据发送到其他网站。如果地址是数据行中的字段，则照常可用。"
+          ]
+        },
         "limits": {
           "title": "vael-agent 不包含什么",
           "body": "这些内容有意留在界面之外：",
           "items": [
             "运行代码：界面是由已知组件渲染的数据",
             "收集密码、验证码或文件：把它们放在你自己的表单中",
-            "显示模型编造的数字：每个数字都来自查询"
+            "来自模型的数字：提示词要求它的每个数字都取自查询。它写的文字不会与你的数据核对"
           ]
         }
       }

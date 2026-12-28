@@ -17,6 +17,7 @@ export const catalog = defineCatalog({
     bookings: {
       description: 'One row per stay.',
       fields: {
+        id: 'text',
         guest: 'text',
         room: ['Garden 1', 'Garden 2', 'Sea view', 'Loft'],
         status: ['pending', 'confirmed'],
@@ -34,9 +35,19 @@ export const SERVER_FILE = `// server/chat.ts: your chat endpoint (TanStack AI h
 import { chat, toolDefinition } from '@tanstack/ai'
 import { catalog } from '../shared/catalog'
 
-const renderScreen = toolDefinition(catalog.tool).server(catalog.check)
-
 export async function reply(messages) {
+  // The chat's screens so far, so the model can change one.
+  const calls = messages
+    .flatMap((m) => m.toolCalls ?? [])
+    .filter((c) => c.function.name === 'render_a2ui')
+    .map((c) => c.function.arguments)
+
+  const renderScreen = toolDefinition(catalog.tool).server((args) => {
+    const result = catalog.check(args, { previous: calls })
+    calls.push(args)
+    return result
+  })
+
   return chat({
     adapter,
     messages,
@@ -46,14 +57,15 @@ export async function reply(messages) {
 }`
 
 export const PAGE_FILE = `<template>
-  <AgentScreen :catalog="catalog" :args="call.arguments" :data="{ bookings }" @action="save" />
+  <AgentScreen :catalog="catalog" :args="calls" :data="{ bookings }" @action="save" />
 </template>
 
 <script setup lang="ts">
 import { AgentScreen } from 'vael-agent'
 import { catalog } from '../shared/catalog'
 
-defineProps<{ call: { arguments: string } }>()
+// Every render_a2ui call's arguments up to this one.
+defineProps<{ calls: string[] }>()
 
 // The rows your page already loads, with your API's permission checks.
 const { data: bookings } = useBookings()
@@ -79,6 +91,18 @@ export const AGENT_CHAPTERS: AgentChapter[] = [
 import { AgentScreen } from 'vael-agent/vapor'`,
       },
       { id: 'lazy' },
+      {
+        id: 'devtools',
+        code: `<!-- App.vue -->
+<template>
+  <RouterView />
+  <AgentDevtools />
+</template>
+
+<script setup lang="ts">
+import { AgentDevtools } from 'vael-agent/devtools'
+</script>`,
+      },
     ],
   },
   {
@@ -101,16 +125,25 @@ import { AgentScreen } from 'vael-agent/vapor'`,
 },`,
       },
       {
+        id: 'mine',
+        code: `// shared/catalog.ts
+fields: { guest: 'text', checkIn: 'date', mine: 'boolean' },
+
+// On the page
+const rows = computed(() => bookings.value?.map((b) => ({ ...b, mine: b.hostId === me.id })))`,
+      },
+      {
         id: 'rows',
         code: `<AgentScreen
   :catalog="catalog"
-  :args="call.arguments"
+  :args="calls"
   :data="{
     bookings,
     rooms: () => api.get('/api/rooms'),
   }"
 />`,
       },
+      { id: 'loading' },
       { id: 'live', demo: 'data/01-Filters' },
       {
         id: 'large',
@@ -157,7 +190,11 @@ import { AgentScreen } from 'vael-agent/vapor'`,
         code: `components: {
   RoomCalendar: {
     description: "One room's bookings on a calendar, with drag to move a stay.",
-    props: { room: 'text', view: ['week', 'month'] },
+    props: {
+      room: 'text',
+      view: ['week', 'month'],
+      weeks: { type: 'number', min: 1, max: 8, description: 'How many weeks to show.' },
+    },
     required: ['room'],
   },
 },`,
@@ -166,7 +203,7 @@ import { AgentScreen } from 'vael-agent/vapor'`,
         id: 'pass',
         code: `<AgentScreen
   :catalog="catalog"
-  :args="call.arguments"
+  :args="calls"
   :data="{ bookings }"
   :components="{ RoomCalendar }"
 />`,
@@ -211,7 +248,21 @@ import { AgentScreen } from 'vael-agent/vapor'`,
     id: 'chat',
     routeName: 'agent-chat',
     path: '/agent/chat/',
-    sections: [{ id: 'inline', demo: 'chat/01-InlineCard' }, { id: 'expand' }, { id: 'fold' }],
+    sections: [
+      { id: 'inline', demo: 'chat/01-InlineCard' },
+      {
+        id: 'change',
+        code: `<AgentScreen
+  v-for="(_, i) in calls"
+  :key="i"
+  :catalog="catalog"
+  :args="calls.slice(0, i + 1)"
+  :data="{ bookings }"
+/>`,
+      },
+      { id: 'expand' },
+      { id: 'fold' },
+    ],
   },
   {
     id: 'api',
@@ -227,7 +278,8 @@ import { AgentScreen } from 'vael-agent/vapor'`,
   instructions?: string,
 })
 
-// kind: 'text' | 'number' | 'boolean' | 'date' | 'money' | 'percent' | ['a list', 'of values']`,
+// kind: 'text' | 'number' | 'boolean' | 'date' | 'money' | 'percent' | ['a list', 'of values']
+// A prop also takes { type: kind, description?: string, min?, max? }`,
       },
       {
         id: 'tool',
@@ -235,7 +287,7 @@ import { AgentScreen } from 'vael-agent/vapor'`,
       },
       {
         id: 'check',
-        code: `await catalog.check(args)
+        code: `await catalog.check(args, { previous: calls })
 // { ok: true }
 // { ok: false, errors: ['"Tabel" (t1) is not in the catalog. …'] }`,
       },
@@ -247,11 +299,15 @@ import { AgentScreen } from 'vael-agent/vapor'`,
         id: 'AgentScreen',
         code: `<AgentScreen
   :catalog="catalog"
-  :args="call.arguments"
+  :args="calls"
   :data="{ bookings }"
   :components="{ RoomCalendar }"
   @action="save"
 />`,
+      },
+      {
+        id: 'AgentDevtools',
+        code: `import { AgentDevtools } from 'vael-agent/devtools'`,
       },
     ],
   },
@@ -264,6 +320,7 @@ import { AgentScreen } from 'vael-agent/vapor'`,
       { id: 'catalog' },
       { id: 'checks' },
       { id: 'render' },
+      { id: 'safety' },
       { id: 'limits' },
     ],
   },
