@@ -2,6 +2,7 @@ import vue from '@vitejs/plugin-vue'
 import { playwright } from '@vitest/browser-playwright'
 import { configDefaults, defineConfig } from 'vitest/config'
 import { keepDirInTests } from '../scripts/keep-dir.mjs'
+import { BalancedSequencer } from './shards.ts'
 
 // These drive Chromium through its debug protocol (forced colors, garbage collection).
 const CHROMIUM_ONLY = [
@@ -20,6 +21,7 @@ export default defineConfig({
   // vue/server-renderer is included up front so the SSR tests don't trigger a re-optimize mid-run.
   optimizeDeps: { exclude: ['motion-v'], include: ['vue/server-renderer'] },
   test: {
+    sequence: { sequencer: BalancedSequencer },
     // A test that fails on a CI runner runs again, up to twice, before it fails the build. The suite
     // watches real motion in a real browser, and a shared runner can be slow enough to miss a
     // frame. A real bug fails all three times; a test that needed a retry shows in the report.
@@ -34,10 +36,11 @@ export default defineConfig({
       '**/*.oracle.test.ts',
       ...(browser === 'chromium' ? [] : CHROMIUM_ONLY),
     ],
+    setupFiles: browser === 'firefox' ? ['./tests/utils/firefoxPointers.ts'] : [],
     browser: {
       enabled: true,
       provider: playwright(),
-      // VITEST_BROWSER=webkit runs the suite in Safari's engine.
+      // VITEST_BROWSER=webkit runs the suite in Safari's engine, VITEST_BROWSER=firefox in Firefox.
       instances: [{ browser: browser as 'chromium' }],
       headless: true,
     },

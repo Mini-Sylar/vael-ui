@@ -1,0 +1,59 @@
+name: Browsers
+
+# The unit tests in Firefox and in Safari's engine, once a night, so they never hold up a pull
+# request. Run it by hand from the Actions tab before a release.
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browsers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  firefox:
+    name: Firefox (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
+      # Firefox crashes on Docker's default 64 MB of shared memory.
+      options: --ipc=host
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      VITEST_BROWSER: firefox
+      # Firefox won't start as root in a home folder another user owns, which GitHub's is.
+      HOME: /root
+    steps: &steps
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+      - run: pnpm install
+      - run: pnpm --filter vapor-ui gen
+      # Already in Firefox's container.
+      - if: runner.os == 'macOS'
+        run: pnpm --filter vael-ui exec playwright install webkit
+      - run: pnpm --filter vael-ui test --shard=${{ matrix.shard }}/3
+
+  # On a Mac, as Safari is: WebKit on Linux has other default fonts and rounds text to whole pixels.
+  safari:
+    name: Safari's engine (${{ matrix.shard }}/3)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      VITEST_BROWSER: webkit
+    steps: *steps

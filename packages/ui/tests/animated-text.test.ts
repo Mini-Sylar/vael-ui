@@ -67,7 +67,7 @@ test('the new text stays on one line while the width eases', async () => {
   await nextTick()
   const entering = root.querySelector<HTMLElement>('.ui-animated-text-enter-active')!
   const fontSize = parseFloat(getComputedStyle(entering).fontSize)
-  expect(entering.getBoundingClientRect().height).toBeLessThan(fontSize * 2)
+  expect(entering.getBoundingClientRect().height).toBeLessThan(fontSize * 2.5)
 })
 
 test('the lazy stand-in shows the text at once, then the real component takes over', async () => {

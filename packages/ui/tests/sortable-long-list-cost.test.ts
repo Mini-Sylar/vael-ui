@@ -77,16 +77,18 @@ test('a row scrolled to during a drag is already in its place', async () => {
   // Held at the bottom edge the list scrolls; the gap opens far past the rows measured near.
   await vi.waitFor(() => expect(host.scrollTop).toBeGreaterThan(3000), 6000)
   send('pointermove', window, 200)
-  await vi.waitFor(() => expect(moving(host)).toHaveLength(0), 3000)
-  const box = host.getBoundingClientRect()
-  const shown = [...host.querySelectorAll<HTMLElement>('[data-sortable-item]')]
-    .filter((el) => el.dataset.value !== '1')
-    .map(middle)
-    .filter((y) => y > box.top && y < box.bottom)
   // Every step between neighbours is one row, but for the one gap the held row will fill.
-  const steps = shown.slice(1).map((y, i) => Math.round((y - shown[i]!) / pitch))
-  expect(steps.filter((step) => step === 2)).toHaveLength(1)
-  expect(steps.every((step) => step === 1 || step === 2)).toBe(true)
+  await vi.waitFor(() => {
+    expect(moving(host)).toHaveLength(0)
+    const box = host.getBoundingClientRect()
+    const shown = [...host.querySelectorAll<HTMLElement>('[data-sortable-item]')]
+      .filter((el) => el.dataset.value !== '1')
+      .map(middle)
+      .filter((y) => y > box.top && y < box.bottom)
+    const steps = shown.slice(1).map((y, i) => Math.round((y - shown[i]!) / pitch))
+    expect(steps.filter((step) => step === 2)).toHaveLength(1)
+    expect(steps.every((step) => step === 1 || step === 2)).toBe(true)
+  }, 3000)
   send('pointercancel', window, 200)
   unmount()
 }, 15000)

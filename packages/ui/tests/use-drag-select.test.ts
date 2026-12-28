@@ -2,6 +2,7 @@
 // elastic band trails the pointer yet selects only what it covers.
 import { effectScope, shallowRef, watch } from 'vue'
 import { afterEach, expect, test, vi } from 'vitest'
+import { server } from 'vitest/browser'
 import { useDragSelect } from '../src/composables/useDragSelect'
 import { takePointer } from '../src/composables/pointerOwner'
 import type { UseDragSelectOptions, UseDragSelectReturn } from '../src/composables/useDragSelect'
@@ -219,19 +220,24 @@ test('a quick tap on empty space clears, as a click does', async () => {
   expect(select.selected.value).toEqual([])
 })
 
-test('while a touch is held the page does not scroll under it', async () => {
-  const { box, at, fire } = setup()
-  const touch = { pointerType: 'touch' }
-  fire('pointerdown', box, at(5, 5), touch)
-  await wait(420)
-  const move = new TouchEvent('touchmove', { bubbles: true, cancelable: true })
-  window.dispatchEvent(move)
-  expect(move.defaultPrevented).toBe(true)
-  fire('pointerup', window, at(5, 5), touch)
-  const after = new TouchEvent('touchmove', { bubbles: true, cancelable: true })
-  window.dispatchEvent(after)
-  expect(after.defaultPrevented).toBe(false)
-})
+// Firefox on a computer has no TouchEvent.
+
+test.skipIf(server.browser === 'firefox')(
+  'while a touch is held the page does not scroll under it',
+  async () => {
+    const { box, at, fire } = setup()
+    const touch = { pointerType: 'touch' }
+    fire('pointerdown', box, at(5, 5), touch)
+    await wait(420)
+    const move = new TouchEvent('touchmove', { bubbles: true, cancelable: true })
+    window.dispatchEvent(move)
+    expect(move.defaultPrevented).toBe(true)
+    fire('pointerup', window, at(5, 5), touch)
+    const after = new TouchEvent('touchmove', { bubbles: true, cancelable: true })
+    window.dispatchEvent(after)
+    expect(after.defaultPrevented).toBe(false)
+  },
+)
 
 // A board: two 100 px columns, each a scroller of 50 px cards three levels down.
 function board() {

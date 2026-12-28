@@ -529,7 +529,7 @@ for (const [name, box] of Object.entries(BOXES))
       const pointer = (type: string) =>
         control.dispatchEvent(new PointerEvent(type, { pointerType: 'mouse' }))
       // Holds the crossfade on its first frame.
-      const raf = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1)
+      const raf = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(0)
       let cut: number
       let start: { x: number; y: number }
       try {
@@ -799,7 +799,7 @@ test('a name that reads the other way from the page is cut at its own end', asyn
       ]),
   })
   const screen = await render(Host)
-  const el = document.querySelector<HTMLElement>('[data-testid="text"]')!
+  const el = screen.container.querySelector<HTMLElement>('[data-testid="text"]')!
   await vi.waitFor(() => expect(el.getAttribute('data-ui-truncate-tail')).toBe('l-v2.pdf'))
   // Its first letters show, and the ending comes after them.
   const range = document.createRange()

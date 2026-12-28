@@ -125,6 +125,27 @@ export function trackResources() {
     clearInt(id)
   }) as typeof window.clearInterval
 
+  // Timeouts still to fire: not a leak in themselves, but work that could leave something behind.
+  const timeouts = new Set<number>()
+  const setTime = window.setTimeout
+  const clearTime = window.clearTimeout
+  window.setTimeout = ((handler: TimerHandler, timeout?: number, ...args: unknown[]) => {
+    const id: number = setTime(
+      (...given: unknown[]) => {
+        timeouts.delete(id)
+        if (typeof handler === 'function') handler(...given)
+      },
+      timeout,
+      ...args,
+    )
+    timeouts.add(id)
+    return id
+  }) as typeof window.setTimeout
+  window.clearTimeout = ((id?: number) => {
+    if (id !== undefined) timeouts.delete(id)
+    clearTime(id)
+  }) as typeof window.clearTimeout
+
   function snapshot(): ResourceSnapshot {
     return {
       listeners: live.map((l) => `${l.target}:${l.type}${l.capture ? ':capture' : ''}`),
@@ -147,7 +168,9 @@ export function trackResources() {
     window.cancelAnimationFrame = caf
     window.setInterval = setInt
     window.clearInterval = clearInt
+    window.setTimeout = setTime
+    window.clearTimeout = clearTime
   }
 
-  return { snapshot, restore }
+  return { snapshot, restore, pending: () => timeouts.size }
 }

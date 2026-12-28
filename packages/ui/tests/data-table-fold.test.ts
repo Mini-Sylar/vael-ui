@@ -6,8 +6,13 @@ import { render } from 'vitest-browser-vue'
 import { h, shallowRef } from 'vue'
 import type { Component } from 'vue'
 import DataTable from '../src/components/DataTable/DataTable.vue'
+import { isWebKit } from './utils/keys'
+import { inLastMoment } from './utils/lastMoment'
 
 const all = Array.from({ length: 8 }, (_, i) => ({ id: i, name: `Person ${i}` }))
+
+// Safari reads a row's place a millisecond off the box's: up to 4px at full speed.
+const slack = isWebKit ? 5 : 2
 
 async function watchEdge(change: () => void) {
   let worst = -Infinity
@@ -20,6 +25,7 @@ async function watchEdge(change: () => void) {
       (row) => getComputedStyle(row).display !== 'none',
     )
     const last = rows.at(-1)!
+    if (inLastMoment(last)) continue
     worst = Math.max(
       worst,
       last.getBoundingClientRect().bottom - table.getBoundingClientRect().bottom,
@@ -48,10 +54,10 @@ test('a group folding and unfolding keeps its last row inside the table', async 
   // Rows 1 to 3 fold away (a group), the rest slide up.
   expect(
     await watchEdge(() => (data.value = all.filter((row) => row.id === 0 || row.id > 3))),
-  ).toBeLessThan(2)
+  ).toBeLessThan(slack)
   await new Promise((r) => setTimeout(r, 300))
   // And open again: no empty band under rows sliding down, and nothing past the edge.
-  expect(await watchEdge(() => (data.value = all))).toBeLessThan(2)
+  expect(await watchEdge(() => (data.value = all))).toBeLessThan(slack)
 })
 
 test('rows sliding over rows that just arrived cover them, not show through them', async () => {

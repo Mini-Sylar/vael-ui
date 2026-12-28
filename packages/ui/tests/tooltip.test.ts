@@ -354,6 +354,8 @@ test('a touch that moves away before the long press fires is a scroll, not a lon
 
 test('a glide lays the positioner out once, at its destination, and moves it with translate only', async () => {
   const screen = await render(TooltipHostFixture)
+  // Room on the left, so the first tooltip isn't held at the window's edge.
+  screen.container.style.paddingLeft = '200px'
   await screen.getByTestId('host-a').hover()
   await vi.waitFor(() => expect(document.querySelector('.ui-tooltip-positioner')).not.toBeNull())
   const positioner = document.querySelector<HTMLElement>('.ui-tooltip-positioner')!
@@ -519,7 +521,7 @@ test('a tooltip opened by keyboard focus stays when the page scrolls the trigger
   const { screen, tip, scroll } = await scrollingTip()
   const chip = screen.getByTestId('chip').element()
   // The scrolling box above takes the first Tab, except in Safari.
-  for (let i = 0; i < 2 && document.activeElement !== chip; i++) await tab()
+  for (let i = 0; i < 3 && document.activeElement !== chip; i++) await tab()
   expect(document.activeElement).toBe(chip)
   await vi.waitFor(() => expect(tip()).not.toBeNull())
   scroll('box')

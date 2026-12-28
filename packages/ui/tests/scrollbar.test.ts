@@ -1,5 +1,6 @@
 import '../src/style.css'
 import { expect, test } from 'vitest'
+import { server } from 'vitest/browser'
 
 const sheets = import.meta.glob('../src/components/**/*.css', {
   query: '?raw',
@@ -31,18 +32,23 @@ test('every region vael-ui scrolls gets the slim scrollbar', () => {
   expect(missing).toEqual([])
 })
 
-test('the thumb follows the theme and --ui-scroll-thumb recolors it', () => {
-  const el = document.createElement('div')
-  el.className = 'ui-dialog-body'
-  document.body.append(el)
-  try {
-    const thumb = () => getComputedStyle(el).scrollbarColor.split(' rgba(0, 0, 0, 0)')[0]
-    const themed = thumb()
-    expect(getComputedStyle(el).scrollbarWidth).toBe('thin')
-    el.style.setProperty('--ui-scroll-thumb', 'rgb(255, 0, 0)')
-    expect(thumb()).toBe('rgb(255, 0, 0)')
-    expect(themed).not.toBe('rgb(255, 0, 0)')
-  } finally {
-    el.remove()
-  }
-})
+// Playwright hides Firefox's scrollbars.
+
+test.skipIf(server.browser === 'firefox')(
+  'the thumb follows the theme and --ui-scroll-thumb recolors it',
+  () => {
+    const el = document.createElement('div')
+    el.className = 'ui-dialog-body'
+    document.body.append(el)
+    try {
+      const thumb = () => getComputedStyle(el).scrollbarColor.split(' rgba(0, 0, 0, 0)')[0]
+      const themed = thumb()
+      expect(getComputedStyle(el).scrollbarWidth).toBe('thin')
+      el.style.setProperty('--ui-scroll-thumb', 'rgb(255, 0, 0)')
+      expect(thumb()).toBe('rgb(255, 0, 0)')
+      expect(themed).not.toBe('rgb(255, 0, 0)')
+    } finally {
+      el.remove()
+    }
+  },
+)

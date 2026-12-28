@@ -7,8 +7,10 @@ import { h, ref, withDirectives } from 'vue'
 import type { Ref } from 'vue'
 import ContextMenu from '../src/components/ContextMenu/ContextMenu.vue'
 import { vHoverIndicator } from '../src/directives/vHoverIndicator'
+import { tab } from './utils/keys'
 
 type Exposed = { openAt: (x: number, y: number, el?: Element) => Promise<void>; close: () => void }
+
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const $ = (selector: string) => document.querySelector<HTMLElement>(selector)!
 const lit = () =>
@@ -117,8 +119,7 @@ test('reopened for another row, the mark and the highlight move to it, and so do
 test('from the keyboard, the focused row stays highlighted through opening and closing', async () => {
   await mount()
   await userEvent.unhover(document.body)
-  await userEvent.keyboard('{Shift}')
-  $('#a1-button').focus()
+  for (let i = 0; i < 5 && document.activeElement?.id !== 'a1-button'; i++) await tab()
   await vi.waitFor(() => expect(lit()).toEqual(['a1']))
   const box = $('#a1-button').getBoundingClientRect()
   await menu.openAt(box.right + 40, box.top, $('#a1-button'))

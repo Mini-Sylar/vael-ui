@@ -1,5 +1,6 @@
 import '../src/style.css'
 import { afterEach, expect, test, vi } from 'vitest'
+import { server } from 'vitest/browser'
 import { render } from 'vitest-browser-vue'
 import { Transition, defineComponent, h, nextTick, shallowRef, withDirectives } from 'vue'
 import { vScrollMask } from '../src/directives/vScrollMask'
@@ -217,20 +218,24 @@ test('the box keeps its border solid where its content fades, left to right and 
   }
 })
 
-test("a rounded box keeps its corners' border solid while its top edge fades", async () => {
-  const screen = await mountScroller('y', {
-    style: '; width: 200px; border: 4px solid rgb(255 0 0); border-radius: 24px',
-  })
-  const el = screen.container.querySelector<HTMLElement>('[data-testid="scroller"]')!
-  el.scrollTop = 100
-  await firstReport()
-  await firstReport()
-  const pixels = await pixelsOf(el)
-  // On the border's curve, inside the padding box's square corner.
-  expect(pixels(8, 8).join()).toBe('255,0,0,255')
-  expect(pixels(el.offsetWidth - 9, 8).join()).toBe('255,0,0,255')
-  screen.unmount()
-})
+// Firefox clips a mask to square corners, so there the fade reaches a thick border's curve.
+test.skipIf(server.browser === 'firefox')(
+  "a rounded box keeps its corners' border solid while its top edge fades",
+  async () => {
+    const screen = await mountScroller('y', {
+      style: '; width: 200px; border: 4px solid rgb(255 0 0); border-radius: 24px',
+    })
+    const el = screen.container.querySelector<HTMLElement>('[data-testid="scroller"]')!
+    el.scrollTop = 100
+    await firstReport()
+    await firstReport()
+    const pixels = await pixelsOf(el)
+    // On the border's curve, inside the padding box's square corner.
+    expect(pixels(8, 8).join()).toBe('255,0,0,255')
+    expect(pixels(el.offsetWidth - 9, 8).join()).toBe('255,0,0,255')
+    screen.unmount()
+  },
+)
 
 test('a small box fades at least 2rem of each edge; a tall one 9% of it', async () => {
   for (const [height, band] of [

@@ -2,7 +2,7 @@
 // assertions need the real stylesheet.
 import '../src/style.css'
 import { expect, test, vi } from 'vitest'
-import { page } from 'vitest/browser'
+import { page, server } from 'vitest/browser'
 import { render } from 'vitest-browser-vue'
 import { useAsyncLoading } from '../src/composables/useAsyncLoading'
 import ButtonFixture from './fixtures/ButtonFixture.vue'
@@ -466,50 +466,67 @@ test('Button: ui.inner reaches the row that holds the label and icons', async ()
   expect(inner.style.flex).toContain('1')
 })
 
-test('Button: motion false keeps it still while pressed, on the button or from a ConfigProvider', async () => {
-  const screen = await render(() => [
-    h(Button, { 'data-testid': 'moves' }, () => 'Moves'),
-    h(Button, { 'data-testid': 'still', motion: false }, () => 'Still'),
-    h(ConfigProvider, { motion: false }, () => h(Button, { 'data-testid': 'app' }, () => 'App')),
-  ])
-  const scaleWhilePressed = async (id: string) => {
-    const button = screen.getByTestId(id).element() as HTMLElement
+// Firefox doesn't make a button `:active` while Space is held.
+
+test.skipIf(server.browser === 'firefox')(
+  'Button: motion false keeps it still while pressed, on the button or from a ConfigProvider',
+  async () => {
+    const screen = await render(() => [
+      h(Button, { 'data-testid': 'moves' }, () => 'Moves'),
+      h(Button, { 'data-testid': 'still', motion: false }, () => 'Still'),
+      h(ConfigProvider, { motion: false }, () => h(Button, { 'data-testid': 'app' }, () => 'App')),
+    ])
+    const scaleWhilePressed = async (id: string) => {
+      const button = screen.getByTestId(id).element() as HTMLElement
+      button.focus()
+      await userEvent.keyboard('{ >}')
+      await sleep(300)
+      const scale = getComputedStyle(button.querySelector('.ui-button-inner')!).scale
+      await userEvent.keyboard('{/ }')
+      return scale
+    }
+    expect(await scaleWhilePressed('moves')).toBe('0.97')
+    expect(screen.getByTestId('still').element()).toHaveAttribute('data-motion', 'off')
+    expect(await scaleWhilePressed('still')).toBe('none')
+    expect(await scaleWhilePressed('app')).toBe('none')
+  },
+)
+
+// Firefox doesn't make a button `:active` while Space is held.
+
+test.skipIf(server.browser === 'firefox')(
+  'Button: a full-width button presses a few pixels in, not by its width',
+  async () => {
+    const screen = await render(() =>
+      h(Button, { block: true, 'data-testid': 'wide' }, () => 'Wide'),
+    )
+    const button = screen.getByTestId('wide').element() as HTMLElement
     button.focus()
     await userEvent.keyboard('{ >}')
     await sleep(300)
     const scale = getComputedStyle(button.querySelector('.ui-button-inner')!).scale
     await userEvent.keyboard('{/ }')
-    return scale
-  }
-  expect(await scaleWhilePressed('moves')).toBe('0.97')
-  expect(screen.getByTestId('still').element()).toHaveAttribute('data-motion', 'off')
-  expect(await scaleWhilePressed('still')).toBe('none')
-  expect(await scaleWhilePressed('app')).toBe('none')
-})
+    expect(scale).toBe('0.985')
+  },
+)
 
-test('Button: a full-width button presses a few pixels in, not by its width', async () => {
-  const screen = await render(() => h(Button, { block: true, 'data-testid': 'wide' }, () => 'Wide'))
-  const button = screen.getByTestId('wide').element() as HTMLElement
-  button.focus()
-  await userEvent.keyboard('{ >}')
-  await sleep(300)
-  const scale = getComputedStyle(button.querySelector('.ui-button-inner')!).scale
-  await userEvent.keyboard('{/ }')
-  expect(scale).toBe('0.985')
-})
+// Firefox doesn't make a button `:active` while Space is held.
 
-test('Button: pressing goes down on the press curve; letting go rises on the release spring', async () => {
-  const screen = await render(() => h(Button, { 'data-testid': 'b' }, () => 'Save'))
-  const button = screen.getByTestId('b').element() as HTMLElement
-  const timing = () =>
-    getComputedStyle(button.querySelector('.ui-button-inner')!).transitionTimingFunction
-  const release = timing()
-  button.focus()
-  await userEvent.keyboard('{ >}')
-  expect(timing()).not.toBe(release)
-  await userEvent.keyboard('{/ }')
-  await vi.waitFor(() => expect(timing()).toBe(release))
-})
+test.skipIf(server.browser === 'firefox')(
+  'Button: pressing goes down on the press curve; letting go rises on the release spring',
+  async () => {
+    const screen = await render(() => h(Button, { 'data-testid': 'b' }, () => 'Save'))
+    const button = screen.getByTestId('b').element() as HTMLElement
+    const timing = () =>
+      getComputedStyle(button.querySelector('.ui-button-inner')!).transitionTimingFunction
+    const release = timing()
+    button.focus()
+    await userEvent.keyboard('{ >}')
+    expect(timing()).not.toBe(release)
+    await userEvent.keyboard('{/ }')
+    await vi.waitFor(() => expect(timing()).toBe(release))
+  },
+)
 
 test('Button: as="a" is not underlined; the link variant still underlines on hover', async () => {
   const screen = await render(() => [
@@ -530,7 +547,8 @@ test('Button: an idle button runs no spinner animation; its box is drawn inside 
   expect(button.querySelector('.ui-loader')?.getAnimations().length ?? 0).toBe(0)
   const box = getComputedStyle(button, '::before')
   expect([box.top, box.left, box.bottom]).toEqual(['0px', '0px', '0px'])
-  expect(Number.parseFloat(box.width)).toBeLessThanOrEqual(button.getBoundingClientRect().width)
+  // Firefox rounds a pseudo-element's width to a whole pixel.
+  expect(Number.parseFloat(box.width)).toBeLessThan(button.getBoundingClientRect().width + 1)
   expect(getComputedStyle(button).borderTopWidth).toBe('0px')
   // Same height as an md Input next to it.
   const input = await render(Input)

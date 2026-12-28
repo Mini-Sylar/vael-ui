@@ -192,6 +192,7 @@ docs/         the vael-ui.dev site — generated component reference + guides
 | `pnpm build`                                      | Builds the library (`packages/ui/dist`) and the Vapor variant (`dist/vapor`) |
 | `pnpm typecheck`                                  | Builds, then `vue-tsc` over every workspace package                          |
 | `pnpm test`                                       | Browser tests for the library (vitest + Playwright, real Chromium)           |
+| `VITEST_BROWSER=firefox pnpm test`                | The same tests in Firefox, or `webkit` for Safari's engine                   |
 | `pnpm test:vapor` / `test:vapor-interop`          | Vapor build and interop verification                                         |
 | `pnpm play` / `play:vapor` / `play:vapor-interop` | Dev servers for each playground                                              |
 | `pnpm lint` / `pnpm format`                       | `oxlint` + `eslint` / `oxfmt` write                                          |

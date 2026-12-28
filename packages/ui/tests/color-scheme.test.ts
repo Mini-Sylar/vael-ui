@@ -245,7 +245,7 @@ test('motion plays your values for this switch, about the point it starts from, 
   expect(blur.getComputedTiming().duration).toBe(200)
   // Both turn and scale about where it started.
   const origin = (on(NEW, 'transformOrigin')!.effect as KeyframeEffect).getKeyframes()
-  expect(origin[0]!.transformOrigin).toBe('40px 30px')
+  expect(origin[0]!.transformOrigin).toMatch(/^40px 30px( 0px)?$/)
   // Nothing of the browser's crossfade, nor the circle.
   expect(circle()).toBeUndefined()
   expect(onRoot().some((animation) => animation instanceof CSSAnimation)).toBe(false)
@@ -267,9 +267,12 @@ test("useColorScheme's motion plays on every switch, from the centre, and a swit
   const origin = onRoot().find((animation) =>
     (animation.effect as KeyframeEffect).getKeyframes().some((frame) => 'transformOrigin' in frame),
   )!
-  expect((origin.effect as KeyframeEffect).getKeyframes()[0]!.transformOrigin).toBe(
-    `${innerWidth / 2}px ${innerHeight / 2}px`,
-  )
+  expect(
+    String((origin.effect as KeyframeEffect).getKeyframes()[0]!.transformOrigin).replace(
+      / 0px$/,
+      '',
+    ),
+  ).toBe(`${innerWidth / 2}px ${innerHeight / 2}px`)
   await vi.waitFor(() => expect(shrink()).toBeUndefined())
   // This switch's motion: retimes the circle instead.
   api.setMode('light', { from: { x: 10, y: 10 }, motion: { duration: 200 } })

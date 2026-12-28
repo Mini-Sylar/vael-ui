@@ -2,7 +2,7 @@
 // scrolls stops at its end instead of moving the page behind it.
 import '../src/style.css'
 import { expect, test } from 'vitest'
-import { userEvent } from 'vitest/browser'
+import { userEvent, server } from 'vitest/browser'
 import { render } from 'vitest-browser-vue'
 import { h, ref } from 'vue'
 import ScrollArea from '../src/components/ScrollArea/ScrollArea.vue'
@@ -37,15 +37,20 @@ test('a ScrollArea whose content fits passes the wheel to the scroller around it
   await expect.poll(() => outer.scrollTop).toBeGreaterThan(0)
 })
 
-test('a ScrollArea that scrolls keeps the wheel at its end', async () => {
-  const { outer, viewport } = await nested(10)
-  viewport.scrollTop = viewport.scrollHeight
-  await frames()
-  await userEvent.wheel(viewport, { delta: { y: 200 } })
-  await frames()
-  await new Promise((r) => setTimeout(r, 200))
-  expect(outer.scrollTop).toBe(0)
-})
+// Firefox ignores `overscroll-behavior` for the wheel events a test sends, on a plain box too.
+
+test.skipIf(server.browser === 'firefox')(
+  'a ScrollArea that scrolls keeps the wheel at its end',
+  async () => {
+    const { outer, viewport } = await nested(10)
+    viewport.scrollTop = viewport.scrollHeight
+    await frames()
+    await userEvent.wheel(viewport, { delta: { y: 200 } })
+    await frames()
+    await new Promise((r) => setTimeout(r, 200))
+    expect(outer.scrollTop).toBe(0)
+  },
+)
 
 test('content that grows past the box starts containing, and stops once it fits again', async () => {
   const { count, viewport } = await nested(3)

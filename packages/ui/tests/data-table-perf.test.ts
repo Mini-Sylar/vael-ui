@@ -222,6 +222,8 @@ test('virtualize: scrolling within the same rendered window does not re-render t
   await nextTick()
   await frames()
   const scrollEl = screen.container.querySelector<HTMLElement>('.ui-datatable-scroll-y')!
+  // Past the first measure of the rows, which renders them once more.
+  await new Promise((done) => setTimeout(done, 100))
   mergeCalls = 0
   for (let top = 1; top <= 10; top++) {
     scrollEl.scrollTop = top

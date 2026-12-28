@@ -1032,7 +1032,7 @@ test("layoutId with layout: 'position' travels at its own size: no stretch on th
   await vi.waitFor(() => expect(run()).toBeTruthy())
   const start = String((run()!.effect as KeyframeEffect).getKeyframes()[0]!.transform)
   expect(start).toMatch(/^translate\(-80px(, [^)]+)?\)/)
-  expect(start).toContain('scale(1, 1)')
+  expect(start).toMatch(/scale\(1(, 1)?\)/)
 })
 
 test('layout inside a component panel: slot content glides when a row above it goes', async () => {

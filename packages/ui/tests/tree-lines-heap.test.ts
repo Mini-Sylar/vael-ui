@@ -102,7 +102,9 @@ async function growth(runs: number, cycle: (refs: WeakRef<object>[], n: number) 
   const refs: WeakRef<object>[] = []
   await collect()
   const before = await heap()
-  for (let i = 0; i < runs; i++) await cycle(refs, i)
+  // Five at a time: each cycle is mostly waiting for its own motion.
+  for (let i = 0; i < runs; i += 5)
+    await Promise.all(Array.from({ length: 5 }, (_, n) => cycle(refs, i + n)))
   await wait(100)
   await collect()
   return { perCycle: ((await heap()) - before) / runs, refs }

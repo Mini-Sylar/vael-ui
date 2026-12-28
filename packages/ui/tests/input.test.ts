@@ -148,7 +148,7 @@ test('#display follows the input as a long value scrolls', async () => {
   input.dispatchEvent(new Event('select'))
   await vi.waitFor(() => {
     expect(input.scrollLeft).toBeGreaterThan(0)
-    expect(track.style.translate).toBe(`${-input.scrollLeft}px`)
+    expect(Number.parseFloat(track.style.translate)).toBeCloseTo(-input.scrollLeft, 2)
   })
 })
 

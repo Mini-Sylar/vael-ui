@@ -2,10 +2,9 @@
 import '../src/style.css'
 import { expect, test } from 'vitest'
 import { render } from 'vitest-browser-vue'
-import { cdp, page } from 'vitest/browser'
+import { cdp, page, server } from 'vitest/browser'
 import Toaster from '../src/components/Toaster/Toaster.vue'
 import { toast } from '../src/composables/useToast'
-import { isWebKit } from './utils/keys'
 
 type FrameTree = { frame: { id: string }; childFrames?: FrameTree[] }
 type AXNode = {
@@ -51,7 +50,7 @@ function livenessOf(nodes: AXNode[], text: string): unknown {
   return undefined
 }
 
-test.skipIf(isWebKit)(
+test.skipIf(server.browser !== 'chromium')(
   'Toaster: Chromium exposes an error toast as assertive and the rest as polite',
   async () => {
     const screen = await render(Toaster)
