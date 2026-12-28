@@ -2155,9 +2155,9 @@
     "setup": {
       "title": "Set it up",
       "intro": "You add one shared file, a tool on your server and one component on your page.",
-      "install": "Install vael-agent. It needs vael-ui 0.6 or later.",
+      "install": "Install vael-agent. It needs vael-ui 0.6 or later. It’s experimental, so its API can change before 1.0.",
       "shared": "Describe your data and actions in a file that your server and your page both import.",
-      "server": "Give the model the tool and the prompt.",
+      "server": "Give the model the tool and the prompt. The check gets the chat’s earlier calls, so the model can change a screen it already made.",
       "page": "Render each screen with <code>AgentScreen</code>. Pass it the rows your page already loads, and save actions with your own code."
     },
     "why": {
@@ -2189,7 +2189,7 @@
         "intro": "Setup has three steps: describe your app, give the model the tool, and render the screens it writes.",
         "install": {
           "title": "Install the package",
-          "body": "Install vael-agent in an app that uses vael-ui 0.6 or later."
+          "body": "Install vael-agent in an app that uses vael-ui 0.6 or later. It’s experimental, so its API can change before 1.0."
         },
         "describe": {
           "title": "Describe your app",
@@ -2197,11 +2197,11 @@
         },
         "server": {
           "title": "Give the model the tool",
-          "body": "Add <code>catalog.tool</code> to your agent’s tools, with <code>catalog.check</code> as its handler. Add <code>catalog.prompt()</code> to its system prompts: it teaches the model the components, your sources and your actions."
+          "body": "Add <code>catalog.tool</code> to your agent’s tools and check each call with <code>catalog.check</code>. Give the check the chat’s earlier calls, so the model can change a screen by sending only what’s different. Add <code>catalog.prompt()</code> to the system prompts: it teaches the model the components, your sources and your actions."
         },
         "page": {
           "title": "Render the screen",
-          "body": "Render one <code>AgentScreen</code> for each tool call. Pass it the call’s arguments as they stream in, the rows for each source, and a handler for actions."
+          "body": "Render one <code>AgentScreen</code> for each tool call. Pass it the arguments of every call up to that one, oldest first, as they stream in, the rows for each source, and a handler for actions."
         },
         "vapor": {
           "title": "Use it in a Vapor app",
@@ -2209,7 +2209,11 @@
         },
         "lazy": {
           "title": "What it adds to your app",
-          "body": "Importing vael-agent adds almost nothing to your app, and your server can import the same file. The renderer and the A2UI library, about 140 KB gzipped, download the first time a screen appears. Each vael-ui component a screen uses downloads when it’s first needed, and components your app already loads aren’t downloaded again."
+          "body": "Importing vael-agent adds almost nothing to your app, and your server can import the same file. The renderer, about 38 KB gzipped, downloads the first time a screen appears. Each vael-ui component a screen uses downloads when it’s first needed, and components your app already loads aren’t downloaded again."
+        },
+        "devtools": {
+          "title": "See what a screen is made of",
+          "body": "Add <code>AgentDevtools</code> once, in your root component. While you develop, a round button opens a panel with the screen’s components and props, its data, each query with its row count and time, the actions people ran, the problems the check finds and the model’s calls. In a production build the component is empty."
         }
       },
       "data": {
@@ -2217,11 +2221,19 @@
         "intro": "The model never sees your rows. It asks for them by source name, with filters, grouping and sorting, and <code>AgentScreen</code> answers from the rows you pass in.",
         "sources": {
           "title": "Describe your sources",
-          "body": "Give each source a one-line description and its fields. A field’s kind is <code>text</code>, <code>number</code>, <code>boolean</code>, <code>date</code>, <code>money</code> or <code>percent</code>. For a field with a short list of values, list the values instead, so the model can filter by them."
+          "body": "Give each source a one-line description and its fields. A field’s kind is <code>text</code>, <code>number</code>, <code>boolean</code>, <code>date</code>, <code>money</code> or <code>percent</code>. For a field with a short list of values, list the values instead, so the model can filter by them. Rows sort and group in the order you list the values. Write dates as ISO strings: <code>2026-12-28</code> or <code>2026-12-28T10:00:00Z</code>."
+        },
+        "mine": {
+          "title": "Say which rows are theirs",
+          "body": "The model doesn’t know who is asking. Add a field such as <code>mine</code> and set it when you pass the rows in. “My bookings” then becomes <code>mine: true</code>."
         },
         "rows": {
           "title": "Pass in your rows",
           "body": "Give <code>AgentScreen</code> each source’s rows: the array your page already loaded, or a function that loads it. Your API decides what the person may see. <code>AgentScreen</code> filters, groups, counts and sorts the rows in the browser, and updates the screen when they change."
+        },
+        "loading": {
+          "title": "Loading, empty and failed",
+          "body": "Pass <code>undefined</code> while your rows load, and the screen shows placeholders. Pass <code>[]</code> when there are none, and it says “No results”. If a function that loads rows fails, the screen says so and offers to try again."
         },
         "live": {
           "title": "Filters that run the query again",
@@ -2241,7 +2253,7 @@
         },
         "handler": {
           "title": "Handle actions",
-          "body": "<code>AgentScreen</code> calls your <code>&#64;action</code> handler with the action’s name and values. Save the change with your existing code. When the handler finishes, the screen loads its rows again."
+          "body": "<code>AgentScreen</code> calls your <code>&#64;action</code> handler with the action’s name and values. Save the change with your existing code. When the handler finishes, the screen loads its rows again. Values can hold row data: if you send them back to the model, they leave your app."
         },
         "undo": {
           "title": "Offer Undo for changes people can reverse",
@@ -2257,7 +2269,7 @@
         "intro": "Screens you already built are often the best answer to a request. Register your components, and the model can place them on a screen with their data loading, editing and permission checks unchanged.",
         "define": {
           "title": "Describe your components",
-          "body": "List each component in <code>defineCatalog</code>. Say when the model should use it, and give its props with the same kinds as fields."
+          "body": "List each component in <code>defineCatalog</code>. Say when the model should use it, and give its props with the same kinds as fields. When the model needs more than a kind, give the prop an object: <code>description</code> works with every kind, <code>min</code> and <code>max</code> with numbers and dates. <code>catalog.check</code> sends back a value outside them."
         },
         "pass": {
           "title": "Pass the Vue components",
@@ -2307,6 +2319,10 @@
           "title": "Latest screen open, earlier ones folded",
           "body": "The latest screen shows inline. Earlier screens fold to their title and unmount, and opening one renders it again with fresh data. Expand opens the card in a full-screen dialog."
         },
+        "change": {
+          "title": "Change a screen by asking",
+          "body": "When someone asks for a line chart instead, the model sends one component, not the whole screen again. Pass each <code>AgentScreen</code> every call up to its own, refused ones included, and it puts the change on top of the earlier screen. Give a screen that’s already open the longer list, and its rows stay loaded and what people typed stays."
+        },
         "expand": {
           "title": "Expand a screen to the full window",
           "body": "The expanded view is a maximized <code>Dialog</code>. The card has a <code>v-animate</code> <code>layoutId</code>, so it animates between its place in the chat and the dialog. The route stays the same, and the chat stays open behind the dialog."
@@ -2318,7 +2334,7 @@
       },
       "api": {
         "title": "API reference",
-        "intro": "vael-agent has one function and one component, both imported from <code>vael-agent</code>, or <code>vael-agent/vapor</code> in a Vapor app. Your server can import them too: <code>AgentScreen</code> loads its renderer only when a screen first appears.",
+        "intro": "vael-agent has one function, one component and a devtools panel. Import the first two from <code>vael-agent</code>, or <code>vael-agent/vapor</code> in a Vapor app. Your server can import them too: <code>AgentScreen</code> loads its renderer only when a screen first appears.",
         "defineCatalog": {
           "title": "defineCatalog()",
           "body": "Describes your app: its data sources, its actions, your own components and any extra instructions for the model. It returns <code>catalog</code>, which your server and your page use."
@@ -2329,7 +2345,7 @@
         },
         "check": {
           "title": "catalog.check()",
-          "body": "Checks a tool call against the components and the design rules. Use it as the tool’s handler, so the model reads any errors and corrects the screen."
+          "body": "Checks a tool call against the components and the design rules. Use it as the tool’s handler, so the model reads any errors and corrects the screen. Pass the chat’s earlier calls as <code>previous</code>, and it checks a change together with the screen it changes. Without them, a change is refused."
         },
         "prompt": {
           "title": "catalog.prompt()",
@@ -2337,7 +2353,11 @@
         },
         "AgentScreen": {
           "title": "AgentScreen",
-          "body": "Renders one screen. <code>args</code> takes the tool call’s arguments, as text while they stream or as an object. <code>data</code> takes each source’s rows, or a function that loads them. <code>components</code> takes your Vue components, and <code>&#64;action</code> receives each action’s name and values."
+          "body": "Renders one screen. <code>args</code> takes the tool call’s arguments, as text while they stream or as an object, or a list of every call so far when a call can change an earlier screen. <code>data</code> takes each source’s rows, <code>undefined</code> while they load, or a function that loads them. <code>components</code> takes your Vue components, and <code>&#64;action</code> receives each action’s name and values."
+        },
+        "AgentDevtools": {
+          "title": "AgentDevtools",
+          "body": "The devtools panel, with no props. In a Vapor app, import it from <code>vael-agent/vapor/devtools</code>."
         }
       },
       "how": {
@@ -2345,7 +2365,7 @@
         "intro": "This chapter covers what vael-agent is built on, what it checks and what it leaves to your app.",
         "standards": {
           "title": "Built on A2UI and AG-UI",
-          "body": "Screens are <a href=\"https://a2ui.org\">A2UI</a> 1.0 messages, processed by the A2UI reference library, and the tool follows AG-UI’s <code>render_a2ui</code>. vael-agent adds what an app needs on top:",
+          "body": "Screens are <a href=\"https://a2ui.org\">A2UI</a> 1.0 messages. <code>catalog.check</code> validates them with A2UI’s own library, and the tool follows AG-UI’s <code>render_a2ui</code>. vael-agent adds what an app needs on top:",
           "items": [
             "A Vue renderer for VDOM and Vapor apps, with one bridge for every component",
             "A catalog generated from vael-ui, so every prop, slot and event stays current",
@@ -2356,7 +2376,7 @@
         },
         "catalog": {
           "title": "The component catalog",
-          "body": "The catalog lists every vael-ui component, with props as values or data paths, v-models as two-way bindings and events as actions. vael-agent adds page parts: Page, Panes, Stat, and Canvas with Bar, Label and Line for timelines and heatmaps."
+          "body": "The catalog lists every vael-ui component, with props as values or data paths, v-models as two-way bindings and events as actions. vael-agent adds page parts: Page, Panes, Stat, and Canvas with Bar, Label and Line for timelines and heatmaps. It also has five ready-made views: Record for one item in full, Agenda for what’s coming up, Activity for what happened, Compare for a few things side by side and Ranking for who or what has the most."
         },
         "checks": {
           "title": "Design checks",
@@ -2374,13 +2394,23 @@
           "title": "How a component is rendered",
           "body": "<code>AgentScreen</code> reads each component, resolves its values against the screen’s data, binds two-way values with v-model and actions as listeners, then renders the vael-ui component with its children in its slots. The same bridge renders every component."
         },
+        "safety": {
+          "title": "What a screen can’t do",
+          "body": "Text a model reads can steer it, so <code>AgentScreen</code> treats every screen as untrusted, even one that passed the check:",
+          "items": [
+            "It reads only the sources you pass, with the rows that person already has. It never holds a key or calls your API.",
+            "It runs only the actions you listed, after a click or a change. Your API still has to check that the person may do it.",
+            "It can’t write HTML, scripts or styles.",
+            "It can’t send your data to another site through a picture or a link. An address that is a field in your rows works as usual."
+          ]
+        },
         "limits": {
           "title": "What vael-agent leaves out",
           "body": "These stay outside screens on purpose:",
           "items": [
             "Running code: a screen is data rendered by known components",
             "Collecting passwords, codes or files: keep those in your own forms",
-            "Showing numbers the model invented: every figure comes from a query"
+            "Numbers from the model: the prompt tells it to take every figure from a query. Text it writes isn’t checked against your data"
           ]
         }
       }

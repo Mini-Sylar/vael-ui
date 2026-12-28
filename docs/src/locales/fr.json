@@ -2155,9 +2155,9 @@
     "setup": {
       "title": "Mettre en place",
       "intro": "Vous ajoutez un fichier partagé, un outil sur votre serveur et un composant sur votre page.",
-      "install": "Installez vael-agent. Il nécessite vael-ui 0.6 ou une version ultérieure.",
+      "install": "Installez vael-agent. Il nécessite vael-ui 0.6 ou une version ultérieure. Il est expérimental : son API peut encore changer avant la 1.0.",
       "shared": "Décrivez vos données et vos actions dans un fichier que votre serveur et votre page importent tous deux.",
-      "server": "Donnez au modèle l’outil et le prompt.",
+      "server": "Donnez au modèle l’outil et le prompt. La vérification reçoit les appels précédents de la conversation, pour que le modèle puisse modifier un écran qu’il a déjà créé.",
       "page": "Affichez chaque écran avec <code>AgentScreen</code>. Passez-lui les lignes que votre page charge déjà, et enregistrez les actions avec votre propre code."
     },
     "why": {
@@ -2189,7 +2189,7 @@
         "intro": "La configuration comporte trois étapes : décrire votre app, donner l’outil au modèle et afficher les écrans qu’il écrit.",
         "install": {
           "title": "Installer le paquet",
-          "body": "Installez vael-agent dans une app qui utilise vael-ui 0.6 ou une version ultérieure."
+          "body": "Installez vael-agent dans une app qui utilise vael-ui 0.6 ou une version ultérieure. Il est expérimental : son API peut encore changer avant la 1.0."
         },
         "describe": {
           "title": "Décrire votre app",
@@ -2197,11 +2197,11 @@
         },
         "server": {
           "title": "Donner l’outil au modèle",
-          "body": "Ajoutez <code>catalog.tool</code> aux outils de votre agent, avec <code>catalog.check</code> comme gestionnaire. Ajoutez <code>catalog.prompt()</code> à ses prompts système : il apprend au modèle les composants, vos sources et vos actions."
+          "body": "Ajoutez <code>catalog.tool</code> aux outils de votre agent et vérifiez chaque appel avec <code>catalog.check</code>. Donnez à la vérification les appels précédents de la conversation, pour que le modèle puisse modifier un écran en n’envoyant que ce qui change. Ajoutez <code>catalog.prompt()</code> aux prompts système : il apprend au modèle les composants, vos sources et vos actions."
         },
         "page": {
           "title": "Afficher l’écran",
-          "body": "Affichez un <code>AgentScreen</code> pour chaque appel d’outil. Passez-lui les arguments de l’appel au fur et à mesure qu’ils arrivent en flux, les lignes de chaque source et un gestionnaire pour les actions."
+          "body": "Affichez un <code>AgentScreen</code> pour chaque appel d’outil. Passez-lui les arguments de tous les appels jusqu’à celui-ci, du plus ancien au plus récent, au fur et à mesure qu’ils arrivent, les lignes de chaque source et un gestionnaire pour les actions."
         },
         "vapor": {
           "title": "L’utiliser dans une app Vapor",
@@ -2209,7 +2209,11 @@
         },
         "lazy": {
           "title": "Ce qu’il ajoute à votre app",
-          "body": "Importer vael-agent n’ajoute presque rien à votre app, et votre serveur peut importer le même fichier. Le moteur de rendu et la bibliothèque A2UI, environ 140 Ko compressés, se téléchargent la première fois qu’un écran apparaît. Chaque composant vael-ui qu’un écran utilise se télécharge quand il sert pour la première fois, et les composants que votre app charge déjà ne sont pas téléchargés à nouveau."
+          "body": "Importer vael-agent n’ajoute presque rien à votre app, et votre serveur peut importer le même fichier. Le moteur de rendu, environ 38 Ko compressés, se télécharge la première fois qu’un écran apparaît. Chaque composant vael-ui qu’un écran utilise se télécharge quand il sert pour la première fois, et les composants que votre app charge déjà ne sont pas téléchargés à nouveau."
+        },
+        "devtools": {
+          "title": "Voir de quoi un écran est fait",
+          "body": "Ajoutez <code>AgentDevtools</code> une seule fois, dans votre composant racine. Pendant le développement, un bouton rond ouvre un panneau avec les composants et les props de l’écran, ses données, chaque requête avec son nombre de lignes et sa durée, les actions exécutées, les problèmes trouvés par la vérification et les appels du modèle. Dans un build de production, le composant est vide."
         }
       },
       "data": {
@@ -2217,11 +2221,19 @@
         "intro": "Le modèle ne voit jamais vos lignes. Il les demande par nom de source, avec des filtres, des regroupements et des tris, et <code>AgentScreen</code> répond à partir des lignes que vous lui passez.",
         "sources": {
           "title": "Décrire vos sources",
-          "body": "Donnez à chaque source une description d’une ligne et ses champs. Le type d’un champ est <code>text</code>, <code>number</code>, <code>boolean</code>, <code>date</code>, <code>money</code> ou <code>percent</code>. Pour un champ avec une courte liste de valeurs, listez plutôt les valeurs, pour que le modèle puisse filtrer avec elles."
+          "body": "Donnez à chaque source une description d’une ligne et ses champs. Le type d’un champ est <code>text</code>, <code>number</code>, <code>boolean</code>, <code>date</code>, <code>money</code> ou <code>percent</code>. Pour un champ avec une courte liste de valeurs, listez plutôt les valeurs, pour que le modèle puisse filtrer avec elles. Les lignes sont triées et regroupées dans l’ordre où vous listez les valeurs. Écrivez les dates au format ISO : <code>2026-12-28</code> ou <code>2026-12-28T10:00:00Z</code>."
+        },
+        "mine": {
+          "title": "Indiquer quelles lignes sont les siennes",
+          "body": "Le modèle ne sait pas qui pose la question. Ajoutez un champ comme <code>mine</code> et renseignez-le quand vous passez les lignes. « Mes réservations » devient alors <code>mine: true</code>."
         },
         "rows": {
           "title": "Passer vos lignes",
           "body": "Donnez à <code>AgentScreen</code> les lignes de chaque source : le tableau que votre page a déjà chargé, ou une fonction qui le charge. Votre API décide ce que la personne a le droit de voir. <code>AgentScreen</code> filtre, regroupe, compte et trie les lignes dans le navigateur, et met l’écran à jour quand elles changent."
+        },
+        "loading": {
+          "title": "Chargement, vide et échec",
+          "body": "Passez <code>undefined</code> pendant que vos lignes chargent, et l’écran affiche des emplacements vides. Passez <code>[]</code> quand il n’y en a aucune, et il affiche « No results ». Si une fonction qui charge des lignes échoue, l’écran le dit et propose de réessayer."
         },
         "live": {
           "title": "Des filtres qui relancent la requête",
@@ -2241,7 +2253,7 @@
         },
         "handler": {
           "title": "Gérer les actions",
-          "body": "<code>AgentScreen</code> appelle votre gestionnaire <code>&#64;action</code> avec le nom et les valeurs de l’action. Enregistrez la modification avec votre code existant. Quand le gestionnaire se termine, l’écran recharge ses lignes."
+          "body": "<code>AgentScreen</code> appelle votre gestionnaire <code>&#64;action</code> avec le nom et les valeurs de l’action. Enregistrez la modification avec votre code existant. Quand le gestionnaire se termine, l’écran recharge ses lignes. Les valeurs peuvent contenir des données de vos lignes : si vous les renvoyez au modèle, elles quittent votre app."
         },
         "undo": {
           "title": "Proposer Undo pour les modifications réversibles",
@@ -2257,7 +2269,7 @@
         "intro": "Les écrans que vous avez déjà créés sont souvent la meilleure réponse à une demande. Enregistrez vos composants, et le modèle peut les placer sur un écran avec leur chargement de données, leur édition et leurs contrôles de permissions inchangés.",
         "define": {
           "title": "Décrire vos composants",
-          "body": "Listez chaque composant dans <code>defineCatalog</code>. Indiquez quand le modèle doit l’utiliser, et donnez ses props avec les mêmes types que les champs."
+          "body": "Listez chaque composant dans <code>defineCatalog</code>. Indiquez quand le modèle doit l’utiliser, et donnez ses props avec les mêmes types que les champs. Quand le modèle a besoin de plus que le type, donnez un objet à la prop : <code>description</code> fonctionne avec tous les types, <code>min</code> et <code>max</code> avec les nombres et les dates. <code>catalog.check</code> refuse une valeur hors de ces limites."
         },
         "pass": {
           "title": "Passer les composants Vue",
@@ -2307,6 +2319,10 @@
           "title": "Dernier écran ouvert, les précédents repliés",
           "body": "Le dernier écran s’affiche en ligne. Les écrans précédents se replient sur leur titre et se démontent, et en ouvrir un l’affiche de nouveau avec des données à jour. Expand ouvre la carte dans un dialogue plein écran."
         },
+        "change": {
+          "title": "Modifier un écran en le demandant",
+          "body": "Quand quelqu’un demande plutôt un graphique en lignes, le modèle envoie un composant, pas tout l’écran à nouveau. Passez à chaque <code>AgentScreen</code> tous les appels jusqu’au sien, y compris ceux qui ont été refusés, et il applique la modification à l’écran précédent. Donnez la liste plus longue à un écran déjà ouvert : ses lignes restent chargées et la saisie est conservée."
+        },
         "expand": {
           "title": "Agrandir un écran en pleine fenêtre",
           "body": "La vue agrandie est un <code>Dialog</code> maximisé. La carte porte un <code>layoutId</code> de <code>v-animate</code>, donc elle s’anime entre sa place dans le chat et le dialogue. La route reste la même, et le chat reste ouvert derrière le dialogue."
@@ -2318,7 +2334,7 @@
       },
       "api": {
         "title": "Référence de l’API",
-        "intro": "vael-agent comporte une fonction et un composant, tous deux importés depuis <code>vael-agent</code>, ou depuis <code>vael-agent/vapor</code> dans une app Vapor. Votre serveur peut aussi les importer : <code>AgentScreen</code> ne charge son moteur de rendu qu’à l’apparition du premier écran.",
+        "intro": "vael-agent comporte une fonction, un composant et un panneau de devtools. Importez les deux premiers depuis <code>vael-agent</code>, ou depuis <code>vael-agent/vapor</code> dans une app Vapor. Votre serveur peut aussi les importer : <code>AgentScreen</code> ne charge son moteur de rendu qu’à l’apparition du premier écran.",
         "defineCatalog": {
           "title": "defineCatalog()",
           "body": "Décrit votre app : ses sources de données, ses actions, vos propres composants et toute instruction supplémentaire pour le modèle. Elle renvoie <code>catalog</code>, que votre serveur et votre page utilisent."
@@ -2329,7 +2345,7 @@
         },
         "check": {
           "title": "catalog.check()",
-          "body": "Vérifie un appel d’outil par rapport aux composants et aux règles de design. Utilisez-la comme gestionnaire de l’outil, pour que le modèle lise les erreurs et corrige l’écran."
+          "body": "Vérifie un appel d’outil par rapport aux composants et aux règles de design. Utilisez-la comme gestionnaire de l’outil, pour que le modèle lise les erreurs et corrige l’écran. Passez les appels précédents de la conversation dans <code>previous</code>, et elle vérifie une modification avec l’écran qu’elle modifie. Sans eux, une modification est refusée."
         },
         "prompt": {
           "title": "catalog.prompt()",
@@ -2337,7 +2353,11 @@
         },
         "AgentScreen": {
           "title": "AgentScreen",
-          "body": "Affiche un écran. <code>args</code> accepte les arguments de l’appel d’outil, sous forme de texte pendant le flux ou d’objet. <code>data</code> accepte les lignes de chaque source, ou une fonction qui les charge. <code>components</code> accepte vos composants Vue, et <code>&#64;action</code> reçoit le nom et les valeurs de chaque action."
+          "body": "Affiche un écran. <code>args</code> accepte les arguments de l’appel d’outil, sous forme de texte pendant le flux ou d’objet, ou une liste de tous les appels jusqu’ici quand un appel peut modifier un écran précédent. <code>data</code> accepte les lignes de chaque source, <code>undefined</code> pendant leur chargement, ou une fonction qui les charge. <code>components</code> accepte vos composants Vue, et <code>&#64;action</code> reçoit le nom et les valeurs de chaque action."
+        },
+        "AgentDevtools": {
+          "title": "AgentDevtools",
+          "body": "Le panneau de devtools, sans props. Dans une app Vapor, importez-le depuis <code>vael-agent/vapor/devtools</code>."
         }
       },
       "how": {
@@ -2345,7 +2365,7 @@
         "intro": "Ce chapitre présente ce sur quoi vael-agent repose, ce qu’il vérifie et ce qu’il laisse à votre app.",
         "standards": {
           "title": "Fondé sur A2UI et AG-UI",
-          "body": "Les écrans sont des messages <a href=\"https://a2ui.org\">A2UI</a> 1.0, traités par la bibliothèque de référence A2UI, et l’outil suit le <code>render_a2ui</code> d’AG-UI. vael-agent ajoute ce dont une app a besoin par-dessus :",
+          "body": "Les écrans sont des messages <a href=\"https://a2ui.org\">A2UI</a> 1.0. <code>catalog.check</code> les valide avec la propre bibliothèque d’A2UI, et l’outil suit le <code>render_a2ui</code> d’AG-UI. vael-agent ajoute ce dont une app a besoin par-dessus :",
           "items": [
             "Un moteur de rendu Vue pour les apps VDOM et Vapor, avec un seul pont pour chaque composant",
             "Un catalogue généré à partir de vael-ui, pour que chaque prop, slot et événement reste à jour",
@@ -2356,7 +2376,7 @@
         },
         "catalog": {
           "title": "Le catalogue de composants",
-          "body": "Le catalogue liste chaque composant vael-ui, avec des props sous forme de valeurs ou de chemins de données, des v-model sous forme de liaisons bidirectionnelles et des événements sous forme d’actions. vael-agent ajoute des éléments de page : Page, Panes, Stat, et Canvas avec Bar, Label et Line pour les chronologies et les cartes de chaleur."
+          "body": "Le catalogue liste chaque composant vael-ui, avec des props sous forme de valeurs ou de chemins de données, des v-model sous forme de liaisons bidirectionnelles et des événements sous forme d’actions. vael-agent ajoute des éléments de page : Page, Panes, Stat, et Canvas avec Bar, Label et Line pour les chronologies et les cartes de chaleur. Il propose aussi cinq vues prêtes à l’emploi : Record pour un élément en détail, Agenda pour ce qui arrive, Activity pour ce qui s’est passé, Compare pour quelques éléments côte à côte et Ranking pour qui ou ce qui en a le plus."
         },
         "checks": {
           "title": "Vérifications de design",
@@ -2374,13 +2394,23 @@
           "title": "Comment un composant est affiché",
           "body": "<code>AgentScreen</code> lit chaque composant, résout ses valeurs par rapport aux données de l’écran, lie les valeurs bidirectionnelles avec v-model et les actions comme écouteurs, puis affiche le composant vael-ui avec ses enfants dans ses slots. Le même pont affiche chaque composant."
         },
+        "safety": {
+          "title": "Ce qu’un écran ne peut pas faire",
+          "body": "Un texte lu par un modèle peut l’influencer. <code>AgentScreen</code> traite donc chaque écran comme non fiable, même s’il a passé la vérification :",
+          "items": [
+            "Il ne lit que les sources que vous passez, avec les lignes que la personne a déjà. Il ne détient jamais de clé et n’appelle jamais votre API.",
+            "Il n’exécute que les actions que vous avez listées, après un clic ou une modification. Votre API doit toujours vérifier que la personne en a le droit.",
+            "Il ne peut pas écrire de HTML, de scripts ni de styles.",
+            "Il ne peut pas envoyer vos données vers un autre site par une image ou un lien. Une adresse qui est un champ de vos lignes fonctionne comme d’habitude."
+          ]
+        },
         "limits": {
           "title": "Ce que vael-agent exclut",
           "body": "Ces éléments restent hors des écrans, volontairement :",
           "items": [
             "Exécuter du code : un écran est une donnée affichée par des composants connus",
             "Collecter des mots de passe, des codes ou des fichiers : gardez-les dans vos propres formulaires",
-            "Afficher des chiffres inventés par le modèle : chaque chiffre vient d’une requête"
+            "Des chiffres venant du modèle : le prompt lui demande de tirer chaque chiffre d’une requête. Le texte qu’il écrit n’est pas comparé à vos données"
           ]
         }
       }

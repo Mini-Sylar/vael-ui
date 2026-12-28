@@ -2155,9 +2155,9 @@
     "setup": {
       "title": "Einrichten",
       "intro": "Sie fügen eine gemeinsame Datei, ein Tool auf Ihrem Server und eine Komponente auf Ihrer Seite hinzu.",
-      "install": "Installieren Sie vael-agent. Es setzt vael-ui 0.6 oder neuer voraus.",
+      "install": "Installieren Sie vael-agent. Es setzt vael-ui 0.6 oder neuer voraus. Es ist experimentell, die API kann sich vor 1.0 noch ändern.",
       "shared": "Beschreiben Sie Ihre Daten und Aktionen in einer Datei, die Ihr Server und Ihre Seite beide importieren.",
-      "server": "Geben Sie dem Modell das Tool und den Prompt.",
+      "server": "Geben Sie dem Modell das Tool und den Prompt. Die Prüfung erhält die früheren Aufrufe des Chats, damit das Modell eine bereits erstellte Oberfläche ändern kann.",
       "page": "Rendern Sie jede Oberfläche mit <code>AgentScreen</code>. Übergeben Sie die Zeilen, die Ihre Seite bereits lädt, und speichern Sie Aktionen mit Ihrem eigenen Code."
     },
     "why": {
@@ -2189,7 +2189,7 @@
         "intro": "Die Einrichtung hat drei Schritte: Beschreiben Sie Ihre App, geben Sie dem Modell das Tool und rendern Sie die Oberflächen, die es schreibt.",
         "install": {
           "title": "Das Paket installieren",
-          "body": "Installieren Sie vael-agent in einer App, die vael-ui 0.6 oder neuer verwendet."
+          "body": "Installieren Sie vael-agent in einer App, die vael-ui 0.6 oder neuer verwendet. Es ist experimentell, die API kann sich vor 1.0 noch ändern."
         },
         "describe": {
           "title": "Ihre App beschreiben",
@@ -2197,11 +2197,11 @@
         },
         "server": {
           "title": "Dem Modell das Tool geben",
-          "body": "Fügen Sie <code>catalog.tool</code> zu den Tools Ihres Agents hinzu, mit <code>catalog.check</code> als Handler. Fügen Sie <code>catalog.prompt()</code> zu seinen System-Prompts hinzu: Es bringt dem Modell die Komponenten, Ihre Quellen und Ihre Aktionen bei."
+          "body": "Fügen Sie <code>catalog.tool</code> zu den Tools Ihres Agents hinzu und prüfen Sie jeden Aufruf mit <code>catalog.check</code>. Übergeben Sie der Prüfung die früheren Aufrufe des Chats, damit das Modell eine Oberfläche ändern kann, indem es nur die Unterschiede sendet. Fügen Sie <code>catalog.prompt()</code> zu den System-Prompts hinzu: Es bringt dem Modell die Komponenten, Ihre Quellen und Ihre Aktionen bei."
         },
         "page": {
           "title": "Die Oberfläche rendern",
-          "body": "Rendern Sie für jeden Tool-Aufruf ein <code>AgentScreen</code>. Übergeben Sie die Argumente des Aufrufs, während sie eintreffen, die Zeilen jeder Quelle und einen Handler für Aktionen."
+          "body": "Rendern Sie für jeden Tool-Aufruf ein <code>AgentScreen</code>. Übergeben Sie die Argumente aller Aufrufe bis zu diesem, den ältesten zuerst, während sie eintreffen, dazu die Zeilen jeder Quelle und einen Handler für Aktionen."
         },
         "vapor": {
           "title": "In einer Vapor-App verwenden",
@@ -2209,7 +2209,11 @@
         },
         "lazy": {
           "title": "Was es Ihrer App hinzufügt",
-          "body": "Der Import von vael-agent fügt Ihrer App fast nichts hinzu, und Ihr Server kann dieselbe Datei importieren. Der Renderer und die A2UI-Bibliothek, etwa 140 KB gzip, werden geladen, sobald zum ersten Mal eine Oberfläche erscheint. Jede vael-ui-Komponente, die eine Oberfläche nutzt, wird beim ersten Bedarf geladen, und Komponenten, die Ihre App schon lädt, werden nicht erneut geladen."
+          "body": "Der Import von vael-agent fügt Ihrer App fast nichts hinzu, und Ihr Server kann dieselbe Datei importieren. Der Renderer, etwa 38 KB gzip, wird geladen, sobald zum ersten Mal eine Oberfläche erscheint. Jede vael-ui-Komponente, die eine Oberfläche nutzt, wird beim ersten Bedarf geladen, und Komponenten, die Ihre App schon lädt, werden nicht erneut geladen."
+        },
+        "devtools": {
+          "title": "Sehen, woraus eine Oberfläche besteht",
+          "body": "Fügen Sie <code>AgentDevtools</code> einmal in Ihre Root-Komponente ein. Während der Entwicklung öffnet eine runde Schaltfläche ein Panel mit den Komponenten und Props der Oberfläche, ihren Daten, jeder Abfrage mit Zeilenzahl und Dauer, den ausgeführten Aktionen, den Problemen aus der Prüfung und den Aufrufen des Modells. In einem Produktions-Build ist die Komponente leer."
         }
       },
       "data": {
@@ -2217,11 +2221,19 @@
         "intro": "Das Modell sieht Ihre Zeilen nie. Es fordert sie mit Quellennamen an, mit Filtern, Gruppierung und Sortierung, und <code>AgentScreen</code> antwortet aus den Zeilen, die Sie übergeben.",
         "sources": {
           "title": "Ihre Quellen beschreiben",
-          "body": "Geben Sie jeder Quelle eine einzeilige Beschreibung und ihre Felder. Die Art eines Felds ist <code>text</code>, <code>number</code>, <code>boolean</code>, <code>date</code>, <code>money</code> oder <code>percent</code>. Listen Sie bei einem Feld mit einer kurzen Werteliste stattdessen die Werte auf, damit das Modell danach filtern kann."
+          "body": "Geben Sie jeder Quelle eine einzeilige Beschreibung und ihre Felder. Die Art eines Felds ist <code>text</code>, <code>number</code>, <code>boolean</code>, <code>date</code>, <code>money</code> oder <code>percent</code>. Listen Sie bei einem Feld mit einer kurzen Werteliste stattdessen die Werte auf, damit das Modell danach filtern kann. Zeilen werden in der Reihenfolge sortiert und gruppiert, in der Sie die Werte auflisten. Schreiben Sie Daten als ISO-Strings: <code>2026-12-28</code> oder <code>2026-12-28T10:00:00Z</code>."
+        },
+        "mine": {
+          "title": "Angeben, welche Zeilen der Person gehören",
+          "body": "Das Modell weiß nicht, wer fragt. Ergänzen Sie ein Feld wie <code>mine</code> und setzen Sie es, wenn Sie die Zeilen übergeben. Aus „Meine Buchungen“ wird dann <code>mine: true</code>."
         },
         "rows": {
           "title": "Ihre Zeilen übergeben",
           "body": "Geben Sie <code>AgentScreen</code> die Zeilen jeder Quelle: das Array, das Ihre Seite bereits geladen hat, oder eine Funktion, die es lädt. Ihre API entscheidet, was die Person sehen darf. <code>AgentScreen</code> filtert, gruppiert, zählt und sortiert die Zeilen im Browser und aktualisiert die Oberfläche, wenn sie sich ändern."
+        },
+        "loading": {
+          "title": "Laden, leer und fehlgeschlagen",
+          "body": "Übergeben Sie <code>undefined</code>, während Ihre Zeilen laden, dann zeigt die Oberfläche Platzhalter. Übergeben Sie <code>[]</code>, wenn es keine gibt, dann zeigt sie „No results“. Schlägt eine Funktion fehl, die Zeilen lädt, sagt die Oberfläche das und bietet einen neuen Versuch an."
         },
         "live": {
           "title": "Filter, die die Abfrage erneut ausführen",
@@ -2241,7 +2253,7 @@
         },
         "handler": {
           "title": "Aktionen verarbeiten",
-          "body": "<code>AgentScreen</code> ruft Ihren <code>&#64;action</code>-Handler mit dem Namen und den Werten der Aktion auf. Speichern Sie die Änderung mit Ihrem vorhandenen Code. Wenn der Handler fertig ist, lädt die Oberfläche ihre Zeilen erneut."
+          "body": "<code>AgentScreen</code> ruft Ihren <code>&#64;action</code>-Handler mit dem Namen und den Werten der Aktion auf. Speichern Sie die Änderung mit Ihrem vorhandenen Code. Wenn der Handler fertig ist, lädt die Oberfläche ihre Zeilen erneut. Werte können Zeilendaten enthalten: Senden Sie sie an das Modell zurück, verlassen sie Ihre App."
         },
         "undo": {
           "title": "Undo für umkehrbare Änderungen anbieten",
@@ -2257,7 +2269,7 @@
         "intro": "Oberflächen, die Sie bereits gebaut haben, sind oft die beste Antwort auf eine Anfrage. Registrieren Sie Ihre Komponenten, und das Modell kann sie mit unverändertem Laden der Daten, Bearbeiten und unveränderten Berechtigungsprüfungen auf einer Oberfläche platzieren.",
         "define": {
           "title": "Ihre Komponenten beschreiben",
-          "body": "Listen Sie jede Komponente in <code>defineCatalog</code> auf. Geben Sie an, wann das Modell sie verwenden soll, und beschreiben Sie ihre Props mit denselben Arten wie bei Feldern."
+          "body": "Listen Sie jede Komponente in <code>defineCatalog</code> auf. Geben Sie an, wann das Modell sie verwenden soll, und beschreiben Sie ihre Props mit denselben Arten wie bei Feldern. Braucht das Modell mehr als die Art, geben Sie der Prop ein Objekt: <code>description</code> funktioniert mit jeder Art, <code>min</code> und <code>max</code> mit Zahlen und Daten. <code>catalog.check</code> weist einen Wert außerhalb davon zurück."
         },
         "pass": {
           "title": "Die Vue-Komponenten übergeben",
@@ -2307,6 +2319,10 @@
           "title": "Neueste Oberfläche offen, frühere eingeklappt",
           "body": "Die neueste Oberfläche erscheint inline. Frühere Oberflächen klappen auf ihren Titel zusammen und werden unmounted, und beim Öffnen wird eine erneut mit frischen Daten gerendert. Expand öffnet die Karte in einem Vollbild-Dialog."
         },
+        "change": {
+          "title": "Eine Oberfläche auf Zuruf ändern",
+          "body": "Möchte jemand stattdessen ein Liniendiagramm, sendet das Modell eine Komponente, nicht die ganze Oberfläche noch einmal. Übergeben Sie jedem <code>AgentScreen</code> alle Aufrufe bis zu seinem eigenen, auch abgelehnte, dann legt es die Änderung über die frühere Oberfläche. Geben Sie einer bereits offenen Oberfläche die längere Liste, dann bleiben ihre Zeilen geladen und Eingaben erhalten."
+        },
         "expand": {
           "title": "Eine Oberfläche auf das ganze Fenster erweitern",
           "body": "Die erweiterte Ansicht ist ein maximierter <code>Dialog</code>. Die Karte hat ein <code>v-animate</code>-<code>layoutId</code>, sodass sie zwischen ihrer Stelle im Chat und dem Dialog animiert wird. Die Route bleibt dieselbe, und der Chat bleibt hinter dem Dialog geöffnet."
@@ -2318,7 +2334,7 @@
       },
       "api": {
         "title": "API-Referenz",
-        "intro": "vael-agent hat eine Funktion und eine Komponente, beide aus <code>vael-agent</code> importiert, in einer Vapor-App aus <code>vael-agent/vapor</code>. Auch Ihr Server kann sie importieren: <code>AgentScreen</code> lädt seinen Renderer erst, wenn zum ersten Mal eine Oberfläche erscheint.",
+        "intro": "vael-agent hat eine Funktion, eine Komponente und ein Devtools-Panel. Importieren Sie die ersten beiden aus <code>vael-agent</code>, in einer Vapor-App aus <code>vael-agent/vapor</code>. Auch Ihr Server kann sie importieren: <code>AgentScreen</code> lädt seinen Renderer erst, wenn zum ersten Mal eine Oberfläche erscheint.",
         "defineCatalog": {
           "title": "defineCatalog()",
           "body": "Beschreibt Ihre App: ihre Datenquellen, ihre Aktionen, Ihre eigenen Komponenten und zusätzliche Anweisungen für das Modell. Es gibt <code>catalog</code> zurück, das Ihr Server und Ihre Seite verwenden."
@@ -2329,7 +2345,7 @@
         },
         "check": {
           "title": "catalog.check()",
-          "body": "Prüft einen Tool-Aufruf gegen die Komponenten und die Designregeln. Verwenden Sie es als Handler des Tools, damit das Modell Fehler liest und die Oberfläche korrigiert."
+          "body": "Prüft einen Tool-Aufruf gegen die Komponenten und die Designregeln. Verwenden Sie es als Handler des Tools, damit das Modell Fehler liest und die Oberfläche korrigiert. Übergeben Sie die früheren Aufrufe des Chats als <code>previous</code>, dann prüft es eine Änderung zusammen mit der Oberfläche, die sie ändert. Ohne sie wird eine Änderung abgelehnt."
         },
         "prompt": {
           "title": "catalog.prompt()",
@@ -2337,7 +2353,11 @@
         },
         "AgentScreen": {
           "title": "AgentScreen",
-          "body": "Rendert eine Oberfläche. <code>args</code> nimmt die Argumente des Tool-Aufrufs entgegen, als Text während des Streams oder als Objekt. <code>data</code> nimmt die Zeilen jeder Quelle entgegen oder eine Funktion, die sie lädt. <code>components</code> nimmt Ihre Vue-Komponenten entgegen, und <code>&#64;action</code> erhält Name und Werte jeder Aktion."
+          "body": "Rendert eine Oberfläche. <code>args</code> nimmt die Argumente des Tool-Aufrufs entgegen, als Text während des Streams oder als Objekt, oder eine Liste aller bisherigen Aufrufe, wenn ein Aufruf eine frühere Oberfläche ändern kann. <code>data</code> nimmt die Zeilen jeder Quelle entgegen, <code>undefined</code> während sie laden, oder eine Funktion, die sie lädt. <code>components</code> nimmt Ihre Vue-Komponenten entgegen, und <code>&#64;action</code> erhält Name und Werte jeder Aktion."
+        },
+        "AgentDevtools": {
+          "title": "AgentDevtools",
+          "body": "Das Devtools-Panel, ohne Props. In einer Vapor-App importieren Sie es aus <code>vael-agent/vapor/devtools</code>."
         }
       },
       "how": {
@@ -2345,7 +2365,7 @@
         "intro": "Dieses Kapitel behandelt, worauf vael-agent aufbaut, was es prüft und was es Ihrer App überlässt.",
         "standards": {
           "title": "Aufgebaut auf A2UI und AG-UI",
-          "body": "Oberflächen sind <a href=\"https://a2ui.org\">A2UI</a>-1.0-Nachrichten, die die A2UI-Referenzbibliothek verarbeitet, und das Tool folgt dem <code>render_a2ui</code> von AG-UI. vael-agent ergänzt darüber, was eine App braucht:",
+          "body": "Oberflächen sind <a href=\"https://a2ui.org\">A2UI</a>-1.0-Nachrichten. <code>catalog.check</code> validiert sie mit der eigenen Bibliothek von A2UI, und das Tool folgt dem <code>render_a2ui</code> von AG-UI. vael-agent ergänzt darüber, was eine App braucht:",
           "items": [
             "Ein Vue-Renderer für VDOM- und Vapor-Apps, mit einer Brücke für jede Komponente",
             "Ein aus vael-ui generierter Katalog, sodass jede Prop, jeder Slot und jedes Event aktuell bleibt",
@@ -2356,7 +2376,7 @@
         },
         "catalog": {
           "title": "Der Komponentenkatalog",
-          "body": "Der Katalog listet jede vael-ui-Komponente auf, mit Props als Werten oder Datenpfaden, v-models als Zwei-Wege-Bindungen und Events als Aktionen. vael-agent ergänzt Seitenteile: Page, Panes, Stat und Canvas mit Bar, Label und Line für Zeitleisten und Heatmaps."
+          "body": "Der Katalog listet jede vael-ui-Komponente auf, mit Props als Werten oder Datenpfaden, v-models als Zwei-Wege-Bindungen und Events als Aktionen. vael-agent ergänzt Seitenteile: Page, Panes, Stat und Canvas mit Bar, Label und Line für Zeitleisten und Heatmaps. Dazu kommen fünf fertige Ansichten: Record für einen Eintrag im Detail, Agenda für das, was ansteht, Activity für das, was passiert ist, Compare für einige Dinge nebeneinander und Ranking dafür, wer oder was am meisten hat."
         },
         "checks": {
           "title": "Designprüfungen",
@@ -2374,13 +2394,23 @@
           "title": "Wie eine Komponente gerendert wird",
           "body": "<code>AgentScreen</code> liest eine Komponente, löst ihre Werte gegen die Daten der Oberfläche auf, bindet Zwei-Wege-Werte mit v-model und Aktionen als Listener und rendert dann die vael-ui-Komponente mit ihren Kindern in ihren Slots. Dieselbe Brücke rendert jede Komponente."
         },
+        "safety": {
+          "title": "Was eine Oberfläche nicht kann",
+          "body": "Text, den ein Modell liest, kann es lenken. Deshalb behandelt <code>AgentScreen</code> jede Oberfläche als nicht vertrauenswürdig, auch eine, die die Prüfung bestanden hat:",
+          "items": [
+            "Sie liest nur die Quellen, die Sie übergeben, mit den Zeilen, die die Person ohnehin hat. Sie besitzt nie einen Schlüssel und ruft nie Ihre API auf.",
+            "Sie führt nur die Aktionen aus, die Sie aufgelistet haben, nach einem Klick oder einer Änderung. Ihre API muss weiterhin prüfen, ob die Person das darf.",
+            "Sie kann kein HTML, keine Skripte und keine Styles schreiben.",
+            "Sie kann Ihre Daten nicht über ein Bild oder einen Link an eine andere Website senden. Eine Adresse, die ein Feld in Ihren Zeilen ist, funktioniert wie gewohnt."
+          ]
+        },
         "limits": {
           "title": "Was vael-agent auslässt",
           "body": "Diese Dinge bleiben absichtlich außerhalb von Oberflächen:",
           "items": [
             "Code ausführen: Eine Oberfläche besteht aus Daten, die bekannte Komponenten rendern",
             "Passwörter, Codes oder Dateien erfassen: Behalten Sie diese in Ihren eigenen Formularen",
-            "Vom Modell erfundene Zahlen anzeigen: Jede Zahl stammt aus einer Abfrage"
+            "Zahlen vom Modell: Der Prompt weist es an, jede Zahl aus einer Abfrage zu nehmen. Text, den es schreibt, wird nicht mit Ihren Daten abgeglichen"
           ]
         }
       }
