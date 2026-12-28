@@ -21,7 +21,7 @@
     "gsap": "^3.15.1",
     "motion-v": "^2.15.0",
     "shiki": "^4.8.2",
-    "vael-agent": "^0.0.1",
+    "vael-agent": "^0.0.2",
     "vael-form": "0.0.10",
     "vael-ui": "workspace:*",
     "vee-validate": "^4.15.1",
