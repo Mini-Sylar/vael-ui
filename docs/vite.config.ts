@@ -133,7 +133,7 @@ export default defineConfig({
   optimizeDeps: {
     entries: ['index.html'],
     exclude: ['motion-v'],
-    include: ['vael-agent > @a2ui/web_core/v0_9'],
+    include: ['vael-agent > @a2ui/web_core/v1_0'],
   },
   // Public maps: the code is open source, and they let Lighthouse and visitors debug it.
   build: { sourcemap: true },
