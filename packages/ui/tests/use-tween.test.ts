@@ -49,6 +49,16 @@ test('changed mid-way, it carries on from where it is', async () => {
   await vi.waitFor(() => expect(seen.at(-1)).toBe(0))
 })
 
+test('it ends on the very number, not a rounded sum', async () => {
+  const total = shallowRef(0.3)
+  const seen = mount(total)
+  await frame()
+  total.value = 0.9
+  await vi.waitFor(() => expect(seen.at(-1)).toBeCloseTo(0.9, 10))
+  for (let i = 0; i < 5; i++) await frame()
+  expect(seen.at(-1)).toBe(0.9)
+})
+
 test('with motion off it jumps', async () => {
   const total = shallowRef(0)
   const seen = mount(total, false)

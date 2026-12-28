@@ -664,9 +664,11 @@ export function tweenOn(
   const run = new Animation(effect, document.timeline)
   const tick = () => {
     if (run.playState === 'idle') return
+    // The sum rounds: 0.3 to 0.9 would end on 0.9000000000000001.
+    if (run.playState === 'finished') return onUpdate(to)
     const progress = effect.getComputedTiming().progress ?? 1
     onUpdate(from + (to - from) * progress)
-    if (run.playState !== 'finished') requestAnimationFrame(tick)
+    requestAnimationFrame(tick)
   }
   run.play()
   requestAnimationFrame(tick)

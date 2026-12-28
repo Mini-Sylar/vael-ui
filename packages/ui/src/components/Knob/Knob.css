@@ -48,7 +48,7 @@
     stroke-width: 8;
     stroke-linecap: round;
     stroke-dasharray: 100;
-    stroke-dashoffset: calc(100 - (var(--ui-knob-fraction, 0) * 100));
+    stroke-dashoffset: calc(100px - (var(--ui-knob-fraction, 0) * 100px));
   }
   .ui-knob-face {
     position: absolute;

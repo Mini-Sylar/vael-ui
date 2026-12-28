@@ -98,7 +98,8 @@
     }
   }
 
-  /* Rings: one 100-long path per shape, so a segment is a dash `scale` long that starts `start` in. */
+  /* Rings: one 100-long path per shape, so a segment is a dash `scale` long that starts `start` in.
+     In px: Firefox drops a unitless calc() here and draws the whole ring. */
   .ui-progress--ring {
     --ui-progress-ring-size: 3rem;
     display: inline-flex;
@@ -143,8 +144,8 @@
     translate: none;
     background: none;
     stroke: var(--ui-progress-paint);
-    stroke-dasharray: calc(var(--ui-progress-scale, 0) * 100) 200;
-    stroke-dashoffset: calc(var(--ui-progress-start, 0) * -100);
+    stroke-dasharray: calc(var(--ui-progress-scale, 0) * 100px) 200px;
+    stroke-dashoffset: calc(var(--ui-progress-start, 0) * -100px);
     transition:
       stroke-dasharray var(--ui-duration-press) var(--ui-ease-out),
       stroke-dashoffset var(--ui-duration-press) var(--ui-ease-out);

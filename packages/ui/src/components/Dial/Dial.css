@@ -49,7 +49,7 @@
     stroke-width: 6;
     stroke-linecap: round;
     stroke-dasharray: 100;
-    stroke-dashoffset: calc(100 - (var(--ui-dial-fraction, 0) * 100));
+    stroke-dashoffset: calc(100px - (var(--ui-dial-fraction, 0) * 100px));
     transform: rotate(-90deg);
     transform-origin: 50% 50%;
   }
